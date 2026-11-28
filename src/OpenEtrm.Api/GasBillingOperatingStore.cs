@@ -108,6 +108,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                 var trade = row.Id("trade_id"); var slot = int.Parse(row.Text("slot"), CultureInfo.InvariantCulture);
                 if (!metadata.TryGetValue(trade, out var components))
                     metadata.Add(trade, components = await new GasCashBillingStore(database).Components(c, trade, new(null, scope.Context.ContextId!.Value, scope.At), ct));
+                // The page leaves out a trade with several bindings, so each trade here has one instrument.
                 var component = components.Single(m => int.Parse(m.Text("slot"), CultureInfo.InvariantCulture) == slot);
                 var selection = new GasBillingSelection(trade, int.Parse(row.Text("revision"), CultureInfo.InvariantCulture), slot, row.Text("native_day"),
                     request.SelectionPolicy, request.Profile, int.Parse(component.Text("display_minor_units"), CultureInfo.InvariantCulture), GasCashBilling.RoundingImplementation);
@@ -119,7 +120,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                     {
                         if (!quantities.TryGetValue(trade, out var inputs))
                             quantities.Add(trade, inputs = await new GasCashBillingStore(database).LoadInputs(c, new(null, scope.Context.ContextId!.Value, scope.At),
-                                trade, from, to, request.SelectionPolicy, ct));
+                                trade, component, from, to, request.SelectionPolicy, ct));
                         prepared = await new GasCashBillingStore(database).Prepare(c, new(null, scope.Context.ContextId!.Value, scope.At), selection, ct, components, inputs);
                         state = prepared.AlreadyDetermined ? "already_determined" : prepared.PreviousId is not null ? "needs_correction" :
                             prepared.Reconciliation.Status == "matched" ? "ready" : "review_required";

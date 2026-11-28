@@ -8516,3 +8516,38 @@ history across two obligations, and a late correction of an old day would be
 recorded under terms it was not delivered under. Copying facts onto the new
 instrument: recorded facts are immutable and chained. See
 [the design](superpowers/specs/2026-11-28-running-gas-amendment-design.md).
+
+## D471 — Daily gas billing and monthly bills read the binding that governs each gas day
+
+Extends D470. A daily claim is still named by its payment slot and gas day. The
+binding of the head revision whose coverage holds the day resolves it: its
+instrument supplies the payment's terms, obligation and fixing, and the quantity
+of the revision that booked that instrument is the held quantity. Slots number
+each instrument's own payments, so nothing labels or selects a payment by its
+slot alone. Coverages never share a day, so a determination's chain, keyed by
+trade, slot and day, stays with one binding; a correction of a retained day is
+recorded under the instrument it was first determined under.
+
+A determination's reference to its trade revision names a binding of that
+revision rather than the revision's own instrument. Every existing row already
+names one, through the single binding each earlier revision received. A monthly
+bill's claim is its binding, slot and day: the bill expects each binding's
+billable payment days inside its coverage, a determination completes only its
+own binding's day, and a month holding a determination outside those days
+refuses (`gas_bill_revision`).
+
+A trade with cash determinations or bills can now be amended. The amendment
+refuses with `gas_amendment_billed` when a determination exists for a gas day on
+or after the effective day; that refusal precedes the one for the quantity the
+determination was made from. The billing writer takes the catalog write lock the
+composition and quantity writers hold, so an amendment and a determination
+cannot pass each other between reading the head and writing.
+
+Unchanged, each a refusal by name: recorded payments name an occurrence of one
+instrument's schedule and have no operation that names a binding; scheduled and
+dispatched lifecycle billing refuse a head with more than one binding, and the
+billing worklist leaves such a trade out of its page, so an amended trade is
+billed from its billing panel.
+
+A billing preview or lifecycle review made before migration 0418 is stale after
+it: the reviewed payment now states its binding and coverage.

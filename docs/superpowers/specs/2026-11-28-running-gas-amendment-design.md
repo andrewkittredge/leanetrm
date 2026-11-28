@@ -1,6 +1,6 @@
 # Amending a running physical gas trade: design
 
-Status: the first increment is built under D470. It specifies Slice 4 of
+Status: the first increment is built under D470 and the second under D471. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -116,7 +116,7 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_term` | The stated terms drop, or end before its own end, a physical side still running at the effective day |
 | `gas_amendment_party` | The stated terms change the book, legal entity or counterparty |
 | `gas_amendment_recorded` | A quantity is recorded for a gas day on or after the effective day |
-| `gas_amendment_billed` | The trade has a cash determination or a bill. First pull request only |
+| `gas_amendment_billed` | A cash determination exists for a gas day on or after the effective day (D471; the first increment refused any determination or bill) |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
@@ -139,13 +139,10 @@ that has not started.
   days inside its coverage. A quantity is recorded against the obligation of
   the binding that covers the day, including a late correction of a day before
   the effective day.
-- **Daily billing and monthly bills, in the second increment.** A claim is a
-  payment of the binding that covers the day. Determinations keep their chain
-  by trade, payment slot and day; coverages are disjoint, so two bindings never
-  share a day. A month's billable payments and expected days are the union over
-  the head's bindings, each inside its coverage. Until then daily billing,
-  recorded payments and monthly bills refuse a trade with several bindings,
-  and billing discovery leaves such a trade out of its page and names it.
+- **Daily billing and monthly bills.** A claim is a payment of the binding that
+  covers the day; see [Billing across bindings](#billing-across-bindings).
+  Recorded payments, lifecycle billing and billing discovery refuse a trade
+  with several bindings by name.
 - **A read that names only the trade.** A trade with several bindings
   requires the binding to be named; the read refuses otherwise.
 - **Earlier knowledge and business time.** A view before the amendment sees
@@ -190,15 +187,59 @@ that day, has the value of the uncut instrument, measure by measure.
   them. The check therefore installs this migration, and any later one, after
   that chain.
 
+## Billing across bindings
+
+A daily claim is still named by its payment slot and gas day. The binding whose
+coverage holds the day resolves it: that binding's instrument supplies the
+payment's terms, its physical obligation and its fixing, and the quantity of the
+revision that booked it is the held quantity. A day outside every coverage is
+not a claim. Coverages never share a day, so a determination's chain, keyed by
+trade, slot and day, stays with one binding; a correction of a retained day is
+recorded under the instrument it was first determined under.
+
+Slot numbers are per instrument: slot 1 can be the delivery payment in one
+binding and a fee in another. Every read names the binding with the slot, and
+nothing that labels or totals a payment looks it up by slot alone.
+
+A determination records the trade revision it was made under and the binding's
+instrument. Its reference to the revision therefore names a binding of that
+revision rather than the revision's own instrument; every existing row already
+does, through the one binding each revision received.
+
+A monthly bill covers the union of the head's bindings: each binding's billable
+payments over the expected days inside its coverage. A bill's claim is a
+binding, slot and day, so one binding's determination never completes another's
+day. `gas_bill_revision` refuses a month holding a determination outside those
+days. A bill records the head revision and its own instrument, as before.
+
+Recorded payments name a slot and an occurrence, and occurrence numbers restart
+in each instrument's schedule, so a payment on an amended trade must name its
+binding. No HTTP operation records gas payments yet; recording one on an
+amended trade keeps refusing until the operation that names the binding exists.
+Automatic daily billing assesses and dispatches by revision and instrument in
+several places; until it reads bindings, billing discovery keeps leaving an
+amended trade out of its page and naming it, and a scheduled or dispatched
+lifecycle billing action refuses it, so it is billed from its billing panel.
+
+With billing reading bindings, an amendment may follow a billed day. A
+determination for a gas day on or after the effective day refuses the
+amendment (`gas_amendment_billed`, ahead of the quantity it was made from); a
+bill line names a determination, so this covers bills too. The billing writer
+takes the catalog write lock the amendment writer holds, so neither can pass
+the other between reading the head and writing.
+
 ## Increments
 
-1. **Built.** Bindings, the native amendment, valuation over coverage and
+1. **Built (D470).** Bindings, the native amendment, valuation over coverage and
    daily quantities. A trade with a cash determination or a bill refuses with
    `gas_amendment_billed`; daily billing, recorded payments, monthly bills and
    reads that name an amended trade without a binding refuse it by name. No
    screen states an effective day yet.
-2. **Daily billing, recorded payments and monthly bills** across bindings,
-   which lifts those refusals.
+2. **Built (D471). Daily billing and monthly bills** across bindings, which lifts
+   `gas_amendment_billed` and the billing and bill refusals; see
+   [Billing across bindings](#billing-across-bindings).
+   Lifecycle billing, recorded payments and the operating worklist keep
+   refusing an amended trade by name until a later increment.
 3. **The ticket and the screens**: the effective day in the amendment ticket,
    retained days shown read-only, and every binding in Physical operations,
    with a schedule view over a binding's coverage.

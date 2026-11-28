@@ -36,7 +36,7 @@ internal static class GasAmendments
   "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
   "gas_amendment_charge"=>"A retained charge's period contains the effective day.",
-  "gas_amendment_billed"=>"This gas trade has a cash determination or a bill. Amending a billed running trade is not supported yet.",
+  "gas_amendment_billed"=>"A cash determination is recorded for a gas day on or after the effective day.",
   _=>null
  };
 

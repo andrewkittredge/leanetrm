@@ -4,6 +4,7 @@ using System.Numerics;
 using OpenEtrm.Shared.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OpenEtrm.MarketData;
@@ -41,7 +42,7 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
     static int Int(JsonElement row, string name) => int.Parse(row.Text(name), CultureInfo.InvariantCulture);
     internal sealed record Prepared(Guid ContextId, Guid SourceId, Guid? PreviousId,
         GasBillingCalculation Calculation, string Hash, DateTimeOffset DueAt, bool AlreadyDetermined,
-        GasBillingReconciliation Reconciliation, IndexedPricing? Indexed = null);
+        GasBillingReconciliation Reconciliation, Guid InstrumentId, int Bindings, IndexedPricing? Indexed = null);
     // The fixing an indexed determination reviews, with the booked spread and the unit price they give.
     internal sealed record IndexedPricing(GasBillingFixing Fixing, Guid? CorrectsId, string IndexCode, UnitPrice Spread, UnitPrice Price);
 
@@ -55,15 +56,30 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
             database.Manifest.CatalogId, trade, view.ContextId, view.At);
         return [.. rows.EnumerateArray()];
     }
+    // A component is a payment of one binding of the head revision. The binding whose coverage holds a gas day resolves
+    // a claim for that day: payment slots number each instrument's own payments, so a slot alone names no payment.
+    static bool Covers(JsonElement component, DateOnly day) =>
+        (component.OptionalText("coverage_from") is not { } from || day >= DateWorkspace.Date(from)) &&
+        (component.OptionalText("coverage_to") is not { } to || day < DateWorkspace.Date(to));
+    internal static JsonElement Component(ImmutableArray<JsonElement> components, int slot, DateOnly day) =>
+        components.SingleOrDefault(m => Int(m, "slot") == slot && Covers(m, day));
     internal sealed record BillingInputs(GasDailyQuantities.Inputs Quantities, ImmutableArray<JsonElement> ManualHeads, ImmutableArray<JsonElement> History);
-    internal async Task<BillingInputs> LoadInputs(NpgsqlConnection c, GasBillingView view, Guid trade, DateOnly from, DateOnly to, string policy, CancellationToken ct)
+    // The quantities of one binding: its instrument's obligations and programs, the quantity of the revision that booked it
+    // and the gas days it governs.
+    internal async Task<BillingInputs> LoadInputs(NpgsqlConnection c, GasBillingView view, Guid trade, JsonElement component, DateOnly from, DateOnly to, string policy, CancellationToken ct)
     {
         var data = await LifecycleNative.Read(c, "SELECT security.read_gas_billing_inputs($1,$2,$3,$4,$5,$6,$7)::text", ct,
             database.Manifest.CatalogId, trade, view.ContextId, view.At, from, to, policy);
         ImmutableArray<JsonElement> Rows(string name) => [.. data.GetProperty(name).EnumerateArray()];
-        var header = data.GetProperty("header");
-        var programs = await new RetainedScheduleStore(database).LoadPrograms(c, header.Id("instrument_id"), view.ContextId, view.At, ct);
-        return new(new(header, Rows("obligations"), Rows("heads"), [], null, programs, []), Rows("manualHeads"), Rows("history"));
+        var instrument = component.Id("instrument_id");
+        var header = JsonNode.Parse(data.GetProperty("header").GetRawText())!.AsObject();
+        header["instrument_id"] = instrument.ToString();
+        header["quantity"] = component.Text("held_base");
+        header["coverage_from"] = component.OptionalText("coverage_from");
+        header["coverage_to"] = component.OptionalText("coverage_to");
+        var programs = await new RetainedScheduleStore(database).LoadPrograms(c, instrument, view.ContextId, view.At, ct);
+        return new(new(JsonSerializer.SerializeToElement(header), [.. Rows("obligations").Where(o => o.Id("instrument_id") == instrument)], Rows("heads"), [], null, programs, []),
+            Rows("manualHeads"), Rows("history"));
     }
     static bool SupportedEntry(JsonElement row)=>GasCashBilling.SupportsEntry(
         new ExactRatio(BigInteger.Parse(row.Text("share_n")),BigInteger.Parse(row.Text("share_d"))),row.OptionalText("part_kind") is not null,
@@ -111,17 +127,24 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         var data = await LifecycleNative.Read(c, "SELECT security.read_gas_billing_contracts($1,$2,$3,$4)::text", ct,
             database.Manifest.CatalogId, body.TradeId, frame.ContextId.Value, frame.At);
         var header = data.GetProperty("header");
-        var programs = await new RetainedScheduleStore(database).LoadPrograms(c, header.Id("instrument_id"), frame.ContextId, frame.At, ct);
-        var booked = ScheduleNumber.Parse(header.Text("quantity"));
-        var contracts = data.GetProperty("obligations").EnumerateArray().SelectMany(o =>
+        var obligations = data.GetProperty("obligations").EnumerateArray().ToArray();
+        var contracts = new List<(Guid ObligationId, string SideCode, GasDailyContract Contract)>();
+        // Each binding's days under its own instrument and the quantity of the revision that booked it.
+        foreach (var binding in components.GroupBy(m => m.Id("instrument_id")))
         {
-            var program = programs.Single(p => p.Slot == Int(o, "slot"));
-            var scale = new ExactRatio(BigInteger.Parse(o.Text("ratio_n")) * booked.Numerator, BigInteger.Parse(o.Text("ratio_d")) * booked.Denominator);
-            return GasDailyQuantitySelection.ReadContract(program.Program, scale).Select(contract => new { ObligationId = o.Id("id"), SideCode = o.Text("code"), Contract = contract });
-        }).ToArray();
+            var first = binding.First();
+            var programs = await new RetainedScheduleStore(database).LoadPrograms(c, binding.Key, frame.ContextId, frame.At, ct);
+            var booked = ScheduleNumber.Parse(first.Text("held_base"));
+            foreach (var o in obligations.Where(o => o.Id("instrument_id") == binding.Key))
+            {
+                var program = programs.Single(p => p.Slot == Int(o, "slot"));
+                var scale = new ExactRatio(BigInteger.Parse(o.Text("ratio_n")) * booked.Numerator, BigInteger.Parse(o.Text("ratio_d")) * booked.Denominator);
+                contracts.AddRange(GasDailyQuantitySelection.ReadContract(program.Program, scale).Where(d => Covers(first, d.Day)).Select(d => (o.Id("id"), o.Text("code"), d)));
+            }
+        }
         var claims = components.SelectMany(m => contracts.Where(d => d.ObligationId == m.Id("obligation_id") && InTerm(m, d.Contract.Day)).Select(d => new
         {
-            cashSlot = Int(m, "slot"), code = m.Text("code"), role = m.Text("role"), stage = m.Text("stage"),
+            cashSlot = Int(m, "slot"), instrumentId = m.Id("instrument_id"), code = m.Text("code"), role = m.Text("role"), stage = m.Text("stage"),
             sideCode = d.SideCode, day = d.Contract.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             d.Contract.Start, d.Contract.End, price = m.OptionalText("price"), currency = m.Text("currency_code"),
             decimalPlaces = Int(m, "display_minor_units"), direction = Int(m, "direction"),
@@ -150,7 +173,11 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         if (request.Profile is not (GasCashBilling.Implementation or GasCashBilling.EntryImplementation or GasCashBilling.IndexedImplementation) || request.RoundingPolicy != GasCashBilling.RoundingImplementation ||
             request.SelectionPolicy is not (GasDailyQuantitySelection.BillingPolicy or GasDailyQuantitySelection.FacilityBillingPolicy))
             throw Error("gas_billing_policy", "Select explicit final quantity, daily fixed cash and currency-rounding policies.");
-        var component = (components.IsDefault ? await Components(c, request.TradeId, view, ct) : components).SingleOrDefault(m => Int(m, "slot") == request.CashSlot);
+        var day = DateWorkspace.Date(request.Day);
+        var payments = components.IsDefault ? await Components(c, request.TradeId, view, ct) : components;
+        var component = Component(payments, request.CashSlot, day);
+        if (component.ValueKind != JsonValueKind.Object && payments.Any(m => Int(m, "slot") == request.CashSlot))
+            throw Error("gas_billing_interval", "Choose a gas day that a binding of this trade governs with this payment.");
         if(component.ValueKind==JsonValueKind.Object && RightDependent(component))
             throw Error("gas_billing_rights", "Exercise-dependent payments and quantity sources require a separately qualified billing profile.");
         if(component.ValueKind==JsonValueKind.Object && request.Profile == GasCashBilling.Implementation && !SupportedEntry(component))
@@ -162,9 +189,10 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
             throw Error("gas_billing_conflict", "Refresh the current booked revision.");
         if (request.DecimalPlaces != Int(component, "display_minor_units"))
             throw Error("gas_billing_rounding", "Use the selected exact currency revision's minor-unit precision.");
-        var day = DateWorkspace.Date(request.Day);
         if (!InTerm(component, day)) throw Error("gas_billing_interval", "Choose a native delivery day inside this payment's own term.");
-        inputs ??= await LoadInputs(c, view, request.TradeId, day, day.AddDays(1), request.SelectionPolicy, ct);
+        inputs ??= await LoadInputs(c, view, request.TradeId, component, day, day.AddDays(1), request.SelectionPolicy, ct);
+        if (inputs.Quantities.Header.Id("instrument_id") != component.Id("instrument_id"))
+            throw Error("gas_billing_conflict", "Bill a gas day with the quantities of the binding that governs it.");
         var selection = GasDailyQuantities.Select(inputs.Quantities, view.At, request.SelectionPolicy, component.Id("obligation_id"), day);
         var source = selection.Days.SingleOrDefault() ?? throw Error("gas_billing_interval", "Choose one retained native delivery day for this cash component.");
         var reference = new ReferenceRevision(component.Id("reference_catalog_id"), component.Id("reference_revision_id"));
@@ -200,7 +228,7 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         return new(view.ContextId,
             source.Selected.RevisionId!.Value, previousId, value, hash, paymentAt,
             previousId is not null && (previous.OptionalText("manual_revision_id") ?? previous.OptionalText("facility_target_id")) == source.Selected.RevisionId.Value.ToString()
-                && previous.OptionalText("fixing_observation_id") == pricing?.Indexed.Fixing.ObservationId.ToString(), reconciliation, pricing?.Indexed);
+                && previous.OptionalText("fixing_observation_id") == pricing?.Indexed.Fixing.ObservationId.ToString(), reconciliation, component.Id("instrument_id"), Int(component, "bindings"), pricing?.Indexed);
     }
     // The database selects the payment day's fixing head under the view's knowledge; a day without exactly one final head refuses there.
     async Task<(IndexedPricing Indexed, DateTimeOffset PaymentAt)> ReadIndexed(NpgsqlConnection c, GasBillingView view, GasBillingSelection request,
