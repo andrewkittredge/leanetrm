@@ -1,5 +1,33 @@
 # Local verification and continuous integration
 
+## Running gas amendment ticket and screens (D472)
+
+Run on 28 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --schedule-view` | Passed, 21 printed checks. A binding over 1 to 10 December shows ten days and 100,000; one from 11 December shows 21 days and 210,000 from its own first day; a monthly payment inside the coverage is shown, one across its edge refuses |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 123 printed checks. The amend action offers the whole replacement before delivery and the running amendment once it runs; a binding that keeps earlier terms refuses `gas_amendment_kept`; a trade whose day after its last has started refuses `gas_amendment_ended` |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 112 printed checks. The in-term trade cut at 20 November: the ticket lists both bindings with their coverage; the kept binding's schedule shows its days to 19 November, delivered days included, and the successor's from 20 November; a single payment across a cut refuses its schedule by name |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks, including a trade with a recorded quantity offered the running amendment |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks; a started original charge leaves only the running amendment |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 98 printed checks. Its recorded-cell assertion predated the cell's completeness fields and failed on master too; it now compares value, sources and completeness |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0419 after the swing chain |
+| Web ticket, Physical operations, bills and billing browser tests; `gas-retained-days` | Passed, 54 tests. The deal ticket browser test's ten day-quantity entry cases fail in this container with or without this change; hosted CI runs them |
+
+An independent adversarial review confirmed that 0419 leaves a stated day's
+judgment unchanged. It found that a ticket of an amended trade could not record
+a day, that a trade with only a recorded quantity was refused an amendment that
+would succeed, that a trade no day could amend was offered one, and that a
+refused lost reply kept its stale policy. Each is fixed, with a check.
+
+Not exercised natively: a payment crossing a binding's edge drawn with a share
+(it refuses instead); a gas-day clock that does not start at midnight under a
+coverage in the managed checks (the in-term trade's own clock is exercised); a
+source assignment of a kept binding that is no longer visible.
+
 ## Gas billing across bindings (D471)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with
