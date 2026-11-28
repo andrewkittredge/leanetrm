@@ -30,8 +30,9 @@ race the lock closes; a scheduled lifecycle billing action on an amended trade.
 ## Running gas amendments (D470)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 18.7 and Node 24.22. All data is synthetic.
-These are local results, not production activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The preview checks were run
+again on PostgreSQL 19 after the merge with D469.
 
 | Check | Result |
 | --- | --- |
@@ -42,7 +43,8 @@ These are local results, not production activation.
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 112 printed checks. The in-term demo trade restated from 20 November keeps 19,555 owed with its retained binding and is worth what it was; a fixed payment over 2 to 11 November cut at 9 November leaves 1,240 owed and 2,170 due with the retained days and 930 with the successor; a payment on the amended trade is refused |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks; whole replacement unchanged |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the pipeline outlook |
-| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migration 0414 installed after the swing chain |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migration 0417 installed after the swing chain |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check --gas-composition-check --gas-setup-check` | Passed, 109 printed checks |
 | `tools/check_all.py --group managed` | Passed, 2,958 printed checks |
 | `tools/check_all.py --group repository` | Passed |
 
