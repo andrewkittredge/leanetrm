@@ -606,7 +606,9 @@ def amendment_checks(c, query, manifest, context, body):
         _, candidate = book(proposed, quantity)  # The replacement programs are valid for a fresh booking.
         opened = ticket(held)
         assert opened['actions']['amend']['allowed']==available, (name, opened['actions']['amend'])
-        assert not available or opened['actions']['amend']['policy']==('running_gas_composition_forward_v1' if refusal=='gas_amendment_started' else policy), opened['actions']['amend']
+        # The ticket offers the amendment its booked terms allow; a started original charge leaves only the forward one.
+        offered = 'running_gas_composition_forward_v1' if name=='original capacity in its first day' else policy
+        assert not available or opened['actions']['amend']['policy']==offered, (name, opened['actions']['amend'])
         if name=='settled upfront premium':
             assert Fraction(c.call('gas/composition/editor', dict(context=context, tradeId=held['tradeId']))['valuation']['sides'][1]['presentValue'])==0
         draft = deepcopy(opened['draft'])

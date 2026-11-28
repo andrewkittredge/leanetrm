@@ -73,7 +73,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  let reason=typeof prior?.reason==='string'?prior.reason:'';
  // The amendment the trade read offers, and for the running amendment the gas day the new terms start; a retained request keeps its own.
  const replace='future_gas_composition_replace_v1',forward='running_gas_composition_forward_v1';
- let policy=typeof prior?.policy==='string'?prior.policy:undefined,effectiveDay=typeof prior?.effectiveDay==='string'?prior.effectiveDay:'';
+ let policy:string|undefined,effectiveDay=typeof prior?.effectiveDay==='string'?prior.effectiveDay:'';
  let definitionRevisionId=typeof prior?.definitionRevisionId==='string'?prior.definitionRevisionId:undefined;
  const view=document.createElement('div'),booking=document.createElement('section');
  booking.className='ticket-booking';booking.setAttribute('role','status');booking.hidden=true;
@@ -414,7 +414,8 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   const at=day;if(!current()||o.readOnly||!at||at.pending.command||recording||!o.opened||!quantityPolicy)return;
   recording=true;at.text='';draw();
   try{
-   const read=await o.api<GasQuantityView>('gas/quantities/read',{context:o.context(),tradeId:o.opened.tradeId,selectionPolicy:quantityPolicy,includeHistory:false});
+   // The day is recorded under the binding this ticket opened, the one that governs it.
+   const read=await o.api<GasQuantityView>('gas/quantities/read',{context:o.context(),tradeId:o.opened.tradeId,bindingId:o.opened.bindingId,selectionPolicy:quantityPolicy,includeHistory:false});
    if(!current())return;
    const row=read.rows.find(r=>r.sideCode===at.side&&r.day===at.day);
    if(!row)throw Error(`The trade has no daily quantity for ${at.side} on ${at.day}.`);
@@ -459,7 +460,8 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
    if(typeof r.definitionRevisionId!=='string'||!r.definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');definitionRevisionId=r.definitionRevisionId;
    const offered=r.actions.amend.policy;
    if(offered!==replace&&offered!==forward)throw Error('The trade read did not name a supported amendment.');
-   policy??=offered;
+   // A retained request resends its own body; any new request takes the amendment the trade read offers now.
+   policy=offered;
    if(policy===forward){
     if(!Array.isArray(r.bindings)||!r.bindings.length||r.bindings[r.bindings.length-1]!.instrumentId!==amendment.bindingId)
      throw Error('A running amendment starts from the trade\'s latest terms and shows every binding it keeps.');

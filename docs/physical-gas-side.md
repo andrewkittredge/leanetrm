@@ -462,8 +462,9 @@ under; a bill holds the determinations of every binding of the month, and its
 payments list each binding's coverage. `gas/billing/read` names each claim's
 instrument.
 
-The deal ticket offers the running amendment once a day has started or earlier
-terms are kept (D472). It asks for the effective gas day, shows read-only the
+The deal ticket offers the running amendment once a day has started, a
+quantity is recorded or earlier terms are kept, while some day could still
+take new terms (D472). It asks for the effective gas day, shows read-only the
 days each binding keeps, and refuses by name, when the day is previewed, the
 refusals that depend on it. A binding that keeps earlier terms refuses its own
 amendment (`gas_amendment_kept`). Its schedule shows the days it governs; a

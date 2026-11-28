@@ -179,6 +179,8 @@ test('a late day-record reply leaves the reopened ticket able to check its origi
   })()`);
   assert.equal(await evaluate("calls.filter(c=>c.path==='gas/quantities/status').length"),1);
   assert.equal(await evaluate("document.querySelector('.ticket-record')===null"),true);
+  // The day is read under the binding the ticket opened: an amended trade's days belong to one binding each.
+  assert.deepEqual(await evaluate("[...new Set(calls.filter(c=>c.path==='gas/quantities/read').map(c=>c.body.bindingId))]"),['binding-a']);
  });
 });
 

@@ -37,6 +37,7 @@ internal static class GasAmendments
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
   "gas_amendment_charge"=>"A retained charge's period contains the effective day.",
   "gas_amendment_billed"=>"A cash determination is recorded for a gas day on or after the effective day.",
+  "gas_amendment_ended"=>"Every gas day this trade could take new terms from has started. Nothing remains to amend.",
   "gas_amendment_kept"=>"This binding keeps earlier terms for the gas days before a later effective day. Amend the trade from its latest terms.",
   _=>null
  };
@@ -54,14 +55,15 @@ internal static class GasAmendments
   await using var q=ScheduleStore.Command(c,"SELECT security.gas_running_amendment_refusal($1,$2,$3,$4,$5,NULL)",catalog,trade,revision,binding,at);
   return await q.ExecuteScalarAsync(ct) as string;
  }
- // The whole replacement while nothing has started; once a day has started, or earlier terms are kept, the amendment from
- // a day the ticket states. Refusals that depend on that day are given when it is stated.
+ // The whole replacement while nothing has started and nothing is recorded; otherwise the amendment from a day the
+ // ticket states, when some day could take it. Refusals that depend on that day are given when it is stated.
  internal static async Task<GasTicketAvailability> Action(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,bool working,CancellationToken ct)
  {
   if(!working)return new(false,"Return to working data to amend this trade.");
   var code=await Refusal(c,catalog,trade,binding,revision,at,ct);
   if(code is null)return new(true,null,Policy);
-  if(code is "gas_amendment_started" or "gas_amendment_retained" or "gas_revision_conflict")
+  // The forward amendment keeps every day before its effective day, with the quantities recorded for them.
+  if(code is "gas_amendment_started" or "gas_amendment_retained" or "gas_amendment_operational" or "gas_revision_conflict")
   {
    var running=await RunningRefusal(c,catalog,trade,binding,revision,at,ct);
    if(running=="gas_amendment_effective")return new(true,null,RunningPolicy);

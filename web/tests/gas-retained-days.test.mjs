@@ -5,7 +5,7 @@ import {retainedDays} from '../dist/gas-retained-days.js';
 const kept={instrumentId:'kept',coverageFrom:null,coverageTo:'2041-02-01'},latest={instrumentId:'latest',coverageFrom:'2041-02-01',coverageTo:null};
 
 test('before a day is stated, every binding keeps its days until the effective day',()=>{
- assert.deepEqual(retainedDays([{instrumentId:'only',coverageFrom:null,coverageTo:null}],''),['Every gas day · current terms, kept before the effective day']);
+ assert.deepEqual(retainedDays([{instrumentId:'only',coverageFrom:null,coverageTo:null}],''),['All gas days of these terms · current terms, kept before the effective day']);
  assert.deepEqual(retainedDays([kept,latest],''),['Gas days before 2041-02-01 · earlier terms, kept before the effective day','Gas days from 2041-02-01 · current terms, kept before the effective day']);
 });
 

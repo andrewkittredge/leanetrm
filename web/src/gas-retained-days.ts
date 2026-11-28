@@ -4,7 +4,7 @@ export type GasBinding={instrumentId:string;coverageFrom:string|null;coverageTo:
 
 const dayBefore=(day:string)=>{const [y,m,d]=day.split('-').map(Number);return new Date(Date.UTC(y!,m!-1,d!-1)).toISOString().slice(0,10);};
 function span(from:string|null,to:string|null){
- if(from===null)return to===null?'Every gas day':`Gas days before ${to}`;
+ if(from===null)return to===null?'All gas days of these terms':`Gas days before ${to}`;
  return to===null?`Gas days from ${from}`:`Gas days from ${from} to ${dayBefore(to)}`;
 }
 

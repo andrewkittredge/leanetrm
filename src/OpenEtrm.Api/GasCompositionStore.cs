@@ -483,7 +483,8 @@ public sealed class GasCompositionStore(PreviewDatabase database)
      rows.Add(new{day=day.OperatingDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),day.Start,day.End,quantity=Ratio(q),quantitySource=selected?.Source??"contractual",meter=PhysicalGasStore.Meter(data,meters,day.OperatingDate,setup)});}
     quantities.Add(member.Code,qtotal??=ExactQuantity.FromRatio(new(0,1),member.Assignment.Quote.Quantity));
    }
-   // The schedule projection covers a whole instrument. A cash total over part of one is not stated from it.
+   // This total is of the whole instrument's projection. A binding over part of one states its cash only in its schedule,
+   // which shows the values wholly inside the days it governs.
    else if(held?.Coverage is null)
    {
     var q=ScheduleViews.TotalQuantity(sideView with{Recorded=null},member.Clock.Boundary);

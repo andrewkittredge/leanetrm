@@ -155,7 +155,8 @@ def check_restrictions(c,query,manifest,terms,context):
     c.call('gas/quantities/record',dict(context=after,tradeId=saved['tradeId'],expectedRevision=1,operationId=str(uuid4()),obligationId=obligation,
         kind='nominated',status='provisional',day='2021-01-01',quantity='98',evidence='Synthetic nomination',expectedPreviousId=None))
     blocked=read(saved)
-    assert not blocked['actions']['amend']['allowed'] and 'operational quantities' in blocked['actions']['amend']['reason']
+    # A recorded quantity refuses the whole replacement; the forward amendment keeps the day it was recorded for.
+    assert blocked['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},blocked['actions']['amend']
     request=dict(context=context,draft=blocked['draft'],tradeId=saved['tradeId'],bindingId=saved['instrumentId'],expectedRevision=1,
         definitionRevisionId=short['definitionRevisionId'],reason='Synthetic correction',policy='future_gas_composition_replace_v1')
     assert c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_operational'

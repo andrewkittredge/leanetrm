@@ -64,12 +64,14 @@ def run_checks(url,query,manifest):
         return json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(ordinal,instrument_id,coverage_from,coverage_to) ORDER BY ordinal)::text FROM trading.gas_revision_bindings WHERE trade_id='{trade}' AND revision={revision};"))
 
     saved=book();trade=saved['tradeId'];old=saved['instrumentId']
-    def opened(binding,revision,context=running):return c.call('tickets/trade',dict(context=context,tradeId=trade,bindingId=binding,revision=revision))
-    booked=opened(old,1,before);booked_draft=booked['draft']
+    # The amend action the ticket and the blotter offer for one binding.
+    def offered(binding,revision,context=running):
+        return c.call('trading/gas',dict(context={**context,'convention':'trading_workspace_v1'},tradeId=trade,bindingId=binding,revision=revision,instrumentType='physical_gas'))['amend']
+    booked=c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=old,revision=1));booked_draft=booked['draft']
+    assert booked['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':None}],booked['bindings']
     # Before delivery the whole term is replaced; once it runs, the ticket amends it from a stated gas day.
     assert booked['actions']['amend']=={'allowed':True,'reason':None,'policy':'future_gas_composition_replace_v1'},booked['actions']['amend']
-    assert opened(old,1)['actions']['amend']=={'allowed':True,'reason':None,'policy':RUNNING}
-    assert opened(old,1)['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':None}]
+    assert offered(old,1)=={'allowed':True,'reason':None,'policy':RUNNING},offered(old,1)
     obligation=rows(trade)['rows'][0]['obligationId']
     record(trade,1,obligation,'2021-01-05','98')
     assert bindings(trade,1)==[[1,old,None,None]]
@@ -106,9 +108,13 @@ def run_checks(url,query,manifest):
     # Delivered days stay in the book and with the parties they were delivered under.
     moved=stated('2021-02-01','2021-03-01','3.1');moved['trade']['book']=next(b['id'] for b in catalog['books'] if b['id']!=terms['bookId'])
     refused(amendment(saved,moved,'2021-02-01'),'gas_amendment_party')
+    # A trade whose every gas day, and the day after its last, has started offers no amendment.
+    ended=book(last='2021-01-06')
+    got=c.call('trading/gas',dict(context={**running,'convention':'trading_workspace_v1'},tradeId=ended['tradeId'],bindingId=ended['instrumentId'],revision=1,instrumentType='physical_gas'))['amend']
+    assert not got['allowed'] and got['reason'].startswith('Every gas day this trade could take new terms from has started'),got
     # An impossible day is refused by name.
     refused(amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-30'),'gas_amendment_effective')
-    print('PASS running gas amendment refusals: whole replacement, missing, impossible or started effective day, gap, earlier end, a quantity recorded on or after the effective day and a changed book; a billed trade is amended from a later day and its billed day corrected under its own instrument',flush=True)
+    print('PASS running gas amendment refusals: whole replacement, missing, impossible or started effective day, gap, earlier end, a quantity recorded on or after the effective day, a changed book and an ended trade; a billed trade is amended from a later day and its billed day corrected under its own instrument',flush=True)
 
     # From 1 February the price is 3.1.
     request=amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01')
@@ -123,10 +129,9 @@ def run_checks(url,query,manifest):
     assert positions(trade)==[(old,2,'2021-01-01','2021-02-01'),(new,2,'2021-02-01','2021-03-01')],positions(trade)
     # Before the amendment took effect the trade is as it was booked.
     assert positions(trade,before)==[(old,1,'2021-01-01','2021-03-01')]
-    # The ticket of the amended trade states every binding's days; it amends from the latest terms, never from a retained binding.
-    assert opened(new,2)['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':'2021-02-01'},{'instrumentId':new,'coverageFrom':'2021-02-01','coverageTo':None}]
-    assert opened(new,2)['actions']['amend']['policy']==RUNNING and opened(new,2)['actions']['amend']['allowed']
-    kept=opened(old,2)['actions']['amend']
+    # The amended trade is amended from its latest terms, never from a binding that keeps earlier days.
+    assert offered(new,2)=={'allowed':True,'reason':None,'policy':RUNNING},offered(new,2)
+    kept=offered(old,2)
     assert not kept['allowed'] and kept['reason'].startswith('This binding keeps earlier terms'),kept
     # A whole replacement would drop the retained days: a trade with retained terms is amended forward only.
     refused(amendment(saved,stated('2021-03-01','2021-04-01','3.2','2021-04-02T00:00:00Z'),None,revision=2,binding=new,rule='future_gas_composition_replace_v1'),'gas_amendment_retained')
@@ -169,14 +174,7 @@ def run_checks(url,query,manifest):
     last=extended['instrumentId']
     assert extended['revision']==3 and bindings(trade,3)==[[1,old,None,'2021-02-01'],[2,new,'2021-02-01','2021-03-01'],[3,last,'2021-03-01',None]]
     assert positions(trade)==[(old,3,'2021-01-01','2021-02-01'),(new,3,'2021-02-01','2021-03-01'),(last,3,'2021-03-01','2021-04-01')],positions(trade)
-    # A binding cut at the retained end shows its own days, with the payment wholly inside them.
-    middle=opened(new,3)
-    assert middle['scheduleRefusal'] is None,middle['scheduleRefusal']
-    assert [r['key'] for r in middle['schedule']['rows'] if r['level']=='day']==[f'2021-02-{d:02d}' for d in range(1,29)]
-    assert Fraction(middle['schedule']['totals']['gas.quantity']['value'])==2800,middle['schedule']['totals']['gas.quantity']
-    # A payment across a binding's first or last gas day is not split for display; the refusal names it.
-    assert opened(old,3)['scheduleRefusal']['code']=='schedule_view'
-    print('PASS running gas amendment extension: a second effective day at the retained end adds a third binding and leaves the first two as they were; a cut binding shows its own days',flush=True)
+    print('PASS running gas amendment extension: a second effective day at the retained end adds a third binding and leaves the first two as they were',flush=True)
     # A side of a cut binding that still runs at a later effective day is stated again. A second side, gas2, delivers from
     # 1 to 20 February under the terms from 1 February; terms from 1 March need not state it, but terms from 15 February do.
     sided=book();two=stated('2021-02-01','2021-03-01')
@@ -284,7 +282,34 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert cash(new,2)[0]=={'2026-12-10':-3569,'2027-01-10':-10912},cash(new,2)[0]
     # The trade named alone is not read as one of its bindings.
     assert c.call('gas/composition/editor',dict(context=working,tradeId=trade),expected=422)['code']=='gas_binding_required'
+    # The retained binding's November payment runs from 1 to 30 November, across the cut: its schedule is not split.
+    retained=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))
+    assert retained['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':'2026-11-20'},{'instrumentId':new,'coverageFrom':'2026-11-20','coverageTo':None}],retained['bindings']
+    assert retained['scheduleRefusal']['code']=='schedule_view' and 'crosses' in retained['scheduleRefusal']['message'],retained['scheduleRefusal']
+    assert not retained['actions']['amend']['allowed'] and retained['actions']['amend']['reason'].startswith('This binding keeps earlier terms')
     print('PASS running gas amendment value: the retained binding keeps 19,555 owed and 6,079 of December cash, the successor takes 3,569 and January, and together they are worth what the trade was',flush=True)
+
+    # Restated from 1 December, a month boundary, the retained binding keeps whole monthly payments: its schedule shows
+    # September to November, delivered days included, and the successor's shows December onward.
+    loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
+    restated=deepcopy(cash(old,1)[1])
+    for side in restated['sides']:
+        for name in('delivery_from','cash_start','floating_start'):
+            if name in side['values']:side['values'][name]='2026-12-01'
+    new=c.call('tickets/amend',dict(context=working,draft=restated,tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
+        reason='Synthetic restatement from 1 December',policy=RUNNING,effectiveDay='2026-12-01',operationId=str(uuid4())))['instrumentId']
+    refresh()
+    def days(binding):
+        read=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=binding,revision=2))
+        assert read['scheduleRefusal'] is None,read['scheduleRefusal']
+        return read['schedule'],[r['key'] for r in read['schedule']['rows'] if r['level']=='day']
+    kept,kept_days=days(old)
+    assert kept_days[0]==body['physicalSides'][0]['deliveryFrom'] and kept_days[-1]=='2026-11-30',(kept_days[0],kept_days[-1])
+    assert [r['key'] for r in kept['rows'] if r['level']=='month']==['2026-09','2026-10','2026-11'] and kept['deliveredLeaves']>0,kept['deliveredLeaves']
+    assert abs(Fraction(kept['totals']['gas.quantity']['value']))==100*len(kept_days),kept['totals']['gas.quantity']
+    later,later_days=days(new)
+    assert later_days[0]=='2026-12-01' and not set(kept_days)&set(later_days),later_days[0]
+    print('PASS running gas amendment schedules: a binding cut at a month boundary shows its own days and payments, and a payment across a cut is refused for display',flush=True)
 
     # One fixed payment of 3.1 for 100 a day from 2 to 11 November, due 10 December, cut at 9 November. At the close
     # 2 to 5 November have ended: 4 x 310 = 1,240 is owed. The retained days are 2 to 8 November, the successor's 9 to 11.
