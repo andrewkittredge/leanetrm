@@ -51,9 +51,12 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
                 Catalog, request.PolicyId, request.PolicyRevision, request.Action, request.Context.AsOf, request.Automatic);
             var billing = new GasCashBillingStore(database);
             var components = await billing.Components(c, selection.Billing.TradeId, new(null, source.ContextId!.Value, request.Context.AsOf), ct);
-            if (!components.Any(m => m.Id("instrument_id") == request.Target.BindingId))
-                throw new MarketDataException("gas_billing_conflict", "Retain the selected booked instrument.");
+            // Scheduled and dispatched billing reads one binding for each trade; an amended trade is billed by hand.
+            if (components.Select(m => m.Id("instrument_id")).Distinct().Count() > 1)
+                throw new MarketDataException("gas_billing_revision", "This gas trade holds terms for more than one period. Bill its days from the trade's billing panel.");
             var value = await billing.Prepare(c, new(null, source.ContextId!.Value, request.Context.AsOf), selection.Billing, ct, components);
+            if (value.InstrumentId != request.Target.BindingId)
+                throw new MarketDataException("gas_billing_conflict", "Retain the booked instrument that governs the selected gas day.");
             if (value.SourceId != selection.SourceId || value.PreviousId != selection.ExpectedPreviousId)
                 throw new MarketDataException("gas_billing_stale_preview", "Review the current final quantity and accepted predecessor.");
             return value;

@@ -4,7 +4,8 @@ import {trackEdits} from './edit-tracking.js';
 import {displayInstant} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type Payment={cashSlot:number;code:string;covered:boolean;reason:string|null};
+// Slots number each binding's own payments; a binding's coverage says which gas days its payments name.
+type Payment={cashSlot:number;instrumentId:string;coverageFrom:string|null;coverageTo:string|null;code:string;covered:boolean;reason:string|null};
 type Line={determinationId:string;cashSlot:number;day:string;amount:string};
 type Issued={id:string;ordinal:number;kind:string;payTotal:string;receiveTotal:string;currency:string;effectiveAt:string;evidence:string;lines:Line[]};
 type Missing={cashSlot:number;day:string};
@@ -44,8 +45,9 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
  const owner=o.actor(),workflow=o.workflow;
  let view:View|undefined,reviewed:{command:Record<string,unknown>;label:string}|undefined,busy=false,generation=0,disposed=false;
  const edits=trackEdits(form,[tableFilterControls],()=>workflow?.changed());
- const payment=(slot:number)=>view?.payments.find(p=>p.cashSlot===slot)?.code??String(slot);
- const days=(missing:Missing[])=>missing.map(m=>`${payment(m.cashSlot)} ${m.day}`).join(', ');
+ const period=(p:Payment)=>[p.coverageFrom?` · gas days from ${p.coverageFrom}`:'',p.coverageTo?` · gas days before ${p.coverageTo}`:''].join('');
+ const payment=(slot:number,day:string)=>view?.payments.find(p=>p.cashSlot===slot&&(p.coverageFrom===null||day>=p.coverageFrom)&&(p.coverageTo===null||day<p.coverageTo))?.code??String(slot);
+ const days=(missing:Missing[])=>missing.map(m=>`${payment(m.cashSlot,m.day)} ${m.day}`).join(', ');
  function writable(){return !disposed&&o.actor()===owner&&!!view?.canWrite&&!!workflow&&!workflow.pending();}
  function sync(){
   const blocked=busy||workflow?.busy()===true;
@@ -68,7 +70,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
   try{
    const data=await o.api<View>('gas/bills/read',{context:o.context(),tradeId:o.tradeId});if(disposed||o.actor()!==owner||epoch!==generation)return;
    view=data;
-   get('coverage').textContent='Payments on this trade\n'+data.payments.map(p=>`${p.code} · ${p.covered?'covered':'not covered · '+(notCovered[p.reason??'']??p.reason)}`).join('\n');
+   get('coverage').textContent='Payments on this trade\n'+data.payments.map(p=>`${p.code}${period(p)} · ${p.covered?'covered':'not covered · '+(notCovered[p.reason??'']??p.reason)}`).join('\n');
    options('month',data.months.map(m=>[m.month,monthLabel(m),m.state==='issued'||m.state==='refused']));
    options('scope',[[data.scopePolicy,scopes[data.scopePolicy]??data.scopePolicy]]);
    // Sequence is the document's retained ordinal within its trade and month. It is not a document number.
@@ -76,7 +78,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
    renderRegularTable(get('documents'),'gas-bills:'+o.tradeId,o.tradeId,['Month','Document','Sequence','Payments we pay','Payments we receive','Currency','Lines','Issued as of','Evidence'],
     issued.map(d=>[d.month,d.name,d.sequence,d.payTotal,d.receiveTotal,d.currency,String(d.lines.length),displayInstant(d.effectiveAt,o.zone()),d.evidence]),[2,3,4,6],()=>busy);
    renderRegularTable(get('lines'),'gas-bill-lines:'+o.tradeId,o.tradeId,['Month','Document','Sequence','Payment','Gas day','Amount','Currency'],
-    issued.flatMap(d=>d.lines.map(l=>[d.month,d.name,d.sequence,payment(l.cashSlot),l.day,l.amount,d.currency])),[2,5],()=>busy);
+    issued.flatMap(d=>d.lines.map(l=>[d.month,d.name,d.sequence,payment(l.cashSlot,l.day),l.day,l.amount,d.currency])),[2,5],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite?'Select a month and review its document.':'Bills are read only in this context.';
   }catch(error){if(!disposed&&epoch===generation){view=undefined;message.textContent=String(error);}}
   finally{busy=false;if(!disposed)sync();}
@@ -100,7 +102,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
    reviewed={command:{preview:request,previewHash:p.previewHash,contentDigest:p.contentDigest,expectedPreviousId:p.previousId,evidence},label:'Gas '+named(d.kind).toLowerCase()};
    const review=get('review');review.hidden=false;
    review.textContent=`${named(d.kind)} for ${month.slice(0,7)} · ${plural(d.lines.length,'line','lines')}\nPayments we pay: ${d.payTotal} ${d.currency}\nPayments we receive: ${d.receiveTotal} ${d.currency}\n`+
-    d.lines.map(l=>`${payment(l.cashSlot)} · ${l.day} · ${l.amount} ${d.currency}`).join('\n')+`\nEvidence: ${evidence}`;
+    d.lines.map(l=>`${payment(l.cashSlot,l.day)} · ${l.day} · ${l.amount} ${d.currency}`).join('\n')+`\nEvidence: ${evidence}`;
    confirm.textContent='Issue reviewed '+named(d.kind).toLowerCase();
    message.textContent='Review the lines and both totals, then issue.';
   }catch(error){if(!disposed)message.textContent=String(error);}

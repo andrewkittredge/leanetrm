@@ -450,12 +450,21 @@ day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
 Refused by name: a trade with a quantity recorded on or after the effective
-day, a payment, a cash determination or bill, delivery operations, facility or
-transport links, an exercise or quantity right, an imbalance cash-out, or a
-charge whose period holds the effective day. Until they read bindings, daily
-billing, recorded payments, monthly bills and any read that names an amended
-trade without a binding refuse it; billing discovery leaves it out of its page
-and names it, so automatic daily billing does not bill it. A retained binding's
+day, a payment, a cash determination for a day on or after it, delivery
+operations, facility or transport links, an exercise or quantity right, an
+imbalance cash-out, or a charge whose period holds the effective day.
+
+Daily billing and monthly bills read every binding (D471). A claim is named by
+payment slot and gas day, and the binding whose coverage holds the day resolves
+it: that instrument's payment, obligation, fixing and booked quantity. A
+retained day is billed and corrected under the instrument it was delivered
+under; a bill holds the determinations of every binding of the month, and its
+payments list each binding's coverage. `gas/billing/read` names each claim's
+instrument.
+
+Recorded payments, scheduled and dispatched lifecycle billing and any read that
+names an amended trade without a binding refuse it; billing discovery leaves it
+out of its page and names it, so automatic daily billing does not bill it. A retained binding's
 schedule view is not drawn, facility allocation choices do not offer its days,
 and it still needs market inputs for the days it no longer governs.
 

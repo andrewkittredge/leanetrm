@@ -28,7 +28,9 @@ def run_checks(url,query,manifest):
             deliveryFrom='2021-01-01',deliveryTo='2021-03-01',quantityBasis='per_operating_day',quantity='100',link=None,calendarPolicy=policy(False))],
         'cashSides':[dict(code='payment',role='consideration',share='1',direction='pay',source='gas',stage='delivery',price='3',tariffCode=None,
             paymentAt='2021-03-02T00:00:00Z',calendarPolicy=policy(True))]}
-    def book():return c.call('gas/composition/book',{**terms,'operationId':str(uuid4())})
+    def book(first='2021-01-01',last='2021-03-01'):
+        sides=[{**terms['physicalSides'][0],'deliveryFrom':first,'deliveryTo':last}]
+        return c.call('gas/composition/book',{**terms,'physicalSides':sides,'operationId':str(uuid4())})
     def rows(trade,context=running,binding=None):
         return c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1',**({'bindingId':binding} if binding else {})))
     def record(trade,revision,obligation,day,quantity,expected=200,kind='scheduled',status='provisional'):
@@ -50,6 +52,11 @@ def run_checks(url,query,manifest):
         next(s for s in draft['sides'] if s['code']=='payment')['values'].update(cash_start=first,cash_end=last,cash_price=price,cash_payment_at=paid or '2021-03-02T00:00:00Z')
         return draft
     def amend(request):return c.call('tickets/amend',{**request,'operationId':str(uuid4())})
+    def determine(trade,revision,day):
+        claim=billing(trade,revision,day);reviewed=c.call('gas/billing/preview',claim)
+        c.call('gas/billing/determine',dict(preview=claim,operationId=str(uuid4()),previewHash=reviewed['previewHash'],sourceId=reviewed['sourceId'],
+            expectedPreviousId=None,correctionDueAt=None,reason=None,evidence='Synthetic billing review'))
+        return reviewed
     def refused(request,code,status=422):
         got=c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=status)
         assert got['code']==code,(code,got)
@@ -79,19 +86,18 @@ def run_checks(url,query,manifest):
     record(blocked['tradeId'],1,blocked_obligation,'2021-02-10','97')
     refused(amendment(blocked,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_recorded')
     assert amend(amendment(blocked,stated('2021-02-11','2021-03-01','3.1'),'2021-02-11'))['revision']==2
-    # A day the trade has billed keeps its trade whole until billing reads bindings.
+    # A billed day stays with the terms it was billed under, so a billed trade may be amended from a later day.
     billed=book();billed_obligation=rows(billed['tradeId'])['rows'][0]['obligationId']
     record(billed['tradeId'],1,billed_obligation,'2021-01-01','100',kind='allocated',status='final')
-    claim=billing(billed['tradeId'],1,'2021-01-01');reviewed=c.call('gas/billing/preview',claim)
-    c.call('gas/billing/determine',dict(preview=claim,operationId=str(uuid4()),previewHash=reviewed['previewHash'],sourceId=reviewed['sourceId'],
-        expectedPreviousId=None,correctionDueAt=None,reason=None,evidence='Synthetic billing review'))
-    refused(amendment(billed,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_billed')
+    determine(billed['tradeId'],1,'2021-01-01')
+    assert amend(amendment(billed,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))['revision']==2
+    assert [(d['cash_slot'],d['day'],d['trade_revision']) for d in c.call('gas/billing/read',dict(context=running,tradeId=billed['tradeId']))['determinations']]==[(1,'2021-01-01',1)]
     # Delivered days stay in the book and with the parties they were delivered under.
     moved=stated('2021-02-01','2021-03-01','3.1');moved['trade']['book']=next(b['id'] for b in catalog['books'] if b['id']!=terms['bookId'])
     refused(amendment(saved,moved,'2021-02-01'),'gas_amendment_party')
     # An impossible day is refused by name.
     refused(amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-30'),'gas_amendment_effective')
-    print('PASS running gas amendment refusals: whole replacement, missing, impossible or started effective day, gap, earlier end, a quantity recorded on or after the effective day, a billed day and a changed book',flush=True)
+    print('PASS running gas amendment refusals: whole replacement, missing, impossible or started effective day, gap, earlier end, a quantity recorded on or after the effective day and a changed book; a billed trade is amended from a later day',flush=True)
 
     # From 1 February the price is 3.1.
     request=amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01')
@@ -108,11 +114,15 @@ def run_checks(url,query,manifest):
     assert positions(trade,before)==[(old,1,'2021-01-01','2021-03-01')]
     # A whole replacement would drop the retained days: a trade with retained terms is amended forward only.
     refused(amendment(saved,stated('2021-03-01','2021-04-01','3.2','2021-04-02T00:00:00Z'),None,revision=2,binding=new,rule='future_gas_composition_replace_v1'),'gas_amendment_retained')
-    # Reads that name the trade alone, and billing, refuse by name rather than show part of it.
+    # Reads that name the trade alone refuse by name rather than show part of it.
     assert c.call('gas/composition/editor',dict(context=running,tradeId=trade),expected=422)['code']=='gas_binding_required'
     assert c.call('gas/quantities/read',dict(context=running,tradeId=trade,selectionPolicy='operational_projection_v1'),expected=422)['code']=='gas_quantity_binding'
-    assert c.call('gas/bills/read',dict(context=running,tradeId=trade),expected=422)['code']=='gas_bill_revision'
-    assert c.call('gas/billing/preview',billing(trade,2,'2021-01-04'),expected=422)['code']=='gas_billing_revision'
+    # Billing reads every binding: each payment names its instrument and the gas days it covers.
+    assert [(p['cashSlot'],p['instrumentId'],p['coverageFrom'],p['coverageTo']) for p in c.call('gas/bills/read',dict(context=running,tradeId=trade))['payments']]==[
+        (1,old,None,'2021-02-01'),(1,new,'2021-02-01',None)]
+    claims=c.call('gas/billing/read',dict(context=running,tradeId=trade))['claims']
+    assert {(c_['instrumentId'],c_['day'][:7],Fraction(c_['price'])) for c_ in claims}=={(old,'2021-01',3),(new,'2021-02',Fraction('3.1'))},claims[:2]
+    assert len(claims)==59 and len({(c_['cashSlot'],c_['day']) for c_ in claims})==59
     operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
     work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[terms['bookId']],**{'from':'2021-01-01','to':'2021-01-03'},
         selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',after=None,limit=8))
@@ -120,7 +130,7 @@ def run_checks(url,query,manifest):
     # The rest of the book still lists: one amended trade does not stop its discovery.
     assert work['items'] and all(i['selection']['tradeId']!=trade for i in work['items']),work['items']
     print('PASS running gas amendment: one trade, its booked instrument kept to the effective day and a successor from it on; exact retry and status; the earlier view unchanged; '
-        'a whole replacement, trade-level reads and billing refuse by name',flush=True)
+        'a whole replacement and trade-level reads refuse by name; billing reads each binding over its days; discovery names the amended trade',flush=True)
 
     # Quantities: the January fact is still the retained binding's, and each day is recorded under the binding that governs it.
     kept=rows(trade,binding=old);fresh=rows(trade,binding=new)
@@ -160,7 +170,42 @@ def run_checks(url,query,manifest):
     # The 3 February schedule is still the second binding's.
     assert next(r for r in rows(trade,binding=new)['rows'] if r['day']=='2021-02-03')['selected']=={'numerator':'95','denominator':'1'}
     print('PASS running gas amendment from an earlier day: a later binding is dropped, the one holding the day is cut, and its recorded facts stay',flush=True)
+    billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running):
+    """Days before the effective day bill under the booked terms and days from it under the new ones; one bill holds both."""
+    # Booked for 1 to 10 January at 3; before delivery starts, amended from 6 January at 3.1.
+    saved=book(first='2021-01-01',last='2021-01-11');trade=saved['tradeId'];old=saved['instrumentId']
+    amended=amend({**amendment(saved,stated('2021-01-06','2021-01-11','3.1'),'2021-01-06'),'context':before});new=amended['instrumentId']
+    kept=rows(trade,binding=old)['rows'][0]['obligationId'];fresh=rows(trade,binding=new)['rows'][0]['obligationId']
+    days=[f'2021-01-{d:02d}' for d in range(1,11)]
+    for day in days:record(trade,2,kept if day<'2021-01-06' else fresh,day,'100',kind='allocated',status='final')
+    # A day is billed under the binding that governs it, whatever slot each instrument gives its payment.
+    amounts={day:Fraction(determine(trade,2,day)['amount']) for day in days}
+    assert amounts=={**{d:-300 for d in days[:5]},**{d:-310 for d in days[5:]}},amounts
+    recorded=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(day::text,instrument_id,trade_revision) ORDER BY day)::text FROM trading.gas_cash_determinations WHERE trade_id='{trade}';"))
+    assert recorded==[[d,old if d<'2021-01-06' else new,2] for d in days],recorded
+    # A day after the last terms end is no claim of any binding.
+    assert c.call('gas/billing/preview',billing_claim(running,trade,'2021-01-12'),expected=422)['code']=='gas_billing_interval'
+    # One January bill holds the determinations of both bindings.
+    read=c.call('gas/bills/read',dict(context=running,tradeId=trade))
+    (month,)=read['months']
+    assert (month['month'],month['state'],month['missing'])==('2021-01-01','ready',[]),month
+    reviewed=dict(context=running,tradeId=trade,expectedRevision=2,month='2021-01-01',scopePolicy='gas_trade_month_gross_v1')
+    value=c.call('gas/bills/preview',reviewed)
+    assert [(l['cashSlot'],l['day'],Fraction(l['amount'])) for l in value['document']['lines']]==[(1,d,amounts[d]) for d in days],value['document']
+    assert Fraction(value['document']['payTotal'])==-3050,value['document']
+    bill=c.call('gas/bills/issue',dict(preview=reviewed,operationId=str(uuid4()),previewHash=value['previewHash'],contentDigest=value['contentDigest'],
+        expectedPreviousId=None,evidence='Synthetic bill across two bindings'))
+    assert (bill['ordinal'],Fraction(bill['payTotal']))==(1,-3050),bill
+    print('PASS running gas billing across bindings: each day billed under the binding that governs it, at its own price, and one bill over both',flush=True)
+
+
+def billing_claim(context,trade,day):
+    return dict(context=context,tradeId=trade,expectedRevision=2,cashSlot=1,day=day,selectionPolicy='final_allocated_billing_v1',
+        profile='gas_final_daily_fixed_cash_v1',decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
 
 
 def valuation_checks(c,query,manifest,frame,context,body,load,refresh):

@@ -102,13 +102,16 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                 request.After is null ? DBNull.Value : JsonSerializer.Serialize(request.After, LifecycleNative.Json), request.Limit);
             var items = new List<GasBillingWorkItem>();
             var metadata = new Dictionary<Guid, ImmutableArray<System.Text.Json.JsonElement>>();
-            var quantities = new Dictionary<Guid, GasCashBillingStore.BillingInputs>();
+            var quantities = new Dictionary<(Guid Trade, Guid Instrument), GasCashBillingStore.BillingInputs>();
             foreach (var row in page.GetProperty("rows").EnumerateArray())
             {
                 var trade = row.Id("trade_id"); var slot = int.Parse(row.Text("slot"), CultureInfo.InvariantCulture);
                 if (!metadata.TryGetValue(trade, out var components))
                     metadata.Add(trade, components = await new GasCashBillingStore(database).Components(c, trade, new(null, scope.Context.ContextId!.Value, scope.At), ct));
-                var component = components.Single(m => int.Parse(m.Text("slot"), CultureInfo.InvariantCulture) == slot);
+                var component = GasCashBillingStore.Component(components, slot, DateWorkspace.Date(row.Text("native_day")));
+                if (component.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    throw new MarketDataException("gas_billing_interval", "A billing occurrence lies outside every binding of its trade.");
+                var binding = (trade, component.Id("instrument_id"));
                 var selection = new GasBillingSelection(trade, int.Parse(row.Text("revision"), CultureInfo.InvariantCulture), slot, row.Text("native_day"),
                     request.SelectionPolicy, request.Profile, int.Parse(component.Text("display_minor_units"), CultureInfo.InvariantCulture), GasCashBilling.RoundingImplementation);
                 string state; string? reason = null; GasCashBillingStore.Prepared? prepared = null;
@@ -117,9 +120,9 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                 {
                     try
                     {
-                        if (!quantities.TryGetValue(trade, out var inputs))
-                            quantities.Add(trade, inputs = await new GasCashBillingStore(database).LoadInputs(c, new(null, scope.Context.ContextId!.Value, scope.At),
-                                trade, from, to, request.SelectionPolicy, ct));
+                        if (!quantities.TryGetValue(binding, out var inputs))
+                            quantities.Add(binding, inputs = await new GasCashBillingStore(database).LoadInputs(c, new(null, scope.Context.ContextId!.Value, scope.At),
+                                trade, component, from, to, request.SelectionPolicy, ct));
                         prepared = await new GasCashBillingStore(database).Prepare(c, new(null, scope.Context.ContextId!.Value, scope.At), selection, ct, components, inputs);
                         state = prepared.AlreadyDetermined ? "already_determined" : prepared.PreviousId is not null ? "needs_correction" :
                             prepared.Reconciliation.Status == "matched" ? "ready" : "review_required";
@@ -128,7 +131,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                     { state = "unsupported_terms"; reason = error.Code; }
                     catch (MarketDataException error) when (error.Code == "gas_quantity_selection")
                     {
-                        var heads = quantities[trade].Quantities.Heads;
+                        var heads = quantities[binding].Quantities.Heads;
                         var hasFinal = heads.Any(h => h.Id("obligation_id") == component.Id("obligation_id") && h.Text("day") == selection.Day && h.Text("kind") == "allocated" && h.Text("status") == "final");
                         state = hasFinal ? "input_refused" : "waiting_for_final"; reason = error.Code;
                     }

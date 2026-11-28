@@ -1,7 +1,7 @@
 # Amending a running trade: design
 
 Status: the first three slices below are implemented (D439, D440, D441), the
-third within the limits it states, and the first increment of the fourth (D470). The remaining slices are designed here and not
+third within the limits it states, and the first two increments of the fourth (D470, D471). The remaining slices are designed here and not
 built. This document records the contract, the
 alternatives considered and the facts that decide the order of work.
 
@@ -209,7 +209,8 @@ Proposed:
 A gas trade revision holds bindings, each an instrument and the gas days it
 governs. A running amendment keeps the earlier instruments for the days before
 its effective day, so the started obligations and the facts recorded against
-them stay where they are. The first increment carries daily quantities; see
+them stay where they are. The first increment carries daily quantities and the
+second daily billing and monthly bills; see
 [its design](2026-11-28-running-gas-amendment-design.md).
 
 ## Slice 5: gas storage (blocked)
