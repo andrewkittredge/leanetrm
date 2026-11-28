@@ -67,6 +67,16 @@ RETURNS SETOF trading.gas_revision_bindings LANGUAGE sql STABLE SET search_path=
 ALTER FUNCTION trading.gas_bindings(uuid,uuid,integer,date) OWNER TO openetrm_security_owner;
 REVOKE ALL ON FUNCTION trading.gas_bindings(uuid,uuid,integer,date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION trading.gas_bindings(uuid,uuid,integer,date) TO openetrm_runtime,openetrm_risk_worker;
+-- A stated effective day as a date, or null when it is not one.
+CREATE FUNCTION trading.gas_effective_day(stated text) RETURNS date LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
+DECLARE day date;BEGIN
+ IF stated IS NULL OR stated!~'^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RETURN NULL;END IF;
+ BEGIN day=stated::date;EXCEPTION WHEN datetime_field_overflow OR invalid_datetime_format THEN RETURN NULL;END;
+ RETURN CASE WHEN isfinite(day) THEN day END;
+END$$;
+ALTER FUNCTION trading.gas_effective_day(text) OWNER TO openetrm_security_owner;
+REVOKE ALL ON FUNCTION trading.gas_effective_day(text) FROM PUBLIC;
+
 -- Whether a running trade may take new terms from an effective gas day. One rule serves the ticket and the writer.
 -- Whatever this increment cannot carry across an amendment refuses by name; nothing is dropped.
 CREATE FUNCTION security.gas_running_amendment_refusal(catalog uuid,trade uuid,expected integer,binding uuid,valuation timestamptz,effective date) RETURNS text
@@ -85,14 +95,14 @@ DECLARE h trading.gas_trade_revisions;last_day date;BEGIN
  THEN RAISE EXCEPTION 'No current gas source authority' USING ERRCODE='42501';END IF;
  IF(h.revision,h.instrument_id) IS DISTINCT FROM(expected,binding) OR valuation IS NULL OR NOT isfinite(valuation) OR valuation<h.effective_at THEN RETURN 'gas_revision_conflict';END IF;
  IF effective IS NULL OR NOT isfinite(effective) THEN RETURN 'gas_amendment_effective';END IF;
- -- The effective day has started on a retained side once that side's own gas day has begun, or once the day before it has ended.
+ -- A retained side's gas days start a fixed 24 hours apart, so any one of them states when the effective day starts on
+ -- that side's own clock. A side that cannot state it cannot prove the day unstarted.
  IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b
   JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id,m.role)=(b.catalog_id,b.instrument_id,'physical')
   JOIN trading.instrument_side_schedules s ON(s.catalog_id,s.instrument_id,s.slot)=(m.catalog_id,m.instrument_id,m.slot)
-  JOIN trading.side_schedule_grids g ON(g.catalog_id,g.schedule_id)=(s.catalog_id,s.schedule_id)
-  WHERE cardinality(g.operating_days)=1 AND(
-   g.operating_days[1]>=effective-date '0001-01-01' AND g.origin<=valuation OR
-   g.operating_days[1]=effective-date '0001-01-01'-1 AND g.origin+((g.selection[1]+g.lengths[1])*g.step_ticks/10)*interval '1 microsecond'<=valuation))
+  WHERE NOT EXISTS(SELECT 1 FROM trading.side_schedule_grids g WHERE(g.catalog_id,g.schedule_id)=(s.catalog_id,s.schedule_id) AND cardinality(g.operating_days)=1)
+   OR EXISTS(SELECT 1 FROM trading.side_schedule_grids g WHERE(g.catalog_id,g.schedule_id)=(s.catalog_id,s.schedule_id) AND cardinality(g.operating_days)=1
+    AND g.origin+(effective-(date '0001-01-01'+g.operating_days[1]))*interval '24 hours'<=valuation))
  THEN RETURN 'gas_amendment_effective';END IF;
  -- A day before the effective day is retained, and the effective day leaves no gap after the last retained day.
  SELECT max(least(m.delivery_to,coalesce(b.coverage_to,m.delivery_to))) INTO last_day FROM trading.gas_bindings(catalog,trade,h.revision) b
@@ -140,17 +150,20 @@ ALTER FUNCTION security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,tim
 REVOKE ALL ON FUNCTION security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamptz,date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamptz,date) TO openetrm_runtime;
 
--- The stated terms, once built: they start on the effective day and reach the last retained day.
+-- The stated terms, once built: they start on the effective day and carry every running physical side to its end.
 CREATE FUNCTION trading.require_gas_running_terms(catalog uuid,trade uuid,head integer,successor uuid,effective date) RETURNS void
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE first_day date;last_day date;retained date;BEGIN
- SELECT min(m.delivery_from),max(m.delivery_to) INTO first_day,last_day FROM trading.gas_component_terms m WHERE(m.catalog_id,m.instrument_id,m.role)=(catalog,successor,'physical');
+DECLARE first_day date;BEGIN
+ SELECT min(m.delivery_from) INTO first_day FROM trading.gas_component_terms m WHERE(m.catalog_id,m.instrument_id,m.role)=(catalog,successor,'physical');
  IF first_day IS DISTINCT FROM effective OR EXISTS(SELECT 1 FROM trading.gas_component_terms m WHERE(m.catalog_id,m.instrument_id)=(catalog,successor) AND m.delivery_from<effective)
  THEN RAISE EXCEPTION 'gas_amendment_effective';END IF;
- SELECT max(least(m.delivery_to,coalesce(b.coverage_to,m.delivery_to))) INTO retained FROM trading.gas_bindings(catalog,trade,head) b
-  JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id,m.role)=(b.catalog_id,b.instrument_id,'physical')
-  WHERE(b.coverage_to IS NULL OR m.delivery_from<b.coverage_to) AND(b.coverage_from IS NULL OR b.coverage_from<m.delivery_to);
- IF last_day<retained THEN RAISE EXCEPTION 'gas_amendment_term';END IF;
+ -- Each physical side still running at the effective day is stated again, under its code, to at least its own end.
+ -- Dropping one or ending it earlier is a termination of that side.
+ IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,head) b
+  JOIN trading.gas_component_terms r ON(r.catalog_id,r.instrument_id,r.role)=(b.catalog_id,b.instrument_id,'physical')
+  WHERE b.coverage_to IS NULL AND r.delivery_to>effective AND NOT EXISTS(SELECT 1 FROM trading.gas_component_terms n
+   WHERE(n.catalog_id,n.instrument_id,n.role,n.code)=(catalog,successor,'physical',r.code) AND n.delivery_to>=r.delivery_to))
+ THEN RAISE EXCEPTION 'gas_amendment_term';END IF;
 END$$;
 ALTER FUNCTION trading.require_gas_running_terms(uuid,uuid,integer,uuid,date) OWNER TO openetrm_security_owner;
 REVOKE ALL ON FUNCTION trading.require_gas_running_terms(uuid,uuid,integer,uuid,date) FROM PUBLIC;
@@ -162,7 +175,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   ('security.gas_position_scope(uuid,uuid[],uuid[],uuid[])','d8d5687e69fa6dad4152120e4d22a0e9757e2ab733609c05edda943641bf3765',jsonb_build_array(
     jsonb_build_array($b$  SELECT r.* FROM heads r
   JOIN trading.books b ON$b$,$a$  SELECT r.catalog_id,r.trade_id,r.book_id,g.instrument_id FROM heads r
-  JOIN trading.gas_revision_bindings g ON(g.catalog_id,g.trade_id,g.revision)=(r.catalog_id,r.trade_id,r.revision)
+  LEFT JOIN trading.gas_revision_bindings g ON(g.catalog_id,g.trade_id,g.revision)=(r.catalog_id,r.trade_id,r.revision)
   JOIN trading.books b ON$a$))),
   ('security.require_gas_quantity_trade(uuid,uuid,boolean)','e6451f77763f963995449650a0a59e8bf1a0d3da72eca423173470a4f1fcfa4e',jsonb_build_array(
     jsonb_build_array($b$ OR EXISTS(SELECT 1 FROM trading.gas_component_terms m WHERE(m.catalog_id,m.instrument_id)=(catalog,h.instrument_id) AND NOT EXISTS($b$,
@@ -187,17 +200,50 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$ IF head.revision IS DISTINCT FROM(p->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_bill_conflict';END IF;$b$,
      $a$ IF head.revision IS DISTINCT FROM(p->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_bill_conflict';END IF;
  IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,head.revision))<>1 THEN RAISE EXCEPTION 'gas_bill_revision';END IF;$a$))),
+  -- A whole replacement replaces every day of one instrument. A head that retains earlier terms is amended forward.
+  ('security.gas_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone)','d7b5b3ce55c9ec4fe2fb84933b3056886cf2c524b3d00d7ac29f1ab4451f382b',jsonb_build_array(
+    jsonb_build_array($b$ IF h.trade_id IS NULL THEN RETURN 'gas_revision_conflict';END IF;$b$,
+     $a$ IF h.trade_id IS NULL THEN RETURN 'gas_revision_conflict';END IF;
+ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,h.revision))<>1 THEN RETURN 'gas_amendment_retained';END IF;$a$))),
+  -- Daily billing, its discovery and recorded payments read one instrument for each trade until they read bindings.
+  -- A trade with several refuses by name rather than leave days out.
+  ('security.record_gas_billing(uuid,jsonb,timestamp with time zone,uuid,jsonb)','7adeeca5b5ff55ec10fe336defca0e558475047d1815d9d535c984134b3f917f',jsonb_build_array(
+    jsonb_build_array($b$ IF head.revision IS DISTINCT FROM(p->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;$b$,
+     $a$ IF head.revision IS DISTINCT FROM(p->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;
+ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,head.revision))<>1 THEN RAISE EXCEPTION 'gas_billing_revision';END IF;$a$))),
+  ('security.read_gas_billing_components(uuid,uuid,uuid,timestamp with time zone)','d5c0df4cfb3a1e52f0ed9e136aee3e8d0cfe809a21a398ebf039597c7ee6e0ef',jsonb_build_array(
+    jsonb_build_array($b$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;$b$,
+     $a$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;
+ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,h.revision))<>1 THEN RAISE EXCEPTION 'gas_billing_revision';END IF;$a$))),
+  ('security.read_gas_billing_page(uuid,uuid[],uuid,timestamp with time zone,date,date,jsonb,integer)','a60498bd7f3da4b1e46f742647352c0255bed9c65ccb41cd95ce31be3714663d',jsonb_build_array(
+    jsonb_build_array($b$ FOR r IN SELECT h.trade_id,h.instrument_id,h.revision,h.book_id,m.slot FROM$b$,
+     $a$ IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions t WHERE t.catalog_id=catalog
+   AND security.ppa_visible_at(t.catalog_id,t.publication_order,t.effective_at,context,as_of) ORDER BY trade_id,revision DESC)h
+  WHERE h.book_id=ANY(books) AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))<>1)
+ THEN RAISE EXCEPTION 'gas_billing_revision';END IF;
+ FOR r IN SELECT h.trade_id,h.instrument_id,h.revision,h.book_id,m.slot FROM$a$))),
+  ('security.record_gas_cash_payment(uuid,jsonb,timestamp with time zone)','25f2be71b6fcb2e43d2ea3a3240598b1b62a82e098fbc94d665f14ba513a13e1',jsonb_build_array(
+    jsonb_build_array($b$ IF head.revision IS DISTINCT FROM(body->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_payment_conflict';END IF;$b$,
+     $a$ IF head.revision IS DISTINCT FROM(body->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_payment_conflict';END IF;
+ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,head.revision))<>1 THEN RAISE EXCEPTION 'gas_payment_revision';END IF;$a$))),
   ('security.write_gas_composition(uuid,jsonb,timestamp with time zone,boolean)','33709838739024ff2f7ec2373fab38511142e8a908fd16a8ccc81543d47aad15',jsonb_build_array(
     jsonb_build_array($b$'reason','amendmentPolicy','exerciseRights'$b$,$a$'reason','amendmentPolicy','effectiveDay','exerciseRights'$a$),
     jsonb_build_array($b$  IF body->>'amendmentPolicy' IS DISTINCT FROM 'future_gas_composition_replace_v1' OR body->>'expectedRevision' IS NULL$b$,
      $a$  IF body->>'amendmentPolicy' IS NULL OR body->>'amendmentPolicy' NOT IN('future_gas_composition_replace_v1','running_gas_composition_forward_v1')
    OR(body->>'amendmentPolicy'='running_gas_composition_forward_v1')<>(body->>'effectiveDay' IS NOT NULL)
-   OR body->>'effectiveDay' IS NOT NULL AND body->>'effectiveDay'!~'^[0-9]{4}-[0-9]{2}-[0-9]{2}$' OR body->>'expectedRevision' IS NULL$a$),
+   OR body->>'effectiveDay' IS NOT NULL AND trading.gas_effective_day(body->>'effectiveDay') IS NULL OR body->>'expectedRevision' IS NULL$a$),
     jsonb_build_array($b$  refusal=security.gas_amendment_refusal(catalog,(body->>'tradeId')::uuid,(body->>'expectedRevision')::integer,(body->>'bindingId')::uuid,valuation);$b$,
      $a$  refusal=CASE WHEN body->>'effectiveDay' IS NULL THEN security.gas_amendment_refusal(catalog,(body->>'tradeId')::uuid,(body->>'expectedRevision')::integer,(body->>'bindingId')::uuid,valuation)
    ELSE security.gas_running_amendment_refusal(catalog,(body->>'tradeId')::uuid,(body->>'expectedRevision')::integer,(body->>'bindingId')::uuid,valuation,(body->>'effectiveDay')::date) END;$a$),
     jsonb_build_array($b$ INSERT INTO trading.gas_trade_revisions VALUES(catalog,trade,CASE WHEN amending THEN amend_head.revision+1 ELSE 1 END,instrument,book,operation,q.actor_id,base,NULL,(body->>'legalEntityId')::uuid,(body->>'legalEntityRevision')::integer,(body->>'counterpartyId')::uuid,(body->>'counterpartyRevision')::integer,publication,valuation);$b$,
-     $a$ IF body->>'effectiveDay' IS NOT NULL THEN PERFORM trading.require_gas_running_terms(catalog,trade,amend_head.revision,instrument,(body->>'effectiveDay')::date);END IF;
+     $a$ IF NOT amending AND body ? 'effectiveDay' THEN RAISE EXCEPTION 'gas_composition_input';END IF;
+ IF body->>'effectiveDay' IS NOT NULL THEN
+  -- Retained days stay under the book and parties they were delivered under, so a running amendment keeps them.
+  IF(amend_head.book_id,amend_head.legal_entity_id,amend_head.legal_entity_revision,amend_head.counterparty_id,amend_head.counterparty_revision) IS DISTINCT FROM
+   (book,(body->>'legalEntityId')::uuid,(body->>'legalEntityRevision')::integer,(body->>'counterpartyId')::uuid,(body->>'counterpartyRevision')::integer)
+  THEN RAISE EXCEPTION 'gas_amendment_party';END IF;
+  PERFORM trading.require_gas_running_terms(catalog,trade,amend_head.revision,instrument,(body->>'effectiveDay')::date);
+ END IF;
  INSERT INTO trading.gas_trade_revisions VALUES(catalog,trade,CASE WHEN amending THEN amend_head.revision+1 ELSE 1 END,instrument,book,operation,q.actor_id,base,NULL,(body->>'legalEntityId')::uuid,(body->>'legalEntityRevision')::integer,(body->>'counterpartyId')::uuid,(body->>'counterpartyRevision')::integer,publication,valuation,(body->>'effectiveDay')::date);$a$)))
  )v(signature,hash,changes) LOOP
   definition=pg_get_functiondef(to_regprocedure(target.signature));

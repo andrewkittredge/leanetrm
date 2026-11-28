@@ -85,7 +85,7 @@ internal static class GasPortfolio
       BindingStates=states.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary(),
       AccountingFacts=accounting.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary()});
     result.Add(new(source.Data,source.Frame,snapshot,portfolio,[..measured.Select(h=>h.Evidence)],measured.Key)
-     {ExerciseHoldings=[..measured.Where(h=>exercises.ContainsKey(h.Trade.Id)).Select(h=>exercises[h.Trade.Id])]});
+     {ExerciseHoldings=[..measured.Select(h=>h.Trade.Id).Distinct().Where(exercises.ContainsKey).Select(id=>exercises[id])]});
    }
   }
   return result.ToImmutable();

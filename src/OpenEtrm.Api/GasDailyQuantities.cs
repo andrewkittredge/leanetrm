@@ -13,7 +13,7 @@ using OpenEtrm.Shared.Numerics;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-// BindingId selects one binding of the trade's head revision. Without it the read is of the revision's own instrument.
+// BindingId selects one binding of the trade's head revision. A trade with several bindings requires it.
 public sealed record GasDailyReadRequest(FuturesReadRequest Context,Guid TradeId,string SelectionPolicy,bool IncludeHistory=true,bool MeasurePerformance=false,Guid? BindingId=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasDailyWriteRequest(FuturesReadRequest Context,Guid TradeId,int ExpectedRevision,Guid OperationId,Guid ObligationId,string Kind,string Status,string Day,[property:JsonRequired]string? Quantity,string Evidence,[property:JsonRequired]Guid? ExpectedPreviousId);
@@ -35,19 +35,23 @@ public sealed class GasDailyQuantities(PreviewDatabase database)
  internal async Task<Selection> Select(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? obligation=null,DateOnly? day=null,Guid? binding=null)
   =>Select(await Load(c,contextId,at,trade,policy,includeHistory,ct,binding),at,policy,obligation,day);
  // The header is the trade's head revision with one of its bindings: that binding's instrument, the quantity of the
- // revision that booked it, and the gas days it governs. Without a named binding it is the revision's own instrument.
+ // revision that booked it, and the gas days it governs. A trade with several bindings requires the binding to be named.
  internal async Task<Inputs> Load(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? binding=null)
  {
   var timer=Stopwatch.StartNew();var marks=new List<double>();void Mark()=>marks.Add(timer.Elapsed.TotalMilliseconds-marks.Sum());
   await using(var authority=ScheduleStore.Command(c,"SELECT security.require_gas_quantity_trade($1,$2,false)",database.Manifest.CatalogId,trade))await authority.ExecuteNonQueryAsync(ct);
   var header=(await PreviewDatabase.Rows(c,"""
-   SELECT(to_jsonb(r)||jsonb_build_object('instrument_id',b.instrument_id,'quantity',o.quantity,'coverage_from',b.coverage_from,'coverage_to',b.coverage_to))::text
+   SELECT(to_jsonb(r)||jsonb_build_object('instrument_id',b.instrument_id,'quantity',o.quantity,'coverage_from',b.coverage_from,'coverage_to',b.coverage_to,
+    'bindings',(SELECT count(*) FROM trading.gas_revision_bindings x WHERE(x.catalog_id,x.trade_id,x.revision)=(r.catalog_id,r.trade_id,r.revision))))::text
    FROM(SELECT * FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id)=($1,$2) ORDER BY revision DESC LIMIT 1)r
    JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision)=(r.catalog_id,r.trade_id,r.revision) AND b.instrument_id=coalesce($3,r.instrument_id)
    CROSS JOIN LATERAL(SELECT o.quantity FROM trading.gas_trade_revisions o
     WHERE(o.catalog_id,o.trade_id,o.instrument_id)=(b.catalog_id,b.trade_id,b.instrument_id) AND o.revision<=r.revision ORDER BY o.revision DESC LIMIT 1)o
    """,[database.Manifest.CatalogId,trade,(object?)binding??DBNull.Value],ct)).SingleOrDefault();
   if(header.ValueKind!=JsonValueKind.Object)throw new MarketDataException("gas_quantity_binding","The selected binding is not one of this gas trade's current bindings.");
+  // A read that names no binding is of a trade with one. It never chooses among several.
+  if(binding is null&&header.Text("bindings")!="1")
+   throw new MarketDataException("gas_quantity_binding","This gas trade holds terms for more than one period. Select one of its bindings.");
   var obligations=await PreviewDatabase.Rows(c,"""
    SELECT row_to_json(x)::text FROM(SELECT o.*,m.code,m.ratio_n::text,m.ratio_d::text,m.pipeline_code,m.zone_code,m.point_code,m.quantity_policy
    FROM trading.gas_delivery_obligations o JOIN trading.gas_component_terms m USING(catalog_id,instrument_id,slot)

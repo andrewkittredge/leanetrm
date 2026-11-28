@@ -40,7 +40,8 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             var physical=position.Physical.Where(m=>DateWorkspace.Date(m.Text("delivery_from"))<to&&DateWorkspace.Date(m.Text("delivery_to"))>from).ToArray();
             if(physical.Length==0)continue;
             var trade=position.Trade;var instrument=position.Binding;
-            var revision=int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture);
+            // A binding's obligations belong to the revision that booked its instrument.
+            var revision=position.BindingRevision;
             var composed=position.Head.GetProperty("composition").GetBoolean();
             var obligations=composed?await PreviewDatabase.Rows(c,Obligations,[database.Manifest.CatalogId,trade,revision,instrument],ct):[];
             if(composed&&obligations.Length!=position.Physical.Length)throw new MarketDataException("gas_outlook_source","Each physical Side requires its exact retained obligation.");
@@ -69,7 +70,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                 var scale=composed?new ExactRatio(BigInteger.Parse(obligation.Text("ratio_n"),CultureInfo.InvariantCulture)*booked.Numerator,
                     BigInteger.Parse(obligation.Text("ratio_d"),CultureInfo.InvariantCulture)*booked.Denominator):new ExactRatio(booked.Numerator,booked.Denominator);
                 var side=programs.Single(p=>p.Slot==slot);
-                foreach(var day in GasDailyQuantitySelection.ReadContract(side.Program,scale).Where(d=>d.Day>=from&&d.Day<to))
+                foreach(var day in GasDailyQuantitySelection.ReadContract(side.Program,scale).Where(d=>d.Day>=from&&d.Day<to&&position.Coverage?.Contains(d.Day)!=false))
                 {
                     if(day.Quantity.Specification!=new ReferenceKey(position.Reference,member.Text("quantity_code")))throw new MarketDataException("gas_outlook_source","Use the exact retained quantity specification of the physical Side.");
                     var path=new GasOutlookPath(position.Reference.CatalogId,position.Reference.RevisionId,member.Text("pipeline_code"),member.Text("zone_code"),

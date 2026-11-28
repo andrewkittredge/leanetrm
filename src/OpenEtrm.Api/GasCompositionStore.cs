@@ -430,6 +430,8 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   var discount=new ExplicitDiscounting(Number("1"),discounting);var views=view?ImmutableArray.CreateBuilder<SideViewInput>():null;var quantities=new Dictionary<string,ExactQuantity>(StringComparer.Ordinal);
   // Started delivery: the trade's value is unrealized plus realized unsettled, with its recorded cash.
   PhysicalLifecycleValue? lifecycle=null;var state=unrecorded;
+  // An older program has no lifecycle state to hold the days a binding governs.
+  if(held is {Coverage:not null,Started:false})throw Invalid("A binding that governs part of its instrument requires the started-delivery lifecycle.");
   if(held is {Started:true})
   {
    if(held.Members.Length!=members.Length)throw Invalid("Started-delivery valuation requires every member of the held trade.");
@@ -475,12 +477,14 @@ public sealed class GasCompositionStore(PreviewDatabase database)
     var meters=await gas.Meters(c,data,member.Assignment,setup,ct);
     // Contractual rows come from the retained quantities, so an ended gas day outside the measure keeps its row.
     foreach(var day in OpenEtrm.MarketData.Physical.PhysicalDeliverySchedule.ReadLiteralQuantities(p.Program,ExactRatio.One))
-    {var selected=sideView.FollowedDays?.GetValueOrDefault(day.OperatingDate);
+    {if(held?.Coverage?.Contains(day.OperatingDate)==false)continue; // A day the binding does not govern is not its to show.
+     var selected=sideView.FollowedDays?.GetValueOrDefault(day.OperatingDate);
      var q=selected is null?day.Quantity.Scale(quantity).Scale(member.Ratio):ExactQuantity.FromRatio(selected.Taken,day.Quantity.Specification);qtotal=qtotal is null?q:qtotal.Add(q);
      rows.Add(new{day=day.OperatingDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),day.Start,day.End,quantity=Ratio(q),quantitySource=selected?.Source??"contractual",meter=PhysicalGasStore.Meter(data,meters,day.OperatingDate,setup)});}
-    quantities.Add(member.Code,qtotal!);
+    quantities.Add(member.Code,qtotal??=ExactQuantity.FromRatio(new(0,1),member.Assignment.Quote.Quantity));
    }
-   else
+   // The schedule projection covers a whole instrument. A cash total over part of one is not stated from it.
+   else if(held?.Coverage is null)
    {
     var q=ScheduleViews.TotalQuantity(sideView with{Recorded=null},member.Clock.Boundary);
     qtotal=sideView.ReportedRows is {} reported&&!reported.Values.Any(row=>row.ReportedQuantity?.Quantity is not null)?null:
@@ -495,7 +499,9 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   var links=!view?Array.Empty<object>():members.Where(m=>m.Role=="physical"&&m.Source is not null).Select(m=>{var receipt=quantities[m.Source!];var delivery=quantities[m.Code];var fuel=receipt.Add(delivery.Scale(Number("-1")));return(object)new{source=m.Source,target=m.Code,m.Formula,m.Fraction,receipt=receipt.ToExactString(),delivery=delivery.ToExactString(),fuel=fuel.ToExactString()};}).ToArray();
   // The schedule is a display projection: a trade it cannot show keeps its valuation and reports why.
   ScheduleView? schedule=null;GasScheduleRefusal? refusal=null;
-  if(views is not null)
+  if(views is not null&&held?.Coverage is not null)
+   refusal=new("schedule_view","This binding governs part of its instrument. Its schedule is not drawn from the whole instrument's projection.");
+  else if(views is not null)
    try
    {
     var clock=members.Where(m=>m.Role=="physical").Select(m=>m.Clock).Distinct().ToArray();
@@ -654,8 +660,14 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   IReadOnlyDictionary<string,ImmutableDictionary<DateOnly,(ExactQuantity Quantity,string Kind)>>? recorded=null,CustomCurves.SavedVersions? savedVersions=null)=>
   Value(c,data,frame,execution.Members,execution.Quantity,null,execution.Terms.GasSetupId,execution.Programs,true,ct,recorded,held:execution,savedVersions:savedVersions);
  internal async Task<GasCompositionExecution> Load(NpgsqlConnection c,PreviewData data,InputFrame frame,Guid trade,CancellationToken ct)=>
-  // A trade named without a binding is read under its head revision's own instrument: its terms from the last effective day on.
-  await Load(c,data,frame,(await GasPositions.Read(c,database.Manifest,[],[],ct,trade:trade)).SingleOrDefault(p=>p.Coverage is null)??throw Invalid("The selected gas position is unavailable."),ct);
+  await Load(c,data,frame,await OneBinding(c,trade,ct),ct);
+ // A read that names a trade and no binding is of a trade with one binding. It never chooses among several.
+ async Task<GasPosition> OneBinding(NpgsqlConnection c,Guid trade,CancellationToken ct)
+ {
+  var positions=await GasPositions.Read(c,database.Manifest,[],[],ct,trade:trade);
+  if(positions.Length>1)throw new MarketDataException("gas_binding_required","This gas trade holds terms for more than one period. Select one of its bindings.");
+  return positions.SingleOrDefault()??throw Invalid("The selected gas position is unavailable.");
+ }
  // The trade of a position its caller has already read under this frame's bound context: its authorized head is not read a second time.
  // programs, when the caller already loaded the trade's retained programs under this frame, are used in place of loading them again.
  internal async Task<GasCompositionExecution> Load(NpgsqlConnection c,PreviewData data,InputFrame frame,GasPosition selected,CancellationToken ct,
