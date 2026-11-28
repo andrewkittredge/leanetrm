@@ -586,7 +586,8 @@ def amendment_checks(c, query, manifest, context, body):
 
     cases = [
         ('settled upfront premium', lump, lump, (lump['paymentAt'], at), 'gas_amendment_started', False),
-        ('original capacity in its first day', started, {**started, 'from':'2021-04-12'}, None, 'gas_amendment_started', False),
+        # The whole replacement refuses a started charge; the ticket offers the forward amendment, whose effective day decides.
+        ('original capacity in its first day', started, {**started, 'from':'2021-04-12'}, None, 'gas_amendment_started', True),
         ('proposed capacity in its first day', {**started,'from':'2021-04-12'}, started, None, 'gas_amendment_started', True),
         ('known later-effective payment', future, {**future, 'price':'4999'}, (future['paymentAt'], '2021-04-23T16:00:00Z'), 'gas_amendment_payment', False),
     ]
@@ -605,6 +606,7 @@ def amendment_checks(c, query, manifest, context, body):
         _, candidate = book(proposed, quantity)  # The replacement programs are valid for a fresh booking.
         opened = ticket(held)
         assert opened['actions']['amend']['allowed']==available, (name, opened['actions']['amend'])
+        assert not available or opened['actions']['amend']['policy']==('running_gas_composition_forward_v1' if refusal=='gas_amendment_started' else policy), opened['actions']['amend']
         if name=='settled upfront premium':
             assert Fraction(c.call('gas/composition/editor', dict(context=context, tradeId=held['tradeId']))['valuation']['sides'][1]['presentValue'])==0
         draft = deepcopy(opened['draft'])

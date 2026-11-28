@@ -10,6 +10,7 @@ import {quantityRecord,quantityRecordChoices,quantityRecordFields,recordedBy,typ
 import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} from './pending-command.js';
 import {fieldVisible,acceptOffer,acceptPreview,addSide,applyLookup,draftOf,dropLookup,termFieldVisible,newTicket,nextPreview,removeSide,resolveChoice,setValue,setCalendarPolicy,ticketOf,type FieldValue,type TicketState,type TicketSide} from './ticket-model.js';
 import {previewed,reasonOf,type SchedulePanel} from './ticket-preview.js';
+import {retainedDays} from './gas-retained-days.js';
 import type {GasMeasures} from './lifecycle-text.js';
 import type {LifecycleTarget} from './lifecycle-model.js';
 import type {FacilityAllocationTrack,ScheduleView,TicketChoice,TicketDescription,TicketDraft,TicketField,TicketLookup,TicketPreview,TicketReceipt,TicketTrade,TradeActions} from './ticket-types.js';
@@ -70,6 +71,9 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   ?{tradeId:prior.tradeId,bindingId:prior.bindingId,revision:prior.expectedRevision}:undefined;
  const amendment=retained??entry?.amending,mode=entry?amendment?'amend':'new':'booked';
  let reason=typeof prior?.reason==='string'?prior.reason:'';
+ // The amendment the trade read offers, and for the running amendment the gas day the new terms start; a retained request keeps its own.
+ const replace='future_gas_composition_replace_v1',forward='running_gas_composition_forward_v1';
+ let policy=typeof prior?.policy==='string'?prior.policy:undefined,effectiveDay=typeof prior?.effectiveDay==='string'?prior.effectiveDay:'';
  let definitionRevisionId=typeof prior?.definitionRevisionId==='string'?prior.definitionRevisionId:undefined;
  const view=document.createElement('div'),booking=document.createElement('section');
  booking.className='ticket-booking';booking.setAttribute('role','status');booking.hidden=true;
@@ -77,11 +81,18 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  const reasonLabel=document.createElement('label'),reasonField=document.createElement('input');
  reasonLabel.className='trade-editor-actions';reasonLabel.append('Amendment reason',reasonField);reasonField.dataset.role='amendment-reason';reasonField.maxLength=500;reasonField.required=true;reasonField.value=reason;
  reasonField.oninput=()=>{reason=reasonField.value;change(s=>s,[]);};
- host.replaceChildren(...mode==='amend'?[reasonLabel]:[],view,booking);
+ // A running amendment states its effective gas day; the days each binding keeps are shown and cannot be edited here.
+ const forwardTerms=document.createElement('section'),effectiveLabel=document.createElement('label'),effectiveField=document.createElement('input'),kept=document.createElement('ul');
+ forwardTerms.hidden=true;effectiveLabel.className='trade-editor-actions';effectiveField.type='date';effectiveField.required=true;effectiveField.dataset.role='effective-day';effectiveField.value=effectiveDay;
+ effectiveLabel.append('Effective gas day',effectiveField);kept.dataset.role='retained-days';kept.setAttribute('aria-label','Gas days kept as booked');forwardTerms.append(effectiveLabel,kept);
+ let bindings:Parameters<typeof retainedDays>[0]=[];
+ const drawKept=()=>kept.replaceChildren(...retainedDays(bindings,effectiveDay).map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+ effectiveField.oninput=()=>{effectiveDay=effectiveField.value;drawKept();change(s=>s,[]);};
+ host.replaceChildren(...mode==='amend'?[reasonLabel,forwardTerms]:[],view,booking);
  const transport=entry&&!entry.groupReview?requests(o.product,()=>owner):undefined;
  const pending=new PendingCommand(definiteTicketRefusal);
  if(saved)pending.command={...saved,uncertain:true};
- reasonField.disabled=!!saved;
+ reasonField.disabled=effectiveField.disabled=!!saved;
  let alive=true,d:TicketDescription|undefined,state:TicketState|undefined,actions:TradeActions|null=null,drawn:ReturnType<typeof renderTicket>|undefined;
  let initialDescription:TicketDescription|undefined,descriptionRead:AbortController|undefined,descriptionSerial=0,descriptionPending=false,descriptionRefusal:string|undefined;
  const current=()=>alive&&o.actor()===owner;
@@ -112,11 +123,12 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  let previewSource:CatalogueSource|undefined;
  let settling:ReturnType<typeof setTimeout>|undefined,queued=false,sending=false,booked:string|undefined,said='';
  const draft=()=>draftOf(state!),sent=()=>JSON.stringify(draft());
- const previewIdentity=(value:TicketDraft=draft())=>JSON.stringify(mode==='amend'?[value,reason]:value);
+ const previewIdentity=(value:TicketDraft=draft())=>JSON.stringify(mode==='amend'?[value,reason,effectiveDay]:value);
  const amendmentTerms=()=>{
   if(!amendment)return {};
   if(!definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');
-  return {tradeId:amendment.tradeId,bindingId:amendment.bindingId,expectedRevision:amendment.revision,definitionRevisionId,reason,policy:'future_gas_composition_replace_v1'};
+  if(!policy)throw Error('The amendment requires the policy its trade read offers.');
+  return {tradeId:amendment.tradeId,bindingId:amendment.bindingId,expectedRevision:amendment.revision,definitionRevisionId,reason,policy,...policy===forward?{effectiveDay}:{}};
  };
  const blocked=()=>!current()||o.readOnly||!entry||!state||!!pending.command||sending||booked!==undefined;
  const descriptionReady=()=>!descriptionPending&&descriptionRefusal===undefined;
@@ -173,7 +185,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
    control.disabled=blocked()||!descriptionSelectors().some(f=>f.id===field);
   }
   view.inert=!!entry&&blocked();
-  reasonField.disabled=blocked();
+  reasonField.disabled=effectiveField.disabled=blocked();
   drawBooking();
  }
  // Answers that arrive together are drawn once.
@@ -443,7 +455,17 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   const r=await o.api<TicketTrade>('tickets/trade',{context:requested,product:o.product,...(o.opened??amendment)!},lifetime.signal);
   if(!current()||at!==contextKey())return;
   if(amendment&&!r.actions.amend.allowed)throw Error(r.actions.amend.reason);
-  if(amendment){if(typeof r.definitionRevisionId!=='string'||!r.definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');definitionRevisionId=r.definitionRevisionId;}
+  if(amendment){
+   if(typeof r.definitionRevisionId!=='string'||!r.definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');definitionRevisionId=r.definitionRevisionId;
+   const offered=r.actions.amend.policy;
+   if(offered!==replace&&offered!==forward)throw Error('The trade read did not name a supported amendment.');
+   policy??=offered;
+   if(policy===forward){
+    if(!Array.isArray(r.bindings)||!r.bindings.length||r.bindings[r.bindings.length-1]!.instrumentId!==amendment.bindingId)
+     throw Error('A running amendment starts from the trade\'s latest terms and shows every binding it keeps.');
+    bindings=r.bindings;forwardTerms.hidden=false;drawKept();
+   }
+  }
   // A trade that records day quantities names the selection its schedule shows, whether or not this reader may record one here.
   if(r.actions.record.allowed&&!(typeof r.quantityPolicy==='string'&&r.quantityPolicy))throw Error('A booked read that offers day entries must name the quantity selection its schedule shows.');
   if(mode==='booked'&&(o.sideSchedule||o.presentation==='terms')){
@@ -486,7 +508,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   }
   measures=r.measures??null;currency=r.currency;
   facilityAllocations=o.presentation?[]:r.facilityAllocations;panel=previewed(panel,{preview:r},{sideGroupsRequired:d?.sideGroupsRequired,fieldGroups:d?ticketFieldGroups(d):undefined,retained:mode==='booked'});
-  if(panel.status.kind==='current')panel={...panel,status:{kind:'current',text:amendment?'Edit the retained terms, enter a reason and preview before saving a new revision.':'Booked terms and their retained schedule.'}};
+  if(panel.status.kind==='current')panel={...panel,status:{kind:'current',text:amendment?policy===forward?'State the terms from the effective gas day, enter a reason and preview before saving a new revision.':'Edit the retained terms, enter a reason and preview before saving a new revision.':'Booked terms and their retained schedule.'}};
 
   draw();
  }

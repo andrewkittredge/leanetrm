@@ -64,7 +64,12 @@ def run_checks(url,query,manifest):
         return json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(ordinal,instrument_id,coverage_from,coverage_to) ORDER BY ordinal)::text FROM trading.gas_revision_bindings WHERE trade_id='{trade}' AND revision={revision};"))
 
     saved=book();trade=saved['tradeId'];old=saved['instrumentId']
-    booked_draft=c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=old,revision=1))['draft']
+    def opened(binding,revision,context=running):return c.call('tickets/trade',dict(context=context,tradeId=trade,bindingId=binding,revision=revision))
+    booked=opened(old,1,before);booked_draft=booked['draft']
+    # Before delivery the whole term is replaced; once it runs, the ticket amends it from a stated gas day.
+    assert booked['actions']['amend']=={'allowed':True,'reason':None,'policy':'future_gas_composition_replace_v1'},booked['actions']['amend']
+    assert opened(old,1)['actions']['amend']=={'allowed':True,'reason':None,'policy':RUNNING}
+    assert opened(old,1)['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':None}]
     obligation=rows(trade)['rows'][0]['obligationId']
     record(trade,1,obligation,'2021-01-05','98')
     assert bindings(trade,1)==[[1,old,None,None]]
@@ -84,6 +89,7 @@ def run_checks(url,query,manifest):
     # A quantity recorded for a day the new terms would take over is never orphaned.
     blocked=book();blocked_obligation=rows(blocked['tradeId'])['rows'][0]['obligationId']
     record(blocked['tradeId'],1,blocked_obligation,'2021-02-10','97')
+    # A quantity bars only the days from its own, so the ticket still offers to amend; the day decides.
     refused(amendment(blocked,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_recorded')
     assert amend(amendment(blocked,stated('2021-02-11','2021-03-01','3.1'),'2021-02-11'))['revision']==2
     # A billed day stays with the terms it was billed under, so a billed trade may be amended from a later day.
@@ -117,6 +123,11 @@ def run_checks(url,query,manifest):
     assert positions(trade)==[(old,2,'2021-01-01','2021-02-01'),(new,2,'2021-02-01','2021-03-01')],positions(trade)
     # Before the amendment took effect the trade is as it was booked.
     assert positions(trade,before)==[(old,1,'2021-01-01','2021-03-01')]
+    # The ticket of the amended trade states every binding's days; it amends from the latest terms, never from a retained binding.
+    assert opened(new,2)['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':'2021-02-01'},{'instrumentId':new,'coverageFrom':'2021-02-01','coverageTo':None}]
+    assert opened(new,2)['actions']['amend']['policy']==RUNNING and opened(new,2)['actions']['amend']['allowed']
+    kept=opened(old,2)['actions']['amend']
+    assert not kept['allowed'] and kept['reason'].startswith('This binding keeps earlier terms'),kept
     # A whole replacement would drop the retained days: a trade with retained terms is amended forward only.
     refused(amendment(saved,stated('2021-03-01','2021-04-01','3.2','2021-04-02T00:00:00Z'),None,revision=2,binding=new,rule='future_gas_composition_replace_v1'),'gas_amendment_retained')
     # Reads that name the trade alone refuse by name rather than show part of it.

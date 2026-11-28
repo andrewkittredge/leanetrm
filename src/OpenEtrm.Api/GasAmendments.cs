@@ -37,6 +37,7 @@ internal static class GasAmendments
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
   "gas_amendment_charge"=>"A retained charge's period contains the effective day.",
   "gas_amendment_billed"=>"A cash determination is recorded for a gas day on or after the effective day.",
+  "gas_amendment_kept"=>"This binding keeps earlier terms for the gas days before a later effective day. Amend the trade from its latest terms.",
   _=>null
  };
 
@@ -47,11 +48,34 @@ internal static class GasAmendments
    ScheduleStore.Command(c,"SELECT security.gas_amendment_refusal($1,$2,$3,$4,$5)",catalog,trade,revision,binding,at);
   return await q.ExecuteScalarAsync(ct) as string;
  }
+ // Asked without a day, the running refusal answers every refusal that does not depend on one, then asks for the day.
+ static async Task<string?> RunningRefusal(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,CancellationToken ct)
+ {
+  await using var q=ScheduleStore.Command(c,"SELECT security.gas_running_amendment_refusal($1,$2,$3,$4,$5,NULL)",catalog,trade,revision,binding,at);
+  return await q.ExecuteScalarAsync(ct) as string;
+ }
+ // The whole replacement while nothing has started; once a day has started, or earlier terms are kept, the amendment from
+ // a day the ticket states. Refusals that depend on that day are given when it is stated.
  internal static async Task<GasTicketAvailability> Action(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,bool working,CancellationToken ct)
  {
   if(!working)return new(false,"Return to working data to amend this trade.");
   var code=await Refusal(c,catalog,trade,binding,revision,at,ct);
-  return new(code is null,code is null?null:Message(code)??throw new MarketDataException("gas_amendment_input","The gas amendment eligibility response is unsupported."));
+  if(code is null)return new(true,null,Policy);
+  if(code is "gas_amendment_started" or "gas_amendment_retained" or "gas_revision_conflict")
+  {
+   var running=await RunningRefusal(c,catalog,trade,binding,revision,at,ct);
+   if(running=="gas_amendment_effective")return new(true,null,RunningPolicy);
+   code=running=="gas_revision_conflict"&&await Kept(c,catalog,trade,binding,revision,ct)?"gas_amendment_kept":running??code;
+  }
+  return new(false,Message(code)??throw new MarketDataException("gas_amendment_input","The gas amendment eligibility response is unsupported."));
+ }
+ // A binding of the latest revision that is not its own instrument governs earlier days only.
+ static async Task<bool> Kept(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,CancellationToken ct)
+ {
+  await using var q=ScheduleStore.Command(c,"SELECT EXISTS(SELECT 1 FROM trading.gas_revision_bindings b JOIN trading.gas_trade_revisions h USING(catalog_id,trade_id,revision) "+
+   "WHERE(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=($1,$2,$3,$4) AND h.instrument_id<>b.instrument_id "+
+   "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
+  return await q.ExecuteScalarAsync(ct) is true;
  }
  internal static async Task Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
