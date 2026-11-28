@@ -59,7 +59,9 @@ public sealed record GasCompositionRequest(Guid SnapshotId,string Convention,str
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]Guid? BindingId=null,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? Reason=null,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? AmendmentPolicy=null,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]Guid? PreviewTradeId=null,
- [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]Guid? PreviewContextId=null)
+ [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]Guid? PreviewContextId=null,
+ // The first gas day of the stated terms, for an amendment of a running trade from that day forward.
+ [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? EffectiveDay=null)
 {
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasChargeRequest>? ChargeSides {get;init;}
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasExerciseRightRequest>? ExerciseRights {get;init;}
@@ -109,6 +111,8 @@ internal sealed record GasCompositionExecution
  internal ImmutableArray<SwingQuantityRight> SwingRights{get;}
  internal ImmutableArray<SwingPricingBinding> SwingPricingBindings{get;}
  internal Guid TradeId{get;}
+ // The gas days this binding governs. Null when it governs every day of its instrument.
+ internal DeliveryDayCoverage? Coverage{get;init;}
  internal ReferenceKey SwingQuantityUnit(int ordinal)
  {
   var right=SwingRights.Single(r=>r.Ordinal==ordinal);
@@ -517,11 +521,11 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  {
   if(body.PreviewTradeId is {} trade)
   {
-   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null)
+   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null || body.EffectiveDay is not null)
     throw Invalid("A held preview selects its saved composition without amendment terms.");
    var execution=await Load(c,data,frame,trade,ct);
    static GasCompositionRequest Terms(GasCompositionRequest request)=>request with{SnapshotId=Guid.Empty,OperationId=Guid.Empty,Convention="",KnowledgeMode="",
-    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,PreviewTradeId=null,PreviewContextId=null};
+    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,EffectiveDay=null,PreviewTradeId=null,PreviewContextId=null};
    if(JsonSerializer.Serialize(Terms(body),Json)!=JsonSerializer.Serialize(Terms(execution.Terms),Json))
     throw Invalid("A held preview requires the exact saved terms; operational records cannot price a changed draft.");
    return await Value(c,data,frame,execution,ct);
@@ -574,7 +578,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   return new RetainedScheduleTerms(data.DefinitionRevision,data.ReferenceRevision,d.Instrument);},ct,physicalMarket:PhysicalMarketSelection.Gas,physicalTrade:body.TradeId);
  // A new trade names no amended trade; the ticket and the administrator in-term load both book new trades only.
  internal static void RequireNewTrade(GasCompositionRequest body)
- {if(body.TradeId is not null||body.ExpectedRevision is not null||body.BindingId is not null||body.Reason is not null||body.AmendmentPolicy is not null||body.PreviewTradeId is not null||body.PreviewContextId is not null)throw Invalid("Use the explicit gas amendment operation to amend a trade.");}
+ {if(body.TradeId is not null||body.ExpectedRevision is not null||body.BindingId is not null||body.Reason is not null||body.AmendmentPolicy is not null||body.EffectiveDay is not null||body.PreviewTradeId is not null||body.PreviewContextId is not null)throw Invalid("Use the explicit gas amendment operation to amend a trade.");}
  // Books, amends or (inTerm) loads one composition as the profile's identity: staging, locking and publication are
  // idempotent by operation id (D238), so a retried operation receives its first outcome.
  internal async Task<JsonElement> Book(string profile,InputFrame frame,GasCompositionRequest body,bool inTerm,CancellationToken ct,DateTimeOffset? sessionEnds=null)
@@ -650,14 +654,15 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   IReadOnlyDictionary<string,ImmutableDictionary<DateOnly,(ExactQuantity Quantity,string Kind)>>? recorded=null,CustomCurves.SavedVersions? savedVersions=null)=>
   Value(c,data,frame,execution.Members,execution.Quantity,null,execution.Terms.GasSetupId,execution.Programs,true,ct,recorded,held:execution,savedVersions:savedVersions);
  internal async Task<GasCompositionExecution> Load(NpgsqlConnection c,PreviewData data,InputFrame frame,Guid trade,CancellationToken ct)=>
-  await Load(c,data,frame,(await GasPositions.Read(c,database.Manifest,[],[],ct,trade:trade)).SingleOrDefault()??throw Invalid("The selected gas position is unavailable."),ct);
+  // A trade named without a binding is read under its head revision's own instrument: its terms from the last effective day on.
+  await Load(c,data,frame,(await GasPositions.Read(c,database.Manifest,[],[],ct,trade:trade)).SingleOrDefault(p=>p.Coverage is null)??throw Invalid("The selected gas position is unavailable."),ct);
  // The trade of a position its caller has already read under this frame's bound context: its authorized head is not read a second time.
  // programs, when the caller already loaded the trade's retained programs under this frame, are used in place of loading them again.
  internal async Task<GasCompositionExecution> Load(NpgsqlConnection c,PreviewData data,InputFrame frame,GasPosition selected,CancellationToken ct,
   ImmutableArray<RetainedSideProgram>? programs=null)
  {
   var trade=selected.Trade;
-  var header=(await PreviewDatabase.Rows(c,"SELECT row_to_json(x)::text FROM(SELECT r.*,i.definition_revision_id,i.gas_setup_id,trading.gas_exercise_terms(r.catalog_id,r.instrument_id) exercise_rights,trading.gas_swing_terms(r.catalog_id,r.instrument_id) swing_terms,CASE WHEN r.revision=1 AND t.operation_id=r.operation_id THEN t.request ELSE a.request END request FROM trading.gas_trade_revisions r JOIN trading.gas_instruments i USING(catalog_id,instrument_id) JOIN trading.trades t ON(t.catalog_id,t.id)=(r.catalog_id,r.trade_id) LEFT JOIN trading.gas_amendment_commands a ON(a.catalog_id,a.operation_id,a.trade_id,a.result_revision,a.changed)=(r.catalog_id,r.operation_id,r.trade_id,r.revision,true) WHERE(r.catalog_id,r.trade_id,r.instrument_id,r.revision)=($1,$2,$3,$4) AND i.composition)x",[database.Manifest.CatalogId,trade,selected.Binding,int.Parse(selected.Head.Text("revision"),CultureInfo.InvariantCulture)],ct)).SingleOrDefault();
+  var header=(await PreviewDatabase.Rows(c,"SELECT row_to_json(x)::text FROM(SELECT r.*,i.definition_revision_id,i.gas_setup_id,trading.gas_exercise_terms(r.catalog_id,r.instrument_id) exercise_rights,trading.gas_swing_terms(r.catalog_id,r.instrument_id) swing_terms,CASE WHEN r.revision=1 AND t.operation_id=r.operation_id THEN t.request ELSE a.request END request FROM trading.gas_trade_revisions r JOIN trading.gas_instruments i USING(catalog_id,instrument_id) JOIN trading.trades t ON(t.catalog_id,t.id)=(r.catalog_id,r.trade_id) LEFT JOIN trading.gas_amendment_commands a ON(a.catalog_id,a.operation_id,a.trade_id,a.result_revision,a.changed)=(r.catalog_id,r.operation_id,r.trade_id,r.revision,true) WHERE(r.catalog_id,r.trade_id,r.instrument_id,r.revision)=($1,$2,$3,$4) AND i.composition)x",[database.Manifest.CatalogId,trade,selected.Binding,selected.BindingRevision],ct)).SingleOrDefault();
   if(header.ValueKind!=JsonValueKind.Object)throw Invalid("The composed gas trade is unavailable.");
   var rows=await PreviewDatabase.Rows(c,"SELECT row_to_json(x)::text FROM trading.gas_component_terms x WHERE(catalog_id,instrument_id)=($1,$2) ORDER BY slot",[database.Manifest.CatalogId,header.Id("instrument_id")],ct);
   programs??=await new RetainedScheduleStore(database).LoadPrograms(c,header.Id("instrument_id"),frame.ContextId,frame.ContextId is null?null:frame.At,ct);
@@ -688,6 +693,6 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    [..r.GetProperty("slots").EnumerateArray().Select(v=>v.GetInt32())],Period(r.Text("period")),Holder(r.Text("holder")),Settlement(r.Text("settlement")),
    r.Text("model"),r.Text("day_count"),[..r.GetProperty("groups").EnumerateArray().Select(g=>new ExerciseGroup(
     DateWorkspace.Date(g.Text("period_from")),DateWorkspace.Date(g.Text("period_to")),SchedulePreview.ParseAt(g.Text("exercise_at"))))])).ToImmutableArray();
-  return new(trade,body,header.Id("instrument_id"),members.ToImmutable(),Number(header.Text("quantity")),programs.Value,rights,swings,pricing);
+  return new(trade,body,header.Id("instrument_id"),members.ToImmutable(),Number(header.Text("quantity")),programs.Value,rights,swings,pricing){Coverage=selected.Coverage};
  }
 }

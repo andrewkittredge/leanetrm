@@ -147,7 +147,7 @@ public sealed class GasTicketStore(PreviewDatabase database)
   IReadOnlyDictionary<string,ImmutableDictionary<DateOnly,(ExactQuantity Quantity,string Kind)>>? recorded=null;
   if(composed)
   {
-   var selection=await daily.Select(c,frame,body.TradeId,QuantityPolicy,false,ct);
+   var selection=await daily.Select(c,frame,body.TradeId,QuantityPolicy,false,ct,binding:body.BindingId);
    recorded=selection.Days.Where(d=>d.Selected.RevisionId is not null).GroupBy(d=>d.SideCode)
     .ToDictionary(g=>g.Key,g=>g.ToImmutableDictionary(d=>d.Contract.Day,d=>(d.Selected.Quantity,d.Selected.Kind)));
    execution=await composition.Load(c,data,frame,position,ct,selection.Programs);

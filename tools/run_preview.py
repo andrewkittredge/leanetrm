@@ -1427,6 +1427,8 @@ def main():
                 if args.gas_billing_check:
                     from check_gas_billing import run_checks as check_gas_billing
                     gas_billing_fixture=check_gas_billing(url,query,manifest,dotnet=dotnet,benchmark=args.gas_billing_benchmark,api_pid=child.pid)
+                    from check_gas_running_amendment import run_checks as check_gas_running_amendment
+                    check_gas_running_amendment(url,query,manifest)
                 run_gas_worker=risk_worker_runner() if args.gas_composition_check or args.gas_amendments_check or args.gas_indexed_check or args.gas_delivery_quantity_check or args.gas_pricing_check else None
 
                 if args.gas_delivery_quantity_check:

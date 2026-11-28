@@ -55,6 +55,8 @@ internal static class GasPortfolio
      execution.Quantity!=ExactDecimal.Parse(position.Head.Text("quantity")))
      throw Invalid("Held quantity, currency and instrument must match the retained gas programs.");
     var quantity=new Quantity(execution.Quantity,position.Quantity);var book=position.Book.Id("id");
+    // An older program has no lifecycle state to hold the days a binding governs.
+    if(execution.Coverage is not null&&!execution.Started)throw Invalid("A binding that governs part of its instrument requires the started-delivery lifecycle.");
     // A started-delivery trade is valued with its recorded cash; older programs keep their own refusals.
     if(execution.Started)
     {
@@ -76,7 +78,9 @@ internal static class GasPortfolio
    // Both admitted gas profiles explicitly select no discounting; each measure code is its own portfolio group.
    foreach(var measured in held.GroupBy(h=>h.Measure).OrderBy(g=>g.Key,StringComparer.Ordinal))
    {
-    var portfolio=ValuationPortfolio.FromTrades([..measured.Select(h=>h.Trade)],new(ValuationMeasure.PresentValue,
+    // A trade with several bindings is one trade holding each of them.
+    var portfolio=ValuationPortfolio.FromTrades([..measured.GroupBy(h=>h.Trade.Id).Select(g=>g.Count()==1?g.First().Trade:
+      new Trade(g.Key,g.First().Trade.BookId,[..g.SelectMany(h=>h.Trade.Instruments)]))],new(ValuationMeasure.PresentValue,
      ImmutableDictionary<Guid,FuturesMarketBinding>.Empty,new ExplicitDiscounting(ExactDecimal.Parse("1"),DiscountFactorSource.Undiscounted)){
       BindingStates=states.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary(),
       AccountingFacts=accounting.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary()});
