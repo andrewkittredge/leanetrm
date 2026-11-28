@@ -61,14 +61,17 @@ internal static class PhysicalDeliveryQuantities
 // Ratios over the original contractual quantity, shared by lifecycle value and its schedule projection.
 internal readonly record struct DeliveryQuantityFractions(SignedRatio Total,SignedRatio Ended)
 {
-    internal static DeliveryQuantityFractions EqualDays(int ended,int total) => new(new(1,1),new(ended,total));
+    // Of an occurrence over `total` equal days, a binding governs `governed`, of which `ended` have ended.
+    internal static DeliveryQuantityFractions EqualDays(int ended,int governed,int total) => new(new(governed,total),new(ended,total));
 
-    internal static DeliveryQuantityFractions For(IEnumerable<EntryDayQuantity> days,Func<DateOnly,bool> ended)
+    // `days` are every day of the occurrence: they fix its contract quantity. Only governed days are taken.
+    internal static DeliveryQuantityFractions For(IEnumerable<EntryDayQuantity> days,Func<DateOnly,bool> ended,DeliveryDayCoverage? coverage=null)
     {
         var contract=SignedRatio.Zero;var selected=SignedRatio.Zero;var accrued=SignedRatio.Zero;
         foreach(var day in days)
         {
             contract+=day.Contract;
+            if(coverage?.Contains(day.Day)==false)continue;
             var quantity=day.Taken;
             selected+=quantity;if(ended(day.Day))accrued+=quantity;
         }

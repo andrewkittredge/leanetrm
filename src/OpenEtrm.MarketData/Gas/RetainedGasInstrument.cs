@@ -409,11 +409,11 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
             if (Members[slot].Owned is not null)
                 return owned ??= PhysicalLifecycle.PrepareGeometry([], Members.Select((member, index) => (member, index))
                     .Where(entry => entry.member.Owned is not null)
-                    .Select(entry => (entry.index, entry.member.Program, entry.member.Owned!)), context.Snapshot);
+                    .Select(entry => (entry.index, entry.member.Program, entry.member.Owned!)), context.Snapshot, cash.Coverage);
             if (GeometrySource(slot) is not {} owner)
-                return pooled ??= PhysicalLifecycle.PrepareGeometry(Members.Where(m => m.Program.Document.Family == "gas").Select(m => m.Program), [], context.Snapshot);
+                return pooled ??= PhysicalLifecycle.PrepareGeometry(Members.Where(m => m.Program.Document.Family == "gas").Select(m => m.Program), [], context.Snapshot, cash.Coverage);
             if (!owners.TryGetValue(owner, out var geometry))
-                owners.Add(owner, geometry = PhysicalLifecycle.PrepareGeometry([Members[owner].Program], [], context.Snapshot));
+                owners.Add(owner, geometry = PhysicalLifecycle.PrepareGeometry([Members[owner].Program], [], context.Snapshot, cash.Coverage));
             return geometry;
         }
         ImmutableArray<PhysicalLifecycleGeometry> geometries = [..Enumerable.Range(0, Members.Length).Select(Geometry)];
@@ -462,6 +462,9 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
                 throw PhysicalDeliveryQuantities.Invalid("An instrument with quantity terms requires its complete held owner-day inputs.");
             base.ValidateValuationState(state); return;
         }
+        // A right's periods and totals, and a balance's days, cross a cut. Governing part of such an instrument needs its own contract.
+        if (cash.Coverage is not null && (!Rights.IsEmpty || HasSwing || Members.Any(m => m.Balance is not null)))
+            throw new MarketDataException("physical_lifecycle_coverage", "A binding cannot govern part of an instrument with a quantity right, an exercise right or a balance cash-out.");
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);
         if (cash.Quantity.Specification != UnitQuantity.Specification || cash.Payments.Any(p => p.Slot >= Members.Length ||
                 Members[p.Slot].Program.Document.Family == "gas" || p.Amount.Currency != Currency ||

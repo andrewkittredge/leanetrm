@@ -215,6 +215,10 @@ internal static class ExerciseRightChecks
         Reject("physical_lifecycle_quantity", () => f.Direct(unbound));
         Reject("physical_lifecycle_quantity", () => f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
             f.State.BindingId, f.State.Quantity, f.State.BookId, [], PhysicalCashState.Policy)));
+        // A right's periods cross a cut: a binding cannot govern part of an instrument that has one.
+        Reject("physical_lifecycle_coverage", () => f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
+            f.State.BindingId, f.State.Quantity, f.State.BookId, f.State.Payments, PhysicalCashState.Policy, f.State.OwnerDays, f.State.Elections,
+            coverage: new(new(2000, 1, 1), new(2100, 1, 1)))));
         var spread = new GroupFixture(index: true);
         Reject("exercise_marks", () => spread.Direct(spread.WithMarks(spread.Marks with { Correlations = [] })));
         Reject("exercise_determination", () => TradeValue(f.Prepare(at: f.ExerciseAt).Risk));

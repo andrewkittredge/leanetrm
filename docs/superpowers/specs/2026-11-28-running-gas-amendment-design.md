@@ -1,0 +1,203 @@
+# Amending a running physical gas trade: design
+
+Status: proposed on 28 November 2026; nothing here is built. It specifies
+Slice 4 of [amending a running trade](2026-11-20-running-trade-amendment-design.md).
+The owner selected the two policies under [Selected policies](#selected-policies).
+The rest is the maintainer's design.
+
+## Intent
+
+A physical gas composition can be amended only while every delivery day is in
+the future and nothing operational exists
+(`future_gas_composition_replace_v1`). Once its first gas day starts, every
+amendment refuses with `gas_amendment_started`, and a trade with any recorded
+quantity refuses with `gas_amendment_operational`. A desk cannot change the
+volume, the price or the end of a deal that is delivering.
+
+This design lets a running trade take new terms from a gas day forward, while
+every started day and every fact recorded against it stays exactly as it is.
+
+## Selected policies
+
+The owner selected these on 28 November 2026.
+
+1. **Effective day.** An amendment names an effective gas day that has not
+   started at the working As of. Days before it keep the booked terms. Days
+   from it on take the new terms and may run past the booked end. A month can
+   therefore hold days under both sets of terms.
+2. **First increment.** Trades with recorded daily quantities, daily cash
+   determinations and monthly bills can be amended, and recording, billing and
+   bills keep working on both sides of the effective day. Every other kind of
+   recorded fact refuses the amendment by name.
+
+From the shared rule of the parent design: a started day is never restated,
+and ending earlier than the booked end is a termination, not an amendment.
+
+## The model today
+
+- A gas trade revision names one instrument. Every reader takes the latest
+  revision's instrument as "the binding".
+- An amendment creates a new instrument and new delivery obligations. Daily
+  quantities, facility and transport links hang from the obligation. Cash
+  determinations, recorded payments and elections name the instrument.
+- So after an amendment nothing recorded earlier is reachable. That is why a
+  trade with facts refuses.
+
+## Approaches
+
+1. **One trade, several bindings with coverage (chosen).** A revision holds
+   one or more bindings. Each is an instrument and a half-open range of gas
+   days it governs. A running amendment keeps the booked instruments for the
+   days before the effective day and adds a successor instrument from it on.
+   Nothing recorded is moved, copied or re-proved: a started day is still
+   governed by the instrument it was booked and recorded under. Running PPAs
+   already work this way (`trading.ppa_revision_bindings`).
+2. **One whole-term replacement instrument, with started days proved equal and
+   facts followed by lineage.** Every reader keeps one instrument, as running
+   swaps do. But swap facts are keyed by trade and period, and gas facts are
+   keyed by obligation and instrument. Each family of facts would need its own
+   rule for a history that crosses two obligations, and a late correction of
+   an old day would be recorded under terms it was not delivered under.
+3. **Copy facts onto the new instrument.** Recorded facts are immutable and
+   chained; copies would break their history and replay.
+
+Approach 1 is chosen. Its cost is that every reader that assumes one
+instrument must accept a binding of the head revision and respect its
+coverage, and that the valuation must value a retained instrument over part of
+its term. Its benefit is that no fact changes meaning.
+
+## Contract
+
+### Bindings
+
+`trading.gas_revision_bindings`: for each trade revision, an ordinal, an
+instrument, `coverage_from` and `coverage_to` (gas days, half-open).
+
+- Every revision has at least one binding. Coverages of one revision do not
+  overlap. The last binding's instrument is the revision's `instrument_id`.
+- Existing revisions are given their one binding, covering their instrument's
+  whole term, when the table is created. No reader infers a binding.
+- A gas day belongs to the binding whose coverage contains it. A day in no
+  coverage is not part of the trade.
+- A side's gas day starts at that side's own clock boundary. Coverage is
+  stated in gas days and applied to each side by its own clock.
+
+### The amendment
+
+Policy `running_gas_composition_forward_v1`, selected explicitly. The request
+states the complete terms from the effective day forward, the effective day,
+the exact head revision and a reason.
+
+- The effective day is the first gas day of the stated terms. On every side
+  of the stated terms and of every retained binding, that day has not started
+  at the working As of.
+- The effective day is inside the retained coverage or exactly at its end. A
+  gap refuses.
+- The stated terms end at or after the retained end. Ending earlier refuses:
+  that is a termination.
+- The new revision keeps each earlier binding with its coverage cut at the
+  effective day. A binding left with no day is dropped. The successor
+  instrument covers the effective day to its own end.
+- The successor is admitted exactly as a booked composition is: definition
+  revision, sources, units, graph, credit and agreement. It awaits its own
+  commercial confirmation, as every gas amendment does (D440).
+- One trade and one trade reference. A revision is immutable. A retried
+  request returns its first outcome.
+
+### Refusals
+
+Each is a structured refusal that changes nothing.
+
+| Code | When |
+| --- | --- |
+| `gas_amendment_effective` | No effective day, a started one, one that is not the first day of the stated terms, or one that leaves a gap |
+| `gas_amendment_term` | The stated terms end before the retained end |
+| `gas_amendment_recorded` | A fact is recorded for a gas day on or after the effective day |
+| `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
+| `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
+| `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
+| `gas_amendment_charge` | A retained charge's period contains the effective day |
+| `gas_amendment_payment` | A payment is recorded on a retained instrument |
+
+A retained charge wholly before the effective day stays in force. One wholly
+on or after it is replaced by the stated terms, like every other term.
+
+`future_gas_composition_replace_v1` is unchanged for a trade that has not
+started.
+
+### What a reader sees
+
+- **Positions and valuation.** One position for each binding of the head
+  revision, under one trade. Each is valued by its own instrument over its
+  coverage. The trade's value is their sum.
+- **Delivery and daily quantities.** A binding's days are its instrument's
+  days inside its coverage. A quantity is recorded against the obligation of
+  the binding that covers the day, including a late correction of a day before
+  the effective day.
+- **Daily billing.** A claim is a payment of the binding that covers the day.
+  Determinations keep their chain by trade, payment slot and day; coverages
+  are disjoint, so two bindings never share a day.
+- **Monthly bills.** A month's billable payments and expected days are the
+  union over the head's bindings, each inside its coverage. `gas_bill_revision`
+  refuses only a determination of an instrument that is not a binding of the
+  head revision.
+- **Earlier knowledge and business time.** A view before the amendment sees
+  the earlier revision and its bindings. Nothing recorded is rewritten.
+
+### Valuing part of a retained instrument
+
+A retained instrument is valued as booked, restricted to its coverage:
+
+- A physical day outside the coverage contributes nothing.
+- A cash occurrence covering days inside and outside the coverage contributes
+  the share of its amount, and of its present value, that its covered days
+  inside the coverage bear to all its covered days. The lifecycle already
+  requires equal daily contract quantities to accrue a multi-day payment by
+  whole days, so the share is exact. An occurrence that follows selected daily
+  quantities takes the selected quantities of the days inside the coverage.
+- An occurrence wholly outside the coverage contributes nothing.
+- No amount is rounded: these are exact fractions of an exact amount.
+
+The governing invariant, checked independently of the implementation: a
+retained instrument cut at a day, plus a successor stating the same terms from
+that day, has the value of the uncut instrument, measure by measure.
+
+## Delivery
+
+Three pull requests, each complete and safe on its own.
+
+1. **Bindings, the native amendment, valuation and daily quantities.**
+   Migration: the bindings table with its backfill, the writer's new policy and
+   refusals, and binding-aware position scope, valuation quantities and
+   quantity read and record. Managed: coverage in the physical lifecycle,
+   several positions for one trade. A trade with a cash determination refuses
+   with `gas_amendment_recorded` until the second pull request. No screen.
+2. **Daily billing and monthly bills** across bindings, which lifts that
+   refusal.
+3. **The ticket and the screens**: the effective day in the amendment ticket,
+   retained days shown read-only, and both bindings in Physical operations.
+
+## Verification
+
+Tests are written first and are independent of the implementation.
+
+- Managed: the cut-and-successor invariant on fixed, indexed and entry
+  payments, with ended, in-progress and future days and with a paid
+  occurrence; hand-computed shares of a multi-day payment; a day outside every
+  coverage.
+- Database, through the native operations: extending a running trade; a
+  volume and price change from a mid-month day; each refusal; an unchanged
+  earlier knowledge view and business-time view; a late final quantity for a
+  retained day; a retry and a conflicting retry; a second amendment of an
+  amended trade.
+- Independent adversarial review of the temporal selection, authority,
+  idempotency and the valuation arithmetic before publication.
+
+## Not included
+
+- Carrying delivery operations, facility and transport links, rights, cash-out
+  and recorded payments. Each is a named refusal and a later increment.
+- Restating a started day, a termination, and a change of book alone without
+  a new instrument.
+- A profit and loss column for the impact of amendments.
+- Gas storage (Slice 5 of the parent design).

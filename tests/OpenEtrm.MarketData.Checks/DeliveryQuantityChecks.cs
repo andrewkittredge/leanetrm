@@ -9,7 +9,39 @@ using OpenEtrm.Shared.Numerics;
 
 internal static class DeliveryQuantityChecks
 {
-    internal static void Run(){Parts();EntryDays();HeldState();WorkedExample();RetainedRoute();Build();View();}
+    internal static void Run(){Parts();EntryDays();HeldState();WorkedExample();RetainedRoute();Build();View();Coverage();}
+
+    // One payment of 3 a unit over four days of 1,000, valued in the third day at a mark of 3.2, and cut after the third
+    // day. A binding takes the share of the payment that the days it governs bear to all four. Every amount is by hand.
+    static void Coverage()
+    {
+        var f=new DeliveryFixture(follows:true);var at=f.Clock.Boundary(f.From.AddDays(2)).AddHours(1);var cut=f.From.AddDays(3);
+        foreach(var follows in new[]{true,false})
+        {
+            // Following selected quantities, the days take 980, 1,050, 900 and the contract's 1,000.
+            var days=follows?f.Days(("980",PhysicalLifecycle.AllocatedFinalQuantity),("1050",PhysicalLifecycle.ScheduledQuantity),
+                ("900",PhysicalLifecycle.ScheduledQuantity),(null,PhysicalLifecycle.ContractQuantity)):default;
+            PhysicalLifecycleValue Value(DeliveryDayCoverage? coverage)=>f.Evaluate(f.State(days,coverage:coverage),at);
+            var whole=Value(null);var head=Value(new(f.From,cut));var tail=Value(new(cut,f.To));
+            PhysicalLifecycleRow Payment(PhysicalLifecycleValue value)=>value.Rows.Single(r=>r.Slot==1);
+            // Two days have ended: (980+1,050)*3, or 2,000*3 on the contract.
+            Equal(head.RealizedUnsettled,follows?"-6090":"-6000");Equal(tail.RealizedUnsettled,"0");
+            // The third day is still to come for the head: 900*(3.2-3), or 1,000*(3.2-3). The fourth is the tail's.
+            Equal(head.Unrealized,follows?"180":"200");Equal(tail.Unrealized,"200");
+            // Cash still expected: three days' share, then the fourth day's.
+            Equal(Payment(head).Expected!,follows?"-8790":"-9000");Equal(Payment(tail).Expected!,"-3000");
+            Require(Payment(head) is {Delivery:DeliveryState.InProgress} first&&first.DeliveryFrom==f.From&&first.DeliveryTo==cut&&
+                Payment(tail) is {Delivery:DeliveryState.NotStarted} last&&last.DeliveryFrom==cut&&last.DeliveryTo==f.To,"Each part's payment row states the days it governs.");
+            Require(head.Rows.Count(r=>r.Slot==0)==3&&tail.Rows.Count(r=>r.Slot==0)==1,"A physical day belongs to one part.");
+            Equal(head.Unrealized.Add(tail.Unrealized),whole.Unrealized.ToExactString());
+            Equal(head.RealizedUnsettled.Add(tail.RealizedUnsettled),whole.RealizedUnsettled.ToExactString());
+            Equal(Payment(head).Expected!.Add(Payment(tail).Expected!),Payment(whole).Expected!.ToExactString());
+        }
+        // A payment recorded against the occurrence is the head's: it settles the head's accrual and never the tail's.
+        var paid=f.State(payments:[new(Guid.NewGuid(),1,0,at.AddMinutes(-1),at.AddMinutes(-1),ExactMoney.Parse("-6000",f.Currency))],coverage:new(f.From,cut));
+        var settled=f.Evaluate(paid,at);Equal(settled.RealizedUnsettled,"0");Equal(settled.Rows.Single(r=>r.Slot==1).Expected!,"-3000");
+        Console.WriteLine("PASS delivery quantities: a binding takes the governed days' share of a payment over several days");
+    }
 
     static void Parts()
     {
@@ -257,9 +289,9 @@ internal static class DeliveryQuantityChecks
             }).ToArray();
             return [..physical];
         }
-        internal PhysicalCashState State(ImmutableArray<HeldDayQuantity> days=default,ImmutableArray<CashOccurrencePayment> payments=default)=>
+        internal PhysicalCashState State(ImmutableArray<HeldDayQuantity> days=default,ImmutableArray<CashOccurrencePayment> payments=default,DeliveryDayCoverage? coverage=null)=>
             new(Guid.NewGuid(),Instrument.Id,new(ExactDecimal.Parse("1000"),Unit),book,payments.IsDefault?[]:payments,PhysicalCashState.Policy,
-                days);
+                days,coverage:coverage);
         internal (PreparedConnectedPortfolioRisk Prepared,ValuationPortfolio Portfolio) Prepare(DateTimeOffset at,params PhysicalCashState[] states)=>
             PrepareFor(states.All(s=>s.OwnerDays.IsEmpty)?legacy:Instrument,at,"3.2",states);
         (PreparedConnectedPortfolioRisk Prepared,ValuationPortfolio Portfolio) PrepareFor(RetainedGasInstrument instrument,DateTimeOffset at,string mark,params PhysicalCashState[] states)
