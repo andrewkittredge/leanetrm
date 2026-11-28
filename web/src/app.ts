@@ -90,6 +90,7 @@ import type {FuturesProductRead} from './futures-product-model.js';
 import {type Preferences,newPreferences,validTimeZone,zoneChoices} from './preferences.js';
 import {preferenceSession} from './preference-session.js';
 import {setupOperatingPolicy} from './operating-policies.js';
+import {setupIssueReportPolicy,setupIssueReports} from './issue-reports.js';
 import {setupShortcutEditor} from './shortcut-view.js';
 import {apiRefusal,readRefusal} from './api-refusal.js';
 import {setupTouProducts} from './tou-products.js';
@@ -100,7 +101,7 @@ import {setupSchedulingDesks} from './scheduling-desks.js';
 import {setupSchedulingRoadmap} from './scheduling-roadmap.js';
 import {pagePresentationTarget} from './assistant-walkthroughs.js';
 import {setupAssistant} from './assistant-panel.js';
-import {pageReport,webPage,type TradeShown,type PageState,type PageContext,type Place} from './assistant-pages.js';
+import {pageReport,webPage,facilityReportSection,type TradeShown,type PageState,type PageContext,type Place,type PhysicalDesk} from './assistant-pages.js';
 import {readPages,type Target,type TargetContext} from './assistant-events.js';
 import {readCurveShapes,curvesPerRead} from './curve-shapes.js';
 import {batchReads} from './batch-reads.js';
@@ -155,8 +156,10 @@ let referenceTable='';
 let shownReference='',referenceReturn:{table:string;search:string;offset:number}|undefined;
 const canAdvanceReference=()=>!!referencePage&&referencePage.hasMore&&referencePage.offset+referencePage.pageSize<=referencePage.maximumOffset;
 let hostedPilot=false;
+// Whether this installation has an issue tracker connection; without one, Report an issue is not offered.
+let issueTrackerConnected=false;
 const deadlines=requestDeadlines();
-type ProfileChoices={requestDeadlines:unknown;asyncReadProtocol?:string;mode:string;profiles:{id:string;name:string}[];customProfiles:{id:string;name:string}[]};
+type ProfileChoices={requestDeadlines:unknown;asyncReadProtocol?:string;issueTracker?:boolean;mode:string;profiles:{id:string;name:string}[];customProfiles:{id:string;name:string}[]};
 let asyncReadsEnabled=false,asyncIdentityLost=false,curveRead:AbortController|undefined;
 let pageRead:{page:string;controller:AbortController;pending:boolean}|undefined;
 const readClient=createAsyncReadClient({root:apiRoot,getIdentity:()=>({profile:currentProfile,context:navigation?.context??null}),
@@ -220,7 +223,7 @@ function syncControls(){
   for(const id of ['source-contract','pricing-contract'])select(id).disabled=busy||showAllContracts||!result?.points.length;
   for(const id of ['source-all','pricing-all'])$<HTMLButtonElement>(id).disabled=busy||!result||!result.points.length||(result.points.length<2&&!showAllContracts);
   $('reference-previous').toggleAttribute('disabled',busy||!referencePage||referencePage.offset===0);$('reference-next').toggleAttribute('disabled',busy||!canAdvanceReference());
-  recInventory.sync();structuredPower.sync();deliverySetup.sync();referenceConsole.sync();riskViewsNav.sync();lifecycle.sync();physicalOperations.sync();pointTraderMark.sync();curveMarks.sync();curveWorkspace.sync();facilities.sync();facilityViewsNav.sync();syncFacilitiesTitle();desks.sync();syncScheduling();futures.sync();futures.follow();accessPolicy.sync();assistantPolicy.sync();riskJobs.sync();parties.sync();agentGrants.sync();jobs.sync();dashboard.sync();aiSettings.sync();referenceEditor.sync();dateEditor.sync();priceSetup.sync();deliveryPrices.sync();intervalSeries.sync();intervalCurves.sync();ppa.sync();gas.sync();crude.sync();gasSetup.sync();crudeSetup.sync();marketCalendar.sync();renderCloseBadge();if(initialWorkspaceReady)customCurves.sync();assistant.sync();contractPanel.sync(busy);contractPanel.place();customCurves.place();refreshContextPanels();document.body.setAttribute('aria-busy',String(busy||!!curveRead||!!pageRead?.pending));markWorkspaceReady();
+  recInventory.sync();structuredPower.sync();deliverySetup.sync();referenceConsole.sync();riskViewsNav.sync();lifecycle.sync();physicalOperations.sync();pointTraderMark.sync();curveMarks.sync();curveWorkspace.sync();facilities.sync();facilityViewsNav.sync();syncFacilitiesTitle();desks.sync();syncScheduling();futures.sync();futures.follow();accessPolicy.sync();assistantPolicy.sync();issueReportPolicy.sync();issueReports.sync();riskJobs.sync();parties.sync();agentGrants.sync();jobs.sync();dashboard.sync();aiSettings.sync();referenceEditor.sync();dateEditor.sync();priceSetup.sync();deliveryPrices.sync();intervalSeries.sync();intervalCurves.sync();ppa.sync();gas.sync();crude.sync();gasSetup.sync();crudeSetup.sync();marketCalendar.sync();renderCloseBadge();if(initialWorkspaceReady)customCurves.sync();assistant.sync();contractPanel.sync(busy);contractPanel.place();customCurves.place();refreshContextPanels();document.body.setAttribute('aria-busy',String(busy||!!curveRead||!!pageRead?.pending));markWorkspaceReady();
 
 }
 function renderWorkspaceMode(){
@@ -433,7 +436,7 @@ async function setPage(next:string){
   if(next!=='risk'&&location.hash.startsWith('#risk'))window.history.replaceState(window.history.state,'',location.pathname+location.search);
   if(page==='lifecycle'&&next!==page)lifecycle.reset();
   if(page==='physical-operations'&&next!==page)physicalOperations.reset();
-  page=next;$('curve-marks-page').hidden=next!=='curve-marks';$('rec-inventory-page').hidden=next!=='rec-inventory';$('physical-power-page').hidden=next!=='physical-power';$('lifecycle-page').hidden=next!=='lifecycle';$('physical-operations-page').hidden=next!=='physical-operations';rememberPage(()=>sessionStorage,administrationScope+':'+exampleId+':'+currentProfile,next);$('risk-page').hidden=next!=='risk';$('gas-setup-page').hidden=next!=='gas-setup';$('crude-setup-page').hidden=next!=='crude-setup';$('gas-page').hidden=next!=='gas';$('crude-page').hidden=next!=='crude';$('ppa-page').hidden=next!=='ppa';$('custom-curves-page').hidden=next!=='custom-curves';$('curve-definitions-page').hidden=next!=='curve-definitions';$('vol-surfaces-page').hidden=next!=='vol-surfaces';$('options-page').hidden=next!=='options';$('jobs-page').hidden=next!=='jobs';$('facilities-page').hidden=next!=='facilities';$('dashboard-page').hidden=next!=='dashboard';$('delivery-page').hidden=next!=='delivery';$('interval-series-page').hidden=next!=='interval-series';$('interval-curves-page').hidden=next!=='interval-curves';$('parties-page').hidden=next!=='parties';$('futures-page').hidden=next!=='futures'||futures.poppedOut();$('blotter-away').hidden=next!=='futures'||!futures.poppedOut();$('power-page').hidden=next!=='power';select('snapshot').closest<HTMLElement>('.date-control')!.hidden=!showsDate(next)||usesBusinessDate(next);$('context-toolbar').hidden=!showsDate(next);$('business-date-field').hidden=!usesBusinessDate(next);$<HTMLInputElement>('date-context-on').type=usesBusinessDate(next)?'date':'hidden';$('market-page').hidden=next!=='market';$('reference-page').hidden=next!=='reference';$('schedules-page').hidden=next!=='schedules';$('price-setup-page').hidden=next!=='configuration';$('date-context').hidden=!showsContext(next);$('admin-page').hidden=next!=='admin'||!can('ManageIdentities');$('ai-page').hidden=next!=='ai';$('access-policy-page').hidden=next!=='admin'||!can('ManageAccess');$('assistant-policy-page').hidden=next!=='ai'||!can('ManageAgents');$('no-access-page').hidden=true;
+  page=next;$('curve-marks-page').hidden=next!=='curve-marks';$('rec-inventory-page').hidden=next!=='rec-inventory';$('physical-power-page').hidden=next!=='physical-power';$('lifecycle-page').hidden=next!=='lifecycle';$('physical-operations-page').hidden=next!=='physical-operations';rememberPage(()=>sessionStorage,administrationScope+':'+exampleId+':'+currentProfile,next);$('risk-page').hidden=next!=='risk';$('gas-setup-page').hidden=next!=='gas-setup';$('crude-setup-page').hidden=next!=='crude-setup';$('gas-page').hidden=next!=='gas';$('crude-page').hidden=next!=='crude';$('ppa-page').hidden=next!=='ppa';$('custom-curves-page').hidden=next!=='custom-curves';$('curve-definitions-page').hidden=next!=='curve-definitions';$('vol-surfaces-page').hidden=next!=='vol-surfaces';$('options-page').hidden=next!=='options';$('jobs-page').hidden=next!=='jobs';$('facilities-page').hidden=next!=='facilities';$('dashboard-page').hidden=next!=='dashboard';$('delivery-page').hidden=next!=='delivery';$('interval-series-page').hidden=next!=='interval-series';$('interval-curves-page').hidden=next!=='interval-curves';$('parties-page').hidden=next!=='parties';$('futures-page').hidden=next!=='futures'||futures.poppedOut();$('blotter-away').hidden=next!=='futures'||!futures.poppedOut();$('power-page').hidden=next!=='power';select('snapshot').closest<HTMLElement>('.date-control')!.hidden=!showsDate(next)||usesBusinessDate(next);$('context-toolbar').hidden=!showsDate(next);$('business-date-field').hidden=!usesBusinessDate(next);$<HTMLInputElement>('date-context-on').type=usesBusinessDate(next)?'date':'hidden';$('market-page').hidden=next!=='market';$('reference-page').hidden=next!=='reference';$('schedules-page').hidden=next!=='schedules';$('price-setup-page').hidden=next!=='configuration';$('date-context').hidden=!showsContext(next);$('admin-page').hidden=next!=='admin'||!can('ManageIdentities');$('ai-page').hidden=next!=='ai';$('access-policy-page').hidden=next!=='admin'||!can('ManageAccess');$('issue-report-policy-page').hidden=next!=='admin'||!can('ManageIssueReporting');$('assistant-policy-page').hidden=next!=='ai'||!can('ManageAgents');$('no-access-page').hidden=true;
   text('page-section',pageGroup(next).toUpperCase());text('header-calculation-time','');text('page-title',next==='rec-inventory'?'REC inventory':next==='physical-power'?'Operating facilities':next==='lifecycle'?'Lifecycle':next==='physical-operations'?deliveriesName():next==='facilities'?facilityViewNames[facilities.view()]:next==='gas-setup'||next==='crude-setup'?'Delivery setup':next==='dashboard'?'Dashboard':next==='risk'?'Risk':next==='jobs'?'Jobs':isCurvePage(next)?'Curves & prices':next==='custom-curves'?'Curve builder':next==='curve-definitions'?'Curve definitions':next==='vol-surfaces'?'Vol surfaces':next==='curve-marks'?'Volatility & correlation':next==='options'?'Options':next==='delivery'?'Delivery prices':next==='interval-series'?'Interval data':next==='parties'?'Entities & counterparties':next==='crude'?'Physical crude bookings':next==='gas'?'Physical gas bookings':next==='ppa'?'PPA bookings':next==='futures'?'Blotter':next==='power'?'Power TOUs':next==='admin'?'Users & access':next==='ai'?'AI':next==='configuration'||next==='schedules'?consoleViewName(next,pageView(next)!):'Reference data');
   $('page-title').title=$('page-title').textContent??'';
   for(const name of ['lifecycle','physical-operations','physical-power','rec-inventory','dashboard','delivery','interval-series','curve-marks','vol-surfaces','options','admin','ai','jobs'])$('nav-'+name).classList.toggle('active',next===name);
@@ -1302,7 +1305,7 @@ function setHostMode(mode:string){
 const bootstrapPath='bootstrap?includeFrames=false';
 const startupBootstrapPath=bootstrapPath+'&includeAccess=true';
 function renderProfileIdentity(){const name=[...select('profile').options].find(option=>option.value===currentProfile)?.textContent??'Current user';text('profile-label',name);text('profile-avatar',name.slice(0,1));text('profile-title',name);text('profile-access','Current permissions: '+(permissions.length?permissions.map(p=>friendly(p.replace(/([a-z])([A-Z])/g,'$1 $2'))).join(', '):'No workspace access'));$('profile-open').setAttribute('aria-label','Profile · '+name);}
-async function profileChoices(initial?:ProfileChoices){const boot=initial??await api<ProfileChoices>(bootstrapPath);deadlines.read(boot.requestDeadlines);setHostMode(boot.mode);$('preview-access').hidden=hostedPilot;$('sign-out').hidden=!hostedPilot;choose('profile',[...boot.profiles,...boot.customProfiles.filter(p=>!boot.profiles.some(base=>base.id===p.id))].map(p=>({value:p.id,name:p.name})),currentProfile);renderProfileIdentity();}
+async function profileChoices(initial?:ProfileChoices){const boot=initial??await api<ProfileChoices>(bootstrapPath);deadlines.read(boot.requestDeadlines);setHostMode(boot.mode);issueTrackerConnected=boot.issueTracker===true;$('preview-access').hidden=hostedPilot;$('sign-out').hidden=!hostedPilot;choose('profile',[...boot.profiles,...boot.customProfiles.filter(p=>!boot.profiles.some(base=>base.id===p.id))].map(p=>({value:p.id,name:p.name})),currentProfile);renderProfileIdentity();}
 $('sign-out').onclick=()=>void (async()=>{if(!await mayLeaveForDialog('You were not signed out'))return;await act(async()=>{futures.ended('signed_out');try{await api('logout',{});}catch(error){await blotterBack();throw error;}location.assign('/auth');});})();
 // A sign-out or account change that failed after it ended the popped-out Blotter shows the Blotter here again, read afresh, rather than an empty page.
 async function blotterBack(){if(page==='futures'&&select('snapshot').value){futures.reset('read');await futures.load();}}
@@ -1318,7 +1321,7 @@ async function loadIdentity(initialAccess?:unknown){
   recInventory.reset();$('rec-inventory-page').hidden=true;structuredPower.reset();$('physical-power-page').hidden=true;lifecycle.reset();$('lifecycle-page').hidden=true;physicalOperations.reset();$('physical-operations-page').hidden=true;deliverySetup.reset();referenceConsole.reset();curveWorkspace.reset();customCurves.reset();$('custom-curves-page').hidden=true;volSurfaces.reset(true);$('vol-surfaces-page').hidden=true;optionChains.reset();$('options-page').hidden=true;riskJobs.reset();riskViewsNav.reset();$('risk-page').hidden=true;facilities.reset();facilityViewsNav.reset();$('facilities-page').hidden=true;jobs.reset();$('jobs-page').hidden=true;dashboard.reset();$('dashboard-page').hidden=true;
 
   deliveryPrices.reset();intervalSeries.reset();intervalCurves.reset();ppa.reset();gas.reset();crude.reset();lng.reset();$('lng-page').hidden=true;gasSetup.reset();crudeSetup.reset();$('crude-setup-page').hidden=true;$('gas-setup-page').hidden=true;$('gas-page').hidden=true;$('crude-page').hidden=true;referenceEditor.reset();$('delivery-page').hidden=true;$('interval-series-page').hidden=true;$('interval-curves-page').hidden=true;parties.reset();unitConverter.reset();futures.reset(null);blotterViews={listed:[],shown:null};renderBlotterViews();power.reset();touProducts.reset();schedules.reset();dateEditor.reset();priceSetup.reset();curveDefinitions.reset();$('curve-definitions-page').hidden=true;scheduleWorkspace?.reset();administration.reset();aiSettings.reset();agentGrants.reset();contextDirty=false;$('parties-page').hidden=true;$('power-page').hidden=true;$('futures-page').hidden=true;$('blotter-away').hidden=true;$('no-access-page').hidden=true;
-  $('context-toolbar').hidden=true;curve='';clearPrices();clearReference();referenceTable='';referenceReturn=undefined;referenceNavigation.clear();marketGeneration++;workspace=undefined;consoleTables=undefined;navigation=undefined;setCurveNames([]);permissions=[];choose('snapshot',[{value:'',name:'Choose a date…'}],'');marketCalendar.reset();workspaceCloses=undefined;closeBasis=undefined;select('snapshot').closest<HTMLElement>('.date-control')!.hidden=true;$('curves').replaceChildren();$('market-page').hidden=true;$('reference-page').hidden=true;$('schedules-page').hidden=true;$('price-setup-page').hidden=true;$('admin-page').hidden=true;$('ai-page').hidden=true;accessPolicy.reset();assistantPolicy.reset();$('date-context').hidden=true;
+  $('context-toolbar').hidden=true;curve='';clearPrices();clearReference();referenceTable='';referenceReturn=undefined;referenceNavigation.clear();marketGeneration++;workspace=undefined;consoleTables=undefined;navigation=undefined;setCurveNames([]);permissions=[];choose('snapshot',[{value:'',name:'Choose a date…'}],'');marketCalendar.reset();workspaceCloses=undefined;closeBasis=undefined;select('snapshot').closest<HTMLElement>('.date-control')!.hidden=true;$('curves').replaceChildren();$('market-page').hidden=true;$('reference-page').hidden=true;$('schedules-page').hidden=true;$('price-setup-page').hidden=true;$('admin-page').hidden=true;$('ai-page').hidden=true;accessPolicy.reset();assistantPolicy.reset();issueReportPolicy.reset();issueReports.reset();$('date-context').hidden=true;
   if(initialAccess===undefined)permissions=(await api<{permissions:string[]}>('access')).permissions;
   else{
     const access=initialAccess as StartupAccess|null;
@@ -1452,7 +1455,7 @@ const facilities=setupFacilities({api,act,busy:()=>busy,zone:()=>prefs.timeZone,
  nativeDeliveryReason:()=>contextDirty?'Apply the changed context before opening native delivery operations.':!select('snapshot').value?'Choose a financial close in the Blotter before opening native delivery operations.':null,
  openNativeDelivery,
  context:()=>{if(contextDirty)throw Error('Apply the changed context before reading facilities.');return {effectiveOn:$<HTMLInputElement>('date-context-on').value,knowledgeMode:historicalContext()?'retained':'current',retained:historicalContext()??null,convention:'facility_business_date_end_utc_v1'};},
- changed:()=>syncUnloadQuestion(),tradeInspection:()=>select('snapshot').value?null:'Choose a market close in the Blotter before opening trades. Facility quantities do not select a price close.',openTrade:async(id,revision)=>{if(!await mayLeave())return;await act(async()=>{await setPage('futures');await futures.load();await futures.openTrade(id,'physical_gas',revision);});}});
+ changed:()=>{syncUnloadQuestion();assistant.sync();},tradeInspection:()=>select('snapshot').value?null:'Choose a market close in the Blotter before opening trades. Facility quantities do not select a price close.',openTrade:async(id,revision)=>{if(!await mayLeave())return;await act(async()=>{await setPage('futures');await futures.load();await futures.openTrade(id,'physical_gas',revision);});}});
 const pointTraderMark=setupPointTraderMark($('point-trader-mark'),{api,act,busy:()=>busy,zone:()=>prefs.timeZone,
  identity:()=>administrationScope+':'+exampleId+':'+currentProfile,permission:can,historical:()=>contextDirty||!!historicalContext()||!!navigation?.live,
  selection:pointValueSelection,changed:()=>{if(initialWorkspaceReady){syncUnloadQuestion();assistant.sync();}},applyFrame:applyPointInputs});
@@ -1480,6 +1483,9 @@ $('profile-dialog').addEventListener('close',agentGrants.hide);
 // Administration › AI, each tab offered by its own permission (docs/ai-assistant.md §9).
 const accessPolicy=setupOperatingPolicy($('access-policy-page'),'access',{api,act,identity:()=>administrationScope+':'+currentProfile,can:()=>can('ManageAccess'),busy:()=>busy});
 const assistantPolicy=setupOperatingPolicy($('assistant-policy-page'),'assistant',{api,act,identity:()=>administrationScope+':'+currentProfile,can:()=>can('ManageAgents'),busy:()=>busy});
+const issueReportPolicy=setupIssueReportPolicy($('issue-report-policy-page'),{api,act,identity:()=>administrationScope+':'+currentProfile,can:()=>can('ManageIssueReporting'),busy:()=>busy});
+// Report an issue is reachable from every page, so it is a dialog and not a page of its own.
+const issueReports=setupIssueReports($('issue-report-dialog') as HTMLDialogElement,$('issue-report-open') as HTMLButtonElement,{api,identity:()=>administrationScope+':'+currentProfile,can:()=>issueTrackerConnected&&can('SubmitIssueReports')});
 const aiSettings=setupAiSettings({api,act,busy:()=>busy,zone:()=>prefs.timeZone,identity:()=>administrationScope+':'+currentProfile,tabs:()=>aiTabs(permissions)});
 // Curve definitions preview at the header's selected close.
 const curveDefinitions=setupCurveDefinitionEditor(api,act,()=>{if(contextDirty)throw Error('Apply the changed market context first.');return select('snapshot').value;},
@@ -1704,7 +1710,7 @@ const pageView=(next:string)=>next==='configuration'?priceSetup.view():next==='s
 // any other move asks about the edits it leaves.
 function openView(next:string,view:string){
   if(next==='schedules'&&page==='schedules'&&!contextDirty){
-    const name=consoleViewName(next,view);scheduleWorkspace?.show(view as ScheduleView);text('page-title',name);$('page-title').title=name;referenceConsole.show(next,undefined,view);return;
+    const name=consoleViewName(next,view);scheduleWorkspace?.show(view as ScheduleView);text('page-title',name);$('page-title').title=name;referenceConsole.show(next,undefined,view);assistant.sync();return;
   }
   leaving(async()=>{
     if(contextDirty&&readsContext.includes(next))await applyContext();
@@ -1793,7 +1799,7 @@ async function showPage(next:string){
     case 'configuration':await setPage('configuration');await priceSetup.load();return;
     case 'curve-definitions':await setPage('curve-definitions');curveDefinitions.element.hidden=false;nativeCurveInspector.element.hidden=true;await curveDefinitions.load();return;
     case 'parties':await setPage('parties');await parties.load();return;
-    case 'admin':await setPage('admin');await accessPolicy.load();if(can('ManageIdentities'))await administration.load();return;
+    case 'admin':await setPage('admin');await accessPolicy.load();await issueReportPolicy.load();if(can('ManageIdentities'))await administration.load();return;
     case 'ai':await setPage('ai');await assistantPolicy.load();await aiSettings.load();return;
     // A Blotter in a window of its own is brought to the front, and drawn nowhere else.
     case 'futures':await setPage('futures');if(futures.poppedOut()){futures.front();return;}if(select('snapshot').value)readPage('futures',()=>futures.open());return;
@@ -1868,13 +1874,14 @@ $('curve-power').onclick=navigate('power');
 function pageState():PageState{
   switch(page){
     case 'market':return {page,curve:curve||null,tab:prefs.tab};
-    case 'curve-definitions':return {page:'market',curve:null,tab:prefs.tab};
+    case 'curve-definitions':return {page};
+    case 'schedules':return {page,scheduleView:scheduleWorkspace?.view()};
     case 'power':return {page,frame:!!select('snapshot').value};
     case 'reference':return {page,...referenceSelection(shownReference)};
     case 'parties':return {page,kind:select('party-kind').value};
     case 'futures':return {page,...futures.report()};
     case 'lifecycle':return {page};
-    case 'physical-operations':return {page,physical:physicalOperations.shown()};
+    case 'physical-operations':return {page,physical:physicalOperations.shown(),desk:physicalOperations.desk()};
     case 'rec-inventory':{const businessDate=recInventory.businessDate();return {page,...(businessDate?{businessDate}:{})};}
     case 'physical-power':return {page};
     case 'facilities':return {page,businessDate:$<HTMLInputElement>('date-context-on').value,facilityLedger:facilities.selected(),facilitySection:facilities.section()};
@@ -1886,7 +1893,7 @@ function pageState():PageState{
     case 'delivery':return {page,assistant:deliveryPrices.assistant()};
     case 'interval-series':return {page,assistant:intervalSeries.assistant()};
     case 'interval-curves':return {page,assistant:intervalCurves.assistant()};
-    case 'dashboard':case 'configuration':case 'schedules':case 'admin':case 'ai':case 'vol-surfaces':case 'curve-marks':case 'options':return {page};
+    case 'dashboard':case 'configuration':case 'admin':case 'ai':case 'vol-surfaces':case 'curve-marks':case 'options':return {page};
     default:throw Error('This page could not load. Please refresh.');
   }
 }
@@ -1925,7 +1932,7 @@ function unsaved(){
     case 'interval-series':return intervalSeries.unconfirmed();
     case 'dashboard':return dashboard.unconfirmed();
     case 'jobs':return jobs.unconfirmed();
-    case 'admin':return administration.unconfirmed()||accessPolicy.unconfirmed();
+    case 'admin':return administration.unconfirmed()||accessPolicy.unconfirmed()||issueReportPolicy.unconfirmed();
     case 'ai':return aiSettings.unconfirmed()||assistantPolicy.unconfirmed();
     default:return false;
   }
@@ -1936,8 +1943,9 @@ function unsaved(){
 async function showTarget(report:string,selection:Record<string,unknown>|null,kind?:Target['kind'],signal?:AbortSignal){
   signal?.throwIfAborted();
   const next=webPage(report);
-  // Contract definitions are the schedules page's date rules; its own report opens the view it last showed.
+  // Each date destination opens the exact view its reader describes.
   if(report==='contract_definitions'){scheduleWorkspace?.show('contracts');await showPage('schedules');return;}
+  if(report==='schedules'){scheduleWorkspace?.show('exchange');await showPage('schedules');return;}
   if(report==='blotter_new_trade'||report==='blotter_new_future'||report==='blotter_new_swap'){
     if(futures.poppedOut())throw Error('Bring the Blotter back to this window before opening a ticket here.');
     await setPage('futures');signal?.throwIfAborted();
@@ -2041,13 +2049,21 @@ async function selectRetained(contextId:string,sourceTurnId?:string){
 }
 // Back restores the place a move left: its knowledge and frame, then its page and what that showed.
 async function restorePlace(origin:Place){
+  let desk:PhysicalDesk|undefined;
+  if(origin.report.page==='physical_operations'&&origin.report.selection.desk!==undefined){
+    const selected=origin.report.selection.desk;
+    if(selected!=='gas'&&selected!=='crude'&&selected!=='lng')throw Error('The original scheduling desk is not supported.');
+    if(deliveriesHeld(selected))throw Error('Check or retry the retained physical request before opening another desk’s deliveries.');
+    desk=selected;
+  }
   const c=origin.context;
   if(c.mode!=='unapplied')await selectContext(c.mode==='current'?{mode:'current',contextId:null,frameId:c.frameId,businessDate:c.businessDate}:{mode:'retained',contextId:c.contextId,frameId:c.frameId});
+  if(desk!==undefined)desks.want(desk);
   if(origin.page==='facilities'){
     await setPage('facilities');
     if(origin.report.page==='facility_quantities')await facilities.load(origin.report.selection.ledgerId as string|null??'',false);
     else{
-      const section=({facility_definitions:'definitions',facility_activity:'activity',transport_capacity:'transport',transport_route_plans:'route',delivery_workbench_gas:'gas-delivery',delivery_workbench_crude:'crude-delivery'} as const)[origin.report.page as 'facility_definitions'|'facility_activity'|'transport_capacity'|'transport_route_plans'|'delivery_workbench_gas'|'delivery_workbench_crude'];
+      const section=facilityReportSection(origin.report.page);
       if(!section)throw Error('The original operations workspace is not supported.');
       await facilities.open(section);
     }

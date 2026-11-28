@@ -37,7 +37,7 @@ public sealed partial class AgentTools
         {
             if(tool=="read_workspace_page")members.Exactly("page");else members.Exactly("page","operation");
             var page=members.Text("page",1,64);
-            if(!PageReports.All.Contains(page)&&!(tool=="discover_page_operations"&&page=="all"))throw ToolInput.Invalid();
+            if(!PageReports.All.Contains(page)&&!(tool=="discover_page_operations"&&page is "all" or IssueReports.Page))throw ToolInput.Invalid();
             var operation=tool=="discover_page_operations"&&members.Has("operation")?members.Text("operation",1,128):null;
             return new(Operations[tool=="read_workspace_page"?"workspace.page_v1":"workspace.discover_v1"],new WorkspaceArguments(tool,page,operation,null));
         }
@@ -71,8 +71,10 @@ public sealed partial class AgentTools
                 if(arguments.Kind=="read_workspace_page")
                 {
                     value["page"]=arguments.Page;value["presentation"]=WalkthroughPlans.Capabilities(arguments.Page!);
-                    value["selection"]=JsonNode.Parse(turn.PageReport.GetProperty("selection").GetRawText());
-                    var selection=arguments.Page==turn.PageReport.GetProperty("page").GetString()?turn.PageReport.GetProperty("selection"):JsonSerializer.SerializeToElement(new{});
+                    var observed=arguments.Page==turn.PageReport.GetProperty("page").GetString();
+                    var selection=observed?turn.PageReport.GetProperty("selection"):JsonSerializer.SerializeToElement(new{});
+                    value["selection"]=JsonNode.Parse(selection.GetRawText());
+                    value["pageStateSource"]=observed?"question":"unobserved";
                     if(PageReports.SelectedRead(arguments.Page!,selection) is {} selected)
                     {
                         var selectedRead=await workspace.Read(turn,selected.Operation!,selected.Input!.Value,ct);
