@@ -434,6 +434,31 @@ composed-trade directory with retained daily schedules, price/payment inspection
 and independently signed contributions. Common interactive and queued portfolio
 risk include supported gas compositions; generated gas closes still refuse.
 
+## Running amendments (D467)
+
+A running composition is amended from an effective gas day forward under
+`running_gas_composition_forward_v1`, through `tickets/amend` with an
+`effectiveDay`. The request states the complete terms from that day and keeps
+the trade's book and parties. The effective day has not started on any retained
+physical side's clock and follows a retained day; every physical side still
+running is stated again to at least its own end.
+
+The revision keeps the earlier instruments for the gas days before the effective
+day and adds a successor from it on. A quantity recorded for a retained day
+stays with the instrument it was recorded under, and a later quantity for that
+day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
+binding is a position, valued over its own days.
+
+Refused by name: a trade with a quantity recorded on or after the effective
+day, a payment, a cash determination or bill, delivery operations, facility or
+transport links, an exercise or quantity right, an imbalance cash-out, or a
+charge whose period holds the effective day. Until they read bindings, daily
+billing, recorded payments, monthly bills and any read that names an amended
+trade without a binding refuse it; billing discovery leaves it out of its page
+and names it, so automatic daily billing does not bill it. A retained binding's
+schedule view is not drawn, facility allocation choices do not offer its days,
+and it still needs market inputs for the days it no longer governs.
+
 ## Future composition amendments
 
 The main-window Blotter's **Amend** action opens the ordinary ticket under

@@ -113,6 +113,12 @@ def run_checks(url,query,manifest):
     assert c.call('gas/quantities/read',dict(context=running,tradeId=trade,selectionPolicy='operational_projection_v1'),expected=422)['code']=='gas_quantity_binding'
     assert c.call('gas/bills/read',dict(context=running,tradeId=trade),expected=422)['code']=='gas_bill_revision'
     assert c.call('gas/billing/preview',billing(trade,2,'2021-01-04'),expected=422)['code']=='gas_billing_revision'
+    operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
+    work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[terms['bookId']],**{'from':'2021-01-01','to':'2021-01-03'},
+        selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',after=None,limit=8))
+    assert {'tradeId':trade,'bookId':terms['bookId'],'reason':'gas_billing_revision'} in work['refusedTrades'],work['refusedTrades']
+    # The rest of the book still lists: one amended trade does not stop its discovery.
+    assert work['items'] and all(i['selection']['tradeId']!=trade for i in work['items']),work['items']
     print('PASS running gas amendment: one trade, its booked instrument kept to the effective day and a successor from it on; exact retry and status; the earlier view unchanged; '
         'a whole replacement, trade-level reads and billing refuse by name',flush=True)
 
@@ -138,6 +144,14 @@ def run_checks(url,query,manifest):
     assert extended['revision']==3 and bindings(trade,3)==[[1,old,None,'2021-02-01'],[2,new,'2021-02-01','2021-03-01'],[3,last,'2021-03-01',None]]
     assert positions(trade)==[(old,3,'2021-01-01','2021-02-01'),(new,3,'2021-02-01','2021-03-01'),(last,3,'2021-03-01','2021-04-01')],positions(trade)
     print('PASS running gas amendment extension: a second effective day at the retained end adds a third binding and leaves the first two as they were',flush=True)
+    # A side of a cut binding that still runs at a later effective day is stated again. A second side, gas2, delivers from
+    # 1 to 20 February under the terms from 1 February; terms from 1 March need not state it, but terms from 15 February do.
+    sided=book();two=stated('2021-02-01','2021-03-01')
+    second=deepcopy(next(s for s in two['sides'] if s['code']=='gas'));second['code']='gas2';second['values'].update(delivery_from='2021-02-01',delivery_to='2021-02-20')
+    two['sides'].append(second)
+    first_cut=amend(amendment(sided,two,'2021-02-01','Synthetic second side'))
+    then=amend(amendment(sided,stated('2021-03-01','2021-04-01','3','2021-04-02T00:00:00Z'),'2021-03-01','Synthetic extension',revision=2,binding=first_cut['instrumentId']))
+    refused(amendment(sided,stated('2021-02-15','2021-04-01','3','2021-04-02T00:00:00Z'),'2021-02-15',revision=3,binding=then['instrumentId']),'gas_amendment_term')
     # A later effective day inside earlier terms drops the bindings that start on or after it, and cuts the one that holds it.
     shortened=amend(amendment(saved,stated('2021-02-15','2021-04-01','3.3','2021-04-02T00:00:00Z'),'2021-02-15','Synthetic change from mid-February',revision=3,binding=last))
     newest=shortened['instrumentId']

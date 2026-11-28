@@ -161,8 +161,9 @@ DECLARE first_day date;BEGIN
  -- Dropping one or ending it earlier is a termination of that side.
  IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,head) b
   JOIN trading.gas_component_terms r ON(r.catalog_id,r.instrument_id,r.role)=(b.catalog_id,b.instrument_id,'physical')
-  WHERE b.coverage_to IS NULL AND r.delivery_to>effective AND NOT EXISTS(SELECT 1 FROM trading.gas_component_terms n
-   WHERE(n.catalog_id,n.instrument_id,n.role,n.code)=(catalog,successor,'physical',r.code) AND n.delivery_to>=r.delivery_to))
+  WHERE(b.coverage_to IS NULL OR b.coverage_to>effective) AND least(r.delivery_to,coalesce(b.coverage_to,r.delivery_to))>effective
+   AND NOT EXISTS(SELECT 1 FROM trading.gas_component_terms n
+   WHERE(n.catalog_id,n.instrument_id,n.role,n.code)=(catalog,successor,'physical',r.code) AND n.delivery_to>=least(r.delivery_to,coalesce(b.coverage_to,r.delivery_to))))
  THEN RAISE EXCEPTION 'gas_amendment_term';END IF;
 END$$;
 ALTER FUNCTION trading.require_gas_running_terms(uuid,uuid,integer,uuid,date) OWNER TO openetrm_security_owner;
@@ -216,12 +217,19 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
      $a$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;
  IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,h.revision))<>1 THEN RAISE EXCEPTION 'gas_billing_revision';END IF;$a$))),
   ('security.read_gas_billing_page(uuid,uuid[],uuid,timestamp with time zone,date,date,jsonb,integer)','a60498bd7f3da4b1e46f742647352c0255bed9c65ccb41cd95ce31be3714663d',jsonb_build_array(
-    jsonb_build_array($b$ FOR r IN SELECT h.trade_id,h.instrument_id,h.revision,h.book_id,m.slot FROM$b$,
-     $a$ IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions t WHERE t.catalog_id=catalog
-   AND security.ppa_visible_at(t.catalog_id,t.publication_order,t.effective_at,context,as_of) ORDER BY trade_id,revision DESC)h
-  WHERE h.book_id=ANY(books) AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))<>1)
- THEN RAISE EXCEPTION 'gas_billing_revision';END IF;
- FOR r IN SELECT h.trade_id,h.instrument_id,h.revision,h.book_id,m.slot FROM$a$))),
+    -- A trade with several bindings is left out of the page and named beside it, so the rest of its books still bill.
+    jsonb_build_array($b$  WHERE h.book_id=ANY(books) AND m.role IN('consideration','fee','indexed_consideration')$b$,
+     $a$  WHERE h.book_id=ANY(books) AND m.role IN('consideration','fee','indexed_consideration')
+   AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))=1$a$),
+    jsonb_build_array($b$ RETURN jsonb_build_object('rows',items,'hasMore',has_more,'next',CASE WHEN has_more THEN next_cursor END);$b$,
+     $a$ RETURN jsonb_build_object('rows',items,'hasMore',has_more,'next',CASE WHEN has_more THEN next_cursor END,
+  'refusedTrades',(SELECT coalesce(jsonb_agg(jsonb_build_object('tradeId',h.trade_id,'bookId',h.book_id,'reason','gas_billing_revision') ORDER BY h.trade_id),'[]'::jsonb)
+   FROM(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions t WHERE t.catalog_id=catalog
+    AND security.ppa_visible_at(t.catalog_id,t.publication_order,t.effective_at,context,as_of) ORDER BY trade_id,revision DESC)h
+   WHERE h.book_id=ANY(books) AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))<>1
+    AND EXISTS(SELECT 1 FROM trading.gas_revision_bindings b JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id)=(b.catalog_id,b.instrument_id)
+     WHERE(b.catalog_id,b.trade_id,b.revision)=(h.catalog_id,h.trade_id,h.revision) AND m.role IN('consideration','fee','indexed_consideration')
+      AND m.delivery_to>from_day AND m.delivery_from<to_day)));$a$))),
   ('security.record_gas_cash_payment(uuid,jsonb,timestamp with time zone)','25f2be71b6fcb2e43d2ea3a3240598b1b62a82e098fbc94d665f14ba513a13e1',jsonb_build_array(
     jsonb_build_array($b$ IF head.revision IS DISTINCT FROM(body->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_payment_conflict';END IF;$b$,
      $a$ IF head.revision IS DISTINCT FROM(body->>'expectedRevision')::integer OR head.effective_at>as_of THEN RAISE EXCEPTION 'gas_payment_conflict';END IF;

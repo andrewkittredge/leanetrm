@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D467 gives a gas trade revision one or more bindings: an instrument and the gas
+days it governs. A running trade is amended from an effective gas day forward
+under `running_gas_composition_forward_v1`; its earlier instruments keep the
+days before that day and every fact recorded against them, and nothing is
+copied or restated. Each binding is a position valued over its coverage.
+Readers that cannot yet read several bindings refuse an amended trade by name.
+
 D465 adds [monthly gas bills](gas-monthly-bills.md). A bill is an immutable
 document over one trade's existing daily cash determinations for a complete
 delivery month; a later determination goes on a linked adjustment note. A

@@ -1,9 +1,10 @@
 # Amending a running physical gas trade: design
 
-Status: proposed on 28 November 2026; nothing here is built. It specifies
-Slice 4 of [amending a running trade](2026-11-20-running-trade-amendment-design.md).
-The owner selected the two policies under [Selected policies](#selected-policies).
-The rest is the maintainer's design.
+Status: the first increment is built under D467. It specifies Slice 4 of
+[amending a running trade](2026-11-20-running-trade-amendment-design.md). The
+owner selected the two policies under [Selected policies](#selected-policies);
+the rest is the maintainer's design, corrected after an independent review. See
+[local qualification](../../verification.md#running-gas-amendments-d467).
 
 ## Intent
 
@@ -25,10 +26,11 @@ The owner selected these on 28 November 2026.
    started at the working As of. Days before it keep the booked terms. Days
    from it on take the new terms and may run past the booked end. A month can
    therefore hold days under both sets of terms.
-2. **First increment.** Trades with recorded daily quantities, daily cash
-   determinations and monthly bills can be amended, and recording, billing and
-   bills keep working on both sides of the effective day. Every other kind of
-   recorded fact refuses the amendment by name.
+2. **Scope.** Trades with recorded daily quantities, daily cash determinations
+   and monthly bills can be amended, and recording, billing and bills keep
+   working on both sides of the effective day. Every other kind of recorded fact
+   refuses the amendment by name. The first increment delivers this for daily
+   quantities; billing follows as the second (see [Increments](#increments)).
 
 From the shared rule of the parent design: a started day is never restated,
 and ending earlier than the booked end is a termination, not an amendment.
@@ -110,21 +112,23 @@ Each is a structured refusal that changes nothing.
 
 | Code | When |
 | --- | --- |
-| `gas_amendment_effective` | No effective day, a started one, one that is not the first day of the stated terms, or one that leaves a gap |
-| `gas_amendment_term` | The stated terms end before the retained end |
+| `gas_amendment_effective` | No effective day, an impossible or started one, one that is not the first day of the stated terms, or one that leaves a gap |
+| `gas_amendment_term` | The stated terms drop, or end before its own end, a physical side still running at the effective day |
+| `gas_amendment_party` | The stated terms change the book, legal entity or counterparty |
 | `gas_amendment_recorded` | A quantity is recorded for a gas day on or after the effective day |
 | `gas_amendment_billed` | The trade has a cash determination or a bill. First pull request only |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
 | `gas_amendment_charge` | A retained charge's period contains the effective day |
-| `gas_amendment_payment` | A payment is recorded on a retained instrument |
+| `gas_amendment_payment` | A payment is recorded on the trade |
+| `gas_amendment_retained` | A whole replacement (`future_gas_composition_replace_v1`) of a trade that retains earlier terms |
 
 A retained charge wholly before the effective day stays in force. One wholly
 on or after it is replaced by the stated terms, like every other term.
 
-`future_gas_composition_replace_v1` is unchanged for a trade that has not
-started.
+`future_gas_composition_replace_v1` is unchanged for a trade with one binding
+that has not started.
 
 ### What a reader sees
 
@@ -135,13 +139,15 @@ started.
   days inside its coverage. A quantity is recorded against the obligation of
   the binding that covers the day, including a late correction of a day before
   the effective day.
-- **Daily billing.** A claim is a payment of the binding that covers the day.
-  Determinations keep their chain by trade, payment slot and day; coverages
-  are disjoint, so two bindings never share a day.
-- **Monthly bills.** A month's billable payments and expected days are the
-  union over the head's bindings, each inside its coverage. `gas_bill_revision`
-  refuses only a determination of an instrument that is not a binding of the
-  head revision.
+- **Daily billing and monthly bills, in the second increment.** A claim is a
+  payment of the binding that covers the day. Determinations keep their chain
+  by trade, payment slot and day; coverages are disjoint, so two bindings never
+  share a day. A month's billable payments and expected days are the union over
+  the head's bindings, each inside its coverage. Until then daily billing,
+  recorded payments and monthly bills refuse a trade with several bindings,
+  and billing discovery leaves such a trade out of its page and names it.
+- **A read that names only the trade.** A trade with several bindings
+  requires the binding to be named; the read refuses otherwise.
 - **Earlier knowledge and business time.** A view before the amendment sees
   the earlier revision and its bindings. Nothing recorded is rewritten.
 
@@ -176,28 +182,26 @@ that day, has the value of the uncut instrument, measure by measure.
 - The shared composition writer admits the second policy, asks the running
   refusal in place of the future one, checks the stated terms against the
   effective day once they are built, and writes the effective day on the
-  revision. `security.gas_amendment_refusal` is unchanged.
+  revision. `security.gas_amendment_refusal` also refuses a head with more than
+  one binding (`gas_amendment_retained`).
 - The swing check installs migrations 0403 to 0405 after every later
   migration, to rehearse them on a populated database, and those three verify
   the writer's exact text. A migration that changes the writer can only follow
   them. The check therefore installs this migration, and any later one, after
   that chain.
 
-## Delivery
+## Increments
 
-Three pull requests, each complete and safe on its own.
-
-1. **Bindings, the native amendment, valuation and daily quantities.**
-   Migration: the bindings table with its backfill, the writer's new policy and
-   refusals, and binding-aware position scope, valuation quantities and
-   quantity read and record. Managed: coverage in the physical lifecycle,
-   several positions for one trade. A trade with a cash determination or a
-   bill refuses with `gas_amendment_billed`, and monthly bills refuse a trade
-   with more than one binding, until the second pull request. No screen.
-2. **Daily billing and monthly bills** across bindings, which lifts those
-   two refusals.
+1. **Built.** Bindings, the native amendment, valuation over coverage and
+   daily quantities. A trade with a cash determination or a bill refuses with
+   `gas_amendment_billed`; daily billing, recorded payments, monthly bills and
+   reads that name an amended trade without a binding refuse it by name. No
+   screen states an effective day yet.
+2. **Daily billing, recorded payments and monthly bills** across bindings,
+   which lifts those refusals.
 3. **The ticket and the screens**: the effective day in the amendment ticket,
-   retained days shown read-only, and both bindings in Physical operations.
+   retained days shown read-only, and every binding in Physical operations,
+   with a schedule view over a binding's coverage.
 
 ## Verification
 

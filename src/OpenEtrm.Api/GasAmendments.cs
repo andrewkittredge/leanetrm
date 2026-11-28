@@ -31,7 +31,7 @@ internal static class GasAmendments
   "gas_amendment_effective"=>"Name an effective gas day that has not started, is the first day of the new terms and follows a retained day without a gap.",
   "gas_amendment_term"=>"The new terms drop or end early a physical side that is still running. Ending earlier is a termination, not an amendment.",
   "gas_amendment_party"=>"An amendment of a running trade keeps its book, legal entity and counterparty.",
-  "gas_amendment_retained"=>"Earlier terms of this trade are retained for gas days before an effective day. Amend it from an effective gas day forward.",
+  "gas_amendment_retained"=>"Earlier terms of this trade are kept for the gas days before an effective day. A whole replacement would drop them; only an amendment from an effective gas day forward can change it.",
   "gas_amendment_recorded"=>"A quantity is recorded for a gas day on or after the effective day.",
   "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
