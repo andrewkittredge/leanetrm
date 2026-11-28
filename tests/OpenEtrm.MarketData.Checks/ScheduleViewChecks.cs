@@ -39,6 +39,21 @@ internal static class ScheduleViewChecks
             throw new Exception("Daily quantities sum exactly to the month and leaf rows are keyed by operating date.");
         Pass("daily quantities sum exactly to the month");
 
+        // A binding that governs part of its instrument shows only its own gas days, and every total is theirs.
+        var kept=ScheduleViews.Build([daily],Levels,Utc,coverage:new(new(2031,12,1),new(2031,12,11)));
+        var keptMonth=Row(kept,"2031-12");var keptDays=kept.Rows.Where(row=>row.Level=="day").ToArray();
+        Equal(keptMonth.Cells["physical.quantity"].Value,"100000");Equal(kept.Totals["physical.quantity"].Value,"100000");
+        if(keptDays.Length!=10||keptDays[^1].Key!="2031-12-10"||keptMonth.End!=From.AddDays(10)||kept.Leaves!=10)
+            throw new Exception("A binding's schedule holds its own days only.");
+        var successor=ScheduleViews.Build([daily],Levels,Utc,coverage:new(new(2031,12,11),DateOnly.MaxValue));
+        if(Row(successor,"2031-12").Cells["physical.quantity"].Value!="210000"||Row(successor,"2031-12").Start!=From.AddDays(10)||
+            successor.Rows.Count(row=>row.Level=="day")!=21)throw new Exception("The successor's schedule starts on its effective day.");
+        // A payment whose window lies wholly inside the coverage is shown; one across its edge is not split for display.
+        var monthCash=Cash("cash","3.412",1,before);
+        Equal(Row(ScheduleViews.Build([daily,monthCash],Levels,Utc,coverage:new(new(2031,12,1),new(2032,1,1))),"2031-12").Cells["cash.amount"].Value,"1057720");
+        Reject("schedule_view",()=>ScheduleViews.Build([daily,monthCash],Levels,Utc,coverage:new(new(2031,12,1),new(2031,12,11))));
+        Pass("a binding's schedule shows its own days and totals, and refuses a payment across its edge");
+
         var cash=Cash("cash","3.412",1,before);var fee=Cash("fee","0.045",-1,before);
         var inspected=SideScheduleInspection.Read(cash,Utc,0,48);
         if(inspected.Total!=1||inspected.Rows is not [var payment]||payment.DeliveryFrom!=new DateOnly(2031,12,1)||

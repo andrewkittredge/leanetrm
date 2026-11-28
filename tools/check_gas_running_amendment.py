@@ -169,7 +169,14 @@ def run_checks(url,query,manifest):
     last=extended['instrumentId']
     assert extended['revision']==3 and bindings(trade,3)==[[1,old,None,'2021-02-01'],[2,new,'2021-02-01','2021-03-01'],[3,last,'2021-03-01',None]]
     assert positions(trade)==[(old,3,'2021-01-01','2021-02-01'),(new,3,'2021-02-01','2021-03-01'),(last,3,'2021-03-01','2021-04-01')],positions(trade)
-    print('PASS running gas amendment extension: a second effective day at the retained end adds a third binding and leaves the first two as they were',flush=True)
+    # A binding cut at the retained end shows its own days, with the payment wholly inside them.
+    middle=opened(new,3)
+    assert middle['scheduleRefusal'] is None,middle['scheduleRefusal']
+    assert [r['key'] for r in middle['schedule']['rows'] if r['level']=='day']==[f'2021-02-{d:02d}' for d in range(1,29)]
+    assert Fraction(middle['schedule']['totals']['gas.quantity']['value'])==2800,middle['schedule']['totals']['gas.quantity']
+    # A payment across a binding's first or last gas day is not split for display; the refusal names it.
+    assert opened(old,3)['scheduleRefusal']['code']=='schedule_view'
+    print('PASS running gas amendment extension: a second effective day at the retained end adds a third binding and leaves the first two as they were; a cut binding shows its own days',flush=True)
     # A side of a cut binding that still runs at a later effective day is stated again. A second side, gas2, delivers from
     # 1 to 20 February under the terms from 1 February; terms from 1 March need not state it, but terms from 15 February do.
     sided=book();two=stated('2021-02-01','2021-03-01')

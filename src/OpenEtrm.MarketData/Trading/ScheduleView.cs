@@ -103,8 +103,11 @@ public static class ScheduleViews
         SignedRatio? Quantity,SignedRatio? Price,SignedRatio? Amount,int QuantityTags,int PriceTags,int AmountTags,DateTimeOffset? Payment,ReferenceKey? Currency,
         ImmutableArray<DeliveryQuantityEvidence> QuantityEvidence,SignedRatio? SourceQuantity,ImmutableArray<ExerciseSchedulePeriod> Periods,ReportedDayQuantity? Reported=null, ImmutableArray<MissingDayAssessment> Missing=default);
 
+    // A coverage limits the view to the gas days one binding governs. A day cell or a payment window inside it is shown;
+    // one outside it is not the binding's. A window across its edge would need a share of its amount, which a view never
+    // infers, so it refuses.
     public static ScheduleView Build(ImmutableArray<SideViewInput> sides,ImmutableArray<string> levels,Func<DateOnly,DateTimeOffset> boundary,
-        bool independentIntervals=false)
+        bool independentIntervals=false,DeliveryDayCoverage? coverage=null)
     {
         if(sides.IsDefaultOrEmpty||sides.Any(side=>side?.Evaluation is null)||levels.IsDefaultOrEmpty||boundary is null)
             throw Error("Select the evaluated sides, row levels and operating-day boundary of the schedule view.");
@@ -114,6 +117,8 @@ public static class ScheduleViews
         if(!levels.SequenceEqual(Supported.Where(levels.Contains)))throw Error("Row levels must be supported, distinct and ordered from coarse to fine.");
         if(sides.Select(side=>side.Code).Distinct(StringComparer.Ordinal).Count()!=sides.Length)throw Error("Each side requires a distinct code.");
         var pieces=sides.SelectMany(side=>Pieces(side,boundary)).ToArray();
+        if(coverage is not null)pieces=Within(pieces,coverage.From==DateOnly.MinValue?DateTimeOffset.MinValue:boundary(coverage.From),
+            coverage.To==DateOnly.MaxValue?DateTimeOffset.MaxValue:boundary(coverage.To));
         if(!pieces.Any(piece=>piece.Level=="term"))levels=[..levels.Where(level=>level!="term")];
         if(pieces.Any(piece=>!levels.Contains(piece.Level)))throw Error("A side reports values at a granularity outside the selected row levels.");
         if(pieces.Where(piece=>piece.Payment is not null).Select(piece=>piece.Currency).Distinct().Count()>1)
@@ -152,6 +157,13 @@ public static class ScheduleViews
             {UnassessedDays=Unassessed(pieces),ProgressBasis=independentIntervals?"native_schedule_rows_v1":null,
              SwingRights=sides.All(s=>s.SwingRights.IsEmpty)?default:[..sides.SelectMany(s=>s.SwingRights).DistinctBy(s=>s.Right)],
              Groups=sides.All(s=>s.ExerciseGroups.IsEmpty)?default:[..sides.SelectMany(s=>s.ExerciseGroups).Distinct().OrderBy(g=>g.Right).ThenBy(g=>g.From)]};
+    }
+
+    private static Piece[] Within(Piece[] pieces,DateTimeOffset from,DateTimeOffset to)
+    {
+        if(pieces.Any(piece=>piece.Start<to&&piece.End>from&&(piece.Start<from||piece.End>to)))
+            throw Error("A value whose window crosses the first or last gas day of this binding is not split for display.");
+        return [..pieces.Where(piece=>piece.Start>=from&&piece.End<=to)];
     }
 
     private static IEnumerable<Piece> Pieces(SideViewInput side,Func<DateOnly,DateTimeOffset> boundary)

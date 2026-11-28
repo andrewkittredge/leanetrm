@@ -8551,3 +8551,32 @@ billed from its billing panel.
 
 A billing preview or lifecycle review made before migration 0418 is stale after
 it: the reviewed payment now states its binding and coverage.
+
+## D472 — The deal ticket amends a running gas trade from an effective day it states
+
+Extends D470. The ticket's amend action names the amendment it offers. While
+nothing has started, it is the whole replacement
+(`future_gas_composition_replace_v1`). Once a day has started, or earlier
+terms are kept, it is the running amendment
+(`running_gas_composition_forward_v1`): the ticket asks for the effective gas
+day and sends it with the stated terms. The ticket never chooses the day.
+
+Eligibility asks the running refusal with no day. Migration 0419 makes that
+answer every refusal that does not depend on a day (authority, revision,
+legacy form, rights, cash-out, payment, delivery operations) and then ask for
+the day; a stated day is judged exactly as before. Refusals that depend on the
+day (started, gap, end, charge, recorded quantity, determination) are given
+when the day is previewed. A binding that keeps earlier terms is not amended
+by itself: its action refuses with `gas_amendment_kept`, and the trade is
+amended from its latest terms.
+
+The ticket read lists every binding of the revision with its coverage. In a
+running amendment the ticket shows, read-only, the gas days each binding keeps
+and, once a day is stated, the days the stated terms take from it.
+
+A binding that governs part of its instrument draws its schedule over the days
+it governs. A day cell or payment window inside its coverage is shown; one
+outside is not the binding's. A payment window that crosses the coverage's edge
+is not split for display, because a view never infers a share; the schedule
+refuses by name and the valuation is unchanged. In Physical operations each
+binding is its own row, and its Delivery tab reads that binding's days.
