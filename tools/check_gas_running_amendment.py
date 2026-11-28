@@ -1,4 +1,4 @@
-"""A running physical gas trade takes new terms from an effective gas day forward (D469)."""
+"""A running physical gas trade takes new terms from an effective gas day forward (D470)."""
 from copy import deepcopy
 import json
 from fractions import Fraction

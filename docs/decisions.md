@@ -8444,7 +8444,7 @@ Live action receipts, composed physical page reads and release-bound application
 help remain P45 work. Browser and Python research is deferred. Synthetic
 qualification does not establish installation readiness.
 
-## D469 — A running physical gas trade is amended from an effective gas day forward
+## D470 — A running physical gas trade is amended from an effective gas day forward
 
 Policies selected by the owner on 2026-11-28: new terms take effect from any gas
 day that has not started; trades with recorded daily quantities, daily cash

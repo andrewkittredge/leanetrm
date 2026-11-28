@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Running gas amendments (D469)
+## Running gas amendments (D470)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 18.7 and Node 24.22. All data is synthetic.

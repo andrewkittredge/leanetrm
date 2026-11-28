@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D469 gives a gas trade revision one or more bindings: an instrument and the gas
+D470 gives a gas trade revision one or more bindings: an instrument and the gas
 days it governs. A running trade is amended from an effective gas day forward
 under `running_gas_composition_forward_v1`; its earlier instruments keep the
 days before that day and every fact recorded against them, and nothing is

@@ -437,7 +437,7 @@ def main():
                 swing_chain.append(migration)
                 continue
             # The chain verifies the exact text of the composition writer, so a migration that changes it can only follow the chain.
-            if args.gas_swing_check and migration.name[:4]>='0416':
+            if args.gas_swing_check and migration.name[:4]>='0417':
                 swing_successors.append(migration)
                 continue
             if args.gas_imbalance_check and migration.name=='0402_gas_imbalance_cashout.sql':
