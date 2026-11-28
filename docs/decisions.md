@@ -8467,3 +8467,52 @@ financial fallback, retained-input rewrite or automatic failover. The deployment
 operator still verifies the current physical system identity independently.
 Other major transitions and recovery timelines remain separate decisions.
 See the [contract, operator sequence and qualification](postgresql-upgrade.md).
+
+## D470 — A running physical gas trade is amended from an effective gas day forward
+
+Policies selected by the owner on 2026-11-28: new terms take effect from any gas
+day that has not started; trades with recorded daily quantities, daily cash
+determinations and monthly bills can be amended, and every other recorded fact
+refuses the amendment by name. The first increment delivers this for daily
+quantities; until billing reads bindings, a billed trade refuses the amendment.
+
+A gas trade revision holds one or more bindings: an instrument and the half-open
+range of gas days it governs. A revision that names no effective day has one
+binding, its instrument, over every day. Under
+`running_gas_composition_forward_v1` an amendment names an effective gas day and
+states the complete terms from it. The new revision keeps each earlier binding
+cut at that day, drops any that would govern no day, and adds its own instrument
+from it on. The bindings follow from the revision row, as delivery obligations
+do. Nothing recorded is moved, copied or re-proved: a delivered day stays under
+the instrument it was booked and recorded under, so a late correction of it is
+recorded there too.
+
+The effective day has not started on any retained physical side's own clock,
+follows a retained day without a gap, and is the first day of the stated terms.
+Every physical side still running at it is stated again to at least its own end;
+ending one earlier is a termination. The book, legal entity and counterparty do
+not change, because delivered days stay with the parties they were delivered
+under. The amendment refuses a trade with a quantity recorded on or after the
+effective day, a payment, delivery operations, facility or transport links, an
+exercise or quantity right, an imbalance cash-out, a charge whose period holds
+the effective day, or a cash determination or bill.
+
+Each binding is a position of the trade, loaded under the revision that booked
+its instrument and valued over the days it governs. A payment over several days
+contributes the share its governed days bear to all of them; the lifecycle
+already requires equal daily contract quantities for such a payment, so the
+share is exact. Complementary bindings add up to the whole.
+
+Until they read bindings, daily billing, recorded payments and monthly bills
+refuse a trade with more than one binding, billing discovery leaves such a trade
+out of its page and names it, and a read that names a trade and no binding
+refuses one. Automatic daily billing therefore does not bill an amended trade.
+A whole replacement of a trade that retains earlier terms refuses.
+
+Rejected. One whole-term replacement instrument with started days proved equal
+and facts followed by lineage, as running swaps do: gas facts are keyed by
+obligation and instrument, so each family of facts would need its own rule for a
+history across two obligations, and a late correction of an old day would be
+recorded under terms it was not delivered under. Copying facts onto the new
+instrument: recorded facts are immutable and chained. See
+[the design](superpowers/specs/2026-11-28-running-gas-amendment-design.md).

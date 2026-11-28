@@ -1,5 +1,42 @@
 # Local verification and continuous integration
 
+## Running gas amendments (D470)
+
+Run on 28 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The preview checks were run
+again on PostgreSQL 19 after the merge with D469.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --physical-lifecycle` | Passed. A binding cut at 20 November keeps September's paid cash, October and 1 to 5 November's 10,855 accrued, and 6,079 of December's cash; the tail takes 3,569 and January, summed by hand. Cut at five days and three instants, the two parts equal the whole, measure by measure and row by row. A mark on 7 November moves only the part that governs that day |
+| `tests/OpenEtrm.MarketData.Checks -- --delivery-quantities` | Passed. One payment over four days, cut after the third, on contract and on selected quantities: each part takes its days' share, every amount by hand; a recorded payment settles the part that accrued it |
+| `tests/OpenEtrm.MarketData.Checks -- --exercise-rights` | Passed, including the refusal of a cut instrument with a right |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 122 printed checks. Through the native operations: every refusal named in the design except those listed below; the amendment, its bindings, exact retry, status and a conflicting retry; the earlier business-time view; quantities recorded under the binding that governs each day, including a final allocation of a retained day; a second amendment at the retained end and a third from an earlier day that drops a binding; a cut binding's second side that must be stated again; trade-level reads, daily billing, monthly bills and billing discovery naming the amended trade |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 112 printed checks. The in-term demo trade restated from 20 November keeps 19,555 owed with its retained binding and is worth what it was; a fixed payment over 2 to 11 November cut at 9 November leaves 1,240 owed and 2,170 due with the retained days and 930 with the successor; a payment on the amended trade is refused |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks; whole replacement unchanged |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the pipeline outlook |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migration 0417 installed after the swing chain |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check --gas-composition-check --gas-setup-check` | Passed, 109 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,958 printed checks |
+| `tools/check_all.py --group repository` | Passed |
+
+Two independent reviews were made before publication. The first found that a
+whole replacement could drop retained days, that daily billing, payments and
+the pipeline outlook read one instrument, that trade-level reads chose the
+successor silently, that a retained binding's ticket showed the whole term,
+and gaps in the term, party, date and started-day rules. The second found
+that a later amendment could drop a cut binding's running side and that
+billing discovery refused a whole book. Each is fixed or refused by name, with
+a check.
+
+Not exercised natively: the `rights`, `cashout`, `charge`, `operational` and
+`legacy` refusals of the running policy; a changed legal entity or counterparty
+(a changed book is); an earlier knowledge cutoff (an earlier business date is);
+two gas-day clocks; queued risk over a book with an amended trade; the scheduled
+billing scan with an amended trade; and the backfill on a populated database.
+Not run locally: the browser checks and the other groups. Hosted CI runs them.
+
 ## Assistant page reporting (D468)
 
 Qualified locally on 2026-11-28 with synthetic providers/data and disposable

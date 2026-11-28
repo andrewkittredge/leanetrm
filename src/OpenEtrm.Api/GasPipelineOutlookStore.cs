@@ -37,17 +37,17 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
         bool InWindow(JsonElement member)=>DateWorkspace.Date(member.Text("delivery_from"))<to&&DateWorkspace.Date(member.Text("delivery_to"))>from;
         var positions=(await GasPositions.Read(c,database.Manifest,[],[],ct))
             .Where(p=>p.Physical.Any(InWindow)).ToArray();
-        var obligationsByTrade=new Dictionary<Guid,ImmutableArray<JsonElement>>();
+        // A trade holds one position for each binding, whose obligations belong to the revision that booked its instrument.
+        var obligationsByBinding=new Dictionary<(Guid Trade,Guid Binding),ImmutableArray<JsonElement>>();
         foreach(var position in positions.Where(p=>p.Head.GetProperty("composition").GetBoolean()))
         {
-            var held=await PreviewDatabase.Rows(c,Obligations,[database.Manifest.CatalogId,position.Trade,
-                int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture),position.Binding],ct);
+            var held=await PreviewDatabase.Rows(c,Obligations,[database.Manifest.CatalogId,position.Trade,position.BindingRevision,position.Binding],ct);
             if(held.Length!=position.Physical.Length)throw new MarketDataException("gas_outlook_source","Each physical Side requires its exact retained obligation.");
-            obligationsByTrade.Add(position.Trade,held);
+            obligationsByBinding.Add((position.Trade,position.Binding),held);
         }
         // One bound history read covers the exact resolved obligations. Planning
         // this protected join once per trade dominates a multi-trade outlook.
-        var submissions=obligationsByTrade.Count>0?await PreviewDatabase.Rows(c,"""
+        var submissions=obligationsByBinding.Count>0?await PreviewDatabase.Rows(c,"""
             SELECT row_to_json(x)::text FROM (
              SELECT DISTINCT ON (s.obligation_id,r.day) s.obligation_id,r.day,r.id,r.quantity::text AS quantity,
                jsonb_agg(jsonb_build_object('externalReference',n.external_reference,'submittedAt',n.submitted_at,'accountId',n.account_id)
@@ -57,7 +57,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
              WHERE s.catalog_id=$1 AND s.obligation_id=ANY($2::uuid[]) AND s.kind='nominated' AND r.day>=$3 AND r.day<$4
              GROUP BY s.obligation_id,r.day,r.id,r.quantity,r.revision ORDER BY s.obligation_id,r.day,r.revision DESC
             ) x
-            """,[database.Manifest.CatalogId,obligationsByTrade.Values.SelectMany(items=>items).Select(o=>o.Id("id")).ToArray(),from,to],ct):[];
+            """,[database.Manifest.CatalogId,obligationsByBinding.Values.SelectMany(items=>items).Select(o=>o.Id("id")).ToArray(),from,to],ct):[];
         var submittedHeads=submissions.ToDictionary(h=>(h.Id("obligation_id"),DateWorkspace.Date(h.Text("day"))));
         var schedules=new RetainedScheduleStore(database);var quantities=new GasDailyQuantities(database);
         var rows=new List<GasOutlookOccurrence>();var sources=new List<object>();var operatingDays=new HashSet<(Guid Obligation,DateOnly Day)>();
@@ -67,7 +67,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             var trade=position.Trade;var instrument=position.Binding;
             var revision=int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture);
             var composed=position.Head.GetProperty("composition").GetBoolean();
-            var obligations=composed?obligationsByTrade[trade]:[];
+            var obligations=composed?obligationsByBinding[(trade,instrument)]:[];
             var programs=await schedules.LoadPrograms(c,instrument,scope.Context.ContextId,scope.At,ct);
             var heads=composed?await quantities.QuantityRows(c,trade,"heads",false,ct):[];
             var byDay=heads.ToLookup(h=>(h.Id("obligation_id"),DateWorkspace.Date(h.Text("day"))));
@@ -81,7 +81,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                 var scale=composed?new ExactRatio(BigInteger.Parse(obligation.Text("ratio_n"),CultureInfo.InvariantCulture)*booked.Numerator,
                     BigInteger.Parse(obligation.Text("ratio_d"),CultureInfo.InvariantCulture)*booked.Denominator):new ExactRatio(booked.Numerator,booked.Denominator);
                 var side=programs.Single(p=>p.Slot==slot);
-                foreach(var day in GasDailyQuantitySelection.ReadContract(side.Program,scale).Where(d=>d.Day>=from&&d.Day<to))
+                foreach(var day in GasDailyQuantitySelection.ReadContract(side.Program,scale).Where(d=>d.Day>=from&&d.Day<to&&position.Coverage?.Contains(d.Day)!=false))
                 {
                     if(day.Quantity.Specification!=new ReferenceKey(position.Reference,member.Text("quantity_code")))throw new MarketDataException("gas_outlook_source","Use the exact retained quantity specification of the physical Side.");
                     var path=new GasOutlookPath(position.Reference.CatalogId,position.Reference.RevisionId,member.Text("pipeline_code"),member.Text("zone_code"),

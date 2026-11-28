@@ -402,7 +402,7 @@ public static class GasTicket
  {
   var draft=Draft(terms);
   var mapped=Request(draft,terms.SnapshotId,terms.KnowledgeMode,terms.OperationId,terms.DefinitionRevisionId,true) with
-  {TradeId=terms.TradeId,BindingId=terms.BindingId,ExpectedRevision=terms.ExpectedRevision,Reason=terms.Reason,AmendmentPolicy=terms.AmendmentPolicy};
+  {TradeId=terms.TradeId,BindingId=terms.BindingId,ExpectedRevision=terms.ExpectedRevision,Reason=terms.Reason,AmendmentPolicy=terms.AmendmentPolicy,EffectiveDay=terms.EffectiveDay};
   return SameTerms(mapped,terms)?draft:throw Bad("The booked terms hold values the deal ticket cannot express, so the trade does not open in it.");
  }
 

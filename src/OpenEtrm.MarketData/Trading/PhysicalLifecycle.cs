@@ -25,13 +25,16 @@ public sealed class PhysicalCashState:IBindingValuationState
     public ImmutableArray<SwingElection> SwingElections { get; }
     public DateTimeOffset? NextSwingElectionEffectiveAt { get; }
     public ImmutableArray<SlotBalances> Balances { get; }
+    // Null when the binding governs every gas day of its instrument.
+    public DeliveryDayCoverage? Coverage { get; }
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.
     public DateTimeOffset? NextElectionEffectiveAt { get; }
 
     public PhysicalCashState(Guid tradeId,Guid bindingId,Quantity quantity,Guid? bookId,ImmutableArray<CashOccurrencePayment> payments,string policy,
         ImmutableArray<HeldDayQuantity> ownerDays=default,ImmutableArray<ExerciseElection> elections=default,DateTimeOffset? nextElectionEffectiveAt=null,
-        ImmutableArray<SlotBalances> balances=default, ImmutableArray<SwingElection> swingElections=default, DateTimeOffset? nextSwingElectionEffectiveAt=null)
+        ImmutableArray<SlotBalances> balances=default, ImmutableArray<SwingElection> swingElections=default, DateTimeOffset? nextSwingElectionEffectiveAt=null,
+        DeliveryDayCoverage? coverage=null)
     {
         if(bookId==Guid.Empty||policy!=Policy||tradeId==Guid.Empty||bindingId==Guid.Empty||quantity is null||quantity.Amount==default||payments.IsDefault||
             payments.Any(p=>p is null||p.Id==Guid.Empty||p.Slot<0||p.Occurrence<0||p.Amount is null||!Supported(p.PaidAt)||!Supported(p.KnownAt))||
@@ -51,6 +54,7 @@ public sealed class PhysicalCashState:IBindingValuationState
             throw new MarketDataException("swing_election", "Supply a supported UTC swing election transition.");
         NextSwingElectionEffectiveAt = nextSwingElectionEffectiveAt;
         Balances = balances.IsDefault ? [] : balances;
+        Coverage = coverage;
     }
     // Paid is only ever recorded against cash that has started to accrue: there is no prepayment.
     // Returns the visible paid total and the latest visible payment instant.
@@ -79,6 +83,19 @@ public sealed class PhysicalCashState:IBindingValuationState
         KnownPayments(snapshot).Where(payment => payment.PaidAt <= snapshot.ValuationAt);
 
     private static bool Supported(DateTimeOffset at)=>at!=default&&TradingInstant.IsSupported(at);
+}
+
+// The gas days of its instrument that one held binding governs, half-open. A day outside it is not the binding's.
+public sealed record DeliveryDayCoverage
+{
+    public DateOnly From { get; }
+    public DateOnly To { get; }
+    public DeliveryDayCoverage(DateOnly from,DateOnly to)
+    {
+        if(from>=to)throw new MarketDataException("physical_lifecycle_coverage","A binding's coverage requires ordered half-open gas days.");
+        From=from;To=to;
+    }
+    public bool Contains(DateOnly day)=>From<=day&&day<To;
 }
 
 public sealed record MissingDayAssessment(int SourceSlot, DateOnly Day, string Owner, int OwnerOrdinal, string Reason);
@@ -240,8 +257,10 @@ public static class PhysicalLifecycle
         return new(parts.Aggregate(choice, (sum, p) => sum.Add(p.Unrealized)), parts.Aggregate(zero, (sum, p) => sum.Add(p.RealizedUnsettled)),
             parts.Aggregate(choice, (sum, p) => sum.Add(p.Total)), [..parts.SelectMany(p => p.Rows)]);
     }
+    // A binding that governs part of its instrument has a state only for those gas days. Every physical day keeps its
+    // quantity and end, which a payment over several days needs to state the governed days' share of it.
     internal static PhysicalLifecycleGeometry PrepareGeometry(IEnumerable<BookedSideProgram> programs,
-        IEnumerable<(int Slot, BookedSideProgram Program, OwnedQuantity Quantity)> owningEntries, MarketSnapshot snapshot)
+        IEnumerable<(int Slot, BookedSideProgram Program, OwnedQuantity Quantity)> owningEntries, MarketSnapshot snapshot, DeliveryDayCoverage? coverage = null)
     {
         var at=snapshot.ValuationAt;
         var days=new Dictionary<DateOnly,DeliveryState>();
@@ -271,13 +290,13 @@ public static class PhysicalLifecycle
                 for (var day = from; day < to; day = day.AddDays(1))
                 {
                     var end = owned.Clock.Boundary(day.AddDays(1));
-                    entryDays[day] = DeliveryAt(start, end, at);
+                    if (coverage?.Contains(day) != false) entryDays[day] = DeliveryAt(start, end, at);
                     start = end;
                 }
             }
             ownedDays.Add(slot, entryDays.ToImmutable());
         }
-        return new(days.ToImmutableDictionary(),quantities.ToImmutableDictionary(),ownedDays.ToImmutable(),ends.ToImmutableDictionary());
+        return new(days.Where(day=>coverage?.Contains(day.Key)!=false).ToImmutableDictionary(),quantities.ToImmutableDictionary(),ownedDays.ToImmutable(),ends.ToImmutableDictionary());
     }
     private static DeliveryState DeliveryAt(DateTimeOffset start, DateTimeOffset end, DateTimeOffset at) =>
         end <= at ? DeliveryState.Ended : start <= at ? DeliveryState.InProgress : DeliveryState.NotStarted;
@@ -303,7 +322,7 @@ public static class PhysicalLifecycle
         ImmutableArray<ReportedDayQuantity> reportedDays,SignedRatio heldFactor)
     {
         _=RequirePaymentKnowledge(snapshot);
-        var at=snapshot.ValuationAt;var zero=ExactMoney.Parse("0",currency);
+        var at=snapshot.ValuationAt;var zero=ExactMoney.Parse("0",currency);var coverage=state.Coverage;
         ExactMoney Held(LifecycleMember member,ScheduleValueColumn column)=>column.Presence[0]==ScheduleCellPresence.Resolved?
             member.Held(ExactMoney.FromFraction(column.Values[0].Numerator,column.Values[0].Denominator,currency)):
             throw Unsupported("A lifecycle amount requires its resolved evaluated value.");
@@ -327,6 +346,7 @@ public static class PhysicalLifecycle
                 {
                     if(row.Grid is not {} grid||document.Grids[grid].CellCount!=1)throw Unsupported("Physical lifecycle rows require whole gas days.");
                     var interval=document.Grids[grid].Interval(0);var delivery=DeliveryAt(interval.Start,interval.End,at);
+                    if(coverage?.Contains(interval.OperatingDate)==false)continue;
                     var selected=entryDays.IsDefault?null:entryDays.Single(d=>d.Day==interval.OperatingDate);
                     var fraction=selected is null?new SignedRatio(1,1):DeliveryQuantityFractions.For([selected],_=>false).Total;
                     if(delivery==DeliveryState.Ended)RequireOutside(contribution);
@@ -337,12 +357,17 @@ public static class PhysicalLifecycle
                         { MissingSwingDays = missingDay is null ? [] : [missingDay] });
                     continue;
                 }
-                var (from,to,valueAt)=CashTerm(row);
-                var covered=Enumerable.Range(0,to.DayNumber-from.DayNumber).Select(from.AddDays).ToArray();
-                if(!ownsDays&&covered.Any(day=>!days.ContainsKey(day)))throw Unsupported("Every cash day requires its retained physical gas day.");
+                var (termFrom,termTo,valueAt)=CashTerm(row);
+                // The occurrence's own days fix its contract amount. The binding takes the share of the days it governs.
+                var termDays=termTo.DayNumber-termFrom.DayNumber;
+                var covered=Enumerable.Range(0,termDays).Select(termFrom.AddDays).Where(day=>coverage?.Contains(day)!=false).ToArray();
+                if(covered.Length==0)continue;
+                var from=covered[0];var to=covered[^1].AddDays(1);
+                if(!ownsDays&&(covered.Any(day=>!days.ContainsKey(day))||Enumerable.Range(0,termDays).Any(n=>!geometry.Quantities.ContainsKey(termFrom.AddDays(n)))))
+                    throw Unsupported("Every cash day requires its retained physical gas day.");
                 var reported=reportedDays.IsDefault?null:reportedDays.SingleOrDefault(day=>day.Day==from)
                     ??throw PhysicalDeliveryQuantities.Invalid("A reported quantity must cover every payment day.");
-                if(reported is not null&&(covered.Length!=1||member.Physical||ownsDays||!entryDays.IsDefault||
+                if(reported is not null&&(termDays!=1||member.Physical||ownsDays||!entryDays.IsDefault||
                     reported.Quantity is {} native&&native.Specification!=state.Quantity.Specification))
                     throw PhysicalDeliveryQuantities.Invalid("An absolute reported quantity belongs to one independent daily payment.");
                 if(reported is {State:not ReportedDayQuantity.Assessed})
@@ -361,11 +386,12 @@ public static class PhysicalLifecycle
                 }
                 // A charge owns one constant daily quantity. Pooled physical quantities must agree before using the same fraction.
                 var follows=!ownsDays&&!entryDays.IsDefault;
-                if(!ownsDays&&!follows&&covered.Select(day=>geometry.Quantities[day]).Distinct().Count()!=1)
+                if(!ownsDays&&!follows&&Enumerable.Range(0,termDays).Select(n=>geometry.Quantities[termFrom.AddDays(n)]).Distinct().Count()!=1)
                     throw new MarketDataException("physical_lifecycle_quantity","Whole-day accrual of a multi-day payment requires equal daily contract quantities.");
                 var ended=covered.Count(day=>days[day]==DeliveryState.Ended);var started=covered.Any(day=>days[day]!=DeliveryState.NotStarted);
                 var swing = !entryDays.IsDefaultOrEmpty && entryDays[0].SwingState is not null;
-                var selection = follows ? entryDays.Where(d => d.Day >= from && d.Day < to).ToArray() : [];
+                var term = follows ? entryDays.Where(d => d.Day >= termFrom && d.Day < termTo).ToArray() : [];
+                var selection = follows ? term.Where(d => coverage?.Contains(d.Day) != false).ToArray() : [];
                 ImmutableArray<MissingDayAssessment> missingDays = swing ? [..selection.Select(d => d.Missing).OfType<MissingDayAssessment>()] : [];
                 var earnedAt = swing ? selection.Where(d => d.SwingState == ElectedQuantity && days[d.Day] == DeliveryState.Ended)
                     .Select(d => (DateTimeOffset?)geometry.Ends[d.Day]).Min() : null;
@@ -374,8 +400,8 @@ public static class PhysicalLifecycle
                 if (receipts.Any(p => p.PaidAt < geometry.Ends[from]))
                     throw new MarketDataException("payment_state", "A payment cannot precede the first ended day of its cash occurrence.");
                 var fractions=reported is not null?ReportedFractions(reported,geometry.Quantities[from],heldFactor,ended):
-                    follows?DeliveryQuantityFractions.For(selection,day=>days[day]==DeliveryState.Ended):
-                    DeliveryQuantityFractions.EqualDays(ended,covered.Length);
+                    follows?DeliveryQuantityFractions.For(term,day=>days[day]==DeliveryState.Ended,coverage):
+                    DeliveryQuantityFractions.EqualDays(ended,covered.Length,termDays);
                 var quantityBasis=reported?.State??(follows?SelectedQuantityPolicy:!ownsDays&&ended>0?EstimatedQuantity:ContractQuantity);
                 var due=PaymentDatePolicy.IsOverdue(valueAt,at);
                 var prices=contribution.Amount.States[0].Prices;

@@ -7,13 +7,15 @@ namespace OpenEtrm.Api;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TicketAmendRequest([property:JsonRequired]FuturesReadRequest Context,[property:JsonRequired]TicketDraft Draft,
  [property:JsonRequired]Guid TradeId,[property:JsonRequired]Guid BindingId,[property:JsonRequired]int ExpectedRevision,[property:JsonRequired]Guid DefinitionRevisionId,
- [property:JsonRequired]string Reason,[property:JsonRequired]string Policy,Guid? OperationId=null);
+ [property:JsonRequired]string Reason,[property:JsonRequired]string Policy,Guid? OperationId=null,string? EffectiveDay=null);
 
-// One explicit amendment profile: replace an unstarted composition, retaining
-// the original booking and every earlier owned physical occurrence.
+// Two explicit amendment profiles. One replaces an unstarted composition, retaining the original booking and every
+// earlier owned physical occurrence. The other gives a running trade new terms from an effective gas day forward:
+// its earlier instruments keep the days before it, and everything recorded against them.
 internal static class GasAmendments
 {
  internal const string Policy="future_gas_composition_replace_v1";
+ internal const string RunningPolicy="running_gas_composition_forward_v1";
  internal static string? Message(string code)=>code switch
  {
   "gas_revision_conflict"=>"The trade changed or is outside this working date. Open its latest revision before amending.",
@@ -26,12 +28,23 @@ internal static class GasAmendments
   "gas_amendment_limit"=>"This gas trade has reached the supported revision limit.",
   "gas_amendment_binding"=>"Retain the selected trade's exact gas definition revision.",
   "gas_amendment_input"=>"Select the gas amendment policy, exact trade revision and a reason of 1–500 characters.",
+  "gas_amendment_effective"=>"Name an effective gas day that has not started, is the first day of the new terms and follows a retained day without a gap.",
+  "gas_amendment_term"=>"The new terms drop or end early a physical side that is still running. Ending earlier is a termination, not an amendment.",
+  "gas_amendment_party"=>"An amendment of a running trade keeps its book, legal entity and counterparty.",
+  "gas_amendment_retained"=>"Earlier terms of this trade are kept for the gas days before an effective day. A whole replacement would drop them; only an amendment from an effective gas day forward can change it.",
+  "gas_amendment_recorded"=>"A quantity is recorded for a gas day on or after the effective day.",
+  "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
+  "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
+  "gas_amendment_charge"=>"A retained charge's period contains the effective day.",
+  "gas_amendment_billed"=>"This gas trade has a cash determination or a bill. Amending a billed running trade is not supported yet.",
   _=>null
  };
 
- static async Task<string?> Refusal(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,CancellationToken ct)
+ static async Task<string?> Refusal(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,CancellationToken ct,DateOnly? effective=null)
  {
-  await using var q=ScheduleStore.Command(c,"SELECT security.gas_amendment_refusal($1,$2,$3,$4,$5)",catalog,trade,revision,binding,at);
+  await using var q=effective is {} day?
+   ScheduleStore.Command(c,"SELECT security.gas_running_amendment_refusal($1,$2,$3,$4,$5,$6)",catalog,trade,revision,binding,at,day):
+   ScheduleStore.Command(c,"SELECT security.gas_amendment_refusal($1,$2,$3,$4,$5)",catalog,trade,revision,binding,at);
   return await q.ExecuteScalarAsync(ct) as string;
  }
  internal static async Task<GasTicketAvailability> Action(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,bool working,CancellationToken ct)
@@ -42,12 +55,19 @@ internal static class GasAmendments
  }
  internal static async Task Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
-  if(body.AmendmentPolicy!=Policy||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
-   string.IsNullOrWhiteSpace(body.Reason)||body.Reason.Trim().Length is <1 or >500)
+  if(body.AmendmentPolicy is not(Policy or RunningPolicy)||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
+   string.IsNullOrWhiteSpace(body.Reason)||body.Reason.Trim().Length is <1 or >500||(body.AmendmentPolicy==RunningPolicy)!=(body.EffectiveDay is not null))
    throw new MarketDataException("gas_amendment_input",Message("gas_amendment_input")!);
-  if(await Refusal(c,catalog,trade,binding,revision,at,ct) is {} code)throw new MarketDataException(code,Message(code)??"The gas amendment is unavailable.");
+  DateOnly? effective=null;
+  if(body.EffectiveDay is {} stated)
+  {
+   if(!DateOnly.TryParseExact(stated,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var day))
+    throw new MarketDataException("gas_amendment_effective",Message("gas_amendment_effective")!);
+   effective=day;
+  }
+  if(await Refusal(c,catalog,trade,binding,revision,at,ct,effective) is {} code)throw new MarketDataException(code,Message(code)??"The gas amendment is unavailable.");
  }
  internal static GasCompositionRequest Terms(TicketAmendRequest body,Guid operation,bool retained=false)=>GasTicket.Request(body.Draft,body.Context.SnapshotId,
   body.Context.KnowledgeMode??throw new MarketDataException("ticket_input","Supply the amendment knowledge mode."),operation,body.DefinitionRevisionId,retained) with
-  {TradeId=body.TradeId,BindingId=body.BindingId,ExpectedRevision=body.ExpectedRevision,Reason=body.Reason,AmendmentPolicy=body.Policy};
+  {TradeId=body.TradeId,BindingId=body.BindingId,ExpectedRevision=body.ExpectedRevision,Reason=body.Reason,AmendmentPolicy=body.Policy,EffectiveDay=body.EffectiveDay};
 }

@@ -22,8 +22,10 @@ public sealed record GasBillingWorklistRequest(GasBillingOperatingContext Contex
     string From, string To, string SelectionPolicy, string Profile, [property: JsonRequired] GasBillingWorkCursor? After, int Limit);
 public sealed record GasBillingWorkItem(GasBillingSelection Selection, Guid BindingId, Guid BookId, Guid OccurrenceId, string State, string? Reason,
     string? Amount, string? Currency, Guid? SourceId, Guid? PreviousId, object? Reconciliation, DateTimeOffset NativeEnd, Guid? ScheduledSourceId);
+// RefusedTrades are trades in the books that billing cannot read yet, named with the reason, rather than left out unseen.
 public sealed record GasBillingWorklist(ScheduleContext Context, DateTimeOffset EvaluationAt, IReadOnlyList<GasBillingWorkItem> Items,
-    bool HasMore, GasBillingWorkCursor? Next);
+    bool HasMore, GasBillingWorkCursor? Next, IReadOnlyList<GasBillingRefusedTrade> RefusedTrades);
+public sealed record GasBillingRefusedTrade(Guid TradeId, Guid BookId, string Reason);
 internal sealed record GasBillingReadScope(ScheduleContext Context, DateTimeOffset At);
 
 public sealed class GasBillingOperatingStore(PreviewDatabase database)
@@ -137,7 +139,8 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
                     prepared?.Reconciliation.Scheduled?.Observation.Id));
             }
             return new GasBillingWorklist(scope.Context, scope.At, items, page.GetProperty("hasMore").GetBoolean(),
-                page.GetProperty("next").Deserialize<GasBillingWorkCursor>(LifecycleNative.Json));
+                page.GetProperty("next").Deserialize<GasBillingWorkCursor>(LifecycleNative.Json),
+                [..page.GetProperty("refusedTrades").EnumerateArray().Select(t => new GasBillingRefusedTrade(t.Id("tradeId"), t.Id("bookId"), t.Text("reason")))]);
         }, ct);
     }
     static MarketDataException Invalid() => new("gas_billing_context", "Select an exact UTC processing instant on its explicit business date and a working or certified historical knowledge view.");

@@ -1,7 +1,7 @@
 # Amending a running trade: design
 
 Status: the first three slices below are implemented (D439, D440, D441), the
-third within the limits it states. The remaining slices are designed here and not
+third within the limits it states, and the first increment of the fourth (D470). The remaining slices are designed here and not
 built. This document records the contract, the
 alternatives considered and the facts that decide the order of work.
 
@@ -204,13 +204,13 @@ Proposed:
   amendment per trade. A trade that cannot be moved refuses on its own and is
   reported; the others proceed.
 
-## Slice 4: running physical gas (designed, not built)
+## Slice 4: running physical gas (D470, first increment built)
 
-`future_gas_composition_replace_v1` requires every original and replacement
-delivery day to be in the future and refuses a trade with nominations,
-scheduled quantities, service accounts or facility links. A running amendment
-must carry the started delivery obligations, and the facts recorded against
-them, onto the new revision without re-creating them.
+A gas trade revision holds bindings, each an instrument and the gas days it
+governs. A running amendment keeps the earlier instruments for the days before
+its effective day, so the started obligations and the facts recorded against
+them stay where they are. The first increment carries daily quantities; see
+[its design](2026-11-28-running-gas-amendment-design.md).
 
 ## Slice 5: gas storage (blocked)
 

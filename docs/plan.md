@@ -1,5 +1,14 @@
 # Delivery plan and acceptance criteria
 
+D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
+take new terms from an effective gas day forward. Earlier instruments keep the
+days before it and every quantity recorded against them; each binding is a
+position valued over its own days. Remaining, in order: daily billing, recorded
+payments and monthly bills across bindings, which refuse an amended trade until
+then; the effective day in the deal ticket and the bindings on the delivery and
+trade screens; and carrying delivery operations, facility and transport links,
+rights and cash-out across an amendment.
+
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
 an independently reviewed copy upgrade, exact schema/data/sequence preservation,
@@ -2980,8 +2989,8 @@ settlement, their termination, their net settlement settings and scheduled
 lifecycle jobs after an amendment, and swap coverage in the general trading P&L
 report with an Impact of amendments column, and an order rule for a swap amended
 at an earlier As of before any settlement command exists (D442 covers recorded
-settlement activity only); running physical gas, which must
-carry started obligations to the new revision; gas storage, after a started
+settlement activity only); running physical gas across billing, payments,
+delivery operations and rights (D470 covers delivery quantities); gas storage, after a started
 contract can be valued. Also remaining: generated confirmation documents for new
 bookings and amendments; a confirmation for a termination; a correction label for
 exchange-traded edits; the amendment preview stating whether a confirmation will
