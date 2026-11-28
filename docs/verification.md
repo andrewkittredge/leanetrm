@@ -11,10 +11,10 @@ These are local results, not production activation.
 | `tests/OpenEtrm.MarketData.Checks -- --gas-monthly-bill` | Passed. A successor's slot 1 on a day neither completes nor stands in for the retained binding's slot 1; a month over two bindings bills -610 by hand |
 | `tools/run_preview.py --check --gas-billing-check` | Passed, 123 printed checks. Through the native operations: a trade booked for 1 to 10 January at 100 a day and 3, amended before delivery from 6 January to 120 a day at 3.1. Each binding expects its own days; each day bills under its binding, -300 and -372 with contract quantities 100 and 120; one January bill of -3,360 over both. A billed trade amended from a later day, and its billed day corrected afterwards under its first instrument (+6). `gas_amendment_billed` for a determination on or after the effective day. Every existing billing and bill check unchanged |
 | `web` `gas-bills-browser`, `gas-billing-browser` | Passed, 10 tests |
-| `tools/run_preview.py --check --gas-in-term-check` | PENDING |
-| `tools/run_preview.py --check --gas-operations-check` | PENDING |
-| `tools/run_preview.py --check --gas-amendments-check` | PENDING |
-| `tools/run_preview.py --check --gas-swing-check` | PENDING |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 112 printed checks; unchanged |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 and 0418 installed after the swing chain |
 
 An independent adversarial review found that bill completeness matched slot and
 day without the binding, that the billing writer did not take the lock the
