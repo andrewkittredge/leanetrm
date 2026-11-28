@@ -112,7 +112,8 @@ Each is a structured refusal that changes nothing.
 | --- | --- |
 | `gas_amendment_effective` | No effective day, a started one, one that is not the first day of the stated terms, or one that leaves a gap |
 | `gas_amendment_term` | The stated terms end before the retained end |
-| `gas_amendment_recorded` | A fact is recorded for a gas day on or after the effective day |
+| `gas_amendment_recorded` | A quantity is recorded for a gas day on or after the effective day |
+| `gas_amendment_billed` | The trade has a cash determination or a bill. First pull request only |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
@@ -190,10 +191,11 @@ Three pull requests, each complete and safe on its own.
    Migration: the bindings table with its backfill, the writer's new policy and
    refusals, and binding-aware position scope, valuation quantities and
    quantity read and record. Managed: coverage in the physical lifecycle,
-   several positions for one trade. A trade with a cash determination refuses
-   with `gas_amendment_recorded` until the second pull request. No screen.
-2. **Daily billing and monthly bills** across bindings, which lifts that
-   refusal.
+   several positions for one trade. A trade with a cash determination or a
+   bill refuses with `gas_amendment_billed`, and monthly bills refuse a trade
+   with more than one binding, until the second pull request. No screen.
+2. **Daily billing and monthly bills** across bindings, which lifts those
+   two refusals.
 3. **The ticket and the screens**: the effective day in the amendment ticket,
    retained days shown read-only, and both bindings in Physical operations.
 
