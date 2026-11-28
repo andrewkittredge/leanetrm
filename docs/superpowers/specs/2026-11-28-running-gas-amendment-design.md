@@ -162,6 +162,26 @@ The governing invariant, checked independently of the implementation: a
 retained instrument cut at a day, plus a successor stating the same terms from
 that day, has the value of the uncut instrument, measure by measure.
 
+## Persistence
+
+- `trading.gas_trade_revisions.effective_day`: the amendment's effective gas
+  day. Null for a booking and for a whole replacement.
+- `trading.gas_revision_bindings`: derived from the revision row when it is
+  inserted, as delivery obligations already are. A revision with no effective
+  day has one binding, its instrument, unbounded. A revision with one keeps
+  each earlier binding that has a day before it, cut at it, and adds its own
+  instrument from it on, unbounded above. A null bound is unbounded: a charge
+  dated before the first delivery day stays inside its binding.
+- The shared composition writer admits the second policy, asks the running
+  refusal in place of the future one, checks the stated terms against the
+  effective day once they are built, and writes the effective day on the
+  revision. `security.gas_amendment_refusal` is unchanged.
+- The swing check installs migrations 0403 to 0405 after every later
+  migration, to rehearse them on a populated database, and those three verify
+  the writer's exact text. A migration that changes the writer can only follow
+  them. The check therefore installs this migration, and any later one, after
+  that chain.
+
 ## Delivery
 
 Three pull requests, each complete and safe on its own.

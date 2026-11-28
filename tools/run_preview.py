@@ -423,11 +423,16 @@ def main():
                 from gas_in_term_fixture import add_fixture as add_in_term_fixture
                 reference,market,security,manifest=add_in_term_fixture(reference,market,security,manifest)
         swing_chain=[]
+        swing_successors=[]
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
             if args.gas_swing_check and migration.name[:4] in ('0403','0404','0405'):
                 swing_chain.append(migration)
+                continue
+            # The chain verifies the exact text of the composition writer, so a migration that changes it can only follow the chain.
+            if args.gas_swing_check and migration.name[:4]>='0414':
+                swing_successors.append(migration)
                 continue
             if args.gas_imbalance_check and migration.name=='0402_gas_imbalance_cashout.sql':
                 from check_gas_imbalance import upgrade_checks
@@ -1012,6 +1017,7 @@ def main():
             prefix_transports={database:NativeReadTransport(temporary/(database+'.json'))
                 for database in ('preview_swing_fresh','preview_swing_0402')}
             swing_period_predecessor=install_chain(query,swing_chain)
+            for migration in swing_successors:query(migration.read_text())
         (temporary/'manifest.json').write_text(json.dumps(manifest))
         (temporary/'manifest.json').chmod(0o600)
         # Freeze assets for this owned instance; a later web build must not change
