@@ -179,8 +179,15 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   LEFT JOIN trading.gas_revision_bindings g ON(g.catalog_id,g.trade_id,g.revision)=(r.catalog_id,r.trade_id,r.revision)
   JOIN trading.books b ON$a$))),
   ('security.require_gas_quantity_trade(uuid,uuid,boolean)','e6451f77763f963995449650a0a59e8bf1a0d3da72eca423173470a4f1fcfa4e',jsonb_build_array(
-    jsonb_build_array($b$ OR EXISTS(SELECT 1 FROM trading.gas_component_terms m WHERE(m.catalog_id,m.instrument_id)=(catalog,h.instrument_id) AND NOT EXISTS($b$,
-     $a$ OR EXISTS(SELECT 1 FROM trading.gas_component_terms m WHERE m.catalog_id=catalog AND m.instrument_id IN(SELECT b.instrument_id FROM trading.gas_bindings(catalog,trade,h.revision) b) AND NOT EXISTS($a$))),
+    -- This check runs for every target of a facility read, so the head's own instrument keeps its index lookup and only
+    -- a revision that retains earlier instruments, which always names an effective day, also checks theirs.
+    jsonb_build_array($b$ THEN RAISE EXCEPTION 'gas_quantity_trade';END IF;$b$,
+     $a$ OR h.effective_day IS NOT NULL AND EXISTS(SELECT 1 FROM trading.gas_revision_bindings b
+  JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id)=(b.catalog_id,b.instrument_id)
+  WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,h.revision) AND b.instrument_id<>h.instrument_id AND NOT EXISTS(
+  SELECT 1 FROM market_data.gas_valuation_assignments a WHERE(a.catalog_id,a.revision_id,a.code)=(catalog,m.definition_revision_id,m.assignment_code)
+  AND security.market_fact_visible(a.catalog_id,a.revision_id,NULL) AND security.reference_access(a.reference_catalog_id,'ReadMarketData') AND security.reference_version_visible(a.reference_catalog_id,a.reference_revision_id) AND security.gas_setup_visible(a.catalog_id,a.setup_id)))
+ THEN RAISE EXCEPTION 'gas_quantity_trade';END IF;$a$))),
   ('security.read_gas_valuation_quantities(uuid,uuid,uuid)','1f508d93eb712f60317dbe37094bc932c2c66e5c7998894ca7ddf2dc0888a75f',jsonb_build_array(
     jsonb_build_array($b$ IF head.trade_id IS NULL OR head.instrument_id IS DISTINCT FROM binding$b$,
      $a$ IF head.trade_id IS NULL OR NOT EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,head.revision) b WHERE b.instrument_id=binding)$a$))),
@@ -188,11 +195,12 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$head integer;instrument uuid;result jsonb;$b$,$a$head integer;bound integer;result jsonb;$a$),
     jsonb_build_array($b$ SELECT r.instrument_id INTO STRICT instrument FROM trading.gas_trade_revisions r$b$,$a$ SELECT r.revision INTO STRICT bound FROM trading.gas_trade_revisions r$a$),
     jsonb_build_array($b$   WHERE(o.catalog_id,o.trade_id,o.instrument_id)=(catalog,trade,instrument)$b$,
-     $a$   WHERE(o.catalog_id,o.trade_id)=(catalog,trade) AND o.instrument_id IN(SELECT b.instrument_id FROM trading.gas_bindings(catalog,trade,bound) b)$a$,2))),
+     $a$   WHERE(o.catalog_id,o.trade_id)=(catalog,trade) AND o.instrument_id IN(SELECT b.instrument_id FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,bound))$a$,2))),
   ('security.record_gas_daily_quantity(uuid,jsonb,timestamp with time zone,uuid)','c8b1553ab5f9cdd447a7425dbbfb9dc92403049b70d72c52cc3638cf605ffeed',jsonb_build_array(
     jsonb_build_array($b$ SELECT * INTO o FROM trading.gas_delivery_obligations WHERE(catalog_id,id,trade_id,instrument_id)=(catalog,obligation,trade,head.instrument_id);$b$,
      $a$ SELECT * INTO o FROM trading.gas_delivery_obligations WHERE(catalog_id,id,trade_id)=(catalog,obligation,trade)
-  AND instrument_id IN(SELECT b.instrument_id FROM trading.gas_bindings(catalog,trade,head.revision,flow_day) b);$a$))),
+  AND instrument_id IN(SELECT b.instrument_id FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,head.revision)
+   AND(b.coverage_from IS NULL OR b.coverage_from<=flow_day) AND(b.coverage_to IS NULL OR flow_day<b.coverage_to));$a$))),
   ('security.read_gas_bill_inputs(uuid,uuid,uuid,timestamp with time zone)','60683bf54280fa5825840abd469b82efb82dec0483c4dfbf9cc370fbfa6d8232',jsonb_build_array(
     jsonb_build_array($b$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_bill_conflict';END IF;$b$,
      $a$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_bill_conflict';END IF;
@@ -220,13 +228,13 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     -- A trade with several bindings is left out of the page and named beside it, so the rest of its books still bill.
     jsonb_build_array($b$  WHERE h.book_id=ANY(books) AND m.role IN('consideration','fee','indexed_consideration')$b$,
      $a$  WHERE h.book_id=ANY(books) AND m.role IN('consideration','fee','indexed_consideration')
-   AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))=1$a$),
+   AND(SELECT count(*) FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,h.trade_id,h.revision))=1$a$),
     jsonb_build_array($b$ RETURN jsonb_build_object('rows',items,'hasMore',has_more,'next',CASE WHEN has_more THEN next_cursor END);$b$,
      $a$ RETURN jsonb_build_object('rows',items,'hasMore',has_more,'next',CASE WHEN has_more THEN next_cursor END,
   'refusedTrades',(SELECT coalesce(jsonb_agg(jsonb_build_object('tradeId',h.trade_id,'bookId',h.book_id,'reason','gas_billing_revision') ORDER BY h.trade_id),'[]'::jsonb)
    FROM(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions t WHERE t.catalog_id=catalog
     AND security.ppa_visible_at(t.catalog_id,t.publication_order,t.effective_at,context,as_of) ORDER BY trade_id,revision DESC)h
-   WHERE h.book_id=ANY(books) AND(SELECT count(*) FROM trading.gas_bindings(catalog,h.trade_id,h.revision))<>1
+   WHERE h.book_id=ANY(books) AND(SELECT count(*) FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,h.trade_id,h.revision))<>1
     AND EXISTS(SELECT 1 FROM trading.gas_revision_bindings b JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id)=(b.catalog_id,b.instrument_id)
      WHERE(b.catalog_id,b.trade_id,b.revision)=(h.catalog_id,h.trade_id,h.revision) AND m.role IN('consideration','fee','indexed_consideration')
       AND m.delivery_to>from_day AND m.delivery_from<to_day)));$a$))),
