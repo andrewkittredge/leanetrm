@@ -15,6 +15,7 @@ These are local results, not production activation.
 | `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks; a started original charge leaves only the running amendment |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 98 printed checks. Its recorded-cell assertion predated the cell's completeness fields and failed on master too; it now compares value, sources and completeness |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0419 after the swing chain |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
 | Web ticket, Physical operations, bills and billing browser tests; `gas-retained-days` | Passed, 54 tests. The deal ticket browser test's ten day-quantity entry cases fail in this container with or without this change; hosted CI runs them |
 
 An independent adversarial review confirmed that 0419 leaves a stated day's
