@@ -150,8 +150,8 @@ def check_restrictions(c,query,manifest,terms,context):
     later=next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))
     after={**context,'snapshotId':later['id']}
     started=c.call('trading/gas',dict(context={**after,'convention':'trading_workspace_v1'},tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1,instrumentType='physical_gas'))['amend']
-    # A started trade is amended from an effective gas day forward; the day is stated in the ticket.
-    assert started=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},started
+    # This trade delivers on 1 January only: by 15 January the day after it has started too, so no day can take new terms.
+    assert not started['allowed'] and started['reason'].startswith('Every gas day this trade could take new terms from has started'),started
     c.call('gas/quantities/record',dict(context=after,tradeId=saved['tradeId'],expectedRevision=1,operationId=str(uuid4()),obligationId=obligation,
         kind='nominated',status='provisional',day='2021-01-01',quantity='98',evidence='Synthetic nomination',expectedPreviousId=None))
     blocked=read(saved)

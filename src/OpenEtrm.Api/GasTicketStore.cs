@@ -26,7 +26,8 @@ internal sealed record GasTicketActions(GasTicketAvailability Amend,GasTicketAva
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]GasSwingAction? RecordSwing);
 // Policy names the amendment the ticket offers: the whole replacement of an unstarted trade, or the running amendment
 // from a gas day the ticket states.
-internal sealed record GasTicketAvailability(bool Allowed,string? Reason,string? Policy=null);
+internal sealed record GasTicketAvailability(bool Allowed,string? Reason,
+ [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]string? Policy=null);
 // A binding of the head revision: the instrument and the gas days it governs, half-open, null unbounded.
 internal sealed record GasTicketBinding(Guid InstrumentId,string? CoverageFrom,string? CoverageTo);
 

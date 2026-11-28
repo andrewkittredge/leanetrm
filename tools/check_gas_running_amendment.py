@@ -282,34 +282,21 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert cash(new,2)[0]=={'2026-12-10':-3569,'2027-01-10':-10912},cash(new,2)[0]
     # The trade named alone is not read as one of its bindings.
     assert c.call('gas/composition/editor',dict(context=working,tradeId=trade),expected=422)['code']=='gas_binding_required'
-    # The retained binding's November payment runs from 1 to 30 November, across the cut: its schedule is not split.
-    retained=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))
-    assert retained['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':'2026-11-20'},{'instrumentId':new,'coverageFrom':'2026-11-20','coverageTo':None}],retained['bindings']
-    assert retained['scheduleRefusal']['code']=='schedule_view' and 'crosses' in retained['scheduleRefusal']['message'],retained['scheduleRefusal']
-    assert not retained['actions']['amend']['allowed'] and retained['actions']['amend']['reason'].startswith('This binding keeps earlier terms')
-    print('PASS running gas amendment value: the retained binding keeps 19,555 owed and 6,079 of December cash, the successor takes 3,569 and January, and together they are worth what the trade was',flush=True)
-
-    # Restated from 1 December, a month boundary, the retained binding keeps whole monthly payments: its schedule shows
-    # September to November, delivered days included, and the successor's shows December onward.
-    loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
-    restated=deepcopy(cash(old,1)[1])
-    for side in restated['sides']:
-        for name in('delivery_from','cash_start','floating_start'):
-            if name in side['values']:side['values'][name]='2026-12-01'
-    new=c.call('tickets/amend',dict(context=working,draft=restated,tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
-        reason='Synthetic restatement from 1 December',policy=RUNNING,effectiveDay='2026-12-01',operationId=str(uuid4())))['instrumentId']
-    refresh()
-    def days(binding):
-        read=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=binding,revision=2))
+    # Each day is paid at its own index, so each binding's schedule shows its own days, delivered ones included.
+    def days(binding,revision=2):
+        read=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=binding,revision=revision))
         assert read['scheduleRefusal'] is None,read['scheduleRefusal']
-        return read['schedule'],[r['key'] for r in read['schedule']['rows'] if r['level']=='day']
-    kept,kept_days=days(old)
-    assert kept_days[0]==body['physicalSides'][0]['deliveryFrom'] and kept_days[-1]=='2026-11-30',(kept_days[0],kept_days[-1])
-    assert [r['key'] for r in kept['rows'] if r['level']=='month']==['2026-09','2026-10','2026-11'] and kept['deliveredLeaves']>0,kept['deliveredLeaves']
-    assert abs(Fraction(kept['totals']['gas.quantity']['value']))==100*len(kept_days),kept['totals']['gas.quantity']
-    later,later_days=days(new)
-    assert later_days[0]=='2026-12-01' and not set(kept_days)&set(later_days),later_days[0]
-    print('PASS running gas amendment schedules: a binding cut at a month boundary shows its own days and payments, and a payment across a cut is refused for display',flush=True)
+        return read,[r['key'] for r in read['schedule']['rows'] if r['level']=='day']
+    retained,kept=days(old)
+    assert retained['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':'2026-11-20'},{'instrumentId':new,'coverageFrom':'2026-11-20','coverageTo':None}],retained['bindings']
+    assert kept[0]==body['physicalSides'][0]['deliveryFrom'] and kept[-1]=='2026-11-19' and retained['schedule']['deliveredLeaves']>0,(kept[0],kept[-1])
+    assert abs(Fraction(retained['schedule']['totals']['gas.quantity']['value']))==100*len(kept),retained['schedule']['totals']['gas.quantity']
+    later=days(new)[1]
+    assert later[0]=='2026-11-20' and not set(kept)&set(later),later[0]
+    assert not retained['actions']['amend']['allowed'] and retained['actions']['amend']['reason'].startswith('This binding keeps earlier terms')
+    print('PASS running gas amendment value: the retained binding keeps 19,555 owed and 6,079 of December cash, the successor takes 3,569 and January, and together they are worth what the trade was; '
+        'each binding\'s schedule shows its own days',flush=True)
+
 
     # One fixed payment of 3.1 for 100 a day from 2 to 11 November, due 10 December, cut at 9 November. At the close
     # 2 to 5 November have ended: 4 x 310 = 1,240 is owed. The retained days are 2 to 8 November, the successor's 9 to 11.
@@ -330,6 +317,9 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     refresh();parts=held();new=split['instrumentId']
     assert parts[old][2]==-1240 and parts[new][2]==0 and tuple(a+b for a,b in zip(parts[old],parts[new]))==whole,(whole,parts)
     assert cash(old,2)[0]=={'2026-12-10':-2170} and cash(new,2)[0]=={'2026-12-10':-930},(cash(old,2)[0],cash(new,2)[0])
+    # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
+    across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
+    assert across['code']=='schedule_view' and 'crosses' in across['message'],across
     # A payment names a slot and occurrence, not an instrument: it is refused on a trade with several bindings.
     payment=dict(operationId=str(uuid4()),tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
         currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])
@@ -337,4 +327,4 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps(payment)}'::jsonb,'2026-11-06T21:00:00Z');"
     try:runtime_query(query,manifest,statement);raise AssertionError('A payment on a trade with several bindings was recorded')
     except RuntimeError as error:assert 'gas_payment_revision' in str(error),error
-    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; a payment is refused by name',flush=True)
+    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; its schedule is refused rather than split, and a payment is refused by name',flush=True)
