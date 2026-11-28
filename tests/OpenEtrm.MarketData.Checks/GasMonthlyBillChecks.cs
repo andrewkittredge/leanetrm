@@ -11,12 +11,13 @@ internal static class GasMonthlyBillChecks
         var currency = f.Quote.Currency;
         Money M(string value) => new(ExactDecimal.Parse(value), currency);
         const int payment = 1, fee = 2;
+        var binding = Guid.NewGuid();
         var first = new DateOnly(2021, 1, 1); var second = first.AddDays(1);
-        GasBillExpectedDay[] expected = [new(payment, first), new(payment, second), new(fee, first), new(fee, second)];
+        GasBillExpectedDay[] expected = [new(binding, payment, first), new(binding, payment, second), new(binding, fee, first), new(binding, fee, second)];
         var determinations = new List<GasBillDetermination>();
-        GasBillDetermination Determine(int slot, DateOnly day, int ordinal, string contribution, bool documented = false)
+        GasBillDetermination Determine(int slot, DateOnly day, int ordinal, string contribution, bool documented = false, Guid? of = null)
         {
-            var d = new GasBillDetermination(Guid.NewGuid(), slot, day, ordinal, M(contribution), slot == payment ? GasBillDirection.Pay : GasBillDirection.Receive, documented);
+            var d = new GasBillDetermination(Guid.NewGuid(), of ?? binding, slot, day, ordinal, M(contribution), slot == payment ? GasBillDirection.Pay : GasBillDirection.Receive, documented);
             determinations.Add(d); return d;
         }
         GasBillAssessment Assess(bool billIssued = false) => GasMonthlyBill.Assess(expected, determinations, billIssued);
@@ -56,7 +57,7 @@ internal static class GasMonthlyBillChecks
         Equal(adjustment.Document.ReceiveTotal.Amount.ToString(), "-0.2");
 
         // A negative price keeps its payment's direction: the amount moves inside the pay total.
-        determinations.Clear(); expected = [new(payment, first)];
+        determinations.Clear(); expected = [new(binding, payment, first)];
         Determine(payment, first, 1, "5");
         Equal(Assess().Document!.PayTotal.Amount.ToString(), "5");
         Equal(Assess().Document!.ReceiveTotal.Amount.ToString(), "0");
@@ -72,7 +73,20 @@ internal static class GasMonthlyBillChecks
         Reject(() => Assess());                                                               // one currency
         determinations.Clear(); Determine(payment, first, 2, "5");
         Reject(() => Assess());                                                               // a correction without its original
-        Console.WriteLine("PASS gas monthly bill: missing days, bill over every determination, separate pay and receive totals, adjustment note and refused inconsistencies");
+        // An amended trade: each binding numbers its own payments, and its days are its own. Slot 1 of the successor on the
+        // second day neither completes nor stands in for slot 1 of the retained binding on that day.
+        var successor = Guid.NewGuid();
+        expected = [new(binding, payment, first), new(successor, payment, second)];
+        determinations.Clear(); Determine(payment, first, 1, "-300"); Determine(payment, second, 1, "-310", of: successor);
+        var across = Assess();
+        Equal(across.State, "ready");
+        Equal(across.Document!.PayTotal.Amount.ToString(), "-610");
+        determinations.Clear(); Determine(payment, first, 1, "-300"); Determine(payment, first, 1, "-310", of: successor);
+        Reject(() => Assess());                                                               // the successor does not bill a retained day
+        expected = [new(binding, payment, first), new(binding, payment, second), new(successor, payment, second)];
+        determinations.Clear(); Determine(payment, first, 1, "-300"); Determine(payment, second, 1, "-310", of: successor);
+        Equal(string.Join(",", Assess().Missing.Select(m => $"{(m.Binding == binding ? "kept" : "successor")}:{m.CashSlot}:{m.Day:dd}")), "kept:1:02");
+        Console.WriteLine("PASS gas monthly bill: missing days, bill over every determination, separate pay and receive totals, adjustment note, each binding's own days and refused inconsistencies");
     }
     static void Equal(string actual, string expected)
     { if (actual != expected) throw new Exception($"Expected {expected}, got {actual}"); }

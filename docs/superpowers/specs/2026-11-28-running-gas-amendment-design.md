@@ -207,9 +207,10 @@ revision rather than the revision's own instrument; every existing row already
 does, through the one binding each revision received.
 
 A monthly bill covers the union of the head's bindings: each binding's billable
-payments over the expected days inside its coverage. `gas_bill_revision`
-refuses a determination of an instrument that is not a binding of the head. A
-bill records the head revision and its own instrument, as before.
+payments over the expected days inside its coverage. A bill's claim is a
+binding, slot and day, so one binding's determination never completes another's
+day. `gas_bill_revision` refuses a month holding a determination outside those
+days. A bill records the head revision and its own instrument, as before.
 
 Recorded payments name a slot and an occurrence, and occurrence numbers restart
 in each instrument's schedule, so a payment on an amended trade must name its
@@ -222,9 +223,10 @@ lifecycle billing action refuses it, so it is billed from its billing panel.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the
-amendment; a bill line names a determination, so this covers bills too. A
-determination needs a recorded quantity for its day, which already refuses, so
-the check states the invariant billing relies on.
+amendment (`gas_amendment_billed`, ahead of the quantity it was made from); a
+bill line names a determination, so this covers bills too. The billing writer
+takes the catalog write lock the amendment writer holds, so neither can pass
+the other between reading the head and writing.
 
 ## Increments
 

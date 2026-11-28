@@ -43,6 +43,11 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   -- The writer resolves the binding that holds the day, and uses its instrument and the quantity it holds.
   ('security.record_gas_billing(uuid,jsonb,timestamp with time zone,uuid,jsonb)','7f7732dc73b0413012ee9d136f6a348a60a6d5993ee5ade82620806792dec911',jsonb_build_array(
     jsonb_build_array($b$ indexed boolean;fixing uuid;$b$,$a$ indexed boolean;fixing uuid;bound uuid;held numeric;$a$),
+    -- The composition and quantity writers hold this lock: an amendment and a determination never pass each other
+    -- between the head read and the insert.
+    jsonb_build_array($b$ SELECT * INTO head FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id)=(catalog,trade) ORDER BY revision DESC LIMIT 1;$b$,
+     $a$ PERFORM pg_advisory_xact_lock(730849102);
+ SELECT * INTO head FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id)=(catalog,trade) ORDER BY revision DESC LIMIT 1;$a$),
     jsonb_build_array($b$ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,head.revision))<>1 THEN RAISE EXCEPTION 'gas_billing_revision';END IF;$b$,
      $a$ SELECT b.instrument_id INTO bound FROM trading.gas_bindings(catalog,trade,head.revision,flow_day) b;
  IF bound IS NULL THEN RAISE EXCEPTION 'gas_billing_interval';END IF;
@@ -55,7 +60,8 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
      $a$ PERFORM security.read_instrument_side_schedule_headers(catalog,b.instrument_id,context,as_of)
   FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,h.revision);$a$),
     jsonb_build_array($b$ORDER BY x.slot)$b$,$a$ORDER BY x.binding_ordinal,x.slot)$a$),
-    jsonb_build_array($b$SELECT h.revision,h.instrument_id,m.slot,$b$,$a$SELECT h.revision,b.instrument_id,b.ordinal binding_ordinal,b.coverage_from,b.coverage_to,m.slot,$a$),
+    jsonb_build_array($b$SELECT h.revision,h.instrument_id,m.slot,$b$,$a$SELECT h.revision,b.instrument_id,b.ordinal binding_ordinal,b.coverage_from,b.coverage_to,
+            (SELECT count(*) FROM trading.gas_revision_bindings x WHERE(x.catalog_id,x.trade_id,x.revision)=(b.catalog_id,b.trade_id,b.revision)) bindings,m.slot,$a$),
     jsonb_build_array($b$h.quantity::text held_base$b$,$a$trading.gas_binding_quantity(catalog,trade,h.revision,b.instrument_id)::text held_base$a$),
     jsonb_build_array($b$            FROM LATERAL(SELECT * FROM trading.gas_component_terms
                 WHERE(catalog_id,instrument_id)=(catalog,h.instrument_id) AND role IN('consideration','fee','indexed_consideration') OFFSET 0)m$b$,
@@ -83,6 +89,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   ('security.read_gas_billing_fixing(uuid,uuid,integer,date,uuid,timestamp with time zone)','8d44d1a8c343edb2095e1d7fd5188f387760dd87fd9eac7e2eba71452fc22e54',jsonb_build_array(
     jsonb_build_array($b$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;$b$,
      $a$ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_billing_conflict';END IF;
+ IF flow_day IS NULL THEN RAISE EXCEPTION 'gas_billing_interval';END IF;
  SELECT b.instrument_id INTO bound FROM trading.gas_bindings(catalog,trade,h.revision,flow_day) b;
  IF bound IS NULL THEN RAISE EXCEPTION 'gas_billing_interval';END IF;$a$),
     jsonb_build_array($b$DECLARE h trading.gas_trade_revisions;$b$,$a$DECLARE h trading.gas_trade_revisions;bound uuid;$a$),
@@ -98,7 +105,9 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(p)||jsonb_build_object('instrument_id',b.instrument_id,'coverage_from',b.coverage_from,'coverage_to',b.coverage_to)
    ORDER BY b.ordinal,p.slot),'[]'::jsonb) INTO payments
   FROM trading.gas_revision_bindings b CROSS JOIN LATERAL security.gas_bill_payments(catalog,b.instrument_id)p
-  WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,h.revision);
+  JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id,m.slot)=(catalog,b.instrument_id,p.slot)
+  WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,h.revision)
+   AND(b.coverage_to IS NULL OR m.delivery_from<b.coverage_to) AND(b.coverage_from IS NULL OR b.coverage_from<m.delivery_to);
  SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.slot,e.day),'[]'::jsonb) INTO expected FROM security.gas_bill_binding_days(catalog,trade,h.revision)e;$a$),
     jsonb_build_array($b$ RETURN jsonb_build_object('header',jsonb_build_object('trade_id',h.trade_id,'revision',h.revision,'instrument_id',h.instrument_id),$b$,
      $a$ RETURN jsonb_build_object('header',jsonb_build_object('trade_id',h.trade_id,'revision',h.revision,'instrument_id',h.instrument_id,
@@ -107,10 +116,13 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$ IF(SELECT count(*) FROM trading.gas_bindings(catalog,trade,head.revision))<>1 THEN RAISE EXCEPTION 'gas_bill_revision';END IF;
 $b$,''),
     jsonb_build_array($b$security.gas_bill_expected_days(catalog,head.instrument_id) e$b$,$a$security.gas_bill_binding_days(catalog,trade,head.revision) e$a$,2),
+    jsonb_build_array($b$WHERE(d.catalog_id,d.trade_id,d.cash_slot,d.day)=(catalog,trade,e.slot,e.day)$b$,
+     $a$WHERE(d.catalog_id,d.trade_id,d.instrument_id,d.cash_slot,d.day)=(catalog,trade,e.instrument_id,e.slot,e.day)$a$),
     jsonb_build_array($b$ -- Billing a month that holds determinations of an earlier instrument is separate work.$b$,
-     $a$ -- A month may hold determinations of every binding of the head, never of an instrument the head no longer binds.$a$),
+     $a$ -- Every determination of the month is a billable payment day of the binding that governs it.$a$),
     jsonb_build_array($b$AND d.instrument_id<>head.instrument_id) THEN RAISE EXCEPTION 'gas_bill_revision';END IF;$b$,
-     $a$AND d.instrument_id NOT IN(SELECT b.instrument_id FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,trade,head.revision))) THEN RAISE EXCEPTION 'gas_bill_revision';END IF;$a$))),
+     $a$AND NOT EXISTS(SELECT 1 FROM security.gas_bill_binding_days(catalog,trade,head.revision) e
+   WHERE(e.instrument_id,e.slot,e.day)=(d.instrument_id,d.cash_slot,d.day))) THEN RAISE EXCEPTION 'gas_bill_revision';END IF;$a$))),
   -- With billing reading bindings, a billed trade may be amended; nothing billed lies on or after the effective day.
   ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','5270f631d8445951dff9a54b791e63a250c49e1ef88602d02bbea4c816f123d0',jsonb_build_array(
     jsonb_build_array($b$ -- Billing reads one instrument for each trade until it reads bindings; a billed trade keeps its one instrument until then.
@@ -118,7 +130,8 @@ $b$,''),
   EXISTS(SELECT 1 FROM trading.gas_bills d WHERE(d.catalog_id,d.trade_id)=(catalog,trade))
  THEN RETURN 'gas_amendment_billed';END IF;$b$,
      $a$ -- A determination stays with the binding that held its day, so none may lie on or after the effective day.
- -- A bill line names a determination, so this covers bills too.
+ -- A bill line names a determination, so this covers bills too. It precedes the quantity refusal: the determination
+ -- is the more specific reason.
  IF EXISTS(SELECT 1 FROM trading.gas_cash_determinations d WHERE(d.catalog_id,d.trade_id)=(catalog,trade) AND d.day>=effective)
  THEN RETURN 'gas_amendment_billed';END IF;$a$)))
  )v(signature,hash,changes) LOOP

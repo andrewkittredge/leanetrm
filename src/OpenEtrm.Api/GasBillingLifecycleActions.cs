@@ -51,10 +51,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
                 Catalog, request.PolicyId, request.PolicyRevision, request.Action, request.Context.AsOf, request.Automatic);
             var billing = new GasCashBillingStore(database);
             var components = await billing.Components(c, selection.Billing.TradeId, new(null, source.ContextId!.Value, request.Context.AsOf), ct);
-            // Scheduled and dispatched billing reads one binding for each trade; an amended trade is billed by hand.
-            if (components.Select(m => m.Id("instrument_id")).Distinct().Count() > 1)
-                throw new MarketDataException("gas_billing_revision", "This gas trade holds terms for more than one period. Bill its days from the trade's billing panel.");
-            var value = await billing.Prepare(c, new(null, source.ContextId!.Value, request.Context.AsOf), selection.Billing, ct, components);
+            var value = OneBinding(await billing.Prepare(c, new(null, source.ContextId!.Value, request.Context.AsOf), selection.Billing, ct, components));
             if (value.InstrumentId != request.Target.BindingId)
                 throw new MarketDataException("gas_billing_conflict", "Retain the booked instrument that governs the selected gas day.");
             if (value.SourceId != selection.SourceId || value.PreviousId != selection.ExpectedPreviousId)
@@ -63,6 +60,9 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         }, ct);
     }
 
+    // Scheduled and dispatched billing reads one binding for each trade; an amended trade is billed from its billing panel.
+    static GasCashBillingStore.Prepared OneBinding(GasCashBillingStore.Prepared value) => value.Bindings == 1 ? value :
+        throw new MarketDataException("gas_billing_revision", "This gas trade holds terms for more than one period. Bill its days from the trade's billing panel.");
     static string? Refusal(GasCashBillingStore.Prepared value, bool automatic) => !automatic ? null :
         value.PreviousId is not null ? "gas_billing_automatic_correction" : value.Reconciliation.Status != "matched" ? "gas_billing_reconciliation" : null;
     static string Hash(GasCashBillingStore.Prepared value, LifecycleActionRequest request, GasBillingActionSelection selection) =>
@@ -145,7 +145,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             throw new MarketDataException("lifecycle_schedule_source", "Retain this exact gas payment and day.");
         var source = await LifecycleNative.Source(c, database, context, ct);
         var store = new GasBillingOperatingStore(database);
-        var prepared = await store.Prepare(c, new(source, context.AsOf), selection, ct);
+        var prepared = OneBinding(await store.Prepare(c, new(source, context.AsOf), selection, ct));
         if (prepared.PreviousId is not null)
             throw new MarketDataException("gas_billing_correction_required", "A source-only task cannot choose correction timing or evidence.");
         var request = new LifecycleActionRequest(operation, context, definition.Target, definition.Action, definition.PolicyId, definition.PolicyRevision, automatic, new('0', 64),

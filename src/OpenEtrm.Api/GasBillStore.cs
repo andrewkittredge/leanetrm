@@ -41,7 +41,7 @@ public sealed class GasBillStore(PreviewDatabase database)
         ImmutableArray<JsonElement> Rows(string name) => [.. data.GetProperty(name).EnumerateArray()];
         var header = data.GetProperty("header");
         return new(Int(header, "revision"), [.. header.GetProperty("bindings").EnumerateArray().Select(b => Guid.Parse(b.GetString()!))], Rows("payments"),
-            [.. Rows("expected").Select(e => new GasBillExpectedDay(Int(e, "slot"), DateWorkspace.Date(e.Text("day"))))], Rows("determinations"), Rows("documents"),
+            [.. Rows("expected").Select(e => new GasBillExpectedDay(e.Id("instrument_id"), Int(e, "slot"), DateWorkspace.Date(e.Text("day"))))], Rows("determinations"), Rows("documents"),
             [.. data.GetProperty("later_months").EnumerateArray().Select(m => DateWorkspace.Date(m.GetString()!))]);
     }
 
@@ -53,7 +53,7 @@ public sealed class GasBillStore(PreviewDatabase database)
         if (facts.Any(d => !inputs.Bindings.Contains(d.Id("instrument_id"))))
             throw Error("gas_bill_revision", "This month holds determinations of an instrument the current trade revision no longer binds.");
         return GasMonthlyBill.Assess(inputs.Expected.Where(e => Month(e.Day) == month),
-            facts.Select(d => new GasBillDetermination(d.Id("id"), Int(d, "cash_slot"), DateWorkspace.Date(d.Text("day")), Int(d, "ordinal"),
+            facts.Select(d => new GasBillDetermination(d.Id("id"), d.Id("instrument_id"), Int(d, "cash_slot"), DateWorkspace.Date(d.Text("day")), Int(d, "ordinal"),
                 new Money(ExactDecimal.Parse(d.Text("contribution")), new(new(d.Id("reference_catalog_id"), d.Id("reference_revision_id")), d.Text("currency_code"))),
                 Int(d, "direction") == 1 ? GasBillDirection.Receive : GasBillDirection.Pay, d.GetProperty("documented").GetBoolean())),
             inputs.Documents.Any(b => DateWorkspace.Date(b.Text("month")) == month));
