@@ -8370,7 +8370,7 @@ and for keeping it current, which routing already has. One snapshot per invoked
 operation: it halves the rebuild and keeps the rest. Building the collection
 when the host starts: no supported consumer needs the first call's cost removed.
 
-## D467 — A running physical gas trade is amended from an effective gas day forward
+## D469 — A running physical gas trade is amended from an effective gas day forward
 
 Policies selected by the owner on 2026-11-28: new terms take effect from any gas
 day that has not started; trades with recorded daily quantities, daily cash

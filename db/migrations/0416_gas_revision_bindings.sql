@@ -1,4 +1,4 @@
--- A gas trade revision holds one or more bindings: an instrument and the gas days it governs (D467).
+-- A gas trade revision holds one or more bindings: an instrument and the gas days it governs (D469).
 -- A running trade is amended from an effective gas day forward. Its earlier instruments keep the days before it.
 BEGIN;
 SET LOCAL search_path=pg_catalog;

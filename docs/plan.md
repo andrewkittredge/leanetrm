@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D467 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d467)
+D469 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d469)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. Remaining, in order: daily billing, recorded
@@ -2962,7 +2962,7 @@ lifecycle jobs after an amendment, and swap coverage in the general trading P&L
 report with an Impact of amendments column, and an order rule for a swap amended
 at an earlier As of before any settlement command exists (D442 covers recorded
 settlement activity only); running physical gas across billing, payments,
-delivery operations and rights (D467 covers delivery quantities); gas storage, after a started
+delivery operations and rights (D469 covers delivery quantities); gas storage, after a started
 contract can be valued. Also remaining: generated confirmation documents for new
 bookings and amendments; a confirmation for a termination; a correction label for
 exchange-traded edits; the amendment preview stating whether a confirmation will

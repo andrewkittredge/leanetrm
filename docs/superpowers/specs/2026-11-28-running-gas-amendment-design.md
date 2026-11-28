@@ -1,10 +1,10 @@
 # Amending a running physical gas trade: design
 
-Status: the first increment is built under D467. It specifies Slice 4 of
+Status: the first increment is built under D469. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
-[local qualification](../../verification.md#running-gas-amendments-d467).
+[local qualification](../../verification.md#running-gas-amendments-d469).
 
 ## Intent
 

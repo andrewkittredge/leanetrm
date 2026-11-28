@@ -434,7 +434,7 @@ composed-trade directory with retained daily schedules, price/payment inspection
 and independently signed contributions. Common interactive and queued portfolio
 risk include supported gas compositions; generated gas closes still refuse.
 
-## Running amendments (D467)
+## Running amendments (D469)
 
 A running composition is amended from an effective gas day forward under
 `running_gas_composition_forward_v1`, through `tickets/amend` with an
