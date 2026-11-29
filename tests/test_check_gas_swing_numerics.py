@@ -136,6 +136,28 @@ class SwingOracleChecks(unittest.TestCase):
         process.kill.assert_not_called()
         process.wait.assert_called_once()
 
+    def test_worker_rss_zero_runnable_sample_requires_confirmed_exit(self):
+        # Linux can release the pages before ps observes the process's exit state.
+        for state, values, exit_code in product(('R', 'D'), ([], [128, 256]), (0, 9)):
+            with self.subTest(state=state, values=values, exit_code=exit_code):
+                process = Mock(pid=123, returncode=exit_code)
+                reads = [subprocess.CompletedProcess(['ps'], 0, f'{value} R') for value in values]
+                reads.append(subprocess.CompletedProcess(['ps'], 0, f'0 {state}'))
+                process.poll.side_effect = lambda: None if reads else exit_code
+                with patch.object(subprocess, 'Popen', return_value=process), \
+                     patch.object(subprocess, 'run', side_effect=lambda *a, **kw: reads.pop(0)), patch('time.sleep'):
+                    if exit_code:
+                        with self.assertRaises(subprocess.CalledProcessError) as error:
+                            run_preview.measure_worker(['worker'], None, {}, 1)
+                        self.assertEqual(exit_code, error.exception.returncode)
+                    elif values:
+                        self.assertEqual((128, 256), run_preview.measure_worker(['worker'], None, {}, 1))
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'positive RSS'):
+                            run_preview.measure_worker(['worker'], None, {}, 1)
+                process.kill.assert_not_called()
+                process.wait.assert_called_once()
+
     def test_worker_process_timeout_and_unsuccessful_exit_are_reaped(self):
         process = Mock(pid=123, returncode=None)
         process.poll.return_value = None
