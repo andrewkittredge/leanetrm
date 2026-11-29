@@ -37,11 +37,12 @@ export function renderRegularTable(host:HTMLElement,key:string,scope:string,head
   const count=el('span');count.className='table-row-count';count.setAttribute('aria-live','polite');
   toolbar.append(search,columnToggle,clear,count);
   const scroll=el('div');scroll.className='regular-table-scroll';const table=el('table'),thead=el('thead'),heading=el('tr'),columnRow=el('tr');columnRow.className='column-filter-row';columnRow.id='column-filters-'+key;columnToggle.setAttribute('aria-controls',columnRow.id);columnRow.hidden=!state.expanded;
-  const inputs:HTMLSelectElement[]=[];
+  const inputs:HTMLSelectElement[]=[],choicesByColumn:string[][]=[];
   headers.forEach((name,i)=>{const th=el('th',name);th.scope='col';if(numeric.includes(i))th.className='numeric';th.hidden=options?.visible?.[i]===false;heading.append(th);const filter=el('th');filter.hidden=th.hidden;
     // A column filter lists each distinct value; a caller opts out a column whose values are nearly all distinct.
     if(name&&!options?.noColumnFilter?.includes(i)){const input=el('select'),all=el('option','All values');all.value='';input.append(all);
       const choices=columnValues(rows.map(r=>typeof r[i]==='string'?r[i] as string:r[i]?.textContent??''));
+      choicesByColumn[i]=choices;
       choices.forEach((value,index)=>{const option=el('option',value===''?'(Blank)':value);option.value=String(index);input.append(option);});
       if(state.columns[i]!==null&&!choices.includes(state.columns[i]!)){if(options?.retainMissingFilters){choices.push(state.columns[i]!);const option=el('option',state.columns[i]!+' (unavailable)');option.value=String(choices.length-1);input.append(option);}else state.columns[i]=null;}
       input.value=state.columns[i]===null?'':String(choices.indexOf(state.columns[i]!));input.setAttribute('aria-label','Filter '+name);
@@ -72,6 +73,19 @@ export function renderRegularTable(host:HTMLElement,key:string,scope:string,head
     empty.textContent=rows.length?'No rows match your filters.':'No details to show.';
     if(activate&&(!stop||stop.hidden))moveStop(elements.find(row=>!row.hidden));
   }
+  table.dataset.timeTable='';
+  table.addEventListener('user-time-change',()=>{
+    const previous=searchable.map(row=>row.slice());
+    rows.forEach((row,i)=>{searchable[i]=row.map((value,j)=>headers[j]?publicText(typeof value==='string'?value:value.textContent??''):'');});
+    inputs.forEach((input,i)=>{
+      const choices=choicesByColumn[i],selected=state.columns[i];
+      if(selected!==null){const translated=new Set(previous.flatMap((row,j)=>row[i]===selected?[searchable[j][i]]:[]));state.columns[i]=translated.size===1?[...translated][0]:null;}
+      choices.splice(0,choices.length,...columnValues(searchable.map(row=>row[i])));
+      input.replaceChildren(new Option('All values',''),...choices.map((value,j)=>new Option(value===''?'(Blank)':value,String(j))));
+      input.value=state.columns[i]===null?'':String(choices.indexOf(state.columns[i]!));
+    });
+    apply();
+  });
   search.oninput=()=>{if(!current())return;state.query=search.value;apply();};
   columnToggle.onclick=()=>{if(!current())return;state.expanded=!state.expanded;columnToggle.setAttribute('aria-expanded',String(state.expanded));columnRow.hidden=!state.expanded;if(state.expanded)inputs.find(Boolean)?.focus();};
   clear.onclick=()=>{if(!current())return;state.query='';state.columns=state.columns.map(()=>null);search.value='';inputs.forEach(input=>{if(input)input.value='';});apply();search.focus();};

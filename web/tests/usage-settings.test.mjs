@@ -154,8 +154,8 @@ test('the CSV carries its export identity, the zone, range, UTC bounds, format a
 test('the export audit lists when, by whom, the zone, the range and the grouping, and a retained export says what it would export',()=>{
   assert.deepEqual(exportRows([{operationId:'o1',at:'2026-10-21T12:00:00+00:00',actor:'Synthetic administrator',zone:'UTC',from:'2019-03-09',to:'2019-03-12',by:'user'}],
     at=>`at ${at}`),[['at 2026-10-21T12:00:00+00:00','Synthetic administrator','UTC','2019-03-09','2019-03-12','User']]);
-  assert.equal(reportBounds(report(),at=>`at ${at}`),'America/New_York · 2019-03-09 up to 2019-03-12, not included · UTC 2019-03-09T05:00:00+00:00 to '
-    +'2019-03-12T04:00:00+00:00 · by agent · generated at 2026-10-21T12:00:00.123456+00:00');
+  assert.equal(reportBounds(report(),at=>`at ${at}`),'America/New_York · 2019-03-09 up to 2019-03-12, not included · from at 2019-03-09T05:00:00+00:00 to '
+    +'at 2019-03-12T04:00:00+00:00 · by agent · generated at 2026-10-21T12:00:00.123456+00:00');
   assert.match(exportPending({zone:'UTC',from:'2019-03-09',to:'2019-03-12',by:'model'}),
     /^An export of usage in UTC from 2019-03-09 up to 2019-03-12, by model, has no confirmed outcome\. Retry sends the same request/);
   // The grouping is named by its label, so one this page does not offer cannot be described.

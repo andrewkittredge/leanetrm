@@ -1,3 +1,5 @@
+import {zonedInput} from './user-time.js';
+import {userTime,userZone} from './user-time-display.js';
 import {renderRegularTable} from './regular-table.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -8,7 +10,7 @@ type Confirmation={revision:number;status:string;reference:string;evidence:strin
 // carried_from names the earlier revision whose commercial terms, and so confirmations, this revision carries unchanged.
 type Trade={trade_id:string;revision:number;carried_from?:number|null;product:string;agreement_id:string;executed_at:string;confirmations:Confirmation[]};
 type Directory={products:string[];entities:Party[];parties:Party[];agreements:Agreement[];clearances:Credit[];trades:Trade[];canEdit:boolean;canCredit:boolean;canDownload:boolean;canConfirm:boolean;working:boolean};
-type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;busy:()=>boolean};
+type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;busy:()=>boolean;zone:()=>string};
 
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string){
  const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;
@@ -47,16 +49,16 @@ export function setupBilateralDesk(o:Options){
    const bytes=Uint8Array.from(atob(file.pdf),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
    const link=element('a');link.href=url;link.download=file.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  table('Legal agreements',['Agreement','Entity / counterparty','Products','Revision','Status','Effective UTC','Expires','Document',''],d.agreements.map(a=>[
-   a.name,entityName(a.legal_entity_id)+' / '+partyName(a.counterparty_id),a.products.map(labelText).join(', '),String(a.revision),a.status,a.effective_at.slice(0,10),a.valid_to??'Open',
+  table('Legal agreements',['Agreement','Entity / counterparty','Products','Revision','Status','Effective','Expires','Document',''],d.agreements.map(a=>[
+   a.name,entityName(a.legal_entity_id)+' / '+partyName(a.counterparty_id),a.products.map(labelText).join(', '),String(a.revision),a.status,userTime(a.effective_at,o.zone()),a.valid_to??'Open',
    d.canDownload&&a.filename?action('Download PDF',()=>void o.act(()=>download(a))):a.filename?'Filed':'—',
    d.working&&d.canEdit?action('Revise',()=>form('agreement',a)):'']));
-  table('Credit decisions',['Entity','Counterparty','Product','Revision','Status','Effective UTC','Expires','Reason'],d.clearances.map(c=>[
-   entityName(c.legal_entity_id),partyName(c.counterparty_id),labelText(c.product),String(c.revision),c.status,c.effective_at.slice(0,10),c.valid_to??'Open',c.reason??'—']));
-  table('Commercial confirmations',['Trade / revision','Commercial terms','Product','Agreement','Status','Confirmation reference','Recorded UTC',''],d.trades.flatMap(t=>
+  table('Credit decisions',['Entity','Counterparty','Product','Revision','Status','Effective','Expires','Reason'],d.clearances.map(c=>[
+   entityName(c.legal_entity_id),partyName(c.counterparty_id),labelText(c.product),String(c.revision),c.status,userTime(c.effective_at,o.zone()),c.valid_to??'Open',c.reason??'—']));
+  table('Commercial confirmations',['Trade / revision','Commercial terms','Product','Agreement','Status','Confirmation reference','Recorded',''],d.trades.flatMap(t=>
    (t.confirmations.length?t.confirmations:[undefined]).map(c=>[t.trade_id+' / '+t.revision,
    t.carried_from==null?'Set by this revision':'Carried from revision '+t.carried_from,labelText(t.product),d.agreements.find(a=>a.id===t.agreement_id)?.name??'Filed',
-   c?.status??'Awaiting confirmation',c?.reference??'—',c?.effective_at??'—',d.working&&d.canConfirm?action('Record',()=>form('confirmation',undefined,t)):''])));
+   c?.status??'Awaiting confirmation',c?.reference??'—',c?userTime(c.effective_at,o.zone()):'—',d.working&&d.canConfirm?action('Record',()=>form('confirmation',undefined,t)):''])));
   if(!d.working)return;
   if(d.canEdit)summary.append(action('New agreement',()=>form('agreement')));
   if(d.canCredit)summary.append(action('Record credit decision',()=>form('credit')));
@@ -71,7 +73,8 @@ export function setupBilateralDesk(o:Options){
    if(kind==='agreement'){product.multiple=true;if(previous)for(const option of product.options)option.selected=previous.products.includes(option.value);}
    const choices=kind==='agreement'?['draft','executed','terminated']:kind==='credit'?['approved','hold','expired']:['sent','matched','disputed'];
    const state=add('Status',picker(choices,x=>x,x=>x));if(previous)state.value=previous.status;
-   const date=add('Effective time (UTC)',input('datetime-local',new Date().toISOString().slice(0,19)));date.step='1';
+   const date=add('Effective time · ',input('datetime-local'));date.step='1';date.before(userZone(o.zone()));
+   const effectiveTime=zonedInput(date,o.zone,o.api);effectiveTime.set(new Date().toISOString());
    const until=input('date',previous?.valid_to??'');until.required=false;if(kind!=='confirmation')add('Expires on (exclusive)',until);
    const code=input('text',previous?.code),name=input('text',previous?.name),type=input('text',previous?.agreement_type);
    const procedure=picker(['written','oral','signed_contract'],x=>x,labelText),notes=element('textarea'),pdf=input('file');pdf.accept='application/pdf';pdf.required=false;
@@ -83,7 +86,7 @@ export function setupBilateralDesk(o:Options){
    const submit=element('button','Save revision');submit.type='submit';f.append(submit,action('Cancel',()=>{dirty=false;editor.replaceChildren();}));
    editor.replaceChildren(f);f.scrollIntoView({block:'nearest'});f.oninput=()=>{dirty=true;};
    f.onsubmit=e=>{e.preventDefault();void o.act(async()=>{
-    const record:Record<string,unknown>={kind,status:state.value,effectiveAt:new Date(date.value+'Z').toISOString()};
+    const record:Record<string,unknown>={kind,status:state.value,effectiveAt:await effectiveTime.instant()};
     if(kind!=='confirmation')Object.assign(record,{legalEntityId:entities.value,legalEntityRevision:d.entities.find(x=>x.id===entities.value)!.revision,
      counterpartyId:parties.value,counterpartyRevision:d.parties.find(x=>x.id===parties.value)!.revision,validTo:until.value||null});
     if(kind==='agreement'){

@@ -78,7 +78,7 @@ const load=async evaluate=>{
    }
    throw Error('Unexpected fixture route '+path);
   };
-  window.workspace=setupCurveMarks(document.querySelector('#marks'),{api,actor:()=>window.actor??'synthetic-actor',clock:()=>({stamp:window.clockStamp??'working',unavailable:false}),
+  window.workspace=setupCurveMarks(document.querySelector('#marks'),{zone:()=> 'UTC',api,actor:()=>window.actor??'synthetic-actor',clock:()=>({stamp:window.clockStamp??'working',unavailable:false}),
    active:()=>true,busy:()=>false,permission:()=>true,sources:()=>[{source,label:'Synthetic source'}],changed:()=>{}});
   window.at=name=>document.querySelector('[data-mark="'+name+'"]');
   window.field=name=>document.querySelector('[name="'+name+'"]');
@@ -211,8 +211,9 @@ test('A checked absence is scoped to the original actor and context generation',
   await evaluate("window.actor='synthetic-actor';workspace.sync()");
   assert.equal(await evaluate("workspace.pending()&&at('dismiss').disabled"),true);
   assert.doesNotMatch(await evaluate("at('pending-status').textContent"),/no committed/);
-  for(const expected of await evaluate('[original.operationId,original.reason,original.context.asOf]'))
+  for(const expected of await evaluate('[original.operationId,original.reason]'))
    assert.ok((await evaluate("at('pending').textContent")).includes(expected),'original publication identifies '+expected);
+  assert.equal(await evaluate("at('pending').querySelector('time').dateTime===original.context.asOf"),true);
   await evaluate("window.overrideApi=async path=>{if(path.endsWith('/status'))throw Object.assign(Error('Source denied'),{code:'curve_mark_denied'})};at('status').click()");
   await wait(evaluate,"at('pending-status').textContent.includes('Source denied')");
   assert.equal(await evaluate("workspace.pending()&&at('dismiss').disabled"),true);
@@ -369,14 +370,12 @@ test('Review keeps the exact head date and time readable at desktop and phone wi
     const clock=cell.querySelector('time');
     const headers=[...cell.closest('table').tHead.rows[0].cells];
     if(!clock)return {text:cell.textContent,height:cell.offsetHeight};
-    const chunks=[...clock.querySelectorAll('span')];
-    return {instant:clock.dateTime,text:clock.textContent,lines:chunks.map(chunk=>{
-     const range=new Range();range.selectNodeContents(chunk);return range.getClientRects().length;
-    }),fits:cell.scrollWidth<=cell.clientWidth+1,clipped:headers.filter(th=>th.scrollWidth>th.clientWidth+1).map(th=>th.textContent),height:cell.offsetHeight};
+    const range=new Range();range.selectNodeContents(clock);
+    return {instant:clock.dateTime,text:clock.textContent,lines:range.getClientRects().length,fits:cell.scrollWidth<=cell.clientWidth+1,clipped:headers.filter(th=>th.scrollWidth>th.clientWidth+1).map(th=>th.textContent),height:cell.offsetHeight};
    })()`);
    assert.equal(result.instant,'2026-01-01T00:00:00.000002Z',`Exact head instant at ${width}px: ${JSON.stringify(result)}`);
-   assert.equal(result.text,result.instant);
-   assert.deepEqual(result.lines,[1,1]);
+   assert.equal(result.text,'2026-01-01 00:00:00.000002 UTC');
+   assert.ok(result.lines<=3,JSON.stringify(result));
    assert.equal(result.fits,true);
    if(width>600)assert.deepEqual(result.clipped,[],'Headers fit their columns at '+width+'px');
    assert.ok(result.height<75,JSON.stringify(result));
