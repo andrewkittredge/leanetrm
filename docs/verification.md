@@ -10,8 +10,35 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 and D475 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 and D476 checks below qualify committed capability
 that was not yet deployed there.
+
+## Gas payments API and screen (D476)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on the payments API
+merged with D475 and master through migration 0425. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 175 printed checks. The payments API reads a binding's occurrences and recorded payments, records a payment against its binding, returns an exact retry and its status, refuses a conflicting retry, another binding's undelivered occurrence, an unknown trade and a payment made after the working As of, keeps a retained view read only, and refuses a reader; a revised payment is a new revision while the first operation keeps its first outcome |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| Web tests: gas payments, physical operations and indexed crude operations | Passed, 23 of 23 |
+
+An independent adversarial review found that a suggested split could offer an
+occurrence a zero share that cannot be recorded; that a redraw discarded typed
+allocations; that a payment could be recorded at a working As of before its
+paid instant; that the panel's write permission ignored the request's working
+frame; that a payment conflict was treated as unproven on retry; and that an
+unknown trade had no named refusal. Each is fixed, with a check.
+
+Not exercised natively: the payments panel against a live database in a
+browser; its behaviour is covered by the browser unit tests with a stub API.
 
 ## Recorded gas payments across bindings (D475)
 

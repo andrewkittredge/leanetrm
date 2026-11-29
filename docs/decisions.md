@@ -8683,6 +8683,32 @@ Unchanged: the whole replacement refuses a payment on a charge, as before;
 an imbalance cash-out settlement records its payment on the head's single
 binding; no API or screen records payments yet.
 
+## D476 — Gas payments are recorded through the API, against one binding at a time
+
+Extends D475. `POST /api/gas/payments/record` records a payment through
+`security.record_gas_cash_payment` under the Amend Trade permission, on working
+data only, and always names the binding: the request carries `bindingId`
+whether or not the trade holds one binding. A retried operation receives its
+first outcome, through `security.gas_payment_status`; another payment under
+the same operation conflicts (`gas_payment_conflict`, 409). `POST
+/api/gas/payments/status` reads that outcome after a lost reply.
+
+`POST /api/gas/payments/read` lists one binding's payment occurrences, from
+its retained schedule, inside its coverage, with the currency and minor units
+a payment uses and what the binding's recorded payments allocate to each, and
+the latest revision of each recorded payment. It reads no market data: what is
+still owed stays the valuation's, so a missing price never stops a payment from
+being recorded. A payment is recorded at the working As of, which must be at or
+after its paid instant (`gas_payment_later`). An imbalance cash-out is paid
+through its settlement and is not offered for recording by hand.
+
+The Cash tab of Physical operations shows a payments panel per binding. The
+person recording a payment states its allocation. "Suggest split by days"
+fills the inputs in proportion to the gas days each chosen occurrence holds of
+the binding, in whole minor units with the remainder on the last; it records
+nothing, and the allocation recorded is the one reviewed. Totals by trade or
+by binding are views of these facts.
+
 ## D477 — Bound initial Blotter streaming by the workbench read limit
 
 The first Blotter valuation uses `POST /api/trading/workspace/stream`; subsequent

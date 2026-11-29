@@ -485,6 +485,11 @@ over a paid period (`gas_amendment_payment_period`, which Amend behind settlemen
 overrides) and over a payment whose days would all be dropped
 (`gas_amendment_paid`, for everyone).
 
+Payments are recorded through `gas/payments/record` and the Cash tab's payments
+panel, one binding at a time (D476). The panel lists the binding's payment
+occurrences and what is recorded against each, and can suggest a split of an
+amount by held gas days; the allocation recorded is the one the person states.
+
 Scheduled and dispatched lifecycle billing and any read that names an amended
 trade without a binding refuse it; billing discovery leaves it
 out of its page and names it, so automatic daily billing does not bill it. A retained binding's
