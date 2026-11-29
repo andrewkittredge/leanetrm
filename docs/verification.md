@@ -100,7 +100,8 @@ writers take the catalog write lock).
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
 Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
-synthetic. These are local results, not a CI run.
+synthetic. These are local results, not a CI run. The browser scenarios and the
+web suite were run again on this change merged with master through D479.
 
 | Check | Result |
 | --- | --- |
@@ -108,10 +109,10 @@ synthetic. These are local results, not a CI run.
 | `tests/OpenEtrm.Api.Checks -- --generic-schedules` | Passed. A page asked for its totals carries them from the same evaluation; directory and calculation reads refuse the flag |
 | `tools/run_preview.py --check --ppa-bookings-check` | Passed, 270 printed checks. A PPA window's totals equal the exact sums of its 25 native rows across the DST change |
 | `tools/run_preview.py --check --gas-indexed-check --browser-check` | Passed, 102 printed checks. A physical gas Side's totals equal the exact sums of its 59 rows; the ticket's Side tab reads to its last row without being asked |
-| `--gas-charges-check`, `--gas-pricing-check`, `--gas-delivery-quantity-check`, `--gas-imbalance-check`, `--gas-exercise-check`, `--gas-in-term-check`, each with `--browser-check` | Passed: 118, 105, 102, 103, 128 and 121 printed checks |
-| `--facility-quantity-check`, `--unified-trading-check`, `--demo-instruments-check`, `--scheduled-swap-check`, `--live-calculation-check`, `--draft-check`, each with `--browser-check` | Passed: 139, 156, 157, 252, 131 and 288 printed checks. The demo PPA opens on All Sides and a month from its month row reads all its rows in bounded pages |
+| `--gas-charges-check`, `--gas-pricing-check`, `--gas-delivery-quantity-check`, `--gas-imbalance-check`, `--gas-exercise-check`, `--gas-in-term-check`, each with `--browser-check` | Passed: 118, 105, 102, 103, 128 and 122 printed checks |
+| `--facility-quantity-check`, `--unified-trading-check`, `--demo-instruments-check`, `--scheduled-swap-check`, `--live-calculation-check`, `--draft-check`, each with `--browser-check` | Passed: 139, 157, 180, 252, 131 and 288 printed checks. The demo PPA opens on All Sides and a month from its month row reads all its rows in bounded pages |
 | Web Side schedule tests (`side-schedule-rows`, `side-schedule-inspection-browser`) | Passed, 35 tests, including a 4,096-row automatic read limit per Side, a failing Side that leaves the others read, a month opened while other months are still being totalled, filters kept while rows arrive and while grouping, Side tabs side by side or one above another and kept for the next trade of the kind, and Side panes kept in sight inside a maximized page pane |
-| Web suite (`npm test`) | 2,495 of 2,509 passed. Ten are the deal ticket's typed day-quantity cases, which fail here on untouched master too. The other four ran against the build before the last fixes or timed out once; with the final build they and the rest of their files pass (107 tests: theme, ticket description, schedule grid, dock and the Side schedule files) |
+| Web suite (`npm test`) | 2,504 of 2,514 passed on the merged tree. The ten failures are the deal ticket's typed day-quantity cases, which fail here on untouched master too |
 
 An independent adversarial review found that a month row without a total
 broke numeric sorting, that one failing Side stopped every other Side, that
