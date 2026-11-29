@@ -1,8 +1,10 @@
 # Delivery plan and acceptance criteria
 
+D474 records gas payments through the API and a payments panel in the Cash
+tab, one binding at a time, with a suggested split by held gas days for review.
+
 D473 records a gas payment against the binding whose schedule it settles, and
-lets a paid trade be amended from a later day. An API and payments screen that
-name the binding, with an optional suggested split for review, come next.
+lets a paid trade be amended from a later day.
 
 D472 states the effective gas day in the deal ticket's amendment of a running
 gas trade, shows the days each binding keeps, draws a binding's schedule over
@@ -16,8 +18,7 @@ trade and refuse an amended trade by name.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: an API and screen for
-recorded payments; lifecycle billing and the billing worklist across bindings; a schedule view of
+position valued over its own days. Remaining, in order: lifecycle billing and the billing worklist across bindings; a schedule view of
 a payment that crosses a binding's edge; delivery operations of an amended
 trade; and
 carrying delivery operations, facility and transport links, rights and cash-out

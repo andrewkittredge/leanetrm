@@ -88,16 +88,29 @@ test('physical receipt recovery keeps a request unless its native outcome matche
   [{path:'gas/operations/record',operationId:'op',body:{preview:{tradeId:'gas',kind:'nomination'}}},{operationId:'op',tradeId:'gas',kind:'nomination',id:'request'}],
   [{path:'gas/billing/determine',operationId:'op',body:{preview:{tradeId:'gas'}}},{operationId:'op',tradeId:'gas',determinationId:'cash'}],
   [{path:'gas/bills/issue',operationId:'op',body:{preview:{tradeId:'gas'}}},{operationId:'op',tradeId:'gas',billId:'bill'}],
+  [{path:'gas/payments/record',operationId:'op',body:{tradeId:'gas',bindingId:'kept'}},{operationId:'op',tradeId:'gas',bindingId:'kept',paymentId:'cash',revision:1}],
   [{path:'gas/quantities/record',operationId:'op',body:{tradeId:'gas',obligationId:'receipt'}},{operationId:'op',tradeId:'gas',obligationId:'receipt',revisionId:'daily',revision:2}],
   [{path:'crude/operations/invoice/issue',operationId:'op',body:{tradeId:'crude'}},{operationId:'op',tradeId:'crude',eventId:'invoice',version:2}]
  ];
  for(const [command,receipt] of samples){
   assert.doesNotThrow(()=>requirePhysicalReceipt(command,receipt),command.path);
-  for(const bad of [null,{}, {found:true}, {...receipt,operationId:'different'}, {...receipt,tradeId:'different'}, {...receipt,id:undefined,revisionId:undefined,eventId:undefined,determinationId:undefined,billId:undefined}])
+  for(const bad of [null,{}, {found:true}, {...receipt,operationId:'different'}, {...receipt,tradeId:'different'}, {...receipt,id:undefined,revisionId:undefined,eventId:undefined,determinationId:undefined,billId:undefined,paymentId:undefined}])
    assert.throws(()=>requirePhysicalReceipt(command,bad),/retained status/,command.path);
  }
  assert.throws(()=>requirePhysicalReceipt(samples[0][0],{...samples[0][1],kind:'nomination'}),/retained status/);
- assert.throws(()=>requirePhysicalReceipt(samples[4][0],{...samples[4][1],obligationId:'delivery'}),/retained status/);
+ assert.throws(()=>requirePhysicalReceipt(samples[5][0],{...samples[5][1],obligationId:'delivery'}),/retained status/);
+ // A payment receipt names the binding the payment settles: one of another binding is not this request's outcome.
+ assert.throws(()=>requirePhysicalReceipt(samples[4][0],{...samples[4][1],bindingId:'latest'}),/retained status/);
+});
+
+test('a gas payment request is a lifecycle command with its own status, refusals and retry rule',async()=>{
+ const {isLifecycleCommand,tradeStatusPath,knownTradeRejection,releasesRetained}=await import('../dist/trade-requests.js');
+ assert.equal(isLifecycleCommand('gas/payments/record'),true);assert.equal(tradeStatusPath('gas/payments/record'),'gas/payments/status');
+ assert.equal(knownTradeRejection('gas_payment_occurrence'),true);assert.equal(releasesRetained('gas/payments/record','gas_payment_occurrence',false),true);
+ // The operation identity may belong to the original under another payload: a conflict proves nothing of it.
+ assert.equal(releasesRetained('gas/payments/record','gas_payment_conflict',true),false);
+ const {restoreTradeRequest}=await import('../dist/pending-command.js');
+ assert.equal(restoreTradeRequest({path:'gas/payments/record',operationId:'op',body:{tradeId:'gas',bindingId:'kept'},label:'Gas payment'}).path,'gas/payments/record');
 });
 
 test('a monthly gas bill request is a lifecycle command with its own status, refusals and retry rule',async()=>{
