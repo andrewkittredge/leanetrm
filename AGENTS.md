@@ -40,6 +40,12 @@ choices. Update the decision record when a decision changes.
 
 - TypeScript is presentation only. Keep pricing, schedules, TOU evaluation,
   settlement aggregation, units and other business rules in the managed backend.
+- Present records read from the database in the shared filterable tables
+  (`web/src/data-grid.ts`, `web/src/regular-table.ts`), with paging for large
+  sets, not in a drop-down picked one at a time or as lines of joined text.
+  Selecting a row opens its details, with charts or summary figures where they
+  help. Drop-downs choose input values in forms. Totals and summaries come from
+  the backend.
 
 - Use TDD for new behavior and bug fixes: write a meaningful failing behavior
   check first, implement the smallest correct change, then refactor with checks
