@@ -37,7 +37,7 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
   function clearDirectory(){
     directory=undefined;selected=undefined;grants=undefined;get<HTMLFormElement>('admin-form').reset();get('admin-form').hidden=true;
     get('admin-new').hidden=true;
-    for(const id of ['admin-members','admin-audit','admin-roles','admin-grants','admin-grant-history'])get(id).replaceChildren();
+    for(const id of ['admin-members','admin-audit','admin-roles','admin-role-permissions','admin-grants','admin-grant-history'])get(id).replaceChildren();
     for(const id of ['admin-grants-card','admin-grant-history-card'])get(id).hidden=true;
   }
   function fill(member?:Member){
@@ -60,10 +60,15 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
     const kind=field('admin-kind').value,first=el('option','Choose a kind…');first.value='';
     const kinds=directory.kinds.filter(k=>k.creatable);
     get('admin-kind').replaceChildren(first,...kinds.map(k=>{const o=el('option',k.name);o.value=k.code;return o;}));field('admin-kind').value=kinds.some(k=>k.code===kind)?kind:'';
-    get('admin-roles').replaceChildren(...directory.roles.filter(role=>role.assignable).map(role=>{
+    const assignable=directory.roles.filter(role=>role.assignable);
+    get('admin-roles').replaceChildren(...assignable.map(role=>{
       const block=el('div'),label=el('label'),box=el('input');box.type='checkbox';box.value=role.code;box.checked=selected?.roles.includes(role.code)??false;
-      label.append(box,document.createTextNode(' '+role.name));const details=el('details');details.append(el('summary','Permissions'),el('p',role.permissions.map(friendly).join(' · ')));block.className='admin-role';block.append(label,details);return block;
+      label.append(box,document.createTextNode(' '+role.name));block.className='admin-role';block.append(label);return block;
     }));
+    // One row per permission any assignable role grants, one column per role: roles compare side by side.
+    const permissions=[...new Set(assignable.flatMap(role=>role.permissions))].sort((a,b)=>friendly(a).localeCompare(friendly(b)));
+    renderRegularTable(get('admin-role-permissions'),'admin-role-permissions',profile(),['Permission',...assignable.map(role=>role.name)],
+      permissions.map(permission=>[friendly(permission),...assignable.map(role=>role.permissions.includes(permission)?'Granted':'')]),[],busy);
     renderRegularTable(get('admin-members'),'admin-members',profile(),['Name','Kind','Workspace access','Roles',''],directory.members.map(m=>[m.name,kindName(m.kind),m.enabled?'Active':'Suspended',m.roles.map(roleName).join(', ')||'No roles',m.kind==='agent'?'Managed as an agent':button('Edit',()=>fill(m))]),[],busy);
     renderRegularTable(get('admin-audit'),'admin-audit',profile(),['Saved','By','Account','Change'],directory.audit.map(a=>[displayInstant(a.at,zone()),a.actor,a.after.name,accessChange(a.before,a.after)]),[],busy);
     renderGrants();

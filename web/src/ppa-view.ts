@@ -33,8 +33,22 @@ export function inspectionRows(rows:InspectionRow[],zone:string,label:(reference
  const unitOf=(u:{currency:{code:string};quantity:Reference;multiplier:string})=>`${u.multiplier==='1'?'':u.multiplier+' '}${u.currency.code.toUpperCase()} / ${label(u.quantity)}`;
  return rows.map((r,i)=>[labels[i*2],labels[i*2+1],r.kind,shownExact(r.quantity,'quantity')+(r.quantitySpecification?' '+label(r.quantitySpecification):''),r.quantityState,(r.priceComponents??[]).map(p=>`${shownExact(p.price,'price')}${p.price.unit?' '+unitOf(p.price.unit):''} · ${p.state}`).join('; '),shownExact(r.amount,'money')+(r.currency?' '+r.currency.code.toUpperCase():''),shownExact(r.presentValue,'money')+(r.currency?' '+r.currency.code.toUpperCase():''),r.economicClass,r.coverage,scheduleValueDate(r,zone)]);
 }
-export function refusalText(error:{code?:string;message?:string;scope?:unknown;selectedBundle?:unknown;affectedBindings?:unknown}):string{
- return [error.code,error.message,error.scope===undefined?'':`Requested scope: ${JSON.stringify(error.scope)}`,error.selectedBundle===undefined?'':`Selected revisions: ${JSON.stringify(error.selectedBundle)}`,error.affectedBindings===undefined?'':`Affected bindings: ${JSON.stringify(error.affectedBindings)}`].filter(Boolean).join('\n');
+type Binding={tradeId:string;bindingId:string;definitionRevisionId:string;referenceCatalogId:string;referenceRevisionId:string;reasons:string[]};
+export type RefusalParts={message:string;code:string;facts:[string,string][];bindings:string[][]};
+const isRecord=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
+const texts=(value:unknown)=>Array.isArray(value)&&value.every(v=>typeof v==='string');
+/** A refusal's message, its labelled details and one row per affected binding. A detail of a shape this screen does not know is shown exactly as sent. */
+export function refusalParts(error:{code?:string;message?:string;scope?:unknown;selectedBundle?:unknown;affectedBindings?:unknown}):RefusalParts{
+ const facts:[string,string][]=[];
+ if(error.scope!==undefined){const s=error.scope;facts.push(['Requested scope',isRecord(s)&&typeof s.scope==='string'&&texts(s.selectedIds)?`${s.scope}: ${(s.selectedIds as string[]).join(', ')}`:JSON.stringify(s)]);}
+ const b=error.selectedBundle;
+ if(isRecord(b)&&['definitionRevisionId','referenceCatalogId','referenceRevisionId'].every(k=>typeof b[k]==='string'))
+  facts.push(['Selected definition revision',b.definitionRevisionId as string],['Selected reference catalog',b.referenceCatalogId as string],['Selected reference revision',b.referenceRevisionId as string]);
+ else if(b!==undefined)facts.push(['Selected revisions',JSON.stringify(b)]);
+ const affected=error.affectedBindings,known=Array.isArray(affected)&&affected.every(a=>isRecord(a)&&['tradeId','bindingId','definitionRevisionId','referenceCatalogId','referenceRevisionId'].every(k=>typeof a[k]==='string')&&texts(a.reasons));
+ if(affected!==undefined&&!known)facts.push(['Affected bindings',JSON.stringify(affected)]);
+ return {message:error.message??'',code:error.code??'',facts,
+  bindings:known?(affected as Binding[]).map(a=>[a.tradeId,a.bindingId,a.definitionRevisionId,a.referenceCatalogId,a.referenceRevisionId,a.reasons.join(', ')]):[]};
 }
 // A reviewed body is copied once. An uncertain write cannot be changed or silently replaced.
 type CommandStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;

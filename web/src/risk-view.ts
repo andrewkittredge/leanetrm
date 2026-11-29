@@ -716,8 +716,12 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     get('risk-work').replaceChildren(...current.parts.flatMap((part,index)=>part.report?[workEvidence(part.report,total>1?`Part ${index+1} of ${total} · `:'')]:[]));
   }
   function workEvidence(report:RiskReport,prefix:string){
-    const w=report.work,wrap=document.createElement('div'),overview=document.createElement('p');
-    overview.textContent=publicText(`${prefix}${w.positionCount} holdings · ${report.heldInstruments} held instruments · ${w.uniqueValuations} unit valuations · ${w.scenarioCount} valuation scenarios · ${w.preparationScenarioCount} preparation scenarios · ${pricerCallText(w,'pricer calls')} · ${w.repeatedInstrumentReferences} additional quantity references · ${w.quantityApplications} quantity applications.`);
+    // The run's work counts as labelled figures, as the backend states them.
+    const w=report.work,wrap=document.createElement('div'),overview=document.createElement('dl');overview.className='fact-pairs';
+    if(prefix){const part=document.createElement('h4');part.textContent=prefix.replace(/ · $/,'');wrap.append(part);}
+    for(const [label,value] of [['Holdings',w.positionCount],['Held instruments',report.heldInstruments],['Unit valuations',w.uniqueValuations],['Valuation scenarios',w.scenarioCount],
+      ['Preparation scenarios',w.preparationScenarioCount],['Pricer calls',pricerCallText(w)],['Additional quantity references',w.repeatedInstrumentReferences],['Quantity applications',w.quantityApplications]] as const){
+      const item=document.createElement('div'),term=document.createElement('dt'),detail=document.createElement('dd');term.textContent=label;detail.textContent=publicText(String(value));item.append(term,detail);overview.append(item);}
     const evidence=document.createElement('details'),title=document.createElement('summary'),rows=document.createElement('ul');title.textContent='Graph and preparation work';
     for(const line of riskWorkDetails(report)){const item=document.createElement('li');item.textContent=line;rows.append(item);}
     evidence.append(title,rows);wrap.append(overview);for(const label of projectionPolicyLabels(report.projectionPolicies)){const note=document.createElement('p');note.textContent=label;wrap.append(note);}wrap.append(evidence);return wrap;

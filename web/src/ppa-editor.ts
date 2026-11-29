@@ -1,10 +1,11 @@
 import {mountPpaCashPreview} from './ppa-cash-preview.js';
+import {renderRegularTable} from './regular-table.js';
 import {cloneRead} from './read-references.js';
 import {contractDateEvidence} from './payment-date.js';
 import {ppaSideLabel,ppaSideName,ppaMeasureLabel,ppaRoundingLabel,ppaPendingActualsLabel,quantityChoices} from './ppa-side-label.js';
 import {latestFrame,frameAt} from './context-defaults.js';
 import {componentEditor,choices,code,selectChoices} from './ppa-components.js';
-import {ReviewedPpaCommand,shownExact,labelText,measureRows,inspectionRows,scheduleValueDate,quantityLabel,refusalText,type Measures,type InspectionRow} from './ppa-view.js';
+import {ReviewedPpaCommand,shownExact,labelText,measureRows,inspectionRows,scheduleValueDate,quantityLabel,refusalParts,type Measures,type InspectionRow} from './ppa-view.js';
 import type {Catalog,Frame,Terms,Quantity,Template,MemberTemplate,Editor,Preview,Head,Binding} from './ppa-contract.js';
 import {clockLabel,deliveryMonth,displayExactInstant,displayInstant,friendly,type ClockRow} from './market-view.js';
 import {renderPricing,type PricingResult} from './ppa-pricing.js';
@@ -18,7 +19,7 @@ export function setupPpa(options:Options){
  root.innerHTML=`<div class="card"><h2>PPA workbench</h2><p>Choose market inputs and how to treat pending actuals before reviewing the trade.</p>
  <div class="schedule-fields"><label>Market inputs · exact PPA bundle<select id="ppa-frame" data-context-coordinate="Market inputs"></select></label><label>Pending delivered actuals<select id="ppa-pending-actuals"></select></label></div><p id="ppa-market-note" class="field-help" role="status"></p>
  <details class="floating-context"><summary>Context</summary><div class="header-context-panel"><div class="schedule-fields"><label>Knowledge cutoff · <span class="ppa-zone"></span><input id="ppa-known" data-context-coordinate="Knowledge cutoff" type="datetime-local" step="1"></label></div>
- <button id="ppa-latest" type="button" class="secondary">Use current knowledge</button><p id="ppa-pins" class="field-help"></p></div></details><pre id="ppa-error" class="ppa-evidence" role="alert" hidden></pre></div>
+ <button id="ppa-latest" type="button" class="secondary">Use current knowledge</button><p id="ppa-pins" class="field-help"></p></div></details><div id="ppa-error" class="ppa-refusal" role="alert" hidden></pre></div>
  <div id="ppa-pending" class="card" hidden><h3>Unconfirmed submission</h3><p>The original request is retained. Check its status or retry the same request; changing its terms would create a different operation.</p><pre id="ppa-pending-body" class="ppa-evidence"></pre><button id="ppa-status" type="button">Check original status</button> <button id="ppa-retry" type="button">Retry original submission</button></div>
  <div class="card" id="ppa-book-directory"><h3>PPA blotter</h3><p>PPA positions only. Individual trade values are explicitly scoped subsets; a book valuation must admit every retained PPA binding.</p>
  <label>Book<select id="ppa-book-filter"></select></label><div class="schedule-actions"><button id="ppa-list" type="button">Load PPA trades</button><button id="ppa-book-value" type="button">Value complete PPA book</button><button id="ppa-draft" type="button">Price an unbooked draft</button><button id="ppa-new" type="button">New PPA booking</button></div>
@@ -74,7 +75,16 @@ export function setupPpa(options:Options){
  function clearResults(){show('ppa-pricing',false);get('ppa-pricing').replaceChildren();inspected=undefined;previewRows=[];previewOffset=0;show('ppa-preview-detail',false);get('ppa-preview-rows').replaceChildren();get('ppa-preview-evidence').textContent='';get('ppa-preview-detail-note').textContent='';show('ppa-result',false);for(const id of ['ppa-measures','ppa-breakdown','ppa-periods','ppa-receipt','ppa-result-scope'])get(id).replaceChildren();get('ppa-detail').replaceChildren();get('ppa-detail-evidence').textContent='';get('ppa-detail-note').textContent='';detailMore=false;}
  function clearCashPreview(){cashPreview?.dispose();cashPreview=undefined;get('ppa-cash-preview').replaceChildren();}
  function invalidate(){clearCashPreview();generation++;reviewed=undefined;command().invalidate();get<HTMLInputElement>('ppa-confirm').checked=false;get<HTMLInputElement>('ppa-termination-confirm').checked=false;get('ppa-reviewed').textContent='';get('ppa-review-summary').textContent='';get('ppa-validation').textContent='';clearResults();sync();}
- async function safe(work:()=>Promise<void>){show('ppa-error',false);try{await work();}catch(e){const error=e as Error&{details?:Record<string,unknown>;code?:string};if(error.code==='access_denied')reset();else clearResults();get('ppa-error').textContent=refusalText(error.details??error);show('ppa-error',true);throw e;}}
+ // A refusal's message, its labelled details and a table of affected bindings.
+ function showRefusal(error:Parameters<typeof refusalParts>[0]){
+  const parts=refusalParts(error),host=get('ppa-error'),message=document.createElement('p'),facts=document.createElement('dl');
+  message.textContent=parts.message;if(parts.code){const code=document.createElement('code');code.textContent=parts.code;message.append(' ',code);}
+  facts.className='fact-pairs';for(const [label,value] of parts.facts){const item=document.createElement('div'),term=document.createElement('dt'),detail=document.createElement('dd');term.textContent=label;detail.textContent=value;item.append(term,detail);facts.append(item);}
+  host.replaceChildren(message,...(parts.facts.length?[facts]:[]));
+  if(parts.bindings.length){const heading=document.createElement('h4'),table=document.createElement('div');heading.textContent='Affected bindings';host.append(heading,table);
+   renderRegularTable(table,'ppa-refusal-bindings',parts.code,['Trade','Binding','Definition revision','Reference catalog','Reference revision','Reasons'],parts.bindings,[],()=>false);}
+ }
+ async function safe(work:()=>Promise<void>){show('ppa-error',false);try{await work();}catch(e){const error=e as Error&{details?:Record<string,unknown>;code?:string};if(error.code==='access_denied')reset();else clearResults();showRefusal(error.details??error);show('ppa-error',true);throw e;}}
  const act=(work:()=>Promise<void>)=>void options.act(()=>safe(work));
  function reset(){clearCashPreview();inspectOnSelect=undefined;generation++;catalog=undefined;detail=undefined;listed=undefined;reviewed=undefined;amending=false;draftOnly=false;amendTerms=undefined;components=[];frames=[];clearResults();for(const id of ['ppa-ticket','ppa-inspection','ppa-termination','ppa-error','ppa-pending'])show(id,false);get('ppa-blotter').replaceChildren();get('ppa-directory-note').textContent='';get('ppa-pins').textContent='';get('ppa-pending-body').textContent='';get('ppa-components').replaceChildren();for(const id of ['ppa-bindings','ppa-history','ppa-retained-terms','ppa-trade-title','ppa-reviewed','ppa-review-summary','ppa-quantity-evidence','ppa-termination-review'])get(id).replaceChildren();for(const n of root.querySelectorAll<HTMLSelectElement>('select'))n.replaceChildren();get<HTMLFormElement>('ppa-form').reset();choose('ppa-frame',[]);known.clear();coverageFrom.clear();coverageTo.clear();terminationAt.clear();directoryTotal=0;refresh();}
  let displayZone=options.zone();

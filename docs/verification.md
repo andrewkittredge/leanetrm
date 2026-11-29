@@ -13,6 +13,29 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Lists that were text, as tables and labelled figures (local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run. Presentation only: no read or
+calculation changed.
+
+Gas bills list the trade's payments and its months as tables, and a month is
+opened from its row; a month already on a document or unavailable in the view
+is not chosen and says why. A reviewed bill states the backend's two totals and
+its evidence as labelled figures above a table of its lines. Delivery price
+collection jobs, the permissions each assignable role grants, a risk run's work
+counts and a PPA revision refusal's scope, selected revisions and affected
+bindings are tables or labelled figures instead of joined text; a refusal
+detail of a shape the page does not know is shown as sent.
+
+| Check | Result |
+| --- | --- |
+| Web tests (`gas-bills-browser`, `physical-operations-browser`, `ppa-view`, `risk-submission-edits-browser`) | Passed, including months that cannot be billed, the chosen month, refusal parts and the run's pricer-call figure |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 190 printed checks, opening the month from its row and reading the review's figures and lines |
+| `tools/run_preview.py --check --ppa-check --browser-check` | Passed, 328 printed checks, including the mixed-revision refusal with its affected bindings |
+| `tools/run_preview.py --check --browser-check` (standard suites) | 2,568 printed checks passed, including the collection jobs, the roles and permissions table, its clearing on denied administration and the risk work evidence. It then stopped at a phone-width check of the risk workspace editor, where the pricing policy drop-down, which this change does not touch, is 6 pixels wider than a 390-pixel viewport here; the suites after it did not run |
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
