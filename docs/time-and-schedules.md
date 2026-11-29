@@ -128,6 +128,15 @@ clock view with operating date and contractual interval labels. A user-zone
 conversion must not relabel the contractual operating date or hour-ending code.
 Changing the display zone never changes delivery, energy, TOU membership or PV.
 
+Instant labels in publication and contract-pricing evidence, curve marks,
+agreement history, certificate inventory, operating previews and saved Side terms
+retain their exact source instant separately from the displayed text. A profile
+zone change reformats those labels and their table filters and exports without
+rereading business facts. Structured-power and certificate valuation rows expose
+their existing `ValueTiming` (`Instant` or `UtcPaymentDay`) explicitly so the
+browser preserves contractual payment dates. Exact source evidence and machine
+interchange fields keep their original UTC representation.
+
 Clock rules, calendar versions, TOU definitions and source mappings are retained
 reference data selected under the same historical context as other inputs. Pin
 the actual timezone-rule dataset version in schedules and calculation manifests;

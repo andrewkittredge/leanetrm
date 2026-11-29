@@ -7,10 +7,10 @@ question retains a structured page report, and native readers supply business
 facts under its explicit context.
 
 Current extension: [workspace operations and page guidance](assistant-workspace.md)
-(D284/D312/D319/D325/D327/D335/D338–D340, runtime `turns_v20`). This requires
-workspace migrations 0162–0164, settings migrations 0181–0183,
-digest/navigation/context migrations 0194–0196/0198–0199/0203 and physical-operation
-migrations 0205–0207 with matching API/browser assets. It supersedes the unsupported-page
+(runtime `turns_v23`). Deploy the complete ordered migration sequence with
+matching API/browser assets. Lifecycle actions, explicit financial-context
+acquisition, installation-owned guidance and opt-in personal history search
+extend the earlier `turns_v20` baseline. This supersedes the unsupported-page
 inventory and D260's direct curve-save exception. Business commands require the
 human's separate authorization; configurable page prompts are pinned to questions.
 The phase record below remains the provider/grant/runtime foundation.
@@ -24,7 +24,12 @@ was assembled. The older tool/page inventory and direct curve-save description
 are historical contracts; the workspace extension records current admission and
 human-approved commands. Cards/Show card and agent notes remain unimplemented.
 
-Step 2 is complete for the §7.3
+The following checkpoint history describes the original phase-1 implementation;
+references to saved context objects are superseded by the
+[runtime context cutover](ephemeral-context-cutover.md). Current prompt ownership
+is specified in [§7.6](#76-prompt-and-conversation-memory).
+
+Step 2 was complete for the §7.3
 read tools: the market and reference page reads (`MarketReads`) and the schedule
 library, TOU product and power hour catalog reads (`ScheduleReads`), extracted under a
 page-view `PinnedContext` (a retained context, or working data that binds nothing), and
@@ -136,7 +141,7 @@ Milestone 5's acceptance criteria. [architecture.md](architecture.md) §9–§12
 agreed decisions in [decisions.md](decisions.md) apply unless §14 records a change.
 
 D302 adds [current operating policies](operational-limits.md#implemented-consumers-d302):
-`ManageAgents` controls pin bytes, workspace turns, context reserve, grant duration
+`ManageAgents` controls pin bytes, workspace turns, grant duration
 and tool-output rows/bytes. Each new turn pins one revision; changes do not alter
 that turn's budget. `ManageAccess` separately controls new sign-ins, lockouts,
 enrollment and invitations. Process limits remain explicit operator configuration.
@@ -888,7 +893,7 @@ The tool set is fixed; each tool is switched on per agent version.
   `instructions_too_long`); a worker write's bound and retry interval; tool-result row
   and byte bounds; maximum grant duration; test output limit and deadline (below the
   example's 15-second request deadline); admission deadline (above every ordinary
-  request deadline a host may select, D458); retained-context reserve; provider
+  request deadline a host may select, D458); provider
   timeouts and response byte bound; subscriber buffer (64 signals). Oversize cards are
   `card_too_large`; text is split into events; any other oversize event is
   `event_too_large`. Nothing is truncated.
@@ -926,7 +931,7 @@ The tool set is fixed; each tool is switched on per agent version.
 
 ### 7.6 Prompt and conversation memory
 
-- Settings → AI → Prompts configures application, page and tool guidance for the
+- Administration → AI → Prompts configures application, page and tool guidance for the
   installation. The system prompt contains only the admitted application guidance,
   agent-version instructions and page guidance, in that order. Each enabled tool's
   description comes only from its admitted tool guidance. Formal schemas and enforced
@@ -1228,7 +1233,9 @@ under `--hosted-pilot` as an installation someone else operates runs it. Migrati
 connection limit and firewall rule below in the same window.
 
 - **Routes and worker.** Hosted mode maps the assistant, stream and Administration › AI
-  routes and the panel's selection of a retained context by its id, and runs the
+  routes. Panel navigation restores certified input coordinates through an
+  inspected selection or owned turn, under current access, rather than looking
+  up a saved context by UUID. Hosted mode runs the
   worker, provider client and agent pools as the local preview does, on the
   installation's own runtime and authenticator logins. The signed-in account takes the
   place of a preview profile: the launcher, Administration › AI and the grants in Users &
@@ -1358,8 +1365,9 @@ synthetic data and the fake provider. The cases that coverage does not imply:
   selection and asked page; only a requested financial read acquires a context.
   Captures held on lock 730849102 recheck authority before committing. A profile switch and
   session end, during a turn and during a silent call, cancel it with `session_ended`
-  and still record usage; text-only and refused asks add no retained context, and the reserve
-  refuses financial context acquisition while a page capture succeeds; with an empty manifest a party step is
+  and still record usage; text-only and refused asks acquire no financial context.
+  The original retained-context reserve test was superseded by migration 0376's
+  runtime-context cutover; with an empty manifest a party step is
   refused and the turn still completes.
 - **Custody and egress:** credentials appear in no SQL parameter, audit row, response,
   log, event or fake request body; a wrong key file, a ciphertext moved to another

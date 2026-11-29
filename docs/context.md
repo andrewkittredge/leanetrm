@@ -240,7 +240,11 @@ does not prove information was committed/available at that instant. An ordinary
 MVCC transaction snapshot is also not a durable archive after the transaction
 ends. Do not use either as an undocumented historical-visibility shortcut.
 
-Choose and document the knowledge-time contract before implementing its resolver:
+The implemented resolver uses certified engine-recorded database commit time on
+the qualified primary, retained through immutable publication/commit receipts.
+Migration 0376 constructs runtime contexts from that history; migration 0416 adds
+the explicitly admitted PostgreSQL 18-to-19 continuity path. The distinction
+between the two possible promises remains material:
 
 - Application-publication time: when an explicit publication protocol made a
   complete retained knowledge prefix available to the application.
@@ -266,11 +270,13 @@ page using an opaque view identifier. The browser keeps Back history in
 document memory. A restore verifies the original certified history and close
 under the user's current access.
 
-A retained journal of commit metadata from standard logical replication is one
-candidate if commit-time semantics are selected. It introduces capture privileges,
-checkpoint/lag and recovery requirements and must be independently qualified.
-An application-publication alternative likewise needs its own proof and tests.
-No particular implementation is approved by this document.
+The implemented path certifies stock PostgreSQL commit timestamps under the
+publication gate and retains exact commit evidence. It does not use logical
+replication as a second history store. Missing or expired uncertified metadata
+refuses; it is not reconstructed from row timestamps. Alternative capture,
+replication and recovery paths need their own proof and qualification. See
+[runtime contexts](ephemeral-context-cutover.md) and
+[major-upgrade continuity](postgresql-upgrade.md).
 
 The database's transient old-row/commit-timestamp storage must not be assumed to
 be the permanent application history. Backups and restores must retain facts,
@@ -391,8 +397,10 @@ Before offering the historical environment:
 14. Reject unsupported lifecycle roll/hindsight coordinate combinations and test
     every explicitly supported projection mode against its required facts.
 
-This is a core storage/API/UI contract. Implementation choice O07 remains open;
-that choice must be resolved and tested rather than removing the requirement.
+This is a core storage/API/UI contract. The bounded commit-time resolver is
+implemented; remaining O07 coverage and recovery qualification must be resolved
+and tested for each supported path. The current implementation is not evidence
+that every recovery or historical consumer is qualified.
 
 
 ## Retained risk execution
@@ -425,9 +433,9 @@ A missing or unavailable default does not select another convention. Pages that
 use effective records show Business date instead of market-close controls. Knowledge selects the information cutoff; changing it requires Apply.
 Working data returns to current knowledge and the latest available close.
 
-The help disclosure is keyboard accessible, remains in document flow and explains
-the close-in-force exception: a recorded close uses the close currently in force
-for its session/day, while other records respect the knowledge cutoff. The header
+The implemented D375 policy selects the close known in force for its session/day
+at the knowledge cutoff, and its prices obey that cutoff. The keyboard-accessible
+help disclosure explains this rule and remains in document flow. The header
 uses the person's display time zone. Its controls retain native edit guards,
 explicit context capture, source authority and read-only historical behavior.
 

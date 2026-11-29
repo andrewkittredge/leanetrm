@@ -75,17 +75,38 @@ internal static class BookedScheduleLookups
                 !data.HasCurveMember(market.Curve.Code,market.Contract.Id)||curves[0].Text("quote_code")!=quotes[0].Key.Code)
                 throw Invalid("The retained contract observation requires its exact model-owned contract, quote and curve member.");
             var lookup=ContractObservationScheduleSource.Read(instruction,contracts[0],quotes[0]);
-            var series=data.Definitions["series"].Where(row=>row.Id("id")==lookup.Series.Id).ToArray();
-            if(lookup.Series.Revision!=data.DefinitionRevision||lookup.Source.Revision!=data.ReferenceRevision||
-                data.ReferenceRows("sources","code",lookup.Source.Code).Count()!=1||series.Length!=1||
-                series[0].OptionalId("contract_id")!=lookup.Contract.Key.Id||series[0].OptionalText("quote_code")!=lookup.Quote.Key.Code||
-                curves[0].Text("rule")!="direct"||curves[0].OptionalText("direct_source_code")!=lookup.Source.Code||
-                curves[0].OptionalText("direct_role")!=(lookup.Role==ObservationRole.DailySettlement?"daily_settlement":"trader_mark"))
-                throw Invalid("The retained settlement source must match its exact contract, series, quote and source authority.");
-            if(lookup.ExpiryPolicy==ContractObservationExpiry.CarryFinalSettlement&&
-                !data.Definitions["curve_expiry_rules"].Any(row=>row.Text("curve_code")==market.Curve.Code&&row.Text("rule_version")=="freeze_final_settlement_v1"))
-                throw Invalid("A retained final-settlement carry requires the curve's explicit qualified expiry policy.");
+            RequireContract(data,lookup);
             result.Add(lookup);
+        }
+        return result.Distinct().ToImmutableArray();
+    }
+    internal static void RequireContract(PreviewData data,ContractObservationLookup lookup)
+    {
+        lookup.Validate();
+        var series=data.Definitions["series"].Where(row=>row.Id("id")==lookup.Series.Id).ToArray();
+        var curves=data.DefinitionRows("curves","code",lookup.Market.Curve.Code).ToArray();
+        if(curves.Length!=1||lookup.Market.Curve.Revision!=data.DefinitionRevision||!data.HasCurveMember(lookup.Market.Curve.Code,lookup.Contract.Key.Id)||
+            curves[0].Text("quote_code")!=lookup.Quote.Key.Code||lookup.Series.Revision!=data.DefinitionRevision||lookup.Source.Revision!=data.ReferenceRevision||
+            data.ReferenceRows("sources","code",lookup.Source.Code).Count()!=1||series.Length!=1||
+            series[0].OptionalId("contract_id")!=lookup.Contract.Key.Id||series[0].OptionalText("quote_code")!=lookup.Quote.Key.Code||
+            curves[0].Text("rule")!="direct"||curves[0].OptionalText("direct_source_code")!=lookup.Source.Code||
+            curves[0].OptionalText("direct_role")!=(lookup.Role==ObservationRole.DailySettlement?"daily_settlement":"trader_mark"))
+            throw Invalid("The retained settlement source must match its exact contract, series, quote and source authority.");
+        if(lookup.ExpiryPolicy==ContractObservationExpiry.CarryFinalSettlement&&
+            !data.Definitions["curve_expiry_rules"].Any(row=>row.Text("curve_code")==lookup.Market.Curve.Code&&row.Text("rule_version")=="freeze_final_settlement_v1"))
+            throw Invalid("A retained final-settlement carry requires the curve's explicit qualified expiry policy.");
+    }
+    internal static ImmutableArray<AssessmentPriceLookup> Assessments(PreviewData data,BookedSideProgram program)
+    {
+        var result=ImmutableArray.CreateBuilder<AssessmentPriceLookup>();
+        foreach(var instruction in program.Document.Instructions.Where(i=>i.Output.Operation==AssessmentScheduleSource.Operation))
+        {
+            var ports=instruction.Bindings.ToDictionary(b=>b.Port);
+            MarketContract Contract(string port)=>data.Contracts.SingleOrDefault(c=>c.Key==ports[port].Market!.Value.Contract)
+                ??throw Invalid("The assessment source requires its exact retained contract.");
+            var quote=data.Quotes.SingleOrDefault(q=>q.Key==ports["quote"].Reference)??throw Invalid("The assessment requires its exact quote.");
+            var lookup=AssessmentScheduleSource.Read(instruction.Output,instruction.Bindings,Contract("market"),Contract("forecast_market"),quote);
+            RequireContract(data,lookup.Assessment);RequireContract(data,lookup.Forecast);result.Add(lookup);
         }
         return result.Distinct().ToImmutableArray();
     }

@@ -1,5 +1,22 @@
 # Final daily gas cash determinations
 
+## Amended trades (D471)
+
+Reviewed billing resolves a payment slot and gas day to the head revision's
+binding that governs that day. It uses that instrument's payment, obligation,
+fixing and booked quantity; a retained day is billed or corrected under its
+original instrument. Claim reads include `instrumentId`, and determinations
+reference the exact revision binding. The billing writer serializes with
+amendments so a concurrent change cannot redirect the reviewed claim.
+
+[Monthly bills](gas-monthly-bills.md) can gather determinations across these
+bindings. Recorded payments, scheduled/dispatched lifecycle billing and the
+billing worklist still refuse amended trades. The
+[D471 verification record](verification.md#gas-billing-across-bindings-d471)
+states the bounded checks and remaining coverage gaps, including indexed and
+quantity-part billing across bindings. This requires migration 0418 and is newer
+than the [verified hosted release](hosted-pilot.md#verified-release-baseline).
+
 ## Pricing-entry profiles (D447, D459)
 
 `gas_final_daily_fixed_cash_v1` retains its original boundary: share one, no

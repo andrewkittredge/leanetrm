@@ -155,7 +155,7 @@ public sealed class CrudeSetupEditor(PreviewDatabase database)
   var powers=new[]{"mass_power","length_power","time_power","temperature_power","amount_power","current_power","luminous_power"}.Select(n=>int.Parse(dimension.Text(n),System.Globalization.CultureInfo.InvariantCulture)).ToImmutableArray();
   var delivery=new QuantitySpecification(D(row.Text("quantity_code")),D(row.Text("commodity_code")),D(row.Text("basis_code")),D(row.Text("unit_code")),D(row.Text("dimension_code")));
   var proof=new CrudeQuantityEquivalence(delivery,quantity,[..row.GetProperty("powers").EnumerateArray().Select(x=>x.GetInt32())],powers,version.Text("quantity_policy"),
-   await DeliveryUnits(c,delivery.Key.Revision,ct),UnitOperations.Converter(new(data.ReferenceRevision,data.References)));
+   await UnitOperations.ReadConverter(c,delivery.Key.Revision,ct),UnitOperations.Converter(new(data.ReferenceRevision,data.References)));
   var target=data.References["settlement_targets"].Single(x=>x.Text("code")==curve.Text("settlement_target_code"));
   if(target.Text("kind")!="index"||target.OptionalText("index_b_code") is not null)throw Invalid("Choose one exact outright index source.");
   var selection=PriceSettlementSelection.CurveTarget(P(target.Text("index_a_code")));
@@ -167,13 +167,6 @@ public sealed class CrudeSetupEditor(PreviewDatabase database)
    new(D(version.Text("facility_code")),D(version.Text("custody_point_code"))),quantity,D(version.Text("clock_code")),
    ExactDecimal.Parse(row.Text("standard_temperature")),row.Text("temperature_scale"),selection,quote,
    new(new(new(data.DefinitionRevision,curve.Text("code")),contract.Key),contract),PriceSettlementInputs.Fixings(data,selection,quote,[contract]).Single(),proof);
- }
- private static async Task<UnitConverter> DeliveryUnits(NpgsqlConnection c,ReferenceRevision revision,CancellationToken ct)
- {
-  var references=ImmutableDictionary.CreateBuilder<string,ImmutableArray<JsonElement>>();
-  foreach(var table in new[]{"units","unit_conversions","quantity_specifications"})
-   references[table]=await PreviewDatabase.Rows(c,$"SELECT row_to_json(r)::text FROM ref_data.{table} r WHERE(catalog_id,revision_id)=($1,$2)",[revision.CatalogId,revision.RevisionId],ct);
-  return UnitOperations.Converter(new(revision,references.ToImmutable()));
  }
  private static DateTime DateWorkspaceDate(string value)=>DateWorkspace.Date(value).ToDateTime(TimeOnly.MinValue);
  public async Task<object> Validate(NpgsqlConnection c,Guid id,CancellationToken ct)

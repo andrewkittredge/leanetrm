@@ -55,6 +55,17 @@ def gas_helpers(group, helpers):
 
 
 class CheckAllTests(unittest.TestCase):
+    def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
+        helpers = ('tools/check_index_display.py', 'tools/check_index_display_upgrade.py')
+        for group in ('all', 'database', 'reference'):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock postgres/bin'), Path('/managed sdk/dotnet'), Path('/browser executable'),
+                           group=group, run=lambda command, **options: commands.append(command))
+            for helper in helpers:
+                expected = [sys.executable, helper, '--pg-bin', '/stock postgres/bin']
+                self.assertEqual(commands.count(expected), 1 if group in ('all', 'database') else 0, (group, helper))
+
     def test_charge_preview_rejects_other_fixture_suites_before_startup(self):
         for flag in ('--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-indexed-check'):
             with self.subTest(flag=flag):
@@ -562,6 +573,16 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(len(crude),1)
         self.assertIn('--browser-check',crude[0])
         self.assertIn('--browser',crude[0])
+
+    def test_indexed_crude_upgrade_cash_and_browser_run_in_physical_partition(self):
+        for group in ('all', *ALL_GROUPS):
+            commands=[]
+            run_checks(Path('/pg'),Path('/dotnet'),Path('/browser'),group=group,run=lambda command,**options:commands.append(command))
+            selected=[command for command in commands if '--indexed-crude-check' in command]
+            self.assertEqual(len(selected),1 if group in ('all','physical') else 0)
+            if selected:
+                self.assertIn('--browser-check',selected[0])
+                self.assertEqual(selected[0][selected[0].index('--browser')+1],'/browser')
 
     def test_exercise_right_checks_run_once_in_managed_and_all(self):
         sdk = Path('/selected sdk/dotnet')

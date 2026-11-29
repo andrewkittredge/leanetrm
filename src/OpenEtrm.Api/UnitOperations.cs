@@ -7,6 +7,13 @@ public sealed record UnitConvertRequest(string? Value, string? From, string? To,
 public sealed record DisplayNumberRequest(string Value, int? DecimalPlaces, string? Tick, bool TrimTrailingZeros = false);
 public static class UnitOperations
 {
+    internal static async Task<UnitConverter> ReadConverter(Npgsql.NpgsqlConnection c,ReferenceRevision revision,CancellationToken ct)
+    {
+        var references=ImmutableDictionary.CreateBuilder<string,ImmutableArray<System.Text.Json.JsonElement>>();
+        foreach(var table in new[]{"units","unit_conversions","quantity_specifications"})
+            references[table]=await PreviewDatabase.Rows(c,$"SELECT row_to_json(r)::text FROM ref_data.{table} r WHERE(catalog_id,revision_id)=($1,$2)",[revision.CatalogId,revision.RevisionId],ct);
+        return Converter(new(revision,references.ToImmutable()));
+    }
     public static UnitConverter Converter(UnitCatalogData data)
     {
         ReferenceKey R(string code) => new(data.Revision, code);

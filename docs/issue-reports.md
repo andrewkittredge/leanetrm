@@ -297,7 +297,7 @@ created.
 
 ## Verification
 
-Run from the repository root with stock PostgreSQL 18 and the pinned .NET SDK.
+Run from the repository root with stock PostgreSQL 19 and the pinned .NET SDK.
 
 | Check | Covers |
 | --- | --- |

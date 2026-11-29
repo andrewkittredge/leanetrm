@@ -185,6 +185,10 @@ public sealed partial class ScheduleMarketSources
                             var sampled=ContractObservation(instruction,market);
                             Set(cell,new(sampled.Price.NumeratorValue,sampled.Price.DenominatorValue),new(null,sampled.State));
                             evidence.Add(new(source.Instruction,cell,id),sampled.Evidence);break;
+                        case AssessmentScheduleSource.Operation:
+                            var assessment=Assessment(instruction,market);
+                            Set(cell,new(assessment.Price.NumeratorValue,assessment.Price.DenominatorValue),new(null,assessment.State));
+                            evidence.Add(new(source.Instruction,cell,id),assessment.Evidence);break;
                         case "price_lookup":
                         case CurvePriceScheduleSource.Operation:
                             var price=grid is null?Dated(instruction,market,deliveryMarks,availabilityPayments.Contains(instruction.Output.PaymentOrdinal)):Native(instruction,grid,cell,program.Document.Family,resolver!,nativePriceAttribute);

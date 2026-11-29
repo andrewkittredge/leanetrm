@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {retainedKnowledge} from './read-references.js';
 import {sideCalendar,referenceCalendarChoices,type SideCalendar,type SideCalendarPolicy} from './side-calendar.js';
 import {decorateSideCard,sideAddButton,alignSideCard,prepareSideDeck} from './side-card.js';
@@ -56,9 +57,9 @@ export function renderScheduledReview(host:HTMLElement,value:Valuation,quantitie
   const technical=node('details'),summary=node('summary','Normalized unit calculations and exact fixing / discount lineage'),evidence=node('pre');evidence.className='swap-evidence';evidence.textContent=JSON.stringify({side,quantityInputs:quantity},null,2);technical.append(summary,evidence);section.append(technical);
  }
  const read=c.intervals;if(!read)return;
- const button=node('button','Inspect retained UTC delivery intervals');button.type='button';button.className='secondary';host.append(button);
+ const button=node('button','Inspect retained delivery intervals');button.type='button';button.className='secondary';host.append(button);
  button.onclick=()=>void c.act(async()=>{const intervals=await read();if(!button.isConnected)return;const table=node('div');table.className='table-wrap';host.append(table);
-  renderRegularTable(table,'scheduled-delivery-intervals',JSON.stringify(intervals),['Side','Period','UTC start','UTC end','Operating date','Exact energy','Quantity reference'],intervals.map(p=>[String(p.slot+1),String(p.period+1),p.start,p.end,p.operatingDate,p.energyDenominator==='1'?p.energyNumerator:p.energyNumerator+'/'+p.energyDenominator,p.energyQuantity]),[0,1,5],c.busy);});
+  renderRegularTable(table,'scheduled-delivery-intervals',JSON.stringify(intervals),['Side','Period','Interval start','Interval end','Operating date','Exact energy','Quantity reference'],intervals.map(p=>[String(p.slot+1),String(p.period+1),userTime(p.start,c.zone),userTime(p.end,c.zone),p.operatingDate,p.energyDenominator==='1'?p.energyNumerator:p.energyNumerator+'/'+p.energyDenominator,p.energyQuantity]),[0,1,5],c.busy);});
 }
 
 // Serialize side compatibility reads across periods. The host action gate ignores
@@ -176,7 +177,7 @@ export function setupScheduledSwapEditor(options:{api:Api;act:(work:()=>Promise<
    const pay=paymentEditor(card,calendar,saved?.fixed?.paymentSchedule,!!kept);syncPayment=pay.sync;applyTerms=async(value)=>{if(value.price!==undefined)price.value=value.price;if(value.payment)pay.restore(value.payment);};bulkRead=groups=>({...(groups.includes('price')?{price:price.value}:{}),...(groups.includes('payment')?{payment:pay.read()}:{})});
    read=()=>({amount:amount.value||null,floating:null,fixed:{price:pricing.value==='par'?null:price.value,currency:settlementIndex()?.currencyCode??'',deliveryFrom:from,deliveryTo:to,paymentSchedule:pay.read()}});
   }else{
-   const editor=mountScheduledFloatingEditor({host:terms,from,to,sideCalendar:()=>calendar.reference('observation'),calendarPolicy:calendar.read,initial:saved?.floating,retainedObservations:detail?.valuation?.sides.find(s=>s.slot===slot)?.payments.find(p=>p.deliveryFrom===from&&p.deliveryTo===to)?.resets.map(r=>(r as typeof r&{contractObservation?:unknown}).contractObservation).filter(v=>v!=null),indices:()=>available(slot),contractSources:()=>availableSources(slot),payment:()=>pay.read(),context:()=>({...context(),...retainedKnowledge(catalog?.context??{})}),
+   const editor=mountScheduledFloatingEditor({host:terms,from,to,zone:options.zone,sideCalendar:()=>calendar.reference('observation'),calendarPolicy:calendar.read,initial:saved?.floating,retainedObservations:detail?.valuation?.sides.find(s=>s.slot===slot)?.payments.find(p=>p.deliveryFrom===from&&p.deliveryTo===to)?.resets.map(r=>(r as typeof r&{contractObservation?:unknown}).contractObservation).filter(v=>v!=null),indices:()=>available(slot),contractSources:()=>availableSources(slot),payment:()=>pay.read(),context:()=>({...context(),...retainedKnowledge(catalog?.context??{})}),
     enabled:()=>!kept&&(!detail||detail.canAmend),busy:options.busy,api:options.api,run:refreshObservations,changed:invalidate,quoteChanged:()=>syncFixedQuotes(true)});
    const pay=paymentEditor(card,calendar,saved?.floating?.paymentSchedule,!!kept);syncPayment=()=>{pay.sync();editor.sync();};
    selectedQuote=editor.quote;refreshPeriod=editor.refresh;disposePeriod=editor.dispose;applyTerms=async(value,requireCurrent)=>{if(value.observations)await editor.apply(value.observations);requireCurrent();if(value.price!==undefined)editor.setSpread(value.price);if(value.payment)pay.restore(value.payment);};bulkRead=groups=>({...(groups.includes('observations')?{observations:editor.read()}:{}),...(groups.includes('price')?{price:editor.spread()}:{}),...(groups.includes('payment')?{payment:pay.read()}:{})});

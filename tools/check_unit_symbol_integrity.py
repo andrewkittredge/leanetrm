@@ -47,7 +47,13 @@ def run_checks(query, manifest):
         # then apply the actual migration and compare every retained field.
         query('BEGIN;' + prior_storage + sql + 'COMMIT;')
         original = query(f"SELECT row_to_json(u)::text FROM ref_data.units u WHERE catalog_id='{catalog}' AND revision_id='{revision}';")
-        query(upgrade)
-        assert query(f"SELECT row_to_json(u)::text FROM ref_data.units u WHERE catalog_id='{catalog}' AND revision_id='{revision}';") == original
-        assert query("SELECT convalidated FROM pg_constraint WHERE conrelid='ref_data.units'::regclass AND conname='units_amount_symbol_check';") == 't'
+        try:
+            query(upgrade)
+            assert query(f"SELECT row_to_json(u)::text FROM ref_data.units u WHERE catalog_id='{catalog}' AND revision_id='{revision}';") == original
+            assert query("SELECT convalidated FROM pg_constraint WHERE conrelid='ref_data.units'::regclass AND conname='units_amount_symbol_check';") == 't'
+        finally:
+            # This old upgrade also replaces the editor descriptor. Keep later
+            # qualified categories in the database used by the caller's checks.
+            query(descriptor)
+        assert query("SELECT pg_get_functiondef('security.reference_display_editor_fields(text)'::regprocedure);") == descriptor
     print('PASS unit symbols: 80 Unicode scalars, controls/whitespace rejected, exact retained values and invalid upgrade rollback', flush=True)

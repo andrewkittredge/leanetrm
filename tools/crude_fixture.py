@@ -5,9 +5,10 @@ from preview_fixture import CAT, RCAT, RREV, R, CURRENCY, commodity
 REVISION = '60000000-0000-0000-0000-000000000051'
 CONTRACT = '50000000-0000-0000-0000-000000000051'
 SERIES = '90000000-0000-0000-0000-000000000051'
+FORECAST_CONTRACT = '50000000-0000-0000-0000-000000000053'
 
 
-def prepare(reference, market, manifest):
+def prepare(reference, market, manifest, *, indexed=False):
     refs = f"""
 {commodity(R,'synthetic_crude','Synthetic crude oil','volume','drop')}
 INSERT INTO ref_data.commodity_units VALUES ({R},'synthetic_crude','petroleum_barrel','volume');
@@ -21,6 +22,8 @@ INSERT INTO ref_data.crude_grades(catalog_id,revision_id,code,commodity_code,nam
  VALUES({R},'synthetic_grade_a','synthetic_crude','Synthetic grade A','synthetic_crude_quantity',60,'fahrenheit');
 INSERT INTO ref_data.crude_delivery_points VALUES({R},'synthetic_crude','synthetic_grade_a','test_facility_a','test_delivery_point_a');
 """
+    if indexed:
+        refs += f"INSERT INTO ref_data.quote_specifications VALUES ({R},'synthetic_crude_assessment_quote','synthetic_crude','outright','synthetic_crude_quantity','{CURRENCY}',1.000,0.01,0.01,-1000,1000);\n"
     market = market.replace('UPDATE ref_data.revisions SET', refs+'\nUPDATE ref_data.revisions SET', 1)
     m = f"'{CAT}','{REVISION}'"
     statements = [f"""BEGIN;
@@ -37,11 +40,32 @@ INSERT INTO market_data.crude_valuation_assignments(catalog_id,revision_id,code,
  VALUES({m},'synthetic_crude_assignment',{R},'synthetic_crude','synthetic_grade_a','test_facility_a','test_delivery_point_a','synthetic_crude_forward','test_utc');
 UPDATE market_data.revisions SET state='sealed' WHERE catalog_id='{CAT}' AND id='{REVISION}';
 """]
+    if indexed:
+        sources = []
+        for n, name in enumerate(('assessment', 'forecast'), 52):
+            series = f'90000000-0000-0000-0000-{n:012d}'
+            contract = CONTRACT if name == 'assessment' else FORECAST_CONTRACT
+            if name == 'forecast':
+                sources.append(f"INSERT INTO market_data.contracts VALUES({m},'{contract}',{R},'forward','2021-02-01','2021-03-01','2021-03-01T00:00:00Z',NULL);\n")
+            sources.append(f"""
+INSERT INTO market_data.series VALUES({m},'{series}','synthetic_crude_{name}',{R},'{contract}','synthetic_crude_assessment_quote',NULL);
+INSERT INTO market_data.curves(catalog_id,revision_id,code,reference_catalog_id,reference_revision_id,commodity_code,location_code,quote_code,profile_code,settlement_target_code,rule,direct_source_code,direct_role,name)
+ VALUES({m},'synthetic_crude_{name}',{R},'synthetic_crude','test_hub_a','synthetic_crude_assessment_quote','test_uniform','synthetic_crude_target','direct','fixture','trader_mark','Synthetic crude {name}');
+INSERT INTO market_data.curve_members VALUES({m},'synthetic_crude_{name}','{contract}',0);
+""")
+        statements[0] = statements[0].replace('UPDATE market_data.revisions SET', ''.join(sources)+'UPDATE market_data.revisions SET', 1)
     frames = []
     for n, frame in enumerate(manifest['frames']):
         oid = f'70000000-0000-0000-0000-{5100+n:012d}'
         statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{SERIES}',{R},'fixture','synthetic_crude_mark_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',80,NULL);")
-        frames.append({'at':frame['at'],'observationIds':[oid],'frozenObservationIds':[],'curveContracts':{'synthetic_crude_forward':[CONTRACT]}})
+        pins = [oid]
+        curves = {'synthetic_crude_forward': [CONTRACT]}
+        if indexed:
+            forecast = f'70000000-0000-0000-0000-{5300+n:012d}'
+            statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{forecast}','{REVISION}','90000000-0000-0000-0000-000000000053',{R},'fixture','synthetic_crude_forecast_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',80,NULL);")
+            pins.append(forecast)
+            curves.update(synthetic_crude_assessment=[CONTRACT], synthetic_crude_forecast=[FORECAST_CONTRACT])
+        frames.append({'at':frame['at'],'observationIds':pins,'frozenObservationIds':[],'curveContracts':curves})
     statements.append('COMMIT;')
     return reference, market+'\n'+'\n'.join(statements), {**manifest,'crudeMarket':{'revisionId':REVISION,'frames':frames}}
 

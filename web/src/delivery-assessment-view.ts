@@ -16,9 +16,9 @@ const invalid=()=>Error('The delivery assessment did not retain its complete ins
 
 /** Presentation validation only. Source selection, quantities, conservation and
  * constraint states belong to the managed profile; no value is recalculated. */
-export function readDeliveryAssessment(value:unknown,profile?:string):DeliveryAssessment{
+export function readDeliveryAssessment(value:unknown,profile?:string|readonly string[]):DeliveryAssessment{
  const v=value as DeliveryAssessment;
- if(!v||!text(v.profile)||profile!==undefined&&v.profile!==profile||!reference(v.quantitySpecification)||![v.activities,v.measures,v.constraints,v.capabilities].every(Array.isArray))throw invalid();
+ if(!v||!text(v.profile)||profile!==undefined&&!(typeof profile==='string'?[profile]:profile).includes(v.profile)||!reference(v.quantitySpecification)||![v.activities,v.measures,v.constraints,v.capabilities].every(Array.isArray))throw invalid();
  if(v.activities.some(a=>!a||!text(a.sourceId)||!text(a.stage)||!text(a.label)||!geometry(a.geometry)||!reference(a.location)||!text(a.quantity))||
   v.measures.some(m=>!m||!text(m.code)||!text(m.label)||!text(m.value))||
   v.capabilities.some(c=>!c||!text(c.code)||!text(c.label))||
@@ -29,7 +29,7 @@ export function readDeliveryAssessment(value:unknown,profile?:string):DeliveryAs
 }
 
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-export function renderDeliveryAssessment(host:HTMLElement,value:unknown,quantityLabel:string,zone:string,busy:()=>boolean,profile?:string,key='delivery'){
+export function renderDeliveryAssessment(host:HTMLElement,value:unknown,quantityLabel:string,zone:string,busy:()=>boolean,profile?:string|readonly string[],key='delivery'){
  const assessment=readDeliveryAssessment(value,profile);
  if(!text(quantityLabel))throw invalid();
  const card=node('section');card.className='card delivery-assessment';card.append(node('h3','Delivery assessment'),node('p',quantityLabel));
