@@ -135,7 +135,8 @@ def check_restrictions(c,query,manifest,terms,context):
         refusal=runtime_query(query,manifest,f"SELECT security.gas_amendment_refusal('{catalog}','{serviced['tradeId']}',1,'{serviced['instrumentId']}','2020-12-18T16:00:00Z');")
         assert refusal=='gas_amendment_operational',('service-only native amendment refusal',refusal)
         opened=read(serviced)
-        assert not opened['actions']['amend']['allowed'] and 'service' in opened['actions']['amend']['reason']
+        # The whole replacement still refuses; the service account continues across an amendment from a later day (D481).
+        assert opened['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},opened['actions']['amend']
         draft=deepcopy(opened['draft']);next(s for s in draft['sides'] if s['kind']=='cash')['values']['cash_price']='3.2'
         change=dict(context=context,draft=draft,tradeId=serviced['tradeId'],bindingId=serviced['instrumentId'],expectedRevision=1,
             definitionRevisionId=short['definitionRevisionId'],reason='Synthetic service-only amendment refusal',policy='future_gas_composition_replace_v1')
@@ -143,7 +144,7 @@ def check_restrictions(c,query,manifest,terms,context):
         assert c.call('tickets/amend',{**change,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_operational'
         assert query(f"SELECT count(*) FROM trading.gas_trade_revisions WHERE trade_id='{serviced['tradeId']}';")=='1'
         assert query(f"SELECT count(*) FROM trading.gas_delivery_obligations WHERE trade_id='{serviced['tradeId']}' AND id='{service_obligation}';")=='1'
-        print('PASS service-only custody: no quantity facts, native/API amendment refusal and original obligation retained',flush=True)
+        print('PASS service-only custody: no quantity facts, native/API whole-replacement refusal, a forward amendment offered and original obligation retained',flush=True)
     finally:
         query("DELETE FROM security.role_grants WHERE id=ANY(ARRAY["+','.join("'"+g+"'::uuid" for g in grants)+"]);")
     saved,obligation=book()
@@ -173,11 +174,15 @@ def check_restrictions(c,query,manifest,terms,context):
         facility(dict(kind='allocate',ledgerId=ledger['ledgerId'],expectedPreviousId=None,sourceRevisionId=source['revisionId'],evidence='Synthetic allocation',
             allocations=[dict(obligationId=target_obligation,tradeRevision=1,quantity='100')]))
         for trade in (origin,target):
-            action=read(trade)['actions']['amend']
-            assert not action['allowed'] and 'facility references' in action['reason'],action
+            # The whole replacement refuses a facility reference; an amendment from a later day is offered, and its day decides (D481).
+            opened=read(trade)
+            assert opened['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},opened['actions']['amend']
+            replacement=dict(context=context,draft=opened['draft'],tradeId=trade['tradeId'],bindingId=trade['instrumentId'],expectedRevision=1,
+                definitionRevisionId=short['definitionRevisionId'],reason='Synthetic facility amendment refusal',policy='future_gas_composition_replace_v1')
+            assert c.call('tickets/amend',{**replacement,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_operational'
     finally:
         query("DELETE FROM security.role_permissions WHERE permission IN('ReadFacilityQuantities','RecordFacilityQuantities') AND role_id=(SELECT id FROM security.roles WHERE code='trader');")
-    print('PASS gas amendment refusals: started delivery, later operational facts, facility origin and a different target trade remain unamendable',flush=True)
+    print('PASS gas amendment refusals: started delivery and later operational facts refuse the whole replacement; facility origin and target trades refuse it too and are offered an amendment from a later day',flush=True)
 
 
 def check_concurrency(url,c,terms,context):

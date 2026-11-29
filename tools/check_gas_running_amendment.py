@@ -195,6 +195,7 @@ def run_checks(url,query,manifest,dotnet=None):
     lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running)
     payment_api_checks(c,url,trade,old,newest,running)
     operation_checks(c,query,manifest,trade,old,newest,running,rows,path['deliveryPoint'])
+    carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running)
     return dict(tradeId=trade,bindings=[old,new,newest])
 
 
@@ -416,6 +417,164 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
     assert json.loads(query(children))==[[1,old],[2,old]] and billed(trade)==[['2021-01-02',old,2,'-300']],(query(children),billed(trade))
     print('PASS running gas lifecycle billing in live clock order: a job evaluated before the amendment refuses by name, and the next scan dispatches the '
         'kept day under the latest revision to the binding that keeps it and bills it once',flush=True)
+
+
+def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running):
+    """Delivery operations carry across a running amendment (D481): only operations and current plans dated on or after the
+    effective day refuse it, and a service account continues on the successor binding from the effective day."""
+    from check_booked_side_programs import runtime_query,capture_context
+    catalog_id=manifest['catalogId']
+    def request(trade,revision,kind,details,day,binding=None):
+        return dict(context=running,tradeId=trade,expectedRevision=revision,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
+    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def write(p,expected=200):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p),expected=expected)
+    def service(trade,revision,anchor,ref,day,binding=None,previous=None,valid=('2021-01-01','2021-04-01')):
+        return request(trade,revision,'service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=previous,validFrom=valid[0],validTo=valid[1],
+            active=True,statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+    def account(trade,day,ref,binding=None):
+        state=c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,**({'bindingId':binding} if binding else {})))['state']
+        return next(a for a in state['accounts'] if a['external_reference']==ref)
+    def nomination(trade,revision,held,day,ref,binding=None):
+        return request(trade,revision,'nomination',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference=ref,expectedPreviousId=None,quantity='90',
+            submittedAt='2021-01-09T12:00:00Z',channel='portal',reason='Synthetic scheduling request',evidence='Synthetic manual submission evidence'),day,binding)
+    def kind(trade,binding,day):return next(r for r in rows(trade,binding=binding)['rows'] if r['day']==day)['kind']
+
+    # A service account whose terms run past the effective day, with a request before it and one after it.
+    saved=book();trade=saved['tradeId'];old=saved['instrumentId'];first=rows(trade)['rows'][0]['obligationId']
+    write(service(trade,1,first,'synthetic-carry-service','2021-01-10'))
+    held=account(trade,'2021-01-10','synthetic-carry-service')
+    write(nomination(trade,1,held,'2021-01-20','synthetic-carry-early'))
+    write(nomination(trade,1,held,'2021-02-10','synthetic-carry-late'))
+    # A knowledge view captured now knows this account and none of what the amendment will add; an account opened after
+    # it is unknown there.
+    pinned=capture_context(query,manifest,'2021-01-15')
+    write(service(trade,1,first,'synthetic-carry-unknown','2021-01-10'))
+    unknown=account(trade,'2021-01-10','synthetic-carry-unknown')
+    # The review has recording's authority: without the configure permission it refuses before it says anything about a pool.
+    unconfigured="DELETE FROM security.role_permissions WHERE permission='ConfigureGasServices';"
+    runtime_query(query,manifest,f"DO $$BEGIN PERFORM security.gas_service_terms_refusal('{catalog_id}','{first}','2021-01-10',clock_timestamp(),1,'legal_entity',"
+        f"'synthetic-carry-service','2021-01-01','2021-04-01');RAISE EXCEPTION 'Expected the service review to be refused';EXCEPTION WHEN SQLSTATE '42501' THEN END$$;",
+        prefix=unconfigured,commit=False)
+    # A request dated on or after the effective day would be left on the cut binding: it refuses that day by name.
+    refused(amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_operations')
+    # Requests dated before the effective day stay where they are and do not refuse it.
+    amended=amend(amendment(saved,stated('2021-02-11','2021-03-01','3.1'),'2021-02-11'));new=amended['instrumentId']
+    successor=rows(trade,binding=new)['rows'][0]['obligationId']
+    assert successor!=first
+    # The same account continues: on the retained binding to the day before the effective day, on the successor from it.
+    carried=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(account_id,from_obligation_id,obligation_id,revision,instrument_id,effective_day))::text FROM trading.gas_service_continuations WHERE account_id='{held['id']}';"))
+    assert carried==[[held['id'],first,successor,2,new,'2021-02-11']],carried
+    assert account(trade,'2021-02-10','synthetic-carry-service',old)['obligation_id']==first
+    assert account(trade,'2021-02-11','synthetic-carry-service',new)['obligation_id']==successor
+    assert account(trade,'2021-02-11','synthetic-carry-service',new)['id']==held['id']
+    # A reader with the earlier knowledge view sees the account as it then was: never carried, acting on its origin obligation.
+    bind=f"SELECT security.use_market_context('{catalog_id}','{pinned}');SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');"
+    def obligations(view=''):
+        return json.loads(runtime_query(query,manifest,view+f"SELECT coalesce(jsonb_agg(jsonb_build_array(obligation_id,carried) ORDER BY obligation_id),'[]')::text "
+            f"FROM security.gas_service_obligations('{catalog_id}') WHERE account_id='{held['id']}';").splitlines()[-1])
+    def acting(account_id,day,view=''):
+        return runtime_query(query,manifest,view+f"SELECT coalesce(security.gas_service_obligation('{catalog_id}','{account_id}','{day}')::text,'none');").splitlines()[-1]
+    assert obligations()==sorted([[first,True],[successor,True]]) and obligations(bind)==[[first,False]],(obligations(),obligations(bind))
+    assert acting(held['id'],'2021-02-20')==successor and acting(held['id'],'2021-02-20',bind)==first
+    # An account that view does not know acts on nothing there.
+    assert acting(unknown['id'],'2021-01-20')==first and acting(unknown['id'],'2021-01-20',bind)=='none',(acting(unknown['id'],'2021-01-20'),acting(unknown['id'],'2021-01-20',bind))
+    # The account acts on the obligation that governs each day, with no new account.
+    write(nomination(trade,2,held,'2021-02-20','synthetic-carry-successor',new))
+    write(nomination(trade,2,held,'2021-01-25','synthetic-carry-retained',old))
+    assert kind(trade,new,'2021-02-20')=='nominated' and kind(trade,old,'2021-01-25')=='nominated' and kind(trade,old,'2021-02-10')=='nominated'
+    assert c.call('gas/operations/preview',nomination(trade,2,held,'2021-02-21','synthetic-carry-misnamed',old),expected=422)['code']=='gas_operations_binding'
+    # Its terms still span both bindings: revising them through the successor's obligation is the same account.
+    revised=write(service(trade,2,successor,'synthetic-carry-service','2021-02-20',new,previous=held['version_id']))
+    assert revised['accountId']==held['id'],revised
+    # A genuine discontinuity still refuses: the same pipeline account on another trade's obligation. The review refuses it
+    # as recording would, rather than offering terms that cannot be saved.
+    other=book();other_obligation=rows(other['tradeId'])['rows'][0]['obligationId']
+    discontinuous=c.call('gas/operations/preview',service(other['tradeId'],1,other_obligation,'synthetic-carry-service','2021-01-10'),expected=422)
+    assert discontinuous['code']=='gas_operations_pool_continuity',discontinuous
+    print('PASS gas operations across an amendment: a request on or after the effective day refuses it by name, earlier requests stay, '
+        'and the same account continues on the successor binding from the effective day; another trade cannot take it',flush=True)
+
+    # An account carries only onto the same pool: the successor stating the side at another point is another pipeline account.
+    locations=c.call('gas/catalog',running)['locations']
+    here=next(p for p in locations if p['deliveryPoint']=='synthetic_gas_point_a')
+    there=next(p for p in locations if p['deliveryPoint']=='synthetic_gas_point_b' and p['definitionRevisionId']==here['definitionRevisionId'])
+    def elsewhere(first,last,price):
+        draft=stated(first,last,price)
+        next(s for s in draft['sides'] if s['code']=='gas')['values'].update(pipeline=there['pipeline'],zone=there['zone'],delivery_point=there['deliveryPoint'],product=there['product'])
+        return draft
+    moved=book();moved_trade=moved['tradeId'];moved_first=rows(moved_trade)['rows'][0]['obligationId']
+    write(service(moved_trade,1,moved_first,'synthetic-carry-pool','2021-01-10'))
+    # Its terms run into the new terms, and it cannot act there: the amendment refuses by name and nothing is carried.
+    refused(amendment(moved,elsewhere('2021-02-11','2021-03-01','3.1'),'2021-02-11'),'gas_amendment_service_pool')
+    # Terms that end before the effective day carry nothing and do not refuse it.
+    ended=book();ended_trade=ended['tradeId'];ended_first=rows(ended_trade)['rows'][0]['obligationId']
+    write(service(ended_trade,1,ended_first,'synthetic-carry-ended','2021-01-10',valid=('2021-01-01','2021-02-11')))
+    ended_held=account(ended_trade,'2021-01-10','synthetic-carry-ended')
+    moved_to=amend(amendment(ended,elsewhere('2021-02-11','2021-03-01','3.1'),'2021-02-11'))['instrumentId']
+    assert query(f"SELECT count(*) FROM trading.gas_service_continuations WHERE trade_id='{ended_trade}';")=='0'
+    # Were the account ever made to act on another pool's obligation, a request there refuses rather than mixing pools.
+    there_obligation=rows(ended_trade,binding=moved_to)['rows'][0]['obligationId']
+    query(f"INSERT INTO trading.gas_service_continuations SELECT catalog_id,id,trade_id,2,'{moved_to}',origin_obligation_id,'{there_obligation}','2021-02-11',publication_order,effective_at "
+          f"FROM trading.gas_service_accounts WHERE id='{ended_held['id']}';")
+    write(service(ended_trade,2,ended_first,'synthetic-carry-ended','2021-01-10',previous=ended_held['version_id']))
+    extended=account(ended_trade,'2021-02-20','synthetic-carry-ended',moved_to)
+    assert extended['obligation_id']==there_obligation,extended
+    mixed=c.call('gas/operations/record',command(nomination(ended_trade,2,extended,'2021-02-20','synthetic-carry-mixed',moved_to)),expected=422)
+    assert mixed['code']=='gas_operations_scope',mixed
+    print('PASS gas operations across pools: an account carries only onto its own pool; one whose terms reach the effective day refuses an amendment that '
+        'moves its side elsewhere, one whose terms end before it does not, and a request never acts on another pool',flush=True)
+
+    # An amendment from an earlier day carries an account opened on a binding it drops onto the successor that governs its days,
+    # and a later amendment carries it again.
+    twice=book();twice_trade=twice['tradeId']
+    later=amend(amendment(twice,stated('2021-02-15','2021-03-01','3.1'),'2021-02-15'))['instrumentId']
+    later_obligation=rows(twice_trade,binding=later)['rows'][0]['obligationId']
+    write(service(twice_trade,2,later_obligation,'synthetic-carry-dropped','2021-02-16',later,valid=('2021-02-15','2021-04-01')))
+    dropped_held=account(twice_trade,'2021-02-16','synthetic-carry-dropped',later)
+    earlier=amend(amendment(twice,stated('2021-02-11','2021-03-01','3.2'),'2021-02-11',revision=2,binding=later))['instrumentId']
+    earlier_obligation=rows(twice_trade,binding=earlier)['rows'][0]['obligationId']
+    assert account(twice_trade,'2021-02-16','synthetic-carry-dropped',earlier)['obligation_id']==earlier_obligation
+    write(nomination(twice_trade,3,dropped_held,'2021-02-20','synthetic-carry-dropped-request',earlier))
+    again=amend(amendment(twice,stated('2021-02-25','2021-03-01','3.3'),'2021-02-25',revision=3,binding=earlier))['instrumentId']
+    again_obligation=rows(twice_trade,binding=again)['rows'][0]['obligationId']
+    assert account(twice_trade,'2021-02-26','synthetic-carry-dropped',again)['obligation_id']==again_obligation
+    assert account(twice_trade,'2021-02-20','synthetic-carry-dropped',earlier)['obligation_id']==earlier_obligation
+    chained=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(from_obligation_id,obligation_id,revision) ORDER BY revision)::text FROM trading.gas_service_continuations WHERE trade_id='{twice_trade}';"))
+    assert chained==[[later_obligation,earlier_obligation,3],[earlier_obligation,again_obligation,4]],chained
+    # The pipeline outlook shows the carried account's terms on the days it acts on each obligation.
+    outlook=c.call('gas/pipeline-outlook',{'context':{'effectiveOn':'2021-01-31','knowledgeMode':'current','retained':None,'convention':'facility_business_date_end_utc_v1'},
+        'from':'2021-02-15','to':'2021-03-01','period':'day'})
+    shown=sorted(b['day'] for b in outlook['balances'] if b['accountId']==dropped_held['id'])
+    assert shown==[f'2021-02-{d:02d}' for d in range(15,29)],shown
+    # Only a caller who may read the account learns which obligation it acts on.
+    def asked(profile):
+        return runtime_query(query,manifest,f"SELECT coalesce(security.gas_service_obligation('{catalog_id}','{dropped_held['id']}','2021-02-26')::text,'none');",profile=profile).splitlines()[-1]
+    # The risk analyst may not read gas operations, though it reads the current market as any caller does.
+    assert asked('trader')==again_obligation and asked('risk')=='none',(asked('trader'),asked('risk'))
+    print('PASS gas operations across later amendments: an amendment from an earlier day carries an account off a dropped binding, a later one carries it again, '
+        'the outlook follows it, and only a reader of the account learns its obligation',flush=True)
+
+    # A current facility plan that allocates a day on or after the effective day refuses the amendment until it is re-planned.
+    query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p "
+          "WHERE code='trader' ON CONFLICT DO NOTHING;")
+    catalog=manifest['catalogId']
+    def facility(body,at='2021-02-12T08:00:00Z'):
+        payload=json.dumps(body).replace("'","''")
+        return json.loads(runtime_query(query,manifest,f"SELECT security.record_facility_quantity_command('{catalog}','{uuid4()}','{payload}'::jsonb,'{at}')::text;"))
+    planned=book();planned_trade=planned['tradeId'];planned_first=rows(planned_trade)['rows'][0]['obligationId']
+    ledger=facility(dict(kind='create',obligationId=planned_first,day='2021-02-10',facility='synthetic_gas_point_a'))['ledgerId']
+    source=facility(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'))['revisionId']
+    def plan(allocations,previous):
+        return facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=previous,sourceRevisionId=source,evidence='Synthetic allocation statement',allocations=allocations))['revisionId']
+    allocated=plan([dict(obligationId=planned_first,tradeRevision=1,quantity='100')],None)
+    refused(amendment(planned,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_planned')
+    # Withdrawn, the day no longer holds the trade, and the amendment is made; the day is then planned on the successor.
+    withdrawn=plan([],allocated)
+    replanned=amend(amendment(planned,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))
+    planned_successor=rows(planned_trade,binding=replanned['instrumentId'])['rows'][0]['obligationId']
+    plan([dict(obligationId=planned_successor,tradeRevision=2,quantity='100')],withdrawn)
+    print('PASS facility plans across an amendment: a current plan on or after the effective day refuses it by name, a withdrawn one does not, '
+        'and the day is planned again on the successor binding',flush=True)
 
 
 def payment_api_checks(c,url,trade,kept,latest,running):
