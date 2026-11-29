@@ -25,7 +25,7 @@ test('publication and contract terms editors retain exact references, server res
     if(path==='price-publications/occurrences/save'){publicationCatalog.occurrences=[{id:body.id,occurrence:body.occurrence}];if(dropOccurrence){dropOccurrence=false;throw Error('Synthetic lost occurrence response');}return {id:body.id,occurrence:body.occurrence};}
     if(path==='contract-price-terms/preview')return {mappings:[{targetFrom:'2027-01-01',targetTo:'2027-02-01',sourceFrom:'2027-02-01',sourceTo:'2027-03-01',expiry:'2027-01-27T18:30:00Z',fixingAt:'2027-01-27T18:30:00Z',expectedPublicationAt:'2027-02-01T18:00:00Z',settlement:'published_index_v1',index:'gas-hub'}],preview:{columns:['State','Price'],rows:[['pending_publication',null]]}};
     if(path==='contract-price-terms/save'){if(window.termsReceipt?.requestId===body.requestId)return structuredClone(termsReceipt.value);const c=termsCatalog.curves[0],s=c.sources[0],t=body.terms;c.generation++;s.mapping=t.mapping;s.mappings=t.mappings;const terms={settlement:t.settlement,publication:t.publicationId?{id:t.publicationId,version:t.publicationVersion}:null,index:t.index?{code:t.index}:null,observationRule:t.observationRule,pendingPolicy:t.pendingPolicy,projectionPolicy:t.projectionPolicy};if(t.scope==='curve')s.terms.default=terms;else s.terms.replacements=[{contract:{id:t.contractId},terms}];const receipt={id:c.id,version:c.version,generation:c.generation,definition:{nodes:[{id:s.nodeId,contractTerms:{...s.terms,mappings:(s.mappings??[]).map(m=>({target:{id:m.targetContractId},source:{id:m.sourceContractId}}))}}]}};window.termsReceipt={requestId:body.requestId,value:receipt};return {...receipt,...(window.wrongTermsIdentity?{id:'another-curve'}:{})};}throw Error('Unexpected API '+path);};
-   window.options={api,act:work=>{running=work().catch(e=>failures.push(String(e)));return running;},busy:()=>false,identity:()=>actor,snapshot:()=>snapshot,historical:()=>false};
+   window.options={zone:()=> 'America/Chicago',api,act:work=>{running=work().catch(e=>failures.push(String(e)));return running;},busy:()=>false,identity:()=>actor,snapshot:()=>snapshot,historical:()=>false};
    window.publications=setupPricePublications(document.querySelector('#publications'),options);window.terms=setupContractPriceTerms(document.querySelector('#terms'),options);
    window.set=(selector,value)=>{const c=document.querySelector(selector);c.value=value;c.dispatchEvent(new Event('change',{bubbles:true}));};
    window.openPublication=async(scope,value)=>{for(let i=0;i<100;i++){const n=[...document.querySelectorAll(scope+' [data-publication-key]')].find(n=>n.dataset.publicationKey===value);if(n){n.click();await new Promise(r=>setTimeout(r,0));return;}await new Promise(r=>setTimeout(r,20));}throw Error('Missing visible publication '+value);};
@@ -55,7 +55,7 @@ test('publication and contract terms editors retain exact references, server res
   const occurrenceWrites=await evaluate("requests.filter(r=>r.path==='price-publications/occurrences/save').map(r=>r.body)");
   assert.equal(occurrenceWrites.length,2);assert.deepEqual(occurrenceWrites[1],occurrenceWrites[0]);
   assert.deepEqual(occurrenceWrites[0].occurrence.publication,publicationWrites[0].definition.key,'an occurrence uses the saved version, without inventing a next version');
-  assert.equal(await evaluate("document.querySelector('#price-publications-occurrences').textContent.includes('2027-01-04T18:00:00Z')"),true);
+  assert.equal(await evaluate("document.querySelector('#price-publications-occurrences').textContent.includes('Jan 4, 2027, 12:00 PM CST')"),true);
   await evaluate("set('#price-publications-name','Synthetic monthly publication revised');document.querySelector('#price-publications-form').requestSubmit();running");
   assert.equal(await evaluate("requests.filter(r=>r.path==='price-publications/save').at(-1).body.definition.key.version"),2);
   assert.equal(await evaluate("requests.filter(r=>r.path==='price-publications/save').at(-1).body.expectedVersion"),1);
@@ -66,7 +66,7 @@ test('publication and contract terms editors retain exact references, server res
   const termsPreview=await evaluate("requests.filter(r=>r.path==='contract-price-terms/preview').at(-1).body");
   assert.equal(termsPreview.curveId,'curve');assert.equal(termsPreview.version,3);assert.equal(termsPreview.terms.publicationVersion,2);
   assert.deepEqual(termsPreview.terms.mappings,[{targetContractId:'jan',sourceContractId:'feb'},{targetContractId:'feb',sourceContractId:'feb'}]);
-  assert.equal(await evaluate("document.querySelector('#contract-terms-preview-result').textContent.includes('2027-02-01T18:00:00Z')"),true,'the server supplies the release date independently of expiry');
+  assert.equal(await evaluate("document.querySelector('#contract-terms-preview-result').textContent.includes('Feb 1, 2027, 12:00 PM CST')"),true,'the server supplies the release date independently of expiry');
   assert.equal(await evaluate("document.querySelector('#contract-terms-preview-result').textContent.includes('Unavailable')"),true,'missing server prices are shown as unavailable');
   await screenshot('#terms',process.env.CONTRACT_TERMS_SCREENSHOT);
   await evaluate("window.wrongTermsIdentity=true;document.querySelector('#contract-terms-form').requestSubmit();running");
@@ -238,7 +238,7 @@ test('publishers are listed first and choosing one lists its publications; each 
    const publication=(id,name,indices,by=publisher)=>({key:{catalogId:'exact-catalog',id,version:1},references:revision,publisher:by,name,commodities:[ref('natural_gas')],indices,calendar:ref('publication-calendar'),clock:ref('market-clock'),implementation:'gas_monthly_explicit_v1'});
    const catalog={catalogId:'exact-catalog',references:revision,canEdit:true,canIngest:true,publishers:[publisher,other],publications:[publication('daily','Synthetic gas daily',[member(gas,'SYN-GAS'),member(basis,'SYN-BASIS')]),publication('weekly','Synthetic gas weekly',[]),publication('second','Synthetic second report',[member(gas,'OTHER-GAS')],other)],
     commodities:[{reference:ref('natural_gas'),name:'Natural gas'},{reference:ref('power'),name:'Power'}],indices:[power,spare,basis,gas],calendars:[{reference:ref('publication-calendar'),name:'Synthetic calendar'}],clocks:[{reference:ref('market-clock'),name:'Synthetic clock'}],sources:[],implementations:['gas_monthly_explicit_v1']};
-   window.view=setupPricePublications(document.querySelector('#publications'),{api:async()=>structuredClone(catalog),act:work=>work(),busy:()=>false,identity:()=>'editor',snapshot:()=>'close',historical:()=>false});
+   window.view=setupPricePublications(document.querySelector('#publications'),{zone:()=> 'UTC',api:async()=>structuredClone(catalog),act:work=>work(),busy:()=>false,identity:()=>'editor',snapshot:()=>'close',historical:()=>false});
    await view.load();
   })()`);
   await waitFor("document.querySelectorAll('#price-publications-library .tabulator-row').length===3&&document.querySelectorAll('#price-publications-publishers .tabulator-row').length===2");
