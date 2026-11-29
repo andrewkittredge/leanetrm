@@ -57,8 +57,9 @@ Each row groups the related controls of one functional widget. Endpoint lists ar
 
 ### Markets and dashboard
 
-Curves & prices is the single Markets entry for contract prices, Curve builder
-and hourly/sub-hourly prices (D345). [The workspace switch](../web/src/curve-workspace.ts)
+Curves & prices is the Markets entry for contract prices and hourly/sub-hourly
+prices. Curve builder and Curve definitions are under Reference Data → Curves
+since D365. [The workspace switch](../web/src/curve-workspace.ts)
 reuses each native controller and its context, authority, unsaved-edit and retained
 request guards; returning opens the last view. [Browser checks](../web/tests/curve-workspace-browser.test.mjs)
 cover view reuse and pending-context navigation. The operations below keep their

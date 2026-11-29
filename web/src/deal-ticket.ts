@@ -1,3 +1,4 @@
+import {referenceName} from './market-view.js';
 import {swingContractDetails,swingDetails,type SwingContract,type SwingReport} from './ticket-swing.js';
 import type {TicketTermSection,TermSectionId} from './ticket-types.js';
 import {scheduleMembers} from './ticket-schedule-members.js';
@@ -321,7 +322,7 @@ function imbalanceGrid(o:TicketView,content:HTMLElement){
   const amount=(value:string|null)=>value===null?'—':numberText(value);
   const values:Record<string,string>={day:row.day,entry:row.balanceSide==='owed_to_us'?'Owed to us':'Owed by us',reported:amount(row.reportedBalance),
    statements:row.statements.map(statement=>statement.status).join(', ')||'—',state:imbalanceStateText(row.state,row.reason),quantity:amount(row.quantity),
-   index:row.index,price:amount(row.price),priceState:row.published?'Published':'Forecast',amount:amount(row.amount),cash:row.cashState==='UnassessedPaid'?'Unassessed · payment recorded':row.cashState.replace(/([a-z])([A-Z])/g,'$1 $2'),paid:amount(row.paid),outstanding:amount(row.outstanding)};
+   index:referenceName(undefined,row.index),price:amount(row.price),priceState:row.published?'Published':'Forecast',amount:amount(row.amount),cash:row.cashState==='UnassessedPaid'?'Unassessed · payment recorded':row.cashState.replace(/([a-z])([A-Z])/g,'$1 $2'),paid:amount(row.paid),outstanding:amount(row.outstanding)};
   for(const [key,value] of Object.entries(values)){const cell=el('td',undefined,value);cell.dataset.column=key;tr.append(cell);}
   tr.title=row.statements.map(statement=>`${statement.accountId} · ${statement.statementId??'no statement'} · ${statement.evidence}`).join('\n');body.append(tr);
  }

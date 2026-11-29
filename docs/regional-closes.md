@@ -1,6 +1,6 @@
 # Regional closes
 
-Status: D334, implemented in the repository and verified by the checks under
+Status: D334, amended by D375's knowledge-cutoff rule, implemented and verified under
 [Verification](#verification). Hosted activation requires separate qualification.
 The owner decided the points listed below; calls marked *design call* await owner review. It
 refines D162 and D219 where they allow several selectable closes on one day.
@@ -26,13 +26,16 @@ business day was only the UTC date of the close instant. Two problems followed:
 2. A business day has at most one close in force per session. When a close is
    recorded again for the same session and business day, the latest recorded
    one takes over **the whole session**, not individual curves.
-3. Earlier closes for that session and day remain visible as history but cannot
-   be selected for new work.
+3. Earlier closes for that session and day remain visible as history. Current
+   work uses the latest close; a historical view uses the close known in force
+   at its cutoff under D375.
 4. A close keeps its exact UTC instant.
-5. **Always latest**: every view, including a historical "known at" view, uses
-   the close currently in force for a session and business day.
+5. **Known at the cutoff (D375)**: a historical view uses the close known in force
+   for its session and business day at its explicit cutoff. This supersedes
+   D334's original always-latest rule.
 6. Recording, and so replacing, a close needs a grant for that session.
-7. Existing closes are retired and deployments reseeded; none are mapped.
+7. The original migration 0202 transition retires pre-session closes and requires
+   reseeding; none are mapped. Later releases do not repeat that reset.
 8. Each person's chosen session is remembered.
 9. Only recorded closes are closes. The As-of list shows the close in force for
    the person's session and day; unrecorded snapshots are working data, offered
@@ -207,21 +210,18 @@ day is how a close is recorded or replaced. Built-in preview and demo frames are
 not working snapshots: the seed records them as closes in synthetic sessions, so
 every demo page opens on a session close.
 
-### Historical views (always latest)
+### Historical views (known at the cutoff)
 
-Under a historical context the close in force is still decided by the latest
-recorded close, not by the context's knowledge cutoff, and its pinned prices are
-read even if they were published after that cutoff. Everything else (trades,
-reference data, other market facts) keeps the context's cutoff. This is a
-deliberate, recorded exception to the AGENTS.md rule that historical context
-carries the knowledge cutoff through every read, and AGENTS.md is amended to
-name it. The response states the close used and whether it was recorded after
-the context's cutoff.
+Under D375, a historical context selects the close known in force for its regional
+session and business day at the explicit knowledge cutoff. A close or price
+recorded later cannot enter that view. Trades, reference data and other market
+facts obey the same cutoff. This supersedes D334's original always-latest
+exception; it does not change an already retained result's selected close.
 
-- *Design call:* the exception lifts only the knowledge-time checks on the
-  close's receipt and pins. The close's definition and reference revisions must
-  still be visible under the context, and its pins must still fall in revision
-  periods covering the business day.
+- The close's receipt, pins, definition and reference revisions must be visible
+  under the context, and its pins must fall in revision periods covering the
+  business day. Missing knowledge coverage refuses rather than substituting a
+  later close.
 - *Design call:* a historical context's effective date is the session business
   day. Matching a close to a context uses `business_date`, never the UTC date of
   the instant, so a New York close after midnight UTC still matches.
@@ -287,7 +287,7 @@ decision):
   day with a `replaced` count; `POST /api/market/closes/history` lists a day's
   closes, newest first.
 - Workspace and navigation frames carry `close` (session, version, business
-  day, `replacedBy`, and under a historical view `recordedAfterCutoff`);
+  day and `replacedBy`);
   a frame without `close` is a working snapshot.
 - Pilot close definitions name `session`; pilot and close-risk reports carry
   `close.session`, `close.businessDate`, `close.replaced` and `close.inForce`.
@@ -313,9 +313,9 @@ Implementation calls, recorded for review:
   otherwise), because every valuation reads a close on that date.
 - A later published version supersedes the versions it overlaps from its own start;
   a version starting no later than a published one is refused.
-- A request binds the session it reads (`security.use_close_session`); "always
-  latest" releases only that session's pinned prices, in both the set and the
-  per-row visibility checks, and only when the close in force is itself visible.
+- A request resolves its selected session's close and exact pins under the
+  certified knowledge cutoff. Set and per-row visibility checks grant no
+  exception for prices recorded later than that cutoff (D375).
 - Delegated requests record no close: a close is a person's sign-off.
 - Replaced closes are not offered as pilot anchors and are refused at admission.
 
@@ -326,8 +326,9 @@ Implementation calls, recorded for review:
   midnight.
 - Generated pilot closes follow the pilot schedule's UTC instants, so only a UTC
   every-day session fits them.
-- The risk worker binds no close session, so a historical risk job at a close
-  recorded after its cutoff keeps that cutoff for the close's later prices.
+- The risk worker's supported close-session modes remain bounded by its input
+  contract. This grants no after-cutoff exception: D375 refuses later closes or
+  prices in an earlier knowledge view.
 
 - Role-based session grants and a screen for administering grants.
 - Choosing a session's business day for an anchor on the pilot page uses the
@@ -339,8 +340,8 @@ Implementation calls, recorded for review:
 - `--regional-closes-check`: sessions, superseding versions and grants; London,
   New York and a refused UTC−18h session; refused days,
   instants, curves and grants; idempotent and concurrent recording; the close in
-  force, history and `close_replaced`; historical views reading a close recorded
-  after their cutoff.
+  force, history and `close_replaced`; historical views selecting only closes
+  and prices known at their cutoff under D375.
 - `--pilot-close-check`: generated closes in their profile's session, refusing
   `close_exists` and a replaced anchor; reports that keep their numbers and say
   `replaced`.

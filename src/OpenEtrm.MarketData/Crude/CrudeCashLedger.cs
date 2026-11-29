@@ -5,6 +5,7 @@ using static OpenEtrm.MarketData.Crude.CrudeReceiptCash;
 namespace OpenEtrm.MarketData.Crude;
 
 internal sealed record CrudeCashSource(Guid Id, DateTimeOffset At, Quantity Quantity);
+internal sealed record CrudeCashComponentTerms(CrudeCashComponent Component,CrudeCashRate Rate,DateTimeOffset DueAt);
 internal static class CrudeCashLedger
 {
     public static CrudeInvoiceAllocation AllocateInvoice(UnitPrice price, ExactDecimal direction,
@@ -24,6 +25,14 @@ internal static class CrudeCashLedger
     internal static (ImmutableArray<CrudeInvoiceBalance> Invoices, ImmutableArray<CrudeComponentCashBalance> Cash) Reconcile(
         CrudePhysicalCashTerms terms, ImmutableArray<CrudeCashSource> sources, ImmutableArray<CrudeCashInvoice> invoices,
         ImmutableArray<CrudeCashPayment> payments, DateTimeOffset asOf, bool reversedHistory)
+        =>Reconcile(terms.ContractQuantity,terms.Rounding,
+            terms.HandlingFee is null?[new(CrudeCashComponent.Consideration,terms.Consideration,terms.PaymentAt)]:
+            [new(CrudeCashComponent.Consideration,terms.Consideration,terms.PaymentAt),new(CrudeCashComponent.HandlingFee,terms.HandlingFee,terms.HandlingFeePaymentAt!.Value)],
+            sources,invoices,payments,asOf,reversedHistory);
+
+    internal static (ImmutableArray<CrudeInvoiceBalance> Invoices, ImmutableArray<CrudeComponentCashBalance> Cash) Reconcile(
+        Quantity contractQuantity,CrudeCashRounding rounding,ImmutableArray<CrudeCashComponentTerms> components,
+        ImmutableArray<CrudeCashSource> sources,ImmutableArray<CrudeCashInvoice> invoices,ImmutableArray<CrudeCashPayment> payments,DateTimeOffset asOf,bool reversedHistory)
     {
         var bySource=sources.ToDictionary(s=>s.Id);
         var byInvoice=invoices.ToDictionary(i=>i.Id);
@@ -38,16 +47,12 @@ internal static class CrudeCashLedger
         }
         var invoiceBalances = ImmutableArray.CreateBuilder<CrudeInvoiceBalance>();
         var cashBalances = ImmutableArray.CreateBuilder<CrudeComponentCashBalance>();
-        foreach (var component in new[] { CrudeCashComponent.Consideration, CrudeCashComponent.HandlingFee })
+        if(invoices.Any(i=>!components.Any(c=>c.Component==i.Component)))throw Error("crude_invoice_component","Select an explicit contracted cash component.");
+        foreach (var terms in components)
         {
-            var rate = component == CrudeCashComponent.Consideration ? terms.Consideration : terms.HandlingFee;
+            var component=terms.Component;var rate=terms.Rate;
             var selected = invoices.Where(i => i.Component == component).OrderBy(i => i.ComponentOrdinal).ToArray();
-            if (rate is null)
-            {
-                if (selected.Length != 0) throw Error("crude_invoice_component", "No handling fee was contracted.");
-                continue;
-            }
-            var priorQuantity = new Quantity(zero, terms.Quantity.Key);
+            var priorQuantity = new Quantity(zero, contractQuantity.Specification);
             Guid? priorId = null;
             DateTimeOffset? priorIssuedAt = null;
             var totalInvoiced = zero; var totalPaid = zero;
@@ -59,28 +64,29 @@ internal static class CrudeCashLedger
                 if (!bySource.TryGetValue(invoice.SourceId, out var receipt)) throw Error("crude_invoice_receipt", "Invoice requires its exact certified quantity source.");
                 RequireTime(invoice.IssuedAt, "crude_invoice_time");
                 if (invoice.IssuedAt < receipt.At || invoice.IssuedAt > asOf || priorIssuedAt is {} previous && invoice.IssuedAt < previous) throw Error("crude_invoice_time", "Invoice must follow the certified source event within the selected context.");
-                var allocation = AllocateInvoice(rate.Price, rate.Direction, priorQuantity, receipt.Quantity, terms.Rounding);
+                var allocation = AllocateInvoice(rate.Price, rate.Direction, priorQuantity, receipt.Quantity, rounding);
+                if(allocation.CumulativeQuantity.Amount.CompareTo(contractQuantity.Amount)>0)throw Error("crude_invoice_capacity","Invoiced source quantities cannot exceed the booked component quantity.");
                 priorQuantity = allocation.CumulativeQuantity; priorId = invoice.Id; priorIssuedAt = invoice.IssuedAt;
                 var paid = zero;
                 foreach (var payment in payments.Where(p => p.InvoiceId == invoice.Id))
                 {
                     if (allocation.Amount.Amount == zero)
                         throw Error("crude_payment_amount", "A zero invoice allocation cannot accept payment.");
-                    RequirePaymentAmount(payment.Amount, allocation.Amount.Currency, rate.Direction, terms.Rounding);
+                    RequirePaymentAmount(payment.Amount, allocation.Amount.Currency, rate.Direction, rounding);
                     paid += payment.Amount.Amount;
                 }
                 if (Magnitude(paid).CompareTo(Magnitude(allocation.Amount.Amount)) > 0) throw Error("crude_payment_amount", "Payment cannot exceed the selected invoice amount.");
                 var open = allocation.Amount.Amount - paid;
                 var state = allocation.Amount.Amount == zero ? CrudeInvoiceState.NoPaymentDue : open == zero ? CrudeInvoiceState.Paid :
-                    PaymentDatePolicy.IsOverdue(terms.PaymentFor(component),asOf) ? paid == zero ? CrudeInvoiceState.Overdue : CrudeInvoiceState.PartPaidOverdue :
+                    PaymentDatePolicy.IsOverdue(terms.DueAt,asOf) ? paid == zero ? CrudeInvoiceState.Overdue : CrudeInvoiceState.PartPaidOverdue :
                     paid == zero ? CrudeInvoiceState.Open : CrudeInvoiceState.PartPaid;
                 invoiceBalances.Add(new(invoice.Id, component, allocation.ExactAmount, allocation.Amount,
-                    new(paid, allocation.Amount.Currency), new(open, allocation.Amount.Currency), terms.PaymentFor(component), state));
+                    new(paid, allocation.Amount.Currency), new(open, allocation.Amount.Currency), terms.DueAt, state));
                 totalInvoiced += allocation.Amount.Amount; totalPaid += paid;
             }
-            var exactOriginal = rate.Price.ExactTimes(terms.ContractQuantity).Scale(rate.Direction);
+            var exactOriginal = rate.Price.ExactTimes(contractQuantity).Scale(rate.Direction);
             var exactInvoiced = rate.Price.ExactTimes(priorQuantity).Scale(rate.Direction);
-            var original = Round(exactOriginal, terms.Rounding);
+            var original = Round(exactOriginal, rounding);
             cashBalances.Add(new(component, original, new(totalInvoiced, original.Currency), new(totalPaid, original.Currency),
                 new(original.Amount - totalPaid, original.Currency), new(original.Amount - totalInvoiced, original.Currency),
                 exactOriginal, exactInvoiced, exactOriginal.Subtract(exactInvoiced)));

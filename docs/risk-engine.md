@@ -17,12 +17,12 @@ qualify financial compilation, database loading or end-to-end throughput.
 The risk operation uses the same resolved financial environment as the header
 date selectors. Effective and knowledge coordinates select retained business
 state; the selected market frame supplies explicit valuation/observation cutoffs
-and exact observation pins. Under [D334](regional-closes.md#historical-views-always-latest),
-interactive session-bound reads use the in-force close and its pins, including
-prices recorded after a historical knowledge cutoff. Other business facts retain
-that cutoff. Retained jobs keep their exact admitted inputs, but the worker does
-not bind a close session: replay of close prices first recorded after the cutoff
-remains a [documented limitation](regional-closes.md#remaining-work).
+and exact observation pins. Under [D375](regional-closes.md#historical-views-known-at-the-cutoff),
+interactive reads select the close known in force for its session and business
+day at the explicit knowledge cutoff; later closes and prices cannot enter the
+view. Other business facts obey the same cutoff. Retained jobs keep their exact
+admitted inputs under their supported session modes, without an after-cutoff
+exception. Remaining close-session limits are [recorded separately](regional-closes.md#remaining-work).
 An actor's current authority accompanies that environment and is checked
 separately. A historical context never restores a historical permission.
 

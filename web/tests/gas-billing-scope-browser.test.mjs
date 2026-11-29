@@ -8,7 +8,7 @@ test('gas scope requires explicit source choices and a fresh preview before sche
  assert.equal(await evaluate("field('once').disabled"),true);
  await evaluate("field('business-date').value='2026-11-25';field('due').value='2026-11-25T12:00:00';field('choices').click();waiting");
  assert.equal(await evaluate("field('policy').value"),'');
- assert.match(await evaluate("field('policy').options[2].textContent"),/second-policy.*2026-12-01/);
+ assert.match(await evaluate("field('policy').options[2].textContent"),/second-policy.*Dec 1, 2026, 12:00 AM UTC/);
  await evaluate(`for(const key of ['policy','final','profile','rounding','discovery','knowledge','scheduled'])field(key).selectedIndex=1;field('books').options[0].selected=true;for(const [key,value]of Object.entries({from:'2021-01-01',to:'2021-01-03',name:'Synthetic reviewed scope',expires:'2026-11-25T16:00:00',delay:'0','page-size':'2',dispatch:'1',timeout:'30',attempts:'2'}))field(key).value=value;field('preview').click();waiting`);
  assert.equal(await evaluate("field('once').disabled"),false);
  assert.match(await evaluate("document.querySelector('#host').textContent"),/review required/);
@@ -28,6 +28,8 @@ test('Jobs invalidates a reviewed gas scope on timezone and context changes',{sk
  await evaluate("zone='America/Chicago';view.refresh()");
  assert.equal(await evaluate("field('once').disabled"),true);
  assert.equal(await evaluate("field('due').value"),'2026-11-25T06:00');
+ assert.match(await evaluate("field('policy').selectedOptions[0].textContent"),/Dec 31, 2025, 6:00 PM CST/);
+ assert.equal(await evaluate("field('policy').value"),JSON.stringify(['policy',2,'review']));
  await evaluate('view.contextChanged()');
  assert.equal(await evaluate("field('policy').value"),'');
  assert.equal(await evaluate("field('preview').disabled"),true);

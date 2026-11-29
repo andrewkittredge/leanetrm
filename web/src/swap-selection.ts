@@ -10,9 +10,9 @@ export function deliveryChoices(periods:readonly DeliveryPeriod[],resetFrequency
  const available=periods.filter(p=>p.resetFrequency===resetFrequency&&p.averagingMethod===averagingMethod);
  return{starts:[...new Set(available.map(p=>p.deliveryFrom))],ends:[...new Set(available.filter(p=>p.deliveryFrom===start).map(p=>p.deliveryTo))]};
 }
-export function filterSwapIndices<T extends {commodity:string;index:string;curve:string;definitionRevisionId:string}>(rows:readonly T[],commodity:string,search='',revision?:string):T[]{
+export function filterSwapIndices<T extends {commodity:string;index:string;indexName?:string;curve:string;curveName?:string;definitionRevisionId:string}>(rows:readonly T[],commodity:string,search='',revision?:string):T[]{
  const query=search.trim().toLowerCase().replaceAll('_',' ');
- return rows.filter(i=>i.commodity===commodity&&(!revision||i.definitionRevisionId===revision)&&`${i.index} ${i.curve}`.toLowerCase().replaceAll('_',' ').includes(query));
+ return rows.filter(i=>i.commodity===commodity&&(!revision||i.definitionRevisionId===revision)&&`${i.indexName??""} ${i.curveName??""} ${i.index} ${i.curve}`.toLowerCase().replaceAll('_',' ').includes(query));
 }
 
 // Choose only backend-supplied metadata for an explicitly selected market.

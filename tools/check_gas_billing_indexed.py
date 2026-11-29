@@ -51,7 +51,7 @@ def run_checks(url, query, manifest):
     claims = {(row['cashSlot'], row['day']): row for row in c.call('gas/billing/read', dict(context=after, tradeId=trade))['claims']}
     claim = claims[1, '2021-01-13']
     assert claim['supported'] and claim['profiles'] == [INDEXED] and claim['refusal'] is None, claim
-    assert claim['index'] == dict(code='synthetic_entry_daily', convention='named_index_daily_v1', spread='0.05'), claim
+    assert claim['index'] == dict(code='synthetic_entry_daily', name='Synthetic Entry Daily', convention='named_index_daily_v1', spread='0.05'), claim
     assert c.call('gas/billing/preview', preview(), expected=422)
     allocation = final('2021-01-13', '98')
 
@@ -215,7 +215,7 @@ def point_checks(c, context, trade):
     claims = {row['day']: row for row in read['claims']}
     claim = claims['2026-11-04']
     assert claim['supported'] and claim['completed'] and claim['profiles'] == [INDEXED] and claim['refusal'] is None, claim
-    assert claim['index'] == dict(code=None, convention='point_publications_v1', spread='0'), claim
+    assert claim['index'] == dict(code=None, name=None, convention='point_publications_v1', spread='0'), claim
     assert claims['2026-12-15']['supported'] and not claims['2026-12-15']['completed']
     obligation = c.call('gas/quantities/read', dict(context=context, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
     c.call('gas/quantities/record', dict(context=context, tradeId=trade, expectedRevision=read['expectedRevision'], operationId=str(uuid4()),

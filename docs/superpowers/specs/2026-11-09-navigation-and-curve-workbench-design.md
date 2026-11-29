@@ -1,6 +1,9 @@
 # Navigation, Reference Data console and curve workbench
 
-Status: proposed design, approved direction, not implemented.
+Status: historical design implemented by D365–D368, with later navigation
+refinements. The original layout below records the design at that time. Current
+setup lives in the Reference Data console, and D461 adds
+[desk-specific Scheduling](../../physical-workspace.md#scheduling-desks-d461).
 
 ## Intent
 

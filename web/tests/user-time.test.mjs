@@ -11,7 +11,7 @@ test('both repeated clocks render the same wall time for explicit backend disamb
 });
 
 import {zonedInput} from '../dist/user-time.js';
-const field=()=>({value:'',step:'1',listeners:{},addEventListener(name,fn){this.listeners[name]=fn;},after(n){this.offsets=n;}});
+const field=()=>({value:'',step:'1',dataset:{},listeners:{},addEventListener(name,fn){this.listeners[name]=fn;},after(n){this.offsets=n;}});
 const setup=(api)=>{const input=field();let zone='America/Chicago';const old=globalThis.document;globalThis.document={createElement:()=>({value:'',hidden:true,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;},setAttribute(){},replaceChildren(){}})};const control=zonedInput(input,()=>zone,api);globalThis.document=old;return {input,control,zone:value=>zone=value};};
 test('a resolved wall time preserves its instant when the user switches display to UTC',async()=>{
  let calls=0;const f=setup(async()=>{calls++;return{candidates:[{instant:'2026-11-02T15:00:00Z',offset:'-06:00'}]};});

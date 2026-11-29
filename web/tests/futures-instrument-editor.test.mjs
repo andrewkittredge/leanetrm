@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setCurveNames} from '../dist/market-view.js';
-import {futuresInstrumentEditor} from '../dist/futures-instrument-editor.js';
+import {futuresInstrumentEditor,futuresTermRows} from '../dist/futures-instrument-editor.js';
 class Element{
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.style={setProperty(){}};this.dataset={};this.attributes={};this.listeners={};this.value='';this.classList={add(){}};}
  append(...nodes){for(const n of nodes){n.parentElement=this;this.children.push(n);}}
@@ -28,4 +28,16 @@ test('catalog refresh drops an unavailable delivery filter and immediately offer
   assert.equal(byId('contract-date-clear').disabled,true,'unavailable filter is cleared');
   assert.deepEqual(byId('contract').options.map(o=>o.value),['',JSON.stringify([later.definitionRevisionId,later.curve,later.id])]);
  }finally{Object.assign(globalThis,prior);}
+});
+
+
+test('settlement terms show index and benchmark names without changing their identifiers',()=>{
+ const contract={curve:'synthetic',name:'Synthetic future',index:'synthetic_settlement_index',indexName:'Regional daily assessment',benchmarkName:'January benchmark',
+  basisSettlement:{index:{code:'synthetic_settlement_index'},benchmarkSeries:{code:'synthetic_benchmark_jan'},implementation:'synthetic_basis'},lotBasis:'fixed_contract_total',
+  firstTrading:null,eligibleFrom:'2031-01-01T00:00:00Z',lastTrading:'2031-02-01T00:00:00Z'};
+ const before=JSON.stringify(contract),rows=Object.fromEntries(futuresTermRows(contract,'UTC',()=> '0'));
+ assert.equal(rows['Settlement index'],'Regional daily assessment');
+ assert.equal(rows['Basis benchmark'],'January benchmark');
+ assert.equal(rows['Quantity basis'],'Fixed Contract Total');
+ assert.equal(JSON.stringify(contract),before);
 });

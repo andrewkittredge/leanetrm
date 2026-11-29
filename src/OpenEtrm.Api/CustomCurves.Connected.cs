@@ -105,7 +105,7 @@ public static partial class CustomCurves
             linked.Any(m=>m.Valuation.Snapshot.Definitions==snapshot.Definitions))
             throw Invalid("Each explicitly linked market requires one distinct original native source.");
         var ordinary=calculationContext is null&&linked.IsEmpty&&purpose==MarketPreparation.ValuationDependencies&&retained is null&&custom.Length==0&&
-            prices.All(price=>price.ContractObservation is null);
+            prices.All(price=>price.ContractObservation is null&&price.Assessment is null);
         ct.ThrowIfCancellationRequested();
         if(ordinary&&preparationScope?.Find(connection,database,data,snapshot,exact,dependencies) is {} reused)
         {
@@ -223,11 +223,13 @@ public static partial class CustomCurves
         // dependency remains. Qualify it before advertising a usable risk graph.
         foreach(var lookup in prices.Where(price=>price.Lookup is not null&&!price.UsesDeliveryMark).Select(price=>price.Lookup!).Distinct())
             _=IndexFixingPricing.Resolve(authority,lookup);
-        var observationLookups=prices.Where(price=>price.ContractObservation is not null)
-            .Select(price=>price.ContractObservation!).Distinct().ToImmutableArray();
+        var observationLookups=prices.Where(price=>price.ContractObservation is not null||price.Assessment is not null)
+            .Select(price=>price.ContractObservation??price.Assessment!.Select(frame.At)).Distinct().ToImmutableArray();
         if(!observationLookups.IsEmpty&&snapshot.MarketCutoff!=frame.At)
             throw new MarketDataException("contract_observation_context","This source consumer requires an explicit market cutoff equal to the valuation instant.");
-        var observationSamples=await ContractObservationSamples.Read(connection,database,data,frame,exact,observationLookups,ct,retained,sourceHistories);
+        var singleHeadActuals=prices.Where(price=>price.Assessment is {} assessment&&assessment.Assessment.FixingAt<=frame.At)
+            .Select(price=>price.Assessment!.Assessment).ToImmutableHashSet();
+        var observationSamples=await ContractObservationSamples.Read(connection,database,data,frame,exact,observationLookups,ct,retained,sourceHistories,singleHeadActuals);
         ContractObservationPricing? observationPricing=null;
         if(!observationSamples.IsEmpty)
         {

@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -51,7 +52,7 @@ export function unavailable(mode:Mode|null,repository:string|null):string|null{
 }
 
 /** The workspace's issue reporting policy, for an administrator. */
-export function setupIssueReportPolicy(root:HTMLElement,o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;identity:()=>string;can:()=>boolean;busy:()=>boolean}){
+export function setupIssueReportPolicy(root:HTMLElement,o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;identity:()=>string;can:()=>boolean;busy:()=>boolean;zone:()=>string}){
  const path='settings/issue-reports';
  const pending=new PendingCommand(code=>['issue_report_policy_input','issue_report_policy_conflict','issue_report_policy_version_conflict'].includes(code??''));
  const transport=actorTransport<RequestCommand>(()=>`openetrm.issue-report-policy.${o.identity()}`,()=>sessionStorage);
@@ -84,7 +85,7 @@ export function setupIssueReportPolicy(root:HTMLElement,o:{api:Api;act:(work:()=
   const status=make('p',current?`Version ${current.version}`:'No policy has been saved, so issue reporting is off.');status.setAttribute('role','status');
   actions.append(save,retry,reload);form.append(fields,actions,status);detail.append(form);
   const history=make('details');history.append(make('summary','Recent policy revisions'));
-  for(const revision of directory.policy.history)history.append(make('p',`Version ${revision.version} · ${revision.recordedAt} · ${revision.mode==='disabled'?'Off':`On, ${revision.dailyLimit} per person`}`));
+  for(const revision of directory.policy.history){const row=make('p');row.append(userTime(revision.recordedAt,o.zone(),`Version ${revision.version} · `,` · ${revision.mode==='disabled'?'Off':`On, ${revision.dailyLimit} per person`}`));history.append(row);}
   detail.append(history);follow();
   async function send(){
    if(version!==generation||owner!==o.identity())throw Error('The account changed. Reopen its settings.');

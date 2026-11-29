@@ -29,8 +29,9 @@ test('the mounted source editor discards stale responses and invalidates changed
  const nodes=[];
  class Element{
   constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.isConnected=true;this._value='';nodes.push(this);}
-  append(...children){children.forEach(child=>{child.parentElement=this;this.children.push(child);});}
+  append(...children){children.forEach(child=>{if(typeof child==='string'){this.textContent=child;return;}child.parentElement=this;this.children.push(child);});}
   replaceChildren(...children){this.children=[];this.append(...children);}
+  get options(){return this.children;}
   get firstElementChild(){return this.children[0];}
   setAttribute(){}
   set value(value){this._value=this.tag==='select'&&!this.children.some(c=>c.value===value)?'':value;}
@@ -43,7 +44,7 @@ test('the mounted source editor discards stale responses and invalidates changed
   const source={definitionRevisionId:'d',curve:'future',name:'Synthetic future',commodity:'gas',currencyCode:'usd',unit:'energy',quoteMultiplier:'1',contracts:[{contract,label:'Jan41',deliveryFrom:'2041-01-01',deliveryTo:'2041-02-01',expiry:'2040-12-28T18:00:00Z'}],selectionModes:['exact','prompt_offset'],rollRules:['contract_expiry_roll_v1'],expiryPolicies:['carry_final_settlement'],historyPolicies:['visible_corrections_at_cutoff_v1'],roles:['daily_settlement'],clocks:[{reference:ref,label:'UTC'}]};
   const terms={curve:'future',index:null,settlement:null,currency:'usd',deliveryFrom:'2041-01-01',deliveryTo:'2041-02-01',spread:'0',resetFrequency:'daily',averagingMethod:'arithmetic',contractObservations:{implementation:'contract_observation_source_v1',observations:[{ordinal:0,from:'2041-01-01',to:'2041-01-02',fixingAt:'2041-01-01T18:00:00Z'}]}};
   let contextId='a',payment={rule:'explicit_test'},resolve,work,request;
-  const editor=mountContractObservationTicket({host:new Element('section'),from:terms.deliveryFrom,to:terms.deliveryTo,sources:()=>[source],context:()=>({contextId}),calendarPolicy:()=>({implementation:'side_calendar_policy_v1',delivery:{applicable:true,calendar:ref},observation:{applicable:true,calendar:ref},payment:{applicable:true,calendar:ref}}),payment:()=>payment,spread:()=> '0',enabled:()=>true,busy:()=>false,
+  const editor=mountContractObservationTicket({zone:()=> 'UTC',host:new Element('section'),from:terms.deliveryFrom,to:terms.deliveryTo,sources:()=>[source],context:()=>({contextId}),calendarPolicy:()=>({implementation:'side_calendar_policy_v1',delivery:{applicable:true,calendar:ref},observation:{applicable:true,calendar:ref},payment:{applicable:true,calendar:ref}}),payment:()=>payment,spread:()=> '0',enabled:()=>true,busy:()=>false,
    api:async(_path,body)=>{request=body;return new Promise(done=>{resolve=done;});},run:task=>{work=task();},changed(){},quoteChanged(){}});
   const field=role=>nodes.find(n=>n.dataset.role===role),set=(role,value)=>{const control=field(role);control.value=value;control.onchange?.();};
   set('contract-curve','future');set('contract-selection-mode','exact');set('contract-exact',JSON.stringify(contract));

@@ -3,6 +3,20 @@
 D475: a recorded gas payment's lineage and revision reference name a binding;
 a payment is a fact and is never apportioned between bindings by the system.
 
+D474 adds [price-index names](reference-data.md#price-index-names-d474) through
+the existing reviewed display metadata contract. Index names accompany exact
+reference identities in presentation responses; calculation rows stay original.
+Current searches use applied names, and historical reads keep source metadata.
+
+D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
+A concrete monthly assessment cash Side composes with the existing physical
+crude Side. Actual publications and explicitly mapped forecasts have separate
+exact-version source relationships. Receipt quantities, price determinations,
+documents, payments and reviewed credit applications retain independent facts.
+The bounded local implementation includes native admission, retained history,
+scenario risk, populated upgrades and the ticket-to-cash workflow. Qualification
+and remaining boundaries are recorded in that contract.
+
 D472: a gas trade read's amend action names the policy it offers, and a running
 amendment's effective day is stated in the ticket, never chosen. A schedule
 view takes an optional binding coverage and shows only the values inside it.
@@ -113,7 +127,9 @@ native elapsed-time intervals.
 D439 lets a forward PPA amendment end later than the trade did; earlier periods keep
 their exact terms. D441 amends a scheduled swap that has started from a later month forward
 and keeps its started months locked; D442 reserves an amendment dated before the swap's
-latest settlement activity to the Trade supervisor role. Running gas and storage are designed, not built. D440 separates commercial
+latest settlement activity to the Trade supervisor role. D470 implements the first
+[running gas amendment](physical-gas-side.md#running-amendments-d470) increment;
+storage amendments and the listed gas adapters remain work. D440 separates commercial
 changes, which await their own confirmation, from book and memo changes, which
 carry the earlier one. See [amending a running trade](superpowers/specs/2026-11-20-running-trade-amendment-design.md).
 
@@ -131,8 +147,10 @@ exact source facts and personal close selections without saved context objects.
 D435 completes the [runtime context cutover](ephemeral-context-cutover.md).
 Contexts are constructed per operation and job attempt. Business facts, admitted
 job inputs and outcomes persist; generic context objects and their compatibility
-storage do not. Focused local qualification is recorded in the cutover contract;
-full CI and the fresh hosted installation remain release gates.
+storage do not. The pre-0376 transition requires a fresh installation/reseed;
+later releases do not repeat that reset. Focused qualification is recorded in the
+cutover contract, and the [verified hosted baseline](hosted-pilot.md#verified-release-baseline)
+has crossed this boundary with the full release gate passed.
 
 The commercial [gas storage contract](gas-storage-contract.md) owns its entitlement
 and daily ratchets independently of the physical facility (D432). Booking retains
@@ -321,7 +339,8 @@ force. See [gas billing](gas-cash-billing.md#selected-metadata-reads-d355).
 
 D354 groups the shared view context and bounds selected-frame correction reads.
 The close session and recorded date remain separate from the knowledge cutoff;
-help explains their meanings and the close-in-force exception. One authorized
+help explains the D375 rule that the close and its prices must be known at that
+cutoff. One authorized
 observation set decides both requested anchors and their correction siblings.
 Calendar frame reads reuse the existing exact-pin reader. No financial policy,
 tool shape, assistant runtime or grant changes. See [historical context](context.md#shared-context-header-and-selected-fact-reads-d354).
@@ -2609,13 +2628,13 @@ through all lazy/paged reads.
 
 The baseline requires a bitemporal historical environment: business/effective
 time and a knowledge cutoff. A user can select a past context and see trades,
-market information and their dependencies under that selection. D334 is an
-explicit exception: the latest recorded close for the selected regional session
-and business day is in force even when its close/pins were recorded after the
-cutoff. This condition is disclosed; reference/definition visibility and other
-facts retain the cutoff. Saved results keep their exact close; pilot close reports
+market information and their dependencies under that selection. D375 supersedes
+D334's former exception: select the close known in force for the selected regional
+session and business day at the explicit cutoff. Its prices, reference/definition
+visibility and other facts obey that same cutoff. Saved results keep their exact
+close; pilot close reports
 disclose replacement, while portfolio risk job views do not yet expose that status.
-See [regional closes](regional-closes.md#historical-views-always-latest) for this
+See [regional closes](regional-closes.md#historical-views-known-at-the-cutoff) for this
 policy and the remaining worker limitations.
 The server resolves the requested coordinates into an immutable context used by
 UI, API, agents, schedules, PV/risk, background jobs and exports.
@@ -2643,7 +2662,11 @@ column or allow later imports/corrections to leak into earlier knowledge.
 
 See [Historical context and temporal data](context.md) for coordinates, retention,
 market-observation rules, UI switching, date resolution and qualification gates.
-The resolver implementation is an open decision; the product requirement is not.
+Supported consumers implement engine commit-time certification with immutable
+publication receipts on stock PostgreSQL. Runtime contexts derive from that
+history; D469 adds the explicitly admitted 18-to-19 continuity path. Broader
+recovery and coverage qualification remains bounded by the
+[context contract](context.md) and [upgrade contract](postgresql-upgrade.md).
 
 Saved calculations retain immutable input manifests, result schemas and operator
 versions. Historical replay either uses the retained implementation or reports

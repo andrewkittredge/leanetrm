@@ -48,7 +48,7 @@ internal static class CrudePortfolio
                         throw Invalid("Every held crude instrument requires its complete retained delivery and cash programs.");
                     var members = programs.OrderBy(p => p.Slot).Select(p => new RetainedCrudeMember(p.SideId,
                         ExactDecimal.Parse(position.Head.Text(p.Slot switch { 0 => "direction", 1 => "consideration_direction", _ => "handling_fee_direction" })), p.Program)).ToImmutableArray();
-                    instrument = new(position.Binding, assignment, members);
+                    instrument = new(position.Binding, assignment, members,[..programs.SelectMany(p=>BookedScheduleLookups.Assessments(source.Data,p.Program))]);
                     instruments.Add(position.Binding, instrument);
                 }
                 var signs = new[] { "direction", "consideration_direction", "handling_fee_direction" };

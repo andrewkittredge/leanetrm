@@ -129,6 +129,7 @@ public static class ScheduleOperations
         ["constant_price"]=["numerator","denominator"], [OperatingContractScheduleSource.Operation]=["selection"], ["price_lookup"]=["selection"],
         [CurvePriceScheduleSource.Operation]=["selection","policy","from","to"],
         [ContractObservationScheduleSource.Operation]=["selectionAt","sampleAt","observationOrdinal","expiryPolicy","implementation"],
+        [AssessmentScheduleSource.Operation]=["selectionAt","sampleAt","observationOrdinal","expiryPolicy","implementation"],
         ["quantity_input"]=["stage"], ["quantity_literal"]=["numerator","denominator"],
         ["asset_capacity"]=["measure"], ["quantity_normalize"]=[],["quantity_add"]=[],
         ["quantity_scale"]=["numerator","denominator"],["quantity_transform"]=["numerator","denominator","implementation"],
@@ -149,6 +150,7 @@ public static class ScheduleOperations
         if(row.Operation==OperatingContractScheduleSource.Operation&&row.Parameters["selection"]!=OperatingContractScheduleSource.Selection)
             throw ScheduleDefinition.Error("The operating contract price requires its explicit flat-contract projection policy.");
         if(row.Operation==ContractObservationScheduleSource.Operation)ContractObservationScheduleSource.Require(row);
+        if(row.Operation==AssessmentScheduleSource.Operation)AssessmentScheduleSource.Require(row);
         if(row.Operation==CurvePriceScheduleSource.Operation)_=CurvePriceScheduleSource.Interval(row);
         if(row.Parameters.TryGetValue("numerator",out var numerator))
         {

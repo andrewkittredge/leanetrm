@@ -17,6 +17,7 @@ internal sealed record CrudePosition(JsonElement Head,JsonElement Book,JsonEleme
  internal string From=>Head.Text("delivery_from");
  internal string To=>Head.Text("delivery_to");
  internal string Curve=>Physical.Text("curve_code");
+ internal string[] ProjectionCurves=>new[]{Curve}.Concat(Physical.GetProperty("forecast_curves").EnumerateArray().Select(v=>v.GetString()!)).Distinct().Order(StringComparer.Ordinal).ToArray();
  internal string MarketLabel=>Physical.Text("curve_name");
  internal ReferenceRevision Reference=>new(Physical.Id("reference_catalog_id"),Physical.Id("reference_revision_id"));
  internal ReferenceKey Quantity=>new(Reference,Physical.Text("quantity_code"));
@@ -32,7 +33,7 @@ internal sealed record CrudePosition(JsonElement Head,JsonElement Book,JsonEleme
   tradeId=Trade,bindingId=Binding,instrumentId=Binding,revision=Head.Text("revision"),tradeReference=TradingReference.Trade(Head),instrumentReference=TradingReference.Instrument(Head),
   bookId=Book.Id("id"),book=Book.Text("name"),portfolioId=Book.Id("portfolio_id"),portfolio=Book.Text("portfolio"),
   instrumentType=CrudePositions.Type,contractIdentityKind="crude_instrument",contractId=Binding,definitionRevisionId=Definition,
-  curve=Curve,projectionCurves=new[]{Curve},marketKey=JsonSerializer.Serialize(new[]{Curve}),marketLabel=MarketLabel,
+  curve=Curve,projectionCurves=ProjectionCurves,marketKey=JsonSerializer.Serialize(ProjectionCurves),marketLabel=MarketLabel,
   commodity=new{code=Physical.Text("commodity_code"),name=Physical.Text("commodity_name")},
   grade=Physical.Text("grade_name"),facility=Physical.Text("facility_name"),custodyPoint=Physical.Text("custody_point_name"),
   direction=Head.Text("direction")=="1"?"receive":"deliver",considerationDirection=Head.Text("consideration_direction")=="1"?"receive":"pay",
@@ -40,7 +41,7 @@ internal sealed record CrudePosition(JsonElement Head,JsonElement Book,JsonEleme
   deliveryFrom=From,deliveryTo=To,lots=(string?)null,quantity=Head.Text("quantity"),unit=Physical.Text("unit"),quantitySpecification=Quantity,
   currency=Physical.Text("currency"),currencyReference=Currency,priceUnitReference=new{currency=Currency,quantity=Quantity,multiplier=Physical.Text("multiplier")},priceUnitLabel=PreviewData.PriceUnitLabel(Physical.Text("currency"),Physical.Text("unit"),Physical.Text("multiplier")),quoteMultiplier=Physical.Text("multiplier"),
   executedAt=Head.Text("executed_at"),bookingFacts=new{implementation=Head.Text("booking_implementation"),labelCapturedAt=Head.Text("label_captured_at")},
-  executionPrice=(string?)null,fixedPrice=Head.Text("fixed_price"),mark=(string?)null,markMinusPrice=(string?)null,executionPnl=(string?)null,
+  executionPrice=(string?)null,fixedPrice=Head.OptionalText("fixed_price"),mark=(string?)null,markMinusPrice=(string?)null,executionPnl=(string?)null,
   settlement="unprocessed",measure=CrudePositions.Measure,measureLabel="Crude contractual PV",quantityPolicy="standard_volume_total",
   presentValue=(string?)null,unavailableReason=(string?)null
  },TradingBlotter.Json)!.AsObject();
@@ -89,7 +90,8 @@ internal static class CrudePositions
    SELECT row_to_json(x)::text FROM(
     SELECT i.instrument_id,a.reference_catalog_id,a.reference_revision_id,a.code assignment_code,a.commodity_code,a.grade_code,a.facility_code,a.custody_point_code,a.curve_code,
      c.name curve_name,g.name grade_name,g.standard_temperature,g.temperature_scale,facility.name facility_name,custody.name custody_point_name,
-     q.quantity_code,q.currency_code,q.multiplier,co.name commodity_name,u.symbol unit,cu.display_code currency
+     q.quantity_code,q.currency_code,q.multiplier,co.name commodity_name,u.symbol unit,cu.display_code currency,
+     security.crude_assessment_forecast_curves(i.catalog_id,i.instrument_id) forecast_curves
     FROM trading.crude_instruments i
     JOIN market_data.crude_valuation_assignments a ON(a.catalog_id,a.revision_id,a.code)=(i.catalog_id,i.definition_revision_id,i.assignment_code)
     JOIN market_data.curves c ON(c.catalog_id,c.revision_id,c.code)=(a.catalog_id,a.revision_id,a.curve_code)
@@ -110,6 +112,7 @@ internal static class CrudePositions
    var rows=metadata[head.Id("instrument_id")].ToArray();
    if(rows.Length!=1||rows[0].Text("assignment_code")!=head.Text("assignment_code")||
     new[]{"curve_name","grade_name","facility_name","custody_point_name","quantity_code","currency_code","commodity_name","unit","currency"}.Any(name=>string.IsNullOrWhiteSpace(rows[0].Text(name))))throw Missing();
+   if(head.GetProperty("request").OptionalText("profile")==PhysicalCrudeStore.IndexedProfile&&rows[0].GetProperty("forecast_curves").GetArrayLength()==0)throw Missing();
    result.Add(new(head,selected[head.Id("book_id")],rows[0]));
   }
   await using var permission=ScheduleStore.Command(connection,"SELECT security.trading_access($1,'ReadTrades') AND security.market_access($1,'ReadMarketData')",manifest.CatalogId);

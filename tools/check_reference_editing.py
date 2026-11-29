@@ -35,7 +35,7 @@ def run_checks(query, manifest):
     assert editable=={'currencies':text('name','Name'),'commodities':text('name','Name'),
       'locations':descriptors,'location_types':text('description','Description'),'units':text('symbol','Display symbol',80),
       'exchanges':text('name','Name'),'clearing_houses':text('name','Name'),
-      'futures_products':text('name','Name'),'futures_series':text('series_label','Contract label')},'Unexpected editable reference policy'
+      'futures_products':text('name','Name'),'futures_series':text('series_label','Contract label'),'price_index_definitions':text('name','Name')},'Unexpected editable reference policy'
     assert query("SELECT security.reference_display_fields('locations')=ARRAY['name','latitude','longitude'];")=='t'
     # Every cloned reference FK must point inside the same qualified closure;
     # this catches a newly required dependency missing from the ordered inventory.
