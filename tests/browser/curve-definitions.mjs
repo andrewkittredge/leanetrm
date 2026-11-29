@@ -12,8 +12,11 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   "[...document.querySelectorAll('#curve-definition-target option')].some(o=>o.textContent.includes('Hourly physical price')&&o.disabled)&&[...document.querySelectorAll('#curve-definition-rule option')].some(o=>o.textContent.includes('Formula contracts')&&o.disabled)&&document.querySelector('#curve-definition-save').hidden");
  const choose=(id,text)=>`(()=>{const field=document.querySelector('#curve-definition-${id}');field.value=[...field.options].find(o=>o.textContent.includes(${JSON.stringify(text)})&&!o.disabled).value;field.dispatchEvent(new Event('change',{bubbles:true}));})()`;
  await set('#curve-definition-code','browser_gas_curve');await set('#curve-definition-name','Synthetic browser gas curve');
- for(const [id,text] of [['location','test_gas at test_hub_a'],['kind','Exchange futures'],['product','test_gas_future'],['quote','test_gas_outright'],['profile','test_uniform'],
-  ['mapping','curve_months'],['target','test_future_target'],['rule','Direct mark'],['role','Daily settlement'],['source','fixture'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
+ await evaluate(choose('kind','Exchange futures'));
+ for(const [id,value] of [['location','test_gas|test_hub_a'],['product','test_gas_future'],['quote','test_gas_outright'],['profile','test_uniform'],['target','test_future_target'],['source','fixture']])await set('#curve-definition-'+id,value);
+ for(const [id,text] of [['mapping','curve_months'],['rule','Direct mark'],['role','Daily settlement'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
+ await check('curve choices show readable names while retaining their exact reference values',
+  "document.querySelector('#curve-definition-location option:checked').textContent==='Gas at Hub A'&&['product','quote','profile','target','source'].every(id=>{const option=document.querySelector('#curve-definition-'+id+' option:checked');return option.value&&!option.textContent.includes('_');})");
  await set('#curve-definition-count','3');
  const series="[...document.querySelectorAll('#curve-definition-result tbody tr')].map(r=>r.cells[5].textContent).join()";
  const observed=`({error:document.querySelector('#error').textContent,rows:${series}})`;
