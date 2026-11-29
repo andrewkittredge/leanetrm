@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 
 type Field={key:string;label:string;min:number;max:number};
@@ -13,7 +14,7 @@ export function policyValues(fields:Field[],entered:Record<string,string>):Recor
 }
 
 /** The same bounded form serves two separately authorized operating policies. */
-export function setupOperatingPolicy(root:HTMLElement,kind:Policy['kind'],o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;identity:()=>string;can:()=>boolean;busy:()=>boolean}){
+export function setupOperatingPolicy(root:HTMLElement,kind:Policy['kind'],o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;identity:()=>string;can:()=>boolean;busy:()=>boolean;zone:()=>string}){
  const pending=new PendingCommand(code=>['operating_policy_input','operating_policy_conflict'].includes(code??''));
  const transport=actorTransport<RequestCommand>(()=>`openetrm.operating-policy.${kind}.${o.identity()}`,()=>sessionStorage);
  root.dataset.ownControls='';
@@ -34,9 +35,9 @@ export function setupOperatingPolicy(root:HTMLElement,kind:Policy['kind'],o:{api
    const label=make('label',field.label),input=make('input');input.type='number';input.required=true;input.min=String(field.min);input.max=String(field.max);input.step='1';input.value=String(policy.current.values[field.key]);input.dataset.policyField=field.key;label.append(input);fields.append(label);inputs.set(field.key,input);
   }
   const actions=make('div');actions.className='schedule-actions';const save=make('button','Save policy'),retry=make('button','Retry original request'),reload=make('button','Reload policy');save.type='submit';retry.type=reload.type='button';retry.hidden=!pending.command;reload.className=retry.className='secondary';save.disabled=!!pending.command;
-  const status=make('p',`Version ${policy.current.version} · ${policy.current.recordedAt}`);status.setAttribute('role','status');actions.append(save,retry,reload);form.append(fields,actions,status);detail.append(form);
+  const status=make('p');status.append(userTime(policy.current.recordedAt,o.zone(),`Version ${policy.current.version} · `));status.setAttribute('role','status');actions.append(save,retry,reload);form.append(fields,actions,status);detail.append(form);
   const history=make('details'),heading=make('summary','Recent policy revisions');history.append(heading);
-  for(const revision of policy.history)history.append(make('p',`Version ${revision.version} · ${revision.recordedAt} · ${revision.origin==='carried_forward'?'Carried-forward operating baseline':'Configured'}`));detail.append(history);
+  for(const revision of policy.history){const row=make('p');row.append(userTime(revision.recordedAt,o.zone(),`Version ${revision.version} · `,` · ${revision.origin==='carried_forward'?'Carried-forward operating baseline':'Configured'}`));history.append(row);}detail.append(history);
   async function send(){
    if(version!==generation||owner!==o.identity())throw Error('The account changed. Reopen its settings.');
    const command=pending.command!;const uncertain=pending.sending();transport.write(pending.command);save.disabled=retry.disabled=true;

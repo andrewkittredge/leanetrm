@@ -7,6 +7,12 @@ const assignment={code:'synthetic_assignment',definitionRevisionId:'exact-defini
 const profile={code:'physical_crude_standard_volume_v1',quantityBasis:'standard_volume_total',tolerance:'0',discounting:false};
 const fields={deliveryFrom:'2027-01-04T09:00:00Z',deliveryTo:'2027-01-05T09:00:00Z',quantity:'1000.125',direction:'receive',fixedPrice:'70.25',considerationDirection:'receive',paymentAt:'2027-02-01T12:00:00Z',handlingFeePaymentAt:'2027-02-05T00:00:00Z',feeMode:'none',handlingFee:'99',handlingFeeDirection:'pay'};
 const header={bookId:'book',legalEntityId:'entity',legalEntityRevision:3,counterpartyId:'party',counterpartyRevision:4};
+test('indexed request retains explicit assessment and per-date forecasts without sending a fixed price',()=>{
+ const indexed={...profile,code:'physical_crude_monthly_assessment_v1'},assessment={pricingMonth:'2027-01-01',publicationClock:{revision:{catalogId:'catalog',revisionId:'revision'},code:'clock'},publicationTime:'12:00',assessment:{curve:'actual',contractId:'a',seriesId:'b'},forecasts:[{day:'2027-01-04',source:{curve:'forecast',contractId:'c',seriesId:'d'}}],differential:'2',provisionalPrice:'75',provisionalDueAt:'2027-02-01T00:00:00Z'};
+ const request=crudeRequest({},header,assignment,indexed,{...fields,assessment});
+ assert.equal(request.fixedPrice,null);assert.deepEqual(request.assessment,assessment);
+ assert.throws(()=>crudeRequest({},header,assignment,indexed,fields),/assessment/i);
+});
 test('crude request retains references, decimal strings, independent cash direction and explicit selected profile',()=>{
  const r=crudeRequest({snapshotId:'snapshot'},header,assignment,profile,fields);
  assert.equal(r.definitionRevisionId,'exact-definition');assert.equal(r.assignmentCode,'synthetic_assignment');assert.equal(r.quantity,'1000.125');

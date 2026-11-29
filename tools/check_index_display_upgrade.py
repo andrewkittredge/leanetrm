@@ -31,7 +31,7 @@ def run_checks(query, manifest):
     original_properties = query(properties)
     descriptor = "security.reference_display_editor_fields(text)"
     definition = query(f"SELECT pg_get_functiondef('{descriptor}'::regprocedure);")
-    migration = (Path(__file__).resolve().parents[1] / 'db/migrations/0420_price_index_display_names.sql').read_text()
+    migration = (Path(__file__).resolve().parents[1] / 'db/migrations/0425_price_index_display_names.sql').read_text()
 
     # A drifted body, authority or execution setting cannot be silently replaced.
     for mutate, restore in [
@@ -75,4 +75,4 @@ def run_checks(query, manifest):
 
 
 if __name__ == '__main__':
-    main(checks=run_checks, through_migration='0419')
+    main(checks=run_checks, through_migration='0424')

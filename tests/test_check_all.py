@@ -574,6 +574,16 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn('--browser-check',crude[0])
         self.assertIn('--browser',crude[0])
 
+    def test_indexed_crude_upgrade_cash_and_browser_run_in_physical_partition(self):
+        for group in ('all', *ALL_GROUPS):
+            commands=[]
+            run_checks(Path('/pg'),Path('/dotnet'),Path('/browser'),group=group,run=lambda command,**options:commands.append(command))
+            selected=[command for command in commands if '--indexed-crude-check' in command]
+            self.assertEqual(len(selected),1 if group in ('all','physical') else 0)
+            if selected:
+                self.assertIn('--browser-check',selected[0])
+                self.assertEqual(selected[0][selected[0].index('--browser')+1],'/browser')
+
     def test_exercise_right_checks_run_once_in_managed_and_all(self):
         sdk = Path('/selected sdk/dotnet')
         market = 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj'

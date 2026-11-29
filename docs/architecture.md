@@ -5,6 +5,15 @@ the existing reviewed display metadata contract. Index names accompany exact
 reference identities in presentation responses; calculation rows stay original.
 Current searches use applied names, and historical reads keep source metadata.
 
+D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
+A concrete monthly assessment cash Side composes with the existing physical
+crude Side. Actual publications and explicitly mapped forecasts have separate
+exact-version source relationships. Receipt quantities, price determinations,
+documents, payments and reviewed credit applications retain independent facts.
+The bounded local implementation includes native admission, retained history,
+scenario risk, populated upgrades and the ticket-to-cash workflow. Qualification
+and remaining boundaries are recorded in that contract.
+
 D472: a gas trade read's amend action names the policy it offers, and a running
 amendment's effective day is stated in the ticket, never chosen. A schedule
 view takes an optional binding coverage and shows only the values inside it.

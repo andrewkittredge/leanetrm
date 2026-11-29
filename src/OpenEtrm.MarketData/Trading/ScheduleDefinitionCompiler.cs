@@ -207,6 +207,17 @@ public static partial class ScheduleDefinitionCompiler
                 {
                     var term=plan.Prices[n];var key=prefix+"/observation/"+n;int price;
                     if(term.FixedPrice is {} fixedPrice)price=Price(key,fixedPrice.At(term.FixedPriceDate??DateOnly.MinValue),plan);
+                    else if(term.Assessment is {} assessment)
+                    {
+                        var actual=assessment.Assessment;var forecast=assessment.Forecast;var unit=PriceUnit.FromQuote(actual.Quote);
+                        price=Row(key,"source",AssessmentScheduleSource.Operation,"price",plan,unit.Quantity,unit.Currency,unit.Multiplier.ToString(),
+                            AssessmentScheduleSource.Parameters(assessment),actual.From,actual.To);
+                        Binding(price,"market","contract_price",market:actual.Market);
+                        Binding(price,"quote","quote",reference:actual.Quote.Key);
+                        Binding(price,"settlement","settlement_source",reference:actual.Source,series:actual.Series,coordinate:actual.Role.ToString());
+                        Binding(price,"forecast_market","contract_price",market:forecast.Market);
+                        Binding(price,"forecast_settlement","settlement_source",reference:forecast.Source,series:forecast.Series,coordinate:forecast.Role.ToString());
+                    }
                     else if(term.ContractObservation is {} observation)
                     {
                         var unit=PriceUnit.FromQuote(observation.Quote);
@@ -450,7 +461,7 @@ public static partial class ScheduleDefinitionCompiler
             var sum=Row("side/pv","root","sum","money",null,currency:currency);
             for(var n=0;n<contributions.Count;n++)Edge(sum,"input",contributions[n],n);
             roots.Add(new("pv",sum,"pv"));
-            return new(side.Id,side switch {FixedSide{OperatingDefinition:not null} or FloatingSide{OperatingDefinition:not null}=>"operating",PhysicalGasSide=>"gas",PhysicalCrudeSide=>"crude",PhysicalLngCargoSide=>"lng",FixedSide=>"fixed",FloatingSide=>"floating",PowerPhysicalSide=>"power",CertificateDeliverySide=>"certificate",CapacityDeliverySide=>"capacity",_=>throw ScheduleDefinition.Error("Unknown Side family.")},
+            return new(side.Id,side switch {FixedSide{OperatingDefinition:not null} or FloatingSide{OperatingDefinition:not null}=>"operating",PhysicalGasSide=>"gas",PhysicalCrudeSide=>"crude",CrudeAssessmentSide=>"crude_assessment",PhysicalLngCargoSide=>"lng",FixedSide=>"fixed",FloatingSide=>"floating",PowerPhysicalSide=>"power",CertificateDeliverySide=>"certificate",CapacityDeliverySide=>"capacity",_=>throw ScheduleDefinition.Error("Unknown Side family.")},
                 DefinitionIdentity.For(side).Canonical,side.PricingBindingIdentity?.Canonical??"",ScheduleDefinition.CurrentSchema,ScheduleDefinition.CurrentGenerator,
                 rows,edges,bindings,roots,ports,grids);
         }

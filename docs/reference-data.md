@@ -85,7 +85,7 @@ quote, unit or publication sent by a selector. The managed API resolves names fo
 those exact references under the request's current authority and context, in a
 separate presentation result; it never replaces calculation reference rows.
 
-Migration 0420 leaves existing names null until explicitly authored. An unnamed
+Migration 0425 leaves existing names null until explicitly authored. An unnamed
 index is displayed with a readable formatting of its code; that compatibility
 label is not stored or used for pricing or identity. Current category and global
 search match applied names literally, including quotes and backslashes. Historical

@@ -3332,3 +3332,13 @@ header>div:first-child{flex:1 1 160px}
 .issue-report p{margin:0 0 6px;overflow-wrap:anywhere}
 .issue-report-status:empty{display:none}
 .issue-report-status{font-weight:600;margin:0 0 12px}
+
+.indexed-crude-summary{min-width:0;max-width:100%}
+.indexed-crude-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.indexed-crude-cards>.card{margin:0;min-width:0}
+.indexed-crude-summary details{min-width:0;max-width:100%}
+.indexed-crude-summary summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.indexed-crude-summary h4{margin:16px 0 10px}
+.indexed-crude-table{max-width:100%;overflow:auto;max-height:28rem}
+.indexed-crude-table table{width:100%}
+.indexed-crude-table td{max-width:28rem;overflow-wrap:anywhere}

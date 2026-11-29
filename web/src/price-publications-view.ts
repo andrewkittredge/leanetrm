@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {authoringLabel,latestPublications,publicationVersion,utcMicrosecondText} from './price-authoring-model.js';
 import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
 import {renderDataGrid,emptyGridLayout} from './data-grid.js';
@@ -193,9 +194,9 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   commodities.replaceChildren(...(catalog?.commodities.map(c=>{const checkbox=input('','checkbox');checkbox.value=c.reference.code;checkbox.checked=selected?.commodities.some(r=>r.code===c.reference.code)??false;return field(c.name,checkbox);})??[]));renderIndices();
   periods.replaceChildren();periodRow();assessmentDate.value=assessmentFrom.value=assessmentTo.value=release.value='';
   const occurrences=catalog?.occurrences?.filter(item=>selected&&item.occurrence.publication.id===selected.key.id&&item.occurrence.publication.version===selected.key.version)??[];
-  if(occurrences.length)resultTable(savedOccurrences,['Assessment date','Covered periods','Expected release · UTC'],occurrences.map(({occurrence:o})=>[o.assessmentDate,o.periods.map(p=>`${p.from} → ${p.to}`).join(', '),o.expectedReleaseAt]));else savedOccurrences.replaceChildren(help('No publication dates saved for this version.'));
+  if(occurrences.length)resultTable(savedOccurrences,['Assessment date','Covered periods','Expected release'],occurrences.map(({occurrence})=>[occurrence.assessmentDate,occurrence.periods.map(p=>`${p.from} → ${p.to}`).join(', '),userTime(occurrence.expectedReleaseAt,o.zone())]));else savedOccurrences.replaceChildren(help('No publication dates saved for this version.'));
   const received=catalog?.releases?.filter(r=>selected&&r.publication.id===selected.key.id&&r.publication.version===selected.key.version)??[];
-  if(received.length)resultTable(releases,['Index','Price','Price unit','Stage','Published · UTC','Received · UTC'],received.map(r=>[indexName(r.indexCode,selected?.indices.find(i=>i.key.code===r.indexCode)?.quote.code??''),r.value,catalog?.indices.find(i=>i.key.code===r.indexCode&&i.quote.code===selected?.indices.find(s=>s.key.code===r.indexCode)?.quote.code)?.unitLabel??'—',r.correctsReleaseId?`${r.stage} · correction`:r.stage,r.publishedAt,r.receivedAt]));else releases.replaceChildren(help('No received prices visible for this version.'));
+  if(received.length)resultTable(releases,['Index','Price','Price unit','Stage','Published','Received'],received.map(r=>[indexName(r.indexCode,selected?.indices.find(i=>i.key.code===r.indexCode)?.quote.code??''),r.value,catalog?.indices.find(i=>i.key.code===r.indexCode&&i.quote.code===selected?.indices.find(s=>s.key.code===r.indexCode)?.quote.code)?.unitLabel??'—',r.correctsReleaseId?`${r.stage} · correction`:r.stage,userTime(r.publishedAt,o.zone()),userTime(r.receivedAt,o.zone())]));else releases.replaceChildren(help('No received prices visible for this version.'));
   status.textContent=selected?`${selected.name} · version ${selected.key.version}. Saving appends a version; existing curves retain their exact references.`:'New publication · select its publisher, commodities and methodology.';sync();return true;
  }
  function definition():Definition{
@@ -217,7 +218,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   const response=await o.api<{coveredPeriods?:{from:string;to:string}[];expectedReleaseAt?:string}>('price-publications/preview',{snapshotId:o.snapshot(),definition:d,occurrence:occurrence(d.key)});if(!valid()||!occurrenceValid())return;
   resolved.replaceChildren(element('h3','Publication check'));
   if(response.coveredPeriods){const table=element('div');resultTable(table,['Covered from','Covered to · exclusive'],response.coveredPeriods.map(p=>[p.from,p.to]));resolved.append(table);}
-  if(response.expectedReleaseAt)resolved.append(help(`Expected release · ${response.expectedReleaseAt}`));
+  if(response.expectedReleaseAt){const release=help('');release.append(userTime(response.expectedReleaseAt,o.zone(),'Expected release · '));resolved.append(release);}
   const details=element('details');details.append(element('summary','Resolved schedule and fixing bindings'),element('pre',JSON.stringify(response,null,2)));resolved.append(details);
  }
  // Reads the catalogue again. Asked for a publication, it opens that one at its latest version, whichever publisher was listed.
