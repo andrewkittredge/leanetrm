@@ -1,4 +1,4 @@
--- D472: qualify retained paired-source samples at the job's pinned context.
+-- D473: qualify retained paired-source samples at the job's pinned context.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';

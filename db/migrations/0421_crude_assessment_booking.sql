@@ -1,4 +1,4 @@
--- D472: one retained monthly assessment Side, composed with owned crude delivery.
+-- D473: one retained monthly assessment Side, composed with owned crude delivery.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';

@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D472 implements [indexed crude through receipt cash](indexed-crude-cash.md)
+D473 implements [indexed crude through receipt cash](indexed-crude-cash.md)
 first: monthly assessment pricing, explicit provisional/final terms, exact
 receipt coverage and cumulative rounding, separate documents/payments and
 reviewed same-component credit applications. The bounded local implementation
@@ -2271,10 +2271,10 @@ populated additive-upgrade check preserves prior operational and cash history.
 Automated crude closes, amendments and cancellation remain further work.
 Production activation remains a separate release gate.
 
-D472 adds [monthly assessment crude consideration](indexed-crude-cash.md) with
+D473 adds [monthly assessment crude consideration](indexed-crude-cash.md) with
 explicit direct actual and forecast sources, booking, PV, scenario risk and
 receipt cash. D391's broader custom formula curves and explicit contract-roll
-policies remain separate consumers; D472 does not admit them as trade projections.
+policies remain separate consumers; D473 does not admit them as trade projections.
 
 D293 local implementation adds the [crude delivery setup workflow](crude-delivery-setups.md):
 versioned Save/Validate/Publish, separate exact delivery and pricing namespaces,

@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D472 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
+D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
 A concrete monthly assessment cash Side composes with the existing physical
 crude Side. Actual publications and explicitly mapped forecasts have separate
 exact-version source relationships. Receipt quantities, price determinations,

@@ -1,4 +1,4 @@
--- D472: immutable receipt determinations, documents and gross cash allocations.
+-- D473: immutable receipt determinations, documents and gross cash allocations.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';

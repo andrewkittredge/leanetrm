@@ -432,7 +432,7 @@ def main():
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
-            if args.indexed_crude_check and migration.name[:4] in ('0419','0420','0421','0422','0423'):
+            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424'):
                 crude_indexed_chain.append(migration)
                 continue
             if args.assistant_workspace_check and migration.name=='0415_assistant_page_identities.sql':

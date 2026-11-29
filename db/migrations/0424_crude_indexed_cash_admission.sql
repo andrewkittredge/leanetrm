@@ -1,4 +1,4 @@
--- D472: the existing receipt/title ledger and command journal admit indexed cash.
+-- D473: the existing receipt/title ledger and command journal admit indexed cash.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';

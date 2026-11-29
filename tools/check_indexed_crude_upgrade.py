@@ -74,7 +74,7 @@ def run_checks(url, query, manifest, migrations):
         return result
     before = retained_rows()
     for migration in migrations:
-        if migration.name.startswith('0422_'):
+        if migration.name.startswith('0423_'):
             check_lifecycle_guard(query, migration)
         query(migration.read_text())
     assert retained_rows() == before, 'Upgrade changed predecessor facts or retained executable bytes'

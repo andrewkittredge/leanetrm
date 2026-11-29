@@ -1,4 +1,4 @@
--- D472: independently bound assessment and forecast inputs for crude cash.
+-- D473: independently bound assessment and forecast inputs for crude cash.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';

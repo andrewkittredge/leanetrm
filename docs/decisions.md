@@ -8552,7 +8552,7 @@ billed from its billing panel.
 A billing preview or lifecycle review made before migration 0418 is stale after
 it: the reviewed payment now states its binding and coverage.
 
-## D472 — Monthly assessment crude purchases retain receipt-based cash corrections
+## D473 — Monthly assessment crude purchases retain receipt-based cash corrections
 
 The selected bounded purchase composes an owned physical crude Side, a concrete
 monthly assessment consideration Side and an optional independently signed fixed
