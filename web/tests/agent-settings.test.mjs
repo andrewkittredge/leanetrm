@@ -77,7 +77,7 @@ test("a version's rows state every field it was saved with, by name",()=>{
   assert.deepEqual(versionRows(version({tools:[],allowedRoles:[],caching:true,model:{...version().model,current:false}}),directory,instant).slice(2,7).map(r=>r[1]),
     ['Model one · model-one (Anthropic) · capability version 3 · no longer current','low','On','None','None']);
   // A role that no longer uses agents is still named as saved; an unknown tool or vendor cannot be shown.
-  assert.equal(versionRows(version({allowedRoles:['viewer','trader']}),directory,instant)[6][1],'viewer (no longer uses agents), Trader');
+  assert.equal(versionRows(version({allowedRoles:['viewer','trader']}),directory,instant)[6][1],'Viewer (no longer uses agents), Trader');
   assert.equal(versionRows(version({tools:['read_current_page','read_jobs']}),directory,instant)[5][1],'Read current page, Read jobs');
   assert.equal(versionRows(version({tools:['prepare_custom_curve','save_custom_curve_draft']}),directory,instant)[5][1],'Prepare proposed curve, Legacy curve save (requires approval)');
   for(const changes of [{tools:['read_everything']},{model:{...version().model,vendor:'unknown'}}])
@@ -129,7 +129,7 @@ test('the limits the API passes are stated with the fields they bound',()=>{
 
 test('an allowed role lacking a permission is named with the permission, from the structured refusal',()=>{
   assert.equal(agentRefusal({code:'agent_role_lacks_permission',role:'Viewer',permission:'UseAgents'}),
-    'The allowed role Viewer lacks UseAgents, which this version needs. Allow only roles that use agents and hold every permission its tools need.');
+    'The allowed role Viewer lacks Use Agents, which this version needs. Allow only roles that use agents and hold every permission its tools need.');
   // A refusal without its fields is still explained, never with invented names.
   assert.equal(agentRefusal({code:'agent_role_lacks_permission'}),'An allowed role lacks a permission this version needs. Allow only roles that use agents and hold every permission its tools need.');
   assert.equal(agentRefusal({code:'agent_role_lacks_permission',role:7,permission:'UseAgents'}),'An allowed role lacks a permission this version needs. Allow only roles that use agents and hold every permission its tools need.');

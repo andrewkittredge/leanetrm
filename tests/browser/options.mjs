@@ -82,7 +82,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
     document.querySelector('#options-expiries [aria-current=true]').dataset.expiry===${q(first.expiryAt)}&&
     document.querySelectorAll('#options-chain tbody tr').length===${listed.size}&&
     [...document.querySelectorAll('#options-chain tr.options-atm')].map(r=>r.dataset.strike).join()===${q(first.atTheMoneyStrike??'')}&&
-    document.querySelector('#options-facts').textContent.includes(${q(first.underlyingCode)})`,
+    document.querySelector('#options-facts').textContent.includes('Underlying future')&&!document.querySelector('#options-facts').textContent.includes('_')`,
    `[document.querySelectorAll('#options-chain tbody tr').length,[...document.querySelectorAll('#options-chain tr.options-atm')].map(r=>r.dataset.strike),document.querySelector('#options-facts').textContent]`);
   // Each side's delta is the stored figure to two decimals: a call's between 0 and 1, a put's between -1 and 0.
   const solved=surface.series.filter(s=>s.series.expiryAt===first.expiryAt&&s.analytics?.delta.value!=null);
@@ -100,12 +100,12 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
    `(cells=>cells.length>=${absent}&&cells.every(td=>td.textContent==='—'&&td.title.length>0))([...document.querySelectorAll('#options-chain td.options-missing-figure')])`,
    "[...document.querySelectorAll('#options-chain td.options-missing-figure')].map(td=>[td.dataset.series,td.title]).slice(0,5)");
   await check('the page states what its figures are and that Risk reports keep their own',
-   "/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/option_sensitivities_layers_v1/.test(document.querySelector('#options-basis').textContent)");
+   "/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/Option Sensitivities Layers · Version 1/.test(document.querySelector('#options-basis').textContent)");
   await check('the chain fits the page width',fitsWidth);
 
   await click(`#options-chain td[data-series="${call.series.code}"]`);
   await check('choosing a series shows its stored figures and offers its ticket and its surface',
-   `document.querySelector('#options-readout').textContent.includes(${q(call.series.code)})&&!!document.querySelector('#options-open-surface')&&!!document.querySelector('#options-book')&&
+   `document.querySelector('#options-readout').textContent.includes('Call')&&document.querySelector('#options-chain td.options-selected').dataset.series===${q(call.series.code)}&&!document.querySelector('#options-readout h3').textContent.includes('_')&&!!document.querySelector('#options-open-surface')&&!!document.querySelector('#options-book')&&
     document.querySelectorAll('#options-chain td.options-selected').length===7`,"document.querySelector('#options-readout').textContent");
   await click('#options-open-surface');
   await settled(`document.querySelector('#page-title').textContent==='Vol surfaces'&&document.querySelector('.vol-product-card[aria-pressed=true]')?.dataset.product==='nymex_on'&&
@@ -133,7 +133,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
    "['exchange','commodity','underlying','right','strike','side','lots','premium'].map(id=>document.querySelector('#option-'+id)?.value)");
   await evaluate('window.refuseOptionEntryValuation=false');await click('#nav-options');await choose('nymex_on');
   const listing=await evaluate(`${calls('options/listings')}.at(-1).answer`),underlying=listing.underlying;
-  await check('the chain names the exact future linked to this call',`document.querySelector('#options-underlying-open').textContent===${q(underlying.underlyingCode)}&&${q(underlying.underlyingCode===call.series.underlyingCode)}`);
+  await check('the chain gives its linked future a readable label',`document.querySelector('#options-underlying-open').textContent.length>0&&!document.querySelector('#options-underlying-open').textContent.includes('_')&&${q(underlying.underlyingCode===call.series.underlyingCode)}`);
   await evaluate('window.futureOutsideBookingWindow=true');await click('#options-underlying-open');
   await settled("!!document.querySelector('#contract-panel h2')?.offsetParent",30000);
   await check('a priced future outside its booking window can be inspected in the contract panel',
@@ -204,7 +204,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
   await check('each leg shows its implied volatility and delta, or a dash that says why, and a strategy figure that is missing says why',
    `[...document.querySelectorAll('#options-strategy-legs .options-leg-figure')].every(td=>td.textContent==='—'?td.title.length>0:/^-?[\\d.]+%?$/.test(td.textContent))&&
     [...document.querySelectorAll('#options-strategy-tiles .options-tile')].every(t=>t.querySelector('.options-tile-value').textContent==='—'?t.title.length>0:/^-?[\\d,.]+$/.test(t.querySelector('.options-tile-value').textContent))&&
-    /option_expiry_exercise_value_v1/.test(document.querySelector('#options-strategy-basis').textContent)&&/Risk reports keep theirs/.test(document.querySelector('#options-strategy-basis').textContent)`,
+    /Option Expiry Exercise Value · Version 1/.test(document.querySelector('#options-strategy-basis').textContent)&&/Risk reports keep theirs/.test(document.querySelector('#options-strategy-basis').textContent)`,
    "[document.querySelector('#options-strategy-legs').innerText,document.querySelector('#options-strategy-tiles').innerText]");
   await check('the dated curve at the valuation instant is drawn beside the expiry payoff, or the page says why there is none',
    `(label=>/Valuation/.test(label)||!!document.querySelector('#options-strategy-refused'))(document.querySelector('#options-strategy-chart .options-strategy-plot').getAttribute('aria-label'))`,
@@ -218,8 +218,8 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
   await enter('#options-strategy-lower','0');
   await click('#options-strategy-analyse');
   await settled(`${strategy}==='refused'`,60000);
-  await check('a range the backend refuses is said with its code, and the legs are kept',
-   `/strategy_price_range/.test(document.querySelector('#options-strategy-message').textContent)&&document.querySelectorAll('#options-strategy-legs tbody tr[data-series]').length===2`,
+  await check('a range refusal shows the backend explanation and keeps the exact refusal and legs',
+   `(r=>r.answer.code==='strategy_price_range'&&document.querySelector('#options-strategy-message').textContent.includes(r.answer.message)&&!document.querySelector('#options-strategy-message').textContent.includes('strategy_price_range'))(${calls('options/strategy/analyze')}.at(-1))&&document.querySelectorAll('#options-strategy-legs tbody tr[data-series]').length===2`,
    "document.querySelector('#options-strategy-message').textContent");
   await click('#options-strategy-clear');
   await check('Clear legs empties the strategy',`/No legs yet/.test(document.querySelector('#options-strategy-legs').textContent)&&document.querySelector('#options-strategy-analyse').disabled`);

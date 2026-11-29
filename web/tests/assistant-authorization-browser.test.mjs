@@ -11,7 +11,7 @@ test('assistant authorization and page prompts require explicit human controls',
     await evaluate(`(async()=>{
       window.calls=[];window.identity='synthetic_user';window.failSave=true;
       window.api=async(path,body)=>{calls.push({path,body:structuredClone(body)});
-        if(path==='assistant/actions/review')return {operation:'admin.update_v1',page:'users_access',body:{name:'<img src=x onerror=alert(1)>',enabled:true},parameters:{},context:{mode:'current',cutoff:'2026-01-01T00:00:00Z',frameId:null},status:'awaiting_user_approval'};
+        if(path==='assistant/actions/review')return {operation:'admin.update_v1',page:'users_access',body:{name:'<img src=x onerror=alert(1)>',enabled:true,id:'a1000000-0000-0000-0000-000000000010',ID:'a1000000-0000-0000-0000-000000000011',value:'No',amount:null},parameters:{E_A:'MODEL_2'},context:{mode:'current',cutoff:'2026-01-01T00:00:00Z',frameId:null},status:'awaiting_user_approval'};
         if(path==='assistant/actions/authorize')return {name:'Synthetic updated account'};
         if(path==='settings/ai/page-prompts')return {pages:[{id:'application',name:'Application',kind:'application'},{id:'curves',name:'Curves & prices',kind:'page'},{id:'tool:read_page_digest',name:'read_page_digest',kind:'tool'},{id:'provider_test:question',name:'Question',kind:'provider_test'}],configuration:{maximumLength:6000,prompts:[{page:'curves',version:3,instructions:'Synthetic existing guidance.'}]}};
         if(failSave){failSave=false;throw Object.assign(Error('Synthetic uncertain response'),{code:'response_unknown'});}return {version:4};
@@ -22,6 +22,8 @@ test('assistant authorization and page prompts require explicit human controls',
     assert.equal(await evaluate("calls.filter(c=>c.path.endsWith('/authorize')).length"),0,'opening a proposal performs no save');
     assert.equal(await evaluate('document.querySelector("dialog button").disabled'),true);
     assert.equal(await evaluate('document.querySelectorAll("dialog img").length'),0,'request text cannot execute HTML');
+    const details=await evaluate('document.querySelector("dialog pre").textContent');
+    for(const text of ['ID: "a1000000-0000-0000-0000-000000000010"','"ID": "a1000000-0000-0000-0000-000000000011"','Value: "No"','Amount: Not specified','"E_A": "MODEL_2"'])assert.ok(details.includes(text),text);
     await evaluate('document.querySelector("dialog button").click()');
     assert.equal(await evaluate("calls.filter(c=>c.path.endsWith('/authorize')).length"),0);
     await evaluate('document.querySelector("dialog input").checked=true;document.querySelector("dialog input").dispatchEvent(new Event("change"));document.querySelector("dialog button").click();new Promise(r=>setTimeout(r,20))');

@@ -30,8 +30,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  const last=path=>`window.observationRequests.filter(r=>r.path==='/api/custom-curves/${path}').at(-1)`;
  const detail=`({error:document.querySelector('#error')?.textContent,refusal:document.querySelector('#custom-curves-refusal')?.textContent,state:document.querySelector('#custom-curves-state')?.textContent,requests:window.observationRequests.slice(-2)})`;
  const observed=`.body.definition.nodes.find(n=>n.kind==='contract_observations')`;
- // A setting is chosen by the label the catalog gives its value.
- const offered=(key,value)=>{const field=operator.fields.find(f=>f.key===key);return field.type==='calendar'?catalog.calendars.find(c=>c.code===value)?.name??value:field.options.find(o=>o.value===value)?.label;};
+ // Calendar names are readable presentation; the preview must still send the fixture's exact calendar code.
+ const offered=(key,value)=>{const field=operator.fields.find(f=>f.key===key);return field.type==='calendar'?'Synthetic Crude Days':field.options.find(o=>o.value===value)?.label;};
  async function choose(key,value){
   const label=offered(key,value),selector='#custom-curve-property-'+key,index=await evaluate(`[...document.querySelector(${JSON.stringify(selector)}).options].find(o=>o.textContent===${JSON.stringify(label)})?.value`);
   if(index===undefined)throw Error('Missing offered choice '+key+' · '+label);await set(selector,index);
@@ -66,10 +66,12 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  await check('a new term has no chosen value and its periods are the catalog’s',`['Group','Weight','Position','Less position','Period'].every(f=>document.querySelector('[aria-label="'+f+' for term 1"]').value==='')&&JSON.stringify([...document.querySelector(${JSON.stringify(term('Period',1))}).options].filter(o=>o.value).map(o=>[o.value,o.textContent]))===${JSON.stringify(JSON.stringify(operator.fields.find(f=>f.key==='observationTerms').options.map(o=>[o.value,o.label])))}`);
  await click('#custom-curve-add-term');await click('#custom-curve-add-term');
  for(const [i,row] of TERMS.entries())for(const [field,value] of [['Group',row.group],['Weight',row.weight],['Position',row.position],['Less position',row.lessPosition],['Period',row.period]])await set(term(field,i+1),value);
- await selectObject('total');await click('#custom-curve-add-source');await set('#custom-curves-properties [data-input-port=source_1]',node);await set('[aria-label="Weight for source_1"]','1');
+ await selectObject('total');await click('#custom-curve-add-source');await set('#custom-curves-properties [data-input-port=source_1]',node);
+ await check('combination weights use readable, distinct connection labels',"(()=>{const first=document.querySelector('[aria-label=\"Weight for connection 1\"]'),second=document.querySelector('[aria-label=\"Weight for connection 2\"]');return first?.closest('label').textContent.startsWith('Connection 1 · ')&&second?.closest('label').textContent.startsWith('Connection 2 · ')&&!second.closest('label').textContent.includes('source_1');})()");
+ await set('[aria-label="Weight for connection 2"]','1');
  await click('#custom-curves-preview');
  await check('preview sends the typed terms with an explicit empty second position and shows the backend price 68.46',
-  `(()=>{const r=${last('preview')},n=r${observed};return r.status===200&&JSON.stringify(n.observationTerms)===${JSON.stringify(JSON.stringify(SENT))}&&n.inputs.source==='source_1'&&r.data.rows.length===1&&document.querySelector('#custom-curves-values').textContent.includes('68.46');})()`,detail);
+  `(()=>{const r=${last('preview')},n=r${observed},total=r.body.definition.nodes.find(n=>n.id==='total');return r.status===200&&JSON.stringify(n.observationTerms)===${JSON.stringify(JSON.stringify(SENT))}&&Object.entries(${JSON.stringify(SETTINGS)}).every(([key,value])=>n.parameters[key]===value)&&n.inputs.source==='source_1'&&JSON.stringify(total.panelWeights)===${JSON.stringify(JSON.stringify([{sourcePort:'differential',weight:'1'},{sourcePort:'source_1',weight:'1'}]))}&&r.data.rows.length===1&&document.querySelector('#custom-curves-values').textContent.includes('68.46');})()`,detail);
  await click('#custom-curves-save');
  await check('the saved draft is an observation formula whose terms are the ones sent',`(()=>{const r=${last('save')};return r.status===200&&r.data.kind==='observation_formula'&&JSON.stringify(r.data.definition.nodes.find(n=>n.kind==='contract_observations').observationTerms)===${JSON.stringify(JSON.stringify(SENT))};})()`,detail);
  await check('the library lists the saved curve under its kind',`document.querySelector('#custom-curves-library [data-recipe="${draft.id}|${draft.version}"]')?.getAttribute('aria-label').includes('Observation formula')&&document.querySelector('#custom-curves-kind-observation_formula')?.textContent==='Observation formula'`);

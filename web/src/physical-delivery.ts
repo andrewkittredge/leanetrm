@@ -1,4 +1,4 @@
-import {displayExactInstant,friendly} from './market-view.js';
+import {displayName,displayExactInstant,friendly} from './market-view.js';
 type Reference={revision:{catalogId:string;revisionId:string};code:string};
 type Column={code:string;label:string};
 export type PhysicalDeliveryRow={key:string;sideCode:string;period:string;start:string;end:string;direction:string;location:Reference;locationLabel:string;quantitySpecification:Reference;unit:string;contractual:string;selected:string;selectedTrack:string;sourceStatus:string;
@@ -23,8 +23,8 @@ export function physicalDeliveryGrid(view:PhysicalDeliveryView,zone:string){
  const fixed=['period','side','point','contract'];
  const keys=[...fixed,...view.tracks.map(t=>t.code),'selected','track','status','specification',...view.attributes.map(a=>'attribute:'+a.code),'start','end','direction','unit'];
  const headers=[view.periodLabel,'Side','Delivery point','Contract',...view.tracks.map(t=>t.label),'Selected input','Selected track','Source status','Quantity spec',...view.attributes.map(a=>a.label),'Start','End · exclusive','Direction','Unit'];
- const rows=view.rows.map(r=>[r.period,r.sideCode,r.locationLabel,r.contractual,...view.tracks.map(t=>r.heads.find(h=>h.kind===t.code)?.quantity??''),r.selected,friendly(r.selectedTrack),friendly(r.sourceStatus),r.quantitySpecification.code,...view.attributes.map(a=>r.attributes[a.code]??''),r.start,r.end,r.direction,r.unit]);
+ const rows=view.rows.map(r=>[r.period,displayName(r.sideCode),displayName(r.locationLabel),r.contractual,...view.tracks.map(t=>r.heads.find(h=>h.kind===t.code)?.quantity??''),r.selected,friendly(r.selectedTrack),friendly(r.sourceStatus),friendly(r.quantitySpecification.code),...view.attributes.map(a=>r.attributes[a.code]??''),r.start,r.end,friendly(r.direction),r.unit]);
  return{keys,headers,rows,rowKeys:view.rows.map(r=>r.key),numeric:[3,...view.tracks.map((_,i)=>i+4),4+view.tracks.length],
   displayRows:rows.map((row,i)=>row.map((value,c)=>keys[c]==='start'||keys[c]==='end'?displayExactInstant(value,zone):c>=4&&c<4+view.tracks.length&&view.rows[i].heads.find(h=>h.kind===view.tracks[c-4].code)?.status==='withdrawn'?'Withdrawn':value||'—')),
-  searchText:view.rows.map(r=>r.heads.map(h=>`${h.kind} ${h.status} ${h.evidence}`).join(' '))};
+  searchText:view.rows.map(r=>r.heads.map(h=>`${friendly(h.kind)} ${friendly(h.status)} ${h.evidence}`).join(' '))};
 }

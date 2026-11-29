@@ -30,7 +30,7 @@ test('a report says plainly what happened to it, and never claims an issue it do
  assert.match(reportStatus(report('uncertain',{errorCode:'outcome_unknown'})),/^Not confirmed/);
  assert.equal(reportStatus(report('failed',{errorCode:'tracker_refused'})),'Not created: the tracker refused it');
  assert.equal(reportStatus(report('failed',{errorCode:'tracker_unavailable'})),'Not created: the tracker could not be reached');
- assert.equal(reportStatus(report('failed',{errorCode:'synthetic_new_code'})),'Not created: synthetic_new_code');
+ assert.equal(reportStatus(report('failed',{errorCode:'synthetic_new_code'})),'Not created: Synthetic New Code');
 });
 
 test('the form is offered only when the installation has a tracker and the workspace turned reporting on',()=>{

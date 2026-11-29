@@ -22,7 +22,7 @@ export async function run(a){
  await evaluate('window.fetch=window.__scopeFetch');
  const row="[...document.querySelectorAll('#jobs-table tbody tr')].find(r=>r.textContent.includes('Synthetic browser gas processing'))";
  await evaluate(`${row}.querySelectorAll('button').forEach(b=>{if(b.textContent==='Pause')b.click()})`);await wait(idle);
- await check('new gas processing can be paused in Jobs',`${row}.textContent.includes('paused')`);
+ await check('new gas processing can be paused in Jobs',`${row}.textContent.includes('Paused')`);
  await evaluate(`[...${row}.querySelectorAll('button')].find(b=>b.textContent==='View lifecycle outcome').click()`);await wait(idle);
  await check('a saved scope is reported separately from executed bills',"document.body.textContent.includes('Executed bills: 0')");
  await check('gas processing fields fit the desktop viewport','document.documentElement.scrollWidth<=innerWidth');

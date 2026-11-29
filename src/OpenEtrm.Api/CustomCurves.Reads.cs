@@ -53,7 +53,7 @@ public static partial class CustomCurves
             await using var eligible=ScheduleStore.Command(connection,"SELECT security.custom_curve_uses_revision($1,$2,$3,$4)",
                 data.DefinitionRevision.CatalogId,recipe.Id,recipe.Version,await CurveVersionInputs.Resolve(database,connection,recipe.MarketRevisionId,ct));
             if(Equals(await eligible.ExecuteScalarAsync(ct),true)){var source=new{
-                label=$"{recipe.Definition.Name} ({recipe.Definition.Code}) · v{recipe.Version} · {recipe.Definition.Output}",kind=CurveKinds.Of(recipe.Definition),
+                name=recipe.Definition.Name,label=$"{recipe.Definition.Name} ({recipe.Definition.Code}) · v{recipe.Version} · {recipe.Definition.Output}",kind=CurveKinds.Of(recipe.Definition),
                 reference=new PublishedRecipeReference(data.DefinitionRevision.CatalogId,recipe.Id,recipe.Version,recipe.Definition.Output)};
                 publishedSources.Add(source);if(publishedHeads.Contains((recipe.Id,recipe.Version)))contextSources.Add(source);}
             else if(publishedHeads.Contains((recipe.Id,recipe.Version)))contextSourceStatus.Add(new{id=recipe.Id,available=false,reason="The published graph requires a different admitted source bundle."});
