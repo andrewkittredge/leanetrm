@@ -1,6 +1,6 @@
 import {mountIntervalDataWidget,intervalDataPoints} from './interval-data-widget.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,friendly,timeLabels} from './market-view.js';
+import {displayInstant,friendly,timeLabels,referenceName,displayName,distinctChoices} from './market-view.js';
 import {zonedInput} from './user-time.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {csvSegments} from './interval-series-csv.js';
@@ -50,7 +50,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
 
  function choose(id:string,placeholder:string,options:[string,string][]){
   const control=choice(id),value=control.value;
-  control.replaceChildren(new Option(placeholder,''),...options.map(([code,label])=>new Option(label,code)));
+  control.replaceChildren(new Option(placeholder,''),...distinctChoices(options.map(([value,label])=>({value,label}))).map(c=>new Option(c.label,c.value)));
   control.value=options.some(([code])=>code===value)?value:'';
  }
  function specifications(){choose('interval-series-specification','Choose a specification…',(catalog?.choices.specifications[choice('interval-series-kind').value]??[]).map(code=>[code,friendly(code)]));}
@@ -60,7 +60,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
  }
  function fillCatalog(selectedId:string|undefined){
   if(!catalog)return;
-  choose('interval-series-select',catalog.series.length?'Choose a series…':'No series defined yet',catalog.series.map(s=>[s.id,`${s.name} · ${s.code}`]));
+  choose('interval-series-select',catalog.series.length?'Choose a series…':'No series defined yet',catalog.series.map(s=>[s.id,referenceName(s.name,s.code)]));
   choice('interval-series-select').value=selectedId&&catalog.series.some(s=>s.id===selectedId)?selectedId:catalog.series.find(s=>s.head>0)?.id??catalog.series[0]?.id??'';
   choose('interval-series-kind','Choose a kind…',Object.keys(catalog.choices.specifications).map(kind=>[kind,friendly(kind)]));
   choose('interval-series-clock','Choose a clock…',catalog.choices.clocks.map(code=>[code,friendly(code)]));
@@ -105,7 +105,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
   // Knowledge times show seconds, with an offset where a repeated clock makes two of them alike. A revision has one Known from, shared by its change rows.
   const known=timeLabels([reading.knownAt,...log.revisions.map(r=>r.knownFrom)],zone,true),knownFrom=new Map(log.revisions.map((r,i)=>[r.revision,known[i+1]]));
   get('interval-series-values-note').textContent=`${count===0?'No records available. ':''}${count} ${count===1?'interval has':'intervals have'} a value · latest revision ${reading.head} known at ${known[0]}${catalog?.canRevise&&!current?' · Reload to correct current values.':''}`;
-  const title=series()?.name??'Interval data',unit=friendly(series()?.specification??'');
+  const title=displayName(series()?.name??'Interval data'),unit=friendly(series()?.specification??'');
   widget.show({scope,title,caption:`${friendly(series()?.kind??'')} · ${unit}`,headers:['Start','End','Value','Revision'],
    rows:reading.rows.map((r,i)=>[labels[i],labels[count+i],r.value,String(r.revision)]),numeric:[2,3],
    chart:{title,axis:'delivery',axisName:'Delivery interval',unit,dense:true,series:[{name:title,points:intervalDataPoints(reading.rows,labels)}]},
@@ -175,7 +175,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
  async function defined(receipt:Receipt,command:RequestCommand){
   for(const id of ['interval-series-code','interval-series-name'])field(id).value='';
   for(const id of ['interval-series-kind','interval-series-specification','interval-series-clock','interval-series-minutes'])choice(id).value='';
-  get('interval-series-defined').textContent=`Defined ${command.body.code}. Import values to give it its first revision.`;
+  get('interval-series-defined').textContent=`Defined ${friendly(command.body.code)}. Import values to give it its first revision.`;
   await fetchCatalog(receipt.seriesId);
  }
  async function revise(selected:Series,segments:{start:string;values:(string|null)[]}[]){

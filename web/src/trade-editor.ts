@@ -1,7 +1,7 @@
 import {dealFormatEditor} from './deal-format-editor.js';
 import {tradeAnnotations,bookingRows,historyBooking,type PartyCatalog,type Trader,type Annotation} from './trade-annotations.js';
 import {futuresInstrumentEditor,futuresTermRows} from './futures-instrument-editor.js';
-import {publicText,displayInstant,timeLabels} from './market-view.js';
+import {publicText,displayInstant,timeLabels,displayName} from './market-view.js';
 import {futuresContractKey,futuresSelectionKey,type FuturesContract} from './futures-contract.js';
 import type {RequestCommand} from './pending-command.js';
 import {trackEdits} from './edit-tracking.js';
@@ -39,7 +39,7 @@ export function tradeHistory(detail:Detail,zone:string,formats:HoldingFormats,po
 export function tradeTerms(detail:Detail,zone:string,formats:HoldingFormats,unit:string):TermSection[]{
  const s=detail.state,book=detail.catalog.books.find(b=>b.id===s.bookId),key=futuresSelectionKey(s),contract=detail.catalog.contracts.find(c=>futuresContractKey(c)===key);
  return [
-  {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${s.kind==='booked'?'Booked':'Amended'}`],['Book',book?`${book.portfolio} · ${book.name}`:'Unavailable book'],...bookingRows(s,zone)]},
+  {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${s.kind==='booked'?'Booked':'Amended'}`],['Book',book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Unavailable book'],...bookingRows(s,zone)]},
   {title:'Position',rows:[['Lots',minus(s.lots)],['Execution price',`${minus(formats.price(s.executionPrice))} ${unit}`]]},
   {title:'Contract',rows:contract?futuresTermRows(contract,zone,value=>formats.mark(value)):[['Contract terms','Retained contract terms are unavailable in this selectable catalog.']]},
  ];
@@ -110,7 +110,7 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   const state=detail.state,books=detail.catalog.books;annotations.populate(detail.catalog.bookingActor,detail.catalog,state);
   text('trade-editor-reference',`${state.tradeReference} · ${state.instrumentReference} · Revision ${state.revision}`);
   field('trade-revision').value=String(state.revision);
-  field('trade-book').replaceChildren(...books.map(b=>new Option(publicText(`${b.portfolio} · ${b.name}`),b.id)));field('trade-book').value=state.bookId;
+  field('trade-book').replaceChildren(...books.map(b=>new Option(publicText(`${displayName(b.portfolio)} · ${displayName(b.name)}`),b.id)));field('trade-book').value=state.bookId;
   const key=futuresSelectionKey(state);instrument.populate(detail.catalog.contracts,key);
   if(!detail.catalog.contracts.some(c=>futuresContractKey(c)===key)){const retained=new Option('Retained dated contract',key);retained.disabled=true;field('trade-contract').append(retained);field('trade-contract').value=key;}
   field('trade-lots').value=state.lots;field('trade-price').value=state.executionPrice;field('trade-reason').value='';amendEdits.clear();

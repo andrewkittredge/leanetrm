@@ -1,3 +1,4 @@
+import {evidenceText} from './evidence-display.js';
 import type {Editor,Terms} from './ppa-contract.js';
 import type {Reference} from './desk-model.js';
 import {amountText,rationalText,prepareAmountDisplay} from './amount-display.js';
@@ -53,7 +54,7 @@ export function mountPpaCashPreview(host:HTMLElement,o:{api:Api;act:(work:()=>Pr
   const [bindingId,sideId]=JSON.parse(selected.value),{instrument}=originalTerms(o.editor,bindingId),t=instrument.terms;
   currency.textContent=`Payment currency: ${termCurrency(t)} · rounding stage: complete payment total`;
   retained=lineages.find(l=>l.original_binding_id===bindingId&&l.original_side_id===sideId);
-  if(retained){identity=retained.id;increment.value=retained.rounding==='cash_2dp_half_even_per_occurrence_v1'?'0.01':retained.rounding_increment??'';tie.value=retained.rounding==='cash_2dp_half_even_per_occurrence_v1'?'to_even':retained.rounding_tie_rule??'';status.textContent='Retained immutable payment terms.';evidence.textContent=JSON.stringify(retained,null,2);}
+  if(retained){identity=retained.id;increment.value=retained.rounding==='cash_2dp_half_even_per_occurrence_v1'?'0.01':retained.rounding_increment??'';tie.value=retained.rounding==='cash_2dp_half_even_per_occurrence_v1'?'to_even':retained.rounding_tie_rule??'';status.textContent='Retained immutable payment terms.';evidence.textContent=evidenceText(retained);}
   sync();
  }
  function sync(){panel.inert=o.busy();increment.disabled=tie.disabled=o.busy()||!!retained;preview.disabled=o.busy()||!identity;plan.disabled=o.busy()||!selected.value;read.disabled=o.busy();}
@@ -69,7 +70,7 @@ export function mountPpaCashPreview(host:HTMLElement,o:{api:Api;act:(work:()=>Pr
   if(!identity||!month.value)throw Error('Select retained payment terms and one complete operating month.');const token=++generation;
   const result=await o.api<Preview>('settlement/ppa/preview',{snapshotId:o.snapshot(),lineageId:identity,expectedRevision:o.editor.head.revision,month:month.value+'-01',knownAt:await o.known()});
   await prepareAmountDisplay({cashAmount:result.exactCash,presentValue:result.roundedCash,contribution:result.roundingDifference},body=>o.api<string[]>('amounts/display',body));if(token!==generation)return;
-  const text=(v:Preview['exactCash'])=>amountText(rationalText(v)!,'money');output.replaceChildren(el('p',`Exact cash ${text(result.exactCash)} · rounded cash ${text(result.roundedCash)} ${currencyLabel(result.roundingTerms.currency)} · rounding difference ${text(result.roundingDifference)}`));evidence.textContent=JSON.stringify(result,null,2);
+  const text=(v:Preview['exactCash'])=>amountText(rationalText(v)!,'money');output.replaceChildren(el('p',`Exact cash ${text(result.exactCash)} · rounded cash ${text(result.roundedCash)} ${currencyLabel(result.roundingTerms.currency)} · rounding difference ${text(result.roundingDifference)}`));evidence.textContent=evidenceText(result);
  });
  sync();return {sync,dispose(){generation++;panel.inert=true;}};
 }

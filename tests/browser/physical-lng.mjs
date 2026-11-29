@@ -15,8 +15,10 @@ export async function run(a){
  for(const [key,value] of [['commodity','synthetic_lng'],['product','synthetic_lng_product'],['loadFacility','synthetic_lng_load_terminal'],['loadCustody','synthetic_lng_load_custody'],['dischargeFacility','synthetic_lng_discharge_terminal'],['dischargeCustody','synthetic_lng_discharge_custody'],['energyQuantityCode','synthetic_lng_energy'],['clock','test_utc'],['profile','fixed_gross_discharge_energy_v1'],['quantityCode','synthetic_lng_mass'],['quantityUnit','metric_tonne'],['edition','incoterms_2020'],['rule','incoterms_2020_cif'],['namedPlace','synthetic_lng_named_port'],['direction','receive'],['considerationDirection','pay'],['loadFrom','2021-01-03T00:00'],['loadTo','2021-01-04T00:00'],['dischargeFrom','2021-01-14T00:00'],['dischargeTo','2021-01-15T00:00'],['paymentAt','2021-02-01'],['quantity','980'],['fixedPrice','10']])await set('#lng-'+key,value);
  await check('inapplicable calendar purposes remain disabled after editor synchronization',"[...document.querySelectorAll('#lng-page [data-calendar-purpose][hidden] select')].every(n=>n.disabled)");
  await check('LNG calendar choices stay blank even for a sole eligible version',"[...document.querySelectorAll('#lng-page [data-side-calendar]')].every(n=>n.value==='')");
+ const calendar=JSON.stringify(['10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','test_utc_every_day']);
  for(const id of ['lng-delivery-calendar','lng-consideration-calendar']){
-  await set('#'+id+'-shared',await evaluate(`[...document.querySelector('#${id}-shared').options].find(o=>o.textContent.startsWith('test_utc_every_day')).value`));
+  await set('#'+id+'-shared',calendar);
+  await check('LNG shared calendar keeps its exact version with a readable caption',`document.querySelector('#${id}-shared').value===${JSON.stringify(calendar)}&&document.querySelector('#${id}-shared').selectedOptions[0].textContent.includes('UTC Every Day')&&!document.querySelector('#${id}-shared').selectedOptions[0].textContent.includes('_')`);
   await evaluate(`document.querySelector('#${id}-shared').parentElement.querySelector('button').click()`);
  }
  await click('input[name=lng-conversion][value=factor]');await set('#lng-conversionCode','synthetic_lng_factor');

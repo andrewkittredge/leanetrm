@@ -1,3 +1,5 @@
+import {evidenceText} from './evidence-display.js';
+import {friendly} from './market-view.js';
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 type Result={runId:string;sourceContextId:string;knownAt:string;mode:'manual'|'review'|'automatic'|'discovery';recordedAt:string;proposal:unknown;outcome:unknown};
 type Report={job:{id:string;name:string;state:string};close:{id:string;name:string;at:string;businessDate:string}|null;definition:{kind?:string;action?:string;target?:{handler?:string};policyId?:string;policyRevision?:number;settings?:unknown;source?:unknown};scope?:{counts:Record<string,number>;executed:number;proposals:number;childJobs:number;scanSourceRunId:string|null;completedSourceRunId:string|null};results:Result[]};
@@ -5,7 +7,7 @@ export function setupLifecycleJobReport(host:HTMLElement,o:{api:<T>(path:string,
  let generation=0,report:Report|undefined;
  function draw(){
   host.replaceChildren();host.hidden=!report;if(!report)return;
-  host.append(element('h3',report.job.name),element('p',`Lifecycle task · ${report.job.state}`));
+  host.append(element('h3',report.job.name),element('p',`Lifecycle task · ${friendly(report.job.state)}`));
   if(report.close)host.append(element('p',`${report.close.name} · business date ${report.close.businessDate} · ${o.instant(report.close.at)}`));
   else host.append(element('p','Gas delivery processing · retained operating inputs'));
   if(report.scope){
@@ -20,7 +22,7 @@ export function setupLifecycleJobReport(host:HTMLElement,o:{api:<T>(path:string,
    const section=element('section');section.append(element('h4',labels[result.mode]),element('p',`Known as of ${o.instant(result.knownAt)} · recorded ${o.instant(result.recordedAt)}`));
    if(result.mode==='review'&&!report.close)section.append(element('p','The task retained a billing proposal. Reopen the trade’s Billing & corrections view to review its current quantity evidence before recording cash.'));
    if(result.mode==='review'&&report.close)section.append(element('p','The task prepared a proposal without recording financial effects. Open Lifecycle, select this recorded close and review the occurrence against its current native state before recording it.'));
-   const details=element('details');details.append(element('summary','Retained occurrence evidence'));const body=element('pre');body.textContent=JSON.stringify({runId:result.runId,sourceContextId:result.sourceContextId,policy:{id:report.definition.policyId,revision:report.definition.policyRevision},settings:report.definition.settings,proposal:result.proposal,outcome:result.outcome},null,2);details.append(body);section.append(details);host.append(section);
+   const details=element('details');details.append(element('summary','Retained occurrence evidence'));const body=element('pre');body.textContent=evidenceText({runId:result.runId,sourceContextId:result.sourceContextId,policy:{id:report.definition.policyId,revision:report.definition.policyRevision},settings:report.definition.settings,proposal:result.proposal,outcome:result.outcome});details.append(body);section.append(details);host.append(section);
   }
   if(o.openLifecycle&&report.close){const open=element('button','Open Lifecycle');open.type='button';open.className='secondary';open.disabled=o.busy();open.onclick=()=>{if(!o.busy())o.openLifecycle!();};host.append(open);}
  }

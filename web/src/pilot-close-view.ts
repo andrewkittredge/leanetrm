@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import {zonedInput} from './user-time.js';
 
 type Choice={value:string;label:string};
@@ -38,17 +39,17 @@ export function setupPilotClose(options:{api:<T>(path:string,body?:unknown)=>Pro
   const [result,sessions]=await Promise.all([options.api<Catalog>('jobs/pilot-close/catalog'),options.api<{sessions:{code:string;name:string;state:string}[]}>('close-sessions/catalog')]);
   if(request!==generation||identity!==options.identity())return;
   // A retained or generated close is recorded for a session chosen explicitly (D334).
-  const published=sessions.sessions.filter(s=>s.state==='published').map(s=>({value:s.code,label:s.name}));
+  const published=sessions.sessions.filter(s=>s.state==='published').map(s=>({value:s.code,label:displayName(s.name)}));
   choices('session',published);choices('anchor-session',published);
   if(!result||!Array.isArray(result.valuationPolicyChoices)||!policies.every(p=>Array.isArray(result.policies?.[p])))throw Error('Pilot policies are incomplete. Reload before configuring a job.');
   catalog=result;get('pilot-close-warning').textContent=result.warning;
-  choices('prior',result.priorCloses.map(c=>({value:c.id,label:`${c.name} · ${options.instant(c.at)}`})));
-  choices('anchor',result.anchorFrames.map(f=>({value:f.id,label:`${f.name} · ${options.instant(f.at)}`})));
+  choices('prior',result.priorCloses.map(c=>({value:c.id,label:`${displayName(c.name)} · ${options.instant(c.at)}`})));
+  choices('anchor',result.anchorFrames.map(f=>({value:f.id,label:`${displayName(f.name)} · ${options.instant(f.at)}`})));
   choices('anchor-scope',result.anchorScopes);
-  choices('source',result.sources.map(s=>({value:s.code,label:s.name})));choices('policy',result.valuationPolicyChoices);
+  choices('source',result.sources.map(s=>({value:s.code,label:displayName(s.name)})));choices('policy',result.valuationPolicyChoices);
   choices('frequency',result.scheduleChoices);
   for(const p of policies)choices(p,result.policies[p]);
-  for(const [id,values] of [['books',result.books.map(b=>({value:b.id,label:b.name}))],['curves',result.curves.map(c=>({value:c.code,label:c.name}))]] as const)
+  for(const [id,values] of [['books',result.books.map(b=>({value:b.id,label:displayName(b.name)}))],['curves',result.curves.map(c=>({value:c.code,label:displayName(c.name)}))]] as const)
    get<HTMLSelectElement>('pilot-close-'+id).replaceChildren(...values.map(v=>new Option(v.label,v.value)));
   for(const [id,limits] of [['seed',result.fields.seed],['bump-ticks',result.fields.bumpTicks],['timeout',result.fields.timeoutSeconds],['attempts',result.fields.maximumAttempts]] as const){input(id).setAttribute('min',String(limits.minimum));input(id).setAttribute('max',String(limits.maximum));}
   get('pilot-close-form').hidden=!result.canCreate;get('pilot-close-anchor-form').hidden=!result.canCreate;moves();sync();

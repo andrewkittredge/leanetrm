@@ -3,7 +3,7 @@ import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import type {RequestCommand} from './pending-command.js';
 import {trackEdits} from './edit-tracking.js';
 import {zonedInput} from './user-time.js';
-import {displayInstant,referenceName,friendly} from './market-view.js';
+import {friendly,displayInstant,referenceName} from './market-view.js';
 import {displayPaymentDate} from './payment-date.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type IndexTerms={code:string|null;name?:string;convention:string;spread:string};
@@ -68,7 +68,7 @@ export function setupGasBilling(host:HTMLElement,o:{api:Api;context:()=>Record<s
    options('rounding',[[data.roundingPolicy,'Currency minor units · ties to even']],get<HTMLSelectElement>('rounding').value);
    options('reason',data.correctionReasons.map(r=>[r,r.replaceAll('_',' ')]),get<HTMLSelectElement>('reason').value);
    get('zone').textContent='Display timezone: '+o.zone()+'. Corrections require an explicit due time.';
-   renderRegularTable(get('history'),'gas-billing:'+o.tradeId,o.tradeId,['Day','Cash component','Revision','Restated total','New contribution','Currency','Due','Cause','Evidence'],data.determinations.map(d=>[d.day,data.claims.find(c=>c.cashSlot===d.cash_slot&&c.day===d.day)?.code??String(d.cash_slot),String(d.ordinal),d.rounded_total,d.contribution,d.currency_code,d.ordinal===1?displayPaymentDate(d.due_at):displayInstant(d.due_at,o.zone()),d.reason??'Original',d.evidence]),[2,3,4],()=>busy);
+   renderRegularTable(get('history'),'gas-billing:'+o.tradeId,o.tradeId,['Day','Cash component','Revision','Restated total','New contribution','Currency','Due','Cause','Evidence'],data.determinations.map(d=>[d.day,friendly(data.claims.find(c=>c.cashSlot===d.cash_slot&&c.day===d.day)?.code??String(d.cash_slot)),String(d.ordinal),d.rounded_total,d.contribution,d.currency_code,d.ordinal===1?displayPaymentDate(d.due_at):displayInstant(d.due_at,o.zone()),d.reason??'Original',d.evidence]),[2,3,4],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite&&!o.readOnly?'Select and preview one completed delivery claim.':'Billing history is read only in this context.';
   }catch(error){if(!disposed)message.textContent=String(error);}
   finally{busy=false;if(!disposed)sync();}
@@ -94,7 +94,7 @@ export function setupGasBilling(host:HTMLElement,o:{api:Api;context:()=>Record<s
    const correctionDueAt=p.previousId?await time.instant():null;if(disposed||o.actor()!==owner||epoch!==generation)return;
    reviewed={preview:request,previewHash:p.previewHash,sourceId:p.sourceId,expectedPreviousId:p.previousId,correctionDueAt,reason:p.previousId?reason:null,evidence,...(p.fixing?{fixingObservationId:p.fixing.observationId}:{})};
    const review=get('review');review.hidden=false;review.textContent=`${p.fixing?`Final fixing: ${p.fixing.value} on ${referenceName(p.fixing.indexName,p.fixing.index)}${p.fixing.correctsId?' (corrects an earlier fixing)':''}\nSpread: ${p.fixing.spread}\nUnit price: ${p.fixing.unitPrice}\n`:''}Restated amount: ${p.amount} ${p.currency}\nNew contribution: ${p.contribution} ${p.currency}\nDue: ${correctionDueAt?displayInstant(correctionDueAt,o.zone()):displayPaymentDate(p.contractualDueAt)}\nCause: ${p.previousId?friendly(reason):'Original'}\nEvidence: ${evidence}`;
-   if(p.reconciliation){const r=p.reconciliation;review.textContent+=`\nReconciliation: ${r.status}\nContractual: ${r.contractual} · scheduled: ${r.scheduled??'Unavailable'} · final: ${r.final??'Unavailable'}\nScheduled less contract: ${r.scheduledLessContract??'Unavailable'} · final less scheduled: ${r.finalLessScheduled??'Unavailable'}`;}
+   if(p.reconciliation){const r=p.reconciliation;review.textContent+=`\nReconciliation: ${friendly(r.status)}\nContractual: ${r.contractual} · scheduled: ${r.scheduled??'Unavailable'} · final: ${r.final??'Unavailable'}\nScheduled less contract: ${r.scheduledLessContract??'Unavailable'} · final less scheduled: ${r.finalLessScheduled??'Unavailable'}`;}
    message.textContent='Review the amount and supporting terms, then accept.';
   }catch(error){if(!disposed)message.textContent=String(error);}
   finally{busy=false;if(!disposed)sync();}

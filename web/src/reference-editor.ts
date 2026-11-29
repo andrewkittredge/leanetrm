@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {cloneRead} from './read-references.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {node,pair} from './reference-detail.js';
@@ -176,7 +177,7 @@ export function setupReferenceEditor(options:Options){
     review.hidden=!reviewing;confirm.disabled=back.disabled=busy||!!pending.command;
     reason.textContent=shown&&!editable()?main()!.reason:'';reason.hidden=!reason.textContent;
     pendingPanel.hidden=!pending.command;retry.disabled=busy||!pending.command;
-    pendingMessage.textContent=pending.command?`A change to ${text(pending.command.body.table)} ${text(pending.command.body.code)} has an unconfirmed outcome. Retry the same retained request to reconcile it; a new change is blocked.`:'';
+    pendingMessage.textContent=pending.command?`A change to ${friendly(text(pending.command.body.table))} · ${friendly(text(pending.command.body.code))} has an unconfirmed outcome. Retry the same retained request to reconcile it; a new change is blocked.`:'';
   }
   function reset(){generation++;question?.abort();endEdit();shown=undefined;historyPanel.hidden=true;historyList.replaceChildren();container.remove();restore();sync();}
   restore();sync();

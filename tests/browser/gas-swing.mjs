@@ -78,13 +78,13 @@ export async function run(actions){
  await check('Tab reaches the quant disclosure from the daily schedule','document.activeElement==='+at(drawer+' summary'));
  await key('Enter',13);await wait(at(drawer)+'.open');await key('Tab',9);
  await check('keyboard review reaches the forward-input table and distinguishes the intrinsic plan from saved elections',
-  'document.activeElement.getAttribute("aria-label")==="Forward inputs"&&'+at(drawer)+'.textContent.includes('+q(model)+')&&'+
-  at(drawer)+'.textContent.includes('+q(grid)+')&&'+at(drawer)+'.textContent.includes("Intrinsic comparison")&&!'+at(drawer+' input')+'&&'+
+  'document.activeElement.getAttribute("aria-label")==="Forward inputs"&&'+at(drawer)+'.textContent.includes("Gas Swing One Factor Lognormal · Version 1")&&'+
+  at(drawer)+'.textContent.includes("Swing Trinomial 6h Unit Reference · Version 2")&&'+at(drawer)+'.textContent.includes("Intrinsic comparison")&&!'+at(drawer+' input')+'&&'+
   at(detail)+'.textContent.includes("Knowledge cutoff")&&'+at(drawer)+'.textContent.includes("Mark revision")');
  const marks=drawer+' [aria-label="Monthly volatility marks"] tbody tr';
  await check('January and February retain their distinct delivery months and mark revisions',
   `(()=>{const rows=${all(marks)};return rows.map(r=>r.cells[0].textContent).join('|')==='2021-01-01|2021-02-01'&&
-   rows.every(r=>r.cells[1].textContent==='synthetic_swing_location'&&r.cells[3].textContent==='0'&&r.cells[4].textContent.length===36)&&
+   rows.every(r=>r.cells[1].textContent==='Synthetic Swing Location'&&r.cells[3].textContent==='0'&&r.cells[4].textContent.length===36)&&
    rows[0].cells[4].textContent!==rows[1].cells[4].textContent;})()`,all(marks)+'.map(r=>r.textContent)');
  await reveal(detail+' h3');await shot('swing-desktop');
  await reveal(drawer+' h4');await shot('swing-intrinsic');
