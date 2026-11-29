@@ -1,3 +1,4 @@
+import {evidenceText} from './evidence-display.js';
 import {retainedKnowledge} from './read-references.js';
 import {contractDateEvidence,displayPaymentDate} from './payment-date.js';
 import {renderRegularTable} from './regular-table.js';
@@ -46,7 +47,7 @@ export function setupSwapSettlement(options:{api:Api;act:(work:()=>Promise<void>
  function invalidate(){generation++;evidence.replaceChildren();bridge.replaceChildren();sync();}
  async function run(work:()=>Promise<void>,keep=false){await options.act(async()=>{error.textContent='';try{await work();}catch(e){if(!keep)invalidate();error.textContent=(e as Error).message;}});sync();}
  function contributionName(report:Detail,id:string){const b=report.balances.find(b=>b.determinationId===id);return b?`Side ${b.membershipOrdinal+1} · ${b.deliveryFrom} to ${b.deliveryTo} · ${b.ordinal===1?'original':'adjustment '+String(b.ordinal-1)}`:id;}
- function allocationEvidence(report:Detail,allocations:Cash['allocations']){const details=node('details'),summary=node('summary',allocations.map(a=>`${contributionName(report,a.determinationId)}: ${a.amount}`).join('; ')),raw=node('pre');raw.className='swap-evidence';raw.textContent=JSON.stringify(allocations,null,2);details.append(summary,raw);return details;}
+ function allocationEvidence(report:Detail,allocations:Cash['allocations']){const details=node('details'),summary=node('summary',allocations.map(a=>`${contributionName(report,a.determinationId)}: ${a.amount}`).join('; ')),raw=node('pre');raw.className='swap-evidence';raw.textContent=evidenceText(allocations);details.append(summary,raw);return details;}
  // Offers a select new choices, keeping the one chosen while it is still offered.
  function offer(select:HTMLSelectElement,...choices:HTMLOptionElement[]){const chosen=select.value;select.replaceChildren(...choices);select.value=choices.some(o=>o.value===chosen)?chosen:'';}
  // A column that stacks several facts of a row (`stacked`) has no column filter: its rows' text is searched instead.
@@ -70,7 +71,7 @@ export function setupSwapSettlement(options:{api:Api;act:(work:()=>Promise<void>
    contribution.append(node('strong',`Side ${b.membershipOrdinal+1} · ${b.deliveryFrom} · ${b.ordinal===1?'original':'adjustment'}`),node('span',`Due ${b.ordinal===1?displayPaymentDate(b.dueAt):displayInstant(b.dueAt,options.zone())} · applied ${b.applied}`));return[contribution,b.amount,b.outstanding];}),[1,2],[0]);
   table(cashHistory,'swap-settlement-cash',['Cash movement','Signed cash'],result.cashMovements.map(p=>{const movement=node('div');movement.className='swap-settlement-stack';
    movement.append(node('strong',p.reference),node('span',`${displayInstant(p.effectiveAt,options.zone())} · ${p.recordKind==='zero_net_discharge_v1'?'Noncash zero-net discharge':'Cash movement'}`),allocationEvidence(result,p.allocations));return[movement,p.amount];}),[1],[0]);
-  const lineage=node('details'),caption=node('summary','Accepted settlement and fixing evidence'),raw=node('pre');raw.className='swap-evidence';raw.textContent=JSON.stringify(contractDateEvidence(result.settlement),null,2);lineage.append(caption,raw);evidence.append(lineage);
+  const lineage=node('details'),caption=node('summary','Accepted settlement and fixing evidence'),raw=node('pre');raw.className='swap-evidence';raw.textContent=evidenceText(contractDateEvidence(result.settlement));lineage.append(caption,raw);evidence.append(lineage);
   const workspace=await options.api<{frames:{id:string;at:string}[]}>('workspace/navigation');
   if(version!==generation||scope!==key())return;
   offer(openingSnapshot,new Option('Choose…',''),...workspace.frames.map(f=>new Option(displayInstant(f.at,options.zone()),f.id)));

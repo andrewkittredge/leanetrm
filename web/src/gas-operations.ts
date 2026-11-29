@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {cloneRead} from './read-references.js';
 import {emptyGridLayout,type GridHandle} from './data-grid.js';
 import {gasDeliveryKey,gasStages} from './physical-operations-grid.js';
@@ -138,9 +139,9 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
  get('confirm').onclick=()=>{if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;const command={path:String(reviewed.path),body:cloneRead(reviewed.body as Record<string,unknown>),operationId:crypto.randomUUID(),label:actions.find(a=>a[0]===kind)?.[1]??'Gas delivery operation'};busy=true;sync();void(async()=>{try{await workflow.queue(command);}catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed){reviewed=undefined;get('review').hidden=true;sync();}}})();};
  function history(){if(!view||!daily)return;const s=view.state;renderRegularTable(get('history'),'gas-operations:'+o.tradeId,o.tradeId,['Record','Reference','State / value','Evidence'],[
   ...s.accounts.filter(a=>a.trade_id===o.tradeId).map(a=>['Service',String(a.external_reference),`Terms ${a.revision} · ${a.active?'active':'inactive'}`,String(a.version_evidence??'')]),
-  ...daily.rows.filter(r=>r.day===day()).flatMap(r=>r.heads.map(h=>[r.sideCode,h.kind,`${h.status} · ${h.quantity??'withdrawn'}`,h.evidence])),
+  ...daily.rows.filter(r=>r.day===day()).flatMap(r=>r.heads.map(h=>[friendly(r.sideCode),friendly(h.kind),`${friendly(h.status)} · ${h.quantity??'withdrawn'}`,h.evidence])),
   ...s.nominations.map(n=>['Submitted request',String(n.external_reference),String(n.quantity),String(n.evidence)]),...s.responses.map(r=>['Acknowledgment',String(r.external_reference),`${r.side} · ${r.decision} · ${r.quantity??''}`,String(r.evidence)]),
-  ...s.statements.map(s=>['Statement',String(s.external_reference),`${s.status} · ${s.balance??'withdrawn'}`,String(s.evidence)]),...view.balances.map(b=>['Current balance',String(s.accounts.find(a=>a.id===b.accountId)?.external_reference??b.accountId),b.amount??'Unassessed',b.refusal??'Reported balance plus later accepted movements']),
+  ...s.statements.map(s=>['Statement',String(s.external_reference),`${friendly(s.status)} · ${s.balance??'withdrawn'}`,String(s.evidence)]),...view.balances.map(b=>['Current balance',String(s.accounts.find(a=>a.id===b.accountId)?.external_reference??b.accountId),b.amount??'Unassessed',b.refusal??'Reported balance plus later accepted movements']),
   ...s.agreements.map(t=>['Imbalance agreement',String(t.external_reference),`${t.quantity} @ ${t.price} · nonportfolio`,String(t.evidence)]),...s.imbalanceApplications.map(a=>['Accepted transfer',String(a.agreement_id),`${a.cash_amount} · unposted cash`,String(a.evidence)])],[],()=>busy);}
  function clearRows(keep=true){if(keep&&grid){filters=grid.state();if(grid.ready())layout=grid.layout();}grid?.destroy();grid=undefined;get('rows').replaceChildren();}
  async function chooseDelivery(index:number){const next=daily?.rows[index];if(!next||busy||workflow?.busy()||workflow?.pending())return false;const key=gasDeliveryKey(next);if(key===selectedKey)return true;

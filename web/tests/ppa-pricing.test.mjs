@@ -15,3 +15,12 @@ test('large exact fractions and flat high-magnitude coordinates keep finite plot
 test('finite extreme spans produce finite pixel coordinates',async()=>{
  const {plotCoordinate}=await import('../dist/ppa-pricing.js');assert.equal(plotCoordinate(0,-1e308,1e308,190),95);assert.equal(plotCoordinate(1e308,-1e308,1e308,190),190);
 });
+
+test('chart labels are readable without merging distinct sides or changing exact values',()=>{
+ const p={sideRole:'energy_delivery',slot:{role:1,ordinal:1},month:'2031-11-01',kind:'Delivery',quantityState:'Contractual',economicClass:'Unrealised',coverage:'HoldingValue',quantity:q('9007199254740993000001','7')};
+ const other={...p,sideRole:'energyDelivery'},before=structuredClone([p,other]);
+ const series=pricingSeries([p,other],'quantity');
+ assert.equal(series.length,2);assert.equal(series[0].name,'Energy Delivery 1 · Contractual · Unrealised · Holding value');
+ assert.equal(series[0].points[0].value,p.quantity);assert.equal(series[1].points[0].value,other.quantity);
+ assert.deepEqual([p,other],before);
+});

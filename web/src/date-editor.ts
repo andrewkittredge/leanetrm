@@ -1,6 +1,6 @@
 import {type CalendarEvent,instantDate} from './schedule-calendar.js';
 import {currentAuthoringVersion} from './authoring-version.js';
-import {displayDate,displayInstant,publicText,friendly} from './market-view.js';
+import {displayDate,displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 import {zonedInput} from './user-time.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
@@ -155,7 +155,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
     for(const field of form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('input,select,textarea'))field.disabled=isBusy()||!library.canEdit||!current||ruleLocked(field.id);
     (input('dates-symbol') as HTMLInputElement).readOnly=!!selected;
     get('dates-editor').hidden=!library.canEdit&&!library.canPublish;
-    get('dates-version').textContent=selected?`${selected.definition.symbol} · version ${selected.version} · ${selected.state}${!current?' · prior version · read only':selected.state==='published'?' · saving edits creates a new draft':''}`:'New schedule';
+    get('dates-version').textContent=selected?`${selected.definition.symbol} · version ${selected.version} · ${friendly(selected.state)}${!current?' · prior version · read only':selected.state==='published'?' · saving edits creates a new draft':''}`:'New schedule';
     get('dates-publish').hidden=!library.canPublish||!current||selected?.state!=='draft';get('dates-keep').hidden=!library.canEdit||!current;
   }
   function fill(d:Definition){
@@ -181,14 +181,14 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
       const row=el('div');row.className='shortcut-saved-row';row.dataset.definitionId=version.id;row.dataset.version=String(version.version);const actions=el('div');actions.className='schedule-actions';
       const view=el('button','View dates');view.type='button';view.className='secondary';view.onclick=()=>void run(async()=>{clearDates();showDates(await previewVersion(version));});actions.append(view);
       if(author){const use=el('button',version.state==='draft'?'Open draft':'Open');use.type='button';use.className='secondary';use.onclick=()=>{if(!isBusy())open(version);};actions.append(use);}
-      const label=el('div');label.append(el('strong',`${version.definition.name} · ${version.definition.symbol}`),el('span',`Version ${version.version} · ${version.state} · ${version.definition.daily?'daily · ':''}${version.calendar?friendly(version.calendar.code)+' calendar':version.definition.dates?'date list':'typed calendar'}`));
+      const label=el('div');label.append(el('strong',`${displayName(version.definition.name)} · ${version.definition.symbol}`),el('span',`Version ${version.version} · ${friendly(version.state)} · ${version.definition.daily?'daily · ':''}${version.calendar?friendly(version.calendar.code)+' calendar':version.definition.dates?'date list':'typed calendar'}`));
       row.append(label,actions);host.append(row);
     }
     const drafts=get('curve-dates-saved');drafts.replaceChildren();if(!library.contractDefinitions.length)drafts.textContent='No shared definitions are available in this view.';
     for(const version of library.contextContracts){const row=el('div');row.className='shortcut-saved-row';row.dataset.definitionId=version.id;row.dataset.version=String(version.version);const actions=el('div');actions.className='schedule-actions';
       const open=el('button','Open');open.type='button';open.className='secondary';open.onclick=()=>{if(!isBusy())openContract(version);};actions.append(open);
       if(version.state==='published'){const resolve=el('button','Resolve in selected context');resolve.type='button';resolve.className='secondary';resolve.dataset.resolve='';resolve.onclick=()=>void run(async()=>{clearCurve();const started=fence();const c=await context();if(!current(started))return;const result=await api<Candidate>(version.definition.dates?'date-schedules/date-lists/resolve':'date-schedules/contracts/resolve',{id:version.id,version:version.version,context:c});if(current(started))showCurve(result);});actions.append(resolve);}
-      row.append(el('span',`${version.definition.name} · version ${version.version} · ${version.state} · ${version.definition.dates?`${version.definition.dates.length} dates`:`${version.definition.contracts?.length??0} date sets`}`),actions);drafts.append(row);
+      row.append(el('span',`${displayName(version.definition.name)} · version ${version.version} · ${friendly(version.state)} · ${version.definition.dates?`${version.definition.dates.length} dates`:`${version.definition.contracts?.length??0} date sets`}`),actions);drafts.append(row);
     }
     contractState();
   }
@@ -250,7 +250,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
   get('date-context-latest').onclick=()=>void (async()=>{if(isBusy()||value('date-context-on')&&!await guard.mayChange())return;await run(currentKnowledge);})();
   get<HTMLFormElement>('date-expression-form').onsubmit=e=>{e.preventDefault();void run(async()=>{
     clearExpression();const receipt=await api<Receipt>('date-schedules/resolve',{expression:value('date-expression'),context:await context()});
-    get('date-expression-result').textContent=publicText(`${receipt.expression} → ${displayDate(receipt.date)}${receipt.source.version?` · ${receipt.source.name} v${receipt.source.version}`:' · literal date'}`);get('date-expression-result').hidden=false;
+    get('date-expression-result').textContent=publicText(`${receipt.expression} → ${displayDate(receipt.date)}${receipt.source.version?` · ${displayName(receipt.source.name??'Name unavailable')} v${receipt.source.version}`:' · literal date'}`);get('date-expression-result').hidden=false;
   });};
   // A mapping names contracts (three dates and a UTC cutoff per row) or a date list (one date per row); its type never changes once saved.
   const kind=()=>value('curve-dates-kind')==='dates'?'dates':'contracts';
@@ -274,7 +274,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
     const current=currentAuthoringVersion(contractSelected,library.contractDefinitions),author=library.canEdit&&current;get<HTMLFieldSetElement>('curve-dates-fields').disabled=!author;get('curve-dates-keep').hidden=!author;get('curve-dates-new').hidden=!library.canEdit;
     get<HTMLInputElement>('curve-dates-code').readOnly=!!contractSelected;
     get('curve-dates-access').hidden=author;get('curve-dates-access').textContent=library.canPublish?'You can publish saved drafts. Editing requires market-definition authoring permission.':'Read-only shared library. Published versions can be resolved in the selected date context.';
-    get('curve-dates-version').textContent=contractSelected?`Version ${contractSelected.version} · ${contractSelected.state}${!current?' · prior version · read only':''}${contractDirty?' · unsaved changes':''} · validated ${displayDate(contractSelected.definition.context.effectiveOn)} · known ${contractSelected.definition.context.knownAt?displayInstant(contractSelected.definition.context.knownAt,zone()):'unavailable'}`:'New definition · saving validates and pins schedule versions in the selected context.';
+    get('curve-dates-version').textContent=contractSelected?`Version ${contractSelected.version} · ${friendly(contractSelected.state)}${!current?' · prior version · read only':''}${contractDirty?' · unsaved changes':''} · validated ${displayDate(contractSelected.definition.context.effectiveOn)} · known ${contractSelected.definition.context.knownAt?displayInstant(contractSelected.definition.context.knownAt,zone()):'unavailable'}`:'New definition · saving validates and pins schedule versions in the selected context.';
     get('curve-dates-publish').hidden=!library.canPublish||!current||contractSelected?.state!=='draft';get<HTMLButtonElement>('curve-dates-publish').disabled=contractDirty;
     get('curve-dates-pending').hidden=!pending.command;showKind();
     get<HTMLButtonElement>('curve-dates-retry').disabled=pending.command?.path.endsWith('/publish')?!library.canPublish:!library.canEdit;
@@ -285,13 +285,13 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
     const context=`Context ${displayDate(c.context.effectiveOn)} · known ${c.context.knownAt?displayInstant(c.context.knownAt,zone()):'from a retained publication prefix'}`;
     if(c.dates){
       calendar(c.name,c.dates.map(row=>({date:row.date,label:row.label,kind:'date' as const,detail:row.reference.expression})),'template');
-      shownCurve=c;get('curve-dates-result-title').textContent=publicText(`${c.name} · ${c.dates.length} dates`);get('curve-dates-spec').textContent=`${c.version?'Saved version '+c.version+' · ':''}${context}`;
+      shownCurve=c;get('curve-dates-result-title').textContent=publicText(`${displayName(c.name)} · ${c.dates.length} dates`);get('curve-dates-spec').textContent=`${c.version?'Saved version '+c.version+' · ':''}${context}`;
       renderRegularTable(get('curve-dates-table'),'curve-date-list',JSON.stringify(c),['Label','Reference','Date','Source'],c.dates.map(row=>[row.label,row.reference.expression,displayDate(row.date),source(row.reference)]),[],isBusy);get('curve-dates-result').hidden=false;
       return;
     }
     if(!c.contracts)throw Error('This mapping has neither contracts nor dates.');
     calendar(c.name,c.contracts.flatMap(row=>[{date:row.start,label:row.label+' · delivery starts',kind:'start' as const},{date:row.end,label:row.label+' · delivery ends (exclusive)',kind:'end' as const},{date:row.lastTradingReference.date||instantDate(row.lastTradingAt,zone()),label:row.label+' · last trading',kind:'expiry' as const,detail:displayInstant(row.lastTradingAt,zone(),true)+' · '+zone()}]),'template');
-    shownCurve=c;get('curve-dates-result-title').textContent=publicText(`${c.name} · ${c.contracts.length} date sets`);get('curve-dates-spec').textContent=`${c.version?'Saved version '+c.version+' · ':''}${context} · end dates excluded`;
+    shownCurve=c;get('curve-dates-result-title').textContent=publicText(`${displayName(c.name)} · ${c.contracts.length} date sets`);get('curve-dates-spec').textContent=`${c.version?'Saved version '+c.version+' · ':''}${context} · end dates excluded`;
     renderRegularTable(get('curve-dates-table'),'curve-date-contracts',JSON.stringify(c),['Date set','Start reference','Start','Source','End reference','End','Last trading reference',`Last trading · ${zone()}`,'Source'],c.contracts.map(row=>[row.label,row.startReference.expression,displayDate(row.start),source(row.startReference),row.endReference.expression,displayDate(row.end),row.lastTradingReference.expression,displayInstant(row.lastTradingAt,zone()),source(row.lastTradingReference)]),[],isBusy);get('curve-dates-result').hidden=false;
   }
   get('curve-dates-add').onclick=()=>void run(async()=>{addRow();contractDirty=true;clearCurve();contractState();});

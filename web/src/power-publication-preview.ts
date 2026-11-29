@@ -1,6 +1,6 @@
 import {userTime} from './user-time-display.js';
 import {button,choices,element,field,group,help,input,resultTable,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
-import {referenceName} from './market-view.js';
+import {referenceName,displayName} from './market-view.js';
 import {utcMicrosecondText} from './price-authoring-model.js';
 
 type Reference={revision:{catalogId:string;revisionId:string};code:string};
@@ -50,7 +50,7 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
  async function loadSources(){
   clear();choices(source,[]);const valid=ticket();
   const catalog=await o.api<{sources:Source[]}>('power-imports');if(!valid())return;
-  choices(source,catalog.sources.filter(s=>s.provider==='PJM'&&s.minutes===60).map(s=>({value:s.id,label:`${s.name} · ${s.market}`})));
+  choices(source,catalog.sources.filter(s=>s.provider==='PJM'&&s.minutes===60).map(s=>({value:s.id,label:`${displayName(s.name)} · ${s.market}`})));
  }
  function captureRequest(){
   const p=selection();
@@ -82,8 +82,8 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
   clear();products=[];choices(product,[]);choices(block,[]);choices(averaging,[]);const valid=ticket();
   const catalog=await o.api<{products:ProductChoice[];blocks:{code:string;name:string}[];averaging:{code:string;name:string}[]}>(`price-publications/power/products?snapshotId=${encodeURIComponent(o.snapshot())}`);
   if(!valid())return;products=catalog.products;
-  choices(product,products.map(p=>({value:`${p.code}:${p.version}`,label:`${p.name} · v${p.version}`})));
-  choices(block,catalog.blocks.map(b=>({value:b.code,label:b.name})));choices(averaging,catalog.averaging.map(a=>({value:a.code,label:a.name})));
+  choices(product,products.map(p=>({value:`${p.code}:${p.version}`,label:`${displayName(p.name)} · v${p.version}`})));
+  choices(block,catalog.blocks.map(b=>({value:b.code,label:displayName(b.name)})));choices(averaging,catalog.averaging.map(a=>({value:a.code,label:displayName(a.name)})));
  }
  async function inspectProduct(){
   clear();const capture=captureRequest(),p=products.find(p=>`${p.code}:${p.version}`===product.value);

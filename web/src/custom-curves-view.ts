@@ -1,3 +1,4 @@
+import {evidenceText} from './evidence-display.js';
 import {cloneRead} from './read-references.js';
 import {componentTypeBadge} from './curve-component-types.js';
 import {portAccepts} from './custom-curve-model.js';
@@ -7,7 +8,7 @@ import {contractPriceStatusRows,type ContractPriceStatus} from './contract-price
 import {type CurveDefinition,type CurveNode,type CurveLayout,type ContractWeight,type ObservationTerm,changeObservationTerms,enteredPosition,type PublishedSourceReference,type PreviewSummary,type ConnectableTarget,changeContractWeights,curveEdges,curveLayout,changeCurveConnection,previewTable,previewTiles,recipeStateLabel,knownCurveRejection,curveRefusalMessage,curveFieldVisible,editCurveParameters,nextDynamicPort,removeCurveConnection,contractObjects,connectableTargets,contractTargets,pickContract,missingContractInputs,contractPort,connectableSources} from './custom-curve-model.js';
 import {renderRegularTable} from './regular-table.js';
 import {clearChart,renderChart,type ChartSpec} from './chart-view.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,displayName,referenceName,distinctChoices} from './market-view.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {setupCurveBlend} from './curve-blend.js';
 import {askInPanel} from './side-panel.js';
@@ -234,7 +235,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  function editAllowed(){return authorAllowed()&&currentAuthoringVersion(selected,catalog?.recipes??[]);}
  function renderStatus(){accessNote.hidden=!catalog||editAllowed();const previewAccess=document.getElementById('preview-access');accessNote.textContent=selected&&!currentAuthoringVersion(selected,catalog?.recipes??[])?'Prior versions are read-only. Open the current version to author changes.':o.historical()?'This historical view is read-only. Return to current inputs to edit curves.':catalog?.canPublish?'This account can publish saved drafts, but editing is read-only. '+(previewAccess&&!previewAccess.hidden?'Choose Market Data Editor in Profile → Preview access to edit.':'Ask your workspace administrator for market-data authoring access.'):'Curve editing is read-only for this account. '+(previewAccess&&!previewAccess.hidden?'Choose Market Data Editor in Profile → Preview access to edit.':'Ask your workspace administrator for market-data authoring access.');
   start.hidden=opened;dockHost.hidden=!opened;resetLayoutButton.hidden=!opened;for(const ask of [askButton,startAsk])ask.hidden=!o.assistant.available();
-  heading.textContent=publicText(!opened?'Curve builder':definition.name||(selected?selected.definition.name:'New curve'));
+  heading.textContent=displayName(!opened?'Curve builder':definition.name||(selected?selected.definition.name:'New curve'));
   // The backend names a saved version's kind; an edit is not classified until it is saved.
   const kind=selected&&!dirty?selected.kind:undefined;
   headKind.replaceChildren(...kind?[kindBadge(kind,'md')]:[]);
@@ -292,9 +293,9 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   const exact=catalog?.recipes.find(r=>r.id===recipe.id&&r.version===recipe.version);if(!exact)throw Error('That exact saved curve version is unavailable in the catalogue.');
   openRecipe(exact,show);
  }
- function renderLibrary(){let note=document.getElementById('custom-curves-context-source-note');if(!note){note=el('p');note.id='custom-curves-context-source-note';note.className='field-help';library.before(note);}const unavailable=catalog?.contextSourceStatus??[];note.hidden=!unavailable.length;note.textContent=unavailable.length?'Some curve outputs are unavailable as inputs under this context. Their saved definitions remain available for inspection.':'';const recipes=catalog?.contextRecipes??[];
-  const entry=(recipe:Recipe)=>{const item=el('li'),entry=button('','',()=>replacing(()=>void o.act(()=>openSavedRecipe(recipe,'outputs')))),title=el('span',recipe.definition.name);entry.className='custom-curve-entry';entry.dataset.recipe=recipe.id+'|'+recipe.version;title.className='custom-curve-entry-name';entry.setAttribute('aria-label',`${recipe.definition.name}, ${kindLabel(recipe.kind)}, ${recipeStateLabel(recipe.state)}, ${recipe.definition.code} version ${recipe.version}`);entry.append(kindBadge(recipe.kind),title,chip(recipeStateLabel(recipe.state),recipe.state),el('small',`${recipe.definition.code} · v${recipe.version}`));
-   const editable=authorAllowed()&&currentAuthoringVersion(recipe,catalog?.recipes??[]),edit=button(editable?'Edit graph':'Inspect graph','',()=>replacing(()=>void o.act(()=>openSavedRecipe(recipe,'graph'))));edit.className='text-button custom-curve-edit';edit.dataset.recipeEdit=recipe.id+'|'+recipe.version;edit.setAttribute('aria-label',`${edit.textContent}: ${recipe.definition.name} version ${recipe.version}`);
+ function renderLibrary(){let note=document.getElementById('custom-curves-context-source-note');if(!note){note=el('p');note.id='custom-curves-context-source-note';note.className='field-help';library.before(note);}const unavailable=catalog?.contextSourceStatus??[];note.hidden=!unavailable.length;note.textContent=unavailable.length?'Some curve outputs are unavailable as inputs under this context. Their saved definitions remain available for inspection.':'';const recipes=catalog?.contextRecipes??[];const labels=new Map(distinctChoices(recipes.map(r=>({value:r.id+'|'+r.version,label:displayName(r.definition.name)}))).map(r=>[r.value,r.label]));
+  const entry=(recipe:Recipe)=>{const item=el('li'),entry=button('','',()=>replacing(()=>void o.act(()=>openSavedRecipe(recipe,'outputs')))),title=el('span',labels.get(recipe.id+'|'+recipe.version)!);entry.className='custom-curve-entry';entry.dataset.recipe=recipe.id+'|'+recipe.version;title.className='custom-curve-entry-name';entry.setAttribute('aria-label',`${labels.get(recipe.id+'|'+recipe.version)!}, ${kindLabel(recipe.kind)}, ${recipeStateLabel(recipe.state)}, ${referenceName(recipe.definition.name,recipe.definition.code)} version ${recipe.version}`);entry.append(kindBadge(recipe.kind),title,chip(recipeStateLabel(recipe.state),recipe.state),el('small',`Version ${recipe.version}`));
+   const editable=authorAllowed()&&currentAuthoringVersion(recipe,catalog?.recipes??[]),edit=button(editable?'Edit graph':'Inspect graph','',()=>replacing(()=>void o.act(()=>openSavedRecipe(recipe,'graph'))));edit.className='text-button custom-curve-edit';edit.dataset.recipeEdit=recipe.id+'|'+recipe.version;edit.setAttribute('aria-label',`${edit.textContent}: ${labels.get(recipe.id+'|'+recipe.version)!} version ${recipe.version}`);
    edit.title=editable?'Open the saved graph. Saving creates or updates its draft version.':o.historical()?'Historical view is read-only.':!catalog?.canEdit?'Editing requires market-definition authoring permission.':'This prior version is read-only. Open the current version to edit.';
    item.append(entry,edit);return item;};
   // Saved curves are grouped by kind, in the kinds' order; each group keeps the library's order. Every entry is drawn first, so that an
@@ -309,7 +310,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   combine.hidden=!catalog?.operators.some(op=>op.kind==='weighted_panels');
   if(combine.hidden)blend.reset();
   templates.replaceChildren();option(templates,'','Choose a template…');for(const template of catalog?.templates??[])option(templates,template.code,template.name);
-  startTemplates.replaceChildren(...(catalog?.templates??[]).map(template=>{const item=el('li'),choose=button(template.name,'',()=>replacing(()=>openTemplate(template)));choose.className='secondary';choose.dataset.template=template.code;if(template.description)choose.title=publicText(template.description);item.append(choose);return item;}));const combination=catalog?.operators.find(op=>op.kind==='weighted_panels');blend.catalog(catalog?.contextSources??[],combination?.fields.find(f=>f.key==='aggregation')?.options??[],combination?.fields.find(f=>f.key==='alignment')?.options??[]);}
+  startTemplates.replaceChildren(...(catalog?.templates??[]).map(template=>{const item=el('li'),choose=button(displayName(template.name),'',()=>replacing(()=>openTemplate(template)));choose.className='secondary';choose.dataset.template=template.code;if(template.description)choose.title=publicText(template.description);item.append(choose);return item;}));const combination=catalog?.operators.find(op=>op.kind==='weighted_panels');blend.catalog(catalog?.contextSources??[],combination?.fields.find(f=>f.key==='aggregation')?.options??[],combination?.fields.find(f=>f.key==='alignment')?.options??[]);}
  /** Follows the page's width; a page out of view is arranged when it is next read, so a resize elsewhere does not redraw it. */
  function place(){if(!host.hidden)dock.relayout();}
  async function load(){dock.relayout();clearActivation();clearPreview();const request=guard();catalog=undefined;library.replaceChildren();templates.replaceChildren();operations.replaceChildren();properties.replaceChildren();canvas.replaceChildren();code.value='';name.value='';sync();notifyMarketScope();const loaded=await readCatalog();if(!current(request))return;if(loaded.kindsVersion!==kindsVersion)throw Error('The curve library is inconsistent. Refresh and try again.');catalog=loaded;discarded=false;if(selected&&!catalog.recipes.some(recipe=>recipe.id===selected?.id&&recipe.version===selected.version)){opened=false;definition=empty();layout={};selected=undefined;selectedNode='';dirty=false;effectiveCurve=undefined;}try{const stored=sessionStorage.getItem(storageKey());pending.command=stored?{...JSON.parse(stored),uncertain:true}:undefined;}catch{pending.clear();}renderLibrary();renderPalette();formulaButton.hidden=!catalog.formulaSupported;render();notifyMarketScope();}
@@ -546,16 +547,16 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   for(const [key,g] of existing)if(!drawn.has(key))g.remove();
  }
  function choicesFor(field:Field):Choice[]{if(field.options?.length)return field.options;
-  if(field.type==='power_product')return (catalog?.powerProducts??[]).map(p=>({value:p.id,label:`${p.name} · v${p.version}`}));
+  if(field.type==='power_product')return (catalog?.powerProducts??[]).map(p=>({value:p.id,label:`${displayName(p.name)} · v${p.version}`}));
   if(field.type==='power_profile')return (catalog?.powerProfiles??[]).map(p=>({value:p.code,label:p.code}));
-  if(field.type==='power_publication')return (catalog?.powerPublications??[]).map(p=>({value:p.id,label:`${p.name} · v${p.version}`}));
+  if(field.type==='power_publication')return (catalog?.powerPublications??[]).map(p=>({value:p.id,label:`${displayName(p.name)} · v${p.version}`}));
   if(field.type==='power_settlement_index')return (catalog?.powerSettlementIndices??[]).map(p=>({value:p.code,label:p.code}));
-  if(field.type==='power_shape')return (catalog?.powerPriceShapes??[]).map(p=>({value:p.id,label:p.name}));
-  if(field.type==='power_source')return (catalog?.powerSources??[]).map(p=>({value:p.id,label:`${p.name} · ${p.market}`}));
-  if(field.type==='curve')return (catalog?.sources??[]).map(source=>({value:source.code,label:source.name}));
+  if(field.type==='power_shape')return (catalog?.powerPriceShapes??[]).map(p=>({value:p.id,label:displayName(p.name)}));
+  if(field.type==='power_source')return (catalog?.powerSources??[]).map(p=>({value:p.id,label:`${displayName(p.name)} · ${p.market}`}));
+  if(field.type==='curve')return (catalog?.sources??[]).map(source=>({value:source.code,label:displayName(source.name)}));
   if(field.type==='published_source')return (catalog?.contextSources??[]).map(source=>({value:source.reference,label:source.label}));
-  if(field.type==='calendar')return (catalog?.calendars??[]).map(calendar=>({value:calendar.code,label:calendar.name??calendar.code}));
-  if(field.type==='schedule')return (catalog?.contextSchedules??[]).map(schedule=>({value:schedule.id+':'+schedule.version,label:`${schedule.name}${schedule.symbol?' · '+schedule.symbol:''} · v${schedule.version}`}));
+  if(field.type==='calendar')return (catalog?.calendars??[]).map(calendar=>({value:calendar.code,label:referenceName(calendar.name,calendar.code)}));
+  if(field.type==='schedule')return (catalog?.contextSchedules??[]).map(schedule=>({value:schedule.id+':'+schedule.version,label:`${displayName(schedule.name)}${schedule.symbol?' · '+schedule.symbol:''} · v${schedule.version}`}));
   return [];
  }
  function changeParameter(nodeId:string,key:string,value:unknown){
@@ -649,7 +650,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
    }else{const input=field(id,spec.type==='boolean'?'checkbox':spec.type==='integer'?'number':'text');if(spec.type==='boolean')input.checked=currentValue==='true';else input.value=currentValue===undefined||currentValue===null?'':String(currentValue);if(spec.type==='integer')input.step='1';input.onchange=()=>{if(o.busy()||!editAllowed())return;changeParameter(node.id,spec.key,spec.type==='boolean'?String(input.checked):input.value);};control=input;}
    control.required=spec.required??false;const item=label(spec.label,control);if(spec.help)item.append(el('small',spec.help));properties.append(item);
   }
-  if(Object.keys(node.parameters).some(key=>!operator?.fields.some(field=>field.key===key))){const retained=el('details');retained.append(el('summary','Retained parameters'),el('pre',JSON.stringify(node.parameters,null,2)));properties.append(retained);}
+  if(Object.keys(node.parameters).some(key=>!operator?.fields.some(field=>field.key===key))){const retained=el('details');retained.append(el('summary','Retained parameters'),Object.assign(el('pre'),{textContent:evidenceText({parameters:node.parameters},{exactValues:true})}));properties.append(retained);}
   const inputHeading=el('h4','Input connections');properties.append(inputHeading);
   const ports=nodePorts(node);
   for(const port of ports){const select=el('select');select.dataset.inputPort=port.name;select.setAttribute('aria-label',(port.label??port.name)+' input');option(select,'','Connect '+(port.label??port.name)+'…');
@@ -710,7 +711,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  }
  function showPreview(values:Preview,source:{snapshotId:string;context?:unknown}){const shown=previewTable(values),tiles=previewTiles(values.summary);previewStale.hidden=true;result.classList.remove('out-of-date');result.hidden=false;outputsEmpty.hidden=true;chart.hidden=!values.chart;
   summaryTiles.replaceChildren(...tiles.map(renderTile));const context=values.context??catalog?.context;receipt.textContent=[values.at?'As of '+displayInstant(values.at,o.zone()):'',context?.effectiveOn?`Context date ${context.effectiveOn}`:'',context?.knownAt?`Known ${displayInstant(context.knownAt,o.zone())}`:'',...(values.warnings??[])].filter(Boolean).join(' · ');
-  renderRegularTable(table,'custom-curves-preview',JSON.stringify([o.identity(),source,definition]),shown.headers,shown.rows,[],o.busy);if(values.chart)renderChart(chart,values.chart);else clearChart(chart);lineageBody.replaceChildren();for(const [title,items] of [['Dependencies',values.dependencies],['Source observations',values.inputs],['Evaluation trace',values.trace]] as const){if(items&&(Array.isArray(items)?items.length:Object.keys(items).length)){lineageBody.append(el('h4',title),el('pre',JSON.stringify(displayEvidence(items),null,2)));}}lineageEmpty.hidden=lineageBody.childElementCount>0;
+  renderRegularTable(table,'custom-curves-preview',JSON.stringify([o.identity(),source,definition]),shown.headers,shown.rows,[],o.busy);if(values.chart)renderChart(chart,values.chart);else clearChart(chart);lineageBody.replaceChildren();for(const [title,items] of [['Dependencies',values.dependencies],['Source observations',values.inputs],['Evaluation trace',values.trace]] as const){if(items&&(Array.isArray(items)?items.length:Object.keys(items).length)){lineageBody.append(el('h4',title),Object.assign(el('pre'),{textContent:evidenceText(displayEvidence(items))}));}}lineageEmpty.hidden=lineageBody.childElementCount>0;
  }
  // A save is acknowledged by the curve and graph it confirms, not by a catalogue population.
  function sameGraph(left:unknown,right:unknown):boolean{

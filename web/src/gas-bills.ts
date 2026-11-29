@@ -1,7 +1,7 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {friendly,displayInstant} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 // Slots number each binding's own payments; a binding's coverage says which gas days its payments name.
@@ -70,7 +70,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
   try{
    const data=await o.api<View>('gas/bills/read',{context:o.context(),tradeId:o.tradeId});if(disposed||o.actor()!==owner||epoch!==generation)return;
    view=data;
-   get('coverage').textContent='Payments on this trade\n'+data.payments.map(p=>`${p.code}${period(p)} · ${p.covered?'covered':'not covered · '+(notCovered[p.reason??'']??p.reason)}`).join('\n');
+   get('coverage').textContent='Payments on this trade\n'+data.payments.map(p=>`${friendly(p.code)}${period(p)} · ${p.covered?'covered':'not covered · '+(notCovered[p.reason??'']??friendly(p.reason??'Unavailable'))}`).join('\n');
    options('month',data.months.map(m=>[m.month,monthLabel(m),m.state==='issued'||m.state==='refused']));
    options('scope',[[data.scopePolicy,scopes[data.scopePolicy]??data.scopePolicy]]);
    // Sequence is the document's retained ordinal within its trade and month. It is not a document number.
@@ -97,7 +97,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
    const p=await o.api<Preview>('gas/bills/preview',request);if(disposed||o.actor()!==owner||epoch!==generation)return;
    if(!p.document||!p.previewHash||!p.contentDigest){
     message.textContent=p.state==='incomplete'?`${plural(p.missing.length,'payment day has','payment days have')} no determination: ${days(p.missing)}. Determine them in Billing & corrections first.`
-     :p.state==='issued'?'Every determination of this month is already on a document.':`No document can be issued for this month: ${p.state}.`;return;}
+     :p.state==='issued'?'Every determination of this month is already on a document.':`No document can be issued for this month: ${friendly(p.state)}.`;return;}
    const d=p.document;
    reviewed={command:{preview:request,previewHash:p.previewHash,contentDigest:p.contentDigest,expectedPreviousId:p.previousId,evidence},label:'Gas '+named(d.kind).toLowerCase()};
    const review=get('review');review.hidden=false;

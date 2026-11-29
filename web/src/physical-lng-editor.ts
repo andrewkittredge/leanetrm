@@ -4,7 +4,7 @@ import {displayPaymentDate,paymentDateInput} from './payment-date.js';
 import {lngChoices,lngSelection,lngPhysicalFields,type LngReferences} from './lng-selection.js';
 import {lngConvention,lngRequest,restoreLngCommand,type LngProfile,type LngFields} from './physical-lng-model.js';
 import {zonedInput} from './user-time.js';
-import {displayExactInstant} from './market-view.js';
+import {displayExactInstant,displayName} from './market-view.js';
 import {decorateSideCard,alignSideCard,prepareSideDeck} from './side-card.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -103,7 +103,7 @@ export function setupPhysicalLng(o:{api:Api;act:(work:()=>Promise<void>)=>Promis
   pending.clear();persist();reviewed=undefined;dirty=false;get('receipt').textContent=`Cargo booked · revision ${receipt.revision}`;sync();const g=epoch;await open(receipt.tradeId);if(g!==epoch||actor!==o.actor())return;await directory();if(g===epoch&&actor===o.actor())await o.onBooked?.(receipt.tradeId);
  }
  async function submit(){const command=pending.command,a=owner;if(!command||a!==o.actor())throw Error('The original request belongs to another identity.');const old=pending.sending();persist();sync();try{await accept(await o.api<Receipt>('lng/book',{...command.body,operationId:command.operationId}),command,a);}catch(error){if(a===o.actor()&&pending.command?.operationId===command.operationId){pending.failed((error as {code?:string}).code,old);persist();}throw error;}finally{sync();}}
- async function load(){reset();if(pending.command){sync();return;}if(o.historical())throw Error('Return to working data to enter physical LNG cargo.');const g=epoch,a=owner,result=await o.api<Catalog>('lng/references',context());if(g!==epoch||a!==o.actor())return;catalog=result;options('book',result.books.map(b=>({value:b.id,label:b.name})));for(const [key,parties] of [['entity',result.legalEntities],['party',result.counterparties]] as const)options(key,parties.map(p=>({value:JSON.stringify([p.id,p.revision]),label:p.name})));const choices=lngChoices(result);for(const key of referenceFields)options(key,choices[key]);options('profile',result.profiles.map(p=>({value:p.code,label:p.label??p.code})));clearSource();sync();await directory();}
+ async function load(){reset();if(pending.command){sync();return;}if(o.historical())throw Error('Return to working data to enter physical LNG cargo.');const g=epoch,a=owner,result=await o.api<Catalog>('lng/references',context());if(g!==epoch||a!==o.actor())return;catalog=result;options('book',result.books.map(b=>({value:b.id,label:displayName(b.name)})));for(const [key,parties] of [['entity',result.legalEntities],['party',result.counterparties]] as const)options(key,parties.map(p=>({value:JSON.stringify([p.id,p.revision]),label:displayName(p.name)})));const choices=lngChoices(result);for(const key of referenceFields)options(key,choices[key]);options('profile',result.profiles.map(p=>({value:p.code,label:p.label??p.code})));clearSource();sync();await directory();}
  const affectsSource=(target:EventTarget|null)=>target instanceof HTMLElement&&([...lngPhysicalFields,'dischargeFrom','dischargeTo'] as readonly string[]).some(k=>target.id==='lng-'+k);
  get('form').oninput=e=>{invalidate();if(affectsSource(e.target))clearSource();};
  get('form').addEventListener('change',e=>{invalidate();if(affectsSource(e.target)){clearSource();void resolveReferences();}sync();});

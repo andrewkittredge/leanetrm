@@ -1,7 +1,7 @@
 import {previewTable,type CurveDefinition,type CurveNode} from './custom-curve-model.js';
 import {renderChart,clearChart,type ChartSpec} from './chart-view.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,displayName} from './market-view.js';
 
 type Contract={policy:string;label:string;kinds:string[];selectionModes:string[];sampleSelectionPort:string;sampling:string;corrections:string;description:string};
 export type HistoryCatalog={componentHistory?:Contract;calendars:{code:string;name:string}[];operators:{kind:string;label:string}[]};
@@ -64,7 +64,7 @@ export function setupComponentHistory(o:{api:<T>(path:string,body:unknown)=>Prom
    catalog=next;const node=component.value,calendarCode=calendar.value;
    const choices=definition.nodes.filter(n=>offersComponentHistory(next,definition,n));
    component.replaceChildren(new Option('Choose…',''),...choices.map(n=>new Option(`${next?.operators.find(op=>op.kind===n.kind)?.label??n.kind} · ${n.id}`,n.id)));component.value=node;
-   calendar.replaceChildren(new Option('Choose…',''),...(next?.calendars??[]).map(c=>new Option(c.name,c.code)));calendar.value=calendarCode;
+   calendar.replaceChildren(new Option('Choose…',''),...(next?.calendars??[]).map(c=>new Option(displayName(c.name),c.code)));calendar.value=calendarCode;
    policy.textContent=next?.componentHistory?`${next.componentHistory.label}. ${next.componentHistory.description}`:'Component history is unavailable.';sync();
   }
  };

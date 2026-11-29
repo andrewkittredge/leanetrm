@@ -6,7 +6,7 @@ import {futuresContractDescription,futuresContractKey,type FuturesContract} from
 import {futuresInstrumentEditor} from './futures-instrument-editor.js';
 import type {CurveShape} from './desk-model.js';
 import type {DraftMarket} from './curve-shapes.js';
-import {publicText} from './market-view.js';
+import {publicText,displayName} from './market-view.js';
 import type {RequestCommand} from './pending-command.js';
 import {tradeAnnotations,type PartyCatalog,type Trader} from './trade-annotations.js';
 
@@ -103,7 +103,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
    const catalog=options.catalog();
    if(!catalog)return;
    annotations.populate(catalog.bookingActor,catalog,annotations.read());
-   choose('futures-book',catalog.books.map(b=>({id:b.id,name:`${b.portfolio} · ${b.name}`})),field('futures-book').value);
+   choose('futures-book',catalog.books.map(b=>({id:b.id,name:`${displayName(b.portfolio)} · ${displayName(b.name)}`})),field('futures-book').value);
    instrument.populate(priced()?.contracts??[],selected);terms();
    if(priced())selected=field('futures-contract').value;
   },

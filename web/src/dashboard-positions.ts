@@ -4,7 +4,7 @@ import {retainedKnowledge} from './read-references.js';
 // nothing is re-derived here. A definition is configured only from the books the page can read and the exact price units the risk
 // catalog states for what its preset shocks, each with a size the person enters (never prefilled).
 import {deltaLadder,type Ladder} from './delta-ladder.js';
-import {curveName,displayInstant} from './market-view.js';
+import {curveName,displayInstant,displayName} from './market-view.js';
 import {freshnessFooter,type Freshness} from './freshness.js';
 import {PendingCommand} from './pending-command.js';
 import {presetTargets,type Preset,type PresetCatalog} from './risk-presets.js';
@@ -290,8 +290,8 @@ export function setupPositions(api:Api){
         const [definitions,{books:readable}]=await Promise.all([api<Definition[]>('risk/definitions'),retainedContext(market(),api)]);
         if(started!==reading)return;
         const chosen=existing.value;
-        existing.replaceChildren(new Option('New definition',''),...definitions.map(d=>new Option(d.name,d.definitionId,false,d.definitionId===chosen)));
-        books.replaceChildren(...readable.map(b=>new Option(b.name,b.id)));invalidate();show();
+        existing.replaceChildren(new Option('New definition',''),...definitions.map(d=>new Option(displayName(d.name),d.definitionId,false,d.definitionId===chosen)));
+        books.replaceChildren(...readable.map(b=>new Option(displayName(b.name),b.id)));invalidate();show();
       }catch(error){if(started===reading)status.textContent=messageOf(error);}
     }
     async function settle():Promise<WidgetContent>{

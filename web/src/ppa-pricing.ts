@@ -1,3 +1,5 @@
+import {evidenceText} from './evidence-display.js';
+import {friendly,displayName} from './market-view.js';
 import {contractDateEvidence} from './payment-date.js';
 import {exactText,scheduleValueDate,type Exact,type Reference} from './ppa-view.js';
 import {palette} from './chart-view.js';
@@ -18,8 +20,8 @@ export function plotBounds(values:number[]):[number,number]{let lo=Math.min(...v
 export function plotCoordinate(v:number,lo:number,hi:number,width:number):number{const scale=Math.max(1,Math.abs(lo),Math.abs(hi));return ((v/scale-lo/scale)/(hi/scale-lo/scale))*width;}
 export function pricingSeries(periods:PricingPeriod[],field:'quantity'|'amount'|'effectivePrice'):Series[]{
  const groups=new Map<string,Series>();
- for(const p of periods){const name=`${p.sideRole??p.kind} ${p.slot.ordinal} · ${p.quantityState} · ${p.economicClass} · ${p.coverage}`;
-  let group=groups.get(name);if(!group){group={name,points:[]};groups.set(name,group);}group.points.push({x:Date.parse(p.month+'T00:00:00Z'),label:p.month,value:p[field]});}
+ for(const p of periods){const key=JSON.stringify([p.sideRole??p.kind,p.slot.role,p.slot.ordinal,p.quantityState,p.economicClass,p.coverage]),name=`${friendly(p.sideRole??p.kind)} ${p.slot.ordinal} · ${friendly(p.quantityState)} · ${friendly(p.economicClass)} · ${friendly(p.coverage)}`;
+  let group=groups.get(key);if(!group){group={name,points:[]};groups.set(key,group);}group.points.push({x:Date.parse(p.month+'T00:00:00Z'),label:p.month,value:p[field]});}
  return [...groups.values()];
 }
 function chart(host:HTMLElement,title:string,unit:string,series:Series[],numericX=false){
@@ -42,10 +44,10 @@ function chart(host:HTMLElement,title:string,unit:string,series:Series[],numeric
 }
 function table(host:HTMLElement,headers:string[],rows:string[][]){const wrap=document.createElement('div');wrap.className='table-wrap';const t=document.createElement('table');const head=document.createElement('thead'),body=document.createElement('tbody'),tr=document.createElement('tr');for(const h of headers){const th=document.createElement('th');th.textContent=h;th.scope='col';tr.append(th);}head.append(tr);for(const row of rows){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=v;tr.append(td);}body.append(tr);}t.append(head,body);wrap.append(t);host.append(wrap);}
 export function renderPricing(host:HTMLElement,p:PricingResult,quantityLabel:(r:Reference)=>string,zone:string){
- host.replaceChildren();const title=document.createElement('h3');title.textContent=p.label;host.append(title);
+ host.replaceChildren();const title=document.createElement('h3');title.textContent=displayName(p.label);host.append(title);
  const currency=p.price.unit.currency.code.toUpperCase(),quoteUnit=`${currency} / ${quantityLabel(p.price.unit.quantity)} × ${p.price.unit.multiplier}`;
- const note=document.createElement('p');note.textContent=`Unbooked draft · ${p.quantity} MW · ${p.coverage.from} to ${p.coverage.to} exclusive. ${p.measure}: ${p.measureDefinition} All other terms and inputs held fixed. No commercial risk premium. No trade is changed.`;host.append(note);
- table(host,['Result','Exact server value'],[['Model break-even price',exactText(p.price)+' '+quoteUnit],['Sensitivity per +1 quote unit',exactText(p.sensitivity)+' '+currency],['Entered-strike contract value',exactText(p.inputValue)+' '+currency],['Explicit rounded quote',p.quote+' '+quoteUnit],['Rounded-quote residual',exactText(p.quoteResidual)+' '+currency],['Exact root enterable at 18 decimals',String(p.exactPriceEnterable)],['Quote equals exact root',String(p.quoteIsExact)]]);
+ const note=document.createElement('p');note.textContent=`Unbooked draft · ${p.quantity} MW · ${p.coverage.from} to ${p.coverage.to} exclusive. ${friendly(p.measure)}: ${p.measureDefinition} All other terms and inputs held fixed. No commercial risk premium. No trade is changed.`;host.append(note);
+ table(host,['Result','Exact server value'],[['Model break-even price',exactText(p.price)+' '+quoteUnit],['Sensitivity per +1 quote unit',exactText(p.sensitivity)+' '+currency],['Entered-strike contract value',exactText(p.inputValue)+' '+currency],['Explicit rounded quote',p.quote+' '+quoteUnit],['Rounded-quote residual',exactText(p.quoteResidual)+' '+currency],['Exact root enterable at 18 decimals',p.exactPriceEnterable?'Yes':'No'],['Quote equals exact root',p.quoteIsExact?'Yes':'No']]);
  host.querySelector('.table-wrap')!.classList.add('ppa-pricing-summary');
  const help=document.createElement('p');help.textContent=p.profileDefinition+' Quantity states distinguish Forecast, Metered, Contractual and Estimated. Quantity and economic classifications do not classify price source finality. Market profiles are model values; native preview detail retains actual, estimated and projected price evidence. Positive contractual cash is received; negative cash is paid.';host.append(help);
  const plots=document.createElement('div');plots.className='ppa-plots';host.append(plots);
@@ -58,11 +60,11 @@ export function renderPricing(host:HTMLElement,p:PricingResult,quantityLabel:(r:
  }
  chart(plots,'Gross contractual receipts / payments',currency,pricingSeries(periods.filter(r=>r.kind==='Payment'),'amount'));
  chart(plots,'Gross physical energy value · separate from cash',currency,pricingSeries(periods.filter(r=>r.kind==='Delivery'&&r.slot.role===1),'amount'));
- const curve=p.profiles.valueCurve;chart(plots,'Contract value versus strike · model break-even marked',currency,[{name:p.measure,points:curve.map(c=>({x:plotNumber(c.strike),label:c.label+' · strike '+exactText(c.strike),value:c.value}))}],true);
+ const curve=p.profiles.valueCurve;chart(plots,'Contract value versus strike · model break-even marked',currency,[{name:friendly(p.measure),points:curve.map(c=>({x:plotNumber(c.strike),label:c.label+' · strike '+exactText(c.strike),value:c.value}))}],true);
  // A separate labelled point guarantees the exact root is visible even when the entered strike overlaps it.
  const mark=document.createElement('p');mark.className='ppa-root-marker';mark.textContent='Model break-even point: '+exactText(p.price)+' '+quoteUnit+' → 0 '+currency;host.append(mark);
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Exact monthly values and classifications';details.append(summary);host.append(details);
- table(details,['Month','Side','Quantity state','Class / coverage','Quantity','Effective price','Gross amount','PV','Payment date / value instant'],periods.map(r=>[r.month,`${r.sideRole??r.kind} ${r.slot.ordinal}`,r.quantityState,r.economicClass+' / '+r.coverage,exactText(r.quantity)+' '+quantityLabel(r.quantity.specification),exactText(r.effectivePrice),exactText(r.amount),exactText(r.presentValue),scheduleValueDate(r,zone)]));
+ table(details,['Month','Side','Quantity state','Class / coverage','Quantity','Effective price','Gross amount','PV','Payment date / value instant'],periods.map(r=>[r.month,`${friendly(r.sideRole??r.kind)} ${r.slot.ordinal}`,friendly(r.quantityState),friendly(r.economicClass)+' / '+friendly(r.coverage),exactText(r.quantity)+' '+quantityLabel(r.quantity.specification),exactText(r.effectivePrice),exactText(r.amount),exactText(r.presentValue),scheduleValueDate(r,zone)]));
  table(details,['Strike point','Exact strike','Selected value'],curve.map(c=>[c.label,exactText(c.strike),exactText(c.value)]));
- const receipt=document.createElement('details'),summary2=document.createElement('summary'),pre=document.createElement('pre');summary2.textContent='Complete input receipt, assumptions and exclusions';pre.className='ppa-evidence';pre.textContent=JSON.stringify(contractDateEvidence({receipt:p.receipt,assumptions:p.assumptions,exclusions:p.exclusions}),null,2);receipt.append(summary2,pre);host.append(receipt);
+ const receipt=document.createElement('details'),summary2=document.createElement('summary'),pre=document.createElement('pre');summary2.textContent='Complete input receipt, assumptions and exclusions';pre.className='ppa-evidence';pre.textContent=evidenceText(contractDateEvidence({receipt:p.receipt,assumptions:p.assumptions,exclusions:p.exclusions}));receipt.append(summary2,pre);host.append(receipt);
 }

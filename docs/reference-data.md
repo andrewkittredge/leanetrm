@@ -29,6 +29,18 @@ Existing exact-version foreign keys stay intact in their current storage schema.
 Physical table consolidation and retirement of overlapping legacy definitions
 require a separate migration rather than a cosmetic schema rename.
 
+Display-only labels separate identifier words and preserve familiar abbreviations
+in selectors, status messages, charts and reference names. They never replace
+option values, stored names, exact reference keys or command payloads. Calendar
+choices use their actual coverage and publication facts; otherwise identical
+labels receive a choice number, not an invented revision number.
+
+Expanded receipts use readable field headings and known classification labels.
+Amounts, unit symbols, formulas, arbitrary parameter names and exact record
+references remain intact. Authorization reviews retain every selected value, and
+downloads and retries use the original data. PPA refusal details retain an exact
+trade identifier when its readable trade reference is unavailable.
+
 The category list contains 24 business categories. Each has a current consumer;
 none is retained solely to populate the inspector. The categories are grouped for
 presentation, while the exact reference/version keys remain the calculation inputs.

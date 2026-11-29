@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import type {DeliveryQuantityEvidence,TicketChoice} from './ticket-types.js';
 import {numberText} from './schedule-grid.js';
 
@@ -72,7 +73,7 @@ export function swingDetails(right:SwingReport,unit:string,currency:string,insta
  section.append(table('Daily elections and delivery', ['Gas day','Election deadline',`Commercial (${unit})`,`Selected (${unit})`,'Commercial evidence','Selected quantity evidence','Delivery records','Assessment'],
   right.days.map(d=>[d.day,instant(d.exerciseAt),commercial(d),exact(d.selectedQuantity),
    commercialEvidence(d),d.quantityEvidence.map(e=>`${e.source} · ${e.reference} · ${e.revisionId}`).join('\n')||'—',
-   d.operationalRecords.map(o=>`${o.kind} · ${o.status} · ${exact(o.quantity)} · ${o.evidence.reference} · ${o.evidence.revisionId}`).join('\n')||'—',assessment(d.state)]),[2,3]));
+   d.operationalRecords.map(o=>`${friendly(o.kind)} · ${friendly(o.status)} · ${exact(o.quantity)} · ${o.evidence.reference} · ${o.evidence.revisionId}`).join('\n')||'—',assessment(d.state)]),[2,3]));
  const drawer=el('details');drawer.className='swing-quant';drawer.append(el('summary','Quant details'));
  const policyTerms:[string,string][]=[];
  if(contract){

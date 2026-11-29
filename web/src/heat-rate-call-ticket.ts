@@ -1,7 +1,7 @@
 import {facilityCurveChoice,structuredFields,type EntryGroup,type FacilityActivity} from './structured-entry.js';
 import {trackEdits} from './edit-tracking.js';
 import {keepOfferedEntry,tollChoices,tollCommand,tollFields,type Choice,type TollCatalog,type TollEntry,type TollField} from './heat-rate-call-ticket-model.js';
-import {publicText} from './market-view.js';
+import {publicText,displayName,referenceName,distinctChoices} from './market-view.js';
 import {bookingAllowed} from './new-trade.js';
 import {structuredTicketBooking} from './structured-ticket-booking.js';
 import type {PartyCatalog,Trader} from './trade-annotations.js';
@@ -69,7 +69,7 @@ export function setupHeatRateCallTicket(o:{api:Api;source:()=>{snapshotId:string
  const entry=():TollEntry=>Object.fromEntries(tollFields.map(f=>[f,controls[f].value]));
  function fill(field:TollField,choices:readonly Choice[],none='Choose…'){
   const select=controls[field] as HTMLSelectElement,value=select.value;
-  select.replaceChildren(new Option(none,''),...choices.map(c=>new Option(publicText(c.label),c.value)));
+  select.replaceChildren(new Option(none,''),...distinctChoices(choices).map(c=>new Option(publicText(c.label),c.value)));
   select.value=choices.some(c=>c.value===value)?value:'';
  }
  const withUnit=(field:TollField,label:string,unit:string|null)=>{captions[field].node.textContent=unit?publicText(`${label} · ${unit}`):label;};
@@ -130,14 +130,14 @@ export function setupHeatRateCallTicket(o:{api:Api;source:()=>{snapshotId:string
    try{read=await o.api<Catalog>('heat-rate-calls/catalog',{snapshotId:view.snapshotId,convention:tollConvention,knowledgeMode:'current'});}catch(error){if(bookingRequest.current(view))throw error;return;}
    if(!bookingRequest.current(view))return;
    catalog=read;
-   const pay=read.paymentOptions,partyChoices=(rows:Trader[])=>rows.map(p=>({value:JSON.stringify([p.id,p.revision]),label:`${p.name} · ${p.code}`}));
-   fill('facilityProfileId',(read.facilityProfiles??[]).filter(p=>p.kind==='thermal').map(p=>({value:p.id,label:p.name+' · revision '+p.revision})),'Unlinked financial call');
+   const pay=read.paymentOptions,partyChoices=(rows:Trader[])=>rows.map(p=>({value:JSON.stringify([p.id,p.revision]),label:`${referenceName(p.name,p.code)} · revision ${p.revision}`}));
+   fill('facilityProfileId',(read.facilityProfiles??[]).filter(p=>p.kind==='thermal').map(p=>({value:p.id,label:displayName(p.name)+' · revision '+p.revision})),'Unlinked financial call');
    fill('direction',[{value:'buy',label:'Buy'},{value:'sell',label:'Sell'}]);
    fill('clock',named(read.clocks));fill('intervalMinutes',named(read.intervalMinutes));fill('membership',named(read.memberships));
    fill('holidayCalendar',named(read.calendars));fill('exerciseCalendar',named(read.calendars));fill('paymentCalendar',named(read.calendars),'None');
    fill('exerciseStyle',named(read.policies.exerciseStyles));fill('exerciseRule',named(read.policies.exerciseRules));fill('model',named(read.policies.models));fill('dayCount',named(read.policies.dayCounts));
    fill('paymentFrequency',pay.frequencies);fill('paymentRule',pay.rules);fill('paymentDayBasis',pay.dayBases);fill('paymentShortMonth',pay.shortMonths);fill('paymentAdjustment',pay.adjustments);
-   fill('book',read.books.map(b=>({value:b.id,label:`${b.portfolio} · ${b.name}`})));fill('legalEntity',partyChoices(read.legalEntities));fill('counterparty',partyChoices(read.counterparties));
+   fill('book',read.books.map(b=>({value:b.id,label:`${displayName(b.portfolio)} · ${displayName(b.name)}`})));fill('legalEntity',partyChoices(read.legalEntities));fill('counterparty',partyChoices(read.counterparties));
    root.querySelector('#toll-trader .option-fact-value')!.textContent=publicText(read.bookingActor.name);
    status.textContent=read.curves.length?'':'This close lists no outright curves a heat-rate call option can be valued from.';
    // A booking whose outcome is unknown is shown as it was sent, to be checked or retried, never edited.

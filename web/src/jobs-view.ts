@@ -1,3 +1,4 @@
+import {friendly,displayName} from './market-view.js';
 import {setupWorkerPool,type WorkerPool} from './worker-pool-view.js';
 import {renderRegularTable} from './regular-table.js';
 import {zonedInput} from './user-time.js';
@@ -46,7 +47,7 @@ export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T
     selected=job;get('job-create').hidden=false;get('job-editor').hidden=false;get<HTMLDetailsElement>('job-editor').open=true;
     get('job-editor-title').textContent=job.canEdit?'Edit job':'Job details';get('job-submit').textContent='Save job';get('job-submit').hidden=!job.canEdit;get('job-cancel-edit').hidden=false;
     get('job-cancel-edit').textContent=job.canEdit?'Cancel edit':'Close details';
-    editorStatus.textContent=`${job.owner} · ${job.state}. ${job.canEdit?'Changes apply to future runs. Ownership, operation and approved image remain fixed.':job.editReason??'These retained terms are read-only.'}`;
+    editorStatus.textContent=`${job.owner} · ${friendly(job.state)}. ${job.canEdit?'Changes apply to future runs. Ownership, operation and approved image remain fixed.':job.editReason??'These retained terms are read-only.'}`;
     field('job-name').value=job.name;
     const operations=get<HTMLSelectElement>('job-operation');if(![...operations.options].some(o=>o.value===job.operation)){const retained=new Option(job.operationName??'Retained operation',job.operation);retained.disabled=true;retained.dataset.retained='true';operations.add(retained);}
     field('job-operation').value=job.operation;dueInput.set(job.dueAt);expiryInput.set(job.expiresAt);
@@ -100,34 +101,34 @@ export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T
     renderRegularTable(get('jobs-nodes'),'jobs-nodes',options.identity(),['Node','Role','Health','Availability','CPUs','Memory (MiB)','Observed','Actions'],directory.infrastructure.nodes.map(n=>{
       const actions=document.createElement('div');const labels:Record<string,string>={pause:'Pause scheduling',active:'Resume scheduling',drain:'Drain idle node'};
       for(const a of n.actions){if(!labels[a])continue;const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=labels[a];b.onclick=()=>void options.act(()=>mutate('infrastructure/availability',{clusterId:n.clusterId,nodeId:n.id,expectedVersion:n.version,availability:a}));actions.append(b);}
-      return[n.name,n.role,n.stale?'Stale observation':n.state,n.availability,String(n.cpuNano/1e9),String(n.memoryBytes/1048576),options.instant(n.observedAt),actions];
+      return[displayName(n.name),friendly(n.role),n.stale?'Stale observation':friendly(n.state),friendly(n.availability),String(n.cpuNano/1e9),String(n.memoryBytes/1048576),options.instant(n.observedAt),actions];
     }),[4,5],options.busy);
-    renderRegularTable(get('jobs-node-commands'),'jobs-node-commands',options.identity(),['Node','Requested availability','Outcome','Details','Requested','Reconciliation'],(directory.infrastructure.commands??[]).map(c=>{const node=directory!.infrastructure.nodes.find(n=>n.id===c.nodeId);const action=document.createElement('div');if(c.canResolve&&node&&!node.stale){const b=document.createElement('button');b.type='button';b.textContent='Keep observed state and reconcile';b.onclick=()=>void options.act(()=>mutate('infrastructure/resolve',{id:c.id,expectedVersion:node.version}));action.append(b);}return[node?.name??'Unavailable node',c.availability,c.state,c.errorCode??'',options.instant(c.createdAt),action];}),[],options.busy);
+    renderRegularTable(get('jobs-node-commands'),'jobs-node-commands',options.identity(),['Node','Requested availability','Outcome','Details','Requested','Reconciliation'],(directory.infrastructure.commands??[]).map(c=>{const node=directory!.infrastructure.nodes.find(n=>n.id===c.nodeId);const action=document.createElement('div');if(c.canResolve&&node&&!node.stale){const b=document.createElement('button');b.type='button';b.textContent='Keep observed state and reconcile';b.onclick=()=>void options.act(()=>mutate('infrastructure/resolve',{id:c.id,expectedVersion:node.version}));action.append(b);}return[displayName(node?.name??'Unavailable node'),friendly(c.availability),friendly(c.state),c.errorCode?friendly(c.errorCode):'',options.instant(c.createdAt),action];}),[],options.busy);
     const labels:Record<string,string>={worker_check:'Worker readiness check',swarm_job:'Approved container job',lifecycle_action_v1:'Lifecycle action'};
     renderRegularTable(get('jobs-table'),'jobs',options.identity(),['Job','Owner','Operation','State','Next due','Expires','Actions'],directory.jobs.map(j=>{
       const actions=document.createElement('div');
-      const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=j.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${edit.textContent} for ${j.name}`);edit.onclick=()=>openEditor(j);actions.append(edit);
+      const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=j.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${edit.textContent} for ${displayName(j.name)}`);edit.onclick=()=>openEditor(j);actions.append(edit);
       if(j.operation==='lifecycle_action_v1'){const detail=document.createElement('button');detail.type='button';detail.className='secondary';detail.textContent='View lifecycle outcome';detail.onclick=()=>void options.act(()=>lifecycleReport.load(j.id));actions.append(detail);}
-      if(j.pilotReport?.state==='report_published'){const report=document.createElement('button');report.type='button';report.className='secondary';report.textContent='View close report';report.setAttribute('aria-label',`View close report for ${j.name}`);report.onclick=()=>void options.act(()=>pilotReport.load(j.pilotReport!.runId));actions.append(report);}
+      if(j.pilotReport?.state==='report_published'){const report=document.createElement('button');report.type='button';report.className='secondary';report.textContent='View close report';report.setAttribute('aria-label',`View close report for ${displayName(j.name)}`);report.onclick=()=>void options.act(()=>pilotReport.load(j.pilotReport!.runId));actions.append(report);}
       for(const a of j.actions){const labels:Record<string,string>={pause:'Pause',resume:'Resume',cancel:'Cancel',run_again:'Run again'};if(labels[a])actions.append(button(labels[a],j,a));}
       if(!j.canEdit&&j.editReason){const reason=document.createElement('p');reason.className='field-help';reason.textContent=j.editReason;actions.append(reason);}
-      const name=document.createElement('button');name.type='button';name.className='text-button';name.textContent=j.name;name.onclick=()=>openEditor(j);
-      return[name,j.owner,j.operationName??labels[j.operation]??'Retained operation',j.state,options.instant(j.dueAt),options.instant(j.expiresAt),actions];
+      const name=document.createElement('button');name.type='button';name.className='text-button';name.textContent=displayName(j.name);name.onclick=()=>openEditor(j);
+      return[name,j.owner,j.operationName?displayName(j.operationName):labels[j.operation]??'Retained operation',friendly(j.state),options.instant(j.dueAt),options.instant(j.expiresAt),actions];
     }),[],options.busy);
-    renderRegularTable(get('job-runs'),'job-runs',options.identity(),['Job','Started','Outcome','Attempt','Details'],directory.jobs.flatMap(j=>j.runs.map(r=>[j.name,options.instant(r.startedAt),r.state,String(r.attempt),r.observation==='unknown'?'Outcome unknown; intervention required':r.errorCode??r.observation??''])),[3],options.busy);
+    renderRegularTable(get('job-runs'),'job-runs',options.identity(),['Job','Started','Outcome','Attempt','Details'],directory.jobs.flatMap(j=>j.runs.map(r=>[displayName(j.name),options.instant(r.startedAt),friendly(r.state),String(r.attempt),r.observation==='unknown'?'Outcome unknown; intervention required':r.errorCode?friendly(r.errorCode):r.observation?friendly(r.observation):''])),[3],options.busy);
     const collection=directory.collectionJobs,settings=collection.settings;
     if(!settings||![settings.minimumDayOffset,settings.maximumDayOffset,settings.maximumNameLength].every(Number.isSafeInteger))throw Error('Collection settings are incomplete. Reload jobs before editing.');
     for(const id of ['collection-job-from','collection-job-through']){field(id).setAttribute('min',String(settings.minimumDayOffset));field(id).setAttribute('max',String(settings.maximumDayOffset));}
     get('collection-job-name-limit').textContent=`Maximum ${settings.maximumNameLength} characters.`;
     get('collection-jobs-page-count').textContent=`Showing ${collection.jobs.length} of ${collection.total} collection jobs — page ${collection.page+1}.`;
     renderRegularTable(get('collection-jobs-table'),'collection-jobs',options.identity(),['Job','Operation','State','Cadence','Delivery day offsets','Sources','Latest attempt','Actions'],collection.jobs.map(job=>{
-      const action=document.createElement('div'),edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=job.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${job.canEdit?'Edit collection schedule':'View collection details'} for ${job.name}`);edit.onclick=()=>openCollectionEditor(job);action.append(edit);
+      const action=document.createElement('div'),edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=job.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${job.canEdit?'Edit collection schedule':'View collection details'} for ${displayName(job.name)}`);edit.onclick=()=>openCollectionEditor(job);action.append(edit);
       if(!job.canEdit&&job.editReason){const reason=document.createElement('p');reason.className='field-help';reason.textContent=job.editReason;action.append(reason);}
       const latest=job.lastAttempt;
-      return[job.name,`${job.provider} delivery-price collection`,job.state,job.cadence,`${job.fromDay} through ${job.throughDay}`,String(job.sourceCount),latest?`${latest.state} · ${options.instant(latest.startedAt)}${latest.errorCode?' · '+latest.errorCode:''}`:'No attempts recorded',action];
+      return[displayName(job.name),`${job.provider} delivery-price collection`,friendly(job.state),friendly(job.cadence),`${job.fromDay} through ${job.throughDay}`,String(job.sourceCount),latest?`${friendly(latest.state)} · ${options.instant(latest.startedAt)}${latest.errorCode?' · '+friendly(latest.errorCode):''}`:'No attempts recorded',action];
     }),[5],options.busy);
     const profiles=get<HTMLSelectElement>('job-profile'),profile=selected?.profileId?`${selected.profileId}:${selected.profileVersion}`:profiles.value;
-    profiles.replaceChildren(new Option('Choose an approved image…',''),...directory.profiles.map(p=>new Option(p.name,`${p.id}:${p.version}`)));
+    profiles.replaceChildren(new Option('Choose an approved image…',''),...directory.profiles.map(p=>new Option(displayName(p.name),`${p.id}:${p.version}`)));
     if(selected?.profileId&&![...profiles.options].some(p=>p.value===profile))profiles.add(new Option(selected.profileName??'Retained approved image',profile));
     profiles.value=[...profiles.options].some(p=>p.value===profile)?profile:'';
   }

@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -56,7 +56,7 @@ export function agentRow(agent:Agent,choices:Choices,instant:(at:string)=>string
   const newest=agent.newest?.version??0,published=agent.publishedVersion??0;
   if(published>newest||(agent.publishedVersion===null)!==(agent.published===null))throw inconsistent();
   const state=agentState(agent)+(agent.state==='active'&&modelChanged(agent)?' · model changed':'');
-  return [agent.name,state,agent.newest?`Version ${newest}${newest>published?' · draft':''}`:'None saved',agent.published?`Version ${published}`:'Not published',
+  return [displayName(agent.name),state,agent.newest?`Version ${newest}${newest>published?' · draft':''}`:'None saved',agent.published?`Version ${published}`:'Not published',
     agent.published?modelLabel(choices,agent.published.model):'',agent.newest?`${agent.newest.savedBy} · ${instant(agent.newest.savedAt)}`:''];
 }
 // A role a version allowed that no longer uses agents is still named, as it was saved.
@@ -182,9 +182,9 @@ export function setupAgentSettings(options:{api:Api;act:(work:()=>Promise<void>)
     boxes('ai-agent-tools',directory.tools.map(t=>({value:t.code,label:toolName(t.code),detail:t.permissions.length?`Needs ${t.permissions.join(', ')}`:'Needs no permission of its own'})),
       new Set(chosen.tools));
     const roles=new Set([...chosen.roles,...dropped]);dropped=[...roles].filter(code=>!offered.roles.some(r=>r.code===code));
-    boxes('ai-agent-roles',offered.roles.map(r=>({value:r.code,label:r.name,detail:r.permissions.join(', ')})),roles);
+    boxes('ai-agent-roles',offered.roles.map(r=>({value:r.code,label:displayName(r.name),detail:r.permissions.map(friendly).join(', ')})),roles);
     fillSelect('ai-agent-operating-role','Choose an additional operating role…',offered.operatingRoles.map(r=>({value:r.code,
-      label:r.name+(r.permissions.length?` · ${r.permissions.join(', ')}`:'')})),chosen.operatingRole);
+      label:displayName(r.name)+(r.permissions.length?` · ${r.permissions.map(friendly).join(', ')}`:'')})),chosen.operatingRole);
     const note=get('ai-agent-roles-note');note.hidden=!dropped.length;
     note.textContent=dropped.length?publicText(`A save leaves out ${dropped.join(', ')}: only roles that use agents can be allowed.`):'';
   }
