@@ -40,6 +40,9 @@ export const val = (row:Row,key:string) => String(row[key] ?? '—');
 const UUID=/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 export const publicText = (value:unknown) => String(value).replace(UUID,'internal record');
 export const friendly = (code:unknown) => publicText(code).replace(/^test_/,'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+// Older responses/catalogs may have only an identifier. Its readable fallback is
+// presentation only; links, option values and commands always retain the exact code.
+export const referenceName=(name:string|null|undefined,code:string)=>name&&name!==code?publicText(name):friendly(code);
 // A clock as people read it: its time zone, or its fixed offset from UTC; its code is never shown.
 export type ClockRow={code:string;kind?:string;iana_zone?:string|null;fixed_offset_seconds?:number|string|null};
 export function clockLabel(clock:ClockRow):string{
@@ -74,7 +77,7 @@ export function indexedRow(rows:readonly Row[],key:string,value:string):Row {
   return found;
 }
 // The name a reference row is shown by: its name, else its symbol or display code, else its code made readable.
-export function referenceLabel(row:Row){if(typeof row.name==='string')return row.name.replace(/^Synthetic /,'');if(typeof row.symbol==='string')return row.symbol;if(typeof row.display_code==='string')return row.display_code;return friendly(row.code);}
+export function referenceLabel(row:Row){if(typeof row.name==='string')return referenceName(row.name.replace(/^Synthetic /,''),String(row.code));if(typeof row.symbol==='string')return row.symbol;if(typeof row.display_code==='string')return row.display_code;return friendly(row.code);}
 // Overlay rows are for presentation only; callers retain the original financial rows.
 export function displayReferenceRows(table:string,rows:Row[],display:ReferenceDisplay|null|undefined,source:ReferenceRevision):Row[]{
   if(!display)return rows;

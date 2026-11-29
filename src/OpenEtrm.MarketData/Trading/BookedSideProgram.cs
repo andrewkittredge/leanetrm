@@ -204,6 +204,8 @@ public sealed partial class BookedSideProgram
             throw Error("An operating program must retain explicit scalar native intervals without grid or sibling-input substitution.");
         if(document.Family!="operating"&&instructions.Any(i=>i.Output.Operation==OperatingContractScheduleSource.Operation||i.Output.Operation=="output_guard"&&i.Output.Parameters["lifecycle"]==OperatingContractScheduleSource.DeliveryLifecycle))
             throw Error("Operating contract prices and delivery lifecycle require the operating program family.");
+        if(instructions.Any(i=>i.Output.Operation==AssessmentScheduleSource.Operation)!=(document.Family=="crude_assessment"))
+            throw Error("Monthly assessment sources require their concrete crude cash Side family.");
         if(document.Family!="lng"&&instructions.Any(i=>i.Bindings.Any(b=>b.Kind is "lng_assignment" or "lng_product")||
             i.Output.Operation=="output_guard"&&i.Output.Parameters["lifecycle"]=="future_lng_cargo_v1"))
             throw Error("LNG source and lifecycle contracts require the explicit LNG program family.");
@@ -231,7 +233,7 @@ public sealed partial class BookedSideProgram
             throw Error("The executable schedule requires its complete named output addresses and one side PV root.");
     }
 
-    internal static bool IsInput(string operation)=>operation is OperatingContractScheduleSource.Operation or "price_lookup" or CurvePriceScheduleSource.Operation or ContractObservationScheduleSource.Operation or "quantity_input" or "asset_capacity" or "discount";
+    internal static bool IsInput(string operation)=>operation is OperatingContractScheduleSource.Operation or "price_lookup" or CurvePriceScheduleSource.Operation or ContractObservationScheduleSource.Operation or AssessmentScheduleSource.Operation or "quantity_input" or "asset_capacity" or "discount";
 
     private static MarketDataException Error(string message)=>new("side_schedule_program",message);
 }

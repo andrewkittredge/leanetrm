@@ -15,3 +15,12 @@ test('saved release states retain pending contracts without fabricating prices o
  assert.equal(contractPriceStatusRows({...response,rows:[fixed]},request,[])[0][7],'Not selected for this valuation');
  assert.equal(contractPriceStatusRows({...response,rows:[{...fixed,selectedAsDependency:true}]},request,[])[0][7],'Selected for this valuation');
 });
+test('saved price states retain exact publication identity while displaying names and formatted times',()=>{
+ const request={snapshotId:'close',curveId:'saved',version:2,nodeId:'source'};
+ const row={nodeId:'source',curveCode:'hub',targetContractId:'jan',sourceContractId:'jan',deliveryFrom:'2021-01-01',deliveryTo:'2021-02-01',expiry:'2020-12-29T00:00:00Z',state:'final',publicationId:'report',publicationVersion:3,index:'hub_index',occurrenceId:'jan-report',expectedPublicationAt:'2021-01-04T15:00:00Z',publishedAt:'2021-01-04T16:00:00Z',releaseId:'final',fixingPrice:'2.750000',selectedAsDependency:true};
+ const response={snapshotId:'close',curveId:'saved',version:2,rows:[row]},seen=[];
+ const result=contractPriceStatusRows(response,request,[{id:'jan',label:'January'}],value=>value===row.expectedPublicationAt?'Expected morning publication':'Published later that morning',(code,publication)=>{seen.push({code,publication});return 'Synthetic hub assessment';});
+ assert.deepEqual(result[0].slice(4,7),['Expected morning publication','Published later that morning','Synthetic hub assessment']);
+ assert.deepEqual(seen,[{code:'hub_index',publication:{id:'report',version:3}}]);
+ assert.equal(result[0][3],'2.750000');assert.equal(result[0][7],'Selected for this valuation');
+});

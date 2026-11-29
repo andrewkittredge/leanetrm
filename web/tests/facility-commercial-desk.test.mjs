@@ -48,7 +48,7 @@ test('the credit officer can record a decision independently of legal document a
   const result=await evaluate(`(async()=>{
    const {setupBilateralDesk}=await import('/bilateral-desk.js');
    const root=document.querySelector('main'),party={id:'party',revision:1,name:'Party'};
-   const widget=setupBilateralDesk({source:()=>'frame',busy:()=>false,act:fn=>fn(),api:async()=>({
+   const widget=setupBilateralDesk({source:()=>'frame',zone:()=>'UTC',busy:()=>false,act:fn=>fn(),api:async()=>({
      products:['physical_gas'],entities:[{...party,id:'buyer'}],parties:[party],trades:[],agreements:[],clearances:[],
      canEdit:false,canCredit:true,canDownload:false,canConfirm:false,working:true})});
    await widget.load();const buttons=[...root.querySelectorAll('button')];buttons.find(b=>b.textContent==='Record credit decision').click();
@@ -65,7 +65,7 @@ test('a revision that carries earlier commercial terms shows their confirmation 
    const matched={revision:1,status:'matched',reference:'CP-7',evidence:'Recorded call',effective_at:'2020-12-02T00:00:00Z'};
    const trade=(revision,carried_from,confirmations)=>({trade_id:'swap',revision,carried_from,product:'financial_swap',agreement_id:'master',
     executed_at:'2020-12-01T00:00:00Z',confirmations});
-   const widget=setupBilateralDesk({source:()=>'frame',busy:()=>false,act:fn=>fn(),api:async(path,body)=>path==='desk/directory'?{
+   const widget=setupBilateralDesk({source:()=>'frame',zone:()=>'UTC',busy:()=>false,act:fn=>fn(),api:async(path,body)=>path==='desk/directory'?{
      products:['financial_swap'],entities:[{...party,id:'buyer'}],parties:[party],agreements:[],clearances:[],
      trades:[trade(4,null,[]),trade(3,2,[matched]),trade(2,undefined,[matched])],
      canEdit:false,canCredit:false,canDownload:false,canConfirm:true,working:true}:(sent.push(body.record),{revision:2})});

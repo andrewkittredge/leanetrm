@@ -31,9 +31,9 @@ internal static class GasNamedIndexCash
   data.Definitions["curves"].Where(curve=>curve.Text("commodity_code")==product&&curve.Text("quote_code")==quote&&
    data.ReferenceRows("settlement_targets","code",curve.Text("settlement_target_code")).ToArray() is [var target]&&
    target.Text("kind")=="index"&&target.Text("index_a_code")==index&&target.OptionalText("index_b_code") is null).ToArray();
- internal static IEnumerable<object> Choices(PreviewData data)=>
+ internal static IEnumerable<object> Choices(PreviewData data,IndexDisplayNames names)=>
   data.Definitions["curves"].Select(c=>(Product:c.Text("commodity_code"),Quote:c.Text("quote_code"))).Distinct()
    .SelectMany(pair=>data.References["price_index_definitions"].Where(index=>Curves(data,pair.Product,pair.Quote,index.Text("code")).Length==1)
-    .Select(index=>(object)new{product=pair.Product,quote=pair.Quote,code=index.Text("code"),name=index.Text("code")}));
+    .Select(index=>(object)new{product=pair.Product,quote=pair.Quote,code=index.Text("code"),name=names.Name(data.ReferenceRevision,index.Text("code"))}));
  static MarketDataException Coverage(string message)=>new("gas_index_coverage",message);
 }

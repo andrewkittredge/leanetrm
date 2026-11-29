@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import type {CatalogueSource,FrameSummary} from './market-navigation.js';
 import {actorTransport,PendingCommand,type RequestCommand} from './pending-command.js';
 import {carryReadReferences,readReferences} from './read-references.js';
@@ -18,7 +19,7 @@ export type MarkClock={
 };
 type Options={
  api:<T>(path:string,body:unknown)=>Promise<T>;actor:()=>string;clock:()=>MarkClock;active:()=>boolean;busy:()=>boolean;
- permission:(name:string)=>boolean;sources:()=>{source:CatalogueSource;label:string}[];changed:()=>void;
+ zone:()=>string;permission:(name:string)=>boolean;sources:()=>{source:CatalogueSource;label:string}[];changed:()=>void;
 };
 const transports=new Map<string,ReturnType<typeof actorTransport<RequestCommand>>>();
 function transport(actor:string){
@@ -166,7 +167,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
  };
  const paste=setupMarkPaste(root,markRows);
  const grid=setupMarkGrid(el('grid'),{mayEdit,selected:selectCell,edited:editCell,editing:changed,paste:openPaste});
- const inspector=setupMarkInspector(el('inspector'),{
+ const inspector=setupMarkInspector(el('inspector'),{zone:o.zone,
   reset:()=>{if(selection?.key&&draftEdits.delete(keyId(selection.key)))onDraftChange();},
   edit:()=>{if(selection){grid.focus(selection.address);grid.edit(selection.address);setDrawer(false);}},
   strip:chooseStrip,next:()=>void history(historyOffset+pageSize),previous:()=>void history(Math.max(0,historyOffset-pageSize)),close:()=>closeDrawer(),
@@ -257,8 +258,8 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   revisions.hidden=!source;
   revisions.textContent=source?`Def …${source.definitionRevisionId.slice(-8)} · Ref …${source.referenceRevisionId.slice(-8)}`:'';
   revisions.title=source?formatSource(source):'';
-  el('scope-asof').textContent=context?.asOf??'—';
-  el('scope-known').textContent=catalogue?.context.knownAt??'—';
+  el('scope-asof').replaceChildren(context?userTime(context.asOf,o.zone()):'—');
+  el('scope-known').replaceChildren(catalogue?userTime(catalogue.context.knownAt,o.zone()):'—');
   el('scope-mode').textContent=clock.unavailable?'Apply app context':setup?.context.mode==='historical'||clock.retained?'Historical':'Working';
   el('scope-mode').dataset.mode=clock.retained?'historical':'working';
  }
@@ -288,7 +289,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   const original=(pending.command as MarkCommand|undefined)?.body;
   el('pending').hidden=!original;
   const detail=el('pending-details');
-  detail.textContent=original?`${typeName(original.kind)} · ${original.changes.length} ${original.changes.length===1?'cell':'cells'} · ${original.context.asOf} · ${original.reason} · Operation ${original.operationId}`:'';
+  detail.replaceChildren(...(original?[userTime(original.context.asOf,o.zone(),`${typeName(original.kind)} · ${original.changes.length} ${original.changes.length===1?'cell':'cells'} · `,` · ${original.reason} · Operation ${original.operationId}`)]:[]));
   detail.title=original?formatSource(original.source):'';
   button('status').disabled=!pending.command||sending||o.busy()||!permission('ReadMarketData');
   button('retry').disabled=!pending.command||sending||o.busy()||!currentApp()||!!clock.retained||!permission('ReadMarketData')||!permission('ImportObservations');
@@ -509,7 +510,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
  }
  function drawReview(value:Review,batch:Batch){
   const host=el('review-details');host.replaceChildren();
-  const note=node('p',`Effective ${batch.context.asOf} · ${value.changes.length} reviewed ${value.changes.length===1?'cell':'cells'}`);
+  const note=node('p');note.append(userTime(batch.context.asOf,o.zone(),'Effective ',` · ${value.changes.length} reviewed ${value.changes.length===1?'cell':'cells'}`));
   note.className='mark-note';host.append(note);
   const validated=new Map(setup?.draft?.cells.map(cell=>[keyId(cell.state.key),cell]));
   const rows=value.changes.map(change=>{
@@ -518,9 +519,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
    const evidence=node('div');evidence.className='mark-reviewed-head';
    if(head){
     evidence.append(node('span',`Revision ${head.revision} · ${head.value}`));
-    const time=node('time');time.dateTime=head.effectiveAt;
-    const split=head.effectiveAt.indexOf('T');
-    time.append(node('span',head.effectiveAt.slice(0,split)),node('wbr'),node('span',head.effectiveAt.slice(split)));
+    const time=userTime(head.effectiveAt,o.zone());
     evidence.append(time);
    }else evidence.textContent='—';
    return [keyLabel(change.key),change.key.month,change.selectedValue??'Missing',change.proposedValue,draft?.isNewMark?'New mark':draft?.difference??'—',
@@ -569,11 +568,11 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   const host=el('receipt');host.replaceChildren();host.hidden=!receipt;
   if(!receipt)return;
   const label=node('h3','Publication receipt');
-  const note=node('p',`Effective ${receipt.effectiveAt} · ${typeName(receipt.kind)} · ${receipt.reason} · Operation ${receipt.operationId}`);
+  const note=node('p');note.append(userTime(receipt.effectiveAt,o.zone(),'Effective ',` · ${typeName(receipt.kind)} · ${receipt.reason} · Operation ${receipt.operationId}`));
   note.className='mark-note';note.title=formatSource(receipt.source);
   host.append(label,note,markRows(['Curve / pair','Month','Accepted fact','Accepted value','Head at publication'],
    receipt.cells.map(cell=>[keyLabel(cell.key),cell.key.month,`${cell.changed?'Recorded':'Acknowledged'} revision ${cell.revision}\n${cell.markId}`,cell.value,
-    `Revision ${cell.headAtPublication.revision} · ${cell.headAtPublication.value} · ${cell.headAtPublication.effectiveAt}\n${cell.headAtPublication.markId}`]),'Accepted facts and heads at publication'));
+    userTime(cell.headAtPublication.effectiveAt,o.zone(),`Revision ${cell.headAtPublication.revision} · ${cell.headAtPublication.value} · `,`\n${cell.headAtPublication.markId}`)]),'Accepted facts and heads at publication'));
  }
  async function accept(value:Receipt,command:MarkCommand,at:ReturnType<typeof fence>){
   receipt=value;pending.clear();checkedAbsent=false;resetDraft();store();drawReceipt();

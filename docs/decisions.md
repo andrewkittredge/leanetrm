@@ -8584,3 +8584,63 @@ outside is not the binding's. A payment window that crosses the coverage's edge
 is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
+
+## D473 — Monthly assessment crude purchases retain receipt-based cash corrections
+
+The selected bounded purchase composes an owned physical crude Side, a concrete
+monthly assessment consideration Side and an optional independently signed fixed
+fee. The Trade applies its external standard-volume quantity once. Each booked
+physical membership owns its delivery schedule. Exact units, grade, custody,
+parties, quote, calendar, captured publication clock and source objects are
+database relationships, with no inferred conversion or financial fallback.
+
+Consideration uses the equally weighted arithmetic mean of one exact direct
+assessment series over the selected month's eligible publication dates, plus
+an explicit signed differential. Each future publication has an independently
+selected forecast source. Due publications require one terminal visible final
+head. Conflicts, missing observations and preliminary corrections refuse final
+cash and due-actual pricing. Accepted historical evidence retains its exact pins.
+Pre-delivery PV and generic scenario repricing reuse the inherited Side contract;
+the existing in-term valuation boundary remains unchanged.
+
+The booked provisional price and provisional/final due dates are explicit.
+Receipt-specific determinations replace the prior exact entitlement without
+consuming quantity twice. A component sequence rounds the cumulative exact
+entitlement once to the currency's retained minor units, ties to even; each
+contribution is the difference between successive rounded totals. Documents and
+external cash allocations do not recalculate that entitlement. Zero or negative
+prices can create credits and refunds, with original payments retained.
+
+Credit application requires a reviewed explicit amount between two issued,
+opposite-signed open obligations on the same trade, consideration membership and
+currency. It cannot exceed either balance or record external cash. Ordinary
+final settlement keeps its booked UTC payment date; corrections, refunds and
+late final obligations require an entered due date. No automatic netting or
+implicit reuse of a correction's due date is permitted.
+
+The delivery sequence and qualification gates are recorded in the
+[indexed crude contract](indexed-crude-cash.md). This decision records the
+selected behavior and its bounded local implementation. The linked contract
+records native, historical, concurrent, upgrade and browser qualification and
+keeps LNG actuals/cash and in-term valuation as separate milestones.
+
+## D474 — Price-index names belong to reference presentation
+
+Decided 2026-11-28. Extend D164/D263 with a price-index name, using the same
+scoped write/seal permissions, reviewed commit, immutable cloned reference
+revision and item history. Each edit retains typed source and target index
+foreign keys. Applying it proves unchanged economic fields and reference keys.
+A name does not identify an index and need not be unique.
+
+Index selectors and summaries read names for exact catalog/revision/code keys
+under the request's authority and context. Current presentation can use the
+applied display revision; historical presentation keeps original source
+metadata. Names never replace calculation references or affect valuation inputs.
+Category and global search match the applied name as literal text. UI labels
+omit appended technical codes while links and submitted commands retain them.
+
+Existing index rows acquire a nullable name without inferred backfill. Until an
+explicit name is supplied, presentation formats the existing code readably;
+this fallback is neither stored nor used to resolve a business reference.
+Migration 0425 guards the replaced functions and preserves existing edit receipts. Qualification and
+consumer coverage are recorded in [reference data](reference-data.md#price-index-names-d474).

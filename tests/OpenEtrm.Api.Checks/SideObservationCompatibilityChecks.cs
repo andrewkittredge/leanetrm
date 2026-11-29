@@ -134,10 +134,21 @@ internal static class SideObservationCompatibilityChecks
         if(selected.Selections.Single().Observation.Key.Id!=correction || selected.ValuationAt!=at)
             throw new Exception("An explicit visible correction must retain its economic sample instant.");
         var originalData=fixture.Data(observations:[Observation(prior,"final",null)]);
+        var ambiguous=fixture.Data(observations:[Observation(prior,"final",null),Observation(correction,"preliminary",null)]);
+        Reject("contract_observation_source",()=>ContractObservationSamples.Select(ambiguous,frame,lookup,Guid.NewGuid(),at.AddDays(2),requireSingleActualHead:true),
+            "assessment cannot choose a final event from competing final and preliminary heads");
+        Reject("contract_observation_source",()=>ContractObservationSamples.Select(fixture.Data(observations:[Observation(prior,"final",null),Observation(correction,"final",null)]),frame,lookup,Guid.NewGuid(),at.AddDays(2),requireSingleActualHead:true),
+            "assessment cannot choose between independent final heads");
+        Reject("missing_observation",()=>ContractObservationSamples.Select(fixture.Data(observations:[Observation(prior,"final",null),Observation(correction,"preliminary",prior)]),frame,lookup,Guid.NewGuid(),at.AddDays(2),requireSingleActualHead:true),
+            "preliminary assessment correction supersedes former final");
+        if(ContractObservationSamples.Select(originalData,frame,lookup,Guid.NewGuid(),at.AddDays(2),requireSingleActualHead:true).Selections.Single().Observation.Key.Id!=prior)
+            throw new Exception("A prior knowledge view lost its sole visible final assessment.");
         var original=ContractObservationSamples.Select(originalData,frame,lookup,Guid.NewGuid(),at.AddDays(2));
         var evidence=new ConnectedSampleEvidence(original.Id,at,"projection",contract.Key.Id,true,
             [new(prior,series,"Variable")],"contract_observation",false);
         var replay=ContractObservationSamples.Select(data,frame,lookup,Guid.NewGuid(),at.AddDays(2),evidence);
+        if(ContractObservationSamples.Select(ambiguous,frame,lookup,Guid.NewGuid(),at.AddDays(2),evidence,requireSingleActualHead:true).Selections.Single().Observation.Key.Id!=prior)
+            throw new Exception("Accepted assessment replay must retain the original evidence when a competing head appears later.");
         if(replay.Selections.Single().Observation.Key.Id!=prior||replay.Id!=original.Id)
             throw new Exception("Retained source replay reselected a correction instead of the exact admitted historical observation.");
         var currentFrame=frame with{At=at,ObservationIds=[prior]};

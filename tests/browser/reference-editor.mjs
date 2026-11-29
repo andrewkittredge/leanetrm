@@ -48,9 +48,9 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   const originalSymbol=await evaluate(`${editorRead()}.item.symbol`),sample=originalSymbol+' browser';
   await check('a person holding Write and Seal sees Edit on the item page',`${visible('reference-edit')}&&!${visible('reference-edit-save')}&&${editing}.length===0`);
   await click('#reference-edit');
-  await check('Edit turns exactly the descriptor fields into inputs in place and marks the code permanent',
+  await check('Edit changes only descriptor fields while the address retains the permanent identity',
    `(()=>{const fields=${editorRead()}.fields,inputs=${editing};return inputs.length===fields.length&&fields.every(f=>document.querySelector('#reference-item [data-edit-field='+f.key+'] input')?.value===${editorRead()}.item[f.key])
-    &&!document.querySelector('#reference-item [data-edit-field=factor_numerator] input')&&!document.querySelector('#reference-item .item-facts input')&&[...document.querySelectorAll('#reference-item .item-facts div')].find(d=>d.querySelector('dt').textContent==='Code').querySelector('.permanent')
+    &&!document.querySelector('#reference-item [data-edit-field=factor_numerator] input')&&!document.querySelector('#reference-item [data-edit-field=code] input')&&!document.querySelector('#reference-item .item-facts input')&&${editorRead()}.item.code==='megawatt_hour'&&${facts}.Code===undefined&&location.hash==='#reference/units/megawatt_hour'
     &&${visible('reference-edit-save')}&&${visible('reference-edit-cancel')};})()`);
   await check('inputs describe the server Unicode character limit without a UTF16 cap',"(()=>{const input=document.querySelector('#reference-edit-symbol');return input.maxLength===-1&&document.querySelector('#'+input.getAttribute('aria-describedby')).textContent.includes('80');})()");
   await set('#reference-edit-symbol',sample);await click('#reference-edit-cancel');
@@ -119,7 +119,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await evaluate('window.holdReferenceSearch=true');await set('#reference-search-all-text','gas');
   await evaluate("document.querySelector('#reference-search-all').requestSubmit()");await wait('!!window.releaseReferenceSearch');
   await evaluate("location.hash='#reference/units'");await evaluate('window.releaseReferenceSearch()');await wait(`!document.querySelector('#reference-search-hits').hidden&&${idle}`);
-  await check('an address followed during a read returns to the item shown',`location.hash==='#reference/units/megawatt_hour'&&${facts}.Code==='megawatt_hour'&&${quiet}`);
+  await check('an address followed during a read returns to the item shown',`location.hash==='#reference/units/megawatt_hour'&&${editorRead()}.item.code==='megawatt_hour'&&${facts}.Code===undefined&&${quiet}`);
   await check('search results show each hit\'s one-line summary from the backend',
    `(()=>{const hit=window.referenceRequests.filter(r=>r.path.includes('/reference/search?')).at(-1).payload.hits.find(h=>h.table==='futures_products');
     return hit&&[...document.querySelectorAll('#reference-search-hits li')].some(li=>li.textContent.includes(hit.label)&&li.querySelector('p')?.textContent===hit.summary.map(f=>f.label+': '+(f.value??'Not supplied')).join(' · '));})()`);

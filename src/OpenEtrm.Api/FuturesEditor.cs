@@ -68,7 +68,7 @@ public sealed partial class FuturesStore
         var directory=await ReadBookingDirectory(connection,ct);
         var codes=inputs.Data.Definitions["curves"].Select(c=>c.Text("code")).ToHashSet(StringComparer.Ordinal);
         var catalog=new{kind="priced_contracts",directory.Books,directory.BookingActor,directory.LegalEntities,directory.Counterparties,
-            contracts=Contracts(inputs.Data,inputs.Frame,codes),convention=manifest.FuturesConvention};
+            contracts=Contracts(inputs.Data,inputs.Frame,codes,await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(inputs.Data),ct)),convention=manifest.FuturesConvention};
         return new{lifecycleEligible,state=State(state),history=rows.OrderBy(Revision).Select(State),catalog,amendmentConvention=AmendmentConvention};
     }
 

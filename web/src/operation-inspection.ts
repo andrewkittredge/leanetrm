@@ -5,7 +5,7 @@ import {renderDeliveryAssessment} from './delivery-assessment-view.js';
 export type OperationInspection={assessment?:unknown;assessmentQuantityLabel?:string;
  overviewSections:{label:string;values:{label:string;value:string}[]}[];
  tables:{label:string;columns:string[];rows:string[][];instantColumns?:number[]}[]};
-type Options={key:string;scope:string;label:string;zone:string;busy:()=>boolean;assessmentProfile?:string};
+type Options={key:string;scope:string;label:string;zone:string;busy:()=>boolean;assessmentProfile?:string|readonly string[]};
 const node=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 
 /** Reviews and saved inspections use the same server-provided facts. Only

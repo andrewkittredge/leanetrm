@@ -162,6 +162,37 @@ def run_checks(url,query):
         client.call('market/current',{})
         commit_metadata('futures_products',product['code'],{'name':product['name']})
         assert product_display()['references'].get('futures_products') is None
+
+        # Index names are presentation metadata even when they drive financial selectors.
+        indices_path='price-publications?'+urlencode({'snapshotId':frame['id']})
+        indices_before=client.call(indices_path)['indices']
+        index=indices_before[0]
+        index_code=index['key']['code']
+        index_name='Synthetic "regional" \\ assessment Ω'
+        original_indices=client.call('reference/catalog?table=price_index_definitions')['rows']
+        commit_metadata('price_index_definitions',index_code,{'name':index_name})
+        indices_after=client.call(indices_path)['indices']
+        assert indices_after==[{**i,**({'name':index_name} if i['key']==index['key'] else {})} for i in indices_before], 'An index name must leave exact keys, units and other choices unchanged'
+        assert client.call('reference/catalog?table=price_index_definitions')['rows']==original_indices
+        search='"regional" \\ assessment Ω'
+        hits=client.call('reference/search?'+urlencode({'q':search}))['hits']
+        assert [(h['code'],h['label']) for h in hits if h['table']=='price_index_definitions']==[(index_code,index_name)]
+        page=client.call('reference/catalog?'+urlencode({'table':'price_index_definitions','search':search}))
+        assert [r['code'] for r in page['rows']]==[index_code], 'Category search must match the applied name'
+        assert page['referenceDisplay']['references']['price_index_definitions']==[{'code':index_code,'name':index_name}]
+        count=edits()
+        version=client.call('reference/editor?table=price_index_definitions')['displayVersion']
+        commit_metadata('price_index_definitions',index_code,{'name':index_name})
+        assert edits()==count and client.call('reference/editor?table=price_index_definitions')['displayVersion']==version, 'An unchanged name is a no-op'
+        renamed_price=client.call('evaluate',price_request)
+        assert renamed_price['points']==price['points'] and renamed_price['numericalPolicy']==price['numericalPolicy']
+        client.call('market/context',{'effectiveOn':historical['effectiveOn'],'knownAt':historical['knownAt'],'mode':'at','selection':'latest_correction'})
+        past_frame=next(f for f in client.call('workspace/catalog')['frames'] if f['at'].startswith('2020-12-18'))
+        assert client.call('price-publications?'+urlencode({'snapshotId':past_frame['id']}))['indices']==indices_before, 'A historical catalog must not borrow a current name'
+        assert client.call('reference/catalog?'+urlencode({'table':'price_index_definitions','search':search}))['rows']==[]
+        assert not any(h['table']=='price_index_definitions' for h in client.call('reference/search?'+urlencode({'q':search}))['hits'])
+        client.call('market/current',{})
+        print('PASS index-name HTTP: applied names in catalog and both searches, original identities and valuation, no-op edits and historical isolation',flush=True)
     finally:
         query(revoke)
     client.call('profile',{'profile':'approver'})
