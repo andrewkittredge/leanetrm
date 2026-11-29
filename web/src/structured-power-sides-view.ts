@@ -1,7 +1,9 @@
+import {displayName,distinctChoices} from './market-view.js';
+import {operatingQuoteLabel,operatingContractLabel} from './operating-price-labels.js';
 import {operatingPrice,type OperatingPriceContract,type StructuredPowerKind} from './structured-power-model.js';
 
 export type OperatingSideChoice={kind:StructuredPowerKind;code:string;label:string;quantityKind:'energy'|'fuel'|'right';allowedKinds:readonly ('payment'|'delivery')[]};
-export type OperatingCompositionCatalog={sideChoices?:OperatingSideChoice[];maximumSides?:number;compositionImplementation?:string;paymentImplementation:string;quotes:{code:string;label:string;quantityCode:string;currencyCode:string}[];priceContracts?:OperatingPriceContract[]};
+export type OperatingCompositionCatalog={sideChoices?:OperatingSideChoice[];maximumSides?:number;compositionImplementation?:string;paymentImplementation:string;quotes:{code:string;label:string;quantityCode:string;currencyCode:string;multiplier?:string}[];priceContracts?:OperatingPriceContract[]};
 type Context={kind:StructuredPowerKind|undefined;energy:string;fuel:string;right:string;currency:string};
 type Options={profile?:()=>{inputCurve:string;outputCurve:string}|undefined;catalog:()=>OperatingCompositionCatalog|undefined;context:()=>Context;changed:()=>void};
 
@@ -12,7 +14,7 @@ export function setupOperatingSideCards(host:HTMLElement,o:Options){
  const field=(parent:HTMLElement,title:string,control:HTMLInputElement|HTMLSelectElement)=>{const wrap=el('div'),label=el('label',title);label.append(control);wrap.append(label);parent.append(wrap);control.required=true;return control;};
  const select=(parent:HTMLElement,title:string)=>field(parent,title,el('select')) as HTMLSelectElement;
  const input=(parent:HTMLElement,title:string)=>field(parent,title,el('input')) as HTMLInputElement;
- const choices=(n:HTMLSelectElement,rows:{value:string;label:string}[])=>{const selected=n.value;n.replaceChildren(new Option('Choose…',''),...rows.map(r=>new Option(r.label,r.value)));n.value=rows.some(r=>r.value===selected)?selected:'';};
+ const choices=(n:HTMLSelectElement,rows:{value:string;label:string}[])=>{const selected=n.value;n.replaceChildren(new Option('Choose…',''),...distinctChoices(rows).map(r=>new Option(r.label,r.value)));n.value=rows.some(r=>r.value===selected)?selected:'';};
  const button=(title:string,work:()=>void)=>{const n=el('button',title);n.type='button';n.onclick=()=>{work();o.changed();};return n;};
  const key=(c:Pick<OperatingPriceContract,'curveCode'|'contractId'>)=>JSON.stringify([c.curveCode,c.contractId]);
  let nextKey=0,enabled=false;
@@ -46,15 +48,15 @@ export function setupOperatingSideCards(host:HTMLElement,o:Options){
   function visible(control:HTMLInputElement|HTMLSelectElement,show:boolean){control.parentElement!.parentElement!.hidden=!show;control.disabled=!enabled||!show;}
   function refresh(){
    const catalog=o.catalog(),context=o.context(),sources=catalog?.sideChoices?.filter(s=>s.kind===context.kind)??[];
-   choices(source,sources.map(s=>({value:s.code,label:s.label})));
+   choices(source,sources.map(s=>({value:s.code,label:displayName(s.label)})));
    const selected=sources.find(s=>s.code===source.value);choices(kind,(selected?.allowedKinds??[]).map(value=>({value,label:value==='payment'?'Payment Side':'Delivery Side'})));
    const quantityKind=selected?.quantityKind,quantity=quantityKind?context[quantityKind]:undefined;
    const matches=(row:{quantityCode:string;currencyCode:string})=>row.quantityCode===quantity&&(!context.currency||row.currencyCode===context.currency);
    const profile=context.kind==='thermal'?o.profile?.():undefined;
    const curve=quantityKind==='fuel'?profile?.inputCurve:quantityKind==='energy'?profile?.outputCurve:undefined;
    const contracts=(catalog?.priceContracts??[]).filter(row=>matches(row)&&(!curve||row.curveCode===curve));
-   choices(quote,(catalog?.quotes??[]).filter(matches).map(q=>({value:q.code,label:q.label})));
-   choices(contract,contracts.map(c=>({value:key(c),label:c.label})));
+   choices(quote,(catalog?.quotes??[]).filter(matches).map(q=>({value:q.code,label:operatingQuoteLabel(q)})));
+   choices(contract,contracts.map(c=>({value:key(c),label:operatingContractLabel(c)})));
    choices(mode,[{value:'fixed',label:'Fixed agreed value'},...(contracts.length?[{value:'selected_contract_flat_v1',label:'Selected market contract applied flat across supplied intervals'}]:[])]);
    for(const n of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'))n.disabled=!enabled;
    visible(quote,mode.value==='fixed');visible(price,mode.value==='fixed');visible(contract,mode.value==='selected_contract_flat_v1');visible(payment,kind.value==='payment');visible(days,kind.value==='payment');

@@ -82,7 +82,7 @@ import {renderRegularTable,clearTableFilters} from './regular-table.js';
 import {type CurveWorkbook,curveWorkbook,rateWorkbook,renderWorkbook} from './curve-workbook.js';
 import {type PricingGraph,pricingGraph,pricingEquation} from './pricing-view.js';
 import {renderPricingGraph} from './pricing-graph-view.js';
-import {type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,deliveryMonth,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
+import {displayName,type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,deliveryMonth,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
 import {dataSections,keylessCategories,referenceGroups} from './data-sections.js';
 import {renderReferenceItem,renderIndexPublications,type IndexPublication} from './reference-detail.js';
 import {publicationsOfIndex} from './price-authoring-model.js';
@@ -198,7 +198,7 @@ const listedCurve=()=>{const found=directory().curves.find(c=>c.code===curve);if
 function pointValueSelection(){
  const listed=navigation?.curves.find(item=>item.code===curve);if(!listed)return;
  const snapshot=select('snapshot').value;
- return {source:listed.source,curveCode:listed.code,label:listed.name,frame:navigation?.frames.find(item=>item.id===snapshot)??null,
+ return {source:listed.source,curveCode:listed.code,label:displayName(listed.name),frame:navigation?.frames.find(item=>item.id===snapshot)??null,
   stamp:JSON.stringify([administrationScope,exampleId,currentProfile,snapshot,historicalContext()??null,contextDirty,closeSession])};
 }
 const isRates=()=>!!curve&&listedCurve().marketType==='rates';
@@ -804,7 +804,7 @@ function renderPrices(){
   $('inactive-contracts').hidden=statuses.length===0;
   if(!statuses.length)$('inactive-contracts').replaceChildren();
   if(statuses.length)table('inactive-contracts',['Delivery period','Marking status','Boundary'],statuses.map(c=>[
-    deliveryLabel(c.deliveryFrom,c.deliveryTo),c.expired?c.status:`${c.status} · ${friendly(c.unavailableReason)}`,instant(c.expiry)]));
+    deliveryLabel(c.deliveryFrom,c.deliveryTo),c.expired?c.status:`${friendly(c.status)} · ${friendly(c.unavailableReason)}`,instant(c.expiry)]));
   const rates=result.kind==='rates';if(result.availability==='no_remaining_contracts'){pricingContract='';closeContract();text('price-date',`As of: ${instant(result.at)}`);text('build-info','No eligible live contracts');clearChart($('curve-chart'),'No eligible live contracts for this market date.');$('contracts').replaceChildren();return;}
   const exportCurve={snapshotId:result.snapshotId,curve:result.curve,contractDisplay:prefs.contractDisplay};
   renderChart($('curve-chart'),{exportImage:download=>void act(async()=>{try{await api('evaluate',exportCurve);}catch(error){clearPrices();throw error;}download();}),title:curveName(result.curve),axis:rates?'maturity':'delivery',unit:$('unit').textContent??'',series:[{name:curveName(result.curve),points:result.points.map(p=>({x:pointIdentity(p),label:rates?displayDate(pointDate(p)):deliveryLabel(p.deliveryFrom!,p.deliveryTo!),y:p.value}))}]});
@@ -1013,7 +1013,7 @@ const linkedTables:Record<string,string>={commodity_code:'commodities',fuel_comm
 type ReferenceRows=Pick<ReferencePage,'references'|'referenceDisplay'|'referenceRevision'>;
 function referenceValue(r:Row,key:string,read:ReferenceRows){
   if(r[key]===null)return '—';const value=val(r,key);if(value==='true'||value==='false')return value==='true'?'Yes':'No';if(linkedTables[key]){const linked=linkedTables[key],rows=displayReferenceRows(linked,read.references[linked]??[],read.referenceDisplay,read.referenceRevision);return referenceName(linked,value,{[linked]:rows});}
-  if(key.endsWith('_at')||key==='eligible_from')return instant(value);if(key==='code')return friendly(value);
+  if(key.endsWith('_at')||key==='eligible_from')return instant(value);if(key==='code')return friendly(value);if(key==='name')return displayName(value);
   if(/^-?\d+(\.\d+)?$/.test(value)||['name','symbol','display_code','source_series_code','zone_name','series_label','delivery_from','delivery_to','event_date','date','locator','evidence'].includes(key))return value;
   return friendly(value);
 }
@@ -1194,7 +1194,7 @@ async function showCloseHistory(){
  if(!shown?.close)return;
  const history=await api<{replaced:{id:string;name:string;recordedBy:string|null;recordedAt:string}[]}>('market/closes/history',{session:shown.close.session,businessDate:shown.close.businessDate});
  if(select('snapshot').value!==shown.id)return;
- $('close-history-list').replaceChildren(...history.replaced.map(c=>el('li',`${c.name} · recorded ${instant(c.recordedAt)}${c.recordedBy?' by '+c.recordedBy:''} · replaced`)));
+ $('close-history-list').replaceChildren(...history.replaced.map(c=>el('li',`${displayName(c.name)} · recorded ${instant(c.recordedAt)}${c.recordedBy?' by '+c.recordedBy:''} · replaced`)));
  host.hidden=!history.replaced.length;
 }
 let navigationSnapshot='';
@@ -1473,7 +1473,7 @@ const curveMarks=setupCurveMarks($('curve-marks-page'),{api,zone:()=>prefs.timeZ
   const sources=[{source:primary,label:'Current catalogue selection'}];
   for(const curve of navigation.curves){
    if(!sources.some(option=>curveMarkSourceId(option.source)===curveMarkSourceId(curve.source)))
-    sources.push({source:curve.source,label:`Source for ${curve.name} · ${curve.code}`});
+    sources.push({source:curve.source,label:`Source for ${referenceName(curve.name,curve.code)}`});
   }
   return sources;
  },changed:()=>{if(initialWorkspaceReady)syncUnloadQuestion();}});
@@ -2140,7 +2140,7 @@ const markWorkspaceReady=workspaceReadyMarker(()=>initialWorkspaceReady&&!busy&&
 void act(async()=>{
 const [examples,boot]=await Promise.all([transport<{id:string;name:string;url:string}[]>('examples',undefined,'/api/'),api<ProfileChoices & {csrfToken:string;profile:string|null;runId:string;tenantId:string;workspaceId:string;access?:StartupAccess|null}>(startupBootstrapPath)]);
 deadlines.read(boot.requestDeadlines);
-const chooser=select('example-dataset');chooser.replaceChildren(...examples.map(e=>new Option(e.name,e.id)));chooser.value=exampleId;chooser.onchange=()=>void (async()=>{
+const chooser=select('example-dataset');chooser.replaceChildren(...examples.map(e=>new Option(displayName(e.name),e.id)));chooser.value=exampleId;chooser.onchange=()=>void (async()=>{
   const selected=examples.find(e=>e.id===chooser.value);
   if(!selected)return;
   // Another example is another page load, which gives up what the panel holds unless the person keeps it: the select then shows the example the page is.

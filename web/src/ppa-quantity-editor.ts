@@ -1,7 +1,7 @@
 import {cloneRead} from './read-references.js';
 import {ppaSideLabel,quantityChoices} from './ppa-side-label.js';
 import type {Catalog,MemberTemplate,Quantity,Slot} from './ppa-contract.js';
-import {friendly} from './market-view.js';
+import {referenceName,friendly} from './market-view.js';
 // The server publishes admitted quantity modes and link roles. This editor only
 // selects those exact references; it neither calculates nor converts quantities.
 export function ppaQuantityEditor(host:HTMLElement,catalog:Catalog,template:MemberTemplate,prefix:string,delivery:()=>{clock:string;cadence:string},links:()=>Slot[],initial?:Quantity){
@@ -20,7 +20,7 @@ export function ppaQuantityEditor(host:HTMLElement,catalog:Catalog,template:Memb
  const field=(key:string)=>root.querySelector<HTMLSelectElement>(`[data-q="${key}"]`)!;
  root.querySelectorAll<HTMLSelectElement>('select').forEach(n=>n.id=prefix+'-quantity-'+n.dataset.q);
  function offer(key:string,rows:{value:string;label:string}[]){const n=field(key),selected=[...n.selectedOptions].map(o=>o.value);n.replaceChildren(...(n.multiple?[]:[new Option('Choose…','')]),...rows.map(r=>new Option(r.label,r.value)));for(const o of n.options)o.selected=selected.includes(o.value);}
- const rows=(values:Record<string,unknown>[])=>values.map(r=>({value:String(r.code),label:String(r.name??friendly(String(r.code)))}));
+ const rows=(values:Record<string,unknown>[])=>values.map(r=>({value:String(r.code),label:referenceName(typeof r.name==='string'?r.name:null,String(r.code))}));
  const enums=(key:string,values:string[])=>offer(key,values.map(value=>({value,label:friendly(value)})));
  enums('kind',template.quantityKinds);enums('stage',catalog.authoringPolicies.quantityStages);enums('membership',catalog.authoringPolicies.hourMemberships);
  offer('capacity',quantityChoices(catalog.references.quantityGroups.contract,catalog.references.units));offer('energy',quantityChoices(catalog.references.quantityGroups.energy,catalog.references.units));
@@ -30,7 +30,7 @@ export function ppaQuantityEditor(host:HTMLElement,catalog:Catalog,template:Memb
   offer('assets',rows(catalog.definitionsMetadata.generationAssets.filter(r=>r.clock_code===d.clock)));
   offer('slot',links().filter(s=>template.linkRoles.includes(s.role)).map(s=>({value:JSON.stringify(s),label:ppaSideLabel(s.role)+' '+s.ordinal})));
   if(retainedSlots?.every(s=>[...field('slot').options].some(o=>o.value===s))){for(const o of field('slot').options)o.selected=retainedSlots.includes(o.value);retainedSlots=undefined;}
-  offer('tou',catalog.contextTouVersions.filter(r=>(r.clock as unknown as {code:string})?.code===d.clock).map(r=>({value:JSON.stringify([r.id,r.version]),label:`${r.code} · version ${r.version}`})));
+  offer('tou',catalog.contextTouVersions.filter(r=>(r.clock as unknown as {code:string})?.code===d.clock).map(r=>({value:JSON.stringify([r.id,r.version]),label:`${friendly(r.code)} · version ${r.version}`})));
   const retained=initial?.hours?.touProduct?JSON.stringify([initial.hours.touProduct,initial.hours.touVersion]):'';
   if(retained&&!Array.from(field('tou').options).some(o=>o.value===retained)&&catalog.touVersions.some(r=>JSON.stringify([r.id,r.version])===retained&&(r.clock as unknown as {code:string})?.code===d.clock)){const option=new Option('Retained TOU binding',retained);option.disabled=true;field('tou').append(option);field('tou').value=selectedTou;}
  }

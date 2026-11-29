@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import type {Context} from './date-editor.js';
 
 export type RecDateContext={effectiveOn:string;knowledgeMode:'current'|'retained';retained:Context|null;convention:'rec_business_date_end_utc_v1'};
@@ -12,7 +13,7 @@ type ActionValues={lotId?:string;productCode?:string;registryLotReference?:strin
 // Transport projection only: serials remain strings; range validation, title,
 // eligibility and all inventory quantities belong to the authorized backend.
 export function recInventoryAction(kind:string,values:ActionValues):Record<string,unknown> {
- const text=(key:keyof ActionValues)=>{const value=values[key];if(typeof value!=='string'||!value)throw Error(`Complete ${key} for the selected inventory action.`);return value;};
+ const text=(key:keyof ActionValues)=>{const value=values[key];if(typeof value!=='string'||!value)throw Error(`Complete ${friendly(key).toLowerCase()} for the selected inventory action.`);return value;};
  const revision=(key:'allocationRevision'|'beneficiaryRevision')=>{const value=values[key];if(typeof value!=='number'||!Number.isInteger(value)||value<1)throw Error('Select an exact saved revision.');return value;};
  const range=()=>({lotId:text('lotId'),from:text('from'),to:text('to')});
  switch(kind){

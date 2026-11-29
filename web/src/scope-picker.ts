@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 /** Authorized book/portfolio choices shared by the Blotter and Risk. Membership comes from their bound directory reads. */
 export type ScopeBook={id:string;name:string;portfolio_id:string;portfolio:string};
 export type BookScope={bookIds:string[];portfolioIds:string[]};
@@ -81,11 +82,11 @@ export function setupBookScopePicker(o:{books:HTMLSelectElement;portfolios:HTMLS
  o.portfolios.addEventListener('change',books.sync);
  new MutationObserver(books.sync).observe(o.portfolios,{childList:true,subtree:true});
  function fill(select:HTMLSelectElement,rows:{id:string;name:string;portfolio_id?:string}[],selected:string[],missing:string){
-  select.replaceChildren(...rows.map(row=>{const option=new Option(row.name,row.id,false,selected.includes(row.id));if(row.portfolio_id)option.dataset.portfolioId=row.portfolio_id;return option;}),
+  select.replaceChildren(...rows.map(row=>{const option=new Option(displayName(row.name),row.id,false,selected.includes(row.id));if(row.portfolio_id)option.dataset.portfolioId=row.portfolio_id;return option;}),
    ...selected.filter(id=>!rows.some(row=>row.id===id)).map(id=>{const option=new Option(missing,id,false,true);option.disabled=true;return option;}));
  }
  return {sync,set(directory:readonly ScopeBook[],scope:BookScope){
   fill(o.portfolios,[...new Map(directory.map(book=>[book.portfolio_id,{id:book.portfolio_id,name:book.portfolio}])).values()],scope.portfolioIds,'Unavailable portfolio');
-  fill(o.books,directory.map(book=>({id:book.id,name:`${book.portfolio} · ${book.name}`,portfolio_id:book.portfolio_id})),scope.bookIds,'Unavailable book');sync();
+  fill(o.books,directory.map(book=>({id:book.id,name:`${displayName(book.portfolio)} · ${displayName(book.name)}`,portfolio_id:book.portfolio_id})),scope.bookIds,'Unavailable book');sync();
  }};
 }

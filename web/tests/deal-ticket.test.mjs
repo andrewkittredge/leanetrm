@@ -260,12 +260,13 @@ test('a swing right renders one remaining value, explicit zero and a read-only i
   scope:'assessed_open_days',periods:[period],modeledDays:1,unassessedDays:0,nextDeadline:null,comparison:{model:'best_plan_on_forwards_v1',scope:'assessed_forward_plan',plannedDays:1,unassessedDays:0,amount:'98.50'},
   pricing:{model:'gas_swing_one_factor_lognormal_v1',dayCount:'act_365_fixed_instant_v1',numericalPolicy:'swing_trinomial_6h_unit_reference_v2',marksConvention:'curve_marks_log_return_held_v1'},
   days:[day],marks:[],forwardInputs:[],work:{factorSteps:0,maximumStates:2,operations:3},estimate:{operations:3,maximumPriceNodes:1,peakBytes:23888}};
- const host=draw({swingRights:[swing],quantityUnit:'MMBtu',currency:'USD',knownAt:'2026-12-01T02:00:00Z'});
+ const before=JSON.stringify(swing),host=draw({swingRights:[swing],quantityUnit:'MMBtu',currency:'USD',knownAt:'2026-12-01T02:00:00Z'});
+ assert.equal(JSON.stringify(swing),before);
  assert.equal(host.textContent.split('123.45').length,2);
  for(const value of ['Elected · 0','75','election-a','schedule-b','selected meter reading','Selected quantity evidence','Intrinsic','98.5','2026-12-01T02:00:00Z'])assert.ok(host.textContent.includes(value),value);
  const detail=all(host).find(n=>n.tagName==='DETAILS'&&n.textContent.includes('Intrinsic'));
  assert.ok(detail);assert.equal(controls(detail).length,0);
- for(const value of ['Counted joint PV','assessed_open_days','best_plan_on_forwards_v1','assessed_forward_plan','No changed-day limit'])
+ for(const value of ['Counted joint PV','Assessed Open Days','Best Plan On Forwards · Version 1','Assessed Forward Plan','No changed-day limit'])
   assert.ok(host.textContent.includes(value),value);
  const zero=draw({swingRights:[{...swing,counted:'0',periods:[{...period,changeCount:0,countRule:'differs_from_base_v1'}]}],quantityUnit:'MMBtu',currency:'USD'});
  assert.ok(zero.textContent.includes('0 USD')&&zero.textContent.includes('0 / 0'));
@@ -286,7 +287,7 @@ test('a swing right renders one remaining value, explicit zero and a read-only i
   const view=draw({mode:'booked',actions:{recordSwing:action,record:{allowed:false},amend:{allowed:false},closeOut:{allowed:false}},
    swingContract:contract,swingRights:priced?[{...swing,days:[withdrawn]}]:[],quantityUnit:'MMBtu',currency:'USD',knownAt:'2026-12-01T02:00:00Z'});
   for(const value of ['Withdrawn','withdrawal-a','Synthetic withdrawal evidence','2026-12-01T02:00:00Z'])assert.ok(view.textContent.includes(value),value);
-  if(priced)assert.ok(view.textContent.includes(contract.deadlineRule));
+  if(priced)assert.ok(view.textContent.includes('Lead Before First Gas Day · Version 1'));
   if(!priced){
    const grid=all(view).find(n=>n.getAttribute('aria-label')==='Retained election days');
    const body=all(grid).find(n=>n.tagName==='TBODY');
@@ -295,4 +296,32 @@ test('a swing right renders one remaining value, explicit zero and a read-only i
    for(const value of ['25 – 425','future-head'])assert.ok(view.textContent.includes(value),value);
   }
  }
+});
+
+
+test('named ticket choices are readable and distinct while exact formula choices and unavailable values stay intact',()=>{
+ const described={...description,tradeFields:[f('tariff','Tariff',{type:'choice',choices:'usage_tariffs'}),f('formula','Formula',{type:'choice',choices:'link_formulas'})]};
+ const rows=[{value:'tariff_a',label:'synthetic_tariff'},{value:'tariff_b',label:'Synthetic Tariff'}],before=structuredClone(rows),edits=[];
+ const state=setValue(newTicket(described),null,'tariff','retained_unavailable');
+ const host=draw({description:described,state,choices:{tariff:rows,formula:[{value:'exact_formula',label:'E_A + E_B'}]},on:{...noEvents(),edit:(...a)=>edits.push(a)}});
+ const select=controls(all(host).find(n=>n.dataset.field==='tariff'))[0],options=select.children.filter(n=>n.value);
+ assert.deepEqual(options.map(n=>n.value),['tariff_a','tariff_b','retained_unavailable']);
+ assert.deepEqual(options.map(n=>n.textContent),['Choice 1 · Synthetic Tariff','Choice 2 · Synthetic Tariff','retained_unavailable']);
+ select.value='tariff_b';select.onchange();assert.deepEqual(edits,[[null,'tariff','tariff_b']]);
+ assert.equal(controls(all(host).find(n=>n.dataset.field==='formula'))[0].children[1].textContent,'E_A + E_B');assert.deepEqual(rows,before);
+ const booked=draw({mode:'booked',actions:{amend:{allowed:false,reason:'Read only'},closeOut:{allowed:false,reason:'Read only'},record:{allowed:false,reason:'Read only'}},state:setValue(state,null,'formula','exact_formula'),choices:{tariff:rows,formula:[{value:'exact_formula',label:'E_A + E_B'}]}});
+ assert.equal(one(all(booked).find(n=>n.dataset.field==='formula'),'ticket-value').textContent,'E_A + E_B');
+ assert.equal(one(all(booked).find(n=>n.dataset.field==='tariff'),'ticket-value').textContent,'retained_unavailable');
+});
+
+
+test('real tariff lookups and offers use the tariff name while acceptance retains the original field',()=>{
+ const described={...description,tradeFields:[f('tariff','Tariff',{type:'choice',choices:'usage_tariffs',lookup:'eligible_tariff'})]},choices={tariff:[{value:'synthetic_gas_usage_a',label:'synthetic_gas_usage_a'}]};
+ const lookup={value:'synthetic_gas_usage_a',source:{kind:'tariff',label:'Tariff synthetic_gas_usage_a'}};
+ const state=applyLookup(newTicket(described),null,'tariff',lookup),host=draw({state,choices});
+ assert.equal(one(host,'ticket-chip').textContent,'Tariff Synthetic Gas Usage A');
+ const offered=applyLookup(setValue(state,null,'tariff','other_tariff'),null,'tariff',lookup),accepted=[];
+ const view=draw({state:offered,choices,on:{...noEvents(),accept:(...args)=>accepted.push(args)}}),button=one(view,'ticket-offer');
+ assert.equal(button.textContent,'Use Synthetic Gas Usage A (Tariff Synthetic Gas Usage A)');button.onclick();
+ assert.deepEqual(accepted,[[null,'tariff']]);assert.equal(offered.trade.tariff.offered.value,'synthetic_gas_usage_a');
 });

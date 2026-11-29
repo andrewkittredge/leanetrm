@@ -1,3 +1,4 @@
+import {displayName,friendly} from './market-view.js';
 import {displayPaymentDate} from './payment-date.js';
 import {zonedInput} from './user-time.js';
 import type {LifecycleDiscovery,LifecycleOffer,LifecycleMarginPolicy,LifecycleFutureSetup} from './lifecycle-model.js';
@@ -92,7 +93,7 @@ export function mountLifecycleSettings(root:HTMLElement,data:LifecycleDiscovery,
   function marginSetup(){
   if(!['cash','physical'].includes(future.settlement_method)){slot.append(element('p','Refresh the exact futures settlement terms before creating a margin policy.'));return;}
   slot.append(element('h3','Create a margin policy'));const edit=form(slot,'WriteMarketDefinitions'),settings=fields(edit),source=select('Official settlement curve',future.sources.map((s,index)=>({value:String(index),label:s.curve_name})),settings);
-  const continuation=select('Settlement continuation',future.settlement_method==='cash'?[{value:'cash',label:'Cash settlement · no physical delivery'}]:(future.deliveryProfiles??[]).map(p=>({value:JSON.stringify([p.profile.id,p.profile.revision]),label:`${p.profile.name} · revision ${p.profile.revision}`})),settings);
+  const continuation=select('Settlement continuation',future.settlement_method==='cash'?[{value:'cash',label:'Cash settlement · no physical delivery'}]:(future.deliveryProfiles??[]).map(p=>({value:JSON.stringify([p.profile.id,p.profile.revision]),label:`${displayName(p.profile.name)} · revision ${p.profile.revision}`})),settings);
   if(future.settlement_method==='physical')edit.append(element('p','Final settlement creates a delivery obligation. Title and physical performance require separately evidenced actions under the account’s current execution policy.'));
   const from=time('Available for adoption from',settings),until=time('Available for adoption until (exclusive)',settings),opening=native('First settlement',data.choices.futures?.opening??[],settings),increment=input('Cash rounding increment',settings),tie=native('Rounding ties',data.choices.futures?.ties??[],settings),stage=native('Rounding stage',data.choices.futures?.roundingStages??[],settings),scope=native('Rounding scope',data.choices.futures?.roundingScopes??[],settings);
   const occurrences=element('fieldset');occurrences.append(element('legend','Settlement occurrences'));edit.append(occurrences);
@@ -104,14 +105,14 @@ export function mountLifecycleSettings(root:HTMLElement,data:LifecycleDiscovery,
    const choices=data.choices.futures?.delivery;
    if(!choices){slot.append(element('p','Refresh the physical delivery settings.'));return;}
    const profiles=[...new Map([...(future.deliveryProfiles??[])].sort((a,b)=>a.profile.revision-b.profile.revision).map(p=>[p.profile.id,p])).values()];
-   const selected=select('Delivery profile',[{value:'new',label:'Create new delivery terms'},...profiles.map(p=>({value:p.profile.id,label:`${p.profile.name} · revision ${p.profile.revision}`}))],slot,'new');
+   const selected=select('Delivery profile',[{value:'new',label:'Create new delivery terms'},...profiles.map(p=>({value:p.profile.id,label:`${displayName(p.profile.name)} · revision ${p.profile.revision}`}))],slot,'new');
    const body=element('section');slot.append(body);let currentProfile='new';
    selected.onchange=()=>switchDraft(selected,currentProfile,next=>{currentProfile=next;renderProfile();});
    function renderProfile(){
     body.replaceChildren();const retained=profiles.find(p=>p.profile.id===selected.value),profile=retained?.profile,terms=retained?.gas;
     const edit=form(body,'ConfigureGasOwnedHoldings'),row=fields(edit),name=input('Delivery name',row,String(profile?.name??''));
     const implementation=native('Delivery implementation',choices!.implementations,row,String(profile?.implementation??''));
-    const account=select('Ownership account',(future.deliveryAccounts??[]).map(a=>({value:a.id,label:`${a.code} · ${a.legal_entity_name} · ${a.book_name}`})),row,String(terms?.account_id??''));
+    const account=select('Ownership account',(future.deliveryAccounts??[]).map(a=>({value:a.id,label:`${friendly(a.code)} · ${displayName(a.legal_entity_name)} · ${displayName(a.book_name)}`})),row,String(terms?.account_id??''));
     const from=time('Delivery starts',row,terms?.delivery_from as string|undefined),to=time('Delivery ends (exclusive)',row,terms?.delivery_to as string|undefined),due=time('Principal payment due',row,terms?.cash_due_at as string|undefined);
     const carrying=native('Delivery carrying value',choices!.carrying,row,String(terms?.carrying??'')),increment=input('Principal cash increment',row,String(terms?.principal_increment??'')),tie=native('Principal rounding ties',data.choices.futures!.ties,row,String(terms?.principal_tie??''));
     const scope=native('Principal calculation',choices!.principalScopes,row,String(terms?.principal_scope??'')),correction=native('Principal corrections',choices!.correctionDuePolicies,row,String(terms?.correction_due_policy??''));

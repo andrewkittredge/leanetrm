@@ -1,4 +1,5 @@
 import {cloneRead} from './read-references.js';
+import {friendly,displayName,displayDate,displayExactInstant,distinctChoices} from './market-view.js';
 import type {ReferenceKey} from './swap-observations.js';
 
 export const calendarKey=(reference:ReferenceKey)=>JSON.stringify([reference.revision.catalogId,reference.revision.revisionId,reference.code]);
@@ -8,8 +9,19 @@ export type CalendarLocks=Partial<Record<CalendarPurpose,ReferenceKey>>;
 export type SideCalendarPolicy={implementation:'side_calendar_policy_v1';delivery:CalendarBinding;observation:CalendarBinding;payment:CalendarBinding};
 type CalendarBinding={applicable:boolean;calendar:ReferenceKey|null};
 export type SideCalendarCatalogRow={reference:ReferenceKey;code:string;coverageFrom:string;coverageTo:string;weekendMask:number;exceptions:{date:string;open:boolean}[];definitionDigest:string;publication:{catalogId:string;eventOrder:number;knownFrom:string}};
-export type SideCalendarChoice={value:string;label:string;reference:ReferenceKey;coverageFrom?:string;coverageTo?:string;weekendMask?:number;exceptions?:{date:string;open:boolean}[]};
-export const referenceCalendarChoices=(rows:{reference:ReferenceKey;code:string;coverageFrom?:string;coverageTo?:string;weekendMask?:number;exceptions?:{date:string;open:boolean}[]}[]):SideCalendarChoice[]=>rows.map(row=>({...row,value:calendarKey(row.reference),label:row.code}));
+export type SideCalendarChoice={value:string;label:string;reference:ReferenceKey;coverageFrom?:string;coverageTo?:string;weekendMask?:number;exceptions?:{date:string;open:boolean}[];publication?:{knownFrom:string;eventOrder:number;catalogId:string}};
+export const referenceCalendarChoices=(rows:{reference:ReferenceKey;code:string;coverageFrom?:string;coverageTo?:string;weekendMask?:number;exceptions?:{date:string;open:boolean}[]}[]):SideCalendarChoice[]=>rows.map(row=>({...row,value:calendarKey(row.reference),label:friendly(row.code)}));
+// Publication facts distinguish saved calendars without exposing their storage
+// identifiers. A collision number names a choice, never an invented version.
+export function calendarChoiceLabels(rows:readonly SideCalendarChoice[]):Map<string,string>{
+ const described:{value:string;label:string}[]=[],groups=new Map<string,SideCalendarChoice[]>();
+ for(const row of rows){const name=displayName(row.label);groups.set(name,[...groups.get(name)??[],row]);}
+ for(const [name,group] of groups){
+  described.push(...group.map(row=>({value:row.value,label:name+(group.length>1?
+   `${row.coverageFrom&&row.coverageTo?' · '+displayDate(row.coverageFrom)+' to '+displayDate(row.coverageTo)+' (end excluded)':''}${row.publication?' · Published '+displayExactInstant(row.publication.knownFrom,'UTC'):''}`:'')})));
+ }
+ return new Map(distinctChoices(described).map(row=>[row.value,row.label]));
+}
 const purposes:CalendarPurpose[]=['delivery','observation','payment'];
 const same=(a:ReferenceKey,b:ReferenceKey)=>calendarKey(a)===calendarKey(b);
 
@@ -47,9 +59,9 @@ export function sideCalendar(options:{id:string;choices:()=>SideCalendarChoice[]
  const selection=new SideCalendarPolicySelection(),element=document.createElement('fieldset'),legend=document.createElement('legend'),note=document.createElement('p');
  element.dataset.ownControls='';element.className='side-calendar';legend.textContent='Schedule calendars';note.id=options.id+'-note';note.className='field-help';note.setAttribute('role','status');element.append(legend);
  const locks=()=>options.locked?.()??{},controls={} as Record<CalendarPurpose,HTMLSelectElement>,details={} as Record<CalendarPurpose,HTMLElement>;
- const labelFor=(ref:ReferenceKey)=>`${ref.code} · version ${ref.revision.revisionId}`;
+ const labelFor=(ref:ReferenceKey)=>{const rows=options.choices(),row=rows.find(c=>same(c.reference,ref));return row?calendarChoiceLabels(rows).get(row.value)!:friendly(ref.code)+' · saved calendar unavailable';};
  const populate=(control:HTMLSelectElement,selected?:ReferenceKey)=>{
-  const rows=options.choices();control.replaceChildren(new Option('Choose…',''),...rows.map(c=>new Option(`${c.label} · ${c.reference.revision.revisionId}`,c.value)));
+  const rows=options.choices(),labels=calendarChoiceLabels(rows);control.replaceChildren(new Option('Choose…',''),...rows.map(c=>new Option(labels.get(c.value)!,c.value)));
   if(selected&&!rows.some(c=>same(c.reference,selected))){const unavailable=new Option('Unavailable · '+labelFor(selected),calendarKey(selected));unavailable.disabled=true;control.append(unavailable);}
   control.value=selected?calendarKey(selected):'';
  };

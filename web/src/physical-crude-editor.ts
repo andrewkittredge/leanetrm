@@ -3,7 +3,7 @@ import {paymentDateInput} from './payment-date.js';
 import {crudeChoices,crudeSelection,crudeReferenceFields,standardTemperature,type CrudeReferenceData} from './crude-selection.js';
 import type {ClockRow} from './market-view.js';
 import {zonedInput} from './user-time.js';
-import {displayExactInstant} from './market-view.js';
+import {displayExactInstant,displayName} from './market-view.js';
 import {decorateSideCard,sideAddButton,alignSideCard,prepareSideDeck} from './side-card.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 import {crudeClockHint,crudeConvention,indexedCrudeProfile,crudePreview,crudeRequest,restoreCrudeCommand,type CrudeProfile,type CrudeFields,type CrudeValue} from './physical-crude-model.js';
@@ -154,7 +154,7 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
  }
  async function submit(){const command=pending.command,a=owner;if(!command||a!==o.actor())throw Error('The original request belongs to a different workspace identity.');const previouslyUncertain=pending.sending();persist();sync();try{const receipt=await o.api<Receipt>('crude/book',{...command.body,operationId:command.operationId});await accept(receipt,command,a);}catch(error){if(a===o.actor()&&pending.command?.operationId===command.operationId){pending.failed((error as {code?:string}).code,previouslyUncertain);persist();}throw error;}finally{sync();}}
  async function load(){reset();if(o.historical())throw Error('Return to working data to open physical crude bookings.');const g=epoch,a=owner,c=await o.api<Catalog>('crude/references',context());if(g!==epoch||a!==o.actor())return;catalog=c;get('crude-scope').textContent=c.scope;
-  options('crude-book',c.books.map(b=>({value:b.id,label:b.name})));for(const [id,parties] of [['crude-entity',c.legalEntities],['crude-party',c.counterparties]] as const)options(id,parties.map(p=>({value:JSON.stringify([p.id,p.revision]),label:p.name})));
+  options('crude-book',c.books.map(b=>({value:b.id,label:displayName(b.name)})));for(const [id,parties] of [['crude-entity',c.legalEntities],['crude-party',c.counterparties]] as const)options(id,parties.map(p=>({value:JSON.stringify([p.id,p.revision]),label:displayName(p.name)})));
   referenceChoices();options('crude-profile',c.profiles.map(p=>({value:p.code,label:p.label??p.code})));sync();await directory();
  }
  get('crude-clear-references').onclick=()=>{if(o.busy()||pending.command||o.historical()||!catalog)return;for(const key of crudeReferenceFields)input('crude-'+key).value='';for(const id of ['crude-quantity','crude-price','crude-fee'])input(id).value='';invalidate();clearResolution();referenceChoices();sync();};

@@ -1,4 +1,4 @@
-import {referenceName} from './market-view.js';
+import {referenceName,displayName,distinctChoices} from './market-view.js';
 import {swingContractDetails,swingDetails,type SwingContract,type SwingReport} from './ticket-swing.js';
 import type {TicketTermSection,TermSectionId} from './ticket-types.js';
 import {scheduleMembers} from './ticket-schedule-members.js';
@@ -78,6 +78,9 @@ function soonButton(b:HTMLButtonElement,soon:string){
  return b;
 }
 
+// These lists contain authored reference names. Formula, symbol and other exact-value lists keep their captions.
+const namedChoiceLists=new Set(['books','legal_entities','counterparties','gas_setups','pricing_indices','pipelines','zones','delivery_points','gas_products','usage_tariffs','forecast_curves']);
+
 // A date-time is entered as a local time in the user's zone; the controller resolves it to the instant the ticket holds.
 function editor(f:TicketField,value:string,choices:TicketChoice[]|undefined,edit:(value:string)=>void,zone?:string,editLocal?:(local:string)=>void){
  if(f.type==='payment_date'){
@@ -97,17 +100,18 @@ function editor(f:TicketField,value:string,choices:TicketChoice[]|undefined,edit
  }
  let control:HTMLInputElement|HTMLSelectElement;
  if(f.type==='choice'){
-  const select=el('select','ticket-control'),options=[{value:'',label:'Choose…'},...choices??[]];
+  const named=namedChoiceLists.has(f.choices??''),select=el('select','ticket-control'),options=[{value:'',label:'Choose…'},...(choices??[]).map(c=>named?{...c,label:displayName(c.label)}:c)];
   // A value the current choices do not list (a booked or looked-up value) stays shown as it is, never silently emptied.
   if(value&&!options.some(c=>c.value===value))options.push({value,label:value});
-  for(const c of options){const option=el('option',undefined,c.label);option.value=c.value;select.append(option);}
+  for(const c of named?distinctChoices(options):options){const option=el('option',undefined,c.label);option.value=c.value;select.append(option);}
   control=select;
  }else{const input=el('input','ticket-control');input.type=f.type==='date'?'date':'text';if(f.type==='decimal')input.inputMode='decimal';control=input;}
  control.value=value;control.setAttribute('aria-label',f.label);control.onchange=()=>edit(control.value);
  return control;
 }
 
-const choiceText=(value:string,unit:string|null,choices:TicketChoice[]|undefined)=>{const label=choices?.find(c=>c.value===value)?.label??value;return label&&unit?`${label} ${unit}`:label;};
+const choiceText=(value:string,unit:string|null,choices:TicketChoice[]|undefined,named=false)=>{const choice=choices?.find(c=>c.value===value),label=choice&&named?displayName(choice.label):choice?.label??value;return label&&unit?`${label} ${unit}`:label;};
+const sourceLabel=(source:{kind:string;label:string})=>['reference','tariff'].includes(source.kind)?displayName(source.label):source.label;
 
 function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undefined){
  const key=side===null?f.id:`${side}.${f.id}`,value=v?.value??'',entry=o.mode!=='booked',unit=resolvedUnit(f.unit,o.quantityUnit);
@@ -117,7 +121,7 @@ function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undef
  const row=el('div',`ticket-field ticket-${f.state}`);row.dataset.field=f.id;row.dataset.state=f.state;
  const label=el('span','ticket-label',labelText);label.title=f.meaning;
  const body=el('div','ticket-body');row.append(label,body);
- const chip=()=>{if(entry&&v?.looked){row.classList.add('ticket-looked');body.append(el('span','ticket-chip',v.looked.label));}};
+ const chip=()=>{if(entry&&v?.looked){row.classList.add('ticket-looked');body.append(el('span','ticket-chip',sourceLabel(v.looked)));}};
  if(f.state==='soon'){
   // Coming soon: it cannot be entered, holds no value and is never sent; its hover text says what it will do.
   const control=el('input','ticket-control');control.disabled=true;control.setAttribute('aria-disabled','true');control.setAttribute('aria-label',labelText);control.title=f.soon??'';
@@ -125,13 +129,13 @@ function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undef
  }else if(f.state==='editable'&&entry){
   chip();body.append(editor({...f,label:labelText},value,o.choices[key],next=>o.on.edit(side,f.id,next),o.zone,local=>o.on.editLocal(side,f.id,local)));
   if(unit)body.append(el('span','ticket-unit',unit));
-  if(v?.offered)body.append(button('ticket-offer',`Use ${f.type==='payment_date'?displayPaymentDate(v.offered.value):v.offered.value} (${v.offered.label})`,()=>o.on.accept(side,f.id)));
+  if(v?.offered)body.append(button('ticket-offer',`Use ${f.type==='payment_date'?displayPaymentDate(v.offered.value):choiceText(v.offered.value,null,o.choices[key],namedChoiceLists.has(f.choices??''))} (${sourceLabel(v.offered)})`,()=>o.on.accept(side,f.id)));
  }else{
   chip();
-  const shown=f.allowNotApplicable&&value==='none'?'Not applicable':f.type==='choice'?choiceText(value,unit,o.choices[key]):f.type==='datetime'&&value?o.instant(value):f.type==='payment_date'&&value?displayPaymentDate(value):value&&unit?`${value} ${unit}`:value;
+  const shown=f.allowNotApplicable&&value==='none'?'Not applicable':f.type==='choice'?choiceText(value,unit,o.choices[key],namedChoiceLists.has(f.choices??'')):f.type==='datetime'&&value?o.instant(value):f.type==='payment_date'&&value?displayPaymentDate(value):value&&unit?`${value} ${unit}`:value;
   if(shown||(o.mode==='booked'&&f.type==='choice'&&value)){
    const text=el('span','ticket-value',shown);text.hidden=!shown;
-   if(o.mode==='booked'&&f.type==='choice'){text.dataset.choiceKey=key;text.dataset.choiceValue=value;if(unit)text.dataset.choiceUnit=unit;}
+   if(o.mode==='booked'&&f.type==='choice'){text.dataset.choiceKey=key;text.dataset.choiceValue=value;text.dataset.choiceList=f.choices??'';if(unit)text.dataset.choiceUnit=unit;}
    body.append(text);
   }
   if((f.state==='derived'||f.state==='info')&&f.rule)body.append(el('span','ticket-rule',f.rule));
@@ -375,10 +379,10 @@ function rightTerms(o:TicketView,spec:TicketTermSection){
     if(!current.length&&f.absentLabel)inline.append(el('span','ticket-value',f.absentLabel));
     current.forEach((value,n)=>{
      const retained=f.retainedLabels?.[value];
-     const text=el('span','ticket-value',retained??choiceText(value,null,listed));
+     const text=el('span','ticket-value',retained??choiceText(value,null,listed,namedChoiceLists.has(f.choices??'')));
      if(f.choices!==null){
       text.title=value;
-      if(!retained){text.dataset.choiceKey=f.id;text.dataset.choiceValue=value;}
+      if(!retained){text.dataset.choiceKey=f.id;text.dataset.choiceValue=value;text.dataset.choiceList=f.choices??'';}
      }
      if(n)inline.append(document.createTextNode(', '));
      inline.append(text);
@@ -484,7 +488,7 @@ export function renderTicket(host:HTMLElement,o:TicketView){
  // Late labels for retained terms change only their text. In particular they never replace an editable daily quantity cell.
  function updateBookedChoiceLabels(choices:Record<string,TicketChoice[]>){
   for(const text of root.querySelectorAll<HTMLElement>('[data-choice-key]')){
-   text.textContent=choiceText(text.dataset.choiceValue!,text.dataset.choiceUnit??null,choices[text.dataset.choiceKey!]);text.hidden=!text.textContent;
+   text.textContent=choiceText(text.dataset.choiceValue!,text.dataset.choiceUnit??null,choices[text.dataset.choiceKey!],namedChoiceLists.has(text.dataset.choiceList??''));text.hidden=!text.textContent;
   }
  }
  const shows=o.tab==='instrument'||scheduled.some(s=>s.code===o.tab);

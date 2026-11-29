@@ -2,7 +2,7 @@ import {isCashStatus,cashStatusLabels} from './cash-status.js';
 import type {Holding} from './desk-model.js';
 import {trackEdits} from './edit-tracking.js';
 import {catalogForSeries,keepOffered,noOptionPick,optionChoices,optionExerciseLabel,optionLevels,optionTermFacts,optionTicketStatus,pickOption,pickSeries,underlyingLabel,type OptionCatalog,type OptionLevel,type OptionPick} from './futures-option-model.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,displayName} from './market-view.js';
 import {bookingAllowed} from './new-trade.js';
 import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} from './pending-command.js';
 import type {DetailRead,TermSection} from './position-panel.js';
@@ -90,7 +90,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
   if(!catalog)return;
   const shown=optionChoices(catalog,pick),s=shown.series;
   for(const level of optionLevels)options(selects[level],shown[level],pick[level]);
-  refreshDisplay();code.value.textContent=s?publicText(`${s.name} · ${s.product}`):'—';series.value.textContent=s?publicText(s.series):'—';
+  refreshDisplay();code.value.textContent=s?publicText(`${displayName(s.name)} · ${s.product}`):'—';series.value.textContent=s?publicText(s.series):'—';
   const priceUnit=s?.priceUnit??s?.currency;
   settlement.value.textContent=s?`${s.settlementPrice} ${priceUnit}`:'—';multiplier.value.textContent=s?s.multiplier:'—';tick.value.textContent=s?s.premiumTick:'—';
   lot.line.hidden=!s?.deliveryLot;lot.value.textContent=s?.deliveryLot?`${s.deliveryLot} ${s.quoteUnit}`:'—';
@@ -164,7 +164,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
     catch(error){said.textContent=reason(error);}
    }
    const books=document.getElementById('option-book') as HTMLSelectElement;
-   books.replaceChildren(new Option('Choose…',''),...read.books.map(b=>new Option(publicText(`${b.portfolio} · ${b.name}`),b.id)));
+   books.replaceChildren(new Option('Choose…',''),...read.books.map(b=>new Option(publicText(`${displayName(b.portfolio)} · ${displayName(b.name)}`),b.id)));
    annotations.populate(read.bookingActor,read);
    status.textContent=optionTicketStatus(read);
    // A booking whose outcome is unknown is shown as it was sent, to be checked or retried, never edited.

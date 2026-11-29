@@ -1,7 +1,8 @@
+import {calendarChoiceLabels} from './side-calendar.js';
 import type {ReferenceKey} from './swap-observations.js';
 import {currentAuthoringVersion} from './authoring-version.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,friendly,publicText} from './market-view.js';
+import {displayInstant,friendly,publicText,referenceName,displayName} from './market-view.js';
 
 type ClockRef={catalogId:string;revisionId:string;code:string};
 export type Clock={reference:ClockRef;kind:string;fixedOffsetSeconds:number|null;ianaZone:string|null;tzdbVersion:string|null};
@@ -27,6 +28,8 @@ export function setupTouProducts(run:(work:()=>Promise<void>)=>Promise<void>,api
   const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=publicText(text);return n;};
   const form=get<HTMLFormElement>('tou-form');
   let library:Library={versions:[],contextVersions:[],clocks:[],calendars:[],canEdit:false,canPublish:false},selected:Version|undefined;
+  const calendarRows=()=>library.calendars.map(c=>({...c,value:clockKey(c.reference),label:friendly(c.reference.code),reference:{code:c.reference.code,revision:{catalogId:c.reference.catalogId,revisionId:c.reference.revisionId}}}));
+  const calendarLabel=(ref:ReferenceKey)=>calendarChoiceLabels(calendarRows()).get(clockKey({...ref.revision,code:ref.code}))??friendly(ref.code)+' · saved calendar unavailable';
   const clockOf=(ref:ClockRef)=>library.clocks.find(c=>clockKey(c.reference)===clockKey(ref));
   function options(id:string,values:{value:string;label:string}[],placeholder:string){
     const first=el('option',placeholder);first.value='';get(id).replaceChildren(first,...values.map(v=>{const o=el('option',v.label);o.value=v.value;return o;}));
@@ -50,20 +53,20 @@ export function setupTouProducts(run:(work:()=>Promise<void>)=>Promise<void>,api
     if(v){field('tou-code').value=v.code;field('tou-name').value=v.name;field('tou-clock').value=clockKey(v.clock);field('tou-start').value=String(v.peakStartHour);field('tou-end').value=String(v.peakEndHour);field('tou-saturday').value=String(v.peakSaturday);field('tou-calendar').value=v.calendar?clockKey({...v.calendar.revision,code:v.calendar.code}):'';field('tou-holidays').value=v.holidayTreatment??'';}
     calendarDetails();
     get<HTMLInputElement>('tou-code').readOnly=!!v;
-    get('tou-version').textContent=v?`${v.code} · version ${v.version} · ${v.state}${!current?' · prior version · read only':v.state==='published'?' · saving creates the next draft':''}`:'New product';
+    get('tou-version').textContent=v?`${referenceName(v.name,v.code)} · version ${v.version} · ${friendly(v.state)}${!current?' · prior version · read only':v.state==='published'?' · saving creates the next draft':''}`:'New product';
     get('tou-save').hidden=!library.canEdit||!current;get('tou-publish').hidden=!library.canPublish||!current||v?.state!=='draft';
   }
   function render(){
     get('tou-editor').hidden=!library.canEdit&&!library.canPublish;
     renderRegularTable(get('tou-list'),'tou-products',JSON.stringify(library.versions.map(v=>[v.id,v.version,v.generation])),
       ['Product','Market clock','Peak hours','Calendar','Version','State',...(library.canEdit||library.canPublish?['']:[])],
-      library.contextVersions.map(v=>{const clock=clockOf(v.clock);const row:(string|HTMLElement)[]=[v.name,clock?clockLabel(clock):'Unavailable clock',peakLabel(v),v.calendar?`${v.calendar.code} · ${v.calendar.revision.revisionId}`:'Requires a calendar-bound version',String(v.version),v.state==='published'?`Published ${displayInstant(v.publishedAt!,zone())}`:'Draft'];
+      library.contextVersions.map(v=>{const clock=clockOf(v.clock);const row:(string|HTMLElement)[]=[displayName(v.name),clock?clockLabel(clock):'Unavailable clock',peakLabel(v),v.calendar?calendarLabel(v.calendar):'Requires a calendar-bound version',String(v.version),v.state==='published'?`Published ${displayInstant(v.publishedAt!,zone())}`:'Draft'];
         if(library.canEdit||library.canPublish){const open=el('button',currentAuthoringVersion(v,library.versions)?'Open':'View');open.dataset.definitionId=v.id;open.dataset.version=String(v.version);open.type='button';open.onclick=()=>{if(!isBusy())fill(v);};row.push(open);}return row;}),[4],isBusy);
   }
   async function load(){
     library=await api<Library>('tou-products');
     options('tou-clock',library.clocks.map(c=>({value:clockKey(c.reference),label:`${friendly(c.reference.code)} · ${clockLabel(c)}`})),'Choose a market clock…');
-    options('tou-calendar',library.calendars.map(c=>({value:clockKey(c.reference),label:`${c.reference.code} · ${c.reference.revisionId}`})),'Choose a published calendar…');
+    options('tou-calendar',calendarRows().map(c=>({value:c.value,label:calendarChoiceLabels(calendarRows()).get(c.value)!})),'Choose a published calendar…');
     options('tou-start',Array.from({length:24},(_,h)=>({value:String(h),label:`${two(h)}:00 · HE${two(h+1)} first`})),'Choose…');
     options('tou-end',Array.from({length:24},(_,i)=>({value:String(i+1),label:`${two(i+1)}:00 · HE${two(i+1)} last`})),'Choose…');
     render();fill(selected&&library.contextVersions.find(v=>v.id===selected!.id));

@@ -1,3 +1,4 @@
+import {evidenceText} from './evidence-display.js';
 import {retainedKnowledge} from './read-references.js';
 import {sideCalendar,referenceCalendarChoices,type SideCalendar,type SideCalendarPolicy,type SideCalendarCatalogRow} from './side-calendar.js';
 import {sideOffers,sideStructure,type SideStructure} from './swap-side-composer.js';
@@ -26,7 +27,7 @@ import type {AmendState,DetailRead,DetailView,TermSection} from './position-pane
 import {trackEdits} from './edit-tracking.js';
 import {priceSourceElement,priceSourceNote,renderCloseOut,type CloseOutShown,type SwapCloseOut} from './close-out-draft.js';
 import {projectionKeyLabel,projectionReference,type CustomProjection,type ProjectionChoice} from './swap-projections.js';
-import {referenceName,publicText,displayInstant,deliveryLabel,curveName,friendly,timeLabels} from './market-view.js';
+import {referenceName,publicText,displayInstant,deliveryLabel,curveName,friendly,timeLabels,displayName} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 import type {RequestCommand} from './pending-command.js';
 import {setupSwapObservationControls} from './swap-observations-view.js';
@@ -88,7 +89,7 @@ const priceApplications:Readonly<Record<string,string>>={period_average_times_qu
 // A revision's trade section: its references, revision, book and booking facts.
 function tradeSection(detail:Detail,zone:string):TermSection{
  const s=detail.state,book=detail.catalog.books.find(b=>b.id===s.terms.bookId);
- return {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${friendly(s.kind)}`],['Book',book?`${book.portfolio} · ${book.name}`:'Unavailable book'],...bookingRows(s,zone)]};
+ return {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${friendly(s.kind)}`],['Book',book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Unavailable book'],...bookingRows(s,zone)]};
 }
 /**
  * A swap's sides with their kind and direction, as the backend states them: in its valuation, or, for a revision valued by its
@@ -268,7 +269,7 @@ function renderSchedules(host:HTMLElement,value:Valuation,c:ScheduleContext){
   widget.show(sideScheduleData(side.payments,JSON.stringify(side),unitOf(i),(amount,kind)=>c.text(amount,kind,side.kind)));
   const source=c.sourceOf(side);
   renderSwapPricingRows(section,'swap',side,source?{currency:source.currency,unit:source.unit,quoteMultiplier:source.quoteMultiplier}:swapPaymentQuote(side,[]),c.zone,c.busy,(amount,kind,role)=>c.text(amount,kind,role));
-  const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),evidenceBody=document.createElement('pre');evidenceLabel.textContent='Exact price lookups, observation lineage and discount inputs';evidenceBody.className='swap-evidence';evidenceBody.textContent=JSON.stringify(side.payments.map(p=>({paymentDate:p.paymentDate,discountMappingId:p.discountMappingId,discountCurve:p.discountCurve,discountPolicy:p.discountPolicy,pillars:p.pillars,resets:p.resets.map(r=>({from:r.from,to:r.to,spread:r.spread,lookup:r.lookup,lineage:r.lineage,fixingState:r.fixingState,fixing:r.fixing}))})),null,2);evidence.append(evidenceLabel,evidenceBody);section.append(evidence);
+  const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),evidenceBody=document.createElement('pre');evidenceLabel.textContent='Exact price lookups, observation lineage and discount inputs';evidenceBody.className='swap-evidence';evidenceBody.textContent=evidenceText(side.payments.map(p=>({paymentDate:p.paymentDate,discountMappingId:p.discountMappingId,discountCurve:p.discountCurve,discountPolicy:p.discountPolicy,pillars:p.pillars,resets:p.resets.map(r=>({from:r.from,to:r.to,spread:r.spread,lookup:r.lookup,lineage:r.lineage,fixingState:r.fixingState,fixing:r.fixing}))})));evidence.append(evidenceLabel,evidenceBody);section.append(evidence);
  }
  return widgets;
 }
@@ -551,7 +552,7 @@ export function setupSwapEditor(options:{api:Api;act:(work:()=>Promise<void>)=>P
   annotations.populate(catalog.bookingActor,catalog,detail?.state);
   const policies=catalog.paymentOptions;field('swap-par-places').value=String(catalog.parRateOptions.initialDecimalPlaces);
   for(const side of ['fixed','first','floating'])for(const [suffix,choices] of [['payment-frequency',policies.frequencies],['payment-rule',policies.rules],['day-basis',policies.dayBases],['short-month',policies.shortMonths],['payment-adjustment',policies.adjustments]] as const)choose(`swap-${side}-${suffix}`,choices);
- choose('swap-book',catalog.books.map(b=>({value:b.id,label:`${b.portfolio} · ${b.name}`})));for(const side of ['floating','first'])choose(observationId(side,'commodity'),catalog.commodities.filter(c=>catalog!.indices.some(i=>i.commodity===c.code)).map(c=>({value:c.code,label:c.name})));
+ choose('swap-book',catalog.books.map(b=>({value:b.id,label:`${displayName(b.portfolio)} · ${displayName(b.name)}`})));for(const side of ['floating','first'])choose(observationId(side,'commodity'),catalog.commodities.filter(c=>catalog!.indices.some(i=>i.commodity===c.code)).map(c=>({value:c.code,label:displayName(c.name)})));
   const unavailable=get('swap-price-source-unavailable');unavailable.textContent=catalog.priceSourceUnavailable?.message??'';unavailable.hidden=!catalog.priceSourceUnavailable;commodityControls();}
  function paymentControls(side:string){
   const rule=field(`swap-${side}-payment-rule`).value,lag=rule===PaymentDateRule.DaysAfterPeriodEnd,next=rule===PaymentDateRule.DayOfFollowingMonth;
