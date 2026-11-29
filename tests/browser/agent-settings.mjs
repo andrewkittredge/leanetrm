@@ -75,6 +75,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +`&&o.some(x=>x.value===${JSON.stringify(added.id)}&&x.textContent==='Browser agent model · ${identifier} (Anthropic) · capability version 1')`
     +"&&JSON.stringify([...document.querySelectorAll('#ai-agent-roles input')].map(b=>b.value))==='[\"access_administrator\",\"market_data_editor\",\"risk_analyst\",\"trader\"]'"
     +"&&document.querySelectorAll('#ai-agent-tools input').length===18&&JSON.stringify([...document.querySelectorAll('#ai-agent-tools input')].map(b=>b.value))===JSON.stringify(d.tools.map(t=>t.code))&&document.querySelector('#ai-agent-caching').value==='';})()");
+  await check('tool permissions use readable names while choices retain their exact codes',"(()=>{const tool=document.querySelector('#ai-agent-tools input[value=read_trades]');return tool?.closest('label').textContent.includes('Needs Read Market Data, Read Trades')&&tool.value==='read_trades';})()");
   await check('the form states the limits the API passes',"document.querySelector('#ai-agent-instructions-help').textContent==='Up to 6,000 characters, in lines.'&&document.querySelector('#ai-agent-grant-help').textContent==='Up to 90 days.'");
   await fill({caching:''});
   const before=await evaluate(`${sent('save')}.length`);
@@ -96,7 +97,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await check('the next refresh shows the card with what it had entered and chosen',`document.querySelector('#error').hidden&&${entered}`);
   await fill({tools:['read_trades'],roles:['market_data_editor']});await submit('#ai-agent-form');
   await check('an allowed role lacking a permission the tools need is refused by name, and nothing is kept',
-    `${shown}.includes('The allowed role Market data editor lacks ReadTrades')&&!${retained}`);
+    `${shown}.includes('The allowed role Market data editor lacks Read Trades')&&!${retained}`);
   // The server refuses a request it cannot read, or one larger than it accepts, before any write: the request is
   // released, and the page states the ranges the entries keep.
   const refused=await evaluate(`${sent('save')}.length`);
@@ -123,13 +124,13 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +"if(!window.__dropRole||String(args[0])!=='/api/settings/ai/agents')return r;const d=await r.json();d.roles=d.roles.filter(x=>x.code!=='risk_analyst');"
     +"return new Response(JSON.stringify(d),{status:200,headers:{'Content-Type':'application/json'}});}");
   const offered="JSON.stringify([...document.querySelectorAll('#ai-agent-roles input')].map(b=>[b.value,b.checked]))";
-  const leftOut="!document.querySelector('#ai-agent-roles-note').hidden&&document.querySelector('#ai-agent-roles-note').textContent==='A save leaves out risk_analyst: only roles that use agents can be allowed.'"
+  const leftOut="!document.querySelector('#ai-agent-roles-note').hidden&&document.querySelector('#ai-agent-roles-note').textContent==='A save leaves out Risk Analyst: only roles that use agents can be allowed.'"
     +`&&${offered}==='[["access_administrator",false],["market_data_editor",false],["trader",true]]'`;
   await click('#ai-agents-refresh');
   await check('a refresh names a chosen role that no longer uses agents, and no longer offers it',leftOut);
   await open();
   await check('so does opening the agent whose newest version allowed it, whose rows name the role as saved',
-    `${leftOut}&&document.querySelector('#ai-agent-draft').textContent.includes('risk_analyst (no longer uses agents)')`);
+    `${leftOut}&&document.querySelector('#ai-agent-draft').textContent.includes('Risk Analyst (no longer uses agents)')`);
   await evaluate('window.__dropRole=false');await click('#ai-agents-refresh');
   await check('a role that uses agents again is offered still chosen, and the note is gone',
     `document.querySelector('#ai-agent-roles-note').hidden&&${offered}==='[["access_administrator",false],["market_data_editor",false],["risk_analyst",true],["trader",true]]'`);

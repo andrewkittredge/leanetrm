@@ -28,7 +28,7 @@ unit conversion alone cannot establish LNG energy content. The
 distinct custody measurements; this implementation does not reproduce a custody
 measurement procedure or assert measured actuals.
 
-The separate [certified cash profile (D483)](lng-certified-cash.md) adds custody
+The separate [certified cash profile (D485)](lng-certified-cash.md) adds custody
 certificates, explicitly selected billing stages, fixed freight, energy handling,
 documents and cash corrections. Legacy forecast bookings keep their original
 identity, programs and behavior.

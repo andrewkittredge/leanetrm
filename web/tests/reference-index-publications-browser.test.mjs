@@ -10,7 +10,7 @@ test('a price index lists the publications that publish it, and each opens that 
   await evaluate(mount({publications:[{id:'daily',version:2,name:'Synthetic daily report',publisher:'Synthetic publisher',symbol:'NEW',statistic:'final'},{id:'other',version:1,name:'Synthetic second report',publisher:'Synthetic second publisher',symbol:'SECOND',statistic:'final'}]}));
   assert.equal(await evaluate("document.querySelector('.item-publications h3').textContent"),'Published by');
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.item-publications tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))"),
-   [['Synthetic publisher','Synthetic daily report','NEW','final'],['Synthetic second publisher','Synthetic second report','SECOND','final']]);
+   [['Synthetic publisher','Synthetic daily report','NEW','Final'],['Synthetic second publisher','Synthetic second report','SECOND','Final']]);
   await evaluate("document.querySelector('.item-publications [data-publication=other]').click()");
   assert.deepEqual(await evaluate('opened'),['other']);
   await evaluate(mount({publications:[]}));

@@ -1,13 +1,14 @@
+import {evidenceText} from './evidence-display.js';
 import {sideCalendar,referenceCalendarChoices,type CalendarLocks} from './side-calendar.js';
 import {ppaQuantityEditor} from './ppa-quantity-editor.js';
 import {componentQuantity} from './ppa-view.js';
-import {friendly} from './market-view.js';
+import {referenceName,friendly} from './market-view.js';
 import type {Catalog,Member,Quantity,Side,Template,DataRow,PriceSettlement,Slot} from './ppa-contract.js';
 import type {PaymentInput} from './swap-contract.js';
 import {decorateSideCard,alignSideCard} from './side-card.js';
 import {ppaSideLabel,ppaSideName,quantityChoices} from './ppa-side-label.js';
 export const code=(r:DataRow,key='code')=>String(r[key]??'');
-export const choices=(rows:DataRow[])=>rows.map(r=>({value:code(r),label:code(r,'name')||friendly(code(r))}));
+export const choices=(rows:DataRow[])=>rows.map(r=>({value:code(r),label:referenceName(code(r,'name'),code(r))}));
 export function readSettlementChoice(curveKind:string,mode:string,index:string):PriceSettlement|null{
  if(curveKind==='interval'||curveKind==='shaped')return null;
  if(curveKind!=='period')throw Error('Choose a supported price curve.');
@@ -64,7 +65,7 @@ export function componentEditor(host:HTMLElement,catalog:Catalog,template:Templa
  const pick=(name:string,rows:{value:string;label:string}[])=>selectChoices(field(name) as HTMLSelectElement,rows);
  const enums=(name:string,values:string[])=>pick(name,values.map(value=>({value,label:friendly(value)})));
  pick('location',choices(catalog.references.locations));pick('price-quantity',quantityChoices([...catalog.references.quantityGroups.energy,...catalog.references.quantityGroups.certificate,...catalog.references.quantityGroups.capacity],catalog.references.units));pick('attribute-quantity',choices(template.sideKind==='certificate'?catalog.references.quantityGroups.certificate:catalog.references.quantityGroups.capacity));
- enums('quantity-choice',['retained','selected']);field('quantity-choice').value=initial?'retained':'selected';if(initial&&!template.linkedSlots.length){host.querySelector<HTMLElement>('.ppa-retained-quantity')!.hidden=false;host.querySelector('.ppa-retained-quantity pre')!.textContent=JSON.stringify(initial.side.quantity,null,2);}
+ enums('quantity-choice',['retained','selected']);field('quantity-choice').value=initial?'retained':'selected';if(initial&&!template.linkedSlots.length){host.querySelector<HTMLElement>('.ppa-retained-quantity')!.hidden=false;host.querySelector('.ppa-retained-quantity pre')!.textContent=evidenceText(initial.side.quantity);}
  enums('side-kind',template.sideKinds);field('side-kind').value=initial?.side.kind??(template.sideKinds.length===1?template.sideKinds[0]:'');
  enums('price-kind',catalog.priceKinds.filter(k=>k!=='indexed'));pick('curve',choices(catalog.definitionsMetadata.priceCurves));
  pick('settlement-index',choices(catalog.references.priceIndices));

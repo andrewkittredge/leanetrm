@@ -1,13 +1,13 @@
 # Delivery plan and acceptance criteria
 
-D482 closes the indexed crude payment, stale-review and assistant entry gaps.
+D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
 After a stale rejection the operator can compare the rejected review's exact
 source identities with the replacement, including unchanged price values.
 The native browser path covers final adjustment, allocated payment, lost-response
 retry, correction and refund.
 
-D483 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
+D485 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
 including separate custody certificates, fixed freight and energy handling,
 Delivery/Billing entry and the N06 correction. Initial payment dates cannot
 precede the discharge-end UTC date, even for load-billed sales. Event pricing, elected tolerances,
@@ -695,7 +695,7 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. D483 adds LNG
+physical outline with commodity-specific saved conventions. D485 adds LNG
 certificates and billing for the explicitly selected certified cash profile;
 other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;

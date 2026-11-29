@@ -1,4 +1,4 @@
-import {displayDate,displayInstant,publicText} from './market-view.js';
+import {displayDate,displayInstant,publicText,displayName} from './market-view.js';
 import type {Context} from './date-editor.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -31,7 +31,7 @@ export function createScheduleDatePicker(host:HTMLElement,options:{id:string;api
  panel.addEventListener('toggle',()=>{if(!panel.open){clear();return;}void options.run(async()=>{
   sync();if(!options.enabled())return;const started=generation,source=stamp();
   const library=await options.api<{references:Reference[]}>('date-schedules/catalog',{context:options.context()});if(started!==generation||source!==stamp()||!options.enabled())return;
-  list.replaceChildren(...library.references.map(r=>new Option(`${r.name} · v${r.version} · ${r.symbol}[0]`,`${r.symbol}[0]`)));
+  list.replaceChildren(...library.references.map(r=>new Option(`${displayName(r.name)} · v${r.version} · ${r.symbol}[0]`,`${r.symbol}[0]`)));
   availability.textContent=library.references.length?'Choose a published symbol, optionally followed by an occurrence index and a business-day offset.':'No published symbols cover this view. Create and publish a date schedule in Schedules, or enter an exact date.';
  });});
  target.onchange=clear;expression.oninput=clear;
@@ -44,7 +44,7 @@ export function createScheduleDatePicker(host:HTMLElement,options:{id:string;api
   if(started!==generation||source!==stamp()||to!==target.value||query!==expression.value||!options.enabled())return;
   if(options.targets.find(t=>t.input.id===to)?.acceptsDate?.(value.date)===false)throw Error('The resolved date has no available data for the selected side and delivery period.');
   receipt=value;retainedContext=source;retainedTarget=to;
-  description.textContent=publicText(`${value.expression} → ${value.date}${value.source.version?` · ${value.source.name} · v${value.source.version} · occurrence ${value.source.occurrence}`:' · literal date'}`);result.hidden=false;
+  description.textContent=publicText(`${value.expression} → ${value.date}${value.source.version?` · ${displayName(value.source.name??'Name unavailable')} · v${value.source.version} · occurrence ${value.source.occurrence}`:' · literal date'}`);result.hidden=false;
  });
  apply.onclick=()=>{
   if(options.busy()||!options.enabled()||!receipt||retainedContext!==stamp()||retainedTarget!==target.value){clear();return;}

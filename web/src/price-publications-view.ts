@@ -1,10 +1,11 @@
+import {evidenceText} from './evidence-display.js';
 import {userTime} from './user-time-display.js';
 import {authoringLabel,latestPublications,publicationVersion,utcMicrosecondText} from './price-authoring-model.js';
 import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
 import {renderDataGrid,emptyGridLayout} from './data-grid.js';
 import {formatReferenceAddress} from './reference-address.js';
 import {setupPowerPublicationPreview} from './power-publication-preview.js';
-import {referenceName} from './market-view.js';
+import {referenceName,displayName} from './market-view.js';
 
 type Revision={catalogId:string;revisionId:string};
 type Reference={revision:Revision;code:string};
@@ -53,7 +54,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
  const preview=button('Check coverage and release',()=>void o.act(previewOccurrence),'price-publications-preview');
  const saveOccurrence=button('Save publication date',()=>void o.act(async()=>{
   if(!selected||session.unsaved()||!catalog?.canEdit||o.historical())throw Error('Save the publication definition first, then add dates to that exact version.');
-  await occurrenceSession.save({snapshotId:o.snapshot(),id:crypto.randomUUID(),occurrence:occurrence(selected.key)},`${selected.name} · ${assessmentDate.value} publication date`);
+  await occurrenceSession.save({snapshotId:o.snapshot(),id:crypto.randomUUID(),occurrence:occurrence(selected.key)},`${displayName(selected.name)} · ${assessmentDate.value} publication date`);
  }),'price-publications-save-occurrence');
  const savedOccurrences=element('div');savedOccurrences.id='price-publications-occurrences';
  previewSection.append(group(field('Assessment label date',assessmentDate),field('Assessment opens · UTC',assessmentFrom),field('Assessment closes · UTC',assessmentTo),field('Expected release · UTC',release)),help('Period ends are exclusive. A weekend package lists each covered flow day. A monthly index lists the complete delivery month.'),periods,group(addPeriod,preview,saveOccurrence),savedOccurrences);host.append(previewSection);
@@ -78,7 +79,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   const publications=listed();
   libraryTitle.textContent=publisherShown===undefined?'Publications of every publisher':`Publications of ${publisherList().find(p=>p.id===publisherShown)!.name}`;
   if(!Object.keys(libraryLayout.widths).length)libraryLayout.widths={publication:Math.max(200,Math.round(libraryRows.clientWidth*.32)),publisher:Math.max(140,Math.round(libraryRows.clientWidth*.2)),indexes:Math.max(200,Math.round(libraryRows.clientWidth*.36)),version:90};
-  const cells=publications.map(d=>[d.name,d.publisher.name,d.indices.length?d.indices.map(i=>indexName(i.key.code,i.quote.code)).join(', '):'None yet',String(d.key.version)]);
+  const cells=publications.map(d=>[displayName(d.name),displayName(d.publisher.name),d.indices.length?d.indices.map(i=>indexName(i.key.code,i.quote.code)).join(', '):'None yet',String(d.key.version)]);
   libraryGrid=renderDataGrid(libraryRows,'publication-library',o.snapshot(),['Publication','Publisher','Indexes it publishes','Version'],cells,[3],()=>o.busy()||session.blocked(),{
    cellTitles:cells,
    keys:['publication','publisher','indexes','version'],layout:libraryLayout,onLayout:value=>{libraryLayout=value;},initial:libraryFilters,pageSize:5,stretch:true,
@@ -112,7 +113,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   const list=publisherList();
   if(!list.some(p=>p.id===publisherShown))publisherShown=undefined;
   if(!Object.keys(publisherLayout.widths).length)publisherLayout.widths={publisher:Math.max(240,Math.round(publisherRows.clientWidth*.6)),publications:120,indexes:120};
-  const cells=list.map(p=>[p.name,String(p.publications),String(p.indexes)]);
+  const cells=list.map(p=>[displayName(p.name),String(p.publications),String(p.indexes)]);
   publisherGrid=renderDataGrid(publisherRows,'publication-publishers',o.snapshot(),['Publisher','Publications','Indexes'],cells,[1,2],()=>o.busy()||session.blocked(),{
    cellTitles:cells,keys:['publisher','publications','indexes'],layout:publisherLayout,onLayout:value=>{publisherLayout=value;},pageSize:5,stretch:true,
    // Choosing a publisher lists its publications; choosing it again lists every publisher's. The editor keeps a publication that is
@@ -167,7 +168,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   const rows=[...catalog?.indices??[]].sort((a,b)=>Number(member(b))-Number(member(a))).map(i=>{
    const include=input('','checkbox');include.value=i.key.code;include.dataset.index=i.key.code;include.dataset.quote=i.quote.code;include.setAttribute('aria-label',`Include ${referenceName(i.name,i.key.code)} · ${i.unitLabel??'Price unit unavailable'}`);
    const prior=selected?.indices.find(member=>member.key.code===i.key.code&&member.quote.code===i.quote.code);include.checked=!!prior;
-   const symbol=input(''),statistic=input('');symbol.dataset.symbol=i.key.code;statistic.dataset.statistic=i.key.code;symbol.value=prior?.symbol??'';statistic.value=prior?.statistic??'';symbol.maxLength=statistic.maxLength=200;symbol.setAttribute('aria-label',`${i.name} vendor symbol`);statistic.setAttribute('aria-label',`${i.name} statistic`);
+   const symbol=input(''),statistic=input('');symbol.dataset.symbol=i.key.code;statistic.dataset.statistic=i.key.code;symbol.value=prior?.symbol??'';statistic.value=prior?.statistic??'';symbol.maxLength=statistic.maxLength=200;symbol.setAttribute('aria-label',`${displayName(i.name)} vendor symbol`);statistic.setAttribute('aria-label',`${displayName(i.name)} statistic`);
    include.onchange=()=>{if(include.checked)for(const other of indexTable.querySelectorAll<HTMLInputElement>('[data-index]'))if(other!==include&&other.dataset.index===include.dataset.index)other.checked=false;syncIndexRows();};
    return [include,indexLink(i),indexDetails(i),symbol,statistic];
   });
@@ -187,17 +188,17 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   selected=catalog?.publications.find(d=>key(d)===value);renderLibrary();newId=crypto.randomUUID();newPublisherId=crypto.randomUUID();session.clean();occurrenceSession.clean();resolved.replaceChildren();captured.reset();
   libraryFocus=focusLibrary&&selected?{key:key(selected),generation}:undefined;
   name.value=selected?.name??'';
-  choices(publisher,[...(catalog?.publishers.map(p=>({value:`${p.key.id}:${p.key.version}`,label:`${p.name} · v${p.key.version}`}))??[]),{value:'new',label:'Add a publisher…'}],publisherChoice());publisherName.value='';
+  choices(publisher,[...(catalog?.publishers.map(p=>({value:`${p.key.id}:${p.key.version}`,label:`${displayName(p.name)} · v${p.key.version}`}))??[]),{value:'new',label:'Add a publisher…'}],publisherChoice());publisherName.value='';
   rules(implementation,catalog?.implementations??[],selected?.implementation);
-  choices(calendar,catalog?.calendars.map(c=>({value:c.reference.code,label:c.name}))??[],selected?.calendar.code);
-  choices(clock,catalog?.clocks.map(c=>({value:c.reference.code,label:c.name}))??[],selected?.clock.code);
+  choices(calendar,catalog?.calendars.map(c=>({value:c.reference.code,label:displayName(c.name)}))??[],selected?.calendar.code);
+  choices(clock,catalog?.clocks.map(c=>({value:c.reference.code,label:displayName(c.name)}))??[],selected?.clock.code);
   commodities.replaceChildren(...(catalog?.commodities.map(c=>{const checkbox=input('','checkbox');checkbox.value=c.reference.code;checkbox.checked=selected?.commodities.some(r=>r.code===c.reference.code)??false;return field(c.name,checkbox);})??[]));renderIndices();
   periods.replaceChildren();periodRow();assessmentDate.value=assessmentFrom.value=assessmentTo.value=release.value='';
   const occurrences=catalog?.occurrences?.filter(item=>selected&&item.occurrence.publication.id===selected.key.id&&item.occurrence.publication.version===selected.key.version)??[];
   if(occurrences.length)resultTable(savedOccurrences,['Assessment date','Covered periods','Expected release'],occurrences.map(({occurrence})=>[occurrence.assessmentDate,occurrence.periods.map(p=>`${p.from} → ${p.to}`).join(', '),userTime(occurrence.expectedReleaseAt,o.zone())]));else savedOccurrences.replaceChildren(help('No publication dates saved for this version.'));
   const received=catalog?.releases?.filter(r=>selected&&r.publication.id===selected.key.id&&r.publication.version===selected.key.version)??[];
   if(received.length)resultTable(releases,['Index','Price','Price unit','Stage','Published','Received'],received.map(r=>[indexName(r.indexCode,selected?.indices.find(i=>i.key.code===r.indexCode)?.quote.code??''),r.value,catalog?.indices.find(i=>i.key.code===r.indexCode&&i.quote.code===selected?.indices.find(s=>s.key.code===r.indexCode)?.quote.code)?.unitLabel??'—',r.correctsReleaseId?`${r.stage} · correction`:r.stage,userTime(r.publishedAt,o.zone()),userTime(r.receivedAt,o.zone())]));else releases.replaceChildren(help('No received prices visible for this version.'));
-  status.textContent=selected?`${selected.name} · version ${selected.key.version}. Saving appends a version; existing curves retain their exact references.`:'New publication · select its publisher, commodities and methodology.';sync();return true;
+  status.textContent=selected?`${displayName(selected.name)} · version ${selected.key.version}. Saving appends a version; existing curves retain their exact references.`:'New publication · select its publisher, commodities and methodology.';sync();return true;
  }
  function definition():Definition{
   if(!catalog||!name.value.trim()||!publisher.value||!implementation.value||!calendar.value||!clock.value||!commodityCodes().length)throw Error('Name the publication and select its publisher, methodology, calendar, clock and commodities.');
@@ -219,7 +220,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   resolved.replaceChildren(element('h3','Publication check'));
   if(response.coveredPeriods){const table=element('div');resultTable(table,['Covered from','Covered to · exclusive'],response.coveredPeriods.map(p=>[p.from,p.to]));resolved.append(table);}
   if(response.expectedReleaseAt){const release=help('');release.append(userTime(response.expectedReleaseAt,o.zone(),'Expected release · '));resolved.append(release);}
-  const details=element('details');details.append(element('summary','Resolved schedule and fixing bindings'),element('pre',JSON.stringify(response,null,2)));resolved.append(details);
+  const details=element('details');details.append(element('summary','Resolved schedule and fixing bindings'),element('pre',evidenceText(response)));resolved.append(details);
  }
  // Reads the catalogue again. Asked for a publication, it opens that one at its latest version, whichever publisher was listed.
  async function load(open?:string){

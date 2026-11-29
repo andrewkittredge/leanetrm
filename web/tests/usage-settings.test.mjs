@@ -58,7 +58,7 @@ test("a currency is labelled by the reader's scoped read as Models & prices labe
   const alternate={currency:{...usd,revisionId:'r2'},label:{...label,revisionId:'r2',revisionKey:'usage_alternate'}};
   const euro={currency:{...usd,code:'eur'},label:null};
   assert.deepEqual(sectionLabels([section(),euro]),['USD · US Dollar','Currency not readable · eur']);
-  assert.deepEqual(sectionLabels([section(),alternate]),['USD · US Dollar (synthetic_reference initial_v1 usd)','USD · US Dollar (synthetic_reference usage_alternate usd)']);
+  assert.deepEqual(sectionLabels([section(),alternate]),['USD · US Dollar (Synthetic Reference · Initial · Version 1 · USD)','USD · US Dollar (Synthetic Reference · Usage Alternate · USD)']);
   // A reader who cannot read a reference sees no name for its revision, only which of the unreadable totals sharing its
   // code it is, in the report's order; the CSV carries each exact reference.
   assert.deepEqual(sectionLabels([section({label:null}),{...alternate,label:null}]),['Currency not readable · usd (reference 1 of 2)','Currency not readable · usd (reference 2 of 2)']);

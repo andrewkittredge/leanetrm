@@ -6,7 +6,7 @@ import {copyRiskEditor,setupRiskResults} from './risk-results-view.js';
 import {opensAsCurrent,recentCompletedRuns,riskAddress} from './risk-results.js';
 import {askInPanel} from './side-panel.js';
 import {prepareAmountDisplay,riskReportRead} from './amount-display.js';
-import {publicText} from './market-view.js';
+import {publicText,displayName} from './market-view.js';
 import {riskScopeSummary,sameRiskScope} from './risk-scope.js';
 import type {RiskView} from './risk-views.js';
 import {setupBookScopePicker} from './scope-picker.js';
@@ -175,7 +175,7 @@ export function setupRiskWorkspace(o:Options){
   const products:Record<string,string>={operating_right:'Operating right',rec_forward:'REC forward',heat_rate_call:'Heat-rate call option',gas_storage:'Gas storage',future:'Futures',financial_swap:'Swap',ppa:'PPA',physical_gas:'Gas',physical_gas_park_loan:'Park and loan',physical_gas_park_custody:'Park custody',physical_crude:'Crude',physical_lng:'LNG',futures_option:'Futures option'};
   for(const trade of tradeChoices.values()){
    let group=groups.get(trade.bookId);
-   if(!group){group=document.createElement('optgroup');const book=directory?.books.find(b=>b.id===trade.bookId);group.label=book?`${book.portfolio} · ${book.name}`:'Selected book';groups.set(trade.bookId,group);}
+   if(!group){group=document.createElement('optgroup');const book=directory?.books.find(b=>b.id===trade.bookId);group.label=book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Selected book';groups.set(trade.bookId,group);}
    const option=new Option(`${trade.tradeReference} · ${products[trade.product]??trade.product}`,trade.tradeId);option.selected=scope.tradeIds?.includes(trade.tradeId)??false;option.disabled=!trade.available;group.append(option);
   }
   get<HTMLSelectElement>('risk-workspace-trades').replaceChildren(...groups.values());

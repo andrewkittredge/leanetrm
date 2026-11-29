@@ -4,7 +4,7 @@ Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
 
-## D483 — Fixed-price certified LNG cargo cash
+## D485 — Fixed-price certified LNG cargo cash
 
 Select the bounded [certified LNG cash contract](lng-certified-cash.md) alongside
 unchanged legacy forecast cargoes. Load and discharge certificates have separate
@@ -27,7 +27,7 @@ an explicit operating date/certified cutoff, immutable original-publication
 facts, first-outcome replay and current authority through ordinary UI/assistant
 operations. A changed certificate or operating head invalidates reviewed work.
 
-## D482 — Indexed crude transfers and reviewed assistant commands
+## D484 — Indexed crude transfers and reviewed assistant commands
 
 An external payment can allocate its signed amount to several documented open
 obligations of one trade's consideration Side. Each allocation has the payment's
@@ -5350,6 +5350,8 @@ catalogue; this page selects existing ones.
 
 ## D400 · A position's Side schedules show as their tab opens
 
+Superseded by D482 for presentation: every Side shows in one grid.
+
 2026-11-14. Decided by the owner. Amends the presentation of D352. The read
 contract, its bounded pages, the certified context and authorization are
 unchanged.
@@ -8985,3 +8987,57 @@ earlier day drops later bindings, so only the head's bindings say which
 obligation governs a day. Carrying an account onto a side restated at another
 point, pipeline or unit: it would mix two pools' balances and statements.
 
+## D482 — A position's Side schedules show every Side and every row at once
+
+Decided by the owner, 2026-11-29. Supersedes the presentation of D400. The read
+contract's bounded pages, certified context and authorization are unchanged.
+
+People reading a position want every record in front of them, to filter, sort
+and group, rather than one Side, window or page chosen at a time. The shared
+inspector therefore shows all of a position's Sides in one grid, with a Side
+column, and reads them without being asked, one bounded page of at most 128
+rows at a time. The grid shows 100 rows a page, searches and filters every row
+read, sorts on the exact backend values and groups rows by Side on request. A
+ticket's Side tab still shows only its own Side.
+
+Each Side is also a tab beside **All Sides**, showing that Side's rows alone
+from the same reads. The tabs use the shared tab dock: a tab dragged onto a
+pane's edge, or moved from its menu, stands beside or below the others, so two
+Sides can be compared side by side or one above the other. The arrangement is
+kept for the next position of the same instrument type while the page is open;
+it is presentation state and is not stored. Below 560 pixels wide the tabs
+share one pane.
+
+A Side read as one run is read without being asked to its first 4,096 rows, and
+to its last row when the person asks (**Read all rows**), so opening a position
+never reads an unbounded schedule. A Side whose read fails keeps the rows it has
+and says why, the other Sides are still read, and it is read again only when
+asked. A Side whose source declares
+delivery windows (a PPA's months) shows each window as a month row, which reads
+the window's first row and its totals; opening the month reads the rest of its
+rows. One interval Side can hold tens of thousands of rows a year, so its whole
+term stays on one screen as months while each month's rows remain a read away.
+Each page read evaluates its Side again, so reading a long Side costs that
+Side's evaluation once per 128 rows; this is the existing read contract.
+
+Totals come from the backend. A row page asked for them (`totals: true`) also
+carries what every row of its Side, or of its window, adds up to: the present
+value the rows show, summed over all of them, and quantity and amount for each
+row kind. They are the exact sums of the values the rows show, read through the
+same pages; a quantity or amount is totalled only where every row of its kind
+states one in one unit or currency, and otherwise names why it is not
+(`missing_values`, `mixed_units`, `mixed_currencies`, `no_rows`). The browser
+draws these totals and never adds rows itself. Directory and calculation reads
+refuse the flag.
+
+What a row states is drawn in its own column (delivery, payment, cash, accrued,
+paid, outstanding, coverage and the rest) instead of lines stacked in one cell,
+so each can be filtered and sorted. A column no row fills is not shown.
+
+A pivot of Side schedules (for example month by Side with backend totals) is the
+next step and is not implemented. A month row of a window with more than one row
+kind shows its row count and present value; its per-kind totals are read but
+not yet drawn. The PPA page's own native detail panel still reads one month,
+binding and Side at a time. Operating Sides do not declare delivery
+windows, so their interval rows are read as one run until a month boundary
+policy for them is chosen. See [side schedules](side-schedules.md).

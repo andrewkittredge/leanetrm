@@ -25,8 +25,8 @@ test('currency choices are labelled from their rows and name the revision only w
   const repeated={...usd,revisionId:'r2',revisionKey:'display_2'},eur={...usd,code:'eur',displayCode:'EUR',name:'Euro'};
   const labels=currencyLabels([usd,repeated,eur]);
   assert.equal(labels.get(currencyKey(eur)),'EUR · Euro');
-  assert.equal(labels.get(currencyKey(usd)),'USD · US Dollar (synthetic_reference initial_v1 usd)');
-  assert.equal(labels.get(currencyKey(repeated)),'USD · US Dollar (synthetic_reference display_2 usd)');
+  assert.equal(labels.get(currencyKey(usd)),'USD · US Dollar (Synthetic Reference · Initial · Version 1 · USD)');
+  assert.equal(labels.get(currencyKey(repeated)),'USD · US Dollar (Synthetic Reference · Display 2 · USD)');
   assert.equal(new Set(labels.values()).size,3);
 });
 

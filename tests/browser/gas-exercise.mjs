@@ -1,3 +1,4 @@
+import {scheduleCells} from './position-schedules.mjs';
 import {newTrade} from './new-trade.mjs';
 import {blotterAt,bookedTicket,closeOn,decemberClose,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
 
@@ -149,9 +150,9 @@ export async function run(actions){
    ['2021-01-18','not yet exercised','2,000','2,947.441896609978803165']
   ]))}`,shownGroups);
  await positionValued('3947.441896609978803165');
- await wait(`[...document.querySelectorAll(${q(bookedTicket+' .inspection-rows tbody tr')})].some(r=>r.textContent.includes('Operating day: 2021-01-18'))`,30000);
- await check('the third gas day in the selected Side schedule remains contingent',
-  `[...document.querySelectorAll(${q(bookedTicket+' .inspection-rows tbody tr')})].some(r=>r.textContent.includes('Operating day: 2021-01-18')&&r.textContent.includes('contingent'))`);
+ const exerciseDays=scheduleCells(bookedTicket,['Operating day','Exercise rights']);
+ await wait(`${exerciseDays}.some(c=>c[0]==='2021-01-18')`,30000);
+ await check('the third gas day in the selected Side schedule remains contingent',`${exerciseDays}.some(c=>c[0]==='2021-01-18'&&c[1]?.includes('contingent'))`,exerciseDays);
 
  const reference=await evaluate(at('#position-details-head .side-panel-reference')+'.textContent');
  await wait(at(position)+'?.checkVisibility()&&'+idle,30000);

@@ -1,8 +1,9 @@
 import {cloneRead} from './read-references.js';
 import {type PublishedSourceReference} from './custom-curve-model.js';
+import {publishedCurveLabels,type PublishedCurveLabel} from './custom-curve-labels.js';
 
 type Choice={value:unknown;label:string};
-type Source={label:string;reference:PublishedSourceReference};
+type Source=PublishedCurveLabel;
 type Request={aggregation:string;alignment:string;inputs:{source:PublishedSourceReference;weight:string}[]};
 
 /** Presentation of explicit server choices, shown as Combine curves in Curve builder's Configuration tab. Alignment, normalization and
@@ -36,7 +37,7 @@ export function setupCurveBlend(build:(request:Request)=>void,edited:()=>void){
  append();
  return {element:section,dirty:()=>dirty,
   catalog(next:Source[],aggregationChoices:Choice[],alignmentChoices:Choice[]){
-   const previous=controls.map(c=>c.source.value===''?undefined:sources[Number(c.source.value)]?.reference);sources=next;
+   const previous=controls.map(c=>c.source.value===''?undefined:sources[Number(c.source.value)]?.reference);sources=publishedCurveLabels(next);
    controls.forEach((c,i)=>{sourceOptions(c.source);const index=previous[i]?sources.findIndex(s=>JSON.stringify(s.reference)===JSON.stringify(previous[i])):-1;c.source.value=index<0?'':String(index);});
    fill(aggregation,aggregationChoices);fill(alignment,alignmentChoices);
   },

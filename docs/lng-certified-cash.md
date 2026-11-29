@@ -1,6 +1,6 @@
 # Certified LNG cargo cash
 
-D483 adds the selected `fixed_certified_cargo_cash_v1` contract alongside the
+D485 adds the selected `fixed_certified_cargo_cash_v1` contract alongside the
 unchanged `fixed_gross_discharge_energy_v1` forecast contract. It records separate
 custody certificates and fixed-price cash after booking. It does not extend LNG
 valuation beyond the start of loading.

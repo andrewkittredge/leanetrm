@@ -21,7 +21,7 @@ internal static class RecForwardCatalog
             var price=prices.SingleOrDefault(p=>p.CurveCode==a.Text("curve_code")&&p.ContractId==a.Id("contract_id"));
             if(price is null)throw new MarketDataException("rec_mark","An eligible certificate assignment requires its exact selected dated price contract.");
             return new{code=a.Text("code"),productCode=a.Text("product_code"),vintageFrom=a.Text("vintage_from"),vintageTo=a.Text("vintage_to"),
-                price.CurveCode,price.ContractId,price.QuoteCode,price.CurrencyCode,price.QuantityCode,price.DeliveryFrom,price.DeliveryTo,price.Label};
+                price.CurveCode,price.ContractId,price.QuoteCode,price.CurrencyCode,price.QuantityCode,price.DeliveryFrom,price.DeliveryTo,price.Label,price.CurveName,price.PriceUnitLabel};
         }).ToArray();
         await using var owner=ScheduleStore.Command(c,"SELECT security.rec_trade_owner($1)",database.Manifest.CatalogId);
         var ownerId=(string)(await owner.ExecuteScalarAsync(ct))!;

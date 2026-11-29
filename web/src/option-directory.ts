@@ -1,4 +1,4 @@
-import {friendly,publicText} from './market-view.js';
+import {friendly,publicText,displayName} from './market-view.js';
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string,text?:string){
  const node=document.createElement(tag);
@@ -66,8 +66,8 @@ export function optionProductPicker(choose:(code:string)=>void,browseCurrent:()=
    section.append(element('h4',undefined,entries[0].market),grid);groups.append(section);
    for(const p of entries){
     const chip=action('options-product','');chip.dataset.product=p.code;chip.setAttribute('aria-pressed',String(p.code===selected));
-    chip.append(element('span','options-product-name',p.name),element('span','options-product-meta',[p.exchange,p.code].filter(Boolean).join(' · ')));
-    chip.title=[p.name,p.underlying,p.exchange,p.code].filter(Boolean).join(' · ');
+    chip.append(element('span','options-product-name',displayName(p.name)),element('span','options-product-meta',[displayName(p.exchange),friendly(p.code)].filter(Boolean).join(' · ')));
+    chip.title=[displayName(p.name),displayName(p.underlying),displayName(p.exchange),friendly(p.code)].filter(Boolean).join(' · ');
     chip.onclick=()=>choose(p.code);grid.append(chip);
    }
   }
@@ -104,7 +104,7 @@ export function listedChain(series:ListedSeries[],selected:string,choose:(code:s
    if(side==='strike'){const th=element('th','options-strike',strike);th.scope='row';row.append(th);continue;}
    const td=row.insertCell(),option=sides[side];
    if(!option){td.textContent='—';td.setAttribute('aria-label','Unlisted');continue;}
-   const button=action('options-series-link','');button.dataset.series=option.code;button.title=option.code;
+   const button=action('options-series-link','');button.dataset.series=option.code;button.title=friendly(option.code);
    button.append(element('span','options-series-code',option.code),element('span','options-series-short',strike+' '+side));
    button.setAttribute('aria-label',strike+' '+side+' · '+option.code);button.setAttribute('aria-pressed',String(selected===option.code));
    button.onclick=()=>choose(option.code);td.append(button);

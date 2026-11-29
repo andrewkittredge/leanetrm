@@ -1,6 +1,6 @@
 import {setupBilateralDesk} from './bilateral-desk.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,displayName} from './market-view.js';
 import {zonedInput} from './user-time.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {trackEdits} from './edit-tracking.js';
@@ -23,7 +23,7 @@ export function setupPartyEditors(o:{api:Api;act:(work:()=>Promise<void>)=>Promi
  function fill(party?:Party){
   selected=party;edits.clear();field('party-code').value=party?.code??'';field('party-code').disabled=!!party;
   field('party-name').value=party?.name??'';effective.clear();
-  get('party-edit-title').textContent=party?`Edit ${party.name} · revision ${party.revision}`:'New party';
+  get('party-edit-title').textContent=party?`Edit ${displayName(party.name)} · revision ${party.revision}`:'New party';
   renderRegularTable(get('party-history'),'party-history',JSON.stringify([o.source(),field('party-kind').value,party?.id]),
    ['Revision','Code','Name',`Effective · ${o.zone()}`,`Known · ${o.zone()}`],
    (party?directory?.versions.filter(p=>p.id===party.id)??[]:[]).map(p=>[String(p.revision),p.code,p.name,displayInstant(p.effectiveAt,o.zone()),p.knownAt?displayInstant(p.knownAt,o.zone()):'']),[0],o.busy);
@@ -63,7 +63,7 @@ export function setupPartyEditors(o:{api:Api;act:(work:()=>Promise<void>)=>Promi
    pending.failed((error as {code?:string}).code,previouslyUncertain);store();sync();throw error;
   }
   pending.clear();store();selected=result;
-  if(await load())get('party-saved').textContent=`Saved ${result.name} · revision ${result.revision}. Trade entry uses versions effective at its execution time.`;
+  if(await load())get('party-saved').textContent=`Saved ${displayName(result.name)} · revision ${result.revision}. Trade entry uses versions effective at its execution time.`;
  }
  get<HTMLFormElement>('party-form').onsubmit=e=>{e.preventDefault();void o.act(async()=>{
   if(!directory?.canEdit)throw Error('Return to working data with party edit permission.');

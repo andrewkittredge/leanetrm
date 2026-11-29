@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {renderDataGrid,type GridOptions} from './data-grid.js';
 import {operationsTag} from './physical-operations-grid.js';
 import {physicalDeliveryGrid,type PhysicalDeliveryView} from './physical-delivery.js';
@@ -8,7 +9,7 @@ export function renderPhysicalDeliveryGrid(host:HTMLElement,id:string,identity:s
    if(model.keys[column]==='status'){const status=view.rows[row].sourceStatus;return operationsTag(model.rows[row][column],['final','provisional','withdrawn'].includes(status)?status:'neutral');}
    if(column>=4&&column<4+view.tracks.length){const source=view.rows[row].heads.find(h=>h.kind===view.tracks[column-4].code);
     if(source?.status==='withdrawn')return operationsTag('Withdrawn','withdrawn');
-    if(source){const value=document.createElement('span');value.className='operations-recorded-quantity';value.dataset.status=source.status;value.textContent=model.displayRows[row][column];value.title=`${source.status} · ${source.evidence}`;return value;}}
+    if(source){const value=document.createElement('span');value.className='operations-recorded-quantity';value.dataset.status=source.status;value.textContent=model.displayRows[row][column];value.title=`${friendly(source.status)} · ${source.evidence}`;return value;}}
    return null;
   }});
 }
