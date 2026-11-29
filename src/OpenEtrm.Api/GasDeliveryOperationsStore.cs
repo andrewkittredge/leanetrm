@@ -104,6 +104,10 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     async Task<HashSet<Guid>> Obligations(NpgsqlConnection c, Guid trade, Guid binding, CancellationToken ct) =>
         [.. (await PreviewDatabase.Rows(c, "SELECT json_build_object('id',id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,trade_id,instrument_id)=($1,$2,$3)",
             [database.Manifest.CatalogId, trade, binding], ct)).Select(r => r.Id("id"))];
+    // The bindings of the trade's head revision visible in this read.
+    async Task<HashSet<Guid>> Bindings(NpgsqlConnection c, Guid trade, CancellationToken ct) =>
+        [.. (await PreviewDatabase.Rows(c, "SELECT json_build_object('id',b.instrument_id)::text FROM(SELECT * FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id)=($1,$2) ORDER BY revision DESC LIMIT 1)r JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision)=(r.catalog_id,r.trade_id,r.revision)",
+            [database.Manifest.CatalogId, trade], ct)).Select(r => r.Id("id"))];
     async Task<Guid?> Instrument(NpgsqlConnection c, Guid obligation, CancellationToken ct) =>
         (await PreviewDatabase.Rows(c, "SELECT json_build_object('instrument',instrument_id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,id)=($1,$2)",
             [database.Manifest.CatalogId, obligation], ct)).Select(r => (Guid?)r.Id("instrument")).SingleOrDefault();
@@ -129,9 +133,16 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasOperationsReadRequest body, CancellationToken ct)
     {
         var day=DateWorkspace.Date(body.Day);var state=await State(c,body.TradeId,day,ct);
-        // A read for one binding states the balances of that binding's accounts.
+        // A read names one of the head's bindings and states the balances of that binding's accounts. A read that names none
+        // is of a trade with one binding; it never states several bindings at once.
+        var bindings=await Bindings(c,body.TradeId,ct);
         HashSet<Guid>? accounts=null;
-        if(body.BindingId is {} binding){var own=await Obligations(c,body.TradeId,binding,ct);accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("obligation_id"))).Select(a=>a.Id("id"))];}
+        if(body.BindingId is {} binding)
+        {
+            if(!bindings.Contains(binding))throw Error("binding","The selected binding is not one of this gas trade's current bindings.");
+            var own=await Obligations(c,body.TradeId,binding,ct);accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("obligation_id"))).Select(a=>a.Id("id"))];
+        }
+        else if(bindings.Count!=1)throw Error("binding","This gas trade holds terms for more than one period. Select one of its bindings.");
         var balances=await Balances(c,state,day,frame.At,accounts,ct);
         await using var permissions = ScheduleStore.Command(c, "SELECT jsonb_build_object('canConfigure',security.trading_access($1,'ConfigureGasServices'),'canRecord',security.trading_access($1,'RecordGasOperations') AND security.trading_access($1,'AmendTrade'))::text", database.Manifest.CatalogId);
         return new { body.TradeId, body.Day, state, balances, permissions = JsonSerializer.Deserialize<JsonElement>((string)(await permissions.ExecuteScalarAsync(ct))!), nominationProfile = GasNominationWorkflow.Profile, imbalanceProfile = GasImbalanceTrading.Profile, statementPolicies = new[] { GasImbalanceTrading.FinalPolicy, GasImbalanceTrading.ReportedPolicy }, roundingPolicy = GasCashBilling.RoundingImplementation, scope = "manual_nonportfolio_operations", liveConnection = "TBD" };
@@ -178,6 +189,10 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
             case "service":
                 var source = await Source(c, d.Id("obligationId"), day, frame.At, ct);
                 if (source.Id("trade_id") != request.TradeId || d.Text("holderRole") is not ("legal_entity" or "counterparty") || DateWorkspace.Date(d.Text("validFrom")) >= DateWorkspace.Date(d.Text("validTo"))) throw Error("service", "Supply an exact booked anchor, holder and nonempty supported day range.");
+                // The terms lie inside the days the obligation's binding governs, as recording requires.
+                if (selection.Header.OptionalText("coverage_from") is {} first && DateWorkspace.Date(d.Text("validFrom")) < DateWorkspace.Date(first)
+                    || selection.Header.OptionalText("coverage_to") is {} end && DateWorkspace.Date(d.Text("validTo")) > DateWorkspace.Date(end))
+                    throw Error("binding", "Service terms must lie inside the gas days this binding governs.");
                 review = new { action = "Save service terms", d, source };
                 break;
             case "nomination":

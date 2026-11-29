@@ -34,8 +34,8 @@ These are local results, not production activation.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 125 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses; a read for one binding states only its accounts' balances |
-| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 126 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage, in review or recording, and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses, as does its retry of a recorded fact; a read names one of the trade's bindings and states only its accounts' balances. Facility choices offer the kept binding's obligation on its own days at the head revision; an allocation of 95 on it counts in the ledger against a limit of 90 (breached) and appears in the trade's facility allocations |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged, and a read naming the trade's one binding states only its own account's balance |
 | `tools/run_preview.py --check --facility-quantity-check` | Passed, 96 printed checks. Its forged second revision is written in replica mode, which skips the trigger that gives a revision its bindings, so the fixture now states that one binding |
 | `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
 | `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
@@ -44,12 +44,46 @@ These are local results, not production activation.
 | `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
 | Web gas operations, physical operations, operator quantity and operation field browser tests | Passed, 23 tests; the operations panel sends its binding on every read and preview |
 
+An independent adversarial review found that facility choices failed for the
+whole catalog once any amended trade had a kept binding, because a target's
+labels joined its revision on the revision's own instrument; that the facility
+ledger silently dropped allocation lines on a kept binding, understating the
+allocated quantity; that a trade's facility allocations omitted kept bindings;
+that a read accepted an unknown binding and stated every binding when none was
+named; that a service review offered a hash for terms recording would refuse;
+that malformed input raised an internal error; that the service source refused
+by coverage before proving trade authority, with a head chosen unlike the
+resolver's; and that a retried fact naming another binding received the first
+outcome. Each is fixed, with a check in the running amendment checks; the
+single-binding balance scope is asserted in the operations check.
+
 Not exercised: amending a trade that already has delivery operations (still
 refused); a service account continued from one binding into the next under the
-same pipeline account reference; facility and route allocations against a kept
-binding of an amended trade, which the facility check covers only for a trade
-with one binding. No independent adversarial review has been run on this
-change yet.
+same pipeline account reference; a route allocation against a kept binding.
+
+## Lifecycle billing across bindings (D475)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 133 printed checks. A trade booked 1 to 10 January, in a book of its own, is amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order at page sizes eight, five and four, each day under the binding that governs it; at five the first page ends on the first binding's last day and its cursor names that day. Jobs saved under the first revision before the amendment bill 2 January under the kept binding (-300, recorded under the latest revision), refuse 7 January by name (`gas_billing_binding_moved`), and a review-mode job saved with the unbound occurrence identity publishes its review under that identity. New jobs under the earlier revision or the unbound identity are refused at admission; a job under the latest revision and the bound identity bills 7 January (-310). In live clock order, an amendment valued after a job's evaluation and after a scan's child: both are refused by name (`gas_billing_revised`); the next scan dispatches 2 January under the latest revision to the binding that keeps it and bills it once, and a further scan dispatches nothing. Before the fix the review job failed with `lifecycle_schedule_result` and the earlier child with `gas_billing_interval`. Scheduled entry billing, enrollment and every other billing check unchanged |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0422 after the swing chain. A first run under load from two concurrent suites timed out a risk input (`risk_input_timeout`); the run alone passed |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is unchanged; billing uses its own resolver |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
+| `web` `gas-billing-scope-browser` | Passed, 2 tests |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+
+Not exercised natively: a job saved before migration 0422 under the unbound
+identity (the check writes that identity onto a saved job's profile, as such a
+job carries it); the live clock order itself (a scan's child is given an
+evaluation before the amendment, since synthetic valuation instants precede
+the run); indexed and facility-allocated billing across bindings through
+lifecycle actions.
 
 ## Running gas amendment ticket and screens (D472)
 

@@ -2,8 +2,9 @@
 
 Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D473 and D474, and
-delivery operations on an amended trade under D476, and amending a trade with
-operations under D477. It specifies Slice 4 of
+lifecycle billing across bindings under D475, delivery operations on an
+amended trade under D476, and amending a trade with operations under D477. It
+specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -145,8 +146,8 @@ that has not started.
   the effective day.
 - **Daily billing and monthly bills.** A claim is a payment of the binding that
   covers the day; see [Billing across bindings](#billing-across-bindings).
-  Recorded payments, lifecycle billing and billing discovery refuse a trade
-  with several bindings by name.
+  Lifecycle billing and billing discovery read every binding (D475), and
+  recorded payments name their binding (D473).
 - **A read that names only the trade.** A trade with several bindings
   requires the binding to be named; the read refuses otherwise.
 - **Earlier knowledge and business time.** A view before the amendment sees
@@ -219,10 +220,12 @@ days. A bill records the head revision and its own instrument, as before.
 Recorded payments name a slot and an occurrence, and occurrence numbers restart
 in each instrument's schedule, so a payment on an amended trade names its
 binding (D473; see [Recorded payments across bindings](#recorded-payments-across-bindings)).
-Automatic daily billing assesses and dispatches by revision and instrument in
-several places; until it reads bindings, billing discovery keeps leaving an
-amended trade out of its page and naming it, and a scheduled or dispatched
-lifecycle billing action refuses it, so it is billed from its billing panel.
+Automatic daily billing reads bindings too (D475): discovery lists each binding's
+days, an occurrence names its binding, and a job saved before an amendment
+keeps billing the days its terms still govern; a day the amendment moved, or a
+job evaluated before the amendment's terms were in force, is refused by name and
+scheduled again under the latest terms. Facility targets and delivery operations
+are unchanged.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the
@@ -257,8 +260,8 @@ facts and never changes them.
 2. **Built (D471). Daily billing and monthly bills** across bindings, which lifts
    `gas_amendment_billed` and the billing and bill refusals; see
    [Billing across bindings](#billing-across-bindings).
-   Lifecycle billing, recorded payments and the operating worklist keep
-   refusing an amended trade by name until a later increment.
+   Recorded payments (D473, D474) and lifecycle billing and the worklist (D475)
+   followed.
 3. **Built (D472). The ticket and the screens**: the effective day in the
    amendment ticket, retained days shown read-only, and every binding in
    Physical operations, with a schedule view over a binding's coverage. A
@@ -288,7 +291,9 @@ operation acts on its obligation's binding, the obligation a service names or
 the origin obligation of the account it names, never a binding inferred from a
 date. A day or service terms outside that binding refuse with
 `gas_operations_binding`. Facility targets, and the facility and route
-allocations made from them, resolve the obligation's binding of the head.
+allocations made from them, resolve the obligation's binding of the head; the
+facility ledger, its choices and a trade's facility allocations read lines on
+every binding. A read of a trade with several bindings names one.
 An account acts, for a day, on whichever of its obligations has the head's
 binding for that day.
 
