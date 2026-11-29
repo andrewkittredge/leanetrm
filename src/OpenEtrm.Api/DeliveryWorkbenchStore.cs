@@ -81,19 +81,22 @@ public sealed partial class DeliveryWorkbenchStore(PreviewDatabase database)
         var position=positions.SingleOrDefault()??throw new MarketDataException("delivery_workbench_source","Retain the exact visible purchase trade.");
         if(position.Head.Text("direction")!="1")throw new MarketDataException("delivery_workbench_profile","Select a purchase receipt trade for the transfer delivery profile.");
         var facts=await Native(c,"SELECT security.read_crude_lifecycle($1,$2)::text",ct,Catalog,trade);
-        DeliveryAssessment assessment;
-        if(facts.GetProperty("head").OptionalText("profile")==PhysicalCrudeStore.IndexedProfile)
+        DeliveryAssessment assessment;object? indexedCash=null;
+        var indexed=facts.GetProperty("head").OptionalText("profile")==PhysicalCrudeStore.IndexedProfile;
+        if(indexed)
         {
             facts=await Native(c,"SELECT security.read_crude_indexed_cash($1,$2)::text",ct,Catalog,trade);
             var inputs=await CrudeIndexedCashStore.Parse(c,facts,ct);
             assessment=new CrudeOwnedReceiptDeliveryBehavior().Assess(new(inputs.Physical,inputs.Receipts,scope.At));
+            indexedCash=CrudeIndexedCashStore.Project(facts,inputs,scope);
         }
         else assessment=CrudeLifecycleStore.DeliveryAssessment(facts,scope.At);
         return new{profile=CrudeProfile,ownerId=await Owner(c,false,ct),context=scope.Context,at=scope.At,historical=!scope.Working,scopeId=trade,
             forms=Empty,configuration=Empty,canRecord=false,canConfigure=false,assessment,assessmentQuantityLabel=position.Physical.Text("unit")+" · certified standard volume",
-            nativeActions=new[]{new{label="Open receipt, dispatch and correction operations",tradeId=trade,bindingId=position.Binding,revision=int.Parse(position.Head.Text("revision"),System.Globalization.CultureInfo.InvariantCulture),instrumentType="physical_crude",tab="delivery"}},
-            overviewSections=new[]{new{label="Retained crude transfer delivery",values=new[]{new{label="Trade",value=TradingReference.Trade(position.Head)},new{label="Custody",value=position.Physical.Text("custody_point_name")},new{label="Evidence",value="Accepted receipts, native inventory reservations, dispatches and correction history retain their existing title and cash owners."}}}},
-            tables=new object[]{new{label="Receipt evidence and revisions",columns=new[]{"Receipt","Effective at","Quantity","Disposition","Previous receipt","Evidence"},instantColumns=new[]{1},
+            indexedCash,
+            nativeActions=new[]{new{label=indexed?"Open indexed receipts and cash":"Open receipt, dispatch and correction operations",tradeId=trade,bindingId=position.Binding,revision=int.Parse(position.Head.Text("revision"),System.Globalization.CultureInfo.InvariantCulture),instrumentType="physical_crude",tab="delivery"}},
+            overviewSections=new[]{new{label=indexed?"Monthly assessment purchase":"Retained crude transfer delivery",values=new[]{new{label="Trade",value=TradingReference.Trade(position.Head)},new{label="Custody",value=position.Physical.Text("custody_point_name")},new{label="Evidence",value=indexed?"Certified receipts transfer title into owned inventory. Price determinations, documents, external payments and reviewed credits retain separate histories.":"Accepted receipts, native inventory reservations, dispatches and correction history retain their existing title and cash owners."}}}},
+            tables=indexed?Array.Empty<object>():new object[]{new{label="Receipt evidence and revisions",columns=new[]{"Receipt","Effective at","Quantity","Disposition","Previous receipt","Evidence"},instantColumns=new[]{1},
                 rows=facts.GetProperty("receipts").EnumerateArray().Select(r=>new[]{r.Id("id").ToString(),r.Text("effective_at"),Number(r,"quantity"),r.Text("disposition"),r.OptionalId("previous_id")?.ToString()??"None",r.Text("evidence")}).ToArray()},
                 new{label="Dispatch evidence",columns=new[]{"Dispatch","Effective at","Quantity","Source receipt","Reservation","Evidence"},instantColumns=new[]{1},
                     rows=facts.GetProperty("dispatches").EnumerateArray().Select(r=>new[]{r.Id("id").ToString(),r.Text("effective_at"),Number(r,"quantity"),r.Id("receipt_id").ToString(),r.OptionalId("allocation_id")?.ToString()??"Direct disposition",r.Text("evidence")}).ToArray()}}};

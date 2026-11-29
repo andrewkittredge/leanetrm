@@ -94,7 +94,18 @@ coordinate, including a non-midnight time; entered correction dates use the
 explicit UTC payment-day policy. Reads and commands accept equivalent `Z` and
 `+00:00` UTC notation without rounding sub-microsecond inputs. Changing actor,
 context, operating date or edited terms invalidates the applicable review.
-The common delivery workbench shows discrete receipt transfers and owned volume.
+Scheduling → Crude → Receipts & dispatches shows the same owned inventory,
+retained price evidence, documents, gross obligations, payments, reviewed credits
+and separate fee as Trade deliveries. Its indexed action opens the exact trade
+revision and carries the selected operating date into that workflow. Fixed-price
+trades retain their existing dispatch and correction view. Historical reads stay
+read only, and an account or context change clears the indexed inspection.
+
+Both screens use one managed projection and one shared presentation component.
+Amounts and rational price components cross the browser boundary as strings,
+with currency and volume labels from the retained database references. Cash is
+never recalculated or netted in the browser. Payment dates keep their contractual
+UTC day when the display time zone changes.
 
 The new cash endpoints are not added to the assistant's direct operation
 allowlist. A further typed agent adapter must qualify their operating-date and

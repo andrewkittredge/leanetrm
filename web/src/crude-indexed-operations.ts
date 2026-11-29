@@ -1,12 +1,10 @@
+import {renderIndexedCrudeSummary,type IndexedCrudeRead as Read,type IndexedRow as Row} from './crude-indexed-summary.js';
 import {cloneRead} from './read-references.js';
 import {displayExactInstant} from './market-view.js';
 import {displayPaymentDate,paymentDateInput} from './payment-date.js';
 import {zonedInput} from './user-time.js';
 import type {RequestCommand} from './pending-command.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type Row=Record<string,unknown>;
-type Balance={determinationId:string;documentId:string|null;amount:string;paid:string;applied:string;open:string;dueAt:string};
-type Read={context:Record<string,unknown>;at:string;historical:boolean;state:{version:number;canWrite:boolean;head:Row;assessment:Row;receipts:Row[];determinations:Row[];documents:Row[];invoices:Row[];cashPayments:Row[];creditApplications:Row[]};physical:{accepted:string;remaining:string;owned:string};cash:{currency:string;payable:string;receivable:string;paid:string;unissuedPayable:string;unissuedReceivable:string;balances:Balance[]};fee:null|{invoiced:string;paid:string;uninvoiced:string;invoices:{invoiceId:string;amount:string;paid:string;open:string;dueAt:string}[]}};
 const kinds=[['receipt','Accept receipt into owned inventory'],['determination','Determine provisional or final cash'],['document','Issue invoice or adjustment document'],['payment','Record external payment or refund'],['credit_application','Apply reviewed credit'],['fee_invoice','Issue fixed handling fee'],['fee_payment','Record fixed fee payment']] as const;
 
 export function setupCrudeIndexedOperations(o:{api:Api;act:(f:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;actor:()=>string;zone:()=>string;
@@ -44,20 +42,7 @@ export function setupCrudeIndexedOperations(o:{api:Api;act:(f:()=>Promise<void>)
   if(!field('businessDate').value)throw Error('Choose the operating business date.');return{effectiveOn:field('businessDate').value,knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'};}
  const label=(id:unknown,rows:Row[])=>String(rows.find(r=>r.id===id)?.business_key??id);
  function offer(name:string,rows:[string,string][]){const s=field(name) as HTMLSelectElement;s.replaceChildren(...s.multiple?[]:[new Option('Choose…','')],...rows.map(([v,t])=>new Option(t,v)));}
- function table(title:string,headers:string[],rows:string[][]){const host=get('[data-ledger]'),section=document.createElement('section'),h=document.createElement('h4'),t=document.createElement('table');h.textContent=title;const head=t.createTHead().insertRow();for(const text of headers){const th=document.createElement('th');th.textContent=text;head.append(th);}const b=t.createTBody();for(const row of rows){const tr=b.insertRow();for(const text of row)tr.insertCell().textContent=text;}section.append(h,t);host.append(section);}
- function render(choices=true){if(!detail)return;const {state:s,cash,physical,fee}=detail;get('[data-ledger]').replaceChildren();
-  table('Owned inventory',['Measure',String(s.head.quantity_unit)],[['Accepted',physical.accepted],['Contract remaining',physical.remaining],['Owned',physical.owned]]);
-  table('Consideration cash · '+cash.currency,['Measure','Signed amount'],[['Issued payable',cash.payable],['Issued receivable',cash.receivable],['External cash',cash.paid],['Unissued payable',cash.unissuedPayable],['Unissued receivable',cash.unissuedReceivable]]);
-  table('Booked payment dates',['Stage','Date'],[['Provisional',displayPaymentDate(String(s.assessment.provisional_due_at))],['Final',displayPaymentDate(String(s.assessment.final_due_at))]]);
-  table('Accepted receipts',['Reference','Volume','Effective','Evidence'],s.receipts.map(r=>[String(r.business_key),String(r.quantity),displayExactInstant(String(r.effective_at),o.zone()),String(r.evidence)]));
-  table('Determinations and gross obligations',['Reference','Stage','Issued document','Contribution','Paid','Applied credit','Open','Due'],cash.balances.map(b=>[label(b.determinationId,s.determinations),s.determinations.find(d=>d.id===b.determinationId)?.stage===1?'Provisional':'Final',b.documentId?label(b.documentId,s.documents):'Unissued',b.amount,b.paid,b.applied,b.open,displayPaymentDate(b.dueAt)]));
-  table('Retained price evidence',['Determination','Receipt','Exact unit price','Observation time','Observed price','Observation receipt'],s.determinations.flatMap(d=>{
-   const price=d.price as Row,observations=d.observations as Row[];const prefix=[String(d.business_key),label(d.receipt_id,s.receipts),`${price.numerator} / ${price.denominator}`];
-   return observations.length?observations.map(v=>[...prefix,displayExactInstant(String(v.observedAt),o.zone()),String(v.value),String(v.observation_id)]):[[...prefix,'Booked provisional price','—','—']];
-  }));
-  table('External cash history',['Reference','Obligation','Signed amount','Evidence'],s.cashPayments.map(p=>[String(p.business_key),label(p.determination_id,s.determinations),String(p.amount),String(p.evidence)]));
-  table('Reviewed credit history',['Reference','Payable','Receivable','Amount','Evidence'],s.creditApplications.map(a=>[String(a.business_key),label(a.payable_id,s.determinations),label(a.receivable_id,s.determinations),String(a.amount),String(a.evidence)]));
-  if(fee)table('Separate fixed handling fee',['Invoice','Amount','Paid','Open','Due'],fee.invoices.map(i=>[label(i.invoiceId,s.invoices),i.amount,i.paid,i.open,displayPaymentDate(i.dueAt)]));
+ function render(choices=true){if(!detail)return;const {state:s,cash,fee}=detail;renderIndexedCrudeSummary(get('[data-ledger]'),detail,o.zone());
   if(!choices)return;
   offer('receipt',s.receipts.filter(r=>!s.receipts.some(x=>x.previous_id===r.id)).map(r=>[String(r.id),`${r.business_key} · ${r.quantity} ${s.head.quantity_unit}`]));
   offer('determinations',cash.balances.filter(b=>!b.documentId).map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · ${b.amount} ${cash.currency}`]));
@@ -110,6 +95,6 @@ export function setupCrudeIndexedOperations(o:{api:Api;act:(f:()=>Promise<void>)
   }
  });};
  get<HTMLButtonElement>('[data-record]').onclick=()=>void o.act(async()=>{sync();if(!reviewed)throw Error('Review the current operation first.');const body=reviewed;await o.queue({path:'crude/indexed/'+field('kind').value,operationId:String(body.operationId),body});});
- return{async open(id:string){trade=id;generation++;detail=undefined;reviewed=undefined;dirty=false;root.hidden=false;o.host().append(root);get<HTMLFormElement>('[data-command]').reset();time.clear();due.clear();get('[data-preview]').replaceChildren();get('[data-ledger]').replaceChildren();field('businessDate').value=o.context().knowledgeMode==='retained'?String(o.retained()?.effectiveOn??''):dates.get(key())??'';sync();if(field('businessDate').value)await refresh();else get('[data-message]').textContent='Choose an operating business date to read receipts and cash.';},
+ return{async open(id:string,businessDate?:string){trade=id;generation++;detail=undefined;reviewed=undefined;dirty=false;root.hidden=false;o.host().append(root);get<HTMLFormElement>('[data-command]').reset();time.clear();due.clear();get('[data-preview]').replaceChildren();get('[data-ledger]').replaceChildren();field('businessDate').value=o.context().knowledgeMode==='retained'?String(o.retained()?.effectiveOn??''):businessDate??dates.get(key())??'';sync();if(field('businessDate').value)await refresh();else get('[data-message]').textContent='Choose an operating business date to read receipts and cash.';},
  reset(){generation++;readScope='';detail=undefined;reviewed=undefined;dirty=false;root.hidden=true;document.getElementById('editor-shelf')!.append(root);},sync,unsaved:()=>dirty||!!reviewed};
 }

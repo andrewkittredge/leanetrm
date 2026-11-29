@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Crude;
@@ -108,15 +109,30 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
         return await Bound(c,scope,async()=>
         {
             var state=await Native(c,request.TradeId,ct);var inputs=await Parse(c,state,ct);
-            var physical=CrudeReceiptQuantities.Assess(inputs.Physical,inputs.Receipts,scope.At);
-            var cash=CrudeIndexedCash.Reconcile(inputs.Terms,inputs.Determinations,inputs.Events,scope.At);
-            var fee=Fees(state,inputs,scope.At);
-            return new{context=scope.Context,at=scope.At,historical=!scope.Working,state,
+            return Project(state,inputs,scope);
+        },ct);
+    }
+    // Both operating screens project the same authorized native facts at the
+    // resolved business/knowledge coordinates. Presentation owns no cash math.
+    internal static object Project(JsonElement state,Inputs inputs,(ScheduleContext Context,DateTimeOffset At,bool Working) scope)
+    {
+        var physical=CrudeReceiptQuantities.Assess(inputs.Physical,inputs.Receipts,scope.At);
+        var cash=CrudeIndexedCash.Reconcile(inputs.Terms,inputs.Determinations,inputs.Events,scope.At);
+        var fee=Fees(state,inputs,scope.At);
+        return new{context=scope.Context,at=scope.At,historical=!scope.Working,state=Presentation(state),
                 physical=new{accepted=physical.Accepted.Amount.ToString(),remaining=physical.Remaining.Amount.ToString(),owned=physical.Accepted.Amount.ToString()},
                 cash=View(cash,inputs.Terms),fee=fee is null?null:new{invoiced=fee.Cash.Invoiced.Amount.ToString(),paid=fee.Cash.Paid.Amount.ToString(),
                     uninvoiced=fee.Cash.Uninvoiced.Amount.ToString(),invoices=fee.Invoices.Select(i=>new{i.InvoiceId,amount=i.Amount.Amount.ToString(),paid=i.Paid.Amount.ToString(),open=i.Open.Amount.ToString(),i.DueAt})}};
-        },ct);
     }
+    // Decimal quantities and rational price components must not pass through a
+    // JavaScript Number. Versions/ordinals remain integers for command identity.
+    private static JsonNode? Presentation(JsonElement value,string? field=null)=>value.ValueKind switch
+    {
+        JsonValueKind.Object=>new JsonObject(value.EnumerateObject().Select(p=>new KeyValuePair<string,JsonNode?>(p.Name,Presentation(p.Value,p.Name)))),
+        JsonValueKind.Array=>new JsonArray(value.EnumerateArray().Select(v=>Presentation(v)).ToArray()),
+        JsonValueKind.Number when field is "quantity" or "quote_multiplier" or "provisional_price" or "differential" or "amount" or "numerator" or "denominator" or "contribution" or "rounded_total" or "entitlement_numerator" or "entitlement_denominator" or "total_numerator" or "total_denominator"=>JsonValue.Create(value.GetRawText()),
+        _=>JsonNode.Parse(value.GetRawText())
+    };
     private static object View(CrudeIndexedCashState value,CrudeIndexedCashTerms terms)=>new{
         currency=terms.Unit.Currency.Code,decimalPlaces=terms.DecimalPlaces,payable=value.Payable.Amount.ToString(),receivable=value.Receivable.Amount.ToString(),
         paid=value.Paid.Amount.ToString(),unissuedPayable=value.UnissuedPayable.Amount.ToString(),unissuedReceivable=value.UnissuedReceivable.Amount.ToString(),

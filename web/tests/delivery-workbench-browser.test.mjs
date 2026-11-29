@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {indexedCashFixture} from './indexed-crude.fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
@@ -27,7 +28,7 @@ const fixture=`(async()=>{
   if(action==='status')return{profile:view.profile,operationId:original.operationId,scopeId:original.command.scopeId,kind:original.command.kind,command:original.command,effectiveAt:original.effectiveAt,outcome:{changed:true}};
  };
  window.until=async test=>{for(let i=0;i<300&&!test();i++)await new Promise(resolve=>setTimeout(resolve,10));if(!test())throw Error('Delivery controls not ready '+JSON.stringify(errors));};
- window.workspace=(await import('/facilities-workspace.js')).setupFacilities({api,act:async work=>{try{await work();}catch(error){errors.push(error.message);}},busy:()=>false,zone:()=>zone,identity:()=>actor,context:()=>context,permission:()=>true,changed(){},tradeInspection:()=>null,openTrade:async()=>{}});
+ window.workspace=(await import('/facilities-workspace.js')).setupFacilities({api,act:async work=>{try{await work();}catch(error){errors.push(error.message);}},busy:()=>false,zone:()=>zone,identity:()=>actor,context:()=>context,permission:()=>true,changed(){},openNativeDelivery:async target=>{window.openedNative=target;},tradeInspection:()=>null,openTrade:async()=>{}});
  await workspace.load();
 })()`;
 
@@ -108,4 +109,44 @@ test('a lost reviewed allocation preserves its exact original command across pro
  const statuses=await evaluate("calls.filter(call=>call.path.endsWith('/status'))");
  assert.deepEqual(statuses.at(-1).body,{ownerId:original.ownerId,operationId:original.operationId});
  assert.equal(await evaluate("calls.filter(call=>call.path.endsWith('/record')).length"),1);
+}));
+
+test('crude Scheduling accepts the installed owned-receipt assessment and refuses an unknown profile',browser,()=>withBrowserPage(markup,async evaluate=>{
+ await evaluate(fixture);
+ await evaluate("views['crude-receipt'].assessment.profile='crude_owned_receipt_transfer_v1';workspace.open('crude-delivery','synthetic-crude-trade')");
+ assert.deepEqual(await evaluate('errors'),[]);
+ assert.match(await evaluate("document.querySelector('#crude-delivery-workspace').textContent"),/25.5/);
+ await evaluate("views['crude-receipt'].assessment.profile='unknown_transfer_v1';workspace.open('crude-delivery','synthetic-crude-trade').catch(error=>errors.push(error.message))");
+ assert.match(await evaluate('errors.join()'),/installed profile/);
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace .delivery-assessment')"),null);
+}));
+
+test('Scheduling shows authoritative indexed cash, preserves its operating date and clears stale account data',browser,()=>withBrowserPage(markup,async evaluate=>{
+ await evaluate(fixture);
+ await evaluate(`{const view=views['crude-receipt'];view.indexedCash=${JSON.stringify(indexedCashFixture())};view.assessment.profile='crude_owned_receipt_transfer_v1';view.nativeActions=[{label:'Open indexed receipts and cash',tradeId:'synthetic-crude-trade',bindingId:'synthetic-binding',revision:1,instrumentType:'physical_crude',tab:'delivery'}];}`);
+ await evaluate("workspace.open('crude-delivery','synthetic-crude-trade')");
+ assert.deepEqual(await evaluate('errors'),[]);
+ const text=await evaluate("document.querySelector('#crude-delivery-workspace [data-indexed-crude]').textContent");
+ assert.match(text,/Supplier adjustment/);assert.match(text,/900719925474099312345 \/ 30000000000000000001/);assert.match(text,/CAD/);
+ await evaluate("document.querySelector('#crude-delivery-workspace [data-native-delivery]').click()");
+ assert.deepEqual(await evaluate('openedNative'),{tradeId:'synthetic-crude-trade',bindingId:'synthetic-binding',revision:1,instrumentType:'physical_crude',tab:'delivery',businessDate:'2032-03-14'});
+ await evaluate("actor='different-operator';workspace.sync()");
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace [data-indexed-crude]').hidden"),true);
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace [data-native-delivery]')"),null);
+ await evaluate("workspace.open('crude-delivery','synthetic-crude-trade')");
+ await evaluate("views['crude-receipt'].indexedCash.state.head.trade_id='another-trade';workspace.open('crude-delivery','synthetic-crude-trade').catch(error=>errors.push(error.message))");
+ assert.match(await evaluate('errors.join()'),/selected trade and operating context/);
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace [data-indexed-crude]').hidden"),true);
+}));
+
+test('Scheduling retains historical cash as read only and drops indexed history on a legacy trade',browser,()=>withBrowserPage(markup,async evaluate=>{
+ await evaluate(fixture);
+ await evaluate(`{const view=views['crude-receipt'];view.indexedCash=${JSON.stringify(indexedCashFixture())};view.assessment.profile='crude_owned_receipt_transfer_v1';view.historical=view.indexedCash.historical=true;view.indexedCash.state.canWrite=false;context={...context,knowledgeMode:'retained',retained:view.context};}`);
+ await evaluate("workspace.open('crude-delivery','synthetic-crude-trade')");
+ assert.match(await evaluate("document.querySelector('[data-delivery-workbench-crude=context]').textContent"),/Historical, read only/);
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace [data-indexed-crude]').hidden"),false);
+ assert.deepEqual(await evaluate("calls.filter(call=>/preview|record/.test(call.path))"),[]);
+ await evaluate("delete views['crude-receipt'].indexedCash;views['crude-receipt'].assessment.profile='crude_receipt_transfer_v1';workspace.open('crude-delivery','synthetic-crude-trade')");
+ assert.equal(await evaluate("document.querySelector('#crude-delivery-workspace [data-indexed-crude]').hidden"),true);
+ assert.doesNotMatch(await evaluate("document.querySelector('#crude-delivery-workspace').textContent"),/Supplier adjustment|CAD/);
 }));

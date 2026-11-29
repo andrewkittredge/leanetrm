@@ -136,6 +136,10 @@ def run_checks(url, query, manifest, *, run_worker):
     selected = cash.call('market/context', dict(effectiveOn=final_view['context']['effectiveOn'], knownAt=final_view['context']['knownAt'], mode='at', selection='latest_correction'))['context']
     historic = cash.call('crude/indexed/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), tradeId=booked['tradeId']))
     assert historic['cash'] == final_view['cash'] and historic['state']['determinations'] == final_view['state']['determinations']
+    historic_workbench = cash.call('delivery/workbench/crude-receipt/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), scopeId=booked['tradeId']))
+    assert historic_workbench['historical'] and historic_workbench['indexedCash']['historical']
+    assert historic_workbench['indexedCash']['cash'] == historic['cash']
+    assert historic_workbench['indexedCash']['state']['determinations'] == historic['state']['determinations']
     cash.call('crude/indexed/receipt', receipt_request, expected=422)
     cash.call('market/current', {})
     assert cash.call('crude/indexed/determination', provisional_request) == provisional
@@ -289,6 +293,14 @@ def check_delivery_masters(url, query, manifest, context, booking):
     assert state['cash']['paid'] == '-30000' and state['cash']['payable'] == '0'
     assert state['fee']['paid'] == '-40'
     workbench = c.call('delivery/workbench/crude-receipt/read', dict(context=operating, scopeId=booked['tradeId']))
+    for part in ['physical', 'cash', 'fee']:
+        assert workbench['indexedCash'][part] == state[part], 'Scheduling and Trade deliveries share the authorized cash projection'
+    assert workbench['indexedCash']['context'] == workbench['context']
+    assert workbench['indexedCash']['state']['head']['trade_id'] == booked['tradeId']
+    assert isinstance(workbench['indexedCash']['state']['receipts'][0]['quantity'], str)
+    assert isinstance(workbench['indexedCash']['state']['determinations'][0]['price']['numerator'], str)
+    assert workbench['nativeActions'][0]['label'] == 'Open indexed receipts and cash'
+    assert workbench['tables'] == [], 'Indexed history uses its dedicated shared presentation'
     assert workbench['assessment']['profile'] == 'crude_owned_receipt_transfer_v1'
     assert workbench['assessment']['quantitySpecification']['revision']['revisionId'] == source['referenceRevisionId']
     activity = workbench['assessment']['activities'][0]

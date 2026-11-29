@@ -21,7 +21,7 @@ import {readPositionFacts,appendPositionFacts,type PositionFact} from './positio
 import {gasInstrumentSections,renderPhysicalSections,type GasInstrumentFacts} from './physical-instrument.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Tab='overview'|'delivery'|'cash';
-export type PhysicalDeliveryTarget={tradeId:string;bindingId:string;revision:number;instrumentType:'physical_gas'|'physical_crude';tab:'delivery'};
+export type PhysicalDeliveryTarget={tradeId:string;bindingId:string;revision:number;instrumentType:'physical_gas'|'physical_crude';tab:'delivery';businessDate?:string};
 const tradeLayout=():GridLayout=>({...emptyGridLayout(),sort:[{key:'trade',direction:'asc' as const}]});
 const commandAllowed=(c:RequestCommand)=>c.path.startsWith('gas/operations/')||['gas/quantities/record','gas/billing/determine','gas/bills/issue'].includes(c.path)||isCrudeOperation(c.path);
 
@@ -88,7 +88,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
   renderDeliveryCapabilities(section.querySelector('[data-delivery=capabilities]')!,view);content.append(section);
   deliveryGrid=renderPhysicalDeliveryGrid(section.querySelector('[data-delivery=rows]')!,'physical-delivery-intervals',o.identity(),view,o.zone(),busy,{layout:emptyGridLayout(),onLayout(){}});
  }
- async function mount(){clearWidgets();o.changed();if(!selected){clearInstrument();message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
+ async function mount(businessDate?:string){clearWidgets();o.changed();if(!selected){clearInstrument();message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
   tabs();get('tabs').hidden=false;get('instrument').hidden=false;get('family').textContent=physicalProduct(selected.instrumentType).label;get('reference').textContent=selected.tradeReference;get('market').textContent=selected.marketLabel??'';get('book').textContent=selected.book;get('period').textContent=selected.deliveryFrom&&selected.deliveryTo?`${selected.deliveryFrom} → ${selected.deliveryTo} · exclusive`:'Not available';
   const p=selected,epoch=++generation,actor=o.identity();message.textContent='';reading=true;sync();
   try{const context=cloneRead(o.context());if(tab==='delivery'&&p.instrumentType==='physical_gas'){gas=setupGasOperations(content,{api:o.api,context:gasContext,tradeId:p.tradeId,actor:o.identity,zone:o.zone,workflow});const allocations=await o.api<{facilityAllocations:FacilityAllocationTrack[]}>('trading/gas',{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});if(current(epoch,actor)&&allocations.facilityAllocations?.length)gas.afterFlowHost.append(facilityAllocationTrack(allocations.facilityAllocations));}
@@ -96,7 +96,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
    else if(tab==='delivery'&&(p.instrumentType==='physical_crude'||p.instrumentType==='physical_lng')){
     const path=p.instrumentType==='physical_crude'?'trading/crude':'trading/lng';
     const facts=await o.api<{delivery:PhysicalDeliveryView;head:{request:{profile:string}}}>(path,{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});
-    if(!current(epoch,actor))return;showDelivery(facts.delivery,p);if(p.instrumentType==='physical_crude'){if(facts.head.request.profile===indexedCrudeProfile)await indexedCrude.open(p.tradeId);else await crude.open(p.tradeId);}
+    if(!current(epoch,actor))return;showDelivery(facts.delivery,p);if(p.instrumentType==='physical_crude'){if(facts.head.request.profile===indexedCrudeProfile)await indexedCrude.open(p.tradeId,businessDate);else await crude.open(p.tradeId);}
    }
    else{const sections:Parameters<typeof renderPhysicalSections>[1][number][]=[];
     if(p.instrumentType==='physical_gas'){const facts=await o.api<GasInstrumentFacts>('trading/gas',{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});if(!current(epoch,actor))return;if(Number(facts.head.revision)!==p.revision||facts.head.instrument_id!==p.bindingId)throw Error('The physical revision changed. Refresh the directory.');sections.push(...gasInstrumentSections(facts,o.zone()));}
@@ -114,7 +114,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
    selected=target?positions.find(p=>p.tradeId===target.tradeId&&p.bindingId===target.bindingId&&p.revision===target.revision&&p.instrumentType===target.instrumentType):positions.find(p=>physicalTradeKey(p)===previous)??(positions.length===1?positions[0]:undefined);
    if(target&&!selected)throw Error('The exact delivery trade and revision are not visible under the selected financial close and knowledge context.');
    if(target)tab=target.tab;
-   drawTrades();reading=false;await mount();if(selected)grid?.selectRow(positions.indexOf(selected));
+   drawTrades();reading=false;await mount(target?.businessDate);if(selected)grid?.selectRow(positions.indexOf(selected));
   }catch(error){if(current(epoch,actor)){positions=[];selected=undefined;filters=undefined;clearGrid();message.textContent=String(error);if(target)throw error;}}finally{if(current(epoch,actor)){reading=false;sync();o.changed();}}}
  get('refresh').onclick=()=>void o.act(async()=>{if(await leave())await load();});get('retry').onclick=()=>void o.act(async()=>{if(pending.command)await send(pending.command);});get('status').onclick=()=>void o.act(check);
  // The instrument and tab shown and, on a gas delivery, its selected row and stage (PageState's physical).
