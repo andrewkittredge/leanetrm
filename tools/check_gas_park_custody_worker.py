@@ -4,10 +4,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from decimal import Decimal
+from uuid import uuid4
 
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
 from gas_park_custody_fixture import CustodyFixture, fixture
+from gas_park_loan_fixture import literal
+from close_session_fixture import sql_session
 from check_gas_park_loan_worker import differences
 from gas_park_custody_worker_probes import CustodyWorkerProbes
 from gas_park_custody_setup_probes import qualify_setup_authority
@@ -52,11 +56,18 @@ def checks(query, manifest):
             return None
         return json.loads(path.with_suffix('.custody-price-worker.json').read_text())
 
-    def submit(booked, book, fee, label, *, selected=True, opening_context=None):
+    def submit(booked, book, fee, label, *, selected=True, opening_context=None, close_id=None, native_ownership=False, exposure=0):
         packet = dict(host=str(directory), manifest=manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
             bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-            expectedBase=fee, expectedUp=fee, expectedDown=fee, expectedCashBindings=1, expectedNativePositions=[],
-            nativeOwnership=False, selectedTrade=selected, requirePnlRefusal=True, checkpoint=label)
+            expectedBase=str(Decimal(fee)+exposure*3), expectedUp=str(Decimal(fee)+exposure*4),
+            expectedDown=str(Decimal(fee)+exposure*2), expectedCashBindings=1, expectedNativePositions=[],
+            nativeOwnership=native_ownership, selectedTrade=selected, requirePnlRefusal=True, checkpoint=label)
+        if native_ownership:
+            holdings = f.holdings(book, context=packet['contextId'])
+            packet['expectedNativePositions'] = [dict(ownerId=row['id'], bindingId=row['id']) for row in holdings['positions']] + [
+                dict(ownerId=row['position_id'], bindingId=row['id']) for key in ['fees', 'deliveryCash'] for row in holdings[key]]
+        if close_id:
+            packet['closeId'] = close_id
         if opening_context:
             packet['pnlOpeningContextId'] = opening_context
         path = directory / (label + '.json')
@@ -144,6 +155,29 @@ def checks(query, manifest):
     probes.actor_authority(saved, 'ReadGasOwnedHoldings')
     run(path, saved)
     print('PASS customer custody PRICE before native stock: exact whole-book source and original owned-gas authority without invented assets.', flush=True)
+    # A recorded close must remain in the job's retained frame. The worker reads
+    # its admitted source matrix, without interactive close-directory authority.
+    title_policy = f.bind(owned, 'gas.owned.receive_title')
+    title = f.evidence(owned, 'custody_price_title', 'title_receipt', '1000', f.at)
+    f.native(owned, 'receive_title', dict(evidenceId=title, quantity='1000', titleAt=f.at, availableAt=f.at,
+             originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=title_policy)
+    session = 'synthetic_custody_price_close'
+    sql_session(query, manifest, session, 'test_utc_every_day', '17:00:00', ['future'], ['trader'],
+                effective=('2020-01-01', '2022-01-01'))
+    query("INSERT INTO security.role_permissions SELECT role_id,'PublishMarketData' FROM security.role_permissions "
+          "WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;")
+    members = market['members']
+    close = f.call(f"SELECT security.register_market_close('{f.catalog}','{manifest['revisionId']}','{uuid4()}',"
+                   f"'Synthetic custody price close','{session}','{f.day}','{f.at}',{literal(market['pins'])},{literal(members)});")
+    path, saved = submit(customer, customer_book, '-12.5', 'customer_published_close',
+                         selected=False, close_id=close, native_ownership=True, exposure=1000)
+    assert query(f"SELECT frame->>'originCloseId'='{close}' AND jsonb_typeof(frame->'sourceInputs')='object' "
+                 f"FROM risk.jobs WHERE id='{saved['id']}';") == 't'
+    assert query(f"SELECT NOT has_table_privilege('{login}','market_data.market_closes','SELECT') "
+                 f"AND NOT has_function_privilege('{login}','security.close_in_force(uuid,text,date)','EXECUTE') "
+                 f"AND NOT has_function_privilege('{login}','security.read_market_close_parts(uuid,uuid[],uuid)','EXECUTE');") == 't'
+    run(path, saved)
+    print('PASS published-close owned-gas risk: exact complete-report replay with retained close provenance and no interactive close grants.', flush=True)
     qualify_setup_authority(f, frozen, dotnet, customer, booked)
 
 
