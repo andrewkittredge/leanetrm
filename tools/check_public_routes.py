@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Qualify the public gateway template with owned nginx and a synthetic upstream."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +44,18 @@ class SyntheticApplication(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
         self.server.requests.append((self.command, self.path, dict(self.headers)))
         path = urlsplit(self.path).path
+        if (re.fullmatch(r'/(?:examples/exchange/)?api/trading/workspace/stream/?', path, re.IGNORECASE)
+                and body == b'slow=1' and self.headers.get('Cookie') == 'synthetic=accepted'):
+            # Both preparation before headers and a slow unit can be silent longer
+            # than the ordinary gateway budget, while still inside the read limit.
+            time.sleep(self.server.blotter_delay)
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/x-ndjson')
+            self.end_headers()
+            self.wfile.write(b'{"type":"start"}\n'); self.wfile.flush()
+            time.sleep(self.server.blotter_delay)
+            self.wfile.write(b'{"type":"complete"}\n'); self.wfile.flush()
+            return
         if re.fullmatch(r'/api/assistant/conversations/[0-9a-f-]{36}/events', path) and self.headers.get('Cookie') == 'synthetic=accepted':
             # A page-assistant event stream: its first frame, then its last only once the client has read the first.
             self.send_response(200)
@@ -149,10 +162,10 @@ def run_checks(nginx):
         else:
             raise RuntimeError('Owned nginx did not become ready.')
 
-        def request(path, method='GET', body=None, headers=None, secure=True):
+        def request(path, method='GET', body=None, headers=None, secure=True, timeout=5):
             connection = (http.client.HTTPSConnection('127.0.0.1', https_port,
-                          context=ssl._create_unverified_context(), timeout=5) if secure
-                          else http.client.HTTPConnection('127.0.0.1', http_port, timeout=5))
+                          context=ssl._create_unverified_context(), timeout=timeout) if secure
+                          else http.client.HTTPConnection('127.0.0.1', http_port, timeout=timeout))
             try:
                 connection.request(method, path, body, {'Host': values['PUBLIC_HOST'], **(headers or {})})
                 response = connection.getresponse()
@@ -266,7 +279,8 @@ def run_checks(nginx):
         # The gateway keeps the API's body limits and refuses a larger API body as the API does, so a page can
         # tell that nothing was written.
         too_large = b'{"code":"request_too_large","message":"The request body exceeds its %d KiB limit."}'
-        for path, limit in [('/api', 32), ('/api/private', 32), ('/api/private.html', 32), ('/api/interval-series/revise', 8192)]:
+        for path, limit in [('/api', 32), ('/api/private', 32), ('/api/private.html', 32), ('/api/interval-series/revise', 8192),
+                            ('/api/trading/workspace/stream', 32), ('/examples/exchange/api/trading/workspace/stream', 32)]:
             expect(f'API body at its {limit} KiB limit to {path}', path, 200, b'SYNTHETIC PRIVATE APPLICATION', method='POST',
                    body=b'x' * (limit * 1024), headers={**private, **untrusted})
             forwarded_as(f'API body to {path}', path)
@@ -296,6 +310,15 @@ def run_checks(nginx):
             connection.close()
         assert response.status == 200 and first == b': open\n\n' and rest == b': ping\n\n', 'An event stream must pass through unbuffered.'
         checked += 1
+        upstream.blotter_delay = max(20, limits['extendedRequestSeconds'] + limits['responseGraceSeconds']) + .2
+        with ThreadPoolExecutor(max_workers=2) as readers:
+            delayed = [readers.submit(request, path, method='POST', body=b'slow=1', headers=private, timeout=70)
+                       for path in ['/api/trading/workspace/stream', '/examples/exchange/API/TRADING/WORKSPACE/STREAM/']]
+            for read in delayed:
+                status, headers, body = read.result()
+                assert status == 200 and body == b'{"type":"start"}\n{"type":"complete"}\n', 'The gateway cut off a bounded Blotter stream.'
+                assert 'no-store' in headers.get('Cache-Control', ''), 'Blotter results must not be cached.'
+                checked += 1
         print(f'PASS {checked} owned public gateway route checks; application authentication is synthetic.')
     finally:
         try:

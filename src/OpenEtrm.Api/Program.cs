@@ -462,7 +462,9 @@ app.Use(async (context,next)=>
     // Authorized event streams have their own session, heartbeat and write bounds.
     using var deadline=CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
     var intervalRead=apiPath.StartsWithSegments("/api/ppa")||string.Equals(apiPath.Value,"/api/trading/position",StringComparison.OrdinalIgnoreCase);
-    if(!LiveContexts.Matches(context.Request.Method,apiPath)&&!TurnStream.Matches(context.Request.Method,apiPath)&&!AsyncReads.Matches(context.Request.Method,apiPath))deadline.CancelAfter(TimeSpan.FromSeconds(intervalRead?processLimits.ExtendedRequestSeconds:processLimits.RequestSeconds));
+    if(!LiveContexts.Matches(context.Request.Method,apiPath)&&!TurnStream.Matches(context.Request.Method,apiPath)&&!AsyncReads.Matches(context.Request.Method,apiPath))
+        deadline.CancelAfter(BlotterStreamWriter.Matches(context.Request.Method,apiPath)?BlotterStreamWriter.ReadLimit
+            :TimeSpan.FromSeconds(intervalRead?processLimits.ExtendedRequestSeconds:processLimits.RequestSeconds));
     context.RequestAborted=deadline.Token;
     try
     {

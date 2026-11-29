@@ -45,15 +45,15 @@ class Streams:
 class Reader:
     """A stream read on its own thread, each frame stamped as it arrives, so the caller can act while it runs."""
 
-    def __init__(self, c, body, streams=None):
+    def __init__(self, c, body, streams=None, timeout=20):
         self.frames, self.error, self.done = [], None, False
         self.changed = threading.Condition()
-        self.thread = threading.Thread(target=self._read, args=(c, body, streams), daemon=True)
+        self.thread = threading.Thread(target=self._read, args=(c, body, streams, timeout), daemon=True)
         self.thread.start()
 
-    def _read(self, c, body, streams):
+    def _read(self, c, body, streams, timeout):
         try:
-            for frame in c.stream(STREAM, body):
+            for frame in c.stream(STREAM, body, timeout=timeout):
                 with self.changed:
                     self.frames.append((time.perf_counter(), frame))
                     self.changed.notify_all()
@@ -155,6 +155,23 @@ def run_checks(c, context, view, workspace_rows, original_context, query, psql, 
     grammar(again)
     assert again[0]['positions'] == positions(retained) == len(workspace_rows), (again[0]['positions'], positions(retained))
     print('PASS blotter stream frame_grammar: start states the positions total, valued rises to it, totals and catalog come only in complete', flush=True)
+
+    ordinary_deadline = c.bootstrap()['requestDeadlines']['normalMilliseconds'] / 1000
+    def slow_preparation():
+        reader = Reader(c, body(), s, timeout=70)
+        until(lambda: lock_waiters(query, 'trading.books') != '' or reader.done, 5,
+              'the stream did not reach its booking directory')
+        assert not reader.frames and not reader.done, (reader.frames, reader.error)
+        # Hold preparation beyond both the ordinary server limit and its browser grace.
+        # This used to cancel the initial stream before it could send even its start frame.
+        reader.thread.join(ordinary_deadline + .1)
+        assert not reader.done, f'initial Blotter preparation inherited the ordinary deadline: {reader.error}'
+        return reader
+    delayed = holding(psql, environment, 'LOCK TABLE trading.books IN ACCESS EXCLUSIVE MODE', slow_preparation)
+    prepared = [frame for _, frame in delayed.finish()]
+    grammar(prepared)
+    assert prepared == again, 'a slow first preparation changed the retained Blotter result'
+    print('PASS blotter stream first_load_deadline: preparation outlasts the ordinary browser budget and returns the exact retained result', flush=True)
 
     summaries = [pivot(view, 'book'), pivot(view, 'instrumentType'), pivot(view, 'commodity', 'instrumentType'),
                  pivot(view, 'portfolio', convention='trading_blotter_money_totals_v1')]

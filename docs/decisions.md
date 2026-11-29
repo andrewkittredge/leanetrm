@@ -8682,3 +8682,29 @@ revision is the same fact (D238): the trade revision is not part of it.
 Unchanged: the whole replacement refuses a payment on a charge, as before;
 an imbalance cash-out settlement records its payment on the head's single
 binding; no API or screen records payments yet.
+
+## D477 — Bound initial Blotter streaming by the workbench read limit
+
+The first Blotter valuation uses `POST /api/trading/workspace/stream`; subsequent
+workspace reads can use D404's asynchronous response channel. The stream's
+ordinary request deadline could cancel preparation before its first frame even
+when the same valuation fit the asynchronous read budget.
+
+The stream uses the existing 60-second workbench read limit. That bound includes
+waiting for admission, preparation before `start`, valuation and final authority
+revalidation. Bootstrap publishes `blotterStreamMilliseconds` as this limit plus
+the installation's selected response grace. Both browser windows require and use
+that metadata for the stream; ordinary and extended request budgets are unchanged.
+
+The hosted gateway gives only this route, including the exchange prefix, a read
+timeout of 60 seconds plus the selected response grace. It retains the ordinary
+request body limit, structured size refusal, forwarding headers and unbuffered
+response. An operator must render, validate and install this gateway configuration
+before releasing the API and browser assets together. An image-only or browser-only
+update does not qualify that hosted path.
+
+Client disconnect still cancels the linked request. The stream retains its
+current identity, permission, source and context checks, progressive frame grammar
+and complete-result validation. There is no automatic retry, partial-result
+success or financial fallback. This fixes inconsistent first-load deadlines;
+it does not reduce calculation cost or qualify hosted workload capacity.

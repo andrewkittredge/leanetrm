@@ -33,6 +33,9 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await open();
   await check('valuation progress advances before the final frame without displaying rows',`${rows}===0&&document.querySelector('#futures-page').dataset.pricingState==='pending'&&document.querySelector('#blotter-load-text').textContent.includes('complete')`);
   await check('pending valuation has no rows, group totals, export or risk action',"document.querySelectorAll('#desk-positions .tabulator-group').length===0&&document.querySelector('#blotter-export').disabled&&document.querySelector('#blotter-risk').disabled&&document.querySelector('#blotter-strip').textContent.includes('Pending')");
+  const ordinaryDeadline=await evaluate("(async()=>{const boot=await(await window.workspaceFetch('/api/bootstrap?includeFrames=false')).json();return boot.requestDeadlines.normalMilliseconds;})()");
+  await new Promise(resolve=>setTimeout(resolve,ordinaryDeadline+100));
+  await check('first-load stream remains pending beyond the ordinary request budget',"!window.__streamSignal.aborted&&document.querySelector('#futures-page').dataset.pricingState==='pending'");
   await evaluate('window.__releaseStream()');await wait("document.querySelector('#futures-page').dataset.pricingState==='complete'&&"+idle);
   await check('completion displays the complete grouped report',`${rows}>0&&!document.querySelector('#blotter-export').disabled&&document.querySelector('#blotter-load-status').hidden&&document.querySelector('#blotter-strip').textContent.indexOf('Pending')<0`);
   for(const failure of ['denied','truncated','context']){

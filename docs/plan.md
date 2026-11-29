@@ -2670,6 +2670,12 @@ migration history nor distinct current operations are duplicate pricing engines.
 
 D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping rows private until the complete result is validated. Refreshes and pivot views retain the `progressive` whole-workspace read.
 
+D477 aligns the initial stream's deadline with the 60-second asynchronous
+workbench read limit and supplies its browser deadline through bootstrap.
+Preparation, valuation and the final authority recheck share that bound.
+This removes the shorter first-navigation cutoff; reducing whole-portfolio
+read latency and hosted release qualification remain separate work.
+
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity
 separately under D146. Settlement lifecycle remains specific to each binding.
