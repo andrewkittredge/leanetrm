@@ -68,12 +68,16 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
   await check('large scopes show only the bounded first page and preserve multiple bindings of one trade',"document.querySelectorAll('#blotter-facts-preview tbody tr').length===64&&document.querySelector('#blotter-facts-preview caption').textContent==='Showing 64 of 100 booked positions · Values pending'&&window.__factsReads===1&&new Set([...document.querySelectorAll('#blotter-facts-preview tbody tr')].map(row=>row.dataset.position)).size===64");
   await shot('blotter-booked-preview-page');
   // These actions intentionally run while pricing is pending, so the ordinary page-idle helper cannot be used.
-  await profileWhilePending();await set('#zone','UTC');await evaluate("document.querySelector('#preferences-form').requestSubmit()");
+  await profileWhilePending();const originalZone=await evaluate("document.querySelector('#zone').value");
+  await set('#zone','UTC');await evaluate("document.querySelector('#preferences-form').requestSubmit()");
   await wait("!document.querySelector('#profile-dialog').open&&document.body.getAttribute('aria-busy')==='false'");
   await check('pending physical delivery facts use the selected UTC display',"document.querySelector('#blotter-facts-preview tbody tr td:nth-child(5)').textContent.startsWith('2021-01-01 05:00:13 UTC')");
   await profileWhilePending();await set('#zone','America/Chicago');await evaluate("document.querySelector('#preferences-form').requestSubmit()");
   await wait("!document.querySelector('#profile-dialog').open&&document.body.getAttribute('aria-busy')==='false'");
   await check('changing time zone refreshes pending delivery facts without another facts read',"document.querySelector('#blotter-facts-preview tbody tr td:nth-child(5)').textContent.startsWith('2020-12-31 23:00:13 UTC-06:00 · America/Chicago')&&window.__factsReads===1");
+  // Later scenarios share this browser session and retain its display preferences.
+  await profileWhilePending();await set('#zone',originalZone);await evaluate("document.querySelector('#preferences-form').requestSubmit()");
+  await wait("!document.querySelector('#profile-dialog').open&&document.body.getAttribute('aria-busy')==='false'");
   await click('#nav-market');await evaluate('window.__releaseStream()');
   await open({holdFacts:true});await click('#nav-market');
   await evaluate('window.__releaseFacts();window.__releaseStream()');await wait(idle);
