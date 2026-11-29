@@ -42,7 +42,7 @@ test('changing evidence invalidates a reviewed operation and an accepted command
  root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await tick();root.querySelector('[data-ops=confirm]').click();await tick();return {visible,invalidated,edited:widget.unsaved(),queued:queued?.path,
   bindings:calls.filter(c=>['gas/quantities/read','gas/operations/read','gas/operations/preview'].includes(c.path)).map(c=>[c.path,c.body.bindingId])};})()`);
  assert.equal(result.invalidated,true);assert.equal(result.visible,true);assert.equal(result.queued,'gas/operations/record');
- // Every read and review names the binding this delivery row belongs to (D478).
+ // Every read and review names the binding this delivery row belongs to (D480).
  assert.ok(result.bindings.length>=3,JSON.stringify(result.bindings));
  for(const [path,binding] of result.bindings)assert.equal(binding,'binding',path);
  assert.ok(result.bindings.some(([path])=>path==='gas/operations/preview'));assert.ok(result.bindings.some(([path])=>path==='gas/operations/read'));

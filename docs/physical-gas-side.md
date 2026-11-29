@@ -498,7 +498,7 @@ when it was evaluated before the amendment's terms were in force
 (`gas_billing_revised`). The next scan schedules such a day under the latest
 terms.
 
-Delivery operations act on one binding at a time (D478): an operation's binding
+Delivery operations act on one binding at a time (D480): an operation's binding
 is its obligation's, a preview or read may name it, and a day or service terms
 outside it refuse with `gas_operations_binding`; a read of a trade with several
 bindings names one. Facility choices offer each binding's obligation on the

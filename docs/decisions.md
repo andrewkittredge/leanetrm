@@ -8755,7 +8755,7 @@ binding resolves exactly as before. The facility target resolver, and with it
 facility choices, facility and route allocations and delivery operations, is
 unchanged; delivery operations across bindings is later work.
 
-## D478 — Gas delivery operations act on one binding of an amended trade
+## D480 — Gas delivery operations act on one binding of an amended trade
 
 Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
 each binding of an amended trade now; letting a trade that already has

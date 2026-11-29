@@ -3,7 +3,7 @@
 Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D475 and D476, and
 lifecycle billing across bindings under D477, and delivery operations on an
-amended trade under D478. It specifies Slice 4 of
+amended trade under D480. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -224,7 +224,7 @@ days, an occurrence names its binding, and a job saved before an amendment
 keeps billing the days its terms still govern; a day the amendment moved, or a
 job evaluated before the amendment's terms were in force, is refused by name and
 scheduled again under the latest terms. D477 leaves facility targets and
-delivery operations as they were; D478 acts on them per binding.
+delivery operations as they were; D480 acts on them per binding.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the
@@ -284,7 +284,7 @@ Tests are written first and are independent of the implementation.
 
 ## Delivery operations across bindings
 
-Selected by the owner on 29 November 2026 (D478): operations on a trade that is
+Selected by the owner on 29 November 2026 (D480): operations on a trade that is
 already amended now; amending a trade that already has operations later. An
 operation acts on its obligation's binding, the obligation a service names or
 the origin obligation of the account it names, never a binding inferred from a

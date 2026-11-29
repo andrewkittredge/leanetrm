@@ -10,10 +10,10 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 and D475 to D478 checks below qualify committed capability
+deployment evidence; the newer D470–D472 and D475 to D480 checks below qualify committed capability
 that was not yet deployed there.
 
-## Gas delivery operations across bindings (D478)
+## Gas delivery operations across bindings (D480)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.

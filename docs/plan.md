@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D478 records gas delivery operations on each binding of an amended trade,
+D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. Amending a trade that already has operations,
 continuing its service accounts across an amendment, and a qualified route

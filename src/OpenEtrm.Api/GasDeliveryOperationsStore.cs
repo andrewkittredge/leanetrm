@@ -100,7 +100,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         }
         return balances;
     }
-    // The obligations of one binding of the trade: an operation acts on a binding through its obligation (D478).
+    // The obligations of one binding of the trade: an operation acts on a binding through its obligation (D480).
     async Task<HashSet<Guid>> Obligations(NpgsqlConnection c, Guid trade, Guid binding, CancellationToken ct) =>
         [.. (await PreviewDatabase.Rows(c, "SELECT json_build_object('id',id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,trade_id,instrument_id)=($1,$2,$3)",
             [database.Manifest.CatalogId, trade, binding], ct)).Select(r => r.Id("id"))];

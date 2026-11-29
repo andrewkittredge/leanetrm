@@ -199,7 +199,7 @@ def run_checks(url,query,manifest,dotnet=None):
 
 
 def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
-    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D478)."""
+    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D480)."""
     principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
     for role in ['gas_operator','gas_service_admin']:
         query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
@@ -252,7 +252,7 @@ def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
 
 
 def facility_checks(c,query,manifest,trade,kept,early,late,point):
-    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D478)."""
+    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D480)."""
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
           "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
     c.bootstrap();c.call('profile',{'profile':'trader'})
