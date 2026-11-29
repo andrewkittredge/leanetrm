@@ -33,7 +33,7 @@ export async function run({command,evaluate,wait,click,set,submit,check,idle,url
     const commodity=await evaluate("window.__referenceSearches.at(-1).body.hits.find(h=>h.table==='commodities').code");
     await evaluate(`document.querySelector('#reference-search-hits a[href=${JSON.stringify('#reference/commodities/'+encodeURIComponent(commodity))}]').click()`);
     await wait(`${read('code')}===${JSON.stringify(commodity)}&&${idle}`);
-    await check('a search hit opens its item page under its category tab',`${selected()}==='Commodities'&&${read('table')}==='commodities'&&${itemShown}&&${facts}.Code===${JSON.stringify(commodity)}&&location.hash==='#reference/commodities/'+encodeURIComponent(${JSON.stringify(commodity)})&&document.querySelector('#reference-item .breadcrumb a').getAttribute('href')==='#reference/commodities'`);
+    await check('a search hit opens its item page under its category tab',`${selected()}==='Commodities'&&${read('table')}==='commodities'&&${itemShown}&&${facts}.Code===undefined&&!!document.querySelector('#reference-item h2').textContent&&location.hash==='#reference/commodities/'+encodeURIComponent(${JSON.stringify(commodity)})&&document.querySelector('#reference-item .breadcrumb a').getAttribute('href')==='#reference/commodities'`);
     const series=await evaluate("window.__referenceSearches.at(-1).body.hits.find(h=>h.table==='futures_series').productCode");
     await evaluate(`document.querySelector('#reference-search-hits a[href=${JSON.stringify('#reference/futures_products/'+encodeURIComponent(series))}]').click()`);
     await wait(`window.__productReads.length===1&&${idle}`);
@@ -45,13 +45,13 @@ export async function run({command,evaluate,wait,click,set,submit,check,idle,url
     await check('clicking a Futures row opens its product page with its terms in sections and one row per monthly contract',product);
     await evaluate(`[...document.querySelectorAll('#reference-item .item-section a')].find(a=>a.getAttribute('href').startsWith('#reference/exchanges/')).click()`);
     await wait(`${read('table')}==='exchanges'&&${idle}`);
-    await check('a referenced item on the product page links to its own item page',`${itemShown}&&${selected()}==='Exchanges'&&${facts}.Code===window.__productReads.at(-1).body.product.exchange_code`);
+    await check('a referenced item on the product page links to its own item page',`${itemShown}&&${selected()}==='Exchanges'&&${facts}.Code===undefined&&${read('code')}===window.__productReads.at(-1).body.product.exchange_code`);
     await tab('Unit conversions');
     await check('a category without item codes lists rows that open no item page',"document.querySelector('#reference tbody tr')&&!document.querySelector('#reference table.activatable-rows')");
     await tab('Locations');
     await evaluate("document.querySelector('#reference tbody tr').click()");await wait(`${read('code')}!==null&&${idle}`);
-    await check('clicking a location row opens its item page with its fields and a link to its type',`${itemShown}&&${read('table')}==='locations'&&location.hash==='#reference/locations/'+encodeURIComponent(${read('code')})&&${facts}.Code===${read('code')}&&document.querySelector('#reference-item .item-grid a[href^="#reference/location_types/"]')`);
-    await check('an item\'s grid names its name field Name and leaves its code to the Code fact above it',
+    await check('clicking a location row opens its item page with its fields and a link to its type',`${itemShown}&&${read('table')}==='locations'&&location.hash==='#reference/locations/'+encodeURIComponent(${read('code')})&&${facts}.Code===undefined&&document.querySelector('#reference-item .item-grid a[href^="#reference/location_types/"]')`);
+    await check('an item\'s grid shows its name while its address retains the code',
       `(()=>{const terms=[...document.querySelectorAll('#reference-item .item-grid dt')],name=terms.find(t=>t.textContent==='Name');
         return !terms.some(t=>t.textContent==='Description'||t.textContent==='Code')&&terms.filter(t=>t.textContent==='Name').length===1&&name.nextElementSibling.textContent.replace(/^Synthetic /,'')===document.querySelector('#reference-item h2').textContent;})()`,
       `[document.querySelector('#reference-item h2').textContent,...[...document.querySelectorAll('#reference-item .item-grid div')].map(d=>d.textContent)]`);
