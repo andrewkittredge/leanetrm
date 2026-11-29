@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D474: a recorded gas payment's lineage and revision reference name a binding;
+D475: a recorded gas payment's lineage and revision reference name a binding;
 a payment is a fact and is never apportioned between bindings by the system.
 
 D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).

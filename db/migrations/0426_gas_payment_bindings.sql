@@ -1,4 +1,4 @@
--- A recorded gas payment names the binding whose schedule it settles (D474). A trade with one binding names it by itself.
+-- A recorded gas payment names the binding whose schedule it settles (D475). A trade with one binding names it by itself.
 -- The payment's lineage is keyed by that binding's instrument, so a later revision stays with it, and a running
 -- amendment refuses only a payment whose kept days reach its effective day.
 BEGIN;

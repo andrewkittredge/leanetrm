@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D474 records a gas payment against the binding whose schedule it settles, and
+D475 records a gas payment against the binding whose schedule it settles, and
 lets a paid trade be amended from a later day. An API and payments screen that
 name the binding, with an optional suggested split for review, come next.
 

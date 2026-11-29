@@ -8624,7 +8624,7 @@ selected behavior and its bounded local implementation. The linked contract
 records native, historical, concurrent, upgrade and browser qualification and
 keeps LNG actuals/cash and in-term valuation as separate milestones.
 
-## D474 — A recorded gas payment names the binding whose schedule it settles
+## D475 — A recorded gas payment names the binding whose schedule it settles
 
 Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
 only the days its binding keeps; a recorded payment does not block amending

@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Recorded gas payments across bindings (D474)
+## Recorded gas payments across bindings (D475)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
@@ -16,7 +16,7 @@ These are local results, not production activation.
 | `tools/run_preview.py --check --gas-delivery-quantity-check` | Passed, 97 printed checks |
 | `tools/run_preview.py --check --gas-exercise-check` | Passed, 107 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
-| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0425 after the swing chain |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0426 after the swing chain |
 | `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
 
 An independent adversarial review found that both refusals counted superseded
