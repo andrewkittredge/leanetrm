@@ -42,6 +42,11 @@ static class HostedConfigurationChecks
             Require(JsonSerializer.SerializeToElement(selected.RequestDeadlines).GetProperty("normalMilliseconds").GetInt32()==9000
                 &&JsonSerializer.SerializeToElement(selected.RequestDeadlines).GetProperty("extendedMilliseconds").GetInt32()==14000
                 &&selected.Digest!=read.Limits.Digest,"client budgets and process identity derive from the selected configuration");
+            Require(JsonSerializer.SerializeToElement(selected.RequestDeadlines).GetProperty("blotterStreamMilliseconds").GetInt32()==63000,
+                "the initial Blotter stream has a sixty-second read budget plus the selected response grace");
+            var gatewayLimit=System.Text.RegularExpressions.Regex.Match(File.ReadAllText("tools/gateway_configuration.py"),@"(?m)^BLOTTER_READ_SECONDS = (\d+)$");
+            Require(gatewayLimit.Success&&int.Parse(gatewayLimit.Groups[1].Value)==BlotterStreamWriter.ReadLimit.TotalSeconds,
+                "the hosted gateway must allow the stream's entire managed read budget before adding response grace");
             // The longest budgets a host may select (D458): 29 s ordinary and 35 s extended, each with its response grace.
             var longest=read.Limits with{RequestSeconds=29,ExtendedRequestSeconds=35,ResponseGraceSeconds=5};
             longest.Validate();
