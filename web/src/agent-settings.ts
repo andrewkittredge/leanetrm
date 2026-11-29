@@ -179,7 +179,7 @@ export function setupAgentSettings(options:{api:Api;act:(work:()=>Promise<void>)
     const model=directory.models.find(m=>m.id===pin?.id);
     fillSelect('ai-agent-effort','Choose an effort…',(model?.reasoningEfforts??[]).map(e=>({value:e,label:e})),model?chosen.effort:'');
     get('ai-agent-output-help').textContent=outputHelp(directory,pin?.id??'');
-    boxes('ai-agent-tools',directory.tools.map(t=>({value:t.code,label:toolName(t.code),detail:t.permissions.length?`Needs ${t.permissions.join(', ')}`:'Needs no permission of its own'})),
+    boxes('ai-agent-tools',directory.tools.map(t=>({value:t.code,label:toolName(t.code),detail:t.permissions.length?`Needs ${t.permissions.map(friendly).join(', ')}`:'Needs no permission of its own'})),
       new Set(chosen.tools));
     const roles=new Set([...chosen.roles,...dropped]);dropped=[...roles].filter(code=>!offered.roles.some(r=>r.code===code));
     boxes('ai-agent-roles',offered.roles.map(r=>({value:r.code,label:displayName(r.name),detail:r.permissions.map(friendly).join(', ')})),roles);

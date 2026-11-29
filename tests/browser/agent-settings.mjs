@@ -75,6 +75,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +`&&o.some(x=>x.value===${JSON.stringify(added.id)}&&x.textContent==='Browser agent model · ${identifier} (Anthropic) · capability version 1')`
     +"&&JSON.stringify([...document.querySelectorAll('#ai-agent-roles input')].map(b=>b.value))==='[\"access_administrator\",\"market_data_editor\",\"risk_analyst\",\"trader\"]'"
     +"&&document.querySelectorAll('#ai-agent-tools input').length===18&&JSON.stringify([...document.querySelectorAll('#ai-agent-tools input')].map(b=>b.value))===JSON.stringify(d.tools.map(t=>t.code))&&document.querySelector('#ai-agent-caching').value==='';})()");
+  await check('tool permissions use readable names while choices retain their exact codes',"(()=>{const tool=document.querySelector('#ai-agent-tools input[value=read_trades]');return tool?.closest('label').textContent.includes('Needs Read Market Data, Read Trades')&&tool.value==='read_trades';})()");
   await check('the form states the limits the API passes',"document.querySelector('#ai-agent-instructions-help').textContent==='Up to 6,000 characters, in lines.'&&document.querySelector('#ai-agent-grant-help').textContent==='Up to 90 days.'");
   await fill({caching:''});
   const before=await evaluate(`${sent('save')}.length`);
@@ -96,7 +97,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await check('the next refresh shows the card with what it had entered and chosen',`document.querySelector('#error').hidden&&${entered}`);
   await fill({tools:['read_trades'],roles:['market_data_editor']});await submit('#ai-agent-form');
   await check('an allowed role lacking a permission the tools need is refused by name, and nothing is kept',
-    `${shown}.includes('The allowed role Market data editor lacks ReadTrades')&&!${retained}`);
+    `${shown}.includes('The allowed role Market data editor lacks Read Trades')&&!${retained}`);
   // The server refuses a request it cannot read, or one larger than it accepts, before any write: the request is
   // released, and the page states the ranges the entries keep.
   const refused=await evaluate(`${sent('save')}.length`);
