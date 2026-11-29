@@ -13,6 +13,70 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Operation paths across a running gas amendment (D481)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
+migration 0431. All data is synthetic. These are local results, not production
+activation. Each path below passed on the code as merged when the preview held
+only these checks' trades.
+
+Run after the other running amendment checks, with a few dozen gas trades in the
+catalog, the delivery workbench read of a route timed out (`57014`): its
+allocation choices resolved a facility target for every obligation-day at the
+route node's point, across every trade and day. A choice is compatible only when
+the obligation-day's native interval equals a claim interval at the node, so
+migration 0431 skips days more than two days from every claim at the node before
+resolving any target. The choices are unchanged; the delivery workbench checks,
+which compare them, pass.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 144 printed checks, including the five below |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+- **Statement on or after the effective day.** A statement is for a gas day that
+  has ended when it is recorded, and an amendment takes effect from a day that
+  has not started at its valuation, so the two meet only when the amendment is
+  valued before the statement was recorded. A trade booked at the December
+  frame, with a final statement for 10 January recorded at the January frame,
+  refuses an amendment valued at the December frame from 10 January with
+  `gas_amendment_operations`; from 11 January the amendment is made and the
+  statement stays with the kept binding. An imbalance agreement requires a final
+  statement on both of its accounts for its day, so every agreement on or after
+  the effective day is accompanied by a statement that already refuses the
+  amendment; its clause cannot refuse on its own.
+- **Facility adoptions.** An adopted plan allocating 8 February refuses an
+  amendment from 1 February with `gas_amendment_planned` after a later plan has
+  withdrawn the trade; once the adoption is retracted the amendment is made. An
+  adopted plan for 7 February does not refuse an amendment from 8 February.
+- **Route allocation plans.** A trade allocated through daily routes on
+  20 January and 5 February refuses an amendment from 1 February with
+  `gas_amendment_planned`; once the 5 February allocation is released the
+  amendment is made and the 20 January allocation stays.
+- **Route allocation on a kept binding.** After the amendment, 20 January is
+  allocated under revision 2 to the kept binding's obligation; 5 February
+  allocated to the kept obligation refuses with `delivery_workbench_target` and
+  is allocated to the successor's. Each allocation offers the carried account
+  for its nominations.
+- **Nomination batch for a carried account.** Batches for 20 January and
+  5 February record the same account's requests on the kept obligation and on
+  the successor's. An account opened on the kept binding after the amendment
+  has no terms for 5 February (`gas_operations_service`), and another trade's
+  account is refused by the API before the batch is reviewed
+  (`gas_quantity_binding`).
+
+Not exercised: the batch's own database scope refusal
+(`delivery_nomination_batch_scope`) for an account whose terms cover the day but
+which acts on another obligation of the same trade; such an account cannot be
+configured, since terms cannot run past the binding they are recorded on and an
+account carries only onto its own successor.
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
@@ -58,11 +122,10 @@ and acts on its origin obligation, and an account opened after the view acts on
 nothing. Without the configure permission the review is refused; on the unfixed
 code it answered.
 
-Not exercised: a balance statement or imbalance agreement dated on or after an
-effective day that has not started (both require an ended gas day, so the
-request is the case that arises); a route allocation plan or facility adoption
-on such a day, which the same refusal reads; a nomination batch for a carried
-account.
+Not exercised at this checkpoint: a balance statement or imbalance agreement
+dated on or after the effective day; a route allocation plan or facility
+adoption on such a day; a nomination batch for a carried account. Each is now
+exercised; see [Operation paths across a running gas amendment](#operation-paths-across-a-running-gas-amendment-d481).
 
 ## Gas delivery operations across bindings (D480)
 
