@@ -6,9 +6,10 @@ using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
+// Totals asks a row page to carry what every row of its Side, or of its delivery window, adds up to.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SideScheduleReadRequest([property:JsonRequired]TradePositionReadRequest Position,[property:JsonRequired]int? SideSlot,
- [property:JsonRequired]string? Contribution,[property:JsonRequired]int Offset,[property:JsonRequired]int Limit,string? Window=null);
+ [property:JsonRequired]string? Contribution,[property:JsonRequired]int Offset,[property:JsonRequired]int Limit,string? Window=null,bool Totals=false);
 
 public sealed partial class TradeReads
 {

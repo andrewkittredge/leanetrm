@@ -33,6 +33,7 @@ internal sealed class BookedScheduleReader
  {
   SideScheduleInspection.RequirePage(request.Offset,request.Limit);
   if(request.SideSlot is null&&(request.Contribution is not null||request.Offset!=0)||request.SideSlot<0)throw Error("Select an exact Side for a contribution or row page.");
+  if(request.Totals&&(request.SideSlot is null||request.Contribution is not null))throw Error("Totals belong to a Side's row page.");
   if(!sources.TryGetValue(selected.InstrumentType,out var source))throw new MarketDataException("side_schedule_capability","This instrument has no registered Side schedule capability.");
   var position=await source.Open(connection,view,selected,ct);ct.ThrowIfCancellationRequested();
   if(position.Position!=selected||position.InstrumentId==Guid.Empty||position.Sides.IsDefault||position.Sides.Select(s=>s.Slot).Distinct().Count()!=position.Sides.Length||
@@ -55,10 +56,17 @@ internal sealed class BookedScheduleReader
    object page=request.Contribution is null?values.Read(request.Offset,request.Limit,ct):values.Calculation(request.Contribution,request.Offset,request.Limit,ct);
    if(page is ScheduleInspectionPage inspected)
    {
+    var totals=request.Totals?values.Totals(ct):null;var kinds=totals?.Kinds??[];
+    var quantities=inspected.Rows.Where(r=>r.QuantitySpecification is not null).Select(r=>(Key:r.QuantitySpecification!.Value,Kind:r.QuantityReferenceKind))
+     .Concat(kinds.Where(k=>k.QuantitySpecification is not null).Select(k=>(Key:k.QuantitySpecification!.Value,Kind:k.QuantityReferenceKind))).ToArray();
     var labels=await ReferenceDisplay.Read(connection,inspected.Rows.Where(r=>r.PriceUnit is not null).Select(r=>r.PriceUnit!),ct,
-     inspected.Rows.Where(r=>r.Currency is not null).Select(r=>r.Currency!.Value).Concat(inspected.Rows.Where(r=>r.QuantitySpecification is not null&&r.QuantityReferenceKind==ScheduleReferenceKinds.Currency).Select(r=>r.QuantitySpecification!.Value)),inspected.Rows.Where(r=>r.QuantitySpecification is not null&&r.QuantityReferenceKind==ScheduleReferenceKinds.Quantity).Select(r=>r.QuantitySpecification!.Value));
+     inspected.Rows.Where(r=>r.Currency is not null).Select(r=>r.Currency!.Value).Concat(kinds.Where(k=>k.Currency is not null).Select(k=>k.Currency!.Value))
+      .Concat(totals?.Currency is {} valued?[valued]:[]).Concat(quantities.Where(q=>q.Kind==ScheduleReferenceKinds.Currency).Select(q=>q.Key)),
+     quantities.Where(q=>q.Kind==ScheduleReferenceKinds.Quantity).Select(q=>q.Key));
     page=inspected with{Rows=[..inspected.Rows.Select(r=>r with{PriceUnitLabel=r.PriceUnit is {} unit?labels.Price(unit):null,
-     CurrencyLabel=r.Currency is {} currency?labels.Currency(currency):null,QuantityLabel=r.QuantitySpecification is {} quantity?labels.Label(quantity,r.QuantityReferenceKind):null})]};
+     CurrencyLabel=r.Currency is {} currency?labels.Currency(currency):null,QuantityLabel=r.QuantitySpecification is {} quantity?labels.Label(quantity,r.QuantityReferenceKind):null})],
+     Totals=totals is null?null:totals with{CurrencyLabel=totals.Currency is {} currency?labels.Currency(currency):null,Kinds=[..kinds.Select(k=>k with{
+      CurrencyLabel=k.Currency is {} c?labels.Currency(c):null,QuantityLabel=k.QuantitySpecification is {} q?labels.Label(q,k.QuantityReferenceKind):null})]}};
    }
    if(page is ScheduleCalculationPage calculation)
    {

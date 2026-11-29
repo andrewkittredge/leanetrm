@@ -14,6 +14,8 @@ export const exercisePeriodText=(period:ExercisePeriod)=>`Exercise right ${perio
 export type MeasureLine={label:string;value:string};
 // The P&L explain measures: days not yet ended are unrealized; delivered days fixed and not yet paid are realized but unsettled.
 const measureTexts:Readonly<Record<string,string>>={Unrealized:'Unrealized (remaining delivery)',RealizedUnsettled:'Realized, unsettled (delivered, not paid)'};
+/** A row's value coverage, worded as the measure it belongs to where it is one. */
+export const coverageText=(coverage:string)=>measureTexts[coverage]??words(coverage);
 export type LifecycleRow={paymentAt:string|null;paid:string|null;outstanding:string|null;paidAt?:string|null;accrued?:string|null;remaining?:string|null;finalDetermination?:string|null;
  lifecycle:{delivery:string;due:string|null;cash:string|null;economicClass:string|null;coverage:string|null;fulfillment:string|null}};
 
@@ -50,7 +52,7 @@ export function lifecycleLines(row:LifecycleRow,instant:(at:string|null)=>string
   row.accrued!=null&&`Accrued: ${numberText(row.accrued)}`,row.paid!==null&&`Paid: ${numberText(row.paid)}`,row.outstanding!==null&&`Outstanding: ${numberText(row.outstanding)}`,
   row.remaining!=null&&`To come (unrealized present value): ${numberText(row.remaining)}`,paidOn,due,
   row.finalDetermination!=null&&`Final determination: ${numberText(row.finalDetermination)} · accrual unchanged`,
-  state.fulfillment&&`Fulfillment: ${words(state.fulfillment)}`,state.economicClass&&words(state.economicClass),state.coverage&&(measureTexts[state.coverage]??words(state.coverage))].filter((v):v is string=>!!v);
+  state.fulfillment&&`Fulfillment: ${words(state.fulfillment)}`,state.economicClass&&words(state.economicClass),state.coverage&&coverageText(state.coverage)].filter((v):v is string=>!!v);
 }
 
 

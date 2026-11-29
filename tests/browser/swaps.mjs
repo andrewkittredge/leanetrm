@@ -1,5 +1,5 @@
 import {chooseCalendars} from './side-calendars.mjs';
-import {inspectPositionSide} from './position-schedules.mjs';
+import {inspectPositionSide,scheduleRows} from './position-schedules.mjs';
 import {chooseSwapSides} from './swap-sides.mjs';
 import {setupWorkspaceProbe} from './workspace-probe.mjs';
 import {setupTradingReplies} from './trading-responses.mjs';
@@ -195,10 +195,11 @@ export async function run({command,evaluate,wait,click,set:setValue,submit,perso
  await click('#position-details-tabs-schedules');
  for(const slot of [0,1]){
   await inspectPositionSide({evaluate,wait,set},slot);
-  await check('shared Side payment cardinality matches the exact native valuation',`(()=>{const native=window.__swaps.filter(r=>r.path==='/api/swaps/editor').at(-1).data.valuation.sides[${slot}],page=window.__swaps.filter(r=>r.path==='/api/trading/side-schedules'&&r.body.sideSlot===${slot}&&r.body.contribution===null).at(-1).data.page;return page.total===native.payments.length&&document.querySelectorAll('#position-details-view .inspection-rows tbody tr').length===page.rows.length&&page.rows.length===Math.min(32,native.payments.length);})()`);
-  await check('read-only swap Sides use the shared native pricing and lifecycle rows',"(()=>{const view=document.querySelector('#position-details-view');return view.querySelector('.inspection-rows tbody tr')&&['Quantity','DF','Amount','PV','Lifecycle'].every(title=>[...view.querySelectorAll('.inspection-rows th')].some(h=>h.textContent===title))&&view.textContent.includes('Cash: Not tracked')&&!view.querySelector('.swap-schedule')&&document.querySelector('#error').hidden;})()","document.querySelector('#position-details-view').innerText");
+  await check('shared Side payment cardinality matches the exact native valuation',`(()=>{const native=window.__swaps.filter(r=>r.path==='/api/swaps/editor').at(-1).data.valuation.sides[${slot}],pages=window.__swaps.filter(r=>r.path==='/api/trading/side-schedules'&&r.body.sideSlot===${slot}&&r.body.contribution===null).map(r=>r.data.page);return pages.length>0&&pages[0].total===native.payments.length&&pages.reduce((n,page)=>n+page.rows.length,0)===native.payments.length&&${scheduleRows('#position-details-view',slot+'|')}.length>0;})()`);
+  await check('read-only swap Sides use the shared native pricing and lifecycle rows',"(()=>{const view=document.querySelector('#position-details-view');return view.querySelector('.inspection-rows .tabulator-row')&&['Quantity','DF','Amount','PV','Delivery','Cash'].every(title=>[...view.querySelectorAll('.inspection-rows .tabulator-col-title')].some(h=>h.textContent===title))&&view.textContent.includes('Not tracked')&&!view.querySelector('.swap-schedule')&&document.querySelector('#error').hidden;})()","document.querySelector('#position-details-view').innerText");
  }
- await click('#position-details-view .inspection-calculation');await wait("!!document.querySelector('#position-details-view .inspection-steps tbody tr')");
+ // The floating Side's first payment, shown last above.
+ await evaluate(`${scheduleRows('#position-details-view','1|')}[0].querySelector('.inspection-calculation').click()`);await wait("!!document.querySelector('#position-details-view .inspection-steps tbody tr')");
  const inspected=[];
  for(let n=0;n<16;n++){
   const page=await evaluate("window.__swaps.filter(r=>r.path==='/api/trading/side-schedules'&&r.body.contribution!==null).at(-1).data.page");
