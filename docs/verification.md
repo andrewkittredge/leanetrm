@@ -13,6 +13,29 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Crude/LNG cash with Side schedule tables (D482, D484–D485)
+
+On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
+with Side schedule tables at `1a9a9749` and master through `cd081c93`.
+The LNG editor retains readable reference labels and certified cash entry.
+The cash decisions are D484 and D485; D482 remains the schedule-table decision.
+
+Using stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13
+and Chrome for Testing 158.0.8127.88 on macOS arm64:
+
+- API and web builds pass; the managed core suite reports 813 checks passed.
+- Targeted LNG/crude command, assistant workspace, instrument Side presentation
+  and generic schedule reader checks pass.
+- All 73 focused web tests pass with no skips, including Side schedule tables,
+  retained context, cash forms and uncertain-command recovery.
+- Both complete native preview runs pass on separate owned disposable
+  databases: `--lng-cargo-check --browser-check` includes 51 browser checks;
+  `--indexed-crude-check --browser-check` includes 25. These runs also cover
+  populated upgrades, historical admission, current authority, retained worker
+  valuation, assistant commands and cash corrections.
+- The repository verification group passes. No full combined CI run is
+  represented by these local results.
+
 ## Certified LNG cargo cash and operating screens (D485)
 
 Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock
