@@ -66,6 +66,10 @@ test('crude opens a sole contextual binding and new forms use sole choices and t
   await init(evaluate,'crude',crude);
   assert.equal(await evaluate("document.querySelector('#cs-binding').value"),'synthetic_binding');
   assert.equal(await evaluate("document.querySelector('#cs-grade').disabled"),true,'opening the sole binding does not edit it');
+  for(const id of ['cs-preview-from','cs-preview-to']){
+   assert.equal(await evaluate(`document.getElementById(document.querySelector('#${id}').getAttribute('aria-describedby')).textContent`),'Definition for '+id.slice(3));
+   assert.equal(await evaluate(`document.querySelector('#${id}').nextElementSibling.getAttribute('aria-describedby')`),id+'-help','the repeated-hour offset shares its instant field definition');
+  }
   await evaluate("(async()=>{document.querySelector('#cs-new').click();await new Promise(r=>setTimeout(r,0));})()");
   for(const [key,wanted] of [['commodity','crude'],['grade','grade'],['facility','site'],['custodyPoint','custody'],['clock','utc'],['policy','same_volume'],['from','2021-01-01'],['to','2021-02-01']])assert.equal(await evaluate(`document.querySelector('#cs-${key}').value`),wanted);
   assert.equal(await evaluate("document.querySelector('#cs-code').value"),'');

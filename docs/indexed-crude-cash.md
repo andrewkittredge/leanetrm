@@ -136,9 +136,14 @@ No existing application database is used.
   binding-specific delivery screens. Ten full application browser checks cover
   the maintained-delivery ticket, receipt-to-payment workflow and Scheduling
   inspection with an exact-trade link that preserves the operating date.
-- The broad web suite records 2,469 passes and ten existing deal-ticket keyboard
+- The initial macOS web suite records 2,469 passes and ten existing deal-ticket keyboard
   focus failures. All ten also reproduce in an untouched archive of the baseline
-  checkout under the same browser; this increment does not claim that suite green.
+  checkout under the same browser. Subsequent Linux frontend CI passes all 2,492
+  tests without failures or skips.
+- Local assistant browser qualification reaches a `knowledge_coverage` refusal
+  when following a live job target. The same failure reproduces on the untouched
+  `5d62c5f7` checkout before the profile-timezone changes. This local run does not
+  establish full assistant qualification; the required CI group remains separate.
 
 Reproduce with `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
 `dotnet run --project tests/OpenEtrm.Api.Checks`, and the owned preview runner:
