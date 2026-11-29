@@ -22,6 +22,8 @@ public sealed record GasPaymentRecordRequest(FuturesReadRequest Context, Guid Op
 public sealed class GasPaymentStore(PreviewDatabase database)
 {
     static MarketDataException Error(string code, string message) => new(code, message);
+    // The row reader keeps numbers as their exact text.
+    static int Int(JsonElement row, string name) => int.Parse(row.Text(name), CultureInfo.InvariantCulture);
     internal static string? Message(string code) => code switch
     {
         "gas_payment_input" => "Supply the payment's key, paid instant, currency, amount and its allocation to distinct occurrences.",
@@ -50,19 +52,24 @@ public sealed class GasPaymentStore(PreviewDatabase database)
         // What the binding's recorded payments allocate to each occurrence, summed exactly.
         var paid = (await PreviewDatabase.Rows(c, $"SELECT json_build_object('slot',p.slot,'occurrence',a.occurrence,'amount',trim_scale(sum(a.amount))::text)::text FROM({GasCashPaymentStore.LatestPayments})p " +
             "JOIN trading.gas_cash_payment_allocations a ON(a.catalog_id,a.payment_id)=(p.catalog_id,p.id) GROUP BY p.slot,a.occurrence", [database.Manifest.CatalogId, body.TradeId, body.BindingId], ct))
-            .ToDictionary(r => (r.GetProperty("slot").GetInt32(), r.GetProperty("occurrence").GetInt32()), r => r.Text("amount"));
+            .ToDictionary(r => (Int(r, "slot"), Int(r, "occurrence")), r => r.Text("amount"));
         return new
         {
-            body.TradeId, body.BindingId, expectedRevision = data.GetProperty("revision").GetInt32(), bindings = data.GetProperty("bindings").GetInt32(),
+            body.TradeId, body.BindingId, expectedRevision = Int(data, "revision"), bindings = Int(data, "bindings"),
             coverageFrom = data.OptionalText("coverageFrom"), coverageTo = data.OptionalText("coverageTo"),
             occurrences = data.GetProperty("occurrences").EnumerateArray().Select(o => new
             {
-                slot = o.GetProperty("slot").GetInt32(), code = o.Text("code"), role = o.Text("role"), occurrence = o.GetProperty("occurrence").GetInt32(),
+                slot = Int(o, "slot"), code = o.Text("code"), role = o.Text("role"), occurrence = Int(o, "occurrence"),
                 deliveryFrom = o.Text("delivery_from"), deliveryTo = o.Text("delivery_to"), paymentAt = o.GetProperty("payment_at"),
-                currency = o.Text("currency"), minorUnits = o.GetProperty("minor_units").GetInt32(),
-                recorded = paid.GetValueOrDefault((o.GetProperty("slot").GetInt32(), o.GetProperty("occurrence").GetInt32()))
+                currency = o.Text("currency"), minorUnits = Int(o, "minor_units"),
+                recorded = paid.GetValueOrDefault((Int(o, "slot"), Int(o, "occurrence")))
             }),
-            payments,
+            payments = payments.Select(p => new
+            {
+                paymentId = p.Id("paymentId"), slot = Int(p, "slot"), businessKey = p.Text("businessKey"), revision = Int(p, "revision"), paidAt = p.GetProperty("paidAt"),
+                currency = p.Text("currency"), amount = p.Text("amount"),
+                allocations = p.GetProperty("allocations").EnumerateArray().Select(a => new { occurrence = Int(a, "occurrence"), amount = a.Text("amount") })
+            }),
             canWrite = await new GasDailyQuantities(database).RecordRefusal(c, body.Context is { KnowledgeMode: "current", ContextId: null }, ct) is null
         };
     }
