@@ -2,7 +2,7 @@
 
 D312–D314 are implemented in the bounded contract below; D315 is deferred. This extends the existing
 [workspace assistant](assistant-workspace.md); it adds no independent agent loop.
-The current runtime is `turns_v20` (D340); deployment requires matching schema,
+The current runtime is `turns_v23` (`RuntimeSet.Turns`); deployment requires matching schema,
 API and browser assets. A runtime increment alone does not qualify a hosted release.
 Migration 0194 is consumed by digest admission, tool consent and Looking at;
 0195 adds walkthrough admission and the stored event. Neither adds a table.
@@ -16,10 +16,18 @@ Existing versions and grants are unchanged. Migration 0203 guards v17 admission,
 An administrator enables `read_page_digest` on a new agent version. The user must
 grant a version that includes the new tool; an older workspace grant does not
 cover it. Existing versions and grants are not changed. Looking at announces
-the digest only for an enabled chosen version. Fixed instructions require it
-as the first read on page questions. Page prompts cannot override this rule.
+the digest only for an enabled chosen version. Installation-owned application,
+page and tool guidance determines when the model requests it. There is no bundled
+first-read rule or automatic digest. Consent, authorization and input validation
+remain enforced by the application; see [prompt ownership](ai-assistant.md#76-prompt-and-conversation-memory).
 
-The tool requires `mode: "overview"` for the numerical digest or `mode: "controls"` for screen assistance. Controls returns current authorized page/entry metadata and page handles without portfolio valuation, trade handles or pivot evidence. It retains the turn context and publication/source rechecks; date-only facility turns gain no entry navigation. Overview reads the admitted page report at the turn's
+The tool requires `mode: "overview"` for the numerical digest or `mode: "controls"`
+for screen assistance. Controls returns current authorized page/entry metadata
+and page handles without portfolio valuation, trade handles or pivot evidence.
+It does not acquire a financial context; current authority and publication/source
+rechecks still apply. Date-only facility turns gain no entry navigation. An explicit
+financial read acquires its context from the turn's admitted coordinates.
+Overview reads the admitted page report at the turn's
 exact context/frame/cutoff, under workspace consent and the person's current
 operation permissions. Projected reads use the same managed operations as pages,
 on assistant pools with the existing read deadline and authorization fence.
@@ -75,8 +83,9 @@ cannot replace a newer selection; a non-value pivot cell clears its focus.
 An administrator must select `present_walkthrough` on a version and the person
 must grant that version. An older workspace or digest grant cannot cover the
 new tool. The tool takes `planJson`, an array of one to twelve steps; the entire
-plan validates before publication. Fixed instructions require walkthroughs for
-requests to show, find, explain or do something on screen when enabled.
+plan validates before publication. Installation-owned guidance can direct the
+model to use walkthroughs for screen assistance; enabling the tool alone does
+not guarantee that the model calls it.
 
 A successful `read_workspace_page` with available authorized operations returns
 its own `target` handle and fixed `targetLabel`. The target names that page with
@@ -298,7 +307,7 @@ only, invalidate prior preview and contribute a local revision to Resume checks.
 
 
 D336 keeps publication separate from execution: returning a walkthrough plan
-confirms only that it was retained. Fixed instructions describe intended steps,
+confirms only that it was retained. Narration must describe intended steps
 without claiming that native reads or controls have completed. The browser's
 inline status reports completion or the first failed step. Native swap catalog
 reads share the [bounded exact observation reader](exact-observation-reads.md);
@@ -310,4 +319,5 @@ D344 makes the existing fill encodings discoverable in the server's
 the existing canonical step strings. The model copies those encodings only for
 terms explicitly present in this ask and follows the advertised prerequisite
 order. Labels in a plan, unknown values and unstated terms still refuse. Tool
-schemas, validators, events, grants and runtime `turns_v20` remain unchanged.
+schemas, validators, events and grants were unchanged by D344, whose runtime
+was `turns_v20`. Later increments use the current runtime named above.

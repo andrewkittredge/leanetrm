@@ -216,7 +216,7 @@ infeasibility and both legacy size bounds. A separate exhaustive listing ranks
 complete paths in four small cases and checks the objective and every selected
 day flow. Each path is replayed through the supplied-plan operation.
 
-`python3 tools/check_gas_storage_contract_storage.py --pg-bin <PostgreSQL 18 bin>`
+`python3 tools/check_gas_storage_contract_storage.py --pg-bin <PostgreSQL 19 bin>`
 runs eight checks on booking and plan storage. They cover authority, closed
 tables, malformed commands, policies, capacity, ratchet coverage and reference terms,
 gas-day order and contract coverage, replay and the same-fact no-op, plan

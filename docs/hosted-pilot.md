@@ -2,7 +2,32 @@
 
 The hosted mode serves the same business operations as the isolated local preview,
 with authenticated human subjects instead of selectable preview personas. It is a
-bounded private pilot, not a production qualification or complete futures lifecycle.
+bounded hosted installation with release-specific qualification. This does not
+qualify every workflow, installation or workload, or implement a complete
+futures lifecycle.
+
+## Verified release baseline
+
+On 2026-11-28, the production installation was verified at release
+[`ecac5a38fd48c01bb938a12a22a060e366400a0e`](https://github.com/zerodrift/leanetrm/releases/tag/deploy-ecac5a38fd48c01bb938a12a22a060e366400a0e),
+with stock PostgreSQL 19.0 and all 416 migrations through
+`0416_postgresql19_continuity.sql`. The API, risk worker and scheduler use the
+same release image. Its [full CI run](https://github.com/zerodrift/leanetrm/actions/runs/46183298382)
+passed all twenty verification groups and the aggregate release gate. The
+controlled 18.7-to-19.0 upgrade verified retained data and commit-time continuity,
+deployment recovery and authenticated/public route behavior; the previous cluster
+and a verified backup were retained. See the [upgrade contract](postgresql-upgrade.md)
+for the required evidence and admission rules.
+
+This is a dated deployment observation, not a claim that production follows every
+master commit automatically. At the documentation audit, committed master
+`132ba27006d6f2d9a64cc0f0b0a0bda6ec1375df` additionally contained D470 running gas
+amendments and D471 billing across bindings, with migrations
+`0417_gas_revision_bindings.sql` and `0418_gas_billing_bindings.sql`; those were
+not installed in this production baseline. Issue-report operations are present
+in the release, but its external tracker connection was not configured. The automatic deployment
+timer was inactive at verification. Other installations must verify their own
+release, migrations and enabled configuration.
 
 ## Release and initialization
 
@@ -322,7 +347,8 @@ Docker save archive, exact migration hashes and Compose evidence. The complete
 bundle has a GitHub build-provenance attestation; private configuration, credentials,
 account keys, installation SQL and observations never enter it.
 
-An installed root-owned operator polls public GitHub endpoints every five minutes.
+When its timer is enabled, the installed root-owned operator polls public GitHub
+endpoints every five minutes.
 It needs no GitHub token, inbound webhook or Actions runner on the application host.
 It admits only the current branch head with a successful push CI attempt, and
 verifies the attestation's repository, workflow, source ref, exact commit and run
@@ -472,7 +498,7 @@ installation or private configuration is modified by these sources.
    work through the existing worker-generation contract. D302 introduced
    `turns_v12` admission; subsequent reviewed migrations advance the required
    runtime to [the current workspace contract](assistant-workspace.md),
-   `turns_v20`. Old request receipts remain replayable.
+   `turns_v23`. Old request receipts remain replayable.
 4. Render a private gateway file using the same target `host.json` and a private
    JSON file containing the seven operator placeholders:
    `python3 tools/gateway_configuration.py --host /private/host.json --values /private/gateway-values.json --output /private/nginx.candidate.conf`.
@@ -616,11 +642,16 @@ Risk history reads, risk job submissions and a whole-firm Blotter read at a clos
 stay slow on the demo dataset on two processors; the longer limits only stop them
 being cancelled at 15 s. Their speed is an open performance item.
 
-## Database patch image (PostgreSQL 18.7)
+## Historical database patch qualification (PostgreSQL 18.6 to 18.7)
 
-`deploy/compose.yaml` pins the stock `postgres:18.7-bookworm` image by its index
-digest in place of 18.6, the patch release CI verifies under the
-[dependency lock](ci-dependencies.md). The change is infrastructure. A release
+The following records the earlier 18.6-to-18.7 patch procedure and its checks.
+Current `deploy/compose.yaml` and the CI dependency lock select stock 19.0.
+An existing 18 cluster must follow the [major-upgrade contract](postgresql-upgrade.md);
+recreating its container with the current image is not an upgrade procedure.
+
+The earlier Compose file pinned the stock `postgres:18.7-bookworm` image by its
+index digest in place of 18.6, alongside the then-current
+[dependency lock](ci-dependencies.md). That change was infrastructure. A release
 carrying it has a Compose hash that differs from an installed 18.6 baseline, so
 the updater quarantines that head unless `openetrm-deployment.timer` is stopped
 before the release is published and the Compose file and its `composeSha256` are

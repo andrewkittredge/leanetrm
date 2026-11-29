@@ -16,11 +16,11 @@ to retain executable schedules at booking (2026-10-29). This
 record specifies the contract, not completion evidence. Current executable scope
 and measurements are recorded in [whole-term side schedules](side-schedules.md).
 
-A [payment-block experiment](side-block-experiment.md) separately tests retaining
-vector calculations directly in stock PostgreSQL. D258 now accepts that direction
-for the local trial. Replacing expanded native operation rows with retained
-vector operations is in progress; the experiment does not qualify the application
-cutover by itself.
+The historical [payment-block experiment](side-block-experiment.md) tested vector
+calculations directly in stock PostgreSQL. The application now retains compact
+`side_schedule_blocks_v2` programs; its current layout and bounded consumers are
+described in [whole-term side schedules](side-schedules.md). The experiment's
+measurements do not qualify the application or a release by themselves.
 
 D253 decides the side model: a Side is its parameters for the whole term,
 `Side.GenerateSchedule()` builds its schedule from those parameters alone, rows
@@ -36,8 +36,10 @@ Booked valuation reads that program directly and binds its dynamic input columns
 under one resolved context; it does not compile or rebuild the schedule on load.
 Independent source reads run concurrently in bounded batches under the same
 temporal and authorization contract. D257 decides the price node the rows read.
-This supersedes the earlier compile-per-calculation proposal. Implementation and
-qualification of direct execution remain work.
+This supersedes the earlier compile-per-calculation proposal. Gas, crude and LNG
+execute their retained programs directly. General swap/PPA portfolio execution
+from those compact programs remains separate work; native valuation and shared
+inspection do not establish that cutover.
 
 ## Instrument membership requirement
 

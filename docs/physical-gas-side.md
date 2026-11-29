@@ -276,7 +276,13 @@ fixing's series must name that exact contract. A published monthly price can
 earn ended days while later days stay unrealized;
 before publication those rows are forecasts and accrue nothing. The retired
 strict daily convention refuses new booking and remains readable on saved trades.
-Final daily billing accepts only whole, share-one, full-source-term fixed cash.
+Final daily billing uses explicitly selected [billing profiles](gas-cash-billing.md).
+The original profile accepts only whole, share-one, full-source-term fixed cash;
+D459 adds retained shares, daily parts and payment dates, and D464 adds reviewed
+indexed determinations. D471 extends reviewed daily billing and monthly bills
+across D470 bindings. Recorded payments, scheduled lifecycle billing and the
+billing worklist still refuse amended trades; remaining coverage and qualification
+limits are recorded in those contracts.
 
 Schedule rows expose taken quantity, `band_v1`/`shortfall_v1` when present,
 source quantity, rank and evidence. Entry amounts and any undecided exercise
@@ -689,7 +695,7 @@ fuel remains a separate quantity rule; the existing managed fuel foundation does
 not enable it in booking. Configuration must distinguish market-location basis
 from separately owed service costs rather than entering one expense twice.
 
-Scheduling → Facilities & delivery → Delivery setup → Natural gas provides economic authoring for the admitted
+Reference Data → Locations & delivery → Delivery setup → Natural gas provides economic authoring for the admitted
 profile. The general reference browser retains the imported master relationships;
 a published setup's own point and meter relationships are inspected in the gas
 setup editor and consumed by its pinned trades. This is separate from the
@@ -742,7 +748,7 @@ profiles. A pipeline-level tariff does not itself prove a transportation right.
 
 ## Draft, validate and publish gas delivery setup
 
-The local **Gas delivery setup** view under Scheduling → Facilities & delivery edits a complete snapshot of
+The **Gas delivery setup** view under Reference Data → Locations & delivery edits a complete snapshot of
 point relationships, shared valuation groups, meter assignments and per-unit
 tariffs. Select existing master locations, products, clocks, quantities, quotes
 and curves. Creating a new location-master identity is a separate reference-data

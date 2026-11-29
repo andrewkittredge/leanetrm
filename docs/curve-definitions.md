@@ -1,7 +1,7 @@
 # Native curve definitions
 
 Status: D318, owner-directed design (2026-11-04), extended by D358 (2026-11-06), D359 (2026-11-07) and D362 (2026-11-08).
-Curves & prices → Curve definitions validates, previews, saves, publishes and
+Reference Data → Curves → Curve definitions validates, previews, saves, publishes and
 edits definitions locally, including interest-rate curves. Published
 interest-rate definitions are admitted into market revisions and priced from
 (D359), and published futures and forward definitions are admitted into market

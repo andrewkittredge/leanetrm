@@ -1,7 +1,8 @@
 # Runtime context cutover
 
-Status: implemented with focused local qualification. Full CI and the hosted
-reset/reseed remain release gates.
+Status: implemented with focused local qualification and included in the
+[verified hosted release](hosted-pilot.md#verified-release-baseline), whose full
+CI gate passed. The reset/reseed below applies to the pre-0376 transition.
 
 A financial context is a runtime value. It is constructed for an authorized
 operation from an explicit business date or instant, an explicit knowledge policy,
@@ -30,11 +31,13 @@ exact runtime backend, transaction and evidence. Repeated admissions in one
 transaction receive distinct tokens; identical evidence reuses its business
 receipt. Consuming one token cannot block issuance of the next.
 
-The cutover requires a fresh database and explicit reseeding. Installation over
-populated saved-context state refuses rather than converting opaque identifiers,
+The transition from pre-0376 saved-context storage requires a fresh database and
+explicit reseeding. Installation over populated saved-context state refuses
+rather than converting opaque identifiers,
 inventing missing cutoffs or retaining an alternative storage form. Existing
 private state can be backed up for operator recovery; it is not imported as live
-executable state. This release uses the fresh-installation procedure below.
+executable state. Installations already on runtime contexts, including the verified
+416-migration hosted baseline, do not repeat this reset for later releases.
 
 ## Operator reset and reseed
 
