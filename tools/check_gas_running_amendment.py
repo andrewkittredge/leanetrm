@@ -252,6 +252,21 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     6 to 19 November is 318 + 3*322 + 10*324 = 4,524, and 20 to 30 November is 10*324 + 329 = 3,569.
     """
     working=dict(snapshotId=frame['id'],convention=context['convention'],knowledgeMode='current')
+    # A recorded payment, through the native operation, at a business instant.
+    from check_booked_side_programs import runtime_query
+    def pay(body,refusal=None,at='2026-11-06T21:00:00Z'):
+        statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps({**body,'operationId':str(uuid4())})}'::jsonb,'{at}');"
+        if refusal is None:return json.loads(runtime_query(query,manifest,statement).splitlines()[-1])
+        try:runtime_query(query,manifest,statement);raise AssertionError('Expected '+refusal)
+        except RuntimeError as error:assert refusal in str(error),error
+    # Each day of the in-term trade is paid as its own occurrence of slot 1, counted from 1 September: 25 November is 85.
+    late=dict(slot=1,businessKey='synthetic-late-remittance',paidAt='2026-11-27T00:00:00Z',currency='usd',amount='-290',allocations=[dict(occurrence=85,amount='-290')])
+    def restate(draft,day):
+        draft=deepcopy(draft)
+        for side in draft['sides']:
+            for name in('delivery_from','cash_start','floating_start'):
+                if name in side['values']:side['values'][name]=day
+        return draft
     loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId']
     refresh()
     def held():
@@ -293,6 +308,8 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert abs(Fraction(retained['schedule']['totals']['gas.quantity']['value']))==100*len(kept),retained['schedule']['totals']['gas.quantity']
     later=days(new)[1]
     assert later[0]=='2026-11-20' and not set(kept)&set(later),later[0]
+    # 25 November is the successor's: even once it has been delivered, the retained binding has no such day to settle.
+    pay({**late,'tradeId':trade,'expectedRevision':2,'bindingId':old},'gas_payment_occurrence',at='2026-11-27T00:00:00Z')
     assert not retained['actions']['amend']['allowed'] and retained['actions']['amend']['reason'].startswith('This binding keeps earlier terms')
     print('PASS running gas amendment value: the retained binding keeps 19,555 owed and 6,079 of December cash, the successor takes 3,569 and January, and together they are worth what the trade was; '
         'each binding\'s schedule shows its own days',flush=True)
@@ -320,11 +337,48 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
     across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
     assert across['code']=='schedule_view' and 'crosses' in across['message'],across
-    # A payment names a slot and occurrence, not an instrument: it is refused on a trade with several bindings.
-    payment=dict(operationId=str(uuid4()),tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
+    # A payment names the binding whose schedule it settles (D475). The successor's occurrence starts on 9 November, so
+    # nothing of it has been delivered to pay for; the retained occurrence's 1,240 is owed.
+    remittance=dict(tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
         currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])
-    from check_booked_side_programs import runtime_query
-    statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps(payment)}'::jsonb,'2026-11-06T21:00:00Z');"
-    try:runtime_query(query,manifest,statement);raise AssertionError('A payment on a trade with several bindings was recorded')
-    except RuntimeError as error:assert 'gas_payment_revision' in str(error),error
-    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; its schedule is refused rather than split, and a payment is refused by name',flush=True)
+    pay(remittance,'gas_payment_binding')
+    pay({**remittance,'bindingId':new},'gas_payment_occurrence')
+    recorded=pay({**remittance,'bindingId':old})
+    assert recorded['revision']==1 and query(f"SELECT instrument_id FROM trading.gas_cash_payments WHERE id='{recorded['paymentId']}';")==old,recorded
+    refresh();settled=held()
+    assert settled[old][2]==0 and settled[new]==parts[new],settled
+    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; its schedule is refused rather than split; a payment names its binding and settles the retained 1,240',flush=True)
+
+    # The whole 3,100 is paid. An amendment from 9 November would cut that paid period: it refuses, unless the role may
+    # amend behind settlement (D442). The payment then stays with the days its terms keep: the retained binding is
+    # overpaid by 930, the successor still owes its 930, and together the trade is worth what it was.
+    loaded=load({**single,'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
+    paid=pay(dict(remittance,tradeId=trade,expectedRevision=1,businessKey='synthetic-paid-period',amount='-3100',allocations=[dict(occurrence=0,amount='-3100')]))
+    whole=held()[old]
+    request=dict(context=working,draft=restate(cash(old,1)[1],'2026-11-09'),tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
+        reason='Synthetic restatement over a paid period',policy=RUNNING,effectiveDay='2026-11-09')
+    grant="INSERT INTO security.role_permissions SELECT id,'AmendBehindSettlement' FROM security.roles WHERE code='trader' ON CONFLICT DO NOTHING;"
+    revoke="DELETE FROM security.role_permissions WHERE permission='AmendBehindSettlement' AND role_id=(SELECT id FROM security.roles WHERE code='trader');"
+    assert c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_payment_period'
+    query(grant)
+    try:amended=c.call('tickets/amend',{**request,'operationId':str(uuid4())})
+    finally:query(revoke)
+    refresh();parts=held();new=amended['instrumentId']
+    assert amended['revision']==2 and tuple(a+b for a,b in zip(parts[old],parts[new]))==whole,(whole,parts)
+    assert cash(new,2)[0]=={'2026-12-10':-930},cash(new,2)[0]
+    assert query(f"SELECT trade_revision||':'||instrument_id FROM trading.gas_cash_payments WHERE id='{paid['paymentId']}';")==f'1:{old}'
+    # Recorded again under the amended revision, the same payment is the same fact.
+    again=pay(dict(remittance,tradeId=trade,expectedRevision=2,bindingId=old,businessKey='synthetic-paid-period',amount='-3100',allocations=[dict(occurrence=0,amount='-3100')]))
+    assert (again['paymentId'],again['revision'])==(paid['paymentId'],1),again
+
+    # A payment that settles only days on or after the effective day would settle nothing the trade still holds: the
+    # amendment refuses for everyone. Here 25 November is paid, recorded at a later business time than the amendment.
+    loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
+    pay({**late,'tradeId':trade,'expectedRevision':1},at='2026-11-27T00:00:00Z')
+    query(grant)
+    try:refused=c.call('tickets/amend',dict(context=working,draft=restate(cash(old,1)[1],'2026-11-20'),tradeId=trade,bindingId=old,expectedRevision=1,
+        definitionRevisionId=body['definitionRevisionId'],reason='Synthetic restatement before a paid day',policy=RUNNING,effectiveDay='2026-11-20',operationId=str(uuid4())),expected=422)
+    finally:query(revoke)
+    assert refused['code']=='gas_amendment_paid',refused
+    print('PASS running gas amendment over a recorded payment: a paid period refuses by name unless behind settlement, the payment stays with its days '
+        'and the cash beyond them is never moved; a payment of only later days refuses for everyone',flush=True)

@@ -10,8 +10,37 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 checks below qualify committed capability
+deployment evidence; the newer D470–D472 and D475 checks below qualify committed capability
 that was not yet deployed there.
+
+## Recorded gas payments across bindings (D475)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --delivery-quantities` | Passed. A payment of a whole occurrence on a binding that keeps two of its days settles their 6,000 and leaves the binding overpaid by 6,000 |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks. On the in-term trade cut at 9 November: a payment refuses without its binding, refuses on the successor's undelivered occurrence, and settles the retained 1,240 on the kept binding; 25 November paid by the kept binding refuses as outside it. A whole 3,100 paid before an amendment from 9 November refuses the amendment by name, is allowed behind settlement, stays with its binding, leaves the successor owing its 930, and the trade worth what it was; recorded again under the amended revision it is the same payment. A paid 25 November recorded at a later business time refuses an amendment from 20 November for everyone |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 123 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks; a settled upfront premium is offered the forward amendment, and the whole replacement still refuses a charge payment |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 98 printed checks |
+| `tools/run_preview.py --check --gas-delivery-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0426 after the swing chain |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+
+An independent adversarial review found that both refusals counted superseded
+revisions, so revising a payment never lifted them; that recording the same
+payment after an amendment made a new revision; that the whole replacement
+shared the running refusal's message; that the migration assumed lineages
+held one instrument without checking; and that the new rules were not
+exercised. Each is fixed, with a check.
+
+Not exercised natively: the race between an amendment and a payment (both
+writers take the catalog write lock).
 
 ## Running gas amendment ticket and screens (D472)
 

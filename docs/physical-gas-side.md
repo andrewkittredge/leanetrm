@@ -478,8 +478,15 @@ payment across its edge is refused for display rather than split. In Physical
 operations each binding is a row, and its Delivery tab reads that binding's
 days; recording a delivery operation on an amended trade still refuses.
 
-Recorded payments, scheduled and dispatched lifecycle billing and any read that
-names an amended trade without a binding refuse it; billing discovery leaves it
+A recorded payment names its binding (D475): `bindingId` is required on a trade
+with several. It settles that binding's occurrences, and only the days the
+binding keeps; cash beyond them shows overpaid. A running amendment refuses
+over a paid period (`gas_amendment_payment_period`, which Amend behind settlement
+overrides) and over a payment whose days would all be dropped
+(`gas_amendment_paid`, for everyone).
+
+Scheduled and dispatched lifecycle billing and any read that names an amended
+trade without a binding refuse it; billing discovery leaves it
 out of its page and names it, so automatic daily billing does not bill it. A retained binding's
 schedule view is not drawn, facility allocation choices do not offer its days,
 and it still needs market inputs for the days it no longer governs.
