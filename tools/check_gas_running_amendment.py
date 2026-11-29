@@ -192,7 +192,51 @@ def run_checks(url,query,manifest):
     assert next(r for r in rows(trade,binding=new)['rows'] if r['day']=='2021-02-03')['selected']=={'numerator':'95','denominator':'1'}
     print('PASS running gas amendment from an earlier day: a later binding is dropped, the one holding the day is cut, and its recorded facts stay',flush=True)
     billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
+    payment_api_checks(c,url,trade,old,newest,running)
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def payment_api_checks(c,url,trade,kept,latest,running):
+    """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
+    def read(binding,context=running):return c.call('gas/payments/read',dict(context=context,tradeId=trade,bindingId=binding))
+    shown=read(kept)
+    # The kept binding governs January; its one payment occurrence runs from 1 January to 1 March, paid on 2 March.
+    assert (shown['expectedRevision'],shown['bindings'],shown['coverageFrom'],shown['coverageTo'],shown['canWrite'])==(4,3,None,'2021-02-01',True),shown
+    assert [(o['slot'],o['code'],o['occurrence'],o['deliveryFrom'],o['deliveryTo'],o['currency'],o['minorUnits'],o['recorded']) for o in shown['occurrences']]==[
+        (1,'payment',0,'2021-01-01','2021-03-01','usd',2,None)],shown['occurrences']
+    assert shown['payments']==[]
+    command=dict(context=running,operationId=str(uuid4()),tradeId=trade,bindingId=kept,expectedRevision=4,slot=1,businessKey='synthetic-api-remittance',
+        paidAt='2021-01-14T12:00:00Z',currency='usd',amount='-1000',allocations=[dict(occurrence=0,amount='-1000')])
+    receipt=c.call('gas/payments/record',command)
+    assert (receipt['tradeId'],receipt['bindingId'],receipt['revision'],receipt['previousId'])==(trade,kept,1,None),receipt
+    # A retry receives its first outcome; another payment under the same operation conflicts.
+    assert c.call('gas/payments/record',command)==receipt and c.call('gas/payments/status',dict(operationId=command['operationId']))==receipt
+    assert c.call('gas/payments/record',{**command,'amount':'-900','allocations':[dict(occurrence=0,amount='-900')]},expected=409)['code']=='gas_payment_conflict'
+    assert c.call('gas/payments/status',dict(operationId=str(uuid4())))=={'found':False}
+    # A later revision of the same payment is a new operation; the first operation still receives its first outcome.
+    revised=c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'amount':'-1100','allocations':[dict(occurrence=0,amount='-1100')]})
+    assert (revised['revision'],revised['previousId'])==(2,receipt['paymentId']) and c.call('gas/payments/record',command)==receipt,revised
+    # A payment cannot be recorded at a working As of before its paid instant.
+    assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'paidAt':'2021-01-16T00:00:00Z'},expected=422)['code']=='gas_payment_later'
+    shown=read(kept)
+    assert shown['occurrences'][0]['recorded']=='-1100' and [(p['businessKey'],p['revision'],p['amount'],p['allocations']) for p in shown['payments']]==[
+        ('synthetic-api-remittance',2,'-1100',[{'occurrence':0,'amount':'-1100'}])],shown
+    # The latest binding's occurrence starts on 15 February: nothing of it has been delivered to pay for.
+    later=read(latest)
+    assert later['coverageFrom']=='2021-02-15' and later['payments']==[],later
+    assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'bindingId':latest},expected=422)['code']=='gas_payment_occurrence'
+    # A binding that is not one of the trade's current bindings is refused by name.
+    assert c.call('gas/payments/read',dict(context=running,tradeId=trade,bindingId=str(uuid4())),expected=422)['code']=='gas_payment_binding'
+    assert c.call('gas/payments/read',dict(context=running,tradeId=str(uuid4()),bindingId=kept),expected=422)['code']=='gas_payment_trade'
+    # A retained view reads, and cannot write; a reader without Amend Trade cannot record.
+    retained={**running,'knowledgeMode':'retained','contextId':shown['context']['contextId']}
+    assert read(kept,retained)['canWrite'] is False
+    assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':retained},expected=422)['code']=='historical_read_only'
+    viewer=PreviewClient(url);viewer.bootstrap();viewer.call('profile',dict(profile='viewer'))
+    watching={**running,'snapshotId':january_delivery_frame(viewer.call('workspace'))}
+    assert viewer.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':watching},expected=403)['code']=='access_denied'
+    print('PASS gas payments API: a binding\'s occurrences and recorded payments, a payment recorded against its binding, an exact retry and status, '
+        'a conflicting retry, another binding\'s undelivered occurrence, a retained view and a reader refused',flush=True)
 
 
 def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running):
