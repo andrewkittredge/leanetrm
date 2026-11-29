@@ -27,7 +27,9 @@ export function splitByDays(amount:string,places:number,occurrences:{days:number
  const total=minor(amount,places),weight=occurrences.reduce((sum,o)=>sum+o.days,0);
  if(total===undefined||!occurrences.length||weight<=0||occurrences.some(o=>o.days<=0))return;
  let left=total;
- return occurrences.map((o,i)=>{const share=i===occurrences.length-1?left:total*BigInt(o.days)/BigInt(weight);left-=share;return decimal(share,places);});
+ const shares=occurrences.map((o,i)=>{const share=i===occurrences.length-1?left:total*BigInt(o.days)/BigInt(weight);left-=share;return share;});
+ // An occurrence may receive no part of a payment: a zero allocation cannot be recorded, so no split is suggested.
+ return shares.some(share=>share===0n)?undefined:shares.map(share=>decimal(share,places));
 }
 
 /** Recorded payments of one binding of a gas trade: the cash paid, and the occurrences the person recording it allocates it to. */
@@ -64,10 +66,13 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  // The days of an occurrence this binding governs: an amended trade's binding keeps part of an occurrence.
  const held=(x:Occurrence)=>days(view?.coverageFrom&&view.coverageFrom>x.deliveryFrom?view.coverageFrom:x.deliveryFrom,view?.coverageTo&&view.coverageTo<x.deliveryTo?view.coverageTo:x.deliveryTo);
  const inputs=()=>[...get('allocations').querySelectorAll<HTMLInputElement>('input[data-occurrence]')];
+ // A redraw keeps what was typed for an occurrence the payment still has.
  function drawAllocations(){
+  const typed=new Map(inputs().map(i=>[i.dataset.occurrence,i.value])),chosen=new Map([...get('allocations').querySelectorAll<HTMLInputElement>('input[data-choose]')].map(c=>[c.dataset.choose,c.checked]));
   get('allocations').replaceChildren(...slotOccurrences().map(x=>{
    const label=document.createElement('label'),input=document.createElement('input'),choose=document.createElement('input');
-   choose.type='checkbox';choose.dataset.choose=String(x.occurrence);choose.checked=true;input.dataset.occurrence=String(x.occurrence);input.inputMode='decimal';
+   choose.type='checkbox';choose.dataset.choose=String(x.occurrence);choose.checked=chosen.get(String(x.occurrence))??true;choose.title='Include in a suggested split';
+   input.dataset.occurrence=String(x.occurrence);input.inputMode='decimal';input.value=typed.get(String(x.occurrence))??'';
    label.append(choose,`Occurrence ${x.occurrence} · gas days ${x.deliveryFrom} to ${x.deliveryTo} · ${held(x)} held`,input);return label;}));
   total();
  }
@@ -95,7 +100,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   finally{busy=false;if(!disposed)sync();}
  }
  function changed(){reviewed=undefined;get('reviewed').hidden=true;total();sync();}
- form.addEventListener('input',changed);form.addEventListener('change',event=>{if(event.target===get('slot'))drawAllocations();changed();});
+ form.addEventListener('input',changed);form.addEventListener('change',event=>{if(event.target===get('slot')){for(const i of inputs())i.value='';drawAllocations();}changed();});
  get('split').onclick=()=>{
   const chosen=slotOccurrences().filter(x=>root.querySelector<HTMLInputElement>(`[data-choose="${x.occurrence}"]`)?.checked);
   const split=splitByDays(get<HTMLInputElement>('amount').value.trim(),chosen[0]?.minorUnits??0,chosen.map(x=>({days:held(x)})));

@@ -8,7 +8,8 @@ SELECT 1 FROM security.epoch FOR UPDATE;
 
 -- The payment occurrences of one binding of the trade's head under a view: each payable slot's occurrences that share a
 -- day with the binding's coverage, their delivery days and payment instant, and the currency and its minor units the
--- payment is recorded in. Amounts owed come from valuation; this read needs no market data.
+-- payment is recorded in. An imbalance cash-out is paid through its settlement, never recorded by hand, and is not listed.
+-- Amounts owed come from valuation; this read needs no market data.
 CREATE FUNCTION security.read_gas_payment_occurrences(catalog uuid,trade uuid,binding uuid,context uuid,as_of timestamptz) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE h trading.gas_trade_revisions;b trading.gas_revision_bindings;until_at timestamptz;occurrences jsonb;BEGIN
@@ -16,7 +17,7 @@ DECLARE h trading.gas_trade_revisions;b trading.gas_revision_bindings;until_at t
  IF context IS NULL OR as_of IS NULL OR NOT isfinite(as_of) THEN RAISE EXCEPTION 'gas_payment_input';END IF;
  SELECT * INTO h FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=(catalog,trade)
   AND security.ppa_visible_at(catalog,r.publication_order,r.effective_at,context,as_of) ORDER BY r.revision DESC LIMIT 1;
- IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_payment_conflict';END IF;
+ IF h.trade_id IS NULL THEN RAISE EXCEPTION 'gas_payment_trade';END IF;
  SELECT * INTO b FROM trading.gas_revision_bindings x WHERE(x.catalog_id,x.trade_id,x.revision,x.instrument_id)=(catalog,trade,h.revision,binding);
  IF b.instrument_id IS NULL THEN RAISE EXCEPTION 'gas_payment_binding';END IF;
  PERFORM security.read_instrument_side_schedule_headers(catalog,binding,context,as_of);
@@ -30,7 +31,7 @@ DECLARE h trading.gas_trade_revisions;b trading.gas_revision_bindings;until_at t
   JOIN market_data.curves c ON(c.catalog_id,c.revision_id,c.code)=(a.catalog_id,a.revision_id,a.curve_code)
   JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(c.reference_catalog_id,c.reference_revision_id,c.quote_code)
   JOIN ref_data.currencies cur ON(cur.catalog_id,cur.revision_id,cur.code)=(q.catalog_id,q.revision_id,q.currency_code)
-  WHERE(m.catalog_id,m.instrument_id)=(catalog,binding) AND m.role IN('consideration','fee','indexed_consideration','charge','imbalance_cashout')
+  WHERE(m.catalog_id,m.instrument_id)=(catalog,binding) AND m.role IN('consideration','fee','indexed_consideration','charge')
    AND r.operation='output_guard' AND r.grid_ordinal IS NULL AND r.local_key='payment/'||r.payment_ordinal||'/value'
    AND(b.coverage_to IS NULL OR r.delivery_from<b.coverage_to) AND(b.coverage_from IS NULL OR b.coverage_from<r.delivery_to);
  PERFORM lifecycle.require_read(catalog,until_at);

@@ -213,22 +213,28 @@ def payment_api_checks(c,url,trade,kept,latest,running):
     assert c.call('gas/payments/record',command)==receipt and c.call('gas/payments/status',dict(operationId=command['operationId']))==receipt
     assert c.call('gas/payments/record',{**command,'amount':'-900','allocations':[dict(occurrence=0,amount='-900')]},expected=409)['code']=='gas_payment_conflict'
     assert c.call('gas/payments/status',dict(operationId=str(uuid4())))=={'found':False}
+    # A later revision of the same payment is a new operation; the first operation still receives its first outcome.
+    revised=c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'amount':'-1100','allocations':[dict(occurrence=0,amount='-1100')]})
+    assert (revised['revision'],revised['previousId'])==(2,receipt['paymentId']) and c.call('gas/payments/record',command)==receipt,revised
+    # A payment cannot be recorded at a working As of before its paid instant.
+    assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'paidAt':'2021-01-16T00:00:00Z'},expected=422)['code']=='gas_payment_later'
     shown=read(kept)
-    assert shown['occurrences'][0]['recorded']=='-1000' and [(p['businessKey'],p['revision'],p['amount'],p['allocations']) for p in shown['payments']]==[
-        ('synthetic-api-remittance',1,'-1000',[{'occurrence':0,'amount':'-1000'}])],shown
+    assert shown['occurrences'][0]['recorded']=='-1100' and [(p['businessKey'],p['revision'],p['amount'],p['allocations']) for p in shown['payments']]==[
+        ('synthetic-api-remittance',2,'-1100',[{'occurrence':0,'amount':'-1100'}])],shown
     # The latest binding's occurrence starts on 15 February: nothing of it has been delivered to pay for.
     later=read(latest)
     assert later['coverageFrom']=='2021-02-15' and later['payments']==[],later
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'bindingId':latest},expected=422)['code']=='gas_payment_occurrence'
     # A binding that is not one of the trade's current bindings is refused by name.
     assert c.call('gas/payments/read',dict(context=running,tradeId=trade,bindingId=str(uuid4())),expected=422)['code']=='gas_payment_binding'
+    assert c.call('gas/payments/read',dict(context=running,tradeId=str(uuid4()),bindingId=kept),expected=422)['code']=='gas_payment_trade'
     # A retained view reads, and cannot write; a reader without Amend Trade cannot record.
     retained={**running,'knowledgeMode':'retained','contextId':shown['context']['contextId']}
     assert read(kept,retained)['canWrite'] is False
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':retained},expected=422)['code']=='historical_read_only'
     viewer=PreviewClient(url);viewer.bootstrap();viewer.call('profile',dict(profile='viewer'))
     watching={**running,'snapshotId':january_delivery_frame(viewer.call('workspace'))}
-    viewer.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':watching},expected=403)
+    assert viewer.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':watching},expected=403)['code']=='access_denied'
     print('PASS gas payments API: a binding\'s occurrences and recorded payments, a payment recorded against its binding, an exact retry and status, '
         'a conflicting retry, another binding\'s undelivered occurrence, a retained view and a reader refused',flush=True)
 

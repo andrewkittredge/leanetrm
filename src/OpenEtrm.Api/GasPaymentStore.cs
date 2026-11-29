@@ -28,7 +28,9 @@ public sealed class GasPaymentStore(PreviewDatabase database)
     {
         "gas_payment_input" => "Supply the payment's key, paid instant, currency, amount and its allocation to distinct occurrences.",
         "gas_payment_conflict" => "This operation already recorded another payment, or the trade changed. Refresh and review the payment.",
-        "gas_payment_binding" => "Name one of the trade's current bindings: this trade holds terms for more than one period.",
+        "gas_payment_binding" => "Name one of the trade's current bindings.",
+        "gas_payment_trade" => "This trade is not visible in the selected view.",
+        "gas_payment_later" => "The payment was made after the working As of. Record it at a working As of at or after its paid instant.",
         "gas_payment_slot" => "Choose a payment slot of this binding.",
         "gas_payment_currency" => "Record the payment in its slot's currency.",
         "gas_payment_amount" => "The amount must use the currency's minor units, carry the payment's direction and equal the sum of its allocations.",
@@ -39,7 +41,7 @@ public sealed class GasPaymentStore(PreviewDatabase database)
 
     // The binding's payment occurrences, with what its recorded payments allocate to each, and those payments: the
     // latest known revision of each business key. What is still owed is the valuation's; this read needs no market data.
-    public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasPaymentReadRequest body, CancellationToken ct)
+    public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasPaymentReadRequest body, bool working, CancellationToken ct)
     {
         var data = await LifecycleNative.Read(c, "SELECT security.read_gas_payment_occurrences($1,$2,$3,$4,$5)::text", ct,
             database.Manifest.CatalogId, body.TradeId, body.BindingId, frame.ContextId ?? throw Error("gas_payment_context", "Retain the certified payment context."), frame.At);
@@ -70,7 +72,7 @@ public sealed class GasPaymentStore(PreviewDatabase database)
                 currency = p.Text("currency"), amount = p.Text("amount"),
                 allocations = p.GetProperty("allocations").EnumerateArray().Select(a => new { occurrence = Int(a, "occurrence"), amount = a.Text("amount") })
             }),
-            canWrite = await new GasDailyQuantities(database).RecordRefusal(c, body.Context is { KnowledgeMode: "current", ContextId: null }, ct) is null
+            canWrite = await new GasDailyQuantities(database).RecordRefusal(c, working, ct) is null
         };
     }
 
@@ -89,6 +91,9 @@ public sealed class GasPaymentStore(PreviewDatabase database)
             throw Error("historical_read_only", "Return to working data before recording a payment.");
         if (body.OperationId == Guid.Empty || body.Allocations.IsDefaultOrEmpty)
             throw Error("gas_payment_input", "Supply the operation, the payment and its allocation to the binding's occurrences.");
+        // A payment is recorded at the working As of, which its paid instant cannot follow.
+        if (DateTimeOffset.TryParse(body.PaidAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var paidAt) && paidAt > frame.At)
+            throw Error("gas_payment_later", Message("gas_payment_later")!);
         var payload = Payload(body);
         // A retried command receives its first outcome, even after a later revision of the same payment.
         await using (var retry = ScheduleStore.Command(c, "SELECT security.gas_payment_status($1,$2,$3::jsonb)::text", database.Manifest.CatalogId, body.OperationId, payload))

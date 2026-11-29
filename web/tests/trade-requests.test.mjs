@@ -107,8 +107,8 @@ test('a gas payment request is a lifecycle command with its own status, refusals
  const {isLifecycleCommand,tradeStatusPath,knownTradeRejection,releasesRetained}=await import('../dist/trade-requests.js');
  assert.equal(isLifecycleCommand('gas/payments/record'),true);assert.equal(tradeStatusPath('gas/payments/record'),'gas/payments/status');
  assert.equal(knownTradeRejection('gas_payment_occurrence'),true);assert.equal(releasesRetained('gas/payments/record','gas_payment_occurrence',false),true);
- // The operation identity may belong to the original under another payload: a conflict proves nothing of it.
- assert.equal(releasesRetained('gas/payments/record','gas_payment_conflict',true),false);
+ // A settled cash-out's payment is revised only through its settlement: that refusal proves nothing was written.
+ assert.equal(knownTradeRejection('gas_settlement_conflict'),true);
  const {restoreTradeRequest}=await import('../dist/pending-command.js');
  assert.equal(restoreTradeRequest({path:'gas/payments/record',operationId:'op',body:{tradeId:'gas',bindingId:'kept'},label:'Gas payment'}).path,'gas/payments/record');
 });

@@ -8637,8 +8637,10 @@ the same operation conflicts (`gas_payment_conflict`, 409). `POST
 its retained schedule, inside its coverage, with the currency and minor units
 a payment uses and what the binding's recorded payments allocate to each, and
 the latest revision of each recorded payment. It reads no market data: what is
-still owed stays the valuation's, so a stale market never stops a payment from
-being recorded.
+still owed stays the valuation's, so a missing price never stops a payment from
+being recorded. A payment is recorded at the working As of, which must be at or
+after its paid instant (`gas_payment_later`). An imbalance cash-out is paid
+through its settlement and is not offered for recording by hand.
 
 The Cash tab of Physical operations shows a payments panel per binding. The
 person recording a payment states its allocation. "Suggest split by days"

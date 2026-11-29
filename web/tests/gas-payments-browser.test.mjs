@@ -11,16 +11,18 @@ const set=`const set=async(name,value)=>{const field=root.querySelector('[data-p
 
 test('a suggested split follows held gas days in whole minor units, the remainder on the last, and refuses what it cannot divide',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}
-  return [splitByDays('-410',2,[{days:31},{days:10}]),splitByDays('100',0,[{days:1},{days:1},{days:1}]),splitByDays('-1.005',2,[{days:1}]),splitByDays('-10',2,[{days:0}])];
+  return [splitByDays('-410',2,[{days:31},{days:10}]),splitByDays('100',0,[{days:1},{days:1},{days:1}]),splitByDays('-1.005',2,[{days:1}]),splitByDays('-10',2,[{days:0}]),
+   splitByDays('-0.01',2,[{days:31},{days:10}])];
  })()`);
- assert.deepEqual(result,[['-310','-100'],['33','33','34'],null,null]);
+ // The last: one occurrence would receive nothing, which cannot be recorded, so no split is suggested.
+ assert.deepEqual(result,[['-310','-100'],['33','33','34'],null,null,null]);
 }));
 
 test('the binding\'s occurrences and payments are shown, and recording sends exactly the reviewed payment with its binding',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}
   const calls=[],queued=[];const api=async(path,body)=>{calls.push({path,body});return ${JSON.stringify(view)};};
   const workflow={busy:()=>false,pending:()=>undefined,queue:async command=>{queued.push(command);},changed(){}};
-  setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+  window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
   const root=document.querySelector('.gas-payments');${set}
   const read=calls[0];
   await set('slot','1');
@@ -32,8 +34,14 @@ test('the binding\'s occurrences and payments are shown, and recording sends exa
   root.querySelector('input[data-occurrence="1"]').value='-110';root.querySelector('input[data-occurrence="0"]').value='-300';
   root.querySelector('form').requestSubmit();await tick();
   const review=root.querySelector('[data-payments=reviewed]').textContent;
+  // An edit after the review withdraws it: nothing is sent until it is reviewed again.
+  await set('amount','-411');const withdrawn=root.querySelector('[data-payments=confirm]').hidden;root.querySelector('[data-payments=confirm]').click();await tick();const sentEarly=queued.length;
+  await set('amount','-410');
+  // A refresh keeps the allocation typed for an occurrence the payment still has.
+  await window.panel.refresh(false);const kept=[...root.querySelectorAll('input[data-occurrence]')].map(i=>i.value);
+  root.querySelector('form').requestSubmit();await tick();
   root.querySelector('[data-payments=confirm]').click();await tick();
-  return {read,labels,suggested,review,queued,scope:root.querySelector('[data-payments=scope]').textContent,
+  return {read,labels,suggested,review,withdrawn,sentEarly,kept,queued,scope:root.querySelector('[data-payments=scope]').textContent,
    occurrences:[...root.querySelectorAll('[data-payments=occurrences] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
    payments:[...root.querySelectorAll('[data-payments=payments] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim()))};
  })()`);
@@ -42,6 +50,7 @@ test('the binding\'s occurrences and payments are shown, and recording sends exa
  assert.deepEqual(result.labels.map(l=>l.replace(/\s+/g,' ')),['Occurrence 0 · gas days 2021-01-01 to 2021-02-01 · 31 held','Occurrence 1 · gas days 2021-02-01 to 2021-03-01 · 10 held']);
  assert.deepEqual(result.suggested,['-310','-100']);
  assert.match(result.review,/Occurrence 0: -300\nOccurrence 1: -110/);
+ assert.equal(result.withdrawn,true);assert.equal(result.sentEarly,0);assert.deepEqual(result.kept,['-300','-110']);
  assert.equal(result.queued.length,1);const sent=result.queued[0];
  assert.equal(sent.path,'gas/payments/record');assert.equal(sent.label,'Gas payment');assert.match(sent.operationId,/^[0-9a-f-]{36}$/);
  assert.deepEqual(sent.body,{context:{snapshotId:'frame',knowledgeMode:'current'},tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,businessKey:'synthetic-remittance',
