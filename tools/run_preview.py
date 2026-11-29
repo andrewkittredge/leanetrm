@@ -1133,7 +1133,7 @@ def main():
         if (args.regional_seed_check or not gas_demo and not args.check or args.jobs_check or args.live_calculation_check or args.unit_check or args.risk_jobs_check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.valuation_status_check or args.desk_fields_check or args.ephemeral_context_check) and args.example=='standard':
             if not args.check and date_plan is not None:
                 from demo_date_plan import verify_instrument_dates
-                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest['contractsOutsideDatePlan'] if args.with_custom_curves else ())
+                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest.get('contractsOutsideDatePlan',()))
                 print(f'Verified {count} demo contracts and rate pillars against source schedule dates.',flush=True)
             from seed_preview_positions import seed_positions
             seed_positions(url,run_id,temporary)
@@ -1174,14 +1174,17 @@ def main():
             reference_demo['replay']=replay_regional
         if gas_demo:
             query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
-            from seed_gas_basis_demo import seed as seed_gas_demo
-            gas_demo_fixture=seed_gas_demo(url,run_id,temporary)
-            print('Loaded synthetic gas benchmark, basis and history plus three gas trades and a facility allocation plan.',flush=True)
+        # The operations history checks the totals of the delivery point it books at, which the gas basis demo's trades share,
+        # so it is loaded first, while its own trades are the only ones there.
         if args.with_gas_operations_demo and not args.check:
             from check_gas_operations import run_checks as seed_gas_operations
             operations_demo=seed_gas_operations(url,query,manifest)
             (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
             print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
+        if gas_demo:
+            from seed_gas_basis_demo import seed as seed_gas_demo
+            gas_demo_fixture=seed_gas_demo(url,run_id,temporary)
+            print('Loaded synthetic gas benchmark, basis and history plus three gas trades and a facility allocation plan.',flush=True)
         if args.with_exchange and not args.check:
             from seed_exchange_positions import seed_positions as seed_exchange
             seed_exchange(url,run_id,temporary)

@@ -20,6 +20,22 @@ def history_frames(query, manifest):
     manifest['frames']=[dict(at=row['at'],observationIds=row['observationIds'],curveContracts=deepcopy(contracts)) for row in rows[-96:]]+manifest['frames']
 
 
+def book(client, body):
+    """Book a demo trade. Where another seed has recorded a second agreement with the counterparty, the booking names the
+    demo's framework agreement, as a trader would choose it, rather than leave the choice to the desk."""
+    try:
+        return client.call('gas/composition/book', body)
+    except AssertionError as error:
+        if 'desk_agreement_ambiguous' not in str(error):
+            raise
+    choice = client.call('gas/composition/book', body, expected=422)['agreementSelection']
+    framework = [a['id'] for a in choice['choices'] if a['name'] == 'Test framework']
+    if len(framework) != 1:
+        raise ValueError('The gas demo requires exactly one synthetic framework agreement among the applicable agreements.')
+    client.call('desk/choose', {'operationId': choice['operationId'], 'agreementId': framework[0], 'expectedProfile': 'trader'})
+    return client.call('gas/composition/book', body)
+
+
 def seed(url, run_id, owned_root):
     client = owned_client(url, run_id, owned_root)
     workspace = client.call('workspace')
@@ -43,7 +59,7 @@ def seed(url, run_id, owned_root):
         booked = client.call('gas/composition/status', dict(operationId=body['operationId']))
         if not booked.get('tradeId'):
             client.call('gas/composition/preview', body)
-            booked = client.call('gas/composition/book', body)
+            booked = book(client, body)
         trades.append(booked['tradeId'])
         row = client.call('gas/quantities/read', dict(context=after, tradeId=booked['tradeId'], selectionPolicy='operational_projection_v1', includeHistory=False))['rows'][0]
         obligations.append(row['obligationId'])
