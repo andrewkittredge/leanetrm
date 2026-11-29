@@ -8648,3 +8648,31 @@ fills the inputs in proportion to the gas days each chosen occurrence holds of
 the binding, in whole minor units with the remainder on the last; it records
 nothing, and the allocation recorded is the one reviewed. Totals by trade or
 by binding are views of these facts.
+
+## D475 — Lifecycle billing reads the binding that governs each gas day
+
+Extends D471. Policy selected by the owner on 2026-11-29: a scheduled billing
+job created before an amendment keeps running for a gas day its terms still
+govern; a job for a day the amendment moved to other terms is refused by name
+(`gas_billing_binding_moved`), and discovery schedules that day under the
+governing terms. Nothing bills a day under terms that no longer govern it.
+
+The billing worklist and discovery read every binding of the head revision:
+one member for each trade, payment slot and binding, over the gas days the
+binding governs, ordered by the binding's first day. Coverages never share a
+day, so (trade, slot, day) stays unique and the paging cursor keeps its form;
+a member that runs out leaves its own last day as the cursor. `refusedTrades`
+stays in the contract and is empty.
+
+A billing occurrence names its binding: `gas_daily_billing_v2` hashes the
+catalog, trade, binding instrument, slot and day. A job saved under the
+unbound `gas_daily_billing_v1` identity keeps it. A job names the revision it
+was made under; it is admitted and runs while its binding is a binding of that
+revision and governs its day in the latest one, and the action it sends bills
+under the latest revision. A dispatched action targets the binding that
+governs its day (`gas_billing_conflict` otherwise). An assessment names a
+binding of its revision, uses the quantity that binding holds and reads that
+binding's determinations. The shared facility target resolver, which billing and delivery
+reads use to state a day's contract, resolves a day of a retained binding
+against that binding: its instrument, the quantity it holds and its coverage.
+A trade with one binding resolves exactly as before.

@@ -1,5 +1,27 @@
 # Local verification and continuous integration
 
+## Lifecycle billing across bindings (D475)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 127 printed checks. A trade booked 1 to 10 January and amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order across pages of eight, each day under the binding that governs it. A job saved under the first revision bills 2 January under the kept binding (-300, recorded under the latest revision) and is refused at admission for 7 January with `gas_billing_binding_moved`; a job under the latest revision, with the bound occurrence identity, bills 7 January under the new terms (-310). Discovery no longer leaves an amended trade out. Scheduled entry billing under the unbound occurrence identity, enrollment and every other billing check unchanged |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0422 after the swing chain |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is shared; a planted revision in the facility check now carries the binding its trigger derives |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
+| `web` `gas-billing-scope-browser` | Passed, 2 tests |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+
+Not exercised natively: a job saved before an amendment that is still pending
+when the amendment is made (the check admits a job under the earlier revision
+after the amendment instead); indexed and facility-allocated billing across
+bindings through lifecycle actions; enrollment scan progress across two
+bindings of one trade.
+
 ## Running gas amendment ticket and screens (D472)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with

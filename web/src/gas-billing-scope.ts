@@ -6,7 +6,9 @@ type Choices={canEnroll:boolean;books:{id:string;name:string}[];policies:{id:str
  discoveryPolicy:string;processingConvention:string;knowledgePolicy:string;scheduledPolicy:string;profiles:string[];selectionPolicies:string[];roundingPolicy:string;
  maximumPage:number;maximumTimeoutSeconds:number;maximumAttempts:number};
 type Page={context:Record<string,unknown>;items:{selection:{tradeId:string;cashSlot:number;day:string};state:string;amount:string|null;currency:string|null;reason:string|null;
- reconciliation?:{contractual:string;scheduled:string|null;final:string|null}}[];hasMore:boolean;next:unknown};
+ reconciliation?:{contractual:string;scheduled:string|null;final:string|null}}[];hasMore:boolean;next:unknown;
+ // Trades in the books billing cannot read, named with the reason rather than left out unseen.
+ refusedTrades?:{tradeId:string;bookId:string;reason:string}[]};
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 
 /** Operating selections only. The backend discovers native days, reconciles
@@ -81,7 +83,9 @@ export function setupGasBillingScope(host:HTMLElement,o:{api:Api;act:(work:()=>P
   renderRegularTable(table,'gas-billing-scope',actor,['Day','Trade','Payment','Status','Contract','Scheduled','Final','Amount','Currency'],result.items.map(i=>[
    i.selection.day,i.selection.tradeId,String(i.selection.cashSlot),i.state.replaceAll('_',' '),i.reconciliation?.contractual??'',i.reconciliation?.scheduled??'Unavailable',
    i.reconciliation?.final??'Unavailable',i.amount??'',i.currency??'']),[2,4,5,6,7],o.busy);
-  status.textContent=`${result.items.length} candidates on this page${result.hasMore?'; more pages remain.':'; end of selected scope.'} Review the mode and limits before scheduling.`;sync();
+  const refused=result.refusedTrades??[];
+  status.textContent=`${result.items.length} candidates on this page${result.hasMore?'; more pages remain.':'; end of selected scope.'} Review the mode and limits before scheduling.`+
+   (refused.length?` ${refused.length} ${refused.length===1?'trade is':'trades are'} not read: ${refused.map(t=>`${t.tradeId} (${t.reason.replaceAll('_',' ')})`).join(', ')}.`:'');sync();
  }
  preview.onclick=()=>void o.act(()=>inspect(false));next.onclick=()=>void o.act(()=>inspect(true));
  async function save(recurring:boolean){
