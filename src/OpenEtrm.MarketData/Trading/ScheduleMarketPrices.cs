@@ -7,6 +7,17 @@ namespace OpenEtrm.MarketData.Trading;
 
 public sealed partial class ScheduleMarketSources
 {
+    private (ExactUnitPrice Price,SchedulePriceFacts State,ScheduleSourceEvidence Evidence) Assessment(BookedSideInstruction instruction,CurveBuild market)
+    {
+        if(contractObservations is null)throw Invalid("The assessment requires its exact context-bound publication samples.");
+        var ports=instruction.Bindings.ToDictionary(b=>b.Port);
+        var candidates=assessmentLookups.Where(l=>l.Assessment.Market==ports["market"].Market&&l.Forecast.Market==ports["forecast_market"].Market&&
+            l.Assessment.FixingAt.ToString("O",System.Globalization.CultureInfo.InvariantCulture)==instruction.Output.Parameters["sampleAt"]&&AssessmentScheduleSource.Matches(instruction,l)).ToArray();
+        if(candidates.Length!=1)throw Invalid("The retained assessment requires one exact admitted pair of actual and forecast sources.");
+        var lookup=candidates[0];var resolved=contractObservations.Resolve(lookup.Select(context.ValuationAt),market.Graph);
+        RequireUnit(resolved.Price,instruction.Output);
+        return(resolved.Price,resolved.State==SchedulePriceState.Actual?SchedulePriceFacts.PublishedFixing:SchedulePriceFacts.Projected,new ScheduleAssessmentEvidence(lookup,resolved));
+    }
     private (ExactUnitPrice Price,SchedulePriceFacts State,ScheduleSourceEvidence Evidence) ContractObservation(BookedSideInstruction instruction,CurveBuild market)
     {
         if(contractObservations is null)throw Invalid("The retained contract observation requires its exact context-bound source samples.");

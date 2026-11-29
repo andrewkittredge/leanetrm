@@ -12,8 +12,11 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   "[...document.querySelectorAll('#curve-definition-target option')].some(o=>o.textContent.includes('Hourly physical price')&&o.disabled)&&[...document.querySelectorAll('#curve-definition-rule option')].some(o=>o.textContent.includes('Formula contracts')&&o.disabled)&&document.querySelector('#curve-definition-save').hidden");
  const choose=(id,text)=>`(()=>{const field=document.querySelector('#curve-definition-${id}');field.value=[...field.options].find(o=>o.textContent.includes(${JSON.stringify(text)})&&!o.disabled).value;field.dispatchEvent(new Event('change',{bubbles:true}));})()`;
  await set('#curve-definition-code','browser_gas_curve');await set('#curve-definition-name','Synthetic browser gas curve');
- for(const [id,text] of [['location','test_gas at test_hub_a'],['kind','Exchange futures'],['product','test_gas_future'],['quote','test_gas_outright'],['profile','test_uniform'],
-  ['mapping','curve_months'],['target','test_future_target'],['rule','Direct mark'],['role','Daily settlement'],['source','fixture'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
+ await evaluate(choose('kind','Exchange futures'));
+ for(const [id,value] of [['location','test_gas|test_hub_a'],['product','test_gas_future'],['quote','test_gas_outright'],['profile','test_uniform'],['target','test_future_target'],['source','fixture']])await set('#curve-definition-'+id,value);
+ for(const [id,text] of [['mapping','curve_months'],['rule','Direct mark'],['role','Daily settlement'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
+ await check('curve choices show readable names while retaining their exact reference values',
+  "document.querySelector('#curve-definition-location option:checked').textContent==='Gas at Hub A'&&['product','quote','profile','target','source'].every(id=>{const option=document.querySelector('#curve-definition-'+id+' option:checked');return option.value&&!option.textContent.includes('_');})");
  await set('#curve-definition-count','3');
  const series="[...document.querySelectorAll('#curve-definition-result tbody tr')].map(r=>r.cells[5].textContent).join()";
  const observed=`({error:document.querySelector('#error').textContent,rows:${series}})`;
@@ -53,8 +56,9 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   "[...document.querySelector('#curve-definition-compounding').options].some(o=>o.disabled&&o.textContent.includes('Semi-annual'))&&[...document.querySelector('#curve-definition-daycount').options].some(o=>o.disabled&&o.textContent.includes('30/360'))");
  await check('the interest-rate specification select is gone',"!document.querySelector('#curve-definition-rate')");
  await set('#curve-definition-code','browser_zero');await set('#curve-definition-name','Synthetic browser zero rates');
- for(const [id,text] of [['currency','usd'],['unit','Percent per year'],['daycount','ACT/365 Fixed'],['compounding','Continuous'],
-  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['source','fixture'],['mapping','rate_tenors']])await evaluate(choose(id,text));
+ await set('#curve-definition-currency','usd');await set('#curve-definition-source','fixture');
+ for(const [id,text] of [['unit','Percent per year'],['daycount','ACT/365 Fixed'],['compounding','Continuous'],
+  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['mapping','rate_tenors']])await evaluate(choose(id,text));
  await wait("document.querySelectorAll('#curve-definition-rows tr').length===3&&"+idle);
  await click('#curve-definition-add');await wait("document.querySelectorAll('#curve-definition-rows tr').length===4");
  await evaluate(`(()=>{const r=document.querySelectorAll('#curve-definition-rows tr')[3];for(const [f,v] of [['label','9M'],['date','oe.rate_days[273]']]){const n=r.querySelector('[data-field="'+f+'"]');n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}));}})()`);

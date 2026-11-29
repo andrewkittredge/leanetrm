@@ -350,15 +350,18 @@ or authentication-provider qualification.
 
 ## Historical contexts use current access
 
-Schedule knowledge certificates and retained temporal contexts use forced RLS
-under the same current catalog/workspace permissions as source facts. A context
-identifier is a replay identity, not a credential or delegation. The context
-operation rechecks read permission after locks and after its certification work.
+Schedule knowledge certificates and temporal facts use forced RLS under current
+catalog/workspace permissions. Contexts are constructed per operation from
+certified history; migration 0376 removed the generic context stores. Bindings are
+transaction-local and must be released before commit. Durable consumers retain
+their own input coordinates and pins. A context identifier alone is neither a
+saved-object lookup nor a credential or delegation. Resolution rechecks read
+permission after locks and certification work.
 Published schedule mutation still requires the existing scoped sealing permission;
 reading history does not grant editing or publication. Raw runtime SQL cannot
-modify certificate/context stores or call the private commit-time helper.
+modify certificate journals or call the private commit-time helper.
 
-Owned database tests exercise revocation after a context is retained: HTTP replay
+Owned database tests exercise revocation after inputs are selected: HTTP replay
 returns 403 and direct historical RLS returns no rows. Restoring current permission
 allows the exact retained result again. Capability expiry during a blocked capture
 also rejects it. These tests do not replace future external credential verification
@@ -726,10 +729,11 @@ runs them ([ai-assistant.md](ai-assistant.md) §7.2, §7.4, §8):
 - **Admission** runs under the workspace's advisory lock, and the authority is checked
   after it and every other wait, before one active turn per person and the runtime set's
   number per workspace are counted.
-- **The pinned-context record** is written once, by the asking person presenting the
-  turn's token, rechecking their authority after each wait. A retained context is pinned
-  only for a person who may read the catalog's market data, and a capture keeps the
-  runtime set's reserve of retained contexts for page captures.
+- **Turn input evidence** is retained by the turn's authorized pin operation,
+  rechecking authority after waits. Financial context is acquired only for an
+  explicit tool request under the person's current market-data authority; the
+  turn owns its selected inputs. There is no generic retained-context store or
+  context-reserve quota after migration 0376.
 - **Worker writes** take no request context. Each presents the turn's token, whose
   SHA-256 digest the turn stores, under the worker generation that admitted it while
   that generation's worker still holds the agent-worker lock
@@ -803,9 +807,11 @@ runs them ([ai-assistant.md](ai-assistant.md) §7.2, §7.4, §8):
   out; identifiers show as "internal record". The page moves only to a target the server
   published, and only one that arrives live for a question its tab asked, keeps the
   page's knowledge and frame and leaves nothing unsaved; any other waits for the person's
-  Go. Go and Back select a retained context only by its id, through the person's own
-  `ReadMarketData` read of it, binding exactly that context, as a historical view binds
-  the one it captures, and capturing none. The panel's width, the last agent chosen, whether it
+  Go. Back resolves the original business date and knowledge cutoff and checks its
+  `restoreKey` continuity hash. Assistant Go restores an inspected selection or
+  reads the person's owned turn. Authenticated read references separately support
+  operation replay. All paths recheck current access; neither a context UUID nor
+  the continuity hash grants authority. The panel's width, the last agent chosen, whether it
   is open and the conversation a tab shows are browser-local presentation: a stored
   conversation is read again through its owner's read, and a kept ask is the exact
   request whose repeat the server answers as it first did, so browser storage grants no

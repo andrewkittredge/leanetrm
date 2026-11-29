@@ -35,8 +35,10 @@ and `swap_binding_cash_inspection_unavailable`; use its settlement/P&L operation
 for the ledger. Due ordinary payments expose the native refusal with null values.
 No lifecycle or payment fact is inferred to make a row render successfully.
 
-Status: local implementation trial; full integration and storage qualification are
-in progress. No hosted release is qualified by this record.
+Status: implemented shared inspection and compact retained storage, with the
+bounded consumers and dated measurements below. General swap/PPA portfolio
+execution from compact programs remains separate work. Release evidence is
+recorded in the [hosted baseline](hosted-pilot.md#verified-release-baseline).
 
 D253 uses one `Side` contract for sided instruments. `FixedSide` and
 `FloatingSide` support dated swap periods and native PPA intervals. Physical
@@ -162,9 +164,11 @@ before returning the result. UI cancellation and request epochs fence late repli
 loss of position/artifact visibility clears retained values and controls and
 invalidates the parent view.
 
-The gas valuation selection remains contractual net MTM: physical market value
-plus signed consideration. This view does not admit started gas valuation,
-create determinations/payments or introduce another financial measure. The
+The original pre-delivery gas measure is contractual net MTM: physical market
+value plus signed consideration. D360 also implements started gas valuation with
+remaining value, accrued unsettled cash and recorded payments under the explicit
+[lifecycle contract](physical-gas-side.md). Inspection itself creates no
+determination or payment and chooses no financial measure. The
 separate managed indexed-purchase example qualifies 31 paid, four fixed-unpaid
 and 57 projected rows through the same evaluated-row projection; it does not
 supply a durable booking/payment workflow. PPA and swap application inspection
@@ -173,8 +177,8 @@ No new schedule tables or risk logic are introduced.
 
 ## Stored definitions
 
-The compact trial uses twenty tables for retained schedules and their publication
-protocol. Six contain the pricing structure:
+The implemented compact layout retains schedules and their publication protocol.
+Six tables contain the pricing structure:
 
 | Table | Contents |
 | --- | --- |
@@ -188,7 +192,7 @@ protocol. Six contain the pricing structure:
 The remaining tables retain shared side identity, typed quantity ports and their
 composition, private request chunks and seals, publication authority, and the
 instrument-to-schedule mapping. They serve booking, safe retry, historical reads
-and access control. This physical layout remains subject to storage qualification.
+and access control. Qualification is bounded by the workloads recorded below.
 It is common to the supported commodity families; no separate schedule table is
 created for gas, power or a cross-commodity instrument.
 

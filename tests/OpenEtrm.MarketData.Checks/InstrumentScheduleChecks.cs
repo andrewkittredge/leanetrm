@@ -31,6 +31,7 @@ internal static class InstrumentScheduleChecks
         SideModelOracleChecks.InspectSchedules(Inspect, Capture);
         PhysicalGasSideChecks.Run(Inspect);
         PhysicalCrudeSideChecks.Run(Inspect);
+        CrudeAssessmentSideChecks.Run(Inspect);
         LngCargoChecks.Run(Inspect);
         OperatingBookChecks.Run(Inspect);
         RecForwardChecks.Run(Inspect);

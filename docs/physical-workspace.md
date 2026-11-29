@@ -2,13 +2,13 @@
 
 Status: implemented and locally qualified D322–D324 delivery workspace and D327 native assistant operations. Hosted activation remains separate.
 
-**Scheduling → Facilities & delivery** combines the existing gas setup, crude
-setup and facility quantity workflows under one sidebar entry. Delivery setup
-selects the commodity family; Quantities & allocations opens the shared facility
-ledger, including the D321 gas demo's explicit final-input acceptance and
-withdrawal. The workspace remembers its last section and delivery family during the
-visit. An account reset clears that navigation state. Existing page restoration
-continues to check the selected section's authority.
+The D322 workspace's original single entry has been reorganized. **Reference Data
+→ Locations & delivery → Delivery setup** opens gas or crude setup. **Scheduling
+→ Gas → Storage & allocations** opens the shared facility ledger, including the
+D321 gas demo's explicit final-input acceptance and withdrawal. Other operating
+views are listed under their [Scheduling desks](#scheduling-desks-d461).
+Page restoration and remembered navigation remain subject to the selected
+section's current authority.
 
 Natural gas starts the delivery setup view. This is a visible navigation choice,
 not a financial convention or a new booking default. Gas retains its delivery

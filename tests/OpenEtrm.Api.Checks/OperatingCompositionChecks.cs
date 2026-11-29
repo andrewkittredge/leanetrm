@@ -63,6 +63,9 @@ internal static class OperatingCompositionChecks
         Reject("operating_composition",v=>v["composition"]!["sides"]=new JsonArray());
         var delivery=json.DeepClone().AsObject();delivery["composition"]!["sides"]![0]!["kind"]="delivery";delivery["composition"]!["sides"]![0]!["paymentRule"]=null;
         var deliveredPlan=Prepare(delivery);RetainedPresentation(deliveredPlan,delivery,Prepare);
+        if(deliveredPlan.Preview.Valuation!.Sides[0].Rows.Any(row=>row.ValueTiming!="Instant")||
+            deliveredPlan.Preview.Valuation.Sides.Skip(1).SelectMany(side=>side.Rows).Any(row=>row.ValueTiming!="UtcPaymentDay"))
+            throw new Exception("Preview value dates must distinguish actual delivery instants from contractual payment dates.");
         var delivered=deliveredPlan.Instrument!.Sides[0].Side.GenerateSchedule().Rows[0];
         if(delivered.PaymentAt!=prepared.Grid[0].End)throw new Exception("Physical delivery is valued at the retained delivery boundary without a payment rule.");
         if(JsonSerializer.Serialize(request,new JsonSerializerOptions(JsonSerializerDefaults.Web)).Contains("composition"))throw new Exception("The optional composition extension must not rewrite retained v1 commands.");

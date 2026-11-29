@@ -29,7 +29,8 @@ internal static class ContractObservationSamples
     }
 
     internal static async Task<ImmutableArray<ContractObservationSample>> Read(NpgsqlConnection connection,PreviewDatabase database,
-        PreviewData data,InputFrame frame,ScheduleContext context,ImmutableArray<ContractObservationLookup> lookups,CancellationToken ct,ConnectedMarketEvidence? retained=null,History? histories=null)
+        PreviewData data,InputFrame frame,ScheduleContext context,ImmutableArray<ContractObservationLookup> lookups,CancellationToken ct,ConnectedMarketEvidence? retained=null,History? histories=null,
+        ImmutableHashSet<ContractObservationLookup>? singleHeadActuals=null)
     {
         ct.ThrowIfCancellationRequested();
         if(lookups.IsEmpty)return [];
@@ -63,10 +64,10 @@ internal static class ContractObservationSamples
                 evidence=matching[0];
             }
             return new ContractObservationSample(lookup,history.Model,
-                Select(history,frame,lookup,exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt),evidence));
+                Select(history,frame,lookup,exact.ContextId!.Value,SchedulePreview.ParseAt(exact.KnownAt),evidence,singleHeadActuals?.Contains(lookup)==true));
         })];
     }
-    internal static MarketSnapshot Select(PreviewData data,InputFrame frame,ContractObservationLookup lookup,Guid context,DateTimeOffset knownAt,ConnectedSampleEvidence? retained=null)
+    internal static MarketSnapshot Select(PreviewData data,InputFrame frame,ContractObservationLookup lookup,Guid context,DateTimeOffset knownAt,ConnectedSampleEvidence? retained=null,bool requireSingleActualHead=false)
     {
         lookup.Validate();
         var at=lookup.FixingAt<frame.At?lookup.FixingAt:frame.At;
@@ -86,6 +87,8 @@ internal static class ContractObservationSamples
         {
             var superseded=candidates.Select(row=>row.OptionalId("corrects_id")).OfType<Guid>().ToHashSet();
             candidates=candidates.Where(row=>!superseded.Contains(row.Id("id"))).ToArray();
+            if(requireSingleActualHead&&actual&&candidates.Length>1)
+                throw Invalid("The required assessment has conflicting visible source heads at its publication coordinate.");
         }
         candidates=candidates.Where(row=>row.Text("publication_state")=="final").ToArray();
         if(candidates.Length==0)throw new MarketDataException("missing_observation","The exact required contract observation is unavailable at the certified knowledge cutoff.");

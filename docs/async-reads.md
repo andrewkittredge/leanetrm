@@ -176,7 +176,7 @@ when formatting finishes after a newer selection.
 
 ## Qualification
 
-Run the owned synthetic qualification with installed stock PostgreSQL 18,
+Run the owned synthetic qualification with installed stock PostgreSQL 19,
 .NET from `global.json`, Python 3.12 or later, and Chromium:
 
 ```sh

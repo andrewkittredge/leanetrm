@@ -22,7 +22,7 @@ public sealed record ContractPriceCurveChoice(Guid Id,int Version,int Generation
     ImmutableArray<ContractPriceSourceChoice> Sources);
 public sealed record ContractPricePublicationChoice(Guid Id,int Version,string Name,string Implementation,
     ImmutableArray<ContractPriceIndexChoice> Indices);
-public sealed record ContractPriceIndexChoice(string Code,string Commodity,string Quote,string Symbol,string Statistic);
+public sealed record ContractPriceIndexChoice(string Code,string Name,string Commodity,string Quote,string Symbol,string Statistic);
 public sealed record ContractPriceTermsCatalog(Guid SnapshotId,bool CanWrite,ImmutableArray<ContractPriceCurveChoice> Curves,
     ImmutableArray<ContractPricePublicationChoice> Publications,ImmutableArray<string> MappingRules,ImmutableArray<string> SettlementSources,
     ImmutableArray<string> ObservationRules,ImmutableArray<string> PendingPolicies);
@@ -36,6 +36,7 @@ public static partial class CustomCurves
         {
             var saved=await new CustomCurvesStore(database).Read(connection,ct);
             var publications=await new PricePublicationStore(database).Read(connection,ct);
+            var names=await IndexDisplayNames.Read(connection,publications.SelectMany(p=>p.Indices).Select(i=>i.Key),ct);
             await using var permission=ScheduleStore.Command(connection,"SELECT security.market_access($1,'WriteMarketDefinitions') AND security.current_write_context()",database.Manifest.CatalogId);
             var canWrite=Equals(await permission.ExecuteScalarAsync(ct),true);
             var curves=ImmutableArray.CreateBuilder<ContractPriceCurveChoice>();
@@ -54,7 +55,7 @@ public static partial class CustomCurves
 
             return Results.Ok(new ContractPriceTermsCatalog(pin.RequireFrame().Id,canWrite,curves.ToImmutable(),
                 publications.Select(p=>new ContractPricePublicationChoice(p.Key.Id,p.Key.Version,p.Name,p.Implementation,
-                    p.Indices.Select(i=>new ContractPriceIndexChoice(i.Key.Code,i.Commodity.Code,i.Quote.Code,i.Symbol,i.Statistic)).ToImmutableArray())).ToImmutableArray(),
+                    p.Indices.Select(i=>new ContractPriceIndexChoice(i.Key.Code,names[i.Key].Name,i.Commodity.Code,i.Quote.Code,i.Symbol,i.Statistic)).ToImmutableArray())).ToImmutableArray(),
                 [ContractPriceMappings.SameDeliveryPeriod,ContractPriceMappings.ExplicitContracts],[ContractPriceTerms.ExchangeFinal,ContractPriceTerms.PublishedIndex,ContractPriceTerms.PublishedRelease,ContractPriceTerms.Derived],
                 [ContractPriceTerms.SingleAssessment],[ContractPriceTerms.RequireFinal]));
         })));

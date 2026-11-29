@@ -1,4 +1,4 @@
-import {curveName,displayInstant,displayDate,publicText} from './market-view.js';
+import {referenceName,friendly,curveName,displayInstant,displayDate,publicText} from './market-view.js';
 import {firstTradingText,futuresSelection,futuresContractKey,futuresContractLabel,type FuturesContract} from './futures-contract.js';
 import {createAvailableDatePicker} from './available-date-picker.js';
 
@@ -52,9 +52,9 @@ export function futuresInstrumentEditor(host:HTMLElement,ids:{contract:string;lo
 export function futuresTermRows(c:FuturesContract,zone:string,mark:(value:string,tick:string)=>string):(readonly [string,string])[]{
   return [
    ['Product',c.name],['Curve',curveName(c.curve)],['Delivery start',c.deliveryFrom],['Delivery end (exclusive)',c.deliveryTo],
-   ['Contract size',`${c.contractSize} ${c.unit} per lot`],['Nominal size',`${c.nominalSize} ${c.nominalUnit}`],['Quantity basis',c.lotBasis],
-   ['Currency',c.currency],['Settlement',c.settlementMethod],['Settlement index',c.index??'Physical delivery contract'],['Quote type',c.quoteKind??'outright'],
-   ...(c.basisSettlement?[["Basis benchmark",c.basisSettlement.benchmarkSeries.code] as const]:[]),
+   ['Contract size',`${c.contractSize} ${c.unit} per lot`],['Nominal size',`${c.nominalSize} ${c.nominalUnit}`],['Quantity basis',friendly(c.lotBasis)],
+   ['Currency',c.currency],['Settlement',c.settlementMethod],['Settlement index',c.index?referenceName(c.indexName,c.index):'Physical delivery contract'],['Quote type',c.quoteKind??'outright'],
+   ...(c.basisSettlement?[["Basis benchmark",referenceName(c.benchmarkName,c.basisSettlement.benchmarkSeries.code)] as const]:[]),
    ['Eligibility source',c.eligibilityNote??'No additional source note supplied'],['Lot factor',c.lotFactor??'Fixed contract total'],['Specification source',c.sourceUrl??'Source URL unavailable'],
    ['Quote multiplier',c.quoteMultiplier],['Execution tick',c.tick],['Settlement-price increment',c.clearingIncrement],['Minimum price',c.minimumPrice],['Maximum price',c.maximumPrice],
    [c.firstTrading===null&&c.firstTradingDate?'First trading date':c.firstTrading?`Actual first trading · ${zone}`:'Actual first trading',c.firstTrading===null&&c.firstTradingDate?`${displayDate(c.firstTradingDate)} · exact time unknown`:firstTradingText(c.firstTrading,zone)],[`Trading eligibility from · ${zone}`,displayInstant(c.eligibleFrom,zone)],[`Last trading (exclusive) · ${zone}`,displayInstant(c.lastTrading,zone)],[c.priceSource?.kind==='synthetic'?'Generated price':'Selected curve price',mark(c.mark,c.clearingIncrement)]

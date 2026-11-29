@@ -56,8 +56,8 @@ public static partial class SideScheduleInspection
     evaluation.SourceReceipt?.Cells.GetValueOrDefault(new(address.Instruction,address.Cell,evaluation.BaseScenarioId));
    var native=source as ScheduleNativePriceEvidence;
    var lookup=(source as ScheduleDatedPriceEvidence)?.Lookup??native?.Resolution.PeriodSelection?.Lookup;
-   var observation=(source as ScheduleContractObservationEvidence)?.Lookup;
-   var lineage=source switch{ScheduleOperatingPriceEvidence p=>p.Lineage,ScheduleDatedPriceEvidence p=>p.Resolution.Lineage,ScheduleContractObservationEvidence p=>p.Resolution.Lineage,
+   var observation=(source as ScheduleContractObservationEvidence)?.Lookup??(source as ScheduleAssessmentEvidence)?.Lookup.Select(evaluation.SourceReceipt!.Context.ValuationAt);
+   var lineage=source switch{ScheduleOperatingPriceEvidence p=>p.Lineage,ScheduleDatedPriceEvidence p=>p.Resolution.Lineage,ScheduleContractObservationEvidence p=>p.Resolution.Lineage,ScheduleAssessmentEvidence p=>p.Resolution.Lineage,
     ScheduleNativePriceEvidence p=>p.Resolution.ForwardLineage.Union(p.Resolution.PeriodSelection?.FixingLineage??ImmutableHashSet<ObservationKey>.Empty)
      .Union(p.Resolution.Anchor?.Lineage??ImmutableHashSet<ObservationKey>.Empty),_=>ImmutableHashSet<ObservationKey>.Empty};
    rows.Add(new(Key(address),row.Role,row.Operation,column.Kind,resolved?ExactNumberText.Format(new SignedRatio(column.Values[cell].Numerator,column.Values[cell].Denominator)):null,
