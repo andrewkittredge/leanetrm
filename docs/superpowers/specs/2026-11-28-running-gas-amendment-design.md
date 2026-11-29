@@ -1,6 +1,7 @@
 # Amending a running physical gas trade: design
 
-Status: the first increment is built under D470 and the second under D471. It specifies Slice 4 of
+Status: the first increment is built under D470, the second under D471 and
+the third under D472. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -240,9 +241,10 @@ the other between reading the head and writing.
    [Billing across bindings](#billing-across-bindings).
    Lifecycle billing, recorded payments and the operating worklist keep
    refusing an amended trade by name until a later increment.
-3. **The ticket and the screens**: the effective day in the amendment ticket,
-   retained days shown read-only, and every binding in Physical operations,
-   with a schedule view over a binding's coverage.
+3. **Built (D472). The ticket and the screens**: the effective day in the
+   amendment ticket, retained days shown read-only, and every binding in
+   Physical operations, with a schedule view over a binding's coverage. A
+   payment across a binding's edge is refused for display, not split.
 
 ## Verification
 

@@ -24,7 +24,12 @@ public sealed record TicketTradeRequest([property:JsonRequired]FuturesReadReques
 internal sealed record GasTicketActions(GasTicketAvailability Amend,GasTicketAvailability CloseOut,GasTicketAvailability Record,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]GasExerciseAction? RecordExercise,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]GasSwingAction? RecordSwing);
-internal sealed record GasTicketAvailability(bool Allowed,string? Reason);
+// Policy names the amendment the ticket offers: the whole replacement of an unstarted trade, or the running amendment
+// from a gas day the ticket states.
+internal sealed record GasTicketAvailability(bool Allowed,string? Reason,
+ [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]string? Policy=null);
+// A binding of the head revision: the instrument and the gas days it governs, half-open, null unbounded.
+internal sealed record GasTicketBinding(Guid InstrumentId,string? CoverageFrom,string? CoverageTo);
 
 // Deal ticket reads for physical gas: choices and lookups from the gas catalog under the read's
 // context, and a booked trade as the ticket draft of its terms.
@@ -173,7 +178,11 @@ public sealed class GasTicketStore(PreviewDatabase database)
   var actions=new GasTicketActions(GasTicket.Retired(terms)?new(false,"This retained strict daily index form is read-only. Book a new trade using named index pricing."):
    await GasAmendments.Action(c,database.Manifest.CatalogId,body.TradeId,body.BindingId,body.Revision,frame.At,working,ct),new(false,CloseOutReason),
    new(composed&&refused is null,!composed?SinglePointRecordReason:refused?.Message??(swing is not null?"Swing quantities follow the commercial election and the retained delivery evidence for each day.":followed?FollowedRecordReason:RecordReason)),exercise,swing);
-  var ticket=new{snapshotId=frame.Id,draft=GasTicket.Reopen(terms),definitionRevisionId=terms.DefinitionRevisionId,schedule=value?.Schedule,summaries=value?.Summaries,
+  // Every binding of the revision, so an amendment shows the days each keeps.
+  var bindings=(await PreviewDatabase.Rows(c,"SELECT json_build_object('instrument_id',instrument_id,'coverage_from',coverage_from,'coverage_to',coverage_to)::text "+
+   "FROM trading.gas_revision_bindings WHERE(catalog_id,trade_id,revision)=($1,$2,$3) ORDER BY ordinal",[database.Manifest.CatalogId,body.TradeId,body.Revision],ct))
+   .Select(b=>new GasTicketBinding(b.Id("instrument_id"),b.OptionalText("coverage_from"),b.OptionalText("coverage_to"))).ToArray();
+  var ticket=new{snapshotId=frame.Id,draft=GasTicket.Reopen(terms),bindings,definitionRevisionId=terms.DefinitionRevisionId,schedule=value?.Schedule,summaries=value?.Summaries,
    scheduleRefusal=unavailable??value?.ScheduleRefusal,quantityUnit=value?.QuantityUnit??position.Physical[0].Text("unit"),measures=value?.Measures,
    scheduleEntries=GasTicket.ScheduleEntries(execution.Members),imbalanceRows=value?.ImbalanceRows??[],unassessedDays=value?.UnassessedDays??0,incomplete=value?.Incomplete??false,
    currency=value?.Currency??position.Currency.Code,links=value?.Links??[],sideSlots=value?.SideSlots??execution.Members.ToImmutableDictionary(m=>m.Code,m=>m.Slot),

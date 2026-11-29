@@ -1,7 +1,7 @@
 # Amending a running trade: design
 
 Status: the first three slices below are implemented (D439, D440, D441), the
-third within the limits it states, and the first two increments of the fourth (D470, D471). The remaining slices are designed here and not
+third within the limits it states, and the first three increments of the fourth (D470 to D472). The remaining slices are designed here and not
 built. This document records the contract, the
 alternatives considered and the facts that decide the order of work.
 

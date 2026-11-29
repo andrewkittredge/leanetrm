@@ -483,7 +483,8 @@ public sealed class GasCompositionStore(PreviewDatabase database)
      rows.Add(new{day=day.OperatingDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),day.Start,day.End,quantity=Ratio(q),quantitySource=selected?.Source??"contractual",meter=PhysicalGasStore.Meter(data,meters,day.OperatingDate,setup)});}
     quantities.Add(member.Code,qtotal??=ExactQuantity.FromRatio(new(0,1),member.Assignment.Quote.Quantity));
    }
-   // The schedule projection covers a whole instrument. A cash total over part of one is not stated from it.
+   // This total is of the whole instrument's projection. A binding over part of one states its cash only in its schedule,
+   // which shows the values wholly inside the days it governs.
    else if(held?.Coverage is null)
    {
     var q=ScheduleViews.TotalQuantity(sideView with{Recorded=null},member.Clock.Boundary);
@@ -499,15 +500,14 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   var links=!view?Array.Empty<object>():members.Where(m=>m.Role=="physical"&&m.Source is not null).Select(m=>{var receipt=quantities[m.Source!];var delivery=quantities[m.Code];var fuel=receipt.Add(delivery.Scale(Number("-1")));return(object)new{source=m.Source,target=m.Code,m.Formula,m.Fraction,receipt=receipt.ToExactString(),delivery=delivery.ToExactString(),fuel=fuel.ToExactString()};}).ToArray();
   // The schedule is a display projection: a trade it cannot show keeps its valuation and reports why.
   ScheduleView? schedule=null;GasScheduleRefusal? refusal=null;
-  if(views is not null&&held?.Coverage is not null)
-   refusal=new("schedule_view","This binding governs part of its instrument. Its schedule is not drawn from the whole instrument's projection.");
-  else if(views is not null)
+  // A binding that governs part of its instrument shows the days it governs.
+  if(views is not null)
    try
    {
     var clock=members.Where(m=>m.Role=="physical").Select(m=>m.Clock).Distinct().ToArray();
     if(clock.Length!=1)throw new MarketDataException("schedule_view","A gas schedule view requires every physical side to share one gas-day clock.");
     schedule=ScheduleViews.Build(views.ToImmutable(),GasTicket.Description.Levels,clock[0].Boundary,
-     independentIntervals:members.Any(m=>m.Owned is not null));
+     independentIntervals:members.Any(m=>m.Owned is not null),coverage:held?.Coverage);
    }
    catch(MarketDataException error)when(error.Code is "schedule_view" or "gas_day_boundary"){refusal=new(error.Code,error.Message);}
   // No contract-against-market measure is defined for these sides yet, so none is reported.

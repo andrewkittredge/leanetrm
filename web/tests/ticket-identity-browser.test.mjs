@@ -12,7 +12,7 @@ async function fixture(work,levels=['month','day'],amend=false){
    const cells={'physical-1.quantity':{value:'1000',sources:['contract']}};
    const row=(key,parent,level)=>({key,parent,level,start:'',end:'',operatingDate:null,cells,delivered:false});
    const preview={source:{definitionRevisionId:'definition-a',referenceCatalogId:'reference-catalog',referenceRevisionId:'reference-a'},schedule:{levels:['month','day'],valuationAt:'2041-01-01T00:00:00Z',deliveredLeaves:0,leaves:1,delivered:null,remaining:null,totals:cells,rows:[row('2041-02',null,'month'),row('2041-02-01','2041-02','day')]},summaries:[],links:[],scheduleRefusal:null,quantityUnit:'MMBtu'};
-   const trade={...preview,definitionRevisionId:'retained-definition',draft:{product:description.product,version:1,trade:{reference:'Retained'},sides:[{kind:'physical',code:'physical-1',values:{}}]},quantityPolicy:'synthetic_quantity',sideSlots:{'physical-1':9},snapshotId:'frame-a',context:{contextId:'ticket-cutoff-a',effectiveOn:'2041-01-01',knownAt:'2041-01-01T18:00:00Z'},actions:{amend:{allowed:${amend},reason:${amend?'null':"'No'"}},closeOut:{allowed:false,reason:'No'},record:{allowed:true,reason:'Record day'}}};
+   const trade={...preview,definitionRevisionId:'retained-definition',draft:{product:description.product,version:1,trade:{reference:'Retained'},sides:[{kind:'physical',code:'physical-1',values:{}}]},quantityPolicy:'synthetic_quantity',sideSlots:{'physical-1':9},snapshotId:'frame-a',context:{contextId:'ticket-cutoff-a',effectiveOn:'2041-01-01',knownAt:'2041-01-01T18:00:00Z'},bindings:${JSON.stringify(amend==='running'?[{instrumentId:'binding-old',coverageFrom:null,coverageTo:'2041-02-01'},{instrumentId:'binding-a',coverageFrom:'2041-02-01',coverageTo:null}]:[{instrumentId:'binding-a',coverageFrom:null,coverageTo:null}])},actions:{amend:{allowed:${!!amend},reason:${amend?'null':"'No'"},policy:${amend==='running'?"'running_gas_composition_forward_v1'":amend?"'future_gas_composition_replace_v1'":'null'}},closeOut:{allowed:false,reason:'No'},record:{allowed:true,reason:'Record day'}}};
    window.actor='actor-a';window.callbacks=[];window.calls=[];window.bookings=[];window.release=null;window.done=false;window.nativeSchedules=[];window.useNative=false;window.holdTrade=false;window.releaseTrade=null;window.advanceQuantityContext=()=>{trade.context={...trade.context,contextId:"ticket-cutoff-b",knownAt:"2041-01-01T19:00:00Z"};trade.schedule.rows.find(r=>r.level==="day").cells={"physical-1.quantity":{value:"1050",sources:["nominated"]}};};
    const api=async(path,body)=>{
     calls.push({path,body});
@@ -54,13 +54,43 @@ test('gas amendment edits retained terms and saves a new revision through the am
   })()`);
   const sent=await evaluate("calls.find(c=>c.path==='tickets/amend').body");
   assert.equal(sent.tradeId,'trade-a');assert.equal(sent.bindingId,'binding-a');assert.equal(sent.expectedRevision,1);
-  assert.equal(sent.reason,'Synthetic correction');assert.equal(sent.policy,'future_gas_composition_replace_v1');
+  assert.equal(sent.reason,'Synthetic correction');assert.equal(sent.policy,'future_gas_composition_replace_v1');assert.equal('effectiveDay' in sent,false);
+  assert.equal(await evaluate("document.querySelector('[data-role=effective-day]').closest('section').hidden"),true,'a whole replacement states no effective day');
   assert.equal(sent.definitionRevisionId,'retained-definition');
   assert.equal(sent.draft.trade.reference,'Amended terms');
   assert.equal(await evaluate("calls.some(c=>c.path==='tickets/book')"),false);
   await evaluate('(async()=>{release();await until(()=>callbacks.length===1);})()');
   assert.deepEqual(await evaluate('callbacks'),[{tradeId:'trade-a'}]);
  },['month','day'],true);
+});
+
+test('a running gas amendment states its effective gas day, keeps earlier days read-only and retains the day with a lost reply',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate('(async()=>{await open(false,false,true);await until(()=>!!document.querySelector("[data-role=effective-day]"));})()');
+  assert.equal(await evaluate("document.querySelector('[data-role=effective-day]').type"),'date');
+  // The terms each binding keeps are shown, and none of them can be edited here.
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-role=retained-days] li')].map(li=>li.textContent)"),
+   ['Gas days before 2041-02-01 · earlier terms, kept before the effective day','Gas days from 2041-02-01 · current terms, kept before the effective day']);
+  assert.equal(await evaluate("document.querySelectorAll('[data-role=retained-days] input').length"),0);
+  await evaluate(`(async()=>{
+   const reason=document.querySelector('[data-role=amendment-reason]');reason.value='Synthetic change from a day';reason.dispatchEvent(new Event('input'));
+   const day=document.querySelector('[data-role=effective-day]');day.value='2041-02-10';day.dispatchEvent(new Event('input'));
+   await until(()=>calls.some(c=>c.path==='tickets/amend-preview'&&c.body.effectiveDay==='2041-02-10'));
+   await until(()=>document.querySelector('.ticket-status')?.dataset.kind==='current');
+  })()`);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-role=retained-days] li')].map(li=>li.textContent)"),
+   ['Gas days before 2041-02-01 · earlier terms, kept as booked','Gas days from 2041-02-01 to 2041-02-09 · current terms, kept as booked','Gas days from 2041-02-10 · the terms stated below']);
+  // A changed day makes the reviewed preview stale until it is previewed again.
+  await evaluate(`(async()=>{const day=document.querySelector('[data-role=effective-day]');day.value='2041-02-11';day.dispatchEvent(new Event('input'));
+   await until(()=>calls.some(c=>c.path==='tickets/amend-preview'&&c.body.effectiveDay==='2041-02-11'));await until(()=>document.querySelector('.ticket-status')?.dataset.kind==='current');
+   document.querySelector('.ticket-book').click();await until(()=>bookings.length===1);})()`);
+  const sent=await evaluate("calls.find(c=>c.path==='tickets/amend').body");
+  assert.equal(sent.policy,'running_gas_composition_forward_v1');assert.equal(sent.effectiveDay,'2041-02-11');assert.equal(sent.bindingId,'binding-a');
+  // The reply is lost: a reopened ticket keeps the day it sent, and cannot change it.
+  await evaluate('(async()=>{ticket.destroy();await open(false,false,true);await until(()=>!!document.querySelector("[data-role=effective-day]"));})()');
+  assert.equal(await evaluate("document.querySelector('[data-role=effective-day]').value"),'2041-02-11');
+  assert.equal(await evaluate("document.querySelector('[data-role=effective-day]').disabled"),true);
+ },['month','day'],'running');
 });
 
 test('an amendment with a lost reply remains recoverable when ticket metadata cannot load',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
@@ -149,6 +179,8 @@ test('a late day-record reply leaves the reopened ticket able to check its origi
   })()`);
   assert.equal(await evaluate("calls.filter(c=>c.path==='gas/quantities/status').length"),1);
   assert.equal(await evaluate("document.querySelector('.ticket-record')===null"),true);
+  // The day is read under the binding the ticket opened: an amended trade's days belong to one binding each.
+  assert.deepEqual(await evaluate("[...new Set(calls.filter(c=>c.path==='gas/quantities/read').map(c=>c.body.bindingId))]"),['binding-a']);
  });
 });
 

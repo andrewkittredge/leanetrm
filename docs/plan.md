@@ -1,5 +1,9 @@
 # Delivery plan and acceptance criteria
 
+D472 states the effective gas day in the deal ticket's amendment of a running
+gas trade, shows the days each binding keeps, draws a binding's schedule over
+the days it governs and reads each binding's days in Physical operations.
+
 D471 bills an amended gas trade's days under the binding that governs each day,
 and one monthly bill holds the determinations of every binding. Scheduled and
 dispatched lifecycle billing and the billing worklist still read one binding per
@@ -8,9 +12,10 @@ trade and refuse an amended trade by name.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: the effective day in
-the deal ticket and the bindings on the delivery and trade screens; recorded
-payments, lifecycle billing and the billing worklist across bindings; and
+position valued over its own days. Remaining, in order: recorded payments,
+lifecycle billing and the billing worklist across bindings; a schedule view of
+a payment that crosses a binding's edge; delivery operations of an amended
+trade; and
 carrying delivery operations, facility and transport links, rights and cash-out
 across an amendment.
 

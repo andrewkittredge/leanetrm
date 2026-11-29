@@ -150,11 +150,13 @@ def check_restrictions(c,query,manifest,terms,context):
     later=next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))
     after={**context,'snapshotId':later['id']}
     started=c.call('trading/gas',dict(context={**after,'convention':'trading_workspace_v1'},tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1,instrumentType='physical_gas'))['amend']
-    assert not started['allowed'] and 'future' in started['reason']
+    # This trade delivers on 1 January only: by 15 January the day after it has started too, so no day can take new terms.
+    assert not started['allowed'] and started['reason'].startswith('Every gas day this trade could take new terms from has started'),started
     c.call('gas/quantities/record',dict(context=after,tradeId=saved['tradeId'],expectedRevision=1,operationId=str(uuid4()),obligationId=obligation,
         kind='nominated',status='provisional',day='2021-01-01',quantity='98',evidence='Synthetic nomination',expectedPreviousId=None))
     blocked=read(saved)
-    assert not blocked['actions']['amend']['allowed'] and 'operational quantities' in blocked['actions']['amend']['reason']
+    # A recorded quantity refuses the whole replacement; the forward amendment keeps the day it was recorded for.
+    assert blocked['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},blocked['actions']['amend']
     request=dict(context=context,draft=blocked['draft'],tradeId=saved['tradeId'],bindingId=saved['instrumentId'],expectedRevision=1,
         definitionRevisionId=short['definitionRevisionId'],reason='Synthetic correction',policy='future_gas_composition_replace_v1')
     assert c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_operational'
