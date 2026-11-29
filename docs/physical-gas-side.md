@@ -498,10 +498,16 @@ when it was evaluated before the amendment's terms were in force
 (`gas_billing_revised`). The next scan schedules such a day under the latest
 terms.
 
-Any read that names an amended trade without a binding refuses it. Facility
-allocation choices, facility and route allocations and delivery operations
-resolve only the head revision's instrument, as before, so they do not offer a
-retained binding's days; a retained binding still needs market inputs for the
+Delivery operations act on one binding at a time (D480): an operation's binding
+is its obligation's, a preview or read may name it, and a day or service terms
+outside it refuse with `gas_operations_binding`; a read of a trade with several
+bindings names one. Facility choices offer each binding's obligation on the
+days that binding governs, and the facility ledger and the trade's facility
+allocations count a line on any binding. A trade that already has delivery
+operations still refuses an amendment (`gas_amendment_operational`).
+
+Any read that names an amended trade without a binding refuses it. A retained
+binding's schedule view is not drawn, and it still needs market inputs for the
 days it no longer governs.
 
 ## Future composition amendments

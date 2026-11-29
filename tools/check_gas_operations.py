@@ -166,6 +166,13 @@ def run_checks(url, query, manifest):
     for ref,submitted,phase in [('before','2020-12-31T12:00:00Z','before_flow'),('during','2021-01-01T12:00:00Z','intraday'),('retro','2021-01-03T12:00:00Z','retro')]:
         p=nomination('synthetic-'+ref,submitted=submitted);assert c.call('gas/operations/preview',p)['review']['phase']==phase
     n,ncommand=write(nomination('synthetic-nomination'))
+    # A read naming the trade's one binding states the balances of that binding's own accounts; one naming none is unchanged (D480).
+    import json
+    instrument=query(f"SELECT instrument_id FROM trading.gas_trade_revisions WHERE trade_id='{trades[0]}' AND revision=1;")
+    own=set(json.loads(query(f"SELECT json_agg(id)::text FROM trading.gas_delivery_obligations WHERE trade_id='{trades[0]}';")))
+    unscoped=state();scoped=c.call('gas/operations/read',dict(context=after,tradeId=trades[0],day=day,bindingId=instrument))
+    assert {b['accountId'] for b in unscoped['balances']}=={a['id'] for a in unscoped['state']['accounts']},unscoped['balances']
+    assert {b['accountId'] for b in scoped['balances']}=={a['id'] for a in scoped['state']['accounts'] if a['origin_obligation_id'] in own}=={accounts[0]['id']},scoped['balances']
     assert c.call('gas/operations/status',dict(operationId=ncommand['operationId']))==n
     def response(parent,kind,side,quantity,decision='approved',previous=None):
         return request('response',dict(nominationId=parent if kind=='nomination' else None,imbalanceId=parent if kind=='imbalance' else None,side=side,decision=decision,quantity=quantity,externalReference='synthetic-'+side,respondedAt='2021-01-10T00:00:00Z',expectedPreviousId=previous,evidence='Synthetic '+side+' response'))
