@@ -40,6 +40,8 @@ async function fixture(work,{single=false,windows=[]}={}){
     await until(()=>[...document.querySelectorAll('.dock-menu [role=menuitem]')].some(i=>i.textContent===item));
     [...document.querySelectorAll('.dock-menu [role=menuitem]')].find(i=>i.textContent===item).click();};
    window.groupRows=()=>[...document.querySelectorAll('.side-schedule-inspection .dock-group')].map(g=>[...g.querySelectorAll('.tabulator-tableholder .tabulator-row')].filter(r=>r.offsetParent!==null).map(r=>r.dataset.rowKey.split('|')[0]).filter((v,i,a)=>a.indexOf(v)===i));
+   // A settled status precedes the grid drawing its rows; a row's calculation button is waited for before it is pressed.
+   window.calculation=async(n=0)=>{await until(()=>document.querySelectorAll('.inspection-calculation').length>n);return document.querySelectorAll('.inspection-calculation')[n];};
    window.done=()=>/^[\\d,]+ (of [\\d,]+ )?(rows|delivery windows)/.test(statusText())&&!statusText().startsWith('Reading');
    window.mount=()=>{window.dispose=mountSideScheduleInspection(find('#host'),{api,...${single?'{side:{slot:0}}':'{}'},onDenied:()=>{denied++;},position:{context:{snapshotId:'snapshot',knowledgeMode:'current',convention:'trading_workspace_v1'},tradeId:'trade',bindingId:'binding',revision:2,instrumentType:'physical_gas'},instant:x=>window.displayInstant?.(x)??x});};
   })()`);
@@ -212,7 +214,7 @@ test('a view taken down reads nothing more, and a late answer draws nothing',{sk
 
 for(const refusal of ['access_denied','position_unavailable','position_facts','side_schedule_missing'])test(refusal+' clears previously authorized rows and active controls and notifies the parent',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
-  await evaluate(`(async()=>{total=3;mount();await until(done);deny='${refusal}';find('.inspection-calculation').click();await until(()=>statusText().includes('Access revoked'));})()`);
+  await evaluate(`(async()=>{total=3;mount();await until(done);deny='${refusal}';(await calculation()).click();await until(()=>statusText().includes('Access revoked'));})()`);
   assert.equal(await evaluate('denied'),1);
   assert.equal(await evaluate("find('.inspection-panes').children.length+document.querySelectorAll('.inspection-rows,.dock-tab').length"),0);
   assert.equal(await evaluate("find('.inspection-evidence').children.length"),0);
@@ -246,7 +248,7 @@ test('unknown payment timing cannot silently become a contractual date',{skip:!b
 
 test('ordinary calculation read failure retains the authorized schedule and permits retry',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
-  await evaluate("(async()=>{total=3;mount();await until(done);deny='temporary_service_failure';find('.inspection-calculation').click();await until(()=>find('.inspection-evidence').textContent.includes('Access revoked'));})()");
+  await evaluate("(async()=>{total=3;mount();await until(done);deny='temporary_service_failure';(await calculation()).click();await until(()=>find('.inspection-evidence').textContent.includes('Access revoked'));})()");
   assert.equal(await evaluate('denied'),0);
   assert.equal(await evaluate("cellText('0|10:0','pv')"),'320');
   await evaluate("(async()=>{deny=false;find('.inspection-calculation').click();await until(()=>find('.inspection-steps'));})()");
@@ -306,7 +308,7 @@ test('a selected ticket Side reads only that Side and names no Side column',{ski
 
 test('calculation paging retains its table and horizontal place until the replacement is ready',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
-  await evaluate("(async()=>{total=3;mount();await until(done);find('.inspection-calculation').click();await until(()=>find('.inspection-steps'));const style=document.createElement('style');style.textContent='.inspection-steps{width:240px;overflow:auto}';document.head.append(style);const steps=find('.inspection-steps');steps.scrollLeft=120;window.oldSteps=steps;holdCalculation=true;find('.inspection-calculation').click();await until(()=>held.length===1);})()");
+  await evaluate("(async()=>{total=3;mount();await until(done);(await calculation()).click();await until(()=>find('.inspection-steps'));const style=document.createElement('style');style.textContent='.inspection-steps{width:240px;overflow:auto}';document.head.append(style);const steps=find('.inspection-steps');steps.scrollLeft=120;window.oldSteps=steps;holdCalculation=true;find('.inspection-calculation').click();await until(()=>held.length===1);})()");
   assert.equal(await evaluate("oldSteps.isConnected&&find('.inspection-evidence').inert&&find('.inspection-evidence').getAttribute('aria-busy')==='true'"),true);
   await evaluate("(async()=>{held.shift()();await until(()=>find('.inspection-steps')!==oldSteps);})()");
   assert.equal(await evaluate("find('.inspection-steps').scrollLeft"),120);
@@ -317,7 +319,7 @@ test('calculation paging retains its table and horizontal place until the replac
 for(const zone of ['America/Chicago','Asia/Kathmandu'])test('calculation payment dates stay contractual in '+zone,{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   await evaluate(`(async()=>{window.displayInstant=x=>new Intl.DateTimeFormat('en-US',{timeZone:'${zone}',dateStyle:'medium',timeStyle:'short'}).format(new Date(x));total=1;mount();await until(done);
-   const buttons=document.querySelectorAll('.inspection-calculation');buttons[1].click();await until(()=>find('.inspection-steps')&&reads.at(-1).body.sideSlot===1);})()`);
+   (await calculation(1)).click();await until(()=>find('.inspection-steps')&&reads.at(-1).body.sideSlot===1);})()`);
   assert.equal(await evaluate("find('.inspection-steps tbody tr').children[8].textContent"),'Feb 10, 2041');
   assert.equal(await evaluate("find('.inspection-steps tbody tr').children[11].textContent"),await evaluate("displayInstant('2041-01-01T12:00:00Z')"));
   await evaluate("(async()=>{document.querySelectorAll('.inspection-calculation')[0].click();await until(()=>reads.at(-1).body.sideSlot===0&&!find('.inspection-evidence').inert);})()");
