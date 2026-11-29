@@ -1,3 +1,4 @@
+import type {GasBinding} from './gas-retained-days.js';
 import type {SwingAction,SwingContract,SwingReport} from './ticket-swing.js';
 import type {SideCalendarPolicy,CalendarPurposes,SideCalendarCatalogRow} from './side-calendar.js';
 import type {CatalogueSource} from './market-navigation.js';
@@ -36,7 +37,8 @@ export type ScheduleViewRow={key:string;parent:string|null;level:string;start:st
 export type ScheduleView={unassessedDays?:number;incomplete?:boolean;levels:string[];rows:ScheduleViewRow[];totals:Record<string,ScheduleViewCell>;delivered:Record<string,ScheduleViewCell>|null;remaining:Record<string,ScheduleViewCell>|null;deliveredLeaves:number;leaves:number;valuationAt:string;progressBasis?:'native_schedule_rows_v1';groups?:ExerciseGroup[]};
 export type ScheduleRefusal={code:string;message:string};
 export type TicketSummary={side:string;billedQuantity:string|null;amount:string|null;againstMarket:string|null};
-export type TradeAction={allowed:boolean;reason:string};
+// policy names the amendment an allowed amend action offers: the whole replacement, or the running amendment from a stated gas day.
+export type TradeAction={allowed:boolean;reason:string;policy?:string|null};
 // record says whether this reader may record a booked side's day quantities here, by the record operation's own rule, and why not.
 export type ExerciseAction={allowed:boolean;reason:string|null;label:string;preparePath:string;recordPath:string;
  tradeId:string;instrumentId:string;expectedRevision:number;readContextId:string|null;outcomes:TicketChoice[];
@@ -49,7 +51,7 @@ export type TicketLink={source:string;target:string;formula:string;fraction:stri
 export type TicketPreview={swingContract?:SwingContract;context?:{knownAt:string};swingRights?:SwingReport[]|null;scheduleEntries?:TicketScheduleEntry[];imbalanceRows?:ImbalanceReportRow[];unassessedDays?:number;incomplete?:boolean;source:CatalogueSource;schedule:ScheduleView|null;summaries:TicketSummary[]|null;scheduleRefusal:ScheduleRefusal|null;quantityUnit:string;currency?:string;links:TicketLink[];groups?:ExerciseGroup[]|null;sideGroups?:InstrumentSideGroup[];sideGroupsReason?:string|null};
 // quantityPolicy is the daily quantity selection the booked schedule shows, or null for a trade that records no daily quantities.
 export type FacilityAllocationTrack={obligationId:string;sideCode:string;day:string;quantity:string|null;unit:string;state:'planned'|'no_current_allocation';finalQuantity?:string|null;finalState?:string};
-export type TicketTrade=TicketPreview&{measures?:GasMeasures|null;draft:TicketDraft;retainedChoices?:Record<string,TicketChoice[]>;lifecycleTarget?:LifecycleTarget;definitionRevisionId:string;snapshotId:string;context:{contextId:string;effectiveOn:string;knownAt:string};sideSlots:Record<string,number>;actions:TradeActions;quantityPolicy:string|null;facilityAllocations:FacilityAllocationTrack[]};
+export type TicketTrade=TicketPreview&{bindings?:GasBinding[];measures?:GasMeasures|null;draft:TicketDraft;retainedChoices?:Record<string,TicketChoice[]>;lifecycleTarget?:LifecycleTarget;definitionRevisionId:string;snapshotId:string;context:{contextId:string;effectiveOn:string;knownAt:string};sideSlots:Record<string,number>;actions:TradeActions;quantityPolicy:string|null;facilityAllocations:FacilityAllocationTrack[]};
 export type TicketReceipt={operationId:string;tradeId:string;instrumentId:string;revision:number;unchanged?:boolean};
 
 export type TicketScheduleEntry={code:string;owner:string;kind:string;name:string};

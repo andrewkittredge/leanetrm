@@ -9,6 +9,10 @@ The bounded local implementation includes native admission, retained history,
 scenario risk, populated upgrades and the ticket-to-cash workflow. Qualification
 and remaining boundaries are recorded in that contract.
 
+D472: a gas trade read's amend action names the policy it offers, and a running
+amendment's effective day is stated in the ticket, never chosen. A schedule
+view takes an optional binding coverage and shows only the values inside it.
+
 D471 resolves a daily gas billing claim, named by payment slot and gas day, to
 the binding of the head revision that governs the day. A determination's
 revision reference names a binding, and a monthly bill expects each binding's

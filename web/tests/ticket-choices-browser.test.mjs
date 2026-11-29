@@ -23,7 +23,7 @@ async function fixture(work,amend=false,lateForecast=false,swing=false){
    const api=async(path,body)=>{
     calls.push({path,body});
     if(path==='tickets/description')return description;
-    if(path==='tickets/trade')return {...preview,draft,definitionRevisionId:'definition',actions:{amend:{allowed:true,reason:null},closeOut:{allowed:false,reason:'No'},record:{allowed:false,reason:'No'}}};
+    if(path==='tickets/trade')return {...preview,draft,definitionRevisionId:'definition',actions:{amend:{allowed:true,reason:null,policy:'future_gas_composition_replace_v1'},closeOut:{allowed:false,reason:'No'},record:{allowed:false,reason:'No'}}};
     if(path==='tickets/preview'||path==='tickets/amend-preview')return window.holdPreview?new Promise(resolve=>window.releasePreview=()=>resolve(preview)):preview;
     if(path==='tickets/amend')return {operationId:body.operationId,tradeId:'trade',instrumentId:'replacement',revision:2};
     if(path==='tickets/lookup')return {value:'100',source:{kind:'suggestion',label:'Suggested quantity'}};

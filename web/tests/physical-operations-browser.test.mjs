@@ -25,6 +25,8 @@ test('native delivery navigation opens the requested binding in the native deliv
  assert.deepEqual(r.calls.map(call=>call.path),['physical/operations/directory','gas/quantities/read','trading/gas']);
  assert.ok(r.calls.every(call=>call.body.context.snapshotId==='explicit-financial-close'));
  assert.equal(r.calls[1].body.context.convention,'physical_gas_fixed_quantity_v4');
+ // Each binding of an amended trade is a row of its own: the delivery tab reads the days of the binding it opened.
+ assert.equal(r.calls[1].body.bindingId,'instrument');
 }));
 
 test('a late delivery-page failure reports the row cleared when its widgets are removed',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div><div id="editor-shelf"></div>',async evaluate=>{

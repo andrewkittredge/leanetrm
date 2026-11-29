@@ -294,7 +294,7 @@ def check_ticket_operations(c,context,cat,description,body,view,query,manifest):
     opened=c.call('tickets/trade',{'context':context,'tradeId':fact['tradeId'],'bindingId':fact['bindingId'],'revision':fact['revision']})
     assert opened['draft']==draft,(opened['draft'],draft)
     assert opened['schedule']==view and opened['summaries']==preview['summaries'] and opened['scheduleRefusal'] is None and opened['quantityUnit']==preview['quantityUnit']
-    assert opened['actions']['amend']=={'allowed':True,'reason':None} and opened['actions']['closeOut']['allowed'] is False,opened['actions']
+    assert opened['actions']['amend']=={'allowed':True,'reason':None,'policy':'future_gas_composition_replace_v1'} and opened['actions']['closeOut']['allowed'] is False,opened['actions']
     assert opened['links']==preview['links']==[] and opened['quantityPolicy']=='operational_projection_v1',(opened['links'],opened['quantityPolicy'])
     # A daily quantity recorded through its own operation shows on that day of the booked schedule, with its kind as the source, and in
     # the month's quantity; the amounts stay the contract's. A retry with the same operation receives its first outcome.
@@ -306,7 +306,8 @@ def check_ticket_operations(c,context,cat,description,body,view,query,manifest):
     assert c.call('gas/quantities/record',record)==receipt and c.call('gas/quantities/status',{'operationId':record['operationId']})['revisionId']==receipt['revisionId'],receipt
     recorded=c.call('tickets/trade',{'context':context,'tradeId':fact['tradeId'],'bindingId':fact['bindingId'],'revision':fact['revision']})['schedule']
     cells={r['key']:r['cells'] for r in recorded['rows']};before={r['key']:r['cells'] for r in view['rows']}
-    assert cells['2021-01-05']['physical.quantity']=={'value':'-9000','sources':['nominated']},cells['2021-01-05']['physical.quantity']
+    shown=cells['2021-01-05']['physical.quantity']
+    assert (shown['value'],shown['sources'],shown['incomplete'])==('-9000',['nominated'],False),shown
     assert cells['2021-01-05']['physical.amount']==before['2021-01-05']['physical.amount'] and cells['2021-01-04']==before['2021-01-04'],cells['2021-01-05']
     # The recorded day's amount is still the contract's, and its sources say so: quantity times price need not equal it on that day.
     assert 'contract' in cells['2021-01-05']['physical.amount']['sources'],cells['2021-01-05']['physical.amount']
