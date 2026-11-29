@@ -8665,14 +8665,32 @@ a member that runs out leaves its own last day as the cursor. `refusedTrades`
 stays in the contract and is empty.
 
 A billing occurrence names its binding: `gas_daily_billing_v2` hashes the
-catalog, trade, binding instrument, slot and day. A job saved under the
-unbound `gas_daily_billing_v1` identity keeps it. A job names the revision it
-was made under; it is admitted and runs while its binding is a binding of that
-revision and governs its day in the latest one, and the action it sends bills
-under the latest revision. A dispatched action targets the binding that
-governs its day (`gas_billing_conflict` otherwise). An assessment names a
-binding of its revision, uses the quantity that binding holds and reads that
-binding's determinations. The shared facility target resolver, which billing and delivery
-reads use to state a day's contract, resolves a day of a retained binding
-against that binding: its instrument, the quantity it holds and its coverage.
-A trade with one binding resolves exactly as before.
+catalog, trade, binding instrument, slot and day. A new job names the latest
+revision and this identity (`lifecycle_schedule_settings` otherwise); a job
+saved under an earlier revision or the unbound `gas_daily_billing_v1` identity
+keeps it, and its review offer names the identity it was saved with. A job
+runs while its binding is a binding of its revision and governs its day in the
+latest one. Billing is under the trade's latest terms: a job evaluated before
+they were in force cannot bill under them and does not bill under the terms
+they replaced, so it is refused by name (`gas_billing_revised`). The action a
+job sends names the revision its pinned evaluation reads, which is then the
+latest; nothing substitutes current terms for the ones the job read.
+
+A dispatched child names the trade revision its day was assessed under, and a
+later revision's assessment is another occurrence. A child refused because the
+trade was revised therefore does not hold back the next scan, which dispatches
+the day under the latest revision to the binding that governs it. An earlier
+child still pending when that scan runs may run too; the day's determination
+is recorded once and the other is refused. A dispatched action targets the
+binding that governs its day (`gas_billing_conflict` otherwise), and a moved
+day refuses that one target only. An assessment names a binding of its
+revision, uses the quantity that binding holds and reads that binding's
+determinations.
+
+Billing states a day's contract through its own resolver,
+`security.resolve_gas_billing_targets`, derived from the facility target
+resolver: a day of a retained binding resolves against that binding, its
+instrument, the quantity it holds and its coverage, and a trade with one
+binding resolves exactly as before. The facility target resolver, and with it
+facility choices, facility and route allocations and delivery operations, is
+unchanged; delivery operations across bindings is later work.

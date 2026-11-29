@@ -486,12 +486,17 @@ amount by held gas days; the allocation recorded is the one the person states.
 
 The billing worklist, discovery, scheduled jobs and dispatched actions bill an
 amended trade day by day under the binding that governs each day (D475). A job
-saved before an amendment keeps billing the days its terms still govern and is
-refused by name (`gas_billing_binding_moved`) for a day the amendment moved.
+saved before an amendment keeps billing the days its terms still govern; it is
+refused by name for a day the amendment moved (`gas_billing_binding_moved`) and
+when it was evaluated before the amendment's terms were in force
+(`gas_billing_revised`). The next scan schedules such a day under the latest
+terms.
 
 Any read that names an amended trade without a binding refuses it. Facility
-allocation choices do not offer a retained binding's days, and a retained
-binding still needs market inputs for the days it no longer governs.
+allocation choices, facility and route allocations and delivery operations
+resolve only the head revision's instrument, as before, so they do not offer a
+retained binding's days; a retained binding still needs market inputs for the
+days it no longer governs.
 
 ## Future composition amendments
 

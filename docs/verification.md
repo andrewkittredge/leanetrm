@@ -8,19 +8,21 @@ These are local results, not production activation.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 127 printed checks. A trade booked 1 to 10 January and amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order across pages of eight, each day under the binding that governs it. A job saved under the first revision bills 2 January under the kept binding (-300, recorded under the latest revision) and is refused at admission for 7 January with `gas_billing_binding_moved`; a job under the latest revision, with the bound occurrence identity, bills 7 January under the new terms (-310). Discovery no longer leaves an amended trade out. Scheduled entry billing under the unbound occurrence identity, enrollment and every other billing check unchanged |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 133 printed checks. A trade booked 1 to 10 January, in a book of its own, is amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order at page sizes eight, five and four, each day under the binding that governs it; at five the first page ends on the first binding's last day and its cursor names that day. Jobs saved under the first revision before the amendment bill 2 January under the kept binding (-300, recorded under the latest revision), refuse 7 January by name (`gas_billing_binding_moved`), and a review-mode job saved with the unbound occurrence identity publishes its review under that identity. New jobs under the earlier revision or the unbound identity are refused at admission; a job under the latest revision and the bound identity bills 7 January (-310). In live clock order, an amendment valued after a job's evaluation and after a scan's child: both are refused by name (`gas_billing_revised`); the next scan dispatches 2 January under the latest revision to the binding that keeps it and bills it once, and a further scan dispatches nothing. Before the fix the review job failed with `lifecycle_schedule_result` and the earlier child with `gas_billing_interval`. Scheduled entry billing, enrollment and every other billing check unchanged |
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
-| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0422 after the swing chain |
-| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is shared; a planted revision in the facility check now carries the binding its trigger derives |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0422 after the swing chain. A first run under load from two concurrent suites timed out a risk input (`risk_input_timeout`); the run alone passed |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is unchanged; billing uses its own resolver |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
 | `web` `gas-billing-scope-browser` | Passed, 2 tests |
 | `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
 
-Not exercised natively: a job saved before an amendment that is still pending
-when the amendment is made (the check admits a job under the earlier revision
-after the amendment instead); indexed and facility-allocated billing across
-bindings through lifecycle actions; enrollment scan progress across two
-bindings of one trade.
+Not exercised natively: a job saved before migration 0422 under the unbound
+identity (the check writes that identity onto a saved job's profile, as such a
+job carries it); the live clock order itself (a scan's child is given an
+evaluation before the amendment, since synthetic valuation instants precede
+the run); indexed and facility-allocated billing across bindings through
+lifecycle actions.
 
 ## Running gas amendment ticket and screens (D472)
 

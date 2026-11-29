@@ -71,11 +71,12 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         var selection = Read(request);
         var until = await LifecycleNative.ActionAuthority(c, database, Action, LifecycleNative.Body(request, selection), ct);
         var value = await Prepare(c, request, selection, ct);
-        return Review(request, selection, value, until);
+        return Review(request, selection, value, until, Occurrence(Catalog, selection.Billing, request.Target.BindingId));
     }
 
+    // The offer names the occurrence it bills: an operator's preview the binding's, a saved job the identity it was saved with.
     LifecycleActionReview Review(LifecycleActionRequest request, GasBillingActionSelection selection,
-        GasCashBillingStore.Prepared value, DateTimeOffset until)
+        GasCashBillingStore.Prepared value, DateTimeOffset until, Guid occurrence)
     {
         var reason = Refusal(value, request.Automatic);
         var details = JsonSerializer.SerializeToElement(new
@@ -85,7 +86,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             reconciliation = GasCashBillingStore.ReconciliationView(value.Reconciliation), value.DueAt
         }, LifecycleNative.Json);
         return new(new(request.Target, Action, value.PreviousId is null ? "Determine daily gas cash" : "Review daily gas correction",
-            Occurrence(Catalog, selection.Billing, request.Target.BindingId), request.Context.AsOf, null, reason is null, reason, selection.Billing.ExpectedRevision, 0)
+            occurrence, request.Context.AsOf, null, reason is null, reason, selection.Billing.ExpectedRevision, 0)
             { PolicyId = request.PolicyId, PolicyRevision = request.PolicyRevision, Selection = request.Selection }, Hash(value, request, selection), details, Catalog, until);
     }
 
@@ -145,7 +146,8 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             throw new MarketDataException("lifecycle_schedule_source", "Retain this exact gas payment and day.");
         var source = await LifecycleNative.Source(c, database, context, ct);
         var store = new GasBillingOperatingStore(database);
-        // A job made under an earlier revision bills under the latest while its binding governs the day (D475).
+        // A job made under an earlier revision bills under the terms its evaluation reads, which the database admits only
+        // when they are the latest, while its binding governs the day (D475).
         var day = DateWorkspace.Date(selection.Day);
         var governing = GasCashBillingStore.Component(await store.Bound(c, new(source, context.AsOf), () =>
             new GasCashBillingStore(database).Components(c, selection.TradeId, new(null, source.ContextId!.Value, context.AsOf), ct), ct), selection.CashSlot, day);
@@ -168,7 +170,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             request.Action, context.AsOf, automatic), ct);
         // A single attempt reviews and executes the same immutable input cut.
         // Native execution independently rechecks current heads and exact cash.
-        var review = Review(request, action, prepared, until);
+        var review = Review(request, action, prepared, until, definition.OccurrenceId);
         database.RegisterCommitAdmission(c, review);
         request = request with { PreviewHash = review.Hash };
         if (!automatic) return (JsonSerializer.SerializeToElement(new { request, review = new { review.Hash, review.Offer, review.Details } }, LifecycleNative.Json), null);

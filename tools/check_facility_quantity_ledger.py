@@ -146,11 +146,8 @@ def run_checks(url, query, manifest):
                      f"ON(s.catalog_id,s.instrument_id,s.slot)=(o.catalog_id,o.instrument_id,o.slot) WHERE(o.catalog_id,o.id)=('{catalog_id}','{targets[0]}');")
     replica = 'SET LOCAL session_replication_role=replica;'
     roots = f"trading.side_schedule_roots WHERE schedule_id='{schedule}' AND measure='schedule_quantity'"
-    # A planted revision carries the one binding its trigger would derive: its own instrument over every day.
     revision = lambda changes: (f"INSERT INTO trading.gas_trade_revisions SELECT(jsonb_populate_record(r,jsonb_build_object('revision',2,"
-                                f"'operation_id',gen_random_uuid(),{changes}))).* FROM trading.gas_trade_revisions r WHERE trade_id='{trades[0]['tradeId']}';"
-                                f"INSERT INTO trading.gas_revision_bindings SELECT catalog_id,trade_id,2,1,instrument_id,NULL,NULL FROM trading.gas_trade_revisions "
-                                f"WHERE trade_id='{trades[0]['tradeId']}' AND revision=2;")
+                                f"'operation_id',gen_random_uuid(),{changes}))).* FROM trading.gas_trade_revisions r WHERE trade_id='{trades[0]['tradeId']}';")
     before_now = query(f"SELECT to_json(timestamptz '{at}'-interval '1 microsecond')#>>'{{}}';")
     assert targets[0] in {row['obligationId'] for row in choices(as_of='2030-01-01T00:00:00Z')}
     # Without its one quantity, a schedule's publication or the head revision, a target is not offered; there is no fallback.

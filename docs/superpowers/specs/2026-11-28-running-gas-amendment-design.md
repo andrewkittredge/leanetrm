@@ -220,8 +220,10 @@ in each instrument's schedule, so a payment on an amended trade names its
 binding (D473; see [Recorded payments across bindings](#recorded-payments-across-bindings)).
 Automatic daily billing reads bindings too (D475): discovery lists each binding's
 days, an occurrence names its binding, and a job saved before an amendment
-keeps billing the days its terms still govern; a day the amendment moved is
-refused by name and scheduled under the governing terms.
+keeps billing the days its terms still govern; a day the amendment moved, or a
+job evaluated before the amendment's terms were in force, is refused by name and
+scheduled again under the latest terms. Facility targets and delivery operations
+are unchanged.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the
