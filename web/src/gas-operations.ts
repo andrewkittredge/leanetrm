@@ -125,7 +125,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
    if(kind==='statement'){d.includedMovementId=d.includedMovementId==='none'?null:d.includedMovementId;if(d.status==='withdrawn')d.balance=null;}
    if(kind==='response'){const parent=String(d.parent);delete d.parent;d.nominationId=parent.startsWith('n:')?parent.slice(2):null;d.imbalanceId=parent.startsWith('t:')?parent.slice(2):null;d.expectedPreviousId=latest(view.state.responses.filter(r=>r.nomination_id===d.nominationId&&r.imbalance_id===d.imbalanceId&&r.side===d.side))?.id??null;if(d.decision!=='approved')d.quantity=null;}
    if(kind==='imbalance'){d.buyerVersionId=view.state.accounts.find(a=>a.id===d.buyerAccountId)?.version_id;d.sellerVersionId=view.state.accounts.find(a=>a.id===d.sellerAccountId)?.version_id;d.decimalPlaces=Number(d.decimalPlaces);}
-   const request={context:cloneRead(o.context()),tradeId:o.tradeId,expectedRevision:daily.expectedRevision,day:day(),kind,details:d};const result=await o.api<{previewHash:string;review:Review}>('gas/operations/preview',request);if(disposed||epoch!==generation||o.actor()!==owner)return;
+   const request={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:daily.expectedRevision,day:day(),kind,details:d};const result=await o.api<{previewHash:string;review:Review}>('gas/operations/preview',request);if(disposed||epoch!==generation||o.actor()!==owner)return;
    reviewed={path:kind==='service'?'gas/operations/configure':'gas/operations/record',body:{preview:request,previewHash:result.previewHash}};get('review').textContent=reviewText(result.review);
   }
   if(kind==='daily_quantity')get('review').textContent=reviewText({action:'Record allocated delivery quantity',unit:daily.rows.find(r=>r.obligationId===d.obligationId)?.quantitySpecification.code});get('review').hidden=false;message.textContent='Review the native result and evidence before accepting. Operational cash is nonportfolio and unposted.';
@@ -136,12 +136,17 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   for(const f of fields){const input=form.elements.namedItem(f.name) as HTMLInputElement|HTMLSelectElement;const shown=input instanceof HTMLSelectElement?input.selectedOptions[0]?.textContent:input.value;lines.push(`${f.label}: ${shown||'None'}`);}
   if(r.scope)lines.push('Commercial cash: nonportfolio, unposted');return lines.join('\n');}
  get('confirm').onclick=()=>{if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;const command={path:String(reviewed.path),body:cloneRead(reviewed.body as Record<string,unknown>),operationId:crypto.randomUUID(),label:actions.find(a=>a[0]===kind)?.[1]??'Gas delivery operation'};busy=true;sync();void(async()=>{try{await workflow.queue(command);}catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed){reviewed=undefined;get('review').hidden=true;sync();}}})();};
- function history(){if(!view||!daily)return;const s=view.state;renderRegularTable(get('history'),'gas-operations:'+o.tradeId,o.tradeId,['Record','Reference','State / value','Evidence'],[
-  ...s.accounts.filter(a=>a.trade_id===o.tradeId).map(a=>['Service',String(a.external_reference),`Terms ${a.revision} · ${a.active?'active':'inactive'}`,String(a.version_evidence??'')]),
+ // The history of this binding: the accounts of its obligations and what was recorded against them (D480).
+ function history(){if(!view||!daily)return;const s=view.state,bound=new Set(daily.rows.map(r=>r.obligationId));
+  const accounts=s.accounts.filter(a=>a.trade_id===o.tradeId&&bound.has(String(a.origin_obligation_id))),held=new Set(accounts.map(a=>a.id));
+  const nominations=s.nominations.filter(n=>held.has(n.account_id)),agreements=s.agreements.filter(t=>held.has(t.buyer_account_id)||held.has(t.seller_account_id));
+  const parents=new Set([...nominations,...agreements].map(x=>x.id));
+  renderRegularTable(get('history'),'gas-operations:'+o.tradeId+':'+o.bindingId,o.tradeId,['Record','Reference','State / value','Evidence'],[
+  ...accounts.map(a=>['Service',String(a.external_reference),`Terms ${a.revision} · ${a.active?'active':'inactive'}`,String(a.version_evidence??'')]),
   ...daily.rows.filter(r=>r.day===day()).flatMap(r=>r.heads.map(h=>[r.sideCode,h.kind,`${h.status} · ${h.quantity??'withdrawn'}`,h.evidence])),
-  ...s.nominations.map(n=>['Submitted request',String(n.external_reference),String(n.quantity),String(n.evidence)]),...s.responses.map(r=>['Acknowledgment',String(r.external_reference),`${r.side} · ${r.decision} · ${r.quantity??''}`,String(r.evidence)]),
-  ...s.statements.map(s=>['Statement',String(s.external_reference),`${s.status} · ${s.balance??'withdrawn'}`,String(s.evidence)]),...view.balances.map(b=>['Current balance',String(s.accounts.find(a=>a.id===b.accountId)?.external_reference??b.accountId),b.amount??'Unassessed',b.refusal??'Reported balance plus later accepted movements']),
-  ...s.agreements.map(t=>['Imbalance agreement',String(t.external_reference),`${t.quantity} @ ${t.price} · nonportfolio`,String(t.evidence)]),...s.imbalanceApplications.map(a=>['Accepted transfer',String(a.agreement_id),`${a.cash_amount} · unposted cash`,String(a.evidence)])],[],()=>busy);}
+  ...nominations.map(n=>['Submitted request',String(n.external_reference),String(n.quantity),String(n.evidence)]),...s.responses.filter(r=>parents.has(r.nomination_id)||parents.has(r.imbalance_id)).map(r=>['Acknowledgment',String(r.external_reference),`${r.side} · ${r.decision} · ${r.quantity??''}`,String(r.evidence)]),
+  ...s.statements.filter(x=>held.has(x.account_id)).map(s=>['Statement',String(s.external_reference),`${s.status} · ${s.balance??'withdrawn'}`,String(s.evidence)]),...view.balances.map(b=>['Current balance',String(s.accounts.find(a=>a.id===b.accountId)?.external_reference??b.accountId),b.amount??'Unassessed',b.refusal??'Reported balance plus later accepted movements']),
+  ...agreements.map(t=>['Imbalance agreement',String(t.external_reference),`${t.quantity} @ ${t.price} · nonportfolio`,String(t.evidence)]),...s.imbalanceApplications.filter(a=>parents.has(a.agreement_id)).map(a=>['Accepted transfer',String(a.agreement_id),`${a.cash_amount} · unposted cash`,String(a.evidence)])],[],()=>busy);}
  function clearRows(keep=true){if(keep&&grid){filters=grid.state();if(grid.ready())layout=grid.layout();}grid?.destroy();grid=undefined;get('rows').replaceChildren();}
  async function chooseDelivery(index:number){const next=daily?.rows[index];if(!next||busy||workflow?.busy()||workflow?.pending())return false;const key=gasDeliveryKey(next);if(key===selectedKey)return true;
   if(edits.edited()){message.textContent='Keep editing, or discard inputs with Refresh delivery rows before choosing another side or day.';return false;}
@@ -159,7 +164,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   form.replaceChildren();edits.clear();const epoch=++generation;get('editor').hidden=!kind;get('review').textContent='';get('review').hidden=true;sync();return epoch;
  }
  async function loadOperations(epoch:number){try{
-  const operations=await o.api<View>('gas/operations/read',{context:o.context(),tradeId:o.tradeId,day:day()});if(!valid(epoch))return;view=operations;history();if(kind)draw();else message.textContent=writable()?'Choose an action in this stage.':'This delivery history is read only in the selected context.';
+  const operations=await o.api<View>('gas/operations/read',{context:o.context(),tradeId:o.tradeId,bindingId:o.bindingId,day:day()});if(!valid(epoch))return;view=operations;history();if(kind)draw();else message.textContent=writable()?'Choose an action in this stage.':'This delivery history is read only in the selected context.';
  }catch(error){if(valid(epoch)){view=undefined;message.textContent=String(error);
   readRefusal=(error as {code?:string}).code==='access_denied'?'Your roles do not permit gas operations for this delivery.':'Gas operations for this day did not load. Refresh delivery rows to try again.';}}}
  async function read(){

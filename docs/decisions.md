@@ -8804,3 +8804,49 @@ generation guards reject late facts and frames. An ordinary valuation failure
 may retain independently authorized facts, explicitly stating that values are
 unavailable. This improves time to visible booked details without changing
 pricing, deadlines, permissions or the qualified calculation workload.
+
+## D480 — Gas delivery operations act on one binding of an amended trade
+
+Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
+each binding of an amended trade now; letting a trade that already has
+operations be amended is separate work, and `gas_amendment_operational` still
+refuses it.
+
+An operation acts on its obligation's binding: the obligation a service names,
+or the origin obligation of the account a nomination, statement, response,
+application or imbalance agreement names. The binding is never inferred from a
+date. A preview and a read may name the binding (`bindingId`); a named binding
+that is not the obligation's refuses with `gas_operations_binding`, as does a
+day the obligation's binding does not govern and service terms that run outside
+it. A trade with one binding needs no `bindingId` and behaves as before.
+
+The facility target of an obligation-day, shared by services, facility
+allocations, route allocations and nomination batches, is the obligation's
+binding of the head whose coverage holds the day, with the quantity of the
+revision that booked its instrument. A facility or route allocation's
+reference to its trade revision names a binding of that revision, as
+determinations already do (D471). Facility choices label a target from its
+trade revision, the facility ledger counts an allocation line on any binding of
+its revision, and a trade's facility allocations are those of each binding of
+its head on the days it governs. A read naming a binding states the balances of
+that binding's accounts, and the Delivery tab's history shows that binding's
+accounts, nominations, statements, agreements and their responses. A read names
+one of the head's bindings: an unknown binding, or no binding on a trade with
+several, refuses with `gas_operations_binding`. A retried fact that names
+another binding than its own refuses rather than receiving the first outcome.
+A service review refuses terms outside its binding before a hash is offered.
+Authority over the obligation's trade is proved before a day outside its
+binding is refused.
+
+Visible on a trade with one binding: the Delivery tab always names its binding,
+so its balances are those of the trade's own accounts rather than every account
+visible in the state; a read that names no binding is unchanged. A request
+naming an account or obligation of another trade now refuses with
+`gas_quantity_binding`, or `gas_operations_binding`, where it refused with
+`gas_operations_scope` or `gas_operations_service` before.
+
+Not included: an account that a successor binding's obligation would reuse
+under the same pipeline account reference still refuses
+(`gas_operations_pool_continuity`); whether a new binding continues an existing
+service account is a question for amending a trade with operations.
+

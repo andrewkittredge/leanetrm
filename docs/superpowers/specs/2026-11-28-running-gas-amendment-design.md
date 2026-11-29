@@ -2,7 +2,8 @@
 
 Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D475 and D476, and
-lifecycle billing across bindings under D477. It specifies Slice 4 of
+lifecycle billing across bindings under D477, and delivery operations on an
+amended trade under D480. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -222,8 +223,8 @@ Automatic daily billing reads bindings too (D477): discovery lists each binding'
 days, an occurrence names its binding, and a job saved before an amendment
 keeps billing the days its terms still govern; a day the amendment moved, or a
 job evaluated before the amendment's terms were in force, is refused by name and
-scheduled again under the latest terms. Facility targets and delivery operations
-are unchanged.
+scheduled again under the latest terms. D477 leaves facility targets and
+delivery operations as they were; D480 acts on them per binding.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the
@@ -281,10 +282,25 @@ Tests are written first and are independent of the implementation.
 - Independent adversarial review of the temporal selection, authority,
   idempotency and the valuation arithmetic before publication.
 
+## Delivery operations across bindings
+
+Selected by the owner on 29 November 2026 (D480): operations on a trade that is
+already amended now; amending a trade that already has operations later. An
+operation acts on its obligation's binding, the obligation a service names or
+the origin obligation of the account it names, never a binding inferred from a
+date. A day or service terms outside that binding refuse with
+`gas_operations_binding`. Facility targets, and the facility and route
+allocations made from them, resolve the obligation's binding of the head; the
+facility ledger, its choices and a trade's facility allocations read lines on
+every binding. A read of a trade with several bindings names one.
+A successor binding cannot yet reuse an existing pipeline service account
+(`gas_operations_pool_continuity`); account continuity belongs to amending a
+trade with operations.
+
 ## Not included
 
-- Carrying delivery operations, facility and transport links, rights, cash-out
-  and recorded payments. Each is a named refusal and a later increment.
+- Amending a trade that already has delivery operations, facility or transport
+  links, rights or cash-out. Each is a named refusal and a later increment.
 - Restating a started day, a termination, and a change of book alone without
   a new instrument.
 - A profit and loss column for the impact of amendments.
