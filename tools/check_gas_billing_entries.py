@@ -227,7 +227,7 @@ def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet)
         businessDate=operating['businessDate'], evaluationAt=operating['evaluationAt'],
         selectionPolicy='final_allocated_billing_v1', billingProfile='gas_final_daily_entry_cash_v1',
         decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1', scheduledPolicy='manual_scheduled_quantity_v1')
-    key = f"gas_daily_billing_v1/{manifest['catalogId']}/{trade}/1/2021-01-01"
+    key = f"gas_daily_billing_v2/{manifest['catalogId']}/{trade}/{saved['instrumentId']}/1/2021-01-01"
     occurrence = str(UUID(hashlib.sha256(key.encode()).hexdigest()[:32]))
     claim = execute(query, manifest, lambda sql: runtime_query(query, manifest, sql), close_id=None,
         target=dict(handler='gas_billing', scopeId=trade, bindingId=saved['instrumentId']), action='gas.bill_daily',

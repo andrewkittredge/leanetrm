@@ -490,11 +490,19 @@ panel, one binding at a time (D476). The panel lists the binding's payment
 occurrences and what is recorded against each, and can suggest a split of an
 amount by held gas days; the allocation recorded is the one the person states.
 
-Scheduled and dispatched lifecycle billing and any read that names an amended
-trade without a binding refuse it; billing discovery leaves it
-out of its page and names it, so automatic daily billing does not bill it. A retained binding's
-schedule view is not drawn, facility allocation choices do not offer its days,
-and it still needs market inputs for the days it no longer governs.
+The billing worklist, discovery, scheduled jobs and dispatched actions bill an
+amended trade day by day under the binding that governs each day (D477). A job
+saved before an amendment keeps billing the days its terms still govern; it is
+refused by name for a day the amendment moved (`gas_billing_binding_moved`) and
+when it was evaluated before the amendment's terms were in force
+(`gas_billing_revised`). The next scan schedules such a day under the latest
+terms.
+
+Any read that names an amended trade without a binding refuses it. Facility
+allocation choices, facility and route allocations and delivery operations
+resolve only the head revision's instrument, as before, so they do not offer a
+retained binding's days; a retained binding still needs market inputs for the
+days it no longer governs.
 
 ## Future composition amendments
 
