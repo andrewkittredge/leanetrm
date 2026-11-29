@@ -125,7 +125,7 @@ export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T
       const action=document.createElement('div'),edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=job.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${job.canEdit?'Edit collection schedule':'View collection details'} for ${displayName(job.name)}`);edit.onclick=()=>openCollectionEditor(job);action.append(edit);
       if(!job.canEdit&&job.editReason){const reason=document.createElement('p');reason.className='field-help';reason.textContent=job.editReason;action.append(reason);}
       const latest=job.lastAttempt;
-      return[displayName(job.name),`${job.provider} delivery-price collection`,friendly(job.state),friendly(job.cadence),`${job.fromDay} through ${job.throughDay}`,String(job.sourceCount),latest?`${friendly(latest.state)} · ${options.instant(latest.startedAt)}${latest.errorCode?' · '+friendly(latest.errorCode):''}`:'No attempts recorded',action];
+      return[displayName(job.name),`${job.provider} delivery-price collection`,friendly(job.state),displayName(job.cadence),`${job.fromDay} through ${job.throughDay}`,String(job.sourceCount),latest?`${friendly(latest.state)} · ${options.instant(latest.startedAt)}${latest.errorCode?' · '+friendly(latest.errorCode):''}`:'No attempts recorded',action];
     }),[5],options.busy);
     const profiles=get<HTMLSelectElement>('job-profile'),profile=selected?.profileId?`${selected.profileId}:${selected.profileVersion}`:profiles.value;
     profiles.replaceChildren(new Option('Choose an approved image…',''),...directory.profiles.map(p=>new Option(displayName(p.name),`${p.id}:${p.version}`)));

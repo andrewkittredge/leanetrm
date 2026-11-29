@@ -11,7 +11,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await set('#curve-dates-example-kind','daily_power');await click('#curve-dates-example');
  await set('#curve-dates-code','browser_daily_dates');await set('#curve-dates-name','Synthetic shared daily dates');
  await submit('#curve-dates-form');await click('#curve-dates-keep');
- await check('reviewed literal daily dates save as a shared draft',"document.querySelector('#error').hidden&&document.querySelector('#curve-dates-saved').textContent.includes('Synthetic shared daily dates')&&document.querySelector('#curve-dates-version').textContent.includes('draft')","({error:document.querySelector('#error').textContent,state:document.querySelector('#curve-dates-version').textContent,library:document.querySelector('#curve-dates-saved').textContent})");
+ await check('reviewed literal daily dates save as a shared draft',"document.querySelector('#error').hidden&&document.querySelector('#curve-dates-saved').textContent.includes('Synthetic shared daily dates')&&document.querySelector('#curve-dates-version').textContent.includes('Draft')","({error:document.querySelector('#error').textContent,state:document.querySelector('#curve-dates-version').textContent,library:document.querySelector('#curve-dates-saved').textContent})");
  await check('mapping fields stay inside the editor beside the calendar',"(()=>{const editor=document.querySelector('.schedule-workspace-editor'),fields=document.querySelector('#curve-dates-fields');return fields.getBoundingClientRect().right<=editor.getBoundingClientRect().right&&editor.scrollWidth<=editor.clientWidth+1;})()");
  await click('#curve-dates-reload');
  await check('the draft survives reloading the library',"document.querySelector('#curve-dates-saved').textContent.includes('Synthetic shared daily dates')");
@@ -32,7 +32,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await persona('approver');await click('#nav-schedules');await click('#nav-date-rules');
  await evaluate("[...document.querySelectorAll('#curve-dates-saved .shortcut-saved-row')].find(row=>row.textContent.includes('Synthetic shared daily dates')).querySelector('button').click()");await wait(idle);
  await click('#curve-dates-publish');
- await check('a separate publisher publishes the retained draft',"document.querySelector('#error').hidden&&document.querySelector('#curve-dates-version').textContent.includes('published')");
+ await check('a separate publisher publishes the retained draft',"document.querySelector('#error').hidden&&document.querySelector('#curve-dates-version').textContent.includes('Published')");
  await persona('viewer');await click('#nav-schedules');await click('#nav-date-rules');
  await check('readers see the published library with authoring disabled',"document.querySelector('#curve-dates-saved').textContent.includes('Synthetic shared daily dates')&&document.querySelector('#curve-dates-fields').disabled&&document.querySelector('#curve-dates-keep').hidden");
  await evaluate("[...document.querySelectorAll('#curve-dates-saved .shortcut-saved-row')].find(row=>row.textContent.includes('Synthetic shared daily dates')).querySelector('[data-resolve]').click()");await wait(idle);
@@ -51,7 +51,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await evaluate("[...document.querySelectorAll('#dates-saved .shortcut-saved-row')].find(row=>row.textContent.includes('oe.browser_days')).querySelectorAll('button')[1].click()");await wait(idle);
  await click('#dates-publish');await wait(idle);
  await check('a daily schedule is saved and published from Settings',
-  "document.querySelector('#error').hidden&&[...document.querySelectorAll('#dates-saved .shortcut-saved-row')].some(row=>row.textContent.includes('oe.browser_days')&&row.textContent.includes('published')&&row.textContent.includes('daily'))",
+  "document.querySelector('#error').hidden&&[...document.querySelectorAll('#dates-saved .shortcut-saved-row')].some(row=>row.textContent.includes('oe.browser_days')&&row.textContent.includes('Published')&&row.textContent.includes('daily'))",
   "({error:document.querySelector('#error').textContent,saved:document.querySelector('#dates-saved').textContent})");
  await persona('editor');await click('#nav-schedules');await click('#nav-date-rules');await click('#date-context-latest');await click('#current-view-context');await wait(idle);
  await click('#curve-dates-new');await set('#curve-dates-kind','dates');

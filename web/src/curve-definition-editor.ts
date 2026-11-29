@@ -160,10 +160,11 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
   }
   function renderList(){
     const latest=library.definitions.filter(d=>!library.definitions.some(other=>other.id===d.id&&other.version>d.version));
+    const labels=new Map(distinctChoices(latest.map(v=>({value:v.id,label:referenceName(v.definition.name,v.definition.code)}))).map(v=>[v.value,v.label]));
     list.replaceChildren();if(!latest.length)list.textContent=library.canEdit?'No curve definitions saved yet.':'No curve definitions have been published yet.';
     for(const version of latest.sort((a,b)=>a.definition.code.localeCompare(b.definition.code))){
       const row=el('div'),label=el('div'),openButton=el('button','Open');row.className='shortcut-saved-row';openButton.type='button';openButton.className='secondary';
-      label.append(el('strong',`${referenceName(version.definition.name,version.definition.code)}`),el('span',`Version ${version.version} · ${friendly(version.state)} · ${friendly(version.definition.contractKind)}`));
+      label.append(el('strong',labels.get(version.id)!),el('span',`Version ${version.version} · ${friendly(version.state)} · ${friendly(version.definition.contractKind)}`));
       openButton.onclick=()=>{if(!isBusy())open(version);};row.append(label,openButton);list.append(row);
     }
     save.hidden=!library.canEdit||!!authoringUnavailable();publish.hidden=!library.canPublish||!!authoringUnavailable()||opened?.state!=='draft';

@@ -1,6 +1,6 @@
 import {mountIntervalDataWidget,intervalDataPoints} from './interval-data-widget.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,friendly,timeLabels,referenceName,displayName} from './market-view.js';
+import {displayInstant,friendly,timeLabels,referenceName,displayName,distinctChoices} from './market-view.js';
 import {zonedInput} from './user-time.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {csvSegments} from './interval-series-csv.js';
@@ -50,7 +50,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
 
  function choose(id:string,placeholder:string,options:[string,string][]){
   const control=choice(id),value=control.value;
-  control.replaceChildren(new Option(placeholder,''),...options.map(([code,label])=>new Option(label,code)));
+  control.replaceChildren(new Option(placeholder,''),...distinctChoices(options.map(([value,label])=>({value,label}))).map(c=>new Option(c.label,c.value)));
   control.value=options.some(([code])=>code===value)?value:'';
  }
  function specifications(){choose('interval-series-specification','Choose a specification…',(catalog?.choices.specifications[choice('interval-series-kind').value]??[]).map(code=>[code,friendly(code)]));}

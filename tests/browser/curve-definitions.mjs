@@ -14,7 +14,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await set('#curve-definition-code','browser_gas_curve');await set('#curve-definition-name','Synthetic browser gas curve');
  await evaluate(choose('kind','Exchange futures'));
  for(const [id,value] of [['location','test_gas|test_hub_a'],['product','test_gas_future'],['quote','test_gas_outright'],['profile','test_uniform'],['target','test_future_target'],['source','fixture']])await set('#curve-definition-'+id,value);
- for(const [id,text] of [['mapping','curve_months'],['rule','Direct mark'],['role','Daily settlement'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
+ for(const [id,text] of [['mapping','Synthetic rolling months'],['rule','Direct mark'],['role','Daily settlement'],['missing','Refuse'],['interpolation','None']])await evaluate(choose(id,text));
  await check('curve choices show readable names while retaining their exact reference values',
   "document.querySelector('#curve-definition-location option:checked').textContent==='Gas at Hub A'&&['product','quote','profile','target','source'].every(id=>{const option=document.querySelector('#curve-definition-'+id+' option:checked');return option.value&&!option.textContent.includes('_');})");
  await set('#curve-definition-count','3');
@@ -39,9 +39,10 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await persona('editor');await click('#nav-market');await wait(idle);await click('#nav-curve-definitions');await wait("document.querySelectorAll('#curve-definition-list .shortcut-saved-row').length>1&&"+idle);
  // Changing persona selects the newest available close; the rate curve marked there makes that 15 February, so return to 15 January.
  await set('#snapshot',await close('2021-01-15T16:00:00'));await wait(idle,30000);
- const open=code=>evaluate(`[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].find(r=>r.textContent.includes(${JSON.stringify(code)})).querySelector('button').click()`);
+ const names={usd_zero:'Synthetic zero rates',browser_zero:'Synthetic browser zero rates'};
+ const open=code=>evaluate(`[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].find(r=>r.textContent.includes(${JSON.stringify(names[code])})).querySelector('button').click()`);
  await check('Curve definitions lists saved definitions and opens one',
-  "(()=>{const list=document.querySelector('#curve-definition-list').textContent;return list.includes('usd_zero')&&list.includes('test_gas_curve');})()");
+  "(()=>{const list=document.querySelector('#curve-definition-list').textContent;return list.includes('Synthetic zero rates')&&list.includes('Synthetic gas futures curve');})()");
  await open('usd_zero');await wait(idle);
  await check('an opened definition fills the editor with its saved terms',"document.querySelector('#curve-definition-code').value==='usd_zero'&&document.querySelector('#curve-definition-code').readOnly");
  await click('#curve-definition-new');await wait(idle);
@@ -58,7 +59,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await set('#curve-definition-code','browser_zero');await set('#curve-definition-name','Synthetic browser zero rates');
  await set('#curve-definition-currency','usd');await set('#curve-definition-source','fixture');
  for(const [id,text] of [['unit','Percent per year'],['daycount','ACT/365 Fixed'],['compounding','Continuous'],
-  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['mapping','rate_tenors']])await evaluate(choose(id,text));
+  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['mapping','Synthetic rate tenors']])await evaluate(choose(id,text));
  await wait("document.querySelectorAll('#curve-definition-rows tr').length===3&&"+idle);
  await click('#curve-definition-add');await wait("document.querySelectorAll('#curve-definition-rows tr').length===4");
  await evaluate(`(()=>{const r=document.querySelectorAll('#curve-definition-rows tr')[3];for(const [f,v] of [['label','9M'],['date','oe.rate_days[273]']]){const n=r.querySelector('[data-field="'+f+'"]');n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
@@ -77,7 +78,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await persona('approver');await click('#nav-market');await wait(idle);await click('#nav-curve-definitions');await wait("document.querySelectorAll('#curve-definition-list .shortcut-saved-row').length>1&&"+idle);
  await open('browser_zero');await wait(idle);await click('#curve-definition-publish');await wait(idle);
  await check('save then publish publishes the curve and its tenors',
-  "document.querySelector('#error').hidden&&[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].some(r=>r.textContent.includes('browser_zero')&&r.textContent.includes('published'))",
+  "document.querySelector('#error').hidden&&[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].some(r=>r.textContent.includes('Synthetic browser zero rates')&&r.textContent.includes('Published'))",
   "({error:document.querySelector('#error').textContent,list:document.querySelector('#curve-definition-list').textContent})");
  await persona('editor');await click('#nav-market');await wait(idle);await click('#nav-curve-definitions');await wait("document.querySelectorAll('#curve-definition-list .shortcut-saved-row').length>1&&"+idle);
  await open('usd_zero');await wait(idle);
