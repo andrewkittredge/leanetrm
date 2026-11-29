@@ -35,6 +35,11 @@ option values, stored names, exact reference keys or command payloads. Calendar
 choices use their actual coverage and publication facts; otherwise identical
 labels receive a choice number, not an invented revision number.
 
+Published curve choices carry the name of their exact saved version separately
+from the original composite label. Composition responses also separate authored
+names from the backend's policy text and exact weights. The UI formats only those
+names; source references and the original description remain available unchanged.
+
 Expanded receipts use readable field headings and known classification labels.
 Amounts, unit symbols, formulas, arbitrary parameter names and exact record
 references remain intact. Authorization reviews retain every selected value, and

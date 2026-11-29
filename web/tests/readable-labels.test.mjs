@@ -16,6 +16,7 @@ test('business labels separate technical words while retaining abbreviations and
   ['cancellation_requested','Cancellation requested'],['outcome_unknown','Outcome not confirmed'],
   ['not_configured','Not configured'],['HoldingValue','Holding value'],['UnpaidCashPresentValue','Unpaid cash present value'],
   ['ppa_delivery','PPA Delivery'],['gas_to_power_v2','Gas To Power · Version 2'],['rec_inventory','REC Inventory'],['ppa_MWh_value','PPA MWh Value'],['ng_f27','Ng F27'],['p325','P325'],
+  ['openai_responses_v1','OpenAI Responses · Version 1'],['xai_responses_v1','xAI Responses · Version 1'],
  ])assert.equal(friendly(code),label,code);
 });
 

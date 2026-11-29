@@ -1,4 +1,5 @@
 import {evidenceText} from './evidence-display.js';
+import {compositionDescription,publishedCurveLabels,type CompositionDescription} from './custom-curve-labels.js';
 import {cloneRead} from './read-references.js';
 import {componentTypeBadge} from './curve-component-types.js';
 import {portAccepts} from './custom-curve-model.js';
@@ -33,7 +34,7 @@ type ActivationPlan={curveId:string;revision:number;policy:string;reason:string;
 type Source={code:string;name:string;catalogId?:string;revisionId?:string;contracts?:{id:string;label:string;deliveryFrom:string;deliveryTo:string}[]};
 type Schedule={id?:string;version:number;symbol?:string;name:string};
 /** Saved curves, sources and published sources carry the backend's kind (D259, `kindsVersion`). */
-type Catalog={powerPriceShapes?:{id:string;name:string}[];powerPublications?:{id:string;name:string;version:number}[];powerSettlementIndices?:{code:string}[];powerSources?:{id:string;name:string;market:string}[];powerProducts?:{id:string;name:string;code:string;version:number}[];powerProfiles?:{code:string}[];contextSourceStatus:{id:string;available:boolean;reason:string}[];contextRecipes:Recipe[];contextSchedules:Catalog['schedules'];contextSources:Catalog['publishedSources'];componentHistory?:HistoryCatalog['componentHistory'];kindsVersion:typeof kindsVersion;context?:{effectiveOn?:string;knownAt?:string};canEdit:boolean;canPublish:boolean;operators:Operator[];templates:Template[];sources:(Source&{kind:CurveKind})[];publishedSources?:{label:string;kind:CurveKind;reference:PublishedSourceReference}[];calendars:(Source&{reference?:unknown})[];schedules:Schedule[];recipes:Recipe[];formulaSupported?:boolean};
+type Catalog={powerPriceShapes?:{id:string;name:string}[];powerPublications?:{id:string;name:string;version:number}[];powerSettlementIndices?:{code:string}[];powerSources?:{id:string;name:string;market:string}[];powerProducts?:{id:string;name:string;code:string;version:number}[];powerProfiles?:{code:string}[];contextSourceStatus:{id:string;available:boolean;reason:string}[];contextRecipes:Recipe[];contextSchedules:Catalog['schedules'];contextSources:Catalog['publishedSources'];componentHistory?:HistoryCatalog['componentHistory'];kindsVersion:typeof kindsVersion;context?:{effectiveOn?:string;knownAt?:string};canEdit:boolean;canPublish:boolean;operators:Operator[];templates:Template[];sources:(Source&{kind:CurveKind})[];publishedSources?:{label:string;name?:string;kind:CurveKind;reference:PublishedSourceReference}[];calendars:(Source&{reference?:unknown})[];schedules:Schedule[];recipes:Recipe[];formulaSupported?:boolean};
 type Preview={columns:string[];rows:(string|null)[][];at?:string;snapshotId?:string;summary?:PreviewSummary;chart?:ChartSpec;context?:{effectiveOn?:string;knownAt?:string};dependencies?:unknown[];inputs?:unknown[];trace?:unknown;warnings?:string[]};
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Options={headingSlot:HTMLElement;api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;identity:()=>string;source:()=>{snapshotId:string;context?:unknown};catalogSnapshot?:()=>string;historical:()=>boolean;marketScopeChanged?:()=>void;unsavedChanged?:()=>void;
@@ -135,9 +136,9 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  const blend=setupCurveBlend(request=>void o.act(async()=>{
   if(!code.reportValidity()||!name.reportValidity())throw Error('Enter a code and name for this curve.');
   const started=guard(),source=o.source();
-  const prepared=await o.api<{definition:CurveDefinition;description:string}>('custom-curves/compose',{snapshotId:source.snapshotId,composition:{...request,code:code.value,name:name.value}});
+  const prepared=await o.api<{definition:CurveDefinition;description:string;descriptionParts?:CompositionDescription}>('custom-curves/compose',{snapshotId:source.snapshotId,composition:{...request,code:code.value,name:name.value}});
   if(!current(started))return;
-  openDefinition(prepared.definition,{},selected,'graph');dirty=true;blend.clean();templateHelp.textContent=prepared.description;renderStatus();combine.open=false;built=true;
+  openDefinition(prepared.definition,{},selected,'graph');dirty=true;blend.clean();templateHelp.textContent=compositionDescription(prepared);renderStatus();combine.open=false;built=true;
  }).then(()=>{if(built){built=false;document.getElementById('custom-curves-dock-graph')?.focus({preventScroll:true});}}),()=>{generation++;templateHelp.textContent='';markPreviewOutOfDate();renderStatus();});
  configuration.append(details,ingredientsPart);
 
@@ -147,7 +148,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  const activationState=el('p');activationState.id='curve-activation-state';activationState.setAttribute('role','status');
  const activationRows=el('div');activationRows.id='curve-activation-rows';const activationForm=el('form');
  const activationReason=field('curve-activation-reason');activationReason.required=true;activationReason.maxLength=500;
- const readCatalog=(snapshot=o.catalogSnapshot?.()??o.source().snapshotId)=>o.api<Catalog>('custom-curves'+(snapshot?'?snapshotId='+encodeURIComponent(snapshot):''));
+ const readCatalog=async(snapshot=o.catalogSnapshot?.()??o.source().snapshotId)=>{const loaded=await o.api<Catalog>('custom-curves'+(snapshot?'?snapshotId='+encodeURIComponent(snapshot):''));return {...loaded,publishedSources:publishedCurveLabels(loaded.publishedSources??[]),contextSources:publishedCurveLabels(loaded.contextSources??[])};};
  const loadActivationButton=button('Load timeline','curve-activation-load',()=>void o.act(loadActivation));loadActivationButton.className='secondary';
  const effectiveButton=button('Preview effective version','custom-curves-effective',()=>void o.act(previewEffective));effectiveButton.className='secondary';
  const addActivationButton=button('Add effective interval','curve-activation-add',()=>{if(!o.busy()){activationRow();activationEdited();sync();}});addActivationButton.className='secondary';

@@ -46,7 +46,7 @@ const businessLabels:Readonly<Record<string,string>>={
  DeliveredValue:'Delivered value',UnpaidCashPresentValue:'Unpaid cash present value',
  due_cash_policy_required:'Complete PV is unavailable with overdue cash',
 };
-const abbreviations:Readonly<Record<string,string>>={ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
+const abbreviations:Readonly<Record<string,string>>={openai:'OpenAI',xai:'xAI',ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
 // Format identifier-valued labels only. Exact symbols, formulas, URLs, free text
 // and command values use their own display contracts, never this formatter.
 export function friendly(code:unknown):string{

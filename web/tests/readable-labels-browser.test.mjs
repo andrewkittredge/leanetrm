@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
 
+test('published curve choices use their names and versions, keep collisions distinct and submit exact references and weights',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<main id="host"></main>',async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {setupCurveBlend}=await import('/curve-blend.js');
+  const sources=['curve_a','curve_b'].map(curveId=>({name:'north_hub',label:'north_hub ('+curveId+') · v2 · output_node',reference:{catalogId:'catalog',curveId,version:2,outputNode:'output_node'}})),before=JSON.stringify(sources);let request;
+  const view=setupCurveBlend(value=>request=value,()=>{});document.getElementById('host').append(view.element);view.catalog(sources,[{value:'exact_sum_v1',label:'Weighted sum'}],[{value:'exact_periods_v1',label:'Exact periods'}]);
+  const select=document.querySelector('.curve-blend-source'),labels=[...select.options].filter(o=>o.value).map(o=>o.textContent);select.value='1';document.querySelector('.curve-blend-weight').value='9007199254740993000001/7';document.getElementById('curve-blend-aggregation').value='exact_sum_v1';document.getElementById('curve-blend-alignment').value='exact_periods_v1';document.getElementById('curve-blend-build').click();
+  return {labels,request,unchanged:before===JSON.stringify(sources)};
+ })()`);
+ assert.deepEqual(result.labels,['Choice 1 · North Hub · Version 2','Choice 2 · North Hub · Version 2']);
+ assert.deepEqual(result.request,{aggregation:'exact_sum_v1',alignment:'exact_periods_v1',inputs:[{source:{catalogId:'catalog',curveId:'curve_b',version:2,outputNode:'output_node'},weight:'9007199254740993000001/7'}]});assert.equal(result.unchanged,true);
+}));
+
 test('booking choices with identical names keep readable, distinct labels and exact party revisions',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="sample-trade-terms"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{
   const {tradeAnnotations}=await import('/trade-annotations.js');
