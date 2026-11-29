@@ -194,7 +194,100 @@ def run_checks(url,query,manifest,dotnet=None):
     billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
     lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running)
     payment_api_checks(c,url,trade,old,newest,running)
+    operation_checks(c,query,manifest,trade,old,newest,running,rows,path['deliveryPoint'])
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
+    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D480)."""
+    principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
+    for role in ['gas_operator','gas_service_admin']:
+        query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
+    def obligation(binding):return rows(trade,binding=binding)['rows'][0]['obligationId']
+    def request(kind,details,day,binding=None):
+        return dict(context=running,tradeId=trade,expectedRevision=4,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
+    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def write(p):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p))
+    def service(anchor,ref,valid_from,valid_to,day,binding):
+        return request('service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=None,validFrom=valid_from,validTo=valid_to,active=True,
+            statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+    def read(day,binding):return c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,bindingId=binding))
+    def account(day,binding,ref):return next(a for a in read(day,binding)['state']['accounts'] if a['external_reference']==ref)
+    early,late=obligation(kept),obligation(latest)
+    # Each binding's obligation opens its own service account over the days the binding governs.
+    write(service(early,'synthetic-kept-service','2021-01-01','2021-02-01','2021-01-10',kept))
+    write(service(late,'synthetic-latest-service','2021-02-15','2021-04-01','2021-02-20',latest))
+    kept_account,late_account=account('2021-01-10',kept,'synthetic-kept-service'),account('2021-02-20',latest,'synthetic-latest-service')
+    # Service terms beyond the binding, or a day the binding does not govern, are another binding's.
+    too_long=service(early,'synthetic-too-long','2021-01-01','2021-03-01','2021-01-10',kept)
+    assert c.call('gas/operations/configure',dict(preview=too_long,operationId=str(uuid4()),previewHash='0'*64),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/preview',service(early,'synthetic-other-day','2021-01-01','2021-02-01','2021-02-20',None),expected=422)['code']=='gas_operations_binding'
+    def nomination(held,day,ref,binding):
+        return request('nomination',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference=ref,expectedPreviousId=None,quantity='100',
+            submittedAt='2021-01-09T12:00:00Z',channel='portal',reason='Synthetic scheduling request',evidence='Synthetic manual submission evidence'),day,binding)
+    # A nomination per binding, each for a day its binding governs; the nominated quantity lands on that binding's obligation.
+    write(nomination(kept_account,'2021-01-12','synthetic-kept-nomination',kept))
+    write(nomination(late_account,'2021-02-20','synthetic-latest-nomination',latest))
+    assert next(r for r in rows(trade,binding=kept)['rows'] if r['day']=='2021-01-12')['kind']=='nominated'
+    # A request that names another binding than its account's obligation is refused by name.
+    assert c.call('gas/operations/preview',nomination(kept_account,'2021-01-10','synthetic-misnamed',latest),expected=422)['code']=='gas_operations_binding'
+    # A read for one binding states the balances of its own accounts only.
+    assert {b['accountId'] for b in read('2021-01-10',kept)['balances']}=={kept_account['id']}
+    assert {b['accountId'] for b in read('2021-02-20',latest)['balances']}=={late_account['id']}
+    # A read names one of this trade's bindings; an amended trade read without one is refused, never every binding at once.
+    assert c.call('gas/operations/read',dict(context=running,tradeId=trade,day='2021-01-10',bindingId=str(uuid4())),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/read',dict(context=running,tradeId=trade,day='2021-01-10'),expected=422)['code']=='gas_operations_binding'
+    # The review refuses service terms beyond the binding before a hash is offered, as recording does.
+    assert c.call('gas/operations/preview',too_long,expected=422)['code']=='gas_operations_binding'
+    # A retried fact that names another binding than its own is refused, not answered with the first outcome.
+    misnamed=nomination(kept_account,'2021-01-12','synthetic-kept-nomination',latest)
+    assert c.call('gas/operations/record',dict(preview=misnamed,operationId=str(uuid4()),previewHash='0'*64),expected=422)['code']=='gas_operations_binding'
+    # Malformed input to the shared ingress check is an input refusal, not an internal error.
+    try:query("SELECT security.validate_gas_operations('{\"preview\":5,\"operationId\":null,\"previewHash\":null}'::jsonb);")
+    except Exception as error:assert 'gas_operations_input' in str(error),str(error)
+    else:raise AssertionError('Expected gas_operations_input')
+    facility_checks(c,query,manifest,trade,kept,early,late,point)
+    print('PASS gas delivery operations across bindings: a service account and a nomination per binding, terms and days outside a binding refused by name, '
+        'a misnamed binding or its retry refused, and balances read per named binding',flush=True)
+
+
+def facility_checks(c,query,manifest,trade,kept,early,late,point):
+    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D480)."""
+    query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
+          "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
+    c.bootstrap();c.call('profile',{'profile':'trader'})
+    context=dict(effectiveOn='2021-01-31',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
+    # The catalog's choices, with a kept binding among them, are offered rather than failing as a whole.
+    directory=c.call('facilities/quantities/directory',dict(context=context))
+    offered={(r['obligationId'],r['day']):r for r in directory['choices'] if r['tradeId']==trade}
+    assert offered[(early,'2021-01-12')]['tradeRevision']==4,offered.get((early,'2021-01-12'))
+    assert not any(o==early and d>='2021-02-01' or o==late and d<'2021-02-15' for o,d in offered),sorted(offered)
+    def save(body,at):
+        return c.call('facilities/quantities/record',dict(context=context,command=body,effectiveAt=at,ownerId=directory['ownerId'],operationId=str(uuid4())))['outcome']
+    ledger=save(dict(kind='create',obligationId=early,day='2021-01-12',facility=point),'2021-01-31T16:00:00Z')['ledgerId']
+    source=save(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'),'2021-01-31T16:01:00Z')['revisionId']
+    save(dict(kind='limit',ledgerId=ledger,expectedPreviousId=None,quantity='90',evidence='Synthetic native-period maximum'),'2021-01-31T16:02:00Z')
+    choices=c.call('facilities/quantities/read',dict(context=context,ledgerId=ledger))['choices']
+    assert [(r['obligationId'],r['tradeRevision']) for r in choices if r['tradeId']==trade]==[(early,4)],choices
+    plan=dict(kind='allocate',ledgerId=ledger,expectedPreviousId=None,sourceRevisionId=source,evidence='Synthetic allocation statement',
+        allocations=[dict(obligationId=early,tradeRevision=4,quantity='95')])
+    previewed=c.call('facilities/quantities/preview',dict(ownerId=directory['ownerId'],context=context,ledgerId=ledger,sourceRevisionId=source,
+        expectedPreviousId=None,allocations=plan['allocations']))
+    assert (previewed['balance']['allocated'],previewed['balance']['constraint'])==('95','breached'),previewed['balance']
+    save(plan,'2021-01-31T16:03:00Z')
+    # The saved line on the kept binding counts in the facility balance; it is not dropped from the ledger.
+    view=c.call('facilities/quantities/read',dict(context=context,ledgerId=ledger))
+    assert [(a['obligationId'],a['instrumentId'],a['tradeRevision']) for a in view['facts']['allocations']]==[(early,kept,4)],view['facts']['allocations']
+    assert (view['balance']['allocated'],view['balance']['available'],view['balance']['constraint'])==('95','5','breached'),view['balance']
+    # The trade's facility allocations include the kept binding's line.
+    from check_booked_side_programs import runtime_query
+    catalog=manifest['catalogId']
+    selected=runtime_query(query,manifest,f"SELECT security.resolve_operation_context('{catalog}','2021-01-31',NULL);",profile='trader')
+    allocations=json.loads(runtime_query(query,manifest,f"SELECT security.use_market_context('{catalog}','{selected}');"
+        f"SELECT security.use_trading_context('{catalog}','2021-01-31T23:00:00Z');SELECT security.read_trade_facility_allocations('{catalog}','{trade}')::text;",profile='trader'))
+    assert [(a['obligationId'],a['day'],a['quantity']) for a in allocations]==[(early,'2021-01-12','95')],allocations
+    print('PASS facility quantities across bindings: choices offer each binding on its own days, and a kept binding\'s allocation counts in the '
+        'facility balance and the trade\'s allocations',flush=True)
 
 
 def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running):

@@ -1,11 +1,16 @@
 # Delivery plan and acceptance criteria
 
+D480 records gas delivery operations on each binding of an amended trade,
+through the operation's obligation, and counts facility allocations on each
+binding in the facility ledger. Amending a trade that already has operations,
+continuing its service accounts across an amendment, and a qualified route
+allocation on a kept binding remain.
+
 D477 bills an amended gas trade through the billing worklist, discovery and
 scheduled jobs, each day under the binding that governs it; a job saved before
 an amendment keeps billing the days its terms still govern, and one evaluated
 before the amendment's terms were in force is refused by name and rescheduled
-by the next scan. Facility targets and delivery operations still resolve only
-the head instrument.
+by the next scan.
 
 D476 records gas payments through the API and a payments panel in the Cash
 tab, one binding at a time, with a suggested split by held gas days for review.
@@ -40,8 +45,8 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. Remaining, in order: a schedule view of
-a payment that crosses a binding's edge; delivery operations of an amended
-trade; and
+a payment that crosses a binding's edge; amending a trade that already has
+delivery operations; and
 carrying delivery operations, facility and transport links, rights and cash-out
 across an amendment.
 

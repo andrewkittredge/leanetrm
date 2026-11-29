@@ -10,8 +10,46 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 and D475 to D477 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477 and D480 checks below qualify committed capability
 that was not yet deployed there.
+
+## Gas delivery operations across bindings (D480)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The results below are
+from the branch merged with D475 to D477 and master through migration 0428.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 135 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage, in review or recording, and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses, as does its retry of a recorded fact; a read names one of the trade's bindings and states only its accounts' balances. Facility choices offer the kept binding's obligation on its own days at the head revision; an allocation of 95 on it counts in the ledger against a limit of 90 (breached) and appears in the trade's facility allocations |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged, and a read naming the trade's one binding states only its own account's balance |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. Its forged second revision is written in replica mode, which skips the trigger that gives a revision its bindings, so the fixture now states that one binding |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| Web gas operations, physical operations, operator quantity and operation field browser tests | Passed, 23 tests; the operations panel sends its binding on every read and preview |
+
+An independent adversarial review found that facility choices failed for the
+whole catalog once any amended trade had a kept binding, because a target's
+labels joined its revision on the revision's own instrument; that the facility
+ledger silently dropped allocation lines on a kept binding, understating the
+allocated quantity; that a trade's facility allocations omitted kept bindings;
+that a read accepted an unknown binding and stated every binding when none was
+named; that a service review offered a hash for terms recording would refuse;
+that malformed input raised an internal error; that the service source refused
+by coverage before proving trade authority, with a head chosen unlike the
+resolver's; and that a retried fact naming another binding received the first
+outcome. Each is fixed, with a check in the running amendment checks; the
+single-binding balance scope is asserted in the operations check.
+
+Not exercised: amending a trade that already has delivery operations (still
+refused); a service account continued from one binding into the next under the
+same pipeline account reference; a route allocation against a kept binding.
 
 ## Lifecycle billing across bindings (D477)
 
@@ -96,7 +134,7 @@ exercised. Each is fixed, with a check.
 Not exercised natively: the race between an amendment and a payment (both
 writers take the catalog write lock).
 
-## Side schedules with every Side and row at once (D480, local)
+## Side schedules with every Side and row at once (D481, local)
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
 Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
