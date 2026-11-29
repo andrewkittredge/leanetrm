@@ -17,6 +17,20 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     root=Path(owned_root).resolve();repository=Path(__file__).resolve().parents[1]
     if not(root/'.openetrm-preview').is_file() or not(root/'data/postmaster.pid').is_file():
         raise AssertionError('The worker qualifier requires the matching live owned preview')
+    scheduler=root/'pilot.scheduler.connection';runtime=root/'pilot.runtime.connection'
+    scheduler.write_text(f'Host={root};Port=55439;Database=postgres;Username=pilot_fixture_scheduler;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2;Application Name=synthetic-pilot-worker');scheduler.chmod(0o600)
+    runtime.write_text(f'Host={root};Port=55439;Database=postgres;Username=pilot_fixture_runtime;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2;Application Name=synthetic-pilot-worker');runtime.chmod(0o600)
+    worker_environment={k:v for k,v in environment.items() if not k.startswith(('OPENETRM_PREVIEW_','ASPNETCORE_'))}
+    worker_environment.update(OPENETRM_WORKER_CONNECTION_FILE=str(scheduler),OPENETRM_PILOT_RUNTIME_CONNECTION_FILE=str(runtime),
+        OPENETRM_PILOT_MANIFEST_FILE=str(root/'manifest.json'),OPENETRM_WORKER_POLL_SECONDS='1',OPENETRM_WORKER_LEASE_SECONDS='120',
+        ASPNETCORE_URLS='not-an-http-listener')
+    # Compile before claiming timed financial work. Build time must not consume
+    # the occurrence's unchanged 120-second deadline or its replacement lease.
+    # Output belongs to this owned cluster and its existing fenced cleanup.
+    published=root/'pilot-worker'
+    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_environment,timeout=90,capture_output=True,text=True)
+    if built.returncode:
+        raise RuntimeError('Owned pilot worker publish failed:\n'+built.stdout[-6000:]+'\n'+built.stderr[-2000:])
     trader=PreviewClient(url);trader.bootstrap();trader.call('profile',{'profile':'trader'})
     listed=trader.call('workspace');frame=next(f for f in listed['frames'] if f['at'].startswith('2020-12-18T16:00:00'))
     swap_context={'snapshotId':frame['id'],'convention':'independent_side_financial_swap_v2','knowledgeMode':'current'}
@@ -154,19 +168,6 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     query(f"UPDATE automation.runs SET lease_until=clock_timestamp()-interval '1 second' WHERE id='{claim['id']}';")
     denied=query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{old_token}');SELECT NOT security.has_permission('ReadMarketData');ROLLBACK;")
     assert denied.splitlines()[-1]=='t','The run context survived expiry of its actual lease'
-    scheduler=root/'pilot.scheduler.connection';runtime=root/'pilot.runtime.connection'
-    scheduler.write_text(f'Host={root};Port=55439;Database=postgres;Username=pilot_fixture_scheduler;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2;Application Name=synthetic-pilot-worker');scheduler.chmod(0o600)
-    runtime.write_text(f'Host={root};Port=55439;Database=postgres;Username=pilot_fixture_runtime;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2;Application Name=synthetic-pilot-worker');runtime.chmod(0o600)
-    worker_environment={k:v for k,v in environment.items() if not k.startswith(('OPENETRM_PREVIEW_','ASPNETCORE_'))}
-    worker_environment.update(OPENETRM_WORKER_CONNECTION_FILE=str(scheduler),OPENETRM_PILOT_RUNTIME_CONNECTION_FILE=str(runtime),
-        OPENETRM_PILOT_MANIFEST_FILE=str(root/'manifest.json'),OPENETRM_WORKER_POLL_SECONDS='1',OPENETRM_WORKER_LEASE_SECONDS='120',
-        ASPNETCORE_URLS='not-an-http-listener')
-    # Build/publish qualification stays in this tree; output is private to the
-    # owned cluster and removed by its existing owner-fenced cleanup.
-    published=root/'pilot-worker'
-    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_environment,timeout=90,capture_output=True,text=True)
-    if built.returncode:
-        raise RuntimeError('Owned pilot worker publish failed:\n'+built.stdout[-6000:]+'\n'+built.stderr[-2000:])
     from check_pilot_worker_configuration import run_checks as check_worker_configuration
     check_worker_configuration(query,manifest,claim,[str(dotnet),str(published/'OpenEtrm.Worker.dll'),'--once'],worker_environment,root,repository)
     def once(extra=None):
