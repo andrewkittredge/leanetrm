@@ -189,10 +189,10 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
             case "service":
                 var source = await Source(c, d.Id("obligationId"), day, frame.At, ct);
                 if (source.Id("trade_id") != request.TradeId || d.Text("holderRole") is not ("legal_entity" or "counterparty") || DateWorkspace.Date(d.Text("validFrom")) >= DateWorkspace.Date(d.Text("validTo"))) throw Error("service", "Supply an exact booked anchor, holder and nonempty supported day range.");
-                // The terms lie inside the days the obligation's binding governs, as recording requires.
-                if (selection.Header.OptionalText("coverage_from") is {} first && DateWorkspace.Date(d.Text("validFrom")) < DateWorkspace.Date(first)
-                    || selection.Header.OptionalText("coverage_to") is {} end && DateWorkspace.Date(d.Text("validTo")) > DateWorkspace.Date(end))
-                    throw Error("binding", "Service terms must lie inside the gas days this binding governs.");
+                // The terms lie inside the days their pool's obligations govern; the review asks the rule recording applies.
+                await using (var covered = ScheduleStore.Command(c, "SELECT security.gas_service_terms_covered($1,$2,$3,$4,$5,$6,$7,$8,$9)", database.Manifest.CatalogId, d.Id("obligationId"), day, frame.At,
+                    request.ExpectedRevision, d.Text("holderRole"), d.Text("externalReference"), DateWorkspace.Date(d.Text("validFrom")), DateWorkspace.Date(d.Text("validTo"))))
+                    if (await covered.ExecuteScalarAsync(ct) is not true) throw Error("binding", "Service terms must lie inside the gas days this binding governs.");
                 review = new { action = "Save service terms", d, source };
                 break;
             case "nomination":

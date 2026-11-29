@@ -59,10 +59,33 @@ LANGUAGE sql SET search_path=pg_catalog AS $$
  JOIN trading.gas_delivery_obligations s ON(s.catalog_id,s.trade_id,s.instrument_id,s.slot)=(continue_gas_services.catalog,continue_gas_services.trade,continue_gas_services.successor,n.slot)
  WHERE(a.catalog_id,a.trade_id)=(continue_gas_services.catalog,continue_gas_services.trade)$$;
 
+-- Service terms lie within the gas days their pool's obligations govern under the trade's revision: the obligation it
+-- was opened on and each it was carried to. A pool not yet opened is its named obligation's. Recording and the review
+-- both ask this one rule.
+CREATE FUNCTION security.gas_service_terms_outside(catalog uuid,source jsonb,holder text,reference text,obligation uuid,revision integer,valid_from date,valid_to date)
+RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ WITH pool AS(SELECT a.id,a.origin_obligation_id FROM trading.gas_service_accounts a
+   WHERE(a.catalog_id,a.reference_catalog_id,a.pipeline_code,a.holder_role,a.external_reference)=(catalog,(source->>'reference_catalog_id')::uuid,source->>'pipeline_code',holder,reference)
+    AND CASE a.holder_role WHEN 'legal_entity' THEN a.legal_entity_id ELSE a.counterparty_id END=(source->>(CASE holder WHEN 'legal_entity' THEN 'legal_entity_id' ELSE 'counterparty_id' END))::uuid),
+ covered AS(SELECT bool_or(gb.coverage_from IS NULL) open_from,min(gb.coverage_from) cover_from,bool_or(gb.coverage_to IS NULL) open_to,max(gb.coverage_to) cover_to
+   FROM trading.gas_delivery_obligations ob
+   JOIN trading.gas_revision_bindings gb ON(gb.catalog_id,gb.trade_id,gb.revision,gb.instrument_id)=(ob.catalog_id,ob.trade_id,gas_service_terms_outside.revision,ob.instrument_id)
+   WHERE ob.catalog_id=catalog AND(ob.id=coalesce((SELECT p.origin_obligation_id FROM pool p),obligation)
+    OR EXISTS(SELECT 1 FROM pool p JOIN trading.gas_service_continuations k ON(k.catalog_id,k.account_id)=(catalog,p.id) WHERE k.obligation_id=ob.id)))
+ SELECT coalesce(NOT open_from AND valid_from<cover_from OR NOT open_to AND valid_to>cover_to,false) FROM covered$$;
+
+-- The review's form of the rule: the obligation's source proves authority over its trade and that it holds the day.
+CREATE FUNCTION security.gas_service_terms_covered(catalog uuid,obligation uuid,day date,as_of timestamptz,revision integer,holder text,reference text,valid_from date,valid_to date)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT NOT security.gas_service_terms_outside(catalog,security.gas_service_source(catalog,obligation,day,as_of),holder,reference,obligation,revision,valid_from,valid_to)$$;
+
 ALTER FUNCTION security.gas_service_obligation(uuid,uuid,date) OWNER TO openetrm_security_owner;
 ALTER FUNCTION trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz) OWNER TO openetrm_security_owner;
-REVOKE ALL ON FUNCTION security.gas_service_obligation(uuid,uuid,date),trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION security.gas_service_obligation(uuid,uuid,date) TO openetrm_runtime;
+ALTER FUNCTION security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date) OWNER TO openetrm_security_owner;
+ALTER FUNCTION security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) OWNER TO openetrm_security_owner;
+REVOKE ALL ON FUNCTION security.gas_service_obligation(uuid,uuid,date),trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz),
+ security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date),security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION security.gas_service_obligation(uuid,uuid,date),security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) TO openetrm_runtime;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
@@ -127,11 +150,7 @@ $b$,''),
      $a$   IF a.trade_id<>trade OR(d->>'obligationId')::uuid IS DISTINCT FROM a.origin_obligation_id AND NOT EXISTS(SELECT 1 FROM trading.gas_service_continuations k
     WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,(d->>'obligationId')::uuid)) THEN RAISE EXCEPTION 'gas_operations_pool_continuity';END IF;
   END IF;
-  IF EXISTS(SELECT 1 FROM(SELECT bool_or(gb.coverage_from IS NULL) open_from,min(gb.coverage_from) cover_from,bool_or(gb.coverage_to IS NULL) open_to,max(gb.coverage_to) cover_to
-    FROM trading.gas_delivery_obligations ob
-    JOIN trading.gas_revision_bindings gb ON(gb.catalog_id,gb.trade_id,gb.revision,gb.instrument_id)=(ob.catalog_id,ob.trade_id,head.revision,ob.instrument_id)
-    WHERE ob.catalog_id=catalog AND(ob.id=a.origin_obligation_id OR EXISTS(SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,ob.id))))x
-   WHERE NOT x.open_from AND(d->>'validFrom')::date<x.cover_from OR NOT x.open_to AND(d->>'validTo')::date>x.cover_to)
+  IF security.gas_service_terms_outside(catalog,source,d->>'holderRole',d->>'externalReference',(d->>'obligationId')::uuid,head.revision,(d->>'validFrom')::date,(d->>'validTo')::date)
   THEN RAISE EXCEPTION 'gas_operations_binding';END IF;$a$))),
   ('security.gas_operations_version(uuid,uuid,uuid,date,timestamp with time zone,uuid,boolean)','4e5e343f8f2b09cf72bd3e8eab27f418161f35967bbbbbc5372e7e30467dada2',jsonb_build_array(
     jsonb_build_array('security.gas_operations_anchor_context(catalog,a.origin_obligation_id,as_of,context)','security.gas_operations_anchor_context(catalog,security.gas_service_obligation(catalog,a.id,flow_day),as_of,context)'))),

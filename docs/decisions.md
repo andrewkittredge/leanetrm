@@ -8783,9 +8783,11 @@ anchors, nomination batches and the pipeline outlook use that obligation; a
 read states it for each account as `obligation_id`.
 
 A service names one of its account's own obligations, and its validity lies
-within the days their bindings of the head govern together. Naming any other
-obligation for an existing pipeline account, including another trade's, still
-refuses with `gas_operations_pool_continuity`.
+within the days their bindings of the head govern together. Recording and the
+service review ask the same rule (`security.gas_service_terms_outside`), so a
+review never offers terms recording would refuse, nor refuses terms a carried
+account may hold. Naming any other obligation for an existing pipeline account,
+including another trade's, still refuses with `gas_operations_pool_continuity`.
 
 Rejected. Ending each account's validity and opening a new account on the
 successor: a pipeline account is one external pool (`gas_service_pool`), and a
