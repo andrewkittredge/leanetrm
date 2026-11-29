@@ -63,7 +63,7 @@ export function drawSurface3d(canvas:HTMLCanvasElement,surface:VolSurfaceResult,
   return {code:s.series.code,richCheap:s.richCheap!,base:world(x,t,plotNumber(s.fitted!)),tip:world(x,t,plotNumber(s.series.marketVolatility!))};});
  const point=(expiry:number,id:string)=>{const node=fittedOf.get(expiry)!.get(id)!;return world(plotNumber(node.axisValue),times[expiry],plotNumber(node.fitted!));};
  const shade=(expiry:number,id:string)=>unit(plotNumber(fittedOf.get(expiry)!.get(id)!.fitted!),{min:plotNumber(levels.low),max:plotNumber(levels.high)});
- const gaps=mesh.rows.flatMap(r=>r.points.filter(n=>!n.covered).map(n=>({text:`${n.label}: ${n.reason!.message} (${n.reason!.code})`,at:world(plotNumber(n.axisValue),times[r.expiry],volSpan.min)})));
+ const gaps=mesh.rows.flatMap(r=>r.points.filter(n=>!n.covered).map(n=>({text:`${n.label}: ${n.reason!.message}`,at:world(plotNumber(n.axisValue),times[r.expiry],volSpan.min)})));
  let gapScreens:{text:string;at:Screen}[]=[];
  canvas.dataset.axis=supplied.x.id;canvas.dataset.gaps=String(gaps.length);
 

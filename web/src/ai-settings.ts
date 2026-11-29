@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,friendly} from './market-view.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {zonedInput} from './user-time.js';
 import {setupAgentSettings,aiTabNames,type AiTab} from './agent-settings.js';
@@ -303,7 +303,7 @@ export function setupAiSettings(options:{api:Api;act:(work:()=>Promise<void>)=>P
       input('ai-none-cacheRead').closest('label')!.hidden=shown.cacheReadRequired;
       const capability=shown.capability,mapping=providers.providers.find(p=>p.vendor===shown.vendor)?.mapping;
       get('ai-capability-summary').textContent=publicText(`${stateLabel(shown)}. `+(capability
-        ?`Version ${capability.version}, validated under usage mapping ${capability.mapping}, recorded by ${capability.recordedBy} at ${instant(capability.recordedAt)}.`
+        ?`Version ${capability.version}, validated under usage mapping ${friendly(capability.mapping)}, recorded by ${capability.recordedBy} at ${instant(capability.recordedAt)}.`
         :'No capabilities are recorded, so the model cannot be enabled.'));
       renderRegularTable(get('ai-capability-table'),'ai-capability',scope,['Fact','Value','Source','Checked on'],capability?capabilityRows(capability):[],[],options.busy);
       // The efforts offered are those the vendor's applied mapping states; choices survive a refresh.
@@ -316,7 +316,7 @@ export function setupAiSettings(options:{api:Api;act:(work:()=>Promise<void>)=>P
       if(mapping)form('ai-capability-form').removeAttribute('aria-describedby');else form('ai-capability-form').setAttribute('aria-describedby','ai-capability-note');
     }
     renderRegularTable(get('ai-provider-table'),'ai-providers',options.identity(),['Provider','Protocol','State','Usage mapping','Terms','Attestation','Key','Key set by','Key set','Endpoint','Last test'],providers.providers.map(p=>[
-      button(p.name,()=>selectProvider(p.vendor),'text-button'),p.protocol,stateLabel(p),p.mapping?`${p.mapping.mapping} · confirmed ${p.mapping.confirmedOn}`:'None confirmed',
+      button(p.name,()=>selectProvider(p.vendor),'text-button'),friendly(p.protocol),stateLabel(p),p.mapping?`${friendly(p.mapping.mapping)} · confirmed ${p.mapping.confirmedOn}`:'None confirmed',
       p.terms?`Version ${p.terms.version} · ${p.terms.accountType}`:'Not recorded',p.attestation?`${p.attestation.attestedBy} · ${instant(p.attestation.attestedAt)}`:'Not attested',
       p.credential?`Ends in ${p.credential.lastFour}`:'Not set',p.credential?.setBy??'',p.credential?instant(p.credential.setAt):'',endpointLabel(p.endpoint),
       lastTestLabel(p.lastTest,instant)]),[],options.busy);
@@ -324,8 +324,8 @@ export function setupAiSettings(options:{api:Api;act:(work:()=>Promise<void>)=>P
     const vendor=provider();get('ai-provider-card').hidden=!vendor;
     if(vendor){
       get('ai-provider-title').textContent=vendor.name;
-      get('ai-provider-facts').textContent=publicText(`${vendor.protocol} · ${stateLabel(vendor)} · `
-        +`${vendor.mapping?`usage mapping ${vendor.mapping.mapping}, confirmed ${vendor.mapping.confirmedOn}`:'this release confirms no usage mapping'} · `
+      get('ai-provider-facts').textContent=publicText(`${friendly(vendor.protocol)} · ${stateLabel(vendor)} · `
+        +`${vendor.mapping?`usage mapping ${friendly(vendor.mapping.mapping)}, confirmed ${vendor.mapping.confirmedOn}`:'this release confirms no usage mapping'} · `
         +(vendor.credential?`key ends in ${vendor.credential.lastFour}`:'no key set')+' · '+(vendor.endpoint?`endpoint ${endpointLabel(vendor.endpoint)}`:'no adapter in this release'));
       const terms=vendor.terms;
       get('ai-terms-summary').textContent=publicText(terms?`Version ${terms.version} for “${terms.accountType}”, recorded by ${terms.recordedBy} at ${instant(terms.recordedAt)}.`:'No terms are recorded.');

@@ -44,6 +44,12 @@ async function fixture(work){
  });
 }
 
+test('the PPA cards are separate: none is nested inside the market inputs card',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  assert.deepEqual(await evaluate("['ppa-pending','ppa-book-directory'].map(id=>document.getElementById(id).parentElement.id)"),['ppa-page','ppa-page']);
+ });
+});
+
 test('PPA book valuation cannot repaint after its pending-actuals selection changes',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   await evaluate("hold='ppa/preview';document.querySelector('#ppa-book-value').click();new Promise(resolve=>{const poll=()=>window.release?resolve():setTimeout(poll,5);poll();})");
@@ -84,14 +90,12 @@ test('PPA inspection and evidence keep contractual payment dates across display 
    await evaluate(`(async()=>{window.zone=${JSON.stringify(zone)};ppa.refresh();await inspectTrade();await click('ppa-value-trade');set('ppa-detail-binding','binding-a');set('ppa-detail-side','side-a');set('ppa-detail-month','2031-11');await click('ppa-detail-show');})()`);
    const result=await evaluate(`({errors,receiptText:document.querySelector('#ppa-receipt').textContent,row:document.querySelector('#ppa-detail tbody tr')?.textContent,evidenceText:document.querySelector('#ppa-detail-evidence').textContent,previewEvidence:document.querySelector('#ppa-preview-evidence').textContent})`);
    assert.deepEqual(result.errors,[]);
-   result.receipt=JSON.parse(result.receiptText);result.evidence=JSON.parse(result.evidenceText);
-   assert.equal(JSON.parse(result.previewEvidence)[0].paymentDate,'Dec 10, 2031');
-   assert.equal(JSON.parse(result.previewEvidence)[0].valueAt,undefined);
-   assert.equal(result.receipt.payment.paymentDate,'Dec 10, 2031');
-   assert.equal(result.receipt.payment.paymentAt,undefined);
-   assert.equal(result.receipt.publishedAt,'2031-12-09T12:00:00Z');
+   for(const text of [result.receiptText,result.previewEvidence,result.evidenceText]){
+    assert.match(text,/Payment Date: Dec 10, 2031/);
+    assert.doesNotMatch(text,/paymentAt|valueAt|Value At:/);
+   }
+   assert.match(result.receiptText,/Published At: 2031-12-09T12:00:00Z/);
    assert.match(result.row,/Dec 10, 2031$/);
-   assert.equal(result.evidence[0].paymentDate,'Dec 10, 2031');assert.equal(result.evidence[0].valueAt,undefined);
   }
  });
 });

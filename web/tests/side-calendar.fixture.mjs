@@ -22,7 +22,7 @@ export async function sideCalendarChecks(){
  const preset=mount(structuredClone(member));change(preset.calendar,calendarKey(ref('beta')));
  let submitted=preset.editor.read(quantity);
  check('PPA delivery changes leave payment binding independent',submitted.side.calendarPolicy.delivery.calendar.code==='beta'&&submitted.side.calendarPolicy.payment.calendar.code==='alpha');
- check('Calendar inspection exposes exact independent version, weekend and exception terms',preset.card.textContent.includes('independent-calendar-version')&&preset.card.textContent.includes('2020-01-01 to 2040-01-01')&&preset.card.textContent.includes('Friday, Saturday')&&preset.card.textContent.includes('2031-01-02: open'));
+ check('Calendar labels hide storage identifiers while selection retains exact version and inspection terms',preset.calendar.value===calendarKey(ref('beta'))&&preset.calendar.selectedOptions[0].textContent==='Beta'&&!preset.card.textContent.includes('independent-calendar-version')&&preset.card.textContent.includes('2020-01-01 to 2040-01-01')&&preset.card.textContent.includes('Friday, Saturday')&&preset.card.textContent.includes('2031-01-02: open'));
  check('PPA nested rules carry no independent calendars',submitted.side.quantity.hours.calendar===null&&submitted.side.paymentRule.calendar===null);
  check('Editing leaves retained inputs unchanged',member.side.calendarPolicy.delivery.calendar.code==='alpha');
  const composed=mount(structuredClone(member),{delivery:()=>({clock:'synthetic',cadence:'60'}),links:()=>[]});

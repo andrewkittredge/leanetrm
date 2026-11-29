@@ -1,3 +1,4 @@
+import {friendly,displayName} from './market-view.js';
 import {formatReferenceAddress,type ReferenceAddress} from './reference-address.js';
 // Presentation only: a reference item's own page, with a breadcrumb back to the list it belongs to, its identity and its fields
 // as a labelled grid. A field naming another item links to that item's address; `editField` names the item's column it shows, where Edit
@@ -33,8 +34,8 @@ export function renderIndexPublications(host:HTMLElement,read:{publications:read
     const table=node('table'),head=node('thead'),titles=node('tr'),body=node('tbody'),wrap=node('div','','table-wrap');
     titles.append(...['Publisher','Publication','Symbol there','Statistic'].map(title=>node('th',title)));head.append(titles);
     for(const p of read.publications){
-      const row=node('tr'),cell=node('td'),button=node('button',p.name,'text-button');button.type='button';button.dataset.publication=p.id;button.onclick=()=>open(p.id);cell.append(button);
-      row.append(node('td',p.publisher),cell,node('td',p.symbol),node('td',p.statistic));body.append(row);
+      const row=node('tr'),cell=node('td'),button=node('button',displayName(p.name),'text-button');button.type='button';button.dataset.publication=p.id;button.onclick=()=>open(p.id);cell.append(button);
+      row.append(node('td',displayName(p.publisher)),cell,node('td',p.symbol),node('td',friendly(p.statistic)));body.append(row);
     }
     table.append(head,body);wrap.append(table);section.append(wrap);
   }

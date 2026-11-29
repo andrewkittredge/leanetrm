@@ -63,7 +63,7 @@ export class StructuredPowerPendingStore {
  private key(identity:string){return `openetrm.physical-power.request.${identity}`;}
 }
 
-export type OperatingPriceContract={curveCode:string;contractId:string;quoteCode:string;quantityCode:string;currencyCode:string;deliveryFrom:string;deliveryTo:string;label:string;definitionRevisionId:string};
+export type OperatingPriceContract={curveCode:string;contractId:string;quoteCode:string;quantityCode:string;currencyCode:string;deliveryFrom:string;deliveryTo:string;label:string;definitionRevisionId:string;curveName?:string;priceUnitLabel?:string};
 export function operatingPrice(mode:string,quoteCode:string,fixedPrice:string,selected:Pick<OperatingPriceContract,'curveCode'|'contractId'|'quoteCode'>|null){
  if(mode==='fixed')return {mode,quoteCode,fixedPrice,curveCode:null,contractId:null};
  if(mode==='selected_contract_flat_v1'){

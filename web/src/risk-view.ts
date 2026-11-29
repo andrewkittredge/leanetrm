@@ -11,7 +11,7 @@ import {projectionPolicyLabels} from './projection-policy.js';
 import {riskContextLabel} from './risk-time.js';
 import {pricerCallText,requirePricerCalls,riskWorkDetails,type ExcludedPosition,type RiskReport} from './risk-report.js';
 import {PendingCommand} from './pending-command.js';
-import {publicText,timeLabels} from './market-view.js';
+import {publicText,timeLabels,friendly} from './market-view.js';
 import {scenarioShift,knownRiskRejection,type ScenarioTarget,type ScenarioShift} from './risk-scenarios.js';
 import {presetGaps,presetRequest,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
 import {valuationReason} from './valuation-status.js';
@@ -654,10 +654,10 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     const job=current.parts[0].job;
     get('risk-job-status').textContent=unknown.length?(total===1?'Submission outcome is unknown. Reconcile to retry the same request safely. Inspect recent jobs before discarding this request; it may already have committed.'
         :`The submission of ${partsText(unknown,total)} has no known outcome. Reconcile to send the same requests again safely. Inspect recent jobs before discarding them; they may already have committed.`)
-      :total===1&&job?`Risk job: ${jobLabels[job.state]??job.state}. ${job.state==='cancellation_requested'?'Waiting for the worker to stop. ':''}Uses the financial context captured at submission.${job.error?` ${job.error.message}`:''}`
+      :total===1&&job?`Risk job: ${jobLabels[job.state]??friendly(job.state)}. ${job.state==='cancellation_requested'?'Waiting for the worker to stop. ':''}Uses the financial context captured at submission.${job.error?` ${job.error.message}`:''}`
       :`Risk run of ${total} parts, each queued as its own job. Each uses the financial context captured at submission.`;
     get('risk-job-parts').replaceChildren(...(total>1?current.parts.map((part,index)=>{
-      const item=document.createElement('li'),state=part.recovery?.command?'Submission outcome unknown':part.job?`${jobLabels[part.job.state]??part.job.state}${part.job.state==='cancellation_requested'?' · waiting for the worker to stop':''}`
+      const item=document.createElement('li'),state=part.recovery?.command?'Submission outcome unknown':part.job?`${jobLabels[part.job.state]??friendly(part.job.state)}${part.job.state==='cancellation_requested'?' · waiting for the worker to stop':''}`
         :part.failure!==undefined?'Not queued':part.unlisted?'Missing from the job history':'Not yet queued';
       item.textContent=publicText(`Part ${index+1} of ${total} · ${state}${part.failure?` · ${part.failure}`:''}`);
       if(part.failure||part.recovery?.command)item.className='risk-part-attention';

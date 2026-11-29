@@ -58,7 +58,7 @@ export async function run(actions){
  await chooseCalendars(actions,card('fee-1'),'test_utc_every_day');
  await until(`!!document.querySelector(${q(field('fee-1','fee_tariff')+' .ticket-chip')})&&`+current());
  await check('a delivery-stage fee is offered its usage tariff by name, and the schedule prices it',
-  `document.querySelector(${q(field('fee-1','fee_tariff')+' .ticket-chip')}).textContent.includes('synthetic_gas_usage_a')&&!!document.querySelector(${q(card('fee-1')+' .ticket-summary')})`,
+  `document.querySelector(${q(field('fee-1','fee_tariff')+' .ticket-chip')}).textContent.includes('Synthetic Gas Usage A')&&!!document.querySelector(${q(card('fee-1')+' .ticket-summary')})`,
   `({chip:document.querySelector(${q(field('fee-1','fee_tariff')+' .ticket-chip')})?.textContent})`);
  await check('the gas ticket fits the viewport',"document.documentElement.scrollWidth<=innerWidth");
  await shot('physical-gas-booking');

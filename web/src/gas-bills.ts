@@ -1,7 +1,7 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {friendly,displayInstant} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 // Slots number each binding's own payments; a binding's coverage says which gas days its payments name.
@@ -80,7 +80,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
    const data=await o.api<View>('gas/bills/read',{context:o.context(),tradeId:o.tradeId});if(disposed||o.actor()!==owner||epoch!==generation)return;
    view=data;
    renderRegularTable(get('coverage'),'gas-bill-payments:'+o.tradeId,o.tradeId,['Payment','Gas days from','Gas days before','Daily billing','Why not'],
-    data.payments.map(p=>[p.code,p.coverageFrom??'',p.coverageTo??'',p.covered?'Covered':'Not covered',p.covered?'':notCovered[p.reason??'']??p.reason??'']),[],()=>busy);
+    data.payments.map(p=>[friendly(p.code),p.coverageFrom??'',p.coverageTo??'',p.covered?'Covered':'Not covered',p.covered?'':notCovered[p.reason??'']??friendly(p.reason??'Unavailable')]),[],()=>busy);
    renderRegularTable(get('months'),'gas-bill-months:'+o.tradeId,o.tradeId,['Month','State','Payment days without a determination','Why unavailable','Documents'],
     data.months.map(m=>[m.month.slice(0,7),stateText(m),days(m.missing),m.state==='refused'?refused[m.refusal??'']??m.refusal??'':'',String(m.documents.length)]),[4],()=>busy||!writable(),{onRowActivate:openMonth});
    // A chosen month stays chosen while it can still be billed.
@@ -111,7 +111,7 @@ export function setupGasBills(host:HTMLElement,o:{api:Api;context:()=>Record<str
    const p=await o.api<Preview>('gas/bills/preview',request);if(disposed||o.actor()!==owner||epoch!==generation)return;
    if(!p.document||!p.previewHash||!p.contentDigest){
     message.textContent=p.state==='incomplete'?`${plural(p.missing.length,'payment day has','payment days have')} no determination: ${days(p.missing)}. Determine them in Billing & corrections first.`
-     :p.state==='issued'?'Every determination of this month is already on a document.':`No document can be issued for this month: ${p.state}.`;return;}
+     :p.state==='issued'?'Every determination of this month is already on a document.':`No document can be issued for this month: ${friendly(p.state)}.`;return;}
    const d=p.document;
    reviewed={command:{preview:request,previewHash:p.previewHash,contentDigest:p.contentDigest,expectedPreviousId:p.previousId,evidence},label:'Gas '+named(d.kind).toLowerCase()};
    // The review states the backend's two totals and lists each line; the page adds nothing up.

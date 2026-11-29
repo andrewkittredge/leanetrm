@@ -106,10 +106,10 @@ browser('the chain draws the stored surface: calls mirrored about the strike, th
   inTheMoney:all('#options-chain td.options-itm').map(td=>td.dataset.series).filter((code,i,list)=>list.indexOf(code)===i),
   missing:[missing.dataset.series,missing.textContent,missing.title],facts:$('#options-facts').textContent,
   // The hero and expiry chips are the page's own: another page's suites find theirs by class.
-  own:[all('.vol-hero,.vol-eyebrow,.vol-here,.vol-close-chip').length,$('.options-hero .options-eyebrow').textContent,all('.options-expiry').length],basis:/option_sensitivities_layers_v1/.test($('#options-basis').textContent)&&/Risk reports keep theirs/.test($('#options-basis').textContent)};
+  own:[all('.vol-hero,.vol-eyebrow,.vol-here,.vol-close-chip').length,$('.options-hero .options-eyebrow').textContent,all('.options-expiry').length],basis:/Option Sensitivities Layers · Version 1/.test($('#options-basis').textContent)&&/Risk reports keep theirs/.test($('#options-basis').textContent)};
 `,{idle:{state:'idle',products:['synthetic_on','synthetic_lo'],chosen:0,placeholder:true,reads:0},state:'fitted',expiry:true,strikes:['3','3.25'],atTheMoney:['3'],
  call3:['2','-0.004120','0.001634','1.988','0.52','45.1%','0.167'],put3:['0.167','45.1%','-0.48','1.988','0.001634','-0.004120',''],inTheMoney:['p325'],
- missing:['c325','—','Estimates at the half, whole and double bump did not agree'],own:[0,'Working snapshot',1],facts:'Underlying futureng_f27ContractGas futureDeliveryJan 2027Settlement methodPhysical deliverySettlement3.01ExpiryJan 26, 2027, 7:30 PMDays to expiry102.1TradeBook underlying future',basis:true});
+ missing:['c325','—','Estimates at the half, whole and double bump did not agree'],own:[0,'Working snapshot',1],facts:'Underlying futureNg F27ContractGas futureDeliveryJan 2027Settlement methodPhysical deliverySettlement3.01ExpiryJan 26, 2027, 7:30 PMDays to expiry102.1TradeBook underlying future',basis:true});
 
 browser('a chosen series can be booked or opened on its surface, and a product with no surface says so and links to where it is calibrated',`
  await options.open('synthetic_on');await tick();
@@ -119,7 +119,7 @@ browser('a chosen series can be booked or opened on its surface, and a product w
  fitted=false;await options.refresh();await tick();
  const panel={state:state(),shown:!$('#options-missing').hidden&&/No calibrated analytics at this close/.test($('#options-missing').textContent),chain:!!$('#options-listed-chain')&&!$('.options-chain-view').hidden};
  $('#options-calibrate').click();
- return {readout:/p325/.test(readout)&&/Delta-0.477/.test(readout),selected,booked,opened,panel};
+ return {readout:/P325/.test(readout)&&/Delta-0.477/.test(readout),selected,booked,opened,panel};
 `,{readout:true,selected:7,booked:[['p325','definition-a']],opened:[['synthetic_on','definition-a','p325'],['synthetic_on','definition-a',null]],panel:{state:'notFitted',shown:true,chain:true}});
 
 browser('positions list the rows, subtotals and totals the backend states with their units, and a product with no surface links to its own definition',`
@@ -131,8 +131,8 @@ browser('positions list the rows, subtotals and totals the backend states with t
   row:text(gas.querySelector('tr[data-series=c3]')),subtotal:text(gas.querySelector('.options-position-subtotal')),
   uncalibrated:[crude.querySelector('tr[data-series=lo70]').dataset.state,...text(crude.querySelector('tr[data-series=lo70]')).slice(3)],
   total:text($('#options-position-table .options-position-total')),totalWhy:$('#options-position-table .options-position-total td.options-missing-figure').title,opened};
-`,{state:'positions',products:true,note:'ng_f27Synthetic gas options · expires Jan 26, 2027, 7:30 PM · money in USD, delta and gamma in MMBtu · theta for the day to Oct 17, 2026, 5:00 PM',
- row:['TR-000001','Synthetic options','c3','2','3,340.000','10,460','39,759.107','32.683','-82.400'],subtotal:['Subtotal · ng_f27','3,340.000','10,460','39,759.107','32.683','-82.400'],
+`,{state:'positions',products:true,note:'Ng F27Synthetic gas options · expires Jan 26, 2027, 7:30 PM · money in USD, delta and gamma in MMBtu · theta for the day to Oct 17, 2026, 5:00 PM',
+ row:['TR-000001','Synthetic options','C3','2','3,340.000','10,460','39,759.107','32.683','-82.400'],subtotal:['Subtotal · Ng F27','3,340.000','10,460','39,759.107','32.683','-82.400'],
  uncalibrated:['notCalibrated','4','—','—','—','—','—'],total:['Total · USD','4,000.000','','','','—'],totalWhy:'These thetas run to different days, so they are not one sum',
  opened:[['synthetic_lo','definition-other',null]]});
 
@@ -174,7 +174,7 @@ browser('a template fills its legs and is analysed with the offered policies sen
   chart:!!plot.querySelector('canvas')&&plot.querySelector('canvas').width>0,label:plot.getAttribute('aria-label'),
   card:[...$('#options-strategy-analysis dl').children].map(n=>n.textContent),tones:all('#options-strategy-analysis dd').map(d=>d.className),
   tiles:all('.options-tile').map(t=>[t.dataset.measure,t.querySelector('.options-tile-value').textContent,t.querySelector('.options-tile-unit').textContent,t.title]),
-  basis:/option_expiry_exercise_value_v1/.test($('#options-strategy-basis').textContent)&&/Risk reports keep theirs/.test($('#options-strategy-basis').textContent)&&/books and stores nothing/.test($('#options-strategy-basis').textContent),
+  basis:/Option Expiry Exercise Value · Version 1/.test($('#options-strategy-basis').textContent)&&/Risk reports keep theirs/.test($('#options-strategy-basis').textContent)&&/books and stores nothing/.test($('#options-strategy-basis').textContent),
   message:$('#options-strategy-message').textContent};
 `,{strategy:'analysed',sent:{product:'synthetic_on',expiry:true,legs:[{series:'c3',side:'buy',lots:1,entryPrice:'0.167'},{series:'p3',side:'buy',lots:1,entryPrice:'0.167'}],
   prices:{lower:'2.6',upper:'3.4',points:21},instants:true,shift:'0',policies:true,context:'synthetic-close',definition:'definition-a'},
@@ -203,7 +203,7 @@ browser('a leg comes from the chain at its settlement; changing it marks the ana
  return {again,added,first,stale,problem,refused,flipped,cleared:$('#options-strategy-legs tbody').textContent,analyse:$('#options-strategy-analyse').disabled};
 `,{again:true,added:['Sell','1','3.25 call c325','0.167'],first:'analysed',stale:['stale','The legs or the scenario changed. Analyse again to update the payoff.',true],
  problem:['Each leg needs a whole number of lots from 1 to 100000.',1],
- refused:['refused','Choose a positive lower bound, a higher upper bound and at least two points whose even spacing is an exact decimal. (strategy_price_range)',1,[{series:'c325',side:'sell',lots:3,entryPrice:'0.167'}]],
+ refused:['refused','Choose a positive lower bound, a higher upper bound and at least two points whose even spacing is an exact decimal.',1,[{series:'c325',side:'sell',lots:3,entryPrice:'0.167'}]],
  flipped:'buy',cleared:'No legs yet. Choose a template, or add a call or a put from the chain.',analyse:true});
 
 browser('dated curves are chosen from the offered dates up to the limit; refused curves say why and the payoff at expiry is still drawn; an answer to a replaced choice is dropped',`
@@ -261,14 +261,14 @@ browser('listed strikes, the dated underlying and an exact booking ticket are av
  $('#options-listed-chain button[data-series=c325]').click();const closed=$('#options-book').disabled;
  canBook=false;await options.open('synthetic_on',expiry,'p3');
  return {strikes:all('#options-listed-chain th[scope=row]').map(n=>n.textContent),
-  details:$('#options-facts').textContent.includes('ng_f27'),booked,contracts,closed,readOnly:$('#options-book').disabled,
+  details:$('#options-facts').textContent.includes('Ng F27'),booked,contracts,closed,readOnly:$('#options-book').disabled,
   calibration:!$('#options-calibrate').hidden,analytics:!!$('#options-listed-chain .options-leg-figure')};
 `,{strikes:['3','3.25'],details:true,booked:[['p3','definition-a']],contracts:[['gas_curve','future-jan','definition-a']],closed:true,readOnly:true,calibration:true,analytics:false});
 
 browser('a reference-only underlying shows its terms and explains why the series cannot be booked',`
  fitted=false;listing.contractId=null;listing.curves=[];for(const row of listedSeries)row.openForBooking=false;
  await options.open('synthetic_on',expiry,'p3');
- return {terms:$('#options-facts').textContent.includes('ng_f27'),links:all('#options-facts button').length,
+ return {terms:$('#options-facts').textContent.includes('Ng F27'),links:all('#options-facts button').length,
   disabled:$('#options-book').disabled,reason:$('#options-book').title};
 `,{terms:true,links:0,disabled:true,reason:'This definition has no tradable contract for the underlying future.'});
 
@@ -306,20 +306,20 @@ browser('a product link reveals its exact selection even after searching and lon
 browser('a position in a retained definition can return to the current product directory',`
  await options.refresh();$('#options-view-positions').click();
  $('#options-position-table tr[data-series=c3] .options-leg-contract').click();await tick();await tick();
- const retained=$('#options-readout').textContent.includes('c3');$('#options-browse-current').click();await tick();await tick();
+ const retained=$('#options-readout').textContent.includes('C3');$('#options-browse-current').click();await tick();await tick();
  $('.options-product[data-product=synthetic_on]').click();await tick();await tick();
  $('#options-chain td[data-series=c3]').click();$('#options-book').click();
  return {retained,booked,backHidden:$('#options-browse-current').hidden};
 `,{retained:true,booked:[['c3','definition-a']],backHidden:true});
 
-browser('a narrow listed chain keeps long series codes in the inspector and places booking above the strikes',`
+browser('a narrow listed chain keeps readable long series labels in the inspector and places booking above the strikes',`
  fitted=false;optionProducts[0].name='Gas option';
  const code='synthetic_natural_gas_december_202701_call_3';
  listedSeries.find(s=>s.code==='c3').code=code;
  $('#options-page').style.width='360px';await options.open('synthetic_on');
  const quote=$('#options-listed-chain button[data-series="'+code+'"]');quote.click();
  const selected=$('#options-listed-chain button[data-series="'+code+'"]'),summary=$('#options-readout');
- return {quote:selected.innerText.toLowerCase().trim(),full:summary.textContent.includes(code),book:!!summary.querySelector('#options-book'),
+ return {quote:selected.innerText.toLowerCase().trim(),full:summary.textContent.includes('Synthetic Natural Gas December 202701 Call 3')&&!summary.textContent.includes(code),book:!!summary.querySelector('#options-book'),
   inspectorFirst:summary.getBoundingClientRect().bottom<=$('#options-listed-chain').getBoundingClientRect().top};
 `,{quote:'3 call',full:true,book:true,inspectorFirst:true});
 
@@ -336,8 +336,8 @@ browser('changing the close keeps a live series, advances past an expired contra
  const exact={state:state(),reason:$('#options-error').textContent.includes('unavailable'),hidden:$('.options-chain-view').hidden};
  $('.options-product[data-product=synthetic_on]').click();await tick();await tick();
  return {stillLive,advanced,exact,browsed:state()==='notFitted'&&$('#options-underlying-open')?.textContent};
-`,{stillLive:'p3',advanced:{state:'notFitted',expiry:'2027-02-23T19:30:00+00:00',selected:null,underlying:'ng_g27'},
- exact:{state:'error',reason:true,hidden:true},browsed:'ng_g27'});
+`,{stillLive:'p3',advanced:{state:'notFitted',expiry:'2027-02-23T19:30:00+00:00',selected:null,underlying:'Ng G27'},
+ exact:{state:'error',reason:true,hidden:true},browsed:'Ng G27'});
 
 browser('a pending close refresh clears prior holdings and product actions until the new holdings arrive',`
  await options.refresh();$('#options-view-positions').click();
@@ -355,4 +355,4 @@ browser('expired open lots remain in Positions and only a live expiry links to i
  const expired=$('#options-position-table tr[data-series=c3]'),live=$('#options-position-table tr[data-series=lo70]');
  return {series:expired.cells[2].textContent,lots:expired.cells[3].textContent,
   expiredLink:!!expired.querySelector('.options-leg-contract'),liveLink:live.querySelector('.options-leg-contract')?.textContent};
-`,{series:'c3',lots:'2',expiredLink:false,liveLink:'lo70'});
+`,{series:'C3',lots:'2',expiredLink:false,liveLink:'Lo70'});

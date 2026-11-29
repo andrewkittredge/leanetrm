@@ -7,7 +7,7 @@ export async function run(actions){
  const root='.gas-bills',field=name=>root+' [data-bills="'+name+'"]',node=name=>`document.querySelector(${JSON.stringify(field(name))})`;
  await wait(`${node('months')}?.querySelectorAll('tbody tr').length>0&&`+idle);
  await check('a complete month is offered for its bill and every payment is accounted for',
-  `[...${node('months')}.querySelectorAll('tbody tr')].some(tr=>tr.cells[0].textContent==='2021-01'&&tr.cells[1].textContent==='Ready for its bill')&&['payment','fee'].every(code=>[...${node('coverage')}.querySelectorAll('tbody tr')].some(tr=>tr.cells[0].textContent===code&&tr.cells[3].textContent==='Covered'))`);
+  `[...${node('months')}.querySelectorAll('tbody tr')].some(tr=>tr.cells[0].textContent==='2021-01'&&tr.cells[1].textContent==='Ready for its bill')&&['Payment','Fee'].every(name=>[...${node('coverage')}.querySelectorAll('tbody tr')].some(tr=>tr.cells[0].textContent===name&&tr.cells[3].textContent==='Covered'))`);
  await evaluate(`[...${node('months')}.querySelectorAll('tbody tr')].find(tr=>tr.cells[0].textContent==='2021-01').click()`);await wait(`${node('month')}.value==='2021-01-01'`);
  for(const [name,value] of [['scope','gas_trade_month_gross_v1'],['evidence','Synthetic browser bill review']])await set(field(name),value);
  await submit(root+' form');await wait(`!${node('confirm')}.hidden`);

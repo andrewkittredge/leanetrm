@@ -1,4 +1,4 @@
-import {exactRow,publicText,val,type Workspace} from './market-view.js';
+import {exactRow,publicText,val,friendly,displayName,type Workspace} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 import type {CurveConfiguration} from './market-navigation.js';
 
@@ -18,11 +18,11 @@ export function setupNativeCurveInspector(back:()=>void,derive:(code:string)=>vo
  const help=el('p','A derived curve has its own code and saved graph. This source curve and its recorded prices keep their identity.');help.className='field-help';
  element.append(leave,title,el('p','Retained native configuration · read only'),note,terms,sources,contracts,create,help);
  return {element,show(workspace:Workspace,configuration:CurveConfiguration,name:string,canDerive:boolean){
-  const read=nativeCurveConfiguration(workspace,configuration.curve);title.textContent=publicText(name);note.textContent=publicText(configuration.reason??'This retained native configuration is read-only.');
-  terms.replaceChildren(...[['Curve code','code'],['Commodity','commodity_code'],['Location','location_code'],['Quote','quote_code'],['Delivery profile','profile_code'],['Settlement target','settlement_target_code'],['Price rule','rule'],['Mark source','direct_source_code'],['Mark role','direct_role']].flatMap(([label,key])=>[el('dt',label),el('dd',val(read.definition,key))]));
+  const read=nativeCurveConfiguration(workspace,configuration.curve);title.textContent=displayName(name);note.textContent=publicText(configuration.reason??'This retained native configuration is read-only.');
+  terms.replaceChildren(...[['Curve','code'],['Commodity','commodity_code'],['Location','location_code'],['Quote','quote_code'],['Delivery profile','profile_code'],['Settlement target','settlement_target_code'],['Price rule','rule'],['Mark source','direct_source_code'],['Mark role','direct_role']].flatMap(([label,key])=>[el('dt',label),el('dd',friendly(val(read.definition,key)))]));
   sources.hidden=!read.inputs.length;
-  if(read.inputs.length)renderRegularTable(sources,'native-curve-inputs',JSON.stringify(read.inputs),['Input','Source curve','Expiry policy'],read.inputs.map(row=>[val(row,'slot'),val(row,'source_curve_code'),val(row,'expiry_rule')]),[],busy);
-  renderRegularTable(contracts,'native-curve-contracts',JSON.stringify(read.contracts),['Position','Kind','Delivery start','Delivery end · excluded','Marking boundary','Futures series'],read.contracts.map(row=>['ordinal','kind','delivery_from','delivery_to','expiry_at','futures_series_code'].map(key=>key==='expiry_at'?formatInstant(val(row,key)):val(row,key))),[0],busy);
+  if(read.inputs.length)renderRegularTable(sources,'native-curve-inputs',JSON.stringify(read.inputs),['Input','Source curve','Expiry policy'],read.inputs.map(row=>[friendly(val(row,'slot')),friendly(val(row,'source_curve_code')),friendly(val(row,'expiry_rule'))]),[],busy);
+  renderRegularTable(contracts,'native-curve-contracts',JSON.stringify(read.contracts),['Position','Kind','Delivery start','Delivery end · excluded','Marking boundary','Futures series'],read.contracts.map(row=>['ordinal','kind','delivery_from','delivery_to','expiry_at','futures_series_code'].map(key=>key==='expiry_at'?formatInstant(val(row,key)):key==='kind'||key==='futures_series_code'?friendly(val(row,key)):val(row,key))),[0],busy);
   create.hidden=help.hidden=!canDerive;create.disabled=busy();create.onclick=()=>{if(!busy())derive(configuration.curve);};
  }};
 }

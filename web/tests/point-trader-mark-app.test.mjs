@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {transform} from 'esbuild';
+import {displayName} from '../dist/market-view.js';
 
 const source=await readFile(new URL('../src/app.ts',import.meta.url),'utf8');
 async function entry(name,context){
  const body=source.match(new RegExp(`(?:async )?function ${name}\\([^\\n]*?\\{[^]*?\\n\\}`))?.[0];
  assert.ok(body,`Missing ordinary market entry point ${name}`);
- vm.createContext(context);vm.runInContext((await transform(body,{loader:'ts',target:'es2022'})).code,context);return context[name];
+ context.displayName=displayName;vm.createContext(context);vm.runInContext((await transform(body,{loader:'ts',target:'es2022'})).code,context);return context[name];
 }
 const copy=value=>JSON.parse(JSON.stringify(value));
 const selectedSource={definitionRevisionId:'synthetic-independent-definition',referenceCatalogId:'synthetic-r2',referenceRevisionId:'synthetic-r2-version'};
@@ -61,7 +62,7 @@ test('market filters keep the selected source when a publisher draft is kept, an
 test('sample price navigation uses the same unsaved-source leave gate before clearing the selected curve',async()=>{
  const body=source.match(/^\$\('example'\)\.onclick=[^\n]+/m)?.[0];assert.ok(body);
  const button={},calls=[],context={$:()=>button,act:()=>calls.push('unreviewed action'),leaving:()=>calls.push('leave admission')};
- vm.createContext(context);vm.runInContext((await transform(body,{loader:'ts',target:'es2022'})).code,context);button.onclick();
+ context.displayName=displayName;vm.createContext(context);vm.runInContext((await transform(body,{loader:'ts',target:'es2022'})).code,context);button.onclick();
  assert.deepEqual(calls,['leave admission']);
 });
 

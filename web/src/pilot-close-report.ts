@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import {pricerCallText,validPricerCalls,type PricerCallWork} from './risk-report.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
 import {renderRegularTable} from './regular-table.js';
@@ -23,7 +24,7 @@ export function setupPilotCloseReport(options:{api:<T>(path:string,body?:unknown
  function render(){
   if(!current)return;
   const report=current;
-  get('pilot-report-title').textContent=`${report.close.name} · ${options.instant(report.close.at)}`;
+  get('pilot-report-title').textContent=`${displayName(report.close.name)} · ${options.instant(report.close.at)}`;
   get('pilot-report-work').textContent=`${report.work.positionCount} holdings · ${report.work.uniqueValuations} unique instruments · ${report.work.scenarioCount} scenarios · ${pricerCallText(report.work,'unit valuations')} · ${report.work.quantityApplications} quantity applications · ${report.work.reusedUnitScenarioValues} reused unit values.`;
   renderRegularTable(get('pilot-report-totals'),'pilot-report-totals',options.identity(),['Book','Measure','Currency','Base value'],report.totals.map(t=>[
    t.book,measure(t.measure),t.currencyLabel,amountText(exact(t.value),'money')]),[3],options.busy);

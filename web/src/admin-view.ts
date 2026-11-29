@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText,friendly} from './market-view.js';
+import {displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {PendingCommand as PendingAdministration} from './pending-command.js';
 import {inForceRow,historyRow,type WorkspaceGrants} from './agent-grants.js';
 import type {RequestCommand as AdministrativeCommand} from './pending-command.js';
@@ -52,7 +52,6 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
   }
   // Role labels come from the directory; an unknown granted role is an inconsistency, not a guess.
   function kindName(code:string){const kind=directory?.kinds.find(k=>k.code===code);if(!kind)throw Error('The account directory is inconsistent. Refresh accounts.');return kind.name;}
-  const permissionName=(code:string)=>{const words=friendly(code).replace(/([a-z0-9])([A-Z])/g,'$1 $2');return words.charAt(0)+words.slice(1).toLowerCase();};
   function roleName(code:string){const role=directory?.roles.find(r=>r.code===code);if(!role)throw Error('The account directory is inconsistent. Refresh accounts.');return role.name;}
   function button(label:string,work:()=>void){const b=el('button',label);b.type='button';b.className='secondary';b.onclick=()=>{if(!busy())work();};return b;}
   function render(){
@@ -66,12 +65,12 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
       const block=el('div'),label=el('label'),box=el('input');box.type='checkbox';box.value=role.code;box.checked=selected?.roles.includes(role.code)??false;
       label.append(box,document.createTextNode(' '+role.name));block.className='admin-role';block.append(label);return block;
     }));
-    // One row per permission any assignable role grants, one column per role: roles compare side by side. A permission's code is
-    // shown in words (AmendBehindSettlement: Amend behind settlement) and kept whole in its title.
-    const permissions=[...new Set(assignable.flatMap(role=>role.permissions))].sort((a,b)=>permissionName(a).localeCompare(permissionName(b)));
+    // One row per permission any assignable role grants, one column per role: roles compare side by side. A permission is
+    // named in words and keeps its exact code in its title.
+    const permissions=[...new Set(assignable.flatMap(role=>role.permissions))].sort((a,b)=>friendly(a).localeCompare(friendly(b)));
     renderRegularTable(get('admin-role-permissions'),'admin-role-permissions',profile(),['Permission',...assignable.map(role=>role.name)],
-      permissions.map(permission=>{const name=el('span',permissionName(permission));name.title=permission;return [name,...assignable.map(role=>role.permissions.includes(permission)?'Granted':'')];}),[],busy);
-    renderRegularTable(get('admin-members'),'admin-members',profile(),['Name','Kind','Workspace access','Roles',''],directory.members.map(m=>[m.name,kindName(m.kind),m.enabled?'Active':'Suspended',m.roles.map(roleName).join(', ')||'No roles',m.kind==='agent'?'Managed as an agent':button('Edit',()=>fill(m))]),[],busy);
+      permissions.map(permission=>{const name=el('span',friendly(permission));name.title=permission;return [name,...assignable.map(role=>role.permissions.includes(permission)?'Granted':'')];}),[],busy);
+    renderRegularTable(get('admin-members'),'admin-members',profile(),['Name','Kind','Workspace access','Roles',''],directory.members.map(m=>[displayName(m.name),kindName(m.kind),m.enabled?'Active':'Suspended',m.roles.map(roleName).join(', ')||'No roles',m.kind==='agent'?'Managed as an agent':button('Edit',()=>fill(m))]),[],busy);
     renderRegularTable(get('admin-audit'),'admin-audit',profile(),['Saved','By','Account','Change'],directory.audit.map(a=>[displayInstant(a.at,zone()),a.actor,a.after.name,accessChange(a.before,a.after)]),[],busy);
     renderGrants();
     fill(selected&&directory.members.find(m=>m.id===selected?.id));pendingNote();

@@ -1,4 +1,4 @@
-import {referenceName} from './market-view.js';
+import {referenceName,friendly,displayName,distinctChoices} from './market-view.js';
 import {userTime} from './user-time-display.js';
 import {authoringLabel,publicationIndicesFor} from './price-authoring-model.js';
 import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
@@ -109,10 +109,10 @@ export function setupContractPriceTerms(host:HTMLElement,o:PriceAuthoringOptions
   choices(contract,source?.contracts.map(c=>({value:c.id,label:`${c.label} · ${c.deliveryFrom} → ${c.deliveryTo}`}))??[]);
   rules(mapping,catalog?.mappingRules??[],source?.mapping??'');renderMappings();
   rules(settlement,catalog?.settlementSources??[]);rules(observation,catalog?.observationRules??[]);rules(pending,catalog?.pendingPolicies??[]);
-  choices(publication,catalog?.publications.filter(p=>source&&publicationIndicesFor(p,source.commodity,source.quote).length>0).map(p=>({value:`${p.id}:${p.version}`,label:`${p.name} · v${p.version}${p.implementation.includes('placeholder')?' · unavailable':''}`}))??[]);
+  choices(publication,catalog?.publications.filter(p=>source&&publicationIndicesFor(p,source.commodity,source.quote).length>0).map(p=>({value:`${p.id}:${p.version}`,label:`${displayName(p.name)} · v${p.version}${p.implementation.includes('placeholder')?' · unavailable':''}`}))??[]);
   fillTerms();renderCurrent();sync();
  }
- function chooseCurve(value:string){selected=catalog?.curves.find(c=>key(c)===value);curve.value=selected?key(selected):'';choices(node,selected?.sources.map(s=>({value:s.nodeId,label:`${s.curveCode} · ${s.nodeId} · ${s.commodity}`}))??[]);chooseSource('');}
+ function chooseCurve(value:string){selected=catalog?.curves.find(c=>key(c)===value);curve.value=selected?key(selected):'';choices(node,distinctChoices(selected?.sources.map(s=>({value:s.nodeId,label:`${friendly(s.curveCode)} · ${friendly(s.nodeId)} · ${friendly(s.commodity)}`}))??[]));chooseSource('');}
  function renderCurrent(){
   const rows:(string|HTMLElement)[][]=[];
   const display=(label:string,t:Terms)=>rows.push([label,authoringLabel(t.settlement),t.index?indexLabel(t.index.code,t.publication):'—',authoringLabel(t.pendingPolicy)]);
@@ -150,14 +150,14 @@ export function setupContractPriceTerms(host:HTMLElement,o:PriceAuthoringOptions
   if(response.preview?.columns){const table=element('div');resultTable(table,response.preview.columns,response.preview.rows);resolved.append(table);}
   if(!response.mappings&&!response.preview)resolved.append(help(response.message??'The server resolved these pricing terms in the selected context.'));
  }
- async function saveTerms(){if(!allowed())throw Error('Select an editable draft in working data.');const request=body();await session.save({...request,generation:selected!.generation},`${selected!.name} · ${source!.curveCode} pricing terms`);}
+ async function saveTerms(){if(!allowed())throw Error('Select an editable draft in working data.');const request=body();await session.save({...request,generation:selected!.generation},`${displayName(selected!.name)} · ${friendly(source!.curveCode)} pricing terms`);}
  async function load(selection?:ContractTermsSelection){
   const valid=session.ticket(),response=await o.api<Catalog>(`contract-price-terms?snapshotId=${encodeURIComponent(o.snapshot())}`);if(!valid())return;
   if(response.snapshotId!==o.snapshot())throw Error('The contract pricing catalog belongs to another close. Reload before authoring.');
   const previous=selection??(selected?{curveId:selected.id,version:selected.version,nodeId:source?.nodeId??'',...(scope.value==='contract'&&contract.value?{contractId:contract.value}:{})}:undefined);
-  catalog=response;choices(curve,catalog.curves.map(c=>({value:key(c),label:`${c.name} · v${c.version} · ${c.state}`})));
+  catalog=response;choices(curve,catalog.curves.map(c=>({value:key(c),label:`${referenceName(c.name,c.code)} · Version ${c.version} · ${friendly(c.state)}`})));
   chooseCurve(previous?`${previous.curveId}:${previous.version}`:'');if(previous&&selected){chooseSource(previous.nodeId);scope.value=shownScope=previous.contractId?'contract':'curve';contract.value=shownContract=previous.contractId??'';fillTerms();renderMappings();}
-  status.textContent=selected?`${selected.code} · v${selected.version} · ${selected.state}`:catalog.curves.length?'Choose a saved curve and its input to configure pricing.':'Save a curve with a native input in the Curve builder to configure contract pricing.';sync();if(source)await readPriceStates();
+  status.textContent=selected?`${referenceName(selected.name,selected.code)} · Version ${selected.version} · ${friendly(selected.state)}`:catalog.curves.length?'Choose a saved curve and its input to configure pricing.':'Save a curve with a native input in the Curve builder to configure contract pricing.';sync();if(source)await readPriceStates();
  }
  function sync(){
 

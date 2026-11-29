@@ -18,7 +18,7 @@ async function run({command,evaluate,wait,click,set,submit,persona,check,shot,id
   await click('#nav-ai');await click('#ai-tab-agents');
   await set('#ai-agent-name',fixture.name);await submit('#ai-agent-create-form');
   await check('A new agent requires an explicit additional operating-role choice',"document.querySelector('#ai-agent-operating-role').value===''&&[...document.querySelector('#ai-agent-operating-role').options].map(o=>o.value).join()==='\u002cnone,gas_lifecycle_operator'");
-  await check('Agent-only gas authority is separate from roles allowed to delegate',"![...document.querySelectorAll('#ai-agent-roles input')].some(n=>n.value==='gas_lifecycle_operator')&&[...document.querySelector('#ai-agent-operating-role').options].find(n=>n.value==='gas_lifecycle_operator').textContent.includes('RecordGasOwnedHoldings')");
+  await check('Agent-only gas authority is separate from roles allowed to delegate',"![...document.querySelectorAll('#ai-agent-roles input')].some(n=>n.value==='gas_lifecycle_operator')&&[...document.querySelector('#ai-agent-operating-role').options].find(n=>n.value==='gas_lifecycle_operator').textContent.includes('Record Gas Owned Holdings')");
   async function fill(role){
     for(const [field,value] of Object.entries({description:'Explicitly reviewed native gas operations.',instructions:'Read the exact selected source and request manual approval for every financial change.',
       model:model.id,effort:'low',caching:'off','operating-role':role,'tool-steps':'8','input-tokens':'200000','output-tokens':'2048',elapsed:'120',read:'15',retries:'1',history:'20','grant-days':'1'}))
