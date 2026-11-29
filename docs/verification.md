@@ -26,8 +26,8 @@ catalog, the delivery workbench read of a route timed out (`57014`): its
 allocation choices resolved a facility target for every obligation-day at the
 route node's point, across every trade and day. A choice is compatible only when
 the obligation-day's native interval equals a claim interval at the node, so
-migration 0431 skips days more than two days from every claim at the node before
-resolving any target. The choices are unchanged; the delivery workbench checks,
+migration 0431 skips days more than two days from every claim at the node, in the
+route plans the read considers, before resolving any target. The choices are unchanged; the delivery workbench checks,
 which compare them, pass.
 
 | Check | Result |
