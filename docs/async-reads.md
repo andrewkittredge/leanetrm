@@ -145,6 +145,19 @@ admission and report contracts. Progressive trade rows retain their dedicated
 incremental stream. Identity bootstrap and context selection remain explicit
 HTTP operations.
 
+The initial Blotter row stream uses the same 60-second read limit (D478), from
+request admission through preparation, valuation and the final authority recheck.
+It remains a cancellable HTTP stream with its own frame contract. Bootstrap's
+`requestDeadlines.blotterStreamMilliseconds` adds the configured response grace
+to that bound; the main and popped-out windows use it for this exact route.
+Ordinary requests retain their selected limits. A slow or cancelled stream never
+turns partial rows into a completed report.
+
+The hosted gateway gives this same route a read timeout of 60 seconds plus the
+response grace, including preparation before any response headers. Install the
+rendered gateway configuration before releasing the matching API and browser
+assets; a previous gateway can still cut off an otherwise valid stream.
+
 ## Coverage boundaries
 
 The 18 allowlisted operations cover selected curve evaluation/history/shapes,
@@ -199,3 +212,26 @@ waiting in the database.
 Correctness qualification does not establish production throughput, tail latency
 or the maximum supported financial workload. Deployment should preserve the
 existing proxy's disabled response buffering and allow the heartbeat interval.
+
+### Initial Blotter deadline qualification (D478)
+
+The owned mixed-instrument check holds directory preparation beyond the ordinary
+browser deadline. Before D478 it receives `503 request_cancelled`; with D478 it
+returns the identical retained stream, including all rows and totals. The browser
+also holds delivered frames past the ordinary deadline and completes without
+showing partial results. Existing cancellation, changed-profile and historical
+result checks remain green.
+
+Local qualification used stock PostgreSQL 18.7, .NET 10.0.402, Chromium 158 and
+nginx 1.31.10. The mixed-instrument HTTP/worker checks and 38 browser checks pass;
+the web suite passes 1,758 checks with 735 skipped. Focused managed stream and
+hosted-configuration checks and six gateway-rendering checks pass. The owned
+TLS/nginx qualifier passes 89 checks, including silent preparation and delayed
+frames beyond its ordinary timeout on both API prefixes, forwarding headers and
+structured request-size refusals.
+
+The broader managed `--schedules` suite stops at the existing Havana clock-policy
+case in `FuturesExecutionChecks`; `--futures-execution` reproduces that failure on
+the unchanged baseline. This is focused deadline qualification, not a complete
+release gate or a hosted workload performance measurement. Hosted installation
+of the rendered gateway and matching application remains separate.

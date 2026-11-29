@@ -2692,6 +2692,19 @@ versions are part of schedules, valuation manifests and result identities.
 
 ## 8. Performance and result reuse
 
+D478 gives the initial Blotter row stream the same 60-second read limit as
+asynchronous workbench evaluation, including preparation before its first frame
+and its final authority recheck. Bootstrap supplies that limit plus the configured
+response grace to both browser windows. Cancellation, exact context and complete
+result validation retain their existing contracts.
+
+D479 shows the independently authorized first page of booked positions while
+the initial trade view is being valued. This bounded, read-only preview contains
+no prices or totals. It is discarded on navigation or denied authority and is
+replaced by the complete validated financial report. Refreshes retain the prior
+complete report marked stale. Neither preview rows nor streamed partial values
+enter financial actions, grouping, risk or export.
+
 D428 applies negotiated gzip to an explicit allowlist of existing JSON HTTP/SSE
 reads and reuses compact completion JSON at SSE publication. Financial projections,
 exact context, limits and fresh publication authorization retain their owners.
