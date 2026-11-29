@@ -15,12 +15,14 @@ DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$ choices jsonb='[]';compatible boolean;BEGIN$b$,$a$ choices jsonb='[]';compatible boolean;first_claim timestamptz;last_claim timestamptz;BEGIN$a$),
     jsonb_build_array($b$ORDER BY n.node_key LOOP
 $b$,$a$ORDER BY n.node_key LOOP
-  -- The earliest and latest claim instants any of the route's plans gives this node.
+  -- The earliest and latest claim instants the route's plans in this read give this node.
   SELECT min(CASE node.role WHEN 'external_receipt_v1' THEN c.receipt_from ELSE c.delivery_from END),
    max(CASE node.role WHEN 'external_receipt_v1' THEN c.receipt_from ELSE c.delivery_from END) INTO first_claim,last_claim
   FROM trading.gas_transport_route_flows f JOIN trading.gas_transport_route_segments s ON(s.catalog_id,s.route_id,s.id)=(f.catalog_id,f.route_id,f.segment_id)
   JOIN trading.gas_transport_capacity_claims c ON(c.catalog_id,c.id)=(f.catalog_id,f.claim_id)
-  WHERE(f.catalog_id,f.route_id)=(catalog,route) AND(node.role='external_receipt_v1' AND s.from_node_id=node.id OR node.role='external_delivery_v1' AND s.to_node_id=node.id);
+  WHERE(f.catalog_id,f.route_id)=(catalog,route)
+   AND f.route_plan_id IN(SELECT(p->>'id')::uuid FROM jsonb_array_elements(facts->'plans')p WHERE p->>'kind'='plan')
+   AND(node.role='external_receipt_v1' AND s.from_node_id=node.id OR node.role='external_delivery_v1' AND s.to_node_id=node.id);
 $a$),
     jsonb_build_array($b$ AND cardinality(g.operating_days)=1
    ORDER BY o.id,operating_day LOOP$b$,$a$ AND cardinality(g.operating_days)=1
