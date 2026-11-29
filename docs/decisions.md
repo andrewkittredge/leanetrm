@@ -328,7 +328,7 @@ remaining bounds are recorded with the executable consumers in the linked contra
 | D273 | Pane arrangement is part of the saved Blotter view (layout version 6) | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). The saved view carries the docked arrangement, sizes and collapsed state of the Blotter's panes; earlier layouts are not migrated, and a narrow window stacks panes in one group. Reset layout restores the default split; with the details open it first asks about their edits, as collapsing them does, and is refused while the page is busy. Refines D251 |
 | D274 | The pop-out Blotter is tied to the main window over the `openetrm-blotter` channel and keeps its edits and requests owned through every hand-back | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). It follows the main window's context and shares the view both ways, but reads under its own session, with the account verified after each action; a context change applies once it is idle. Messages concern one pop-out by `instance`; its page report carries `edits` and `requests` flags. Retained (unconfirmed) trade requests and risk submissions pass to the main window through the opener's sessionStorage under their original request id (D238), never given up: if the opener is gone or cannot be read they stay in the pop-out behind `beforeunload`. A request handed over waits in the main window's storage until its next idle look: a command of the main window's own takes it over first and is refused while it is outstanding, and a pop-out never writes over an occupied slot. The main window asks only before giving up the pop-out's edits. Bring back sends `ended` with reason `brought_back` rather than closing the window, and the main window checks its storage once a second while idle so a handed-over request shows at once. Sign-out, an account change or closing the main window end the pop-out, and Navigate, the sidebar and saved views bring it to the front. Refines D271 |
 | D275 | Close-out drafts are produced by the backend; the browser never derives trade terms | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). `POST /api/trading/close-out-draft` returns a pre-filled draft; its price is the current curve price at the market close, labelled "Curve price at <instant> close". A partly settled swap closes its remaining periods. A refusal with code `close_out` shows in the details pane in place of the form. Nothing books without the person's submit |
-| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The Blotter draws no row until the entire valuation completes. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
+| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The financial grid draws no row until the entire valuation completes. D479 later permits a separate bounded, read-only preview of booked facts. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
 | D277 | The shared Blotter operations dispatcher refuses an operation while busy | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md), Shared operations). The Blotter's UI entry points (toolbar, keyboard, panes and row menu) dispatch named operations (group, sort, filter, columns, select, details, panes, reset layout, pop out, close-out, amend) through one dispatcher; the assistant does not dispatch them yet. A dispatched operation made while the page is busy is refused with a structured reason, never queued or dropped silently; one whose work fails is said in the banner and rejects with that failure, so its caller hears it. Work the pop-out hands back, and its questions, wait for the page to be idle outside the dispatcher |
 | D278 | One description-driven deal ticket draws every sided product for new, booked, amend and close-out; product editors are removed as products move | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md)). The backend serves each product's versioned description (fields, side kinds with their counts, schedule columns, tabs, levels and modes) and its operations hold every rule; the ticket only draws the description, the model's state and the backend's previews. A product's old editor is removed when it moves, with no second entry screen. Implemented locally for physical gas (`physical_gas` v1); swaps, heat-rate swaps, PPAs and later products still use their editors |
 | D279 | A ticket field is editable, looked up, derived, information or coming soon; coming-soon items are never sent | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md#field-states)). A lookup proposes a value in the shape the booking takes and says where it came from; editing it makes it the person's. Derived and information fields take no value. A coming-soon field, side kind, side column or tab carries its hover text in the description, is drawn greyed and disabled with a Coming soon tag, holds no value, reads nothing and is never sent; description validation refuses one without hover text or with anything it would read, require or book, and the booking refuses a value for one |
@@ -8755,3 +8755,52 @@ binding resolves exactly as before. The facility target resolver, and with it
 facility choices, facility and route allocations and delivery operations, is
 unchanged; delivery operations across bindings is later work.
 
+
+## D478 — Bound initial Blotter streaming by the workbench read limit
+
+The first Blotter valuation uses `POST /api/trading/workspace/stream`; subsequent
+workspace reads can use D404's asynchronous response channel. The stream's
+ordinary request deadline could cancel preparation before its first frame even
+when the same valuation fit the asynchronous read budget.
+
+The stream uses the existing 60-second workbench read limit. That bound includes
+waiting for admission, preparation before `start`, valuation and final authority
+revalidation. Bootstrap publishes `blotterStreamMilliseconds` as this limit plus
+the installation's selected response grace. Both browser windows require and use
+that metadata for the stream; ordinary and extended request budgets are unchanged.
+
+The hosted gateway gives only this route, including the exchange prefix, a read
+timeout of 60 seconds plus the selected response grace. It retains the ordinary
+request body limit, structured size refusal, forwarding headers and unbuffered
+response. An operator must render, validate and install this gateway configuration
+before releasing the API and browser assets together. An image-only or browser-only
+update does not qualify that hosted path.
+
+Client disconnect still cancels the linked request. The stream retains its
+current identity, permission, source and context checks, progressive frame grammar
+and complete-result validation. There is no automatic retry, partial-result
+success or financial fallback. This fixes inconsistent first-load deadlines;
+it does not reduce calculation cost or qualify hosted workload capacity.
+
+## D479 — Show booked position details while initial valuation runs
+
+The initial trade view shows its existing, independently authorized position-facts
+page while valuation is pending. This supersedes D276 only for booked facts;
+streamed financial rows remain private until the complete result is validated.
+
+The preview is a separate read-only table of at most 64 bindings, keyed by trade
+and binding, with its displayed and whole-scope counts stated explicitly. It
+contains booked details without financial placeholders, aggregates, filters,
+selection or row actions. It never fetches every page or feeds export or risk.
+Refreshes keep the prior complete report stale instead of replacing it with facts.
+
+The preview retains its own certified context. A working valuation may capture
+newer knowledge under the existing binding/revision checks; historical reads
+require the identical retained context. The complete financial report replaces
+the preview as a whole after all existing validation and amount formatting.
+
+Denied authority and navigation discard the preview. Account, selection and
+generation guards reject late facts and frames. An ordinary valuation failure
+may retain independently authorized facts, explicitly stating that values are
+unavailable. This improves time to visible booked details without changing
+pricing, deadlines, permissions or the qualified calculation workload.

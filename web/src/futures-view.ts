@@ -159,15 +159,35 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Group headers wrap at the grid's visible width, which the stylesheet reads from here.
   {const positions=get('desk-positions');new ResizeObserver(()=>positions.style.setProperty('--desk-visible-width',`${positions.querySelector('.tabulator-tableholder')?.clientWidth??positions.clientWidth}px`)).observe(positions);}
   let catalog:Catalog|undefined,holdings:Holdings|undefined,summaries:Summary[]|undefined,owner='',snapshot='',uncertain=false,generation=0;
-  // The first page of the booked positions a read values: its total is the count the status line gives, and the priced read must hold its
-  // bindings. Failed valuation can expose these independently read operational facts.
+  // The independently authorized first page gives an initial view of booked facts while values are pending. The priced read must
+  // still hold its bindings; facts never become provisional financial rows or enter totals, selection, risk or export.
   let facts:PositionFacts|undefined,factsRequest:Record<string,unknown>|undefined,pricingRead:Promise<void>=Promise.resolve(),pricingController:AbortController|undefined;
   const factPageSize=64;
   // Rows and totals wait for the complete valuation. Streamed batches update progress only; a failed read has Retry:
   // the valuation, or the count of the positions read beside it.
   type Loading={state:'reading'}|{state:'valuing';total:number;completed?:number}|{state:'failed';read:'count'|'valuation';reason:string};
   let loading:Loading|undefined;
-  get('desk-positions').before(get('blotter-progress'),get('blotter-load-status'));
+  const factsPreview=document.createElement('div');factsPreview.id='blotter-facts-preview';factsPreview.hidden=true;
+  get('desk-positions').before(get('blotter-progress'),get('blotter-load-status'),factsPreview);
+  function clearFactsPreview(){factsPreview.replaceChildren();factsPreview.hidden=true;delete factsPreview.dataset.context;get('desk-positions').hidden=false;}
+  function drawFactsPreview(){
+    if(!facts||holdings||kept||view.mode!=='trades'){clearFactsPreview();return;}
+    const node=<K extends keyof HTMLElementTagNameMap>(tag:K,value?:string)=>{const n=document.createElement(tag);if(value!==undefined)n.textContent=publicText(value);return n;};
+    const preview=node('table'),caption=node('caption',`Showing ${facts.positions.length} of ${facts.total} booked positions · ${loading?.state==='failed'?'Valuation failed · values unavailable':'Values pending'}`);
+    caption.setAttribute('role','status');preview.append(caption);
+    const head=node('thead'),heading=node('tr');
+    for(const title of ['Trade','Book','Instrument','Market','Delivery','Booked quantity']){const cell=node('th',title);cell.scope='col';heading.append(cell);}
+    head.append(heading);preview.append(head);const body=node('tbody');
+    for(const fact of facts.positions){
+      const row=node('tr');row.dataset.position=JSON.stringify([fact.tradeId,fact.bindingId]);
+      for(const value of [fact.tradeReference,fact.book,friendly(fact.instrumentType),fact.marketLabel??'—',
+        fact.deliveryFrom&&fact.deliveryTo?deliveryLabel(fact.deliveryFrom,fact.deliveryTo,options.zone()):'—',
+        [fact.bookedQuantity,fact.bookedUnit].filter(value=>value!==null).join(' ')||'—'])row.append(node('td',value));
+      body.append(row);
+    }
+    preview.append(body);factsPreview.replaceChildren(preview);factsPreview.dataset.context=facts.context.contextId;
+    factsPreview.hidden=false;get('desk-positions').hidden=true;text('blotter-table-title','Booked positions');
+  }
   function showLoad(next:Loading|undefined){
     loading=next;get('blotter-progress').hidden=!next||next.state==='failed';get('blotter-load-status').hidden=!next;get('blotter-retry').hidden=next?.state!=='failed';
     // Count completed valuation work, without displaying an incomplete portfolio.
@@ -464,7 +484,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const guarded=(work:()=>Promise<void>,kept?:()=>void)=>guard({busy,leave,act},work,kept);
   const asked=(work:()=>Promise<void>,kept?:()=>void)=>void guarded(work,kept).catch(error=>{if((error as {shown?:boolean}).shown!==true)options.failed(error);});
   // Forms and pending reads are released; completed values remain hidden until current authority is checked again.
-  function leavePage(){present('desk');const keep=panel.current()?.kind==='position'&&position.retainable();get('futures-page').classList.add('checking-cache');pauseFullReport();cancelRead();dropForms();if(!keep)deskPanel.reset();}
+  function leavePage(){present('desk');const keep=panel.current()?.kind==='position'&&position.retainable();get('futures-page').classList.add('checking-cache');pauseFullReport();cancelRead();clearFactsPreview();dropForms();if(!keep)deskPanel.reset();}
   // A trade request whose outcome is not confirmed is owned by the window that sent it, which keeps its Check status and Retry.
   // A main window's unconfirmed requests stay with it; a pop-out's go back with the Blotter (handOver).
   const retainedStays=(move:string)=>{
@@ -1109,6 +1129,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Forgets the read on screen. A new read for the same account keeps what the page draws, its rows marked stale, so the read arriving
   // changes the grid in place and the person keeps their place in it; the panel closes as it does for any new read.
   function clearRead(keepGrid:boolean){
+    clearFactsPreview();
     resetFullReport();fullReportPanel.open=false;fullReportPanel.hidden=true;
     cachedRead=undefined;pendingRiskNotice=undefined;pendingShapes.clear();
     kept=keepGrid?{strip:strip??kept?.strip,context:displayedContext()}:undefined;strip=undefined;
@@ -1156,6 +1177,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     const items=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money);
     const tiles=summaryTiles(summaries),mix=positionsTile(summaries,holdings.holdings.length,holdings.unvaluedPositions);
     const plan=pivot?undefined:planDesk(colors);
+    clearFactsPreview();
     // A new future's form in the panel is filled again from the read, keeping what the person chose and typed that it still offers.
     if(booking.mounted())booking.populate();
     // The grid is built once for an account and a kind of rows; new reads, grouping, columns and filters change it in place.
@@ -1364,14 +1386,13 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   }
   // Keep streamed rows private until the complete report and its context pass validation.
   function acceptValuedRows(batch:Holding[]){arrived=[...arrived,...batch];if(holdings)render();}
-  // A read whose values or count failed keeps what the previous read drew, marked stale, or, on a first load, no rows; the grid pane says which
-  // failed and why, with Retry.
+  // A failed read keeps the previous valued grid stale, or the independently authorized booked facts on first load.
 
   function readFailed(error:unknown,read:'count'|'valuation'){
     get('futures-page').dataset.pricingState='failed';
     showLoad({state:'failed',read,reason:error instanceof Error&&error.message?error.message:read==='count'?'The positions could not be counted.':'The positions could not be valued.'});
     if(kept)markStale(failedStale[read]);
-    drawStrip();sync();
+    drawStrip();drawFactsPreview();sync();
   }
   async function load(bookingCatalog:BookingCatalog='directory',live=false,background=false,reuse=false,serverVersion?:string){
     // A Blotter in a window of its own is read there; one that keeps only its retained request reads nothing.
@@ -1428,7 +1449,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           if(read.context.contextId!==directory.context.contextId||read.context.effectiveOn!==directory.context.effectiveOn||read.context.knownAt!==directory.context.knownAt||read.asOf!==directory.asOf)throw Error('The position facts returned a different directory context. Refresh the Blotter.');
           facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
-          get('desk').hidden=false;drawStrip();if(!keep)options.onReadContext(read.asOf,read.context.knownAt);sync();
+          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep)options.onReadContext(read.asOf,read.context.knownAt);sync();
         })().catch(error=>{countFailed=error;throw error;});
         // The valuation awaits it, and fails with it; the failure is then said as the count's own.
         factsRead.catch(()=>undefined);
@@ -1965,7 +1986,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         else options.notice('Trade saved. Select its position binding in the Blotter to inspect it.');
       }catch(error){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');options.failed(error);}
     },
-    refreshDisplay(){resetFullReport();chartState=undefined;drawn=undefined;clearDeskCharts(get('blotter-chart'));get('blotter-chart-card').hidden=true;risk.refresh();booking.refresh();editor.refresh();swapEditor.refresh();captureFilters();render();showRunBar();},
+    refreshDisplay(){resetFullReport();chartState=undefined;drawn=undefined;clearDeskCharts(get('blotter-chart'));get('blotter-chart-card').hidden=true;risk.refresh();booking.refresh();editor.refresh();swapEditor.refresh();captureFilters();render();if(!factsPreview.hidden)drawFactsPreview();showRunBar();},
     refresh(){risk.refresh();booking.refresh();editor.refresh();swapEditor.refresh();captureFilters();render();},
     // Opens a trade a target names, as the position it is in at the revision the Blotter holds. An earlier revision is said not to be shown.
     async openTrade(tradeId:string,instrumentType:TradeShown['instrumentType'],revision:number|null,signal?:AbortSignal){

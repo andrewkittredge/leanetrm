@@ -41,5 +41,6 @@ public sealed record ProcessLimits(string Implementation,int RequestSeconds,int 
             throw new InvalidOperationException("Extended request and interval revision limits must cover the ordinary limits.");
     }
     [JsonIgnore] public string Digest=>Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this,new JsonSerializerOptions{PropertyNamingPolicy=JsonNamingPolicy.CamelCase})));
-    [JsonIgnore] public object RequestDeadlines=>new{normalMilliseconds=(RequestSeconds+ResponseGraceSeconds)*1000,extendedMilliseconds=(ExtendedRequestSeconds+ResponseGraceSeconds)*1000};
+    [JsonIgnore] public object RequestDeadlines=>new{normalMilliseconds=(RequestSeconds+ResponseGraceSeconds)*1000,extendedMilliseconds=(ExtendedRequestSeconds+ResponseGraceSeconds)*1000,
+        blotterStreamMilliseconds=(int)BlotterStreamWriter.ReadLimit.TotalMilliseconds+ResponseGraceSeconds*1000};
 }

@@ -81,6 +81,12 @@ server {
         error_page 413 = @request_too_large;
         proxy_pass http://$openetrm_backend;
     }
+    # Initial Blotter preparation may be silent for its complete workbench read budget.
+    location ~* ^/(?:examples/exchange/)?api/trading/workspace/stream/?$ {
+        proxy_read_timeout ${BLOTTER_READ_SECONDS}s;
+        error_page 413 = @request_too_large;
+        proxy_pass http://$openetrm_backend;
+    }
     location = /api/gas/swing/record {
         client_max_body_size 4m;
         error_page 413 = @swing_payload;
