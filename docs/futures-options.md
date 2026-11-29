@@ -3,8 +3,8 @@
 Status: local implementation, verified as recorded in
 [verification](verification.md#listed-american-futures-options-d288) and, for European
 exercise, in [verification](verification.md#european-futures-options-d449), which also
-lists the checks that have not yet been run. This is not a production activation
-record. The decisions are [D288 and D449](decisions.md).
+distinguishes the original checkpoint from later full CI and missing coverage.
+This is not a production activation record. The decisions are [D288 and D449](decisions.md).
 
 The first release covers two NYMEX products in the
 [exchange futures example](exchange-futures.md#nymex-cl-and-listed-options):
@@ -541,8 +541,9 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Other option types.** An expiry on the underlying's last trading day is
   designed, not built (the same decision). Cash-settled, weekly, calendar spread,
   crack spread and average-price options remain.
-- **European exercise, not yet done.** Its real-browser checks have not been run
-  (see [verification](verification.md#european-futures-options-d449)).
+- **European exercise coverage.** The later full release gate passed the registered
+  exchange and lifecycle browser suites, but there is no dedicated European browser
+  fixture (see [verification](verification.md#european-futures-options-d449)).
   European series are refused in the lifecycle projection and its reference
   strategies. The example lists no European product. A European product whose
   holders may file contrary instructions is not supported. No check values a
@@ -555,7 +556,7 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Recording expiry.** Nothing records an expiry without configuration: a person
   saves the trade's action policy and option profile
   ([lifecycle actions](lifecycle-actions.md)). Under a `manual` policy a person
-  determines the expiry in Scheduling › Lifecycle; under `review` the scheduled job
+  determines the expiry in Trading › Lifecycle; under `review` the scheduled job
   stores a proposal for a person to execute; under `automatic` the scheduled job
   records the expiry and the linked future
   ([lifecycle delivery](lifecycle-delivery.md)). Until then a held series past expiry

@@ -1,5 +1,18 @@
 # Local verification and continuous integration
 
+## Reading the evidence
+
+The sections below record checks at their stated commits, dates and environments.
+Earlier “not run” or open-release statements describe those checkpoints, not the
+latest aggregate result. The
+[2026-11-28 release run](https://github.com/zerodrift/leanetrm/actions/runs/46183298382)
+passed all twenty registered verification groups on PostgreSQL 19.0 for
+`ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
+browser suites. This does not add missing test cases or qualify every financial
+workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
+deployment evidence; the newer D470–D471 checks below qualify committed capability
+that was not yet deployed there.
+
 ## Gas billing across bindings (D471)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with
@@ -1411,6 +1424,12 @@ disposable database, and the full repository Python suite passed all 186 tests.
 
 ## European futures options (D449)
 
+The following is the original 2026-11-24 checkpoint. The later
+[full release gate](#reading-the-evidence) passed the registered exchange and
+lifecycle browser suites. Those suites do not contain a dedicated European
+browser fixture; the specific coverage gaps below remain separate from aggregate
+CI success.
+
 Qualified on synthetic data in two places on 2026-11-24. A workstation (macOS arm64,
 .NET SDK 10.0.402, Node 24.22.0) ran the checks that need no database. A Linux
 x86_64 container (Ubuntu 24.04.5, PostgreSQL 18.7, .NET SDK 10.0.402, Python 3.12.3)
@@ -2268,7 +2287,7 @@ portfolio/worker suites passed again after bringing the change onto master
 `7f202f1e`. An empty historical demand also has a regression check that
 requires the original no-SQL path.
 
-With the repository SDK and PostgreSQL 18 utilities on the path, run the
+With the repository SDK and PostgreSQL 19 utilities on the path, run the
 repository checks with these commands.
 
 ```sh
@@ -3363,7 +3382,7 @@ synthetic fixtures. No existing database or application is a verification target
 - The exact Node version in `.node-version`, including its bundled npm.
 - Python 3.12+ with assertions enabled; the preview launcher uses Python 3.12
   f-string syntax. The hosted job uses Ubuntu's Python 3.12.
-- Installed stock PostgreSQL 18 binaries, including `initdb`, `pg_ctl` and `psql`.
+- Installed stock PostgreSQL 19 binaries, including `initdb`, `pg_ctl` and `psql`.
 - An installed Chromium-compatible browser. Keep its normal sandbox enabled.
 
 Run as an ordinary user, not root. PostgreSQL's shared system service is not used.
@@ -4914,11 +4933,11 @@ request runs no CI; its pull request run verifies the same head. Checkout and to
 pinned to exact commits. The checks job has read-only repository access, does not
 persist checkout credentials and requires no repository secrets. The full local
 `check_all.py` command remains available. [Impact selection](ci-impact.md)
-chooses from the four shared groups and fourteen integration groups. Shared
+chooses from the four shared groups and sixteen integration groups. Shared
 behavior suites run once; each selected integration group performs its own locked
 build and owns its disposable application, browser and database. Each group keeps
 its 90-minute deadline and existing per-command/resource deadlines. The complete
-local gate retains all 185 commands in the same order.
+local gate retains every registered command in the same order.
 
 The stable `Stock database and browser checks` aggregate requires successful
 impact selection and every selected job. Failed, cancelled and skipped jobs
@@ -4928,7 +4947,7 @@ All master pushes remain full because the updater admits a release only for the
 exact current branch head; a documentation push must not strand earlier runtime
 changes. Pull requests never publish an application release.
 
-The job installs stock PostgreSQL 18.7 from the reviewed package lock and uses
+The job installs stock PostgreSQL 19.0 from the reviewed package lock and uses
 the runner's Chrome. [Dependency caches](ci-dependencies.md) cover NuGet, npm and
 verified PostgreSQL packages, including Ubuntu runtime dependencies. The producer
 verifies signed archives once; consumer jobs verify pinned hashes and perform

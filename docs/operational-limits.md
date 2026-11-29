@@ -11,13 +11,14 @@ listed limit is configurable or that a release has been qualified.
   `ManageAgents` and access policy with `ManageAccess`. Bounds and field metadata
   come from the same SQL contract. Saves require an expected version and request
   UUID; retries return their first result and identical facts add no revision.
-- New assistant turns retain pin bytes, workspace concurrency, context reserve and
+- New assistant turns retain pin bytes, workspace concurrency and
   tool rows/bytes at ask time. Pin/start/output consumers use that revision even
   after policy changes. New agent versions and grants retain their policy revision;
   their explicit grant duration stays unchanged. Prior rows retain their original
   runtime provenance without invented historical pins. D302 introduced this
   admission contract under `turns_v12`; the [current workspace runtime](assistant-workspace.md)
-  is `turns_v20`. Legacy request replay remains available.
+  is `turns_v23`. Migration 0376 removed the generic context reserve along with
+  saved-context storage. Legacy request replay remains available.
 - New hosted sessions use configured duration, with the cookie taking the stored
   expiry. Failed-login requests are idempotent and retain policy lineage. New
   lockouts, invitations and enrollment use current policy; invitation retries and
@@ -140,7 +141,7 @@ memory or work on untrusted input), *storage* (a stored field's length) or
 | --- | --- | --- | --- |
 | Pins on one turn | `assistant.pin_turn` (`0122_pin_turn_bound.sql:37`) | 262,144 bytes | **Move:** installation, assistant (ceiling 1 MiB, proposed) |
 | Retained contexts per catalog | `assistant.pin_turn` (`0122_pin_turn_bound.sql:56`); also `security.capture_schedule_context`, `security.save_trade_party` | 4,096 | Fixed: guard, the retained-context store's ceiling. One constant in three functions, to share in one helper |
-| Retained contexts reserved for pages | `src/OpenEtrm.Api/RuntimeSet.cs:25` | 64 | **Move:** installation, assistant |
+| Retained contexts reserved for pages (historical) | Original `RuntimeSet` reserve | 64 | **Removed:** D435 / migration 0376 removes the saved-context store and reserve |
 | Turns a workspace runs at once | `RuntimeSet.cs:21` | 4 | **Move:** installation, assistant |
 | Longest agent grant | `RuntimeSet.cs:15` | 90 days | **Move:** installation, assistant |
 | Tool result records and bytes | `RuntimeSet.cs:30` | 500, 64 KiB | **Move:** agent version (ceilings 5,000 and 1 MiB, proposed) |
@@ -273,8 +274,9 @@ expiry, and refuse altered bodies or extra execution privileges. See
 [the operator transition](hosted-pilot.md#operating-configuration-transition-d302).
 
 The remaining P42 targets include collection/reference-command transport settings,
-poll/heartbeat operating settings, more operation-specific presentation metadata,
-consolidating the retained-context ceiling and richer operational result evidence.
+poll/heartbeat operating settings, more operation-specific presentation metadata
+and richer operational result evidence. The old retained-context ceiling target
+was retired by D435's removal of saved-context storage.
 They require named consumers and behavior checks. No larger financial, parser or
 resource ceiling is qualified by introducing configuration.
 

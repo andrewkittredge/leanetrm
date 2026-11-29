@@ -8,7 +8,9 @@ quote, profile, settlement-target and cash-rounding references. Broader product
 and state-dependent conversion support remains gated below. The bounded
 [synthetic futures workflow](implementation.md#current-trading-implementation)
 now consumes explicit dated lot quantities, exact curve membership and retained
-trading milestones; daily/final settlement and margin processing remain work.
+trading milestones. Explicitly configured [lifecycle actions](lifecycle-actions.md)
+also implement bounded daily/final futures margin and physical-delivery obligations;
+broader settlement ingestion and lifecycle coverage remain separate work.
 
 ## Business references, setup and internal records
 

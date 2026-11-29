@@ -1,6 +1,10 @@
 # Non-blocking page reads: second round of D404
 
-Status: proposed 2026-11-16. Nothing here is implemented or measured.
+Status: proposal dated 2026-11-16, partly implemented since then. D419 implements
+shared definitions and session-gate release for covered reads; D429 bounds owned
+serialization. Current coverage, limits and qualification are in
+[asynchronous reads](../../async-reads.md). Broader page coverage and the remaining
+goals below are proposals; the original problem inventory is a dated snapshot.
 
 ## Why
 
