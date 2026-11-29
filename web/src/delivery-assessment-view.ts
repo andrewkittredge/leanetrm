@@ -1,3 +1,4 @@
+import {evidenceText} from './evidence-display.js';
 import {cloneRead} from './read-references.js';
 import {renderRegularTable} from './regular-table.js';
 import {displayExactInstant,friendly} from './market-view.js';
@@ -46,5 +47,5 @@ export function renderDeliveryAssessment(host:HTMLElement,value:unknown,quantity
   card.append(constraints);
  }
  if(assessment.capabilities.length){const supported=node('div');supported.append(node('h4','Supported profile behavior'));const list=node('ul');for(const c of assessment.capabilities)list.append(node('li',c.label));supported.append(list);card.append(supported);}
- const details=node('details');details.append(node('summary','Exact source references'));const source=node('pre');source.className='ppa-evidence';source.textContent=JSON.stringify({profile:assessment.profile,quantitySpecification:assessment.quantitySpecification,activities:assessment.activities.map(a=>({sourceId:a.sourceId,stage:a.stage,geometry:a.geometry,location:a.location})),constraints:assessment.constraints.map(c=>({code:c.code,sourceId:c.sourceId,geometry:c.geometry}))},null,2);details.append(source);card.append(details);host.append(card);
+ const details=node('details');details.append(node('summary','Exact source references'));const source=node('pre');source.className='ppa-evidence';source.textContent=evidenceText({profile:assessment.profile,quantitySpecification:assessment.quantitySpecification,activities:assessment.activities.map(a=>({sourceId:a.sourceId,stage:a.stage,geometry:a.geometry,location:a.location})),constraints:assessment.constraints.map(c=>({code:c.code,sourceId:c.sourceId,geometry:c.geometry}))});details.append(source);card.append(details);host.append(card);
 }

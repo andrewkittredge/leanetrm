@@ -39,10 +39,40 @@ export type HistoryPoint = {at:string; value:string|null; snapshotId:string;obse
 export const val = (row:Row,key:string) => String(row[key] ?? '—');
 const UUID=/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 export const publicText = (value:unknown) => String(value).replace(UUID,'internal record');
-export const friendly = (code:unknown) => publicText(code).replace(/^test_/,'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+const businessLabels:Readonly<Record<string,string>>={
+ cancellation_requested:'Cancellation requested',cancel_requested:'Cancellation requested',outcome_unknown:'Outcome not confirmed',
+ not_configured:'Not configured',no_op:'No change',retry_wait:'Waiting to retry',in_progress:'In progress',
+ HoldingValue:'Holding value',OverdueBalance:'Overdue balance',OverdueEstimate:'Estimated overdue balance',
+ DeliveredValue:'Delivered value',UnpaidCashPresentValue:'Unpaid cash present value',
+ due_cash_policy_required:'Complete PV is unavailable with overdue cash',
+};
+const abbreviations:Readonly<Record<string,string>>={openai:'OpenAI',xai:'xAI',ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
+// Format identifier-valued labels only. Exact symbols, formulas, URLs, free text
+// and command values use their own display contracts, never this formatter.
+export function friendly(code:unknown):string{
+ const value=publicText(code);if(Object.hasOwn(businessLabels,value))return businessLabels[value];
+ if(Object.hasOwn(abbreviations,value.toLowerCase()))return abbreviations[value.toLowerCase()];
+ if(/^[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)+$/.test(value))return value;
+ return value.replace(/^test_/,'').replace(/_v(\d+)$/,' · Version $1').split('_')
+  .map(word=>abbreviations[word.toLowerCase()]??word.replace(/([a-z\d])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')).join(' ')
+  .replace(/\b[A-Za-z]+/g,word=>abbreviations[word.toLowerCase()]??word[0].toUpperCase()+word.slice(1));
+}
+export const displayName=(name:string)=>publicText(name).split(/(\s+)/).map(word=>/^[A-Za-z][A-Za-z\d]*_(?:[A-Za-z\d]+_)*[A-Za-z\d]+$/.test(word)?friendly(word):word).join('');
 // Older responses/catalogs may have only an identifier. Its readable fallback is
 // presentation only; links, option values and commands always retain the exact code.
-export const referenceName=(name:string|null|undefined,code:string)=>name&&name!==code?publicText(name):friendly(code);
+export const referenceName=(name:string|null|undefined,code:string)=>name&&name!==code?displayName(name):friendly(code);
+// Equal names are allowed. A choice number distinguishes only the offered choices and
+// is never persisted or used as an identity. Reordering preserves each number.
+export function distinctChoices<T extends {value:string;label:string}>(rows:readonly T[]):T[]{
+ const groups=new Map<string,Set<string>>(),reserved=new Set(rows.map(row=>row.label)),assigned=new Map<string,Map<string,string>>();
+ for(const row of rows)groups.set(row.label,(groups.get(row.label)??new Set()).add(row.value));
+ for(const label of [...groups.keys()].sort()){
+  const keys=[...groups.get(label)!].sort(),labels=new Map<string,string>();let number=1;
+  for(const key of keys){let shown=label;if(keys.length>1){do{shown='Choice '+number+++' · '+label;}while(reserved.has(shown));reserved.add(shown);}labels.set(key,shown);}
+  assigned.set(label,labels);
+ }
+ return rows.map(row=>({...row,label:assigned.get(row.label)!.get(row.value)!}));
+}
 // A clock as people read it: its time zone, or its fixed offset from UTC; its code is never shown.
 export type ClockRow={code:string;kind?:string;iana_zone?:string|null;fixed_offset_seconds?:number|string|null};
 export function clockLabel(clock:ClockRow):string{
@@ -92,7 +122,7 @@ export function presentedReferences(workspace:Workspace){
   const revision=workspace.definitions.revisions[0],source={catalogId:val(revision,'reference_catalog_id'),revisionId:val(revision,'reference_revision_id')};
   return Object.fromEntries(Object.entries(workspace.references).map(([table,rows])=>[table,displayReferenceRows(table,rows,workspace.referenceDisplay,source)]));
 }
-export function commodityName(code:string,workspace:Workspace){const row=exactRow(presentedReferences(workspace).commodities,'code',code);const name=publicText(val(row,'name').replace(/^Synthetic /,''));return name.charAt(0).toUpperCase()+name.slice(1);}
+export function commodityName(code:string,workspace:Workspace){const row=exactRow(presentedReferences(workspace).commodities,'code',code);const name=displayName(val(row,'name').replace(/^Synthetic /,''));return name.charAt(0).toUpperCase()+name.slice(1);}
 export type MarketType='futures'|'forwards'|'mixed'|'rates';
 export const allCurves=(workspace:Workspace)=>[...workspace.definitions.curves,...(workspace.definitions.rate_curves??[])];
 // Display names are stored with each curve definition and served as a directory for
@@ -102,7 +132,7 @@ export function setCurveNames(rows:{code:string;name:string}[]){
   curveNames.clear();
   for(const row of rows)curveNames.set(row.code,curveNames.has(row.code)&&curveNames.get(row.code)!==row.name?null:row.name);
 }
-export function curveName(code:unknown){const name=curveNames.get(String(code));if(typeof name!=='string'||!name)throw Error('Some market details are missing or inconsistent. Refresh and try again.');return publicText(name);}
+export function curveName(code:unknown){const name=curveNames.get(String(code));if(typeof name!=='string'||!name)throw Error('Some market details are missing or inconsistent. Refresh and try again.');return displayName(name);}
 export function displayDate(value:string){return formatter({year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));}
 export function pointDate(point:Point){const date=point.maturity??point.deliveryFrom;if(!date)throw Error('This sample has no date.');return date;}
 export function pointIdentity(point:Point){const id=point.seriesId??point.contractId;if(!id)throw Error('This sample is unavailable.');return id;}

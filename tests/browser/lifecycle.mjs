@@ -32,10 +32,10 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await wait(`!!(${task})`,30000);
  // Status remains operational; refresh the directory while the real separate
  // managed scheduler performs the queued shared native operation.
- for(let attempt=0;attempt<20&&!await evaluate(`(${task}).textContent.includes('completed')`);attempt++){
+ for(let attempt=0;attempt<20&&!await evaluate(`(${task}).textContent.includes('Completed')`);attempt++){
   await new Promise(r=>setTimeout(r,1000));await click('#jobs-refresh',30000);
  }
- await check('The separate managed worker commits the queued lifecycle task',`(${task}).textContent.includes('completed')`);
+ await check('The separate managed worker commits the queued lifecycle task',`(${task}).textContent.includes('Completed')`);
  await click('#nav-lifecycle',30000);
  const titleRow=`[...document.querySelectorAll('[data-lifecycle=rows] .tabulator-row')].find(r=>r.innerText.includes(${JSON.stringify(fixture.gasAccountCode)})&&r.innerText.includes('Accept title to gas'))`;
  await wait(`!!(${titleRow})`);await evaluate(`(${titleRow}).click()`);await wait("!!document.querySelector('[data-lifecycle=panel] [name=quantity]')&&"+idle,30000);

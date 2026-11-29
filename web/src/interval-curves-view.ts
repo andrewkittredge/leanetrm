@@ -1,6 +1,6 @@
 import {mountIntervalDataWidget} from './interval-data-widget.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,friendly,timeLabels} from './market-view.js';
+import {displayInstant,friendly,timeLabels,displayName} from './market-view.js';
 import {zonedInput} from './user-time.js';
 import {type ChartSpec} from './chart-view.js';
 
@@ -127,7 +127,7 @@ export function setupIntervalCurves(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
    if(started!==generation)return;
    catalog=next;
    const control=choice('interval-curves-select');
-   control.replaceChildren(new Option(next.curves.length?'Choose a curve…':'No interval curves in this market',''),...next.curves.map(c=>new Option(available(c)?`${c.name} · ${friendly(c.kind)}`:`${friendly(c.code)} · unavailable`,c.code)));
+   control.replaceChildren(new Option(next.curves.length?'Choose a curve…':'No interval curves in this market',''),...next.curves.map(c=>new Option(available(c)?`${displayName(c.name)} · ${friendly(c.kind)}`:`${friendly(c.code)} · unavailable`,c.code)));
    control.value=next.curves.some(c=>c.code===selected)?selected!:'';
    known.set(next.knownAt);describe();sync();
   },

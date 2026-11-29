@@ -39,8 +39,9 @@ export async function run(actions){
  await set('#snapshot',frame);await wait(idle);
  // A financial-context change reloads the configuration page; explicitly reopen the retained version.
  await set('#cs-binding','synthetic_browser_binding');await wait(idle);
+ await evaluate(`{const send=window.fetch;window.fetch=async(...args)=>{const response=await send(...args);if(String(args[0]).endsWith('/crude-setup/preview')&&response.ok)window.crudeSetupValue={request:JSON.parse(args[1].body),result:await response.clone().json()};return response;};}`);
  await set('#cs-preview-from','2021-01-01T00:00:00');await set('#cs-preview-to','2021-02-01T00:00:00');await set('#cs-quantity','1000');await chooseCalendars(actions,'#crude-setup-page','test_utc_every_day');await click('#cs-preview');await wait("document.querySelector('#cs-value').textContent.includes('80000')&&"+idle);
- await check('published binding previews the original source with exact delivery volume',"document.querySelector('#cs-value').textContent.includes('synthetic_crude_forward')&&"+fitsWidth);
+ await check('published binding previews the original source with exact delivery volume',"window.crudeSetupValue.result.curve==='synthetic_crude_forward'&&window.crudeSetupValue.request.quantity==='1000'&&document.querySelector('#cs-value').textContent.includes('Synthetic Crude Forward')&&"+fitsWidth);
  await shot('crude-delivery-setup');
  await persona('trader');await set('#snapshot',frame);await wait(idle);await click('#nav-futures');await wait(idle);await newTrade(actions,'crude');await wait("document.querySelector('#crude-grade').options.length>1&&"+idle);
  for(const field of ['crude-book','crude-entity','crude-party'])await set('#'+field,await evaluate(`document.querySelector('#${field}').options[1].value`));
@@ -52,7 +53,7 @@ export async function run(actions){
  await set('#crude-from','2021-01-09T00:00:00');await wait("!!window.releaseCrudeResolution");
  await set('#crude-grade','synthetic_delivery_grade');await wait("document.querySelector('#crude-selection-note').textContent.includes('mapping')");
  await evaluate('window.releaseCrudeResolution()');
- await check('a late mapping response cannot restore pricing after a physical selection changes',"document.querySelector('#crude-assignment').value===''&&!document.querySelector('#crude-reference').textContent.includes('synthetic_crude_forward')&&document.querySelector('#crude-book-submit').disabled");
+ await check('a late mapping response cannot restore pricing after a physical selection changes',"document.querySelector('#crude-assignment').value===''&&!document.querySelector('#crude-reference').textContent.includes('Synthetic Crude Forward')&&document.querySelector('#crude-book-submit').disabled");
  await set('#crude-grade','synthetic_unmapped_grade');await set('#crude-from','2021-01-10T00:00:00');await set('#crude-quantity','1000');await set('#crude-price','78');
  await chooseCalendars(actions,'#crude-form','test_utc_every_day');await submit('#crude-form');await wait("document.querySelector('#crude-total').textContent==='Contractual present value: 2,000.000 USD'&&"+idle);
  await evaluate(`(()=>{const original=window.fetch;window.fetch=async function(input,init){if(String(input).endsWith('/api/crude/book')){window.fetch=original;window.syntheticRejectedCrudeCommand=JSON.parse(init.body);return new Response(JSON.stringify({code:'crude_setup_conflict',message:'Synthetic definite stale publication rollback'}),{status:409,headers:{'Content-Type':'application/json'}});}return original.call(this,input,init);};})()`);

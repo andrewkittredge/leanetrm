@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -56,11 +56,11 @@ export function agentRow(agent:Agent,choices:Choices,instant:(at:string)=>string
   const newest=agent.newest?.version??0,published=agent.publishedVersion??0;
   if(published>newest||(agent.publishedVersion===null)!==(agent.published===null))throw inconsistent();
   const state=agentState(agent)+(agent.state==='active'&&modelChanged(agent)?' · model changed':'');
-  return [agent.name,state,agent.newest?`Version ${newest}${newest>published?' · draft':''}`:'None saved',agent.published?`Version ${published}`:'Not published',
+  return [displayName(agent.name),state,agent.newest?`Version ${newest}${newest>published?' · draft':''}`:'None saved',agent.published?`Version ${published}`:'Not published',
     agent.published?modelLabel(choices,agent.published.model):'',agent.newest?`${agent.newest.savedBy} · ${instant(agent.newest.savedAt)}`:''];
 }
 // A role a version allowed that no longer uses agents is still named, as it was saved.
-const roleName=(choices:Choices,code:string)=>choices.roles.find(r=>r.code===code)?.name??`${code} (no longer uses agents)`;
+function roleName(choices:Choices,code:string){const role=choices.roles.find(r=>r.code===code);return role?displayName(role.name):`${friendly(code)} (no longer uses agents)`;}
 function operatingRoleName(choices:Choices,code:string){const role=choices.operatingRoles.find(r=>r.code===code);if(!role)throw inconsistent();return role.name;}
 export function versionRows(version:AgentVersion,choices:Choices,instant:(at:string)=>string){
   const {limits}=version;
@@ -108,7 +108,7 @@ export function boundsHelp(choices:Choices){
 export function agentRefusal(error:{code?:unknown;role?:unknown;permission?:unknown}){
   if(error.code!=='agent_role_lacks_permission')return undefined;
   return typeof error.role==='string'&&typeof error.permission==='string'
-    ?`The allowed role ${error.role} lacks ${error.permission}, which this version needs. ${roleAdvice}`:`An allowed role lacks a permission this version needs. ${roleAdvice}`;
+    ?`The allowed role ${displayName(error.role)} lacks ${friendly(error.permission)}, which this version needs. ${roleAdvice}`:`An allowed role lacks a permission this version needs. ${roleAdvice}`;
 }
 // The codes the agent commands share with the model commands, in the agents' terms.
 const agentMessages:Record<string,string>={
@@ -179,14 +179,14 @@ export function setupAgentSettings(options:{api:Api;act:(work:()=>Promise<void>)
     const model=directory.models.find(m=>m.id===pin?.id);
     fillSelect('ai-agent-effort','Choose an effort…',(model?.reasoningEfforts??[]).map(e=>({value:e,label:e})),model?chosen.effort:'');
     get('ai-agent-output-help').textContent=outputHelp(directory,pin?.id??'');
-    boxes('ai-agent-tools',directory.tools.map(t=>({value:t.code,label:toolName(t.code),detail:t.permissions.length?`Needs ${t.permissions.join(', ')}`:'Needs no permission of its own'})),
+    boxes('ai-agent-tools',directory.tools.map(t=>({value:t.code,label:toolName(t.code),detail:t.permissions.length?`Needs ${t.permissions.map(friendly).join(', ')}`:'Needs no permission of its own'})),
       new Set(chosen.tools));
     const roles=new Set([...chosen.roles,...dropped]);dropped=[...roles].filter(code=>!offered.roles.some(r=>r.code===code));
-    boxes('ai-agent-roles',offered.roles.map(r=>({value:r.code,label:r.name,detail:r.permissions.join(', ')})),roles);
+    boxes('ai-agent-roles',offered.roles.map(r=>({value:r.code,label:displayName(r.name),detail:r.permissions.map(friendly).join(', ')})),roles);
     fillSelect('ai-agent-operating-role','Choose an additional operating role…',offered.operatingRoles.map(r=>({value:r.code,
-      label:r.name+(r.permissions.length?` · ${r.permissions.join(', ')}`:'')})),chosen.operatingRole);
+      label:displayName(r.name)+(r.permissions.length?` · ${r.permissions.map(friendly).join(', ')}`:'')})),chosen.operatingRole);
     const note=get('ai-agent-roles-note');note.hidden=!dropped.length;
-    note.textContent=dropped.length?publicText(`A save leaves out ${dropped.join(', ')}: only roles that use agents can be allowed.`):'';
+    note.textContent=dropped.length?publicText(`A save leaves out ${dropped.map(friendly).join(', ')}: only roles that use agents can be allowed.`):'';
   }
   const entries=()=>({effort:value('ai-agent-effort'),tools:checked('ai-agent-tools'),roles:checked('ai-agent-roles'),operatingRole:value('ai-agent-operating-role')});
   // The form starts from the newest version, every field shown.

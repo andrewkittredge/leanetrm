@@ -1,3 +1,4 @@
+import {displayName,distinctChoices} from './market-view.js';
 import {userTime} from './user-time-display.js';
 import type {CatalogueSource,FrameSummary} from './market-navigation.js';
 import {actorTransport,PendingCommand,type RequestCommand} from './pending-command.js';
@@ -299,12 +300,16 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   const publish=el<HTMLButtonElement>('publish');
   if(publish)publish.disabled=!writable()||!reviewed||reviewing||validating||!current(reviewed.fence)||reviewed.version!==draftVersion;
  }
+ function curveLabels(){
+  const rows=[...new Map([...(catalogue?.curves??[]),...chosen.values()].map(c=>[c.code,c])).values()];
+  return new Map(distinctChoices(rows.map(c=>({value:c.code,label:displayName(c.name)}))).map(c=>[c.value,c.label]));
+ }
  function drawChoices(){
-  const container=el('curves');container.replaceChildren();
+  const container=el('curves'),labels=curveLabels();container.replaceChildren();
   for(const choice of catalogue?.curves??[]){
-   const item=node('label'),check=node('input'),label=node('span',choice.name),hint=node('small',`${choice.code} · ${choice.currency}`);
+   const item=node('label'),check=node('input'),label=node('span',labels.get(choice.code)!),hint=node('small',choice.currency);
    check.type='checkbox';check.value=choice.code;check.checked=chosen.has(choice.code);
-   item.title=`${choice.name} · ${choice.code} · ${choice.currency}`;
+   item.title=`${labels.get(choice.code)!} · ${choice.currency}`;
    item.append(check,label,hint);container.append(item);
    check.onchange=()=>{
     if(check.checked)chosen.set(choice.code,choice);else chosen.delete(choice.code);
@@ -314,12 +319,12 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   if(!container.children.length)container.append(node('p','No eligible curves match this search.'));
  }
  function drawChosen(){
-  const container=el('chosen');container.replaceChildren();
+  const container=el('chosen'),labels=curveLabels();container.replaceChildren();
   const count=chosen.size;
   const label=node('span',`${count} selected`);label.className='mark-muted';container.append(label);
   for(const choice of chosen.values()){
-   const chip=node('button',`${choice.name} ×`);chip.type='button';chip.className='secondary mark-chip';
-   chip.title=`${choice.name} · ${choice.code}`;chip.setAttribute('aria-label',`Remove ${choice.name}`);
+   const chip=node('button',`${labels.get(choice.code)!} ×`);chip.type='button';chip.className='secondary mark-chip';
+   chip.title=`${labels.get(choice.code)!}`;chip.setAttribute('aria-label',`Remove ${labels.get(choice.code)!}`);
    chip.onclick=()=>{chosen.delete(choice.code);drawChosen();drawChoices();drawControls();};container.append(chip);
   }
   const matrix=kind==='correlation'&&mode==='grid';

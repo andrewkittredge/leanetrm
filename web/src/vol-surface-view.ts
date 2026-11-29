@@ -1,6 +1,6 @@
 import {init,type Chart} from './chart-view.js';
 import {workingSnapshot} from './close-sessions.js';
-import {publicText} from './market-view.js';
+import {publicText,friendly} from './market-view.js';
 import {plotNumber} from './plot-number.js';
 import {PendingCommand} from './pending-command.js';
 import {valuationReason,type ValuationReason} from './valuation-status.js';
@@ -81,7 +81,7 @@ function outcomeReason(outcome:string):string{
  if(outcome==='at_intrinsic')return 'Settles at intrinsic value, so no volatility solves it';
  try{return valuationReason(outcome as ValuationReason,'futures_option');}catch{throw Error('The surface returned an unknown series outcome.');}
 }
-const jobFailures:Record<string,string>={vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
+const jobFailures:Record<string,string>={risk_job_authority_changed:'Access changed after submission. Review current access before trying again.',vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
  discount_coverage:'No live expiry is inside the discount curve'};
 
 /** The surface as the views draw it: every expiry whose series have all expired is left out with its series, and returned to be named. */
@@ -480,7 +480,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  function renderRecovery(){
   const offer=axisOffer;if(!offer?.requiresRefit)return;
   root.dataset.state='requiresRefit';views.hidden=true;actions.hidden=false;missing.hidden=true;
-  error.hidden=false;error.textContent='This revision lacks retained axis inputs (vol_axis_inputs_missing). Recalibrate explicitly to record them.';
+  error.hidden=false;error.textContent='This revision lacks retained axis inputs. Recalibrate explicitly to record them.';
   status.textContent=active(offer.job)?'Calibrating retained axis inputs…':'Retained axis inputs unavailable';
   fit.hidden=!offer.canFit||o.historical()||active(offer.job)||submitting||!!pending.command;fit.textContent='Recalibrate with axis inputs';
   retry.hidden=!pending.command||submitting;failure.textContent=publicText(fitMessage);note.textContent=submitting?'Submitting the calibration…':'';
@@ -612,7 +612,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   const read=shown!;
   const job=read.job,running=active(job),revision=read.revision;
   status.replaceChildren();
-  if(running)status.append(el('span','vol-spinner'),`Calibrating at ${hereName(true)} · ${job!.state==='cancellation_requested'?'cancelling':job!.state} · checking again every few seconds`);
+  if(running)status.append(el('span','vol-spinner'),`Calibrating at ${hereName(true)} · ${job!.state==='cancellation_requested'?'cancelling':friendly(job!.state)} · checking again every few seconds`);
   else if(read.state==='fitted'&&revision){
    status.append(el('span','vol-dot vol-dot-here'),`Calibrated at ${hereName(true)} · known from ${instant(revision.knownFrom)}`);
    if(revision.inputsRevised)status.append(' ',el('span','vol-chip vol-chip-warn','Inputs revised after this fit'));
@@ -623,7 +623,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   fit.hidden=!read.canFit||historical||running||!!pending.command||read.state!=='fitted';fit.textContent='Recalibrate';fit.classList.toggle('secondary',true);
   note.textContent=submitting?'Submitting the calibration…':read.state==='fitted'&&!read.canFit?'Calibrating needs Publish market data and Read trades.':read.state==='fitted'&&historical&&!running?'Calibrate in the current workspace':'';
   const ended=!running&&job&&(job.state==='failed'||job.state==='cancelled');
-  failure.textContent=fitMessage||(ended?`Last calibration ${job!.state==='failed'?'failed':'was cancelled'}${job!.errorCode?` · ${jobFailures[job!.errorCode]?jobFailures[job!.errorCode]+' ':''}${job!.errorCode}`:''}`:'');
+  failure.textContent=fitMessage||(ended?`Last calibration ${job!.state==='failed'?'failed':'was cancelled'}${job!.errorCode?` · ${jobFailures[job!.errorCode]??friendly(job!.errorCode)}`:''}`:'');
   retry.hidden=!pending.command||submitting;
   // The clocks come from the read; nothing is chosen for the person.
   clockLabel.hidden=!read.canFit||historical||running||!read.sensitivities.clockRequired;
@@ -674,7 +674,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(largest){const end=points(largest.richCheap!.replace(/^-/,''));scale.append(el('span',undefined,'Cheap'),el('span','vol-scale-end','-'+end),el('span','vol-scale-bar'),el('span','vol-scale-end','+'+end),el('span',undefined,'Rich'));}
   drawn.push(heatMap(heatChart,surface,cells,expiryLabel,extent,link));
   axisGaps.replaceChildren(...surface.expiries.flatMap(e=>e.nodes.filter(n=>!n.covered).map(n=>{
-   const reason=`${expiryLabel(e)} · ${n.label}: ${n.reason!.message} (${n.reason!.code})`,gap=button('secondary vol-axis-gap',`${expiryLabel(e)} · ${n.label}`);
+   const reason=`${expiryLabel(e)} · ${n.label}: ${n.reason!.message}`,gap=button('secondary vol-axis-gap',`${expiryLabel(e)} · ${n.label}`);
    gap.title=reason;gap.setAttribute('aria-label',reason);gap.onfocus=()=>{gap.textContent=reason;};gap.onblur=()=>{gap.textContent=`${expiryLabel(e)} · ${n.label}`;};
    return gap;
   })));

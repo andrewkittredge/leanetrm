@@ -5,7 +5,7 @@ import {exactText,measureRows,inspectionRows,refusalText,ReviewedPpaCommand,comp
 const q=(numerator,denominator='1')=>({numerator,denominator});
 test('PPA measures preserve exact fractions and unavailable PV beside holdings and overdue amounts',()=>{
  const rows=measureRows({valueExcludingOverdue:q('100'),completePv:null,unavailableReason:'due_cash_policy_required',overdueKnownBalance:q('-860'),overdueEstimated:q('1','3')});
- assert.deepEqual(rows,[['Complete PV','Unavailable · due_cash_policy_required'],['Value excl. overdue cash (undue PV + holdings)','100'],['Overdue balance (known)','-860'],['Overdue (estimated)','1/3']]);
+ assert.deepEqual(rows,[['Complete PV','Unavailable · Complete PV is unavailable with overdue cash'],['Value excl. overdue cash (undue PV + holdings)','100'],['Overdue balance (known)','-860'],['Overdue (estimated)','1/3']]);
  assert.equal(exactText(q('9007199254740993000001','7')),'9007199254740993000001/7');assert.equal(exactText(q('0')),'0');
 });
 test('inspection distinguishes repeated hours and shows server prices without arithmetic',()=>{
@@ -13,9 +13,9 @@ test('inspection distinguishes repeated hours and shows server prices without ar
  {interval:{start:'2031-11-02T06:00:00Z',end:'2031-11-02T07:00:00Z'},quantity:q('0'),amount:q('0'),kind:'Payment',quantityState:'Projected',economicClass:'Unrealised',coverage:'Discounted',valueAt:'2031-11-02T07:00:00Z',priceComponents:[{price:q('99','7'),state:'Projected'}]}],'America/New_York');
  assert.equal(rows[0][0],'Nov 2, 2031, 1:00 AM GMT-4');assert.equal(rows[1][0],'Nov 2, 2031, 1:00 AM GMT-5');assert.ok(rows[1].includes('99/7 · Projected'));assert.ok(rows[1].includes('0'));
 });
-test('revision refusal retains authorized scope and both mismatch reasons',()=>{
+test('revision refusal explains both mismatches without raw JSON or internal names',()=>{
  const value=refusalText({code:'ppa_definition_revision',message:'No valuation',scope:{scope:'books',selectedIds:['book']},affectedBindings:[{tradeId:'trade',bindingId:'binding',reasons:['ppa_definition_revision','ppa_reference_revision']}]});
- for(const word of ['ppa_definition_revision','ppa_reference_revision','book','trade','binding'])assert.ok(value.includes(word));
+ assert.match(value,/market-data version different from the selected prices/);assert.match(value,/reference-data version different from the selected inputs/);assert.doesNotMatch(value,/ppa_definition|ppa_reference|selectedIds|bindingId|\{\"/);
 });
 test('an edited draft cannot submit stale reviewed economics and an uncertain write retains original identity',()=>{
  const state=new ReviewedPpaCommand();state.review('ppa/book',{quantity:'80'},()=> 'op');assert.equal(state.command.operationId,'op');state.invalidate();assert.equal(state.command,undefined);
