@@ -42,7 +42,7 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
     static int Int(JsonElement row, string name) => int.Parse(row.Text(name), CultureInfo.InvariantCulture);
     internal sealed record Prepared(Guid ContextId, Guid SourceId, Guid? PreviousId,
         GasBillingCalculation Calculation, string Hash, DateTimeOffset DueAt, bool AlreadyDetermined,
-        GasBillingReconciliation Reconciliation, Guid InstrumentId, int Bindings, IndexedPricing? Indexed = null);
+        GasBillingReconciliation Reconciliation, Guid InstrumentId, IndexedPricing? Indexed = null);
     // The fixing an indexed determination reviews, with the booked spread and the unit price they give.
     internal sealed record IndexedPricing(GasBillingFixing Fixing, Guid? CorrectsId, ReferenceKey Index, UnitPrice Spread, UnitPrice Price);
 
@@ -231,7 +231,7 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         return new(view.ContextId,
             source.Selected.RevisionId!.Value, previousId, value, hash, paymentAt,
             previousId is not null && (previous.OptionalText("manual_revision_id") ?? previous.OptionalText("facility_target_id")) == source.Selected.RevisionId.Value.ToString()
-                && previous.OptionalText("fixing_observation_id") == pricing?.Indexed.Fixing.ObservationId.ToString(), reconciliation, component.Id("instrument_id"), Int(component, "bindings"), pricing?.Indexed);
+                && previous.OptionalText("fixing_observation_id") == pricing?.Indexed.Fixing.ObservationId.ToString(), reconciliation, component.Id("instrument_id"), pricing?.Indexed);
     }
     // The database selects the payment day's fixing head under the view's knowledge; a day without exactly one final head refuses there.
     async Task<(IndexedPricing Indexed, DateTimeOffset PaymentAt)> ReadIndexed(NpgsqlConnection c, GasBillingView view, GasBillingSelection request,
