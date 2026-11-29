@@ -17,6 +17,8 @@ that was not yet deployed there.
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+The results below are from the branch merged with D475, D476 and master
+through migration 0427.
 These are local results, not production activation.
 
 | Check | Result |
@@ -25,10 +27,11 @@ These are local results, not production activation.
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0428 after the swing chain. A first run under load from two concurrent suites timed out a risk input (`risk_input_timeout`); the run alone passed |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is unchanged; billing uses its own resolver |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
 | `web` `gas-billing-scope-browser` | Passed, 2 tests |
-| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
 
 Not exercised natively: a job saved before migration 0428 under the unbound
 identity (the check writes that identity onto a saved job's profile, as such a
