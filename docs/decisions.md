@@ -8612,9 +8612,12 @@ split, if offered later, is a review aid that produces explicit allocations.
 A running amendment refuses with `gas_amendment_paid`, for everyone, when a
 payment settles an occurrence whose kept days all fall on or after the
 effective day: that cash would settle nothing the trade still holds. It
-refuses with `gas_amendment_payment` when a payment's kept days straddle the
+refuses with `gas_amendment_payment_period` when a payment's kept days straddle the
 effective day, unless the role holds Amend behind settlement; the payment
-then stays with its binding and settles the days it keeps.
+then stays with its binding and settles the days it keeps. Both read the latest
+known revision of each payment, as valuation does, so revising a payment's
+allocation lifts them. The same payment recorded again under a later trade
+revision is the same fact (D238): the trade revision is not part of it.
 
 Unchanged: the whole replacement refuses a payment on a charge, as before;
 an imbalance cash-out settlement records its payment on the head's single

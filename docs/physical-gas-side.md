@@ -475,7 +475,7 @@ days; recording a delivery operation on an amended trade still refuses.
 A recorded payment names its binding (D473): `bindingId` is required on a trade
 with several. It settles that binding's occurrences, and only the days the
 binding keeps; cash beyond them shows overpaid. A running amendment refuses
-over a paid period (`gas_amendment_payment`, which Amend behind settlement
+over a paid period (`gas_amendment_payment_period`, which Amend behind settlement
 overrides) and over a payment whose days would all be dropped
 (`gas_amendment_paid`, for everyone).
 

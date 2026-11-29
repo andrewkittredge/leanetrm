@@ -122,7 +122,7 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
 | `gas_amendment_charge` | A retained charge's period contains the effective day |
-| `gas_amendment_payment` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D473; the first increment refused any payment) |
+| `gas_amendment_payment_period` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D473; the first increment refused any payment) |
 | `gas_amendment_paid` | A recorded payment settles only days on or after the effective day (D473) |
 | `gas_amendment_retained` | A whole replacement (`future_gas_composition_replace_v1`) of a trade that retains earlier terms |
 
