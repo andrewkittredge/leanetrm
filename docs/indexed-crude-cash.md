@@ -131,8 +131,11 @@ No existing application database is used.
 - Historical reads retain original price pins and cash. Missing/preliminary or
   conflicting actuals, stale reviews, cross-trade references and revoked delivery
   access refuse. Another valid quote cannot satisfy a mismatched Side foreign key.
-- Thirteen focused presentation checks pass. Seven full application browser
-  checks cover the maintained-delivery ticket and receipt-to-payment workflow.
+- Focused presentation and navigation checks cover exact decimal evidence,
+  historical context, stale accounts, supported profiles and the existing
+  binding-specific delivery screens. Ten full application browser checks cover
+  the maintained-delivery ticket, receipt-to-payment workflow and Scheduling
+  inspection with an exact-trade link that preserves the operating date.
 - The broad web suite records 2,469 passes and ten existing deal-ticket keyboard
   focus failures. All ten also reproduce in an untouched archive of the baseline
   checkout under the same browser; this increment does not claim that suite green.

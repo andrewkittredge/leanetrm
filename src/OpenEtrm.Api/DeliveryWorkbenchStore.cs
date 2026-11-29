@@ -88,7 +88,7 @@ public sealed partial class DeliveryWorkbenchStore(PreviewDatabase database)
             facts=await Native(c,"SELECT security.read_crude_indexed_cash($1,$2)::text",ct,Catalog,trade);
             var inputs=await CrudeIndexedCashStore.Parse(c,facts,ct);
             assessment=new CrudeOwnedReceiptDeliveryBehavior().Assess(new(inputs.Physical,inputs.Receipts,scope.At));
-            indexedCash=CrudeIndexedCashStore.Project(facts,inputs,scope);
+            indexedCash=await CrudeIndexedCashStore.Project(c,facts,inputs,scope,ct);
         }
         else assessment=CrudeLifecycleStore.DeliveryAssessment(facts,scope.At);
         return new{profile=CrudeProfile,ownerId=await Owner(c,false,ct),context=scope.Context,at=scope.At,historical=!scope.Working,scopeId=trade,

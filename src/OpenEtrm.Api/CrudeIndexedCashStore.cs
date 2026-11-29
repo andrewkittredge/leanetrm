@@ -109,17 +109,27 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
         return await Bound(c,scope,async()=>
         {
             var state=await Native(c,request.TradeId,ct);var inputs=await Parse(c,state,ct);
-            return Project(state,inputs,scope);
+            return await Project(c,state,inputs,scope,ct);
         },ct);
     }
     // Both operating screens project the same authorized native facts at the
     // resolved business/knowledge coordinates. Presentation owns no cash math.
-    internal static object Project(JsonElement state,Inputs inputs,(ScheduleContext Context,DateTimeOffset At,bool Working) scope)
+    internal static async Task<object> Project(NpgsqlConnection c,JsonElement state,Inputs inputs,(ScheduleContext Context,DateTimeOffset At,bool Working) scope,CancellationToken ct)
     {
+        var head=state.GetProperty("head");
+        var labels=await PreviewDatabase.Rows(c,"""
+            SELECT row_to_json(x)::text FROM(
+             SELECT u.symbol quantity_unit,cu.display_code currency FROM ref_data.quantity_specifications q
+             JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
+             JOIN ref_data.currencies cu ON(cu.catalog_id,cu.revision_id,cu.code)=(q.catalog_id,q.revision_id,$4)
+             WHERE(q.catalog_id,q.revision_id,q.code)=($1,$2,$3))x
+            """,[head.Id("reference_catalog_id"),head.Id("reference_revision_id"),head.Text("quantity_code"),head.Text("currency_code")],ct);
+        if(labels.Length!=1)throw Invalid();
         var physical=CrudeReceiptQuantities.Assess(inputs.Physical,inputs.Receipts,scope.At);
         var cash=CrudeIndexedCash.Reconcile(inputs.Terms,inputs.Determinations,inputs.Events,scope.At);
         var fee=Fees(state,inputs,scope.At);
         return new{context=scope.Context,at=scope.At,historical=!scope.Working,state=Presentation(state),
+                display=new{quantityUnit=labels[0].Text("quantity_unit"),currency=labels[0].Text("currency")},
                 physical=new{accepted=physical.Accepted.Amount.ToString(),remaining=physical.Remaining.Amount.ToString(),owned=physical.Accepted.Amount.ToString()},
                 cash=View(cash,inputs.Terms),fee=fee is null?null:new{invoiced=fee.Cash.Invoiced.Amount.ToString(),paid=fee.Cash.Paid.Amount.ToString(),
                     uninvoiced=fee.Cash.Uninvoiced.Amount.ToString(),invoices=fee.Invoices.Select(i=>new{i.InvoiceId,amount=i.Amount.Amount.ToString(),paid=i.Paid.Amount.ToString(),open=i.Open.Amount.ToString(),i.DueAt})}};

@@ -7,7 +7,7 @@ export const indexedCashFixture=()=>({
   documents:[{id:'document',business_key:'Supplier adjustment',determinations:['determination'],adjusts:[],effective_at:'2032-03-14T14:00:00Z',evidence:'Supplier document'}],
   invoices:[{id:'fee',business_key:'Handling invoice'}],
   cashPayments:[{id:'payment',business_key:'Bank payment',determination_id:'determination',amount:'-10000.01',effective_at:'2032-03-14T15:00:00Z',evidence:'Bank reference'}],creditApplications:[]},
- physical:{accepted:'400.000000000000000001',remaining:'599.999999999999999999',owned:'400.000000000000000001'},
+ display:{quantityUnit:'catalog volume unit',currency:'CAD'},physical:{accepted:'400.000000000000000001',remaining:'599.999999999999999999',owned:'400.000000000000000001'},
  cash:{currency:'CAD',payable:'-20000',receivable:'0',paid:'-10000.01',unissuedPayable:'0',unissuedReceivable:'0',balances:[{determinationId:'determination',documentId:'document',amount:'-30000.01',paid:'-10000.01',applied:'0',open:'-20000',dueAt:'2032-04-05T00:00:00Z'}]},
  fee:{invoiced:'-40',paid:'0',uninvoiced:'-60',invoices:[{invoiceId:'fee',amount:'-40',paid:'0',open:'-40',dueAt:'2032-04-05T00:00:00Z'}]}
 });

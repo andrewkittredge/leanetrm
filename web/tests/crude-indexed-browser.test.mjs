@@ -9,7 +9,7 @@ test('indexed operations preserve booked due coordinates, fee direction and revi
    window.jobs=[];window.calls=[];window.queued=[];window.actor='synthetic';window.zone='UTC';window.header={knowledgeMode:'current'};
    const data={context:{},at:'2027-02-01T23:59:59Z',historical:false,state:{version:4,canWrite:true,head:{revision:1,quantity_unit:'bbl'},assessment:{provisional_due_at:'2027-02-02T15:30:00.123456Z',final_due_at:'2027-02-05T18:00:00Z'},
     receipts:[{id:'receipt',business_key:'Receipt',quantity:'1000',effective_at:'2027-01-15T12:00:00Z',evidence:'Certificate'}],determinations:[],documents:[],invoices:[{id:'fee',business_key:'Fee'}],cashPayments:[],creditApplications:[]},
-    physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{currency:'USD',payable:'0',receivable:'0',paid:'0',unissuedPayable:'0',unissuedReceivable:'0',balances:[]},
+    display:{quantityUnit:'bbl',currency:'USD'},physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{currency:'USD',payable:'0',receivable:'0',paid:'0',unissuedPayable:'0',unissuedReceivable:'0',balances:[]},
     fee:{invoiced:'-10',paid:'0',uninvoiced:'0',invoices:[{invoiceId:'fee',amount:'-10',paid:'0',open:'-10',dueAt:'2027-02-05T00:00:00Z'}]}};
    window.ui=setupCrudeIndexedOperations({api:async(path,body)=>{calls.push({path,body});
     if(path==='crude/indexed/read')return structuredClone(data);
@@ -40,7 +40,7 @@ test('indexed cash uses an explicit operating date, reviewed exact sources and e
    window.jobs=[];window.calls=[];window.queued=[];
    const data={context:{},at:'2027-02-01T23:59:59Z',historical:false,state:{version:4,canWrite:true,head:{revision:1,quantity_unit:'bbl'},assessment:{provisional_due_at:'2027-02-02T00:00:00Z',final_due_at:'2027-02-05T00:00:00Z'},
     receipts:[{id:'receipt',business_key:'Synthetic receipt',quantity:'1000',effective_at:'2027-01-15T12:00:00Z',evidence:'Synthetic certificate'}],determinations:[],documents:[],invoices:[],cashPayments:[],creditApplications:[]},
-    physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{currency:'USD',payable:'0',receivable:'0',paid:'0',unissuedPayable:'0',unissuedReceivable:'0',balances:[]},fee:null};
+    display:{quantityUnit:'bbl',currency:'USD'},physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{currency:'USD',payable:'0',receivable:'0',paid:'0',unissuedPayable:'0',unissuedReceivable:'0',balances:[]},fee:null};
    const ui=setupCrudeIndexedOperations({api:async(path,body)=>{calls.push({path,body});
     if(path==='crude/indexed/read')return structuredClone(data);
     if(path==='time/inspect')return{candidates:[{instant:'2027-02-01T15:00:00Z',offset:'+00:00'}]};

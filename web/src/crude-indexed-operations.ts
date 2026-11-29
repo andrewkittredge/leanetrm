@@ -42,14 +42,14 @@ export function setupCrudeIndexedOperations(o:{api:Api;act:(f:()=>Promise<void>)
   if(!field('businessDate').value)throw Error('Choose the operating business date.');return{effectiveOn:field('businessDate').value,knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'};}
  const label=(id:unknown,rows:Row[])=>String(rows.find(r=>r.id===id)?.business_key??id);
  function offer(name:string,rows:[string,string][]){const s=field(name) as HTMLSelectElement;s.replaceChildren(...s.multiple?[]:[new Option('Choose…','')],...rows.map(([v,t])=>new Option(t,v)));}
- function render(choices=true){if(!detail)return;const {state:s,cash,fee}=detail;renderIndexedCrudeSummary(get('[data-ledger]'),detail,o.zone());
+ function render(choices=true){if(!detail)return;const {state:s,cash,fee,display}=detail;renderIndexedCrudeSummary(get('[data-ledger]'),detail,o.zone());
   if(!choices)return;
-  offer('receipt',s.receipts.filter(r=>!s.receipts.some(x=>x.previous_id===r.id)).map(r=>[String(r.id),`${r.business_key} · ${r.quantity} ${s.head.quantity_unit}`]));
-  offer('determinations',cash.balances.filter(b=>!b.documentId).map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · ${b.amount} ${cash.currency}`]));
+  offer('receipt',s.receipts.filter(r=>!s.receipts.some(x=>x.previous_id===r.id)).map(r=>[String(r.id),`${r.business_key} · ${r.quantity} ${display.quantityUnit}`]));
+  offer('determinations',cash.balances.filter(b=>!b.documentId).map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · ${b.amount} ${display.currency}`]));
   offer('adjusts',s.documents.map(d=>[String(d.id),String(d.business_key)]));
-  const obligations=cash.balances.filter(b=>b.documentId&&b.open!=='0').map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · open ${b.open} ${cash.currency}`] as [string,string]);
+  const obligations=cash.balances.filter(b=>b.documentId&&b.open!=='0').map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · open ${b.open} ${display.currency}`] as [string,string]);
   for(const name of ['obligation','payable','receivable'])offer(name,obligations);
-  offer('feeInvoice',fee?.invoices.filter(i=>i.open!=='0').map(i=>[i.invoiceId,`${label(i.invoiceId,s.invoices)} · open ${i.open} ${cash.currency}`])??[]);
+  offer('feeInvoice',fee?.invoices.filter(i=>i.open!=='0').map(i=>[i.invoiceId,`${label(i.invoiceId,s.invoices)} · open ${i.open} ${display.currency}`])??[]);
   offer('kind',kinds.filter(([k])=>fee||!k.startsWith('fee_')).map(([v,t])=>[v,t]));
  }
  function sync(){
@@ -84,7 +84,7 @@ export function setupCrudeIndexedOperations(o:{api:Api;act:(f:()=>Promise<void>)
   if(g!==generation||started!==scope()||zone!==o.zone())return;
   const preview=await o.api<{previewHash:string;calculation:{data:Row;unchanged:boolean}}>('crude/indexed/'+kind+'/preview',body);if(g!==generation||started!==scope()||zone!==o.zone())return;
   reviewed={...body,previewHash:preview.previewHash};const d=preview.calculation.data,host=get('[data-preview]');host.replaceChildren();
-  const lines:[string,string][]=[['Review',kinds.find(k=>k[0]===kind)?.[1]??'Operation'],['Reference',body.businessKey],['Evidence',body.evidence],['Currency',detail.cash.currency]];
+  const lines:[string,string][]=[['Review',kinds.find(k=>k[0]===kind)?.[1]??'Operation'],['Reference',body.businessKey],['Evidence',body.evidence],['Currency',detail.display.currency]];
   for(const [key,name] of [['quantity','Certified volume'],['contribution','Signed contribution'],['roundedTotal','Cumulative consideration'],['amount','Amount']] as const)if(d[key]!==undefined)lines.push([name,String(d[key])]);
   if(kind==='fee_invoice'||kind==='fee_payment'){if(String(d.direction)!=='-1'&&String(d.direction)!=='1')throw Error('The reviewed fee requires an explicit cash direction.');lines.push(['Cash direction',String(d.direction)==='-1'?'Pay':'Receive']);}
   if(d.dueAt)lines.push(['Due date',displayPaymentDate(String(d.dueAt))]);if(preview.calculation.unchanged)lines.push(['Existing fact','This identical business fact is already recorded.']);

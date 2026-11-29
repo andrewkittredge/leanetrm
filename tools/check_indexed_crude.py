@@ -293,13 +293,14 @@ def check_delivery_masters(url, query, manifest, context, booking):
     assert state['cash']['paid'] == '-30000' and state['cash']['payable'] == '0'
     assert state['fee']['paid'] == '-40'
     workbench = c.call('delivery/workbench/crude-receipt/read', dict(context=operating, scopeId=booked['tradeId']))
-    for part in ['physical', 'cash', 'fee']:
+    for part in ['physical', 'cash', 'fee', 'display']:
         assert workbench['indexedCash'][part] == state[part], 'Scheduling and Trade deliveries share the authorized cash projection'
     assert workbench['indexedCash']['context'] == workbench['context']
     assert workbench['indexedCash']['state']['head']['trade_id'] == booked['tradeId']
     assert isinstance(workbench['indexedCash']['state']['receipts'][0]['quantity'], str)
     assert isinstance(workbench['indexedCash']['state']['determinations'][0]['price']['numerator'], str)
     assert workbench['nativeActions'][0]['label'] == 'Open indexed receipts and cash'
+    assert workbench['indexedCash']['display'] == dict(quantityUnit='bbl (42 US gal)', currency='USD')
     assert workbench['tables'] == [], 'Indexed history uses its dedicated shared presentation'
     assert workbench['assessment']['profile'] == 'crude_owned_receipt_transfer_v1'
     assert workbench['assessment']['quantitySpecification']['revision']['revisionId'] == source['referenceRevisionId']
