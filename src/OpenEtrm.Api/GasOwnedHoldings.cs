@@ -50,8 +50,9 @@ internal static class GasOwnedHoldings
         if(savedPrincipal&&envelope.OptionalText("principalCarryingImplementation")!=GasOwnedValuationPolicy.SavedPrincipal)
             throw Error("The principal source must attest its exact selected saved-profile carrying projection.");
         GasOwnedAppliedSources.RequireClear(await GasOwnedAppliedSources.Read(connection,database,frame,snapshot,bookIds,ct),frame.At);
-        var root=await MarketInputSelection.Root(database,connection,frame,ct);
-        var available=supplied.IsDefault?ImmutableArray.Create((Data:root,Frame:frame)):supplied;
+        // Retained workers already supply their admitted source matrix.
+        var available=supplied;
+        if(available.IsDefault)available=[(await MarketInputSelection.Root(database,connection,frame,ct),frame)];
         var markets=ImmutableDictionary.CreateBuilder<Guid,GasOwnedMarket>();
         foreach(var group in envelope.GetProperty("positions").EnumerateArray().Concat(envelope.GetProperty("fees").EnumerateArray()).Concat(envelope.GetProperty("deliveryCash").EnumerateArray()).GroupBy(r=>r.Id("definition_revision_id")))
         {
