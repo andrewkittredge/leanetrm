@@ -10,7 +10,10 @@ export function describeDeliveryField(control:HTMLInputElement|HTMLSelectElement
  }
  const id=control.id+'-help';let help=field.querySelector<HTMLElement>('.field-help');
  if(!help){help=document.createElement('p');help.className='field-help';field.append(help);}
- help.id=id;help.textContent=description??'Field definition unavailable. Reload this setup.';control.setAttribute('aria-describedby',id);
+ help.id=id;help.textContent=description??'Field definition unavailable. Reload this setup.';
+ // An offset choice qualifies the same instant as its local-time input.
+ // Associate all controls of the field with its one native definition.
+ label.querySelectorAll('input,select').forEach(input=>input.setAttribute('aria-describedby',id));
 }
 
 // Call only when starting a new entry or opening a fresh browsing selector.

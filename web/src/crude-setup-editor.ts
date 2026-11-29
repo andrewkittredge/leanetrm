@@ -86,7 +86,7 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
   get<HTMLSelectElement>('cs-policy').replaceChildren(new Option('Choose quantity relationship…',''),...c.quantityPolicies.map(p=>new Option(p.label,p.code)));
   get('cs-coverage').textContent='Choose each physical reference separately. Saving validates the maintained delivery relationship; publication configures the pricing source for new trades.';
   get('cs-market').textContent=o.marketLabel();
-  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input,label select'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
+  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input[id],label select[id]'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
   const v=id&&c.proposal?.id===id?c.proposal:undefined;
   open(v&&eligible(v)?v:v?c.contextSetups.find(h=>h.configuration.code===v.configuration.code):c.contextSetups.length===1?c.contextSetups[0]:undefined);
  }
