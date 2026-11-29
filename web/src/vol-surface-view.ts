@@ -81,7 +81,7 @@ function outcomeReason(outcome:string):string{
  if(outcome==='at_intrinsic')return 'Settles at intrinsic value, so no volatility solves it';
  try{return valuationReason(outcome as ValuationReason,'futures_option');}catch{throw Error('The surface returned an unknown series outcome.');}
 }
-const jobFailures:Record<string,string>={risk_job_authority_changed:'The requesting user’s permissions changed',vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
+const jobFailures:Record<string,string>={risk_job_authority_changed:'Access changed after submission. Review current access before trying again.',vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
  discount_coverage:'No live expiry is inside the discount curve'};
 
 /** The surface as the views draw it: every expiry whose series have all expired is left out with its series, and returned to be named. */

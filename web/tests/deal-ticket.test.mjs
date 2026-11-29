@@ -297,3 +297,31 @@ test('a swing right renders one remaining value, explicit zero and a read-only i
   }
  }
 });
+
+
+test('named ticket choices are readable and distinct while exact formula choices and unavailable values stay intact',()=>{
+ const described={...description,tradeFields:[f('tariff','Tariff',{type:'choice',choices:'usage_tariffs'}),f('formula','Formula',{type:'choice',choices:'link_formulas'})]};
+ const rows=[{value:'tariff_a',label:'synthetic_tariff'},{value:'tariff_b',label:'Synthetic Tariff'}],before=structuredClone(rows),edits=[];
+ const state=setValue(newTicket(described),null,'tariff','retained_unavailable');
+ const host=draw({description:described,state,choices:{tariff:rows,formula:[{value:'exact_formula',label:'E_A + E_B'}]},on:{...noEvents(),edit:(...a)=>edits.push(a)}});
+ const select=controls(all(host).find(n=>n.dataset.field==='tariff'))[0],options=select.children.filter(n=>n.value);
+ assert.deepEqual(options.map(n=>n.value),['tariff_a','tariff_b','retained_unavailable']);
+ assert.deepEqual(options.map(n=>n.textContent),['Choice 1 · Synthetic Tariff','Choice 2 · Synthetic Tariff','retained_unavailable']);
+ select.value='tariff_b';select.onchange();assert.deepEqual(edits,[[null,'tariff','tariff_b']]);
+ assert.equal(controls(all(host).find(n=>n.dataset.field==='formula'))[0].children[1].textContent,'E_A + E_B');assert.deepEqual(rows,before);
+ const booked=draw({mode:'booked',actions:{amend:{allowed:false,reason:'Read only'},closeOut:{allowed:false,reason:'Read only'},record:{allowed:false,reason:'Read only'}},state:setValue(state,null,'formula','exact_formula'),choices:{tariff:rows,formula:[{value:'exact_formula',label:'E_A + E_B'}]}});
+ assert.equal(one(all(booked).find(n=>n.dataset.field==='formula'),'ticket-value').textContent,'E_A + E_B');
+ assert.equal(one(all(booked).find(n=>n.dataset.field==='tariff'),'ticket-value').textContent,'retained_unavailable');
+});
+
+
+test('real tariff lookups and offers use the tariff name while acceptance retains the original field',()=>{
+ const described={...description,tradeFields:[f('tariff','Tariff',{type:'choice',choices:'usage_tariffs',lookup:'eligible_tariff'})]},choices={tariff:[{value:'synthetic_gas_usage_a',label:'synthetic_gas_usage_a'}]};
+ const lookup={value:'synthetic_gas_usage_a',source:{kind:'tariff',label:'Tariff synthetic_gas_usage_a'}};
+ const state=applyLookup(newTicket(described),null,'tariff',lookup),host=draw({state,choices});
+ assert.equal(one(host,'ticket-chip').textContent,'Tariff Synthetic Gas Usage A');
+ const offered=applyLookup(setValue(state,null,'tariff','other_tariff'),null,'tariff',lookup),accepted=[];
+ const view=draw({state:offered,choices,on:{...noEvents(),accept:(...args)=>accepted.push(args)}}),button=one(view,'ticket-offer');
+ assert.equal(button.textContent,'Use Synthetic Gas Usage A (Tariff Synthetic Gas Usage A)');button.onclick();
+ assert.deepEqual(accepted,[[null,'tariff']]);assert.equal(offered.trade.tariff.offered.value,'synthetic_gas_usage_a');
+});

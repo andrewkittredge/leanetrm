@@ -144,7 +144,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await check('a calibrator is offered Calibrate at this close, with the failed job\'s explanation shown',
    `${q(failed.answer.canFit===true&&failed.answer.job?.state==='failed'&&failed.answer.job.errorCode==='risk_job_authority_changed')}&&document.querySelector('#vol-fit-status').textContent.includes('Not calibrated at Working snapshot')&&
     /^Calibrate at Working snapshot · /.test(document.querySelector('#vol-fit-here')?.textContent)&&!document.querySelector('#vol-fit').offsetParent&&
-    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('The requesting user’s permissions changed')`,
+    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('Access changed after submission. Review current access before trying again.')`,
    "[document.querySelector('#vol-fit-status')?.textContent,document.querySelector('#vol-fit-here')?.textContent,document.querySelector('#vol-fit-failure')?.textContent]");
 
   // Calibrating submits a job. Its response is lost after the backend queued it: the request is kept and retried under its own id.
