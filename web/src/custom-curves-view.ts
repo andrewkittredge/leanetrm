@@ -596,12 +596,12 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  }
  function renderPanelWeights(node:CurveNode,spec:Field){
   const section=el('section');section.append(el('h4',spec.label),el('p','Each weight applies to every matching delivery period. Exact alignment and arithmetic are validated by the server.'));
-  for(const [port,source] of Object.entries(node.inputs)){
+  for(const [index,[port,source]] of Object.entries(node.inputs).entries()){
    const upstream=definition.nodes.find(n=>n.id===source),input=field('');input.inputMode='decimal';input.required=true;
-   input.setAttribute('aria-label','Weight for '+port);input.value=node.panelWeights?.find(w=>w.sourcePort===port)?.weight??'';
+   input.setAttribute('aria-label',`Weight for connection ${index+1}`);input.value=node.panelWeights?.find(w=>w.sourcePort===port)?.weight??'';
    input.oninput=()=>{if(o.busy()||!editAllowed())return;definition={...definition,nodes:definition.nodes.map(current=>current.id===node.id?{...current,
     panelWeights:Object.keys(current.inputs).map(sourcePort=>({sourcePort,weight:sourcePort===port?input.value:current.panelWeights?.find(w=>w.sourcePort===sourcePort)?.weight??''}))}:current)};invalidate();renderGraph();};
-   section.append(label(`${port} · ${upstream?describe(upstream):'Connect a curve'}`,input));
+   section.append(label(`Connection ${index+1} · ${upstream?describe(upstream):'Connect a curve'}`,input));
   }
   if(!Object.keys(node.inputs).length)section.append(el('p','Add curve connections below, then enter their weights.'));
   properties.append(section);
