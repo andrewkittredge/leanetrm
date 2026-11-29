@@ -13,6 +13,22 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Batch read bounds on never-analysed tables (2026-11-29)
+
+A [hosted database group](https://github.com/zerodrift/leanetrm/actions/runs/46317844364)
+failed the reference version tuple bound with 358 event and receipt tuples read
+for seventeen market revisions, on a change that does not reach that check.
+Running `ANALYZE` on the check's three small tables before a measurement
+reproduces a failure: PostgreSQL then reads them sequentially, which is the
+cheaper plan at 178 rows. Automatic analysis takes those statistics at a time
+that varies between runs. `tools/check_observation_batch_reads.py` now starts its
+disposable cluster with automatic analysis off and requires that setting before
+measuring. The bounds therefore say nothing about plans chosen from statistics.
+
+On macOS (arm64) with PostgreSQL 18, the exact lookup that migration 0249
+replaced also stays within the bound, so this local run does not show that the
+check would detect its return. The whole check passed with 35 printed checks.
+
 ## Interactive demo seeds (2026-11-29)
 
 Four interactive previews stopped before serving. The checks did not take these

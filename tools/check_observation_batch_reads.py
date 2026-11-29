@@ -31,6 +31,9 @@ def check_small_point_scope(query,manifest):
 
 
 def check_reference_version_scope(query,manifest):
+    # The tuple bounds below hold for never-analysed tables. Statistics on these few hundred rows make a sequential read
+    # the cheaper plan, and automatic analysis would take them at a moment that varies from run to run.
+    assert query('SHOW autovacuum;')=='off','The reference version scope needs a cluster without automatic analysis.'
     catalog,tenant,workspace,reference_catalog,reference_revision=[manifest[k] for k in ('catalogId','tenantId','workspaceId','referenceCatalogId','referenceRevisionId')]
     def issue():
         return query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);")
@@ -148,4 +151,5 @@ def run_checks(query,manifest):
 
 
 if __name__=='__main__':
-    main(checks=run_checks)
+    # Automatic analysis is off from the first migration, so every read bound is measured on never-analysed tables.
+    main(checks=run_checks,server_settings=('autovacuum=off',))
