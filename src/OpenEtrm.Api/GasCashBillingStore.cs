@@ -44,7 +44,7 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         GasBillingCalculation Calculation, string Hash, DateTimeOffset DueAt, bool AlreadyDetermined,
         GasBillingReconciliation Reconciliation, Guid InstrumentId, int Bindings, IndexedPricing? Indexed = null);
     // The fixing an indexed determination reviews, with the booked spread and the unit price they give.
-    internal sealed record IndexedPricing(GasBillingFixing Fixing, Guid? CorrectsId, string IndexCode, UnitPrice Spread, UnitPrice Price);
+    internal sealed record IndexedPricing(GasBillingFixing Fixing, Guid? CorrectsId, ReferenceKey Index, UnitPrice Spread, UnitPrice Price);
 
     public static GasBillingPreviewRequest RequirePreview(GasBillingDetermineRequest request) =>
         request.Preview is { Context: not null } preview ? preview :
@@ -124,6 +124,8 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasBillingReadRequest body, CancellationToken ct)
     {
         var components = await Components(c, body.TradeId, new(frame.Id, frame.ContextId!.Value, frame.At), ct);
+        ReferenceKey IndexKey(JsonElement component) => new(new(component.Id("reference_catalog_id"), component.Id("reference_revision_id")), component.Text("index_code"));
+        var names = await IndexDisplayNames.Read(c, components.Where(m => m.OptionalText("index_code") is not null).Select(IndexKey), ct);
         var data = await LifecycleNative.Read(c, "SELECT security.read_gas_billing_contracts($1,$2,$3,$4)::text", ct,
             database.Manifest.CatalogId, body.TradeId, frame.ContextId.Value, frame.At);
         var header = data.GetProperty("header");
@@ -151,7 +153,8 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
             supported = Billable(m), completed = frame.At >= d.Contract.End,
             refusal = RightDependent(m) ? "gas_billing_rights" : Billable(m) ? null : "gas_billing_profile",
             profiles = Profiles(m), entryDescription = EntryDescription(m),
-            index = Indexed(m) ? new { code = m.OptionalText("index_code"), convention = m.Text("observation_convention"), spread = m.Text("spread") } : null
+            index = Indexed(m) ? new { code = m.OptionalText("index_code"), name = m.OptionalText("index_code") is null ? null : names[IndexKey(m)].Name,
+                convention = m.Text("observation_convention"), spread = m.Text("spread") } : null
         })).ToArray();
         return new { body.TradeId, expectedRevision = Int(header, "revision"), claims,
             determinations = data.GetProperty("history"),
@@ -240,18 +243,19 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
             TradingInstant.Parse(row.Text("observedAt"), "gas_billing_fixing"), row.Text("publicationState") == "final");
         var spread = new UnitPrice(ExactDecimal.Parse(component.Text("spread")), unit);
         var price = GasCashBilling.IndexedPrice(fixing, spread, TradingInstant.Parse(row.Text("fixingAt"), "gas_billing_fixing"), view.At);
-        return (new(fixing, row.OptionalId("correctsId"), row.Text("indexCode"), spread, price), TradingInstant.Parse(row.Text("paymentAt"), "gas_billing_fixing"));
+        return (new(fixing, row.OptionalId("correctsId"), new(unit.Currency.Revision, row.Text("indexCode")), spread, price), TradingInstant.Parse(row.Text("paymentAt"), "gas_billing_fixing"));
     }
     public async Task<object> Preview(NpgsqlConnection c, InputFrame frame, GasBillingPreviewRequest request, CancellationToken ct)
     {
         var p = await Prepare(c, frame, request, ct);
+        var names = await IndexDisplayNames.Read(c, p.Indexed is {} indexed ? [indexed.Index] : [], ct);
         return new { previewHash = p.Hash, previousId = p.PreviousId, sourceId = p.SourceId,
             amount = p.Calculation.Amount.Amount.ToString(), contribution = p.Calculation.Contribution.Amount.ToString(),
             exactAmount = p.Calculation.ExactAmount.ToExactString(), currency = p.Calculation.Amount.Currency.Code,
             contractualDueAt = p.DueAt, request.Profile, request.SelectionPolicy, request.RoundingPolicy,
             alreadyDetermined = p.AlreadyDetermined, reconciliation = ReconciliationView(p.Reconciliation), scope = "commercial_daily_cash_only",
             fixing = p.Indexed is not {} i ? null : new { observationId = i.Fixing.ObservationId, value = i.Fixing.Value.Value.ToString(), observedAt = i.Fixing.ObservedAt,
-                correctsId = i.CorrectsId, index = i.IndexCode, spread = i.Spread.Value.ToString(), unitPrice = i.Price.Value.ToString(), policy = GasCashBilling.FixingPolicy } };
+                correctsId = i.CorrectsId, index = i.Index.Code, indexName = names[i.Index].Name, spread = i.Spread.Value.ToString(), unitPrice = i.Price.Value.ToString(), policy = GasCashBilling.FixingPolicy } };
     }
     internal static object ReconciliationView(GasBillingReconciliation r) => new
     {

@@ -1,5 +1,6 @@
 import {foldedIntoProduct} from './data-sections.js';
 import {formatReferenceAddress} from './reference-address.js';
+import {referenceName} from './market-view.js';
 // Presentation only: the results of the cross-category search of reference data. The backend searches,
 // resolves and authorizes; this lists what it returned and links each hit to its item's address.
 export type ReferenceHit={table:string;code:string;label:string;productCode:string|null;summary:{label:string;value:string|null}[]};
@@ -23,7 +24,7 @@ export function groupReferenceHits(hits:readonly ReferenceHit[],groups:readonly 
     if(folded&&!hit.productCode)throw Error('A futures contract in the search results names no product. Refresh and try again.');
     const table=folded?'futures_products':hit.table;
     if(!sections.some(s=>s.value===table))throw Error('The search returned a category that is not available here. Refresh and try again.');
-    const entry={label:hit.label,detail:folded?`Contract ${hit.code}`:hit.code,summary:summaryLine(hit.summary),href:formatReferenceAddress({table,code:folded?hit.productCode!:hit.code})};
+    const entry={label:referenceName(hit.label,hit.code),detail:folded?'Futures contract':'',summary:summaryLine(hit.summary),href:formatReferenceAddress({table,code:folded?hit.productCode!:hit.code})};
     listed.set(table,[...listed.get(table)??[],entry]);
   }
   return sections.filter(s=>listed.has(s.value)).map(s=>({name:s.name,hits:listed.get(s.value)!}));

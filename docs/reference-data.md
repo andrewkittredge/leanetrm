@@ -76,12 +76,38 @@ and a historical context keeps the original labels. Each category lists at most
 hit carries a one-line summary of its exchange, location, lot size and quote unit,
 built by the backend from rows of the product's own revision.
 
+## Price-index names (D474)
+
+A price index has an optional authored name separate from its exact code. A name
+edit uses the existing reviewed reference commit and history. Names need not be
+unique: equal labels never merge choices or change the code, reference revision,
+quote, unit or publication sent by a selector. The managed API resolves names for
+those exact references under the request's current authority and context, in a
+separate presentation result; it never replaces calculation reference rows.
+
+Migration 0425 leaves existing names null until explicitly authored. An unnamed
+index is displayed with a readable formatting of its code; that compatibility
+label is not stored or used for pricing or identity. Current category and global
+search match applied names literally, including quotes and backslashes. Historical
+reads and trading reads pinned to a captured knowledge context retain source
+metadata and do not borrow a current display overlay. Unnamed source indexes
+remain readable through the presentation fallback in those views.
+
+Apply this ordinary schema migration after completing any pending D469 major
+upgrade admission: that admission compares the predecessor's exact schema and
+row digests. The migration guards the replaced functions' definitions, ownership,
+permissions and execution settings. Local PostgreSQL 19 checks cover populated
+edit history, original rows and receipts, continued editing, denied writes,
+exact retries and current/historical presentation. Browser checks cover 27
+synthetic index choices, duplicate names, exact link/request identities and the
+publication and billing screens. These checks do not imply a hosted rollout.
+
 ## Editing metadata and applying current display changes
 
-The Reference data editor supports display metadata for nine existing categories:
+The Reference data editor supports display metadata for ten existing categories:
 currency and commodity names, location names and optional point coordinates,
 location-type descriptions, unit symbols, exchange and clearing-house names,
-futures-product names and futures-contract labels. Stable codes, relationships,
+futures-product names, futures-contract labels and price-index names (D474). Stable codes, relationships,
 units, ratios, contract terms and other financial values are read-only. The other
 categories remain inspectable because they have the current consumers listed
 above; this editor does not promise financial-term authoring for them. Calendar-day
@@ -91,7 +117,8 @@ Committing requires both scoped `WriteReferenceData` and `SealReferenceData`
 and reading the original sealed reference version. No seeded role holds both
 permissions; an administrator assigns both roles to people who edit labels.
 An item's page has one **Edit** button that turns its display fields into inputs
-in place; the code and financial fields stay as text. Save lists the changed
+in place; financial fields stay as text and exact codes remain link and request
+identities. Save lists the changed
 fields for confirmation, then sends one `POST /reference/commit` (D263) from the
 item's exact base version. On a futures product's page one Edit covers the
 product name and every contract label; each changed item is its own commit,
@@ -118,8 +145,11 @@ not the name held when the edit was made. Only people holding
 header shows the current display version. Moving away from an item with unsaved
 edits, by a link, a tab or another page, asks before discarding them.
 
-Current curve navigation, reference presentation and the unit converter consume
-a separate display overlay scoped to the original exact reference version.
+Current curve navigation, reference presentation, the unit converter and index
+selectors can consume a separate display overlay scoped to the original exact
+reference version. Reads bound to a captured trading context keep source
+metadata, including when that context was just captured from working data.
+Imbalance summaries use readable formatting of their retained index code.
 Each edit has one typed item key with exact foreign keys to both the original and
 edited reference rows. Its category and displayed code are generated from that
 key. Activation pins the edit's original source revision in its composite foreign

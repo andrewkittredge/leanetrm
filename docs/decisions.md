@@ -8624,6 +8624,27 @@ selected behavior and its bounded local implementation. The linked contract
 records native, historical, concurrent, upgrade and browser qualification and
 keeps LNG actuals/cash and in-term valuation as separate milestones.
 
+## D474 — Price-index names belong to reference presentation
+
+Decided 2026-11-28. Extend D164/D263 with a price-index name, using the same
+scoped write/seal permissions, reviewed commit, immutable cloned reference
+revision and item history. Each edit retains typed source and target index
+foreign keys. Applying it proves unchanged economic fields and reference keys.
+A name does not identify an index and need not be unique.
+
+Index selectors and summaries read names for exact catalog/revision/code keys
+under the request's authority and context. Current presentation can use the
+applied display revision; historical presentation keeps original source
+metadata. Names never replace calculation references or affect valuation inputs.
+Category and global search match the applied name as literal text. UI labels
+omit appended technical codes while links and submitted commands retain them.
+
+Existing index rows acquire a nullable name without inferred backfill. Until an
+explicit name is supplied, presentation formats the existing code readably;
+this fallback is neither stored nor used to resolve a business reference.
+Migration 0425 guards the replaced functions and preserves existing edit receipts. Qualification and
+consumer coverage are recorded in [reference data](reference-data.md#price-index-names-d474).
+
 ## D475 — A recorded gas payment names the binding whose schedule it settles
 
 Extends D470. Policies selected by the owner on 2026-11-29: a payment settles

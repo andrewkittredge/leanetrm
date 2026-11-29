@@ -96,7 +96,7 @@ public sealed partial class FuturesStore(PreviewDatabase database)
             try
             {
                 var inputs=await MarketInputSelection.Resolve(database,connection,frame,source.Source,[(data,frame)],false,ct,referenceScope:referenceScope);
-                choices.AddRange(Contracts(inputs.Data,inputs.Frame,codes));
+                choices.AddRange(Contracts(inputs.Data,inputs.Frame,codes,await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(inputs.Data),ct)));
             }
             catch(MarketDataException error)when(error.Code=="market_inputs_missing")
             {unavailable.Add(new{source.Source.DefinitionRevisionId,reason=error.Code});}
@@ -105,7 +105,7 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         return new{kind="priced_contracts",directory.Books,directory.BookingActor,directory.LegalEntities,directory.Counterparties,
             contracts=choices.ToImmutable(),unavailable=unavailable.ToImmutable(),convention=manifest.FuturesConvention};
     }
-    private ImmutableArray<object> Contracts(PreviewData data,InputFrame frame,IReadOnlySet<string> codes)
+    private ImmutableArray<object> Contracts(PreviewData data,InputFrame frame,IReadOnlySet<string> codes,IndexDisplayNames names)
     {
         var contracts=data.Definitions["curve_members"].Where(m=>codes.Contains(m.Text("curve_code"))&&frame.CurveContracts.TryGetValue(m.Text("curve_code"),out var selected)&&selected.Contains(m.Id("contract_id"))&&data.ContractRows(m.Id("contract_id")).Any(c=>c.Kind==ContractKind.Future))
             .Select(m=>Binding(data,m.Text("curve_code"),m.Id("contract_id"),m.Id("contract_id"),manifest.FuturesConvention))
@@ -125,7 +125,8 @@ public sealed partial class FuturesStore(PreviewDatabase database)
             var priceSource=One(data.ReferenceRows("sources","code",selectedCurve.Text("direct_source_code")));
             var firstMilestone=One(data.ReferenceRows("futures_milestones","series_code",series.Text("code")).Where(v=>v.Text("milestone")=="first_trading"));
             var index=data.ReferenceRows("futures_product_terms","product_code",product.Text("code")).SingleOrDefault();
-            return (object)new {definitionRevisionId=data.DefinitionRevision.RevisionId,quoteKind=s.Quote.Kind==QuoteKind.Basis?"basis":"outright",basisSettlement=s.Series.BasisSettlement,sourceUrl=source.ValueKind==JsonValueKind.Undefined?null:source.Text("locator"),index=s.Series.BasisSettlement?.Index.Code??(index.ValueKind==JsonValueKind.Undefined?null:index.OptionalText("index_code")),
+            var indexCode=s.Series.BasisSettlement?.Index.Code??(index.ValueKind==JsonValueKind.Undefined?null:index.OptionalText("index_code"));
+            return (object)new {indexName=indexCode is null?null:names.Name(data.ReferenceRevision,indexCode),benchmarkName=s.Series.BasisSettlement is {} basis?One(data.ReferenceRows("futures_series","code",basis.BenchmarkSeries.Code)).Text("series_label"):null,definitionRevisionId=data.DefinitionRevision.RevisionId,quoteKind=s.Quote.Kind==QuoteKind.Basis?"basis":"outright",basisSettlement=s.Series.BasisSettlement,sourceUrl=source.ValueKind==JsonValueKind.Undefined?null:source.Text("locator"),index=s.Series.BasisSettlement?.Index.Code??(index.ValueKind==JsonValueKind.Undefined?null:index.OptionalText("index_code")),
                 eligibilityNote="Execution eligibility is a selected application policy, separate from the exchange first-trading fact.",
                 firstTradingDate=firstMilestone.OptionalText("business_date"),priceRole=selectedCurve.Text("direct_role"),
                 priceSource=new{code=priceSource.Text("code"),kind=priceSource.Text("kind"),locator=priceSource.Text("locator")},

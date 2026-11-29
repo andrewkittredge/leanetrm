@@ -41,6 +41,7 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
     internal async Task<PricePublicationCatalog> Catalog(NpgsqlConnection connection, PinnedContext pin, CancellationToken ct)
     {
         var data = await Data(connection, ct);
+        var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
         var publications = (await Read(connection, ct)).Where(p=>p.References==data.ReferenceRevision).ToImmutableArray();
         ImmutableArray<PricePublicationChoice> Choices(string table) => [..data.References[table].Select(row =>
             new PricePublicationChoice(new(data.ReferenceRevision, row.Text("code")),
@@ -49,7 +50,7 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
             pin.Context is null && await PreviewDatabase.HasPermission(connection, "WriteMarketDefinitions", ct),
             pin.Context is null && await PreviewDatabase.HasPermission(connection, "ImportObservations", ct),
             [..publications.Select(p => p.Publisher).DistinctBy(p => p.Key)], publications,
-            Choices("commodities"), IndexChoices(data), Choices("calendars"), Choices("clock_rules"), Choices("sources"),
+            Choices("commodities"), [..IndexChoices(data).Select(i=>i with{Name=names[i.Key].Name,CommodityName=names[i.Key].CommodityName,LocationName=names[i.Key].LocationName})], Choices("calendars"), Choices("clock_rules"), Choices("sources"),
             [DatedGasPublication.DailyImplementation, DatedGasPublication.MonthlyImplementation, HourlyPowerPublication.Implementation, ..UnsupportedPricePublication.Implementations],
             [..(await Occurrences(connection, ct)).Where(o=>publications.Any(p=>p.Key==o.Occurrence.Publication))],
             await Releases(connection, pin.RequireFrame().At, ct));

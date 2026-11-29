@@ -582,7 +582,7 @@ public sealed partial class PreviewDatabase : IAsyncDisposable
     // one-line summary. A search matches only a row's code and name. Identifiers and summaries come only from this list.
     private static readonly (string Table,string Label,string? Product,string? Summary)[] SearchTables=
     [
-        ("futures_products","name","code",FuturesProductSummary),("futures_series","series_label","product_code",null),("price_index_definitions","code",null,null),
+        ("futures_products","name","code",FuturesProductSummary),("futures_series","series_label","product_code",null),("price_index_definitions","name",null,null),
         ("exchanges","name",null,null),("clearing_houses","name",null,null),("interest_rate_definitions","code",null,null),("sources","code",null,null),
         ("commodities","name",null,null),("units","symbol",null,null),("currencies","name",null,null),("measurement_bases","code",null,null),
         ("quantity_specifications","code",null,null),("value_specifications","code",null,null),("locations","name",null,null),
@@ -617,7 +617,7 @@ public sealed partial class PreviewDatabase : IAsyncDisposable
             shown[source]=(await ReferenceEditors.Display(connection,source,ct))?.DisplayRevision??source;
         // Search is literal, including SQL wildcard characters; each table reads one row past its cap.
         var selects=SearchTables.Select((t,i)=>$"""
-            (SELECT {i} position,'{t.Table}' category,r.code::text code,r.{t.Label}::text label,{(t.Product is null?"NULL":"r."+t.Product)}::text product_code,
+            (SELECT {i} position,'{t.Table}' category,r.code::text code,coalesce(r.{t.Label}::text,r.code::text) label,{(t.Product is null?"NULL":"r."+t.Product)}::text product_code,
                {t.Summary??"'[]'::jsonb"} summary
              FROM ref_data.{t.Table} r WHERE r.catalog_id=${2*i+2} AND r.revision_id=${2*i+3}
                AND(strpos(lower(r.code::text),lower($1))>0 OR strpos(lower(r.{t.Label}::text),lower($1))>0)
@@ -643,18 +643,31 @@ public sealed partial class PreviewDatabase : IAsyncDisposable
             throw new MarketDataException("reference_page","Read one item by its exact code from a code-keyed table, without search text or an offset.");
         var (revision,definition)=await ReferenceScope(connection,table,ct,effectiveOn,definitionRevisionId);
         const int pageSize=200;
+        // Search the same applied names that the page shows, but return the original
+        // source rows and keys. Historical contexts have no current display overlay.
+        var displayedSearch=search.Length>0&&ReferenceKey(table)=="code";
+        var parameters=new List<object>{revision.CatalogId,revision.RevisionId,search,offset};
+        var searchRows="r";var displayJoin="";
+        if(displayedSearch)
+        {
+            var shown=(await ReferenceEditors.Display(connection,revision,ct))?.DisplayRevision??revision;
+            parameters.Add(shown.RevisionId);searchRows="shown";
+            displayJoin=$"JOIN ref_data.{table} shown ON(shown.catalog_id,shown.code)=(r.catalog_id,r.code) AND shown.revision_id=$5";
+        }
+        if(code is not null)parameters.Add(code);
         // Table and key identifiers come only from the fixed public catalog.
         // Search is literal, including SQL wildcard characters, and never runs
         // a full-result count before returning the bounded selected page.
         var found=await Rows(connection,$"""
             SELECT row_to_json(t)::text FROM (
-                SELECT r.* FROM ref_data.{table} r
-                WHERE catalog_id=$1 AND revision_id=$2
-                  AND ($3='' OR strpos(lower(row_to_json(r)::text),lower($3))>0)
-                  {(code is null?"":"AND code=$5")}
-                ORDER BY {ReferenceKey(table)} LIMIT 201 OFFSET $4
+                SELECT r.* FROM ref_data.{table} r {displayJoin}
+                WHERE r.catalog_id=$1 AND r.revision_id=$2
+                  AND ($3='' OR EXISTS(SELECT 1 FROM jsonb_each_text(to_jsonb({searchRows})) field
+                    WHERE strpos(lower(field.value),lower($3))>0))
+                  {(code is null?"":"AND r.code=$5")}
+                ORDER BY {string.Join(',',ReferenceKey(table).Split(',').Select(key=>"r."+key))} LIMIT 201 OFFSET $4
             ) t
-            """,code is null?[revision.CatalogId,revision.RevisionId,search,offset]:[revision.CatalogId,revision.RevisionId,search,offset,code],ct);
+            """,[..parameters],ct);
         var rows=found.Take(pageSize).ToImmutableArray();
         var references=ImmutableDictionary.CreateBuilder<string,ImmutableArray<JsonElement>>();
         references.Add(table,rows);
@@ -739,7 +752,7 @@ public sealed partial class PreviewDatabase : IAsyncDisposable
         ("sources",["source_code","qualification_source_code"]),("futures_products",["product_code"]),("futures_series",["series_code"]),
         ("clock_rules",["clock_code","market_clock_code"]),("calendars",["calendar_code","trading_calendar_code","delivery_calendar_code","settlement_calendar_code"]),
         ("quantity_specifications",["quantity_code","numerator_quantity_code","denominator_quantity_code"]),
-        ("measurement_bases",["basis_code"]),("price_index_definitions",["index_a_code","index_b_code"])
+        ("measurement_bases",["basis_code"]),("price_index_definitions",["index_a_code","index_b_code","index_code"])
     ];
 
     internal static Task<ImmutableArray<JsonElement>> ReadObservationPins(NpgsqlConnection connection,PreviewManifest manifest,ImmutableArray<Guid> pins,CancellationToken ct)=>

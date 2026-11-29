@@ -8,13 +8,13 @@ namespace OpenEtrm.Api;
 internal sealed record PriceSettlementIndexChoice(string Code,string Name);
 internal static class PriceSettlementInputs
 {
-    internal static ImmutableArray<PriceSettlementIndexChoice> CompatibleIndices(PreviewData data,QuoteSpecification quote)
+    internal static ImmutableArray<PriceSettlementIndexChoice> CompatibleIndices(PreviewData data,QuoteSpecification quote,IndexDisplayNames names)
     {
         var quantity=PpaQuantitiesStore.Quantity(data,quote.Quantity.Code);
         return [..data.References["price_index_definitions"].Where(row=>Matches(row,quote,quantity))
             .Where(row=>data.Definitions["index_fixing_observations"].Any(fixing=>fixing.Text("index_code")==row.Text("code")&&
                 fixing.Text("implementation")==IndexFixing.SupportedImplementation))
-            .Select(row=>new PriceSettlementIndexChoice(row.Text("code"),row.Text("code")))];
+            .Select(row=>new PriceSettlementIndexChoice(row.Text("code"),names.Name(data.ReferenceRevision,row.Text("code"))))];
     }
     internal static PriceSettlementSelection Resolve(PreviewData data,JsonElement curve,QuoteSpecification quote,PriceSettlementInput? input)
     {

@@ -4,6 +4,12 @@ D475 records a gas payment against the binding whose schedule it settles, and
 lets a paid trade be amended from a later day. An API and payments screen that
 name the binding, with an optional suggested split for review, come next.
 
+D474 adds editable [price-index names](reference-data.md#price-index-names-d474)
+and uses them in reference, publication, contract-price, futures, swap and gas
+presentation. Local checks cover the PostgreSQL 19 schema upgrade, authorization,
+retained identities and browser choices. Existing unnamed indexes retain a
+presentation-only readable fallback until names are explicitly authored.
+
 D473 implements [indexed crude through receipt cash](indexed-crude-cash.md)
 first: monthly assessment pricing, explicit provisional/final terms, exact
 receipt coverage and cumulative rounding, separate documents/payments and
