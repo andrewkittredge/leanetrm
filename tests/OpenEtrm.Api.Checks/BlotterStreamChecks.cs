@@ -14,6 +14,12 @@ static class BlotterStreamChecks
 
     public static async Task Run()
     {
+        Require(BlotterStreamWriter.Matches("POST","/api/trading/workspace/stream")
+            &&BlotterStreamWriter.Matches("POST","/API/TRADING/WORKSPACE/STREAM/")
+            &&!BlotterStreamWriter.Matches("GET","/api/trading/workspace/stream")
+            &&!BlotterStreamWriter.Matches("POST","/api/trading/workspace")
+            &&!BlotterStreamWriter.Matches("POST","/api/trading/workspace/stream/other"),
+            "only the row stream's POST route receives its workbench read limit");
         await FrameGrammar();
         await FlushesEachUnitBeforeNext();
         await AuthorizesBeforeEachFrame();

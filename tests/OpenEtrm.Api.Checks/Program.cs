@@ -247,6 +247,7 @@ if(args is ["--automation-controller",var connectionFile,var profileId])
 }
 
 if(args is ["--futures-execution"]){FuturesExecutionChecks.Run();return;}
+if(args is ["--hosted-configuration"]){HostedConfigurationChecks.Run();return;}
 
 if (args is ["--hosted-access"])
 {

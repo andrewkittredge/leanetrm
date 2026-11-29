@@ -1,5 +1,8 @@
 # Architecture and domain contracts
 
+D475: a recorded gas payment's lineage and revision reference name a binding;
+a payment is a fact and is never apportioned between bindings by the system.
+
 D474 adds [price-index names](reference-data.md#price-index-names-d474) through
 the existing reviewed display metadata contract. Index names accompany exact
 reference identities in presentation responses; calculation rows stay original.
@@ -2688,6 +2691,19 @@ automated lifecycle processing with manual commands. Lifecycle inputs and state
 versions are part of schedules, valuation manifests and result identities.
 
 ## 8. Performance and result reuse
+
+D478 gives the initial Blotter row stream the same 60-second read limit as
+asynchronous workbench evaluation, including preparation before its first frame
+and its final authority recheck. Bootstrap supplies that limit plus the configured
+response grace to both browser windows. Cancellation, exact context and complete
+result validation retain their existing contracts.
+
+D479 shows the independently authorized first page of booked positions while
+the initial trade view is being valued. This bounded, read-only preview contains
+no prices or totals. It is discarded on navigation or denied authority and is
+replaced by the complete validated financial report. Refreshes retain the prior
+complete report marked stale. Neither preview rows nor streamed partial values
+enter financial actions, grouping, risk or export.
 
 D428 applies negotiated gzip to an explicit allowlist of existing JSON HTTP/SSE
 reads and reuses compact completion JSON at SSE publication. Financial projections,

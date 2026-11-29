@@ -585,7 +585,8 @@ def amendment_checks(c, query, manifest, context, body):
                     definitionRevisionId=body['definitionRevisionId'], reason='Synthetic replacement', policy=policy)
 
     cases = [
-        ('settled upfront premium', lump, lump, (lump['paymentAt'], at), 'gas_amendment_started', False),
+        # The settled premium's days all lie before the day after the trade's last: the forward amendment is offered.
+        ('settled upfront premium', lump, lump, (lump['paymentAt'], at), 'gas_amendment_started', True),
         # The whole replacement refuses a started charge; the ticket offers the forward amendment, whose effective day decides.
         ('original capacity in its first day', started, {**started, 'from':'2021-04-12'}, None, 'gas_amendment_started', True),
         ('proposed capacity in its first day', {**started,'from':'2021-04-12'}, started, None, 'gas_amendment_started', True),
@@ -607,7 +608,7 @@ def amendment_checks(c, query, manifest, context, body):
         opened = ticket(held)
         assert opened['actions']['amend']['allowed']==available, (name, opened['actions']['amend'])
         # The ticket offers the amendment its booked terms allow; a started original charge leaves only the forward one.
-        offered = 'running_gas_composition_forward_v1' if name=='original capacity in its first day' else policy
+        offered = 'running_gas_composition_forward_v1' if refusal=='gas_amendment_started' and name!='proposed capacity in its first day' else policy
         assert not available or opened['actions']['amend']['policy']==offered, (name, opened['actions']['amend'])
         if name=='settled upfront premium':
             assert Fraction(c.call('gas/composition/editor', dict(context=context, tradeId=held['tradeId']))['valuation']['sides'][1]['presentValue'])==0

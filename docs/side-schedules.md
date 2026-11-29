@@ -120,7 +120,7 @@ daily quantity entry uses the existing record/status workflow in Physical operat
 Crude, LNG and unavailable gas plans use the same read-only inspector directly.
 
 The inspector shows every Side of a position in one grid as soon as its tab
-opens (D475): nothing is chosen or expanded first. A Side column names each
+opens (D480): nothing is chosen or expanded first. A Side column names each
 row's Side; a ticket's Side tab shows only its own Side, without that column.
 Beside **All Sides** each Side has a tab of its own, which can be dragged, or
 moved from its menu, to stand beside or below the others; the arrangement is

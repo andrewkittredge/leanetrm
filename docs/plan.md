@@ -1,5 +1,18 @@
 # Delivery plan and acceptance criteria
 
+D477 bills an amended gas trade through the billing worklist, discovery and
+scheduled jobs, each day under the binding that governs it; a job saved before
+an amendment keeps billing the days its terms still govern, and one evaluated
+before the amendment's terms were in force is refused by name and rescheduled
+by the next scan. Facility targets and delivery operations still resolve only
+the head instrument.
+
+D476 records gas payments through the API and a payments panel in the Cash
+tab, one binding at a time, with a suggested split by held gas days for review.
+
+D475 records a gas payment against the binding whose schedule it settles, and
+lets a paid trade be amended from a later day.
+
 D474 adds editable [price-index names](reference-data.md#price-index-names-d474)
 and uses them in reference, publication, contract-price, futures, swap and gas
 presentation. Local checks cover the PostgreSQL 19 schema upgrade, authorization,
@@ -26,8 +39,7 @@ trade and refuse an amended trade by name.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: recorded payments,
-lifecycle billing and the billing worklist across bindings; a schedule view of
+position valued over its own days. Remaining, in order: a schedule view of
 a payment that crosses a binding's edge; delivery operations of an amended
 trade; and
 carrying delivery operations, facility and transport links, rights and cash-out
@@ -2664,7 +2676,22 @@ checks remain necessary to reproduce supported database upgrades. Neither
 migration history nor distinct current operations are duplicate pricing engines.
 
 
-D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping rows private until the complete result is validated. Refreshes and pivot views retain the `progressive` whole-workspace read.
+D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping valued rows private until the complete result is validated. D479 adds an independently authorized, bounded preview of booked facts during this wait. Refreshes and pivot views retain the `progressive` whole-workspace read.
+
+D478 aligns the initial stream's deadline with the 60-second asynchronous
+workbench read limit and supplies its browser deadline through bootstrap.
+Preparation, valuation and the final authority recheck share that bound.
+This removes the shorter first-navigation cutoff; reducing whole-portfolio
+read latency and hosted release qualification remain separate work.
+
+D479 uses the existing first page of at most 64 booked positions without another
+read or automatic page traversal. Full financial results still publish together.
+Further latency work must measure preparation, database reads, pure valuation,
+wire bytes and rendering separately. Current product runs share a connection
+and mutable request caches, so concurrent enumeration is not supported. Qualify
+immutable preparation and bounded pricing workers with deterministic parity,
+cancellation, authority and memory checks before enabling parallel pricing.
+Compression or another wire format requires a measured transfer bottleneck.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity

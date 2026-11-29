@@ -10,10 +10,93 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 checks below qualify committed capability
+deployment evidence; the newer D470–D472 and D475 to D477 checks below qualify committed capability
 that was not yet deployed there.
 
-## Side schedules with every Side and row at once (D475, local)
+## Lifecycle billing across bindings (D477)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+The results below are from the branch merged with D475, D476 and master
+through migration 0427.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 133 printed checks. A trade booked 1 to 10 January, in a book of its own, is amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order at page sizes eight, five and four, each day under the binding that governs it; at five the first page ends on the first binding's last day and its cursor names that day. Jobs saved under the first revision before the amendment bill 2 January under the kept binding (-300, recorded under the latest revision), refuse 7 January by name (`gas_billing_binding_moved`), and a review-mode job saved with the unbound occurrence identity publishes its review under that identity. New jobs under the earlier revision or the unbound identity are refused at admission; a job under the latest revision and the bound identity bills 7 January (-310). In live clock order, an amendment valued after a job's evaluation and after a scan's child: both are refused by name (`gas_billing_revised`); the next scan dispatches 2 January under the latest revision to the binding that keeps it and bills it once, and a further scan dispatches nothing. Before the fix the review job failed with `lifecycle_schedule_result` and the earlier child with `gas_billing_interval`. Scheduled entry billing, enrollment and every other billing check unchanged |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0428 after the swing chain. A first run under load from two concurrent suites timed out a risk input (`risk_input_timeout`); the run alone passed |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is unchanged; billing uses its own resolver |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
+| `web` `gas-billing-scope-browser` | Passed, 2 tests |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+
+Not exercised natively: a job saved before migration 0428 under the unbound
+identity (the check writes that identity onto a saved job's profile, as such a
+job carries it); the live clock order itself (a scan's child is given an
+evaluation before the amendment, since synthetic valuation instants precede
+the run); indexed and facility-allocated billing across bindings through
+lifecycle actions.
+
+## Gas payments API and screen (D476)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on the payments API
+merged with D475 and master through migration 0425. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 175 printed checks. The payments API reads a binding's occurrences and recorded payments, records a payment against its binding, returns an exact retry and its status, refuses a conflicting retry, another binding's undelivered occurrence, an unknown trade and a payment made after the working As of, keeps a retained view read only, and refuses a reader; a revised payment is a new revision while the first operation keeps its first outcome |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| Web tests: gas payments, physical operations and indexed crude operations | Passed, 23 of 23 |
+
+An independent adversarial review found that a suggested split could offer an
+occurrence a zero share that cannot be recorded; that a redraw discarded typed
+allocations; that a payment could be recorded at a working As of before its
+paid instant; that the panel's write permission ignored the request's working
+frame; that a payment conflict was treated as unproven on retry; and that an
+unknown trade had no named refusal. Each is fixed, with a check.
+
+Not exercised natively: the payments panel against a live database in a
+browser; its behaviour is covered by the browser unit tests with a stub API.
+
+## Recorded gas payments across bindings (D475)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --delivery-quantities` | Passed. A payment of a whole occurrence on a binding that keeps two of its days settles their 6,000 and leaves the binding overpaid by 6,000 |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks. On the in-term trade cut at 9 November: a payment refuses without its binding, refuses on the successor's undelivered occurrence, and settles the retained 1,240 on the kept binding; 25 November paid by the kept binding refuses as outside it. A whole 3,100 paid before an amendment from 9 November refuses the amendment by name, is allowed behind settlement, stays with its binding, leaves the successor owing its 930, and the trade worth what it was; recorded again under the amended revision it is the same payment. A paid 25 November recorded at a later business time refuses an amendment from 20 November for everyone |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 123 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks; a settled upfront premium is offered the forward amendment, and the whole replacement still refuses a charge payment |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 98 printed checks |
+| `tools/run_preview.py --check --gas-delivery-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0426 after the swing chain |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+
+An independent adversarial review found that both refusals counted superseded
+revisions, so revising a payment never lifted them; that recording the same
+payment after an amendment made a new revision; that the whole replacement
+shared the running refusal's message; that the migration assumed lineages
+held one instrument without checking; and that the new rules were not
+exercised. Each is fixed, with a check.
+
+Not exercised natively: the race between an amendment and a payment (both
+writers take the catalog write lock).
+
+## Side schedules with every Side and row at once (D480, local)
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
 Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is

@@ -15,7 +15,7 @@ namespace OpenEtrm.Api;
 internal static class GasCashPaymentStore
 {
  internal const string LatestKnownRevision="latest_known_receipt_v1";
- private const string LatestPayments="""
+ internal const string LatestPayments="""
   SELECT DISTINCT ON(p.slot,p.business_key) p.*,k.known_from FROM trading.gas_cash_payments p
   JOIN trading.knowledge_receipts k ON(k.catalog_id,k.publication_order)=(p.catalog_id,p.publication_order)
   WHERE(p.catalog_id,p.trade_id,p.instrument_id)=($1,$2,$3) ORDER BY p.slot,p.business_key,k.known_from DESC,p.publication_order DESC

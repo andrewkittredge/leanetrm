@@ -10,6 +10,12 @@ namespace OpenEtrm.Api;
 internal sealed class BlotterStreamWriter(Stream body,JsonSerializerOptions json)
 {
     internal const string ContentType="application/x-ndjson; charset=utf-8";
+    // Initial navigation values the same workspace as an asynchronous refresh.
+    // Its bound includes preparation before start and the final authority recheck.
+    internal static readonly TimeSpan ReadLimit=AsyncReadChannel.ReadLimit;
+    internal static bool Matches(string method,PathString path)=>HttpMethods.IsPost(method)
+        &&(path.Equals("/api/trading/workspace/stream",StringComparison.OrdinalIgnoreCase)
+            ||path.Equals("/api/trading/workspace/stream/",StringComparison.OrdinalIgnoreCase));
 
     internal bool Terminated{get;private set;}
 

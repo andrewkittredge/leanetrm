@@ -9,6 +9,9 @@ VARIABLES = {'PUBLIC_HOST', 'CERTIFICATE_CHAIN', 'CERTIFICATE_KEY', 'UPSTREAM_AD
 # The existing stream protocol can stay silent for 15 seconds. Shorter ordinary
 # request budgets must not disconnect that long-lived protocol.
 STREAM_IDLE_FLOOR_SECONDS = 20
+# The API and browser use this same bounded workbench read limit (D477).
+# HostedConfigurationChecks verifies agreement with the managed limit.
+BLOTTER_READ_SECONDS = 60
 
 
 def render_template(template, values):
@@ -43,7 +46,8 @@ def render_gateway(template, values, limits):
         raise ValueError('Interval revision body must cover the ordinary body limit.')
     replacements = {'REQUEST_BYTES': selected['requestBytes'], 'REVISION_BYTES': selected['intervalRevisionBytes'],
         'REQUEST_KIB': selected['requestBytes']//1024, 'REVISION_KIB': selected['intervalRevisionBytes']//1024,
-        'READ_SECONDS': max(STREAM_IDLE_FLOOR_SECONDS,selected['extendedRequestSeconds'] + selected['responseGraceSeconds'])}
+        'READ_SECONDS': max(STREAM_IDLE_FLOOR_SECONDS,selected['extendedRequestSeconds'] + selected['responseGraceSeconds']),
+        'BLOTTER_READ_SECONDS': BLOTTER_READ_SECONDS + selected['responseGraceSeconds']}
     for name, value in replacements.items():
         template = template.replace('${' + name + '}', str(value))
     return render_template(template, values)

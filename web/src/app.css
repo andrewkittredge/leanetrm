@@ -2080,6 +2080,11 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 @media(prefers-reduced-motion:reduce){.blotter-progress::after{animation:none;width:100%;opacity:.5}}
 .blotter-load-status{display:flex;align-items:center;gap:10px;margin:0;padding:6px 12px;font-size:12.5px;color:var(--text-2)}
 .blotter-load-status button{padding:3px 10px;font-size:12px}
+#blotter-facts-preview{flex:1 1 0;min-height:0;overflow:auto;padding:0 12px 12px}
+#blotter-facts-preview table{width:100%;border-collapse:collapse;font-size:12px}
+#blotter-facts-preview caption{text-align:left;padding:8px 0;color:var(--text-2)}
+#blotter-facts-preview th,#blotter-facts-preview td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+#blotter-facts-preview th{position:sticky;top:0;background:var(--surface-2)}
 /* Rows kept stale from the previous read are not offered: opening one only says why. */
 .table-workspace #desk-positions [role=grid][aria-disabled=true] .tabulator-row.openable-row{cursor:default}
 .desk-book-bars{display:grid;gap:5px}.desk-book-bars+.desk-book-bars{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
