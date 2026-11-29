@@ -148,7 +148,7 @@ def run_checks(url,query,manifest,dotnet=None):
     operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
     work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[terms['bookId']],**{'from':'2021-01-01','to':'2021-01-03'},
         selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',after=None,limit=8))
-    # Discovery reads every binding (D475): an amended trade is no longer left out.
+    # Discovery reads every binding (D477): an amended trade is no longer left out.
     assert work['refusedTrades']==[],work['refusedTrades']
     print('PASS running gas amendment: one trade, its booked instrument kept to the effective day and a successor from it on; exact retry and status; the earlier view unchanged; '
         'a whole replacement and trade-level reads refuse by name; billing reads each binding over its days; discovery leaves no trade out',flush=True)
@@ -199,7 +199,7 @@ def run_checks(url,query,manifest,dotnet=None):
 
 
 def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
-    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D476)."""
+    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D478)."""
     principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
     for role in ['gas_operator','gas_service_admin']:
         query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
@@ -252,7 +252,7 @@ def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
 
 
 def facility_checks(c,query,manifest,trade,kept,early,late,point):
-    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D476)."""
+    """Facility quantities of an amended trade: each binding's obligation is a target on the days it governs (D478)."""
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
           "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
     c.bootstrap();c.call('profile',{'profile':'trader'})
@@ -291,7 +291,7 @@ def facility_checks(c,query,manifest,trade,kept,early,late,point):
 
 
 def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running):
-    """Lifecycle billing reads the binding that governs each gas day (D475)."""
+    """Lifecycle billing reads the binding that governs each gas day (D477)."""
     import hashlib
     from uuid import UUID
     from check_booked_side_programs import runtime_query
@@ -419,7 +419,7 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
 
 
 def payment_api_checks(c,url,trade,kept,latest,running):
-    """Recording a payment through the API names its binding and receives its first outcome when retried (D474)."""
+    """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
     def read(binding,context=running):return c.call('gas/payments/read',dict(context=context,tradeId=trade,bindingId=binding))
     shown=read(kept)
     # The kept binding governs January; its one payment occurrence runs from 1 January to 1 March, paid on 2 March.
@@ -603,7 +603,7 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
     across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
     assert across['code']=='schedule_view' and 'crosses' in across['message'],across
-    # A payment names the binding whose schedule it settles (D473). The successor's occurrence starts on 9 November, so
+    # A payment names the binding whose schedule it settles (D475). The successor's occurrence starts on 9 November, so
     # nothing of it has been delivered to pay for; the retained occurrence's 1,240 is owed.
     remittance=dict(tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
         currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])

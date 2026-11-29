@@ -136,7 +136,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   for(const f of fields){const input=form.elements.namedItem(f.name) as HTMLInputElement|HTMLSelectElement;const shown=input instanceof HTMLSelectElement?input.selectedOptions[0]?.textContent:input.value;lines.push(`${f.label}: ${shown||'None'}`);}
   if(r.scope)lines.push('Commercial cash: nonportfolio, unposted');return lines.join('\n');}
  get('confirm').onclick=()=>{if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;const command={path:String(reviewed.path),body:cloneRead(reviewed.body as Record<string,unknown>),operationId:crypto.randomUUID(),label:actions.find(a=>a[0]===kind)?.[1]??'Gas delivery operation'};busy=true;sync();void(async()=>{try{await workflow.queue(command);}catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed){reviewed=undefined;get('review').hidden=true;sync();}}})();};
- // The history of this binding: the accounts of its obligations and what was recorded against them (D476).
+ // The history of this binding: the accounts of its obligations and what was recorded against them (D478).
  function history(){if(!view||!daily)return;const s=view.state,bound=new Set(daily.rows.map(r=>r.obligationId));
   const accounts=s.accounts.filter(a=>a.trade_id===o.tradeId&&bound.has(String(a.origin_obligation_id))),held=new Set(accounts.map(a=>a.id));
   const nominations=s.nominations.filter(n=>held.has(n.account_id)),agreements=s.agreements.filter(t=>held.has(t.buyer_account_id)||held.has(t.seller_account_id));

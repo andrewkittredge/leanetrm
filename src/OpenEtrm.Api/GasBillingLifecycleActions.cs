@@ -121,7 +121,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         return new(outcome, new LifecycleNativeAdmission(Catalog, request.OperationId, Action, body, "AmendTrade", until));
     }
 
-    // A billing occurrence is a payment slot and gas day of one binding (D475). Coverages never share a day, so the
+    // A billing occurrence is a payment slot and gas day of one binding (D477). Coverages never share a day, so the
     // binding names which terms bill it; an amendment that moves the day to other terms makes it another occurrence.
     internal static Guid Occurrence(Guid catalog, GasBillingSelection selection, Guid binding) =>
         Key($"gas_daily_billing_v2/{catalog:D}/{selection.TradeId:D}/{binding:D}/{selection.CashSlot}/{selection.Day}");
@@ -147,7 +147,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         var source = await LifecycleNative.Source(c, database, context, ct);
         var store = new GasBillingOperatingStore(database);
         // A job made under an earlier revision bills under the terms its evaluation reads, which the database admits only
-        // when they are the latest, while its binding governs the day (D475).
+        // when they are the latest, while its binding governs the day (D477).
         var day = DateWorkspace.Date(selection.Day);
         var governing = GasCashBillingStore.Component(await store.Bound(c, new(source, context.AsOf), () =>
             new GasCashBillingStore(database).Components(c, selection.TradeId, new(null, source.ContextId!.Value, context.AsOf), ct), ct), selection.CashSlot, day);

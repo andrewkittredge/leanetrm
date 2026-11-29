@@ -1,4 +1,4 @@
--- Lifecycle billing reads the binding that governs each gas day (D475): the billing worklist and discovery read every
+-- Lifecycle billing reads the binding that governs each gas day (D477): the billing worklist and discovery read every
 -- binding of an amended trade, a scheduled job follows the trade while its binding governs its day under terms in force
 -- at its evaluation, and a dispatched action targets that binding. Facility and delivery targets are unchanged.
 BEGIN;
