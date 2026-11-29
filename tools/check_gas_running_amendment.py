@@ -197,7 +197,7 @@ def run_checks(url,query,manifest):
 
 
 def payment_api_checks(c,url,trade,kept,latest,running):
-    """Recording a payment through the API names its binding and receives its first outcome when retried (D474)."""
+    """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
     def read(binding,context=running):return c.call('gas/payments/read',dict(context=context,tradeId=trade,bindingId=binding))
     shown=read(kept)
     # The kept binding governs January; its one payment occurrence runs from 1 January to 1 March, paid on 2 March.
@@ -381,7 +381,7 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
     across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
     assert across['code']=='schedule_view' and 'crosses' in across['message'],across
-    # A payment names the binding whose schedule it settles (D473). The successor's occurrence starts on 9 November, so
+    # A payment names the binding whose schedule it settles (D475). The successor's occurrence starts on 9 November, so
     # nothing of it has been delivered to pay for; the retained occurrence's 1,240 is owed.
     remittance=dict(tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
         currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])

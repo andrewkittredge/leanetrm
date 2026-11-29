@@ -1,4 +1,4 @@
--- Reads for recording gas payments through the API (D474): the payment occurrences of one binding, and the outcome of a
+-- Reads for recording gas payments through the API (D476): the payment occurrences of one binding, and the outcome of a
 -- payment command whose reply was lost. Recording stays security.record_gas_cash_payment.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
