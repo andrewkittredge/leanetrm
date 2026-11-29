@@ -137,12 +137,13 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
     OR EXISTS(SELECT 1 FROM pool p JOIN trading.gas_service_continuations k ON(k.catalog_id,k.account_id)=(catalog,p.id) WHERE k.obligation_id=ob.id)))
  SELECT coalesce(NOT open_from AND valid_from<cover_from OR NOT open_to AND valid_to>cover_to,false) FROM covered$$;
 
--- The review's form of both rules, with recording's authority: configuring services, then the obligation's source proves
--- authority over its trade and that it holds the day, then the review refuses exactly what recording would.
+-- The review's form of both rules, with recording's authority: the caller must be able to configure services, then the
+-- obligation's source proves authority over its trade and that it holds the day, then the review refuses exactly what
+-- recording would. The review reads in the request's view; only recording requires working data.
 CREATE FUNCTION security.gas_service_terms_refusal(catalog uuid,obligation uuid,day date,as_of timestamptz,revision integer,holder text,reference text,valid_from date,valid_to date)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE source jsonb;BEGIN
- PERFORM security.require_gas_operations(catalog,'service');
+ IF security.trading_access(catalog,'ConfigureGasServices') IS NOT TRUE THEN RAISE EXCEPTION 'gas_operations_denied' USING ERRCODE='42501';END IF;
  source=security.gas_service_source(catalog,obligation,day,as_of);
  RETURN coalesce(security.gas_service_pool_refusal(catalog,source,holder,reference,obligation),
   CASE WHEN security.gas_service_terms_outside(catalog,source,holder,reference,obligation,revision,valid_from,valid_to) THEN 'gas_operations_binding' END);
