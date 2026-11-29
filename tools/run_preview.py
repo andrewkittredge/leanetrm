@@ -51,7 +51,11 @@ def measure_worker(command, cwd, env, timeout):
             # A started process has no resident pages until it first runs: Linux
             # reports it runnable (R) or waiting on its image (D).
             starting = rss == 0 and first is None and state in ('R', 'D')
-            if sample.returncode or rss is None or (rss == 0 and not exiting and not starting):
+            # Linux can release the pages before ps observes the exit state.
+            # Accept this final zero only when our child has actually exited;
+            # a continuing worker must still provide a valid measurement.
+            finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')
             if rss > 0:
