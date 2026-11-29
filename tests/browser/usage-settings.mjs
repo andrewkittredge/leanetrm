@@ -88,9 +88,11 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `${shown}.startsWith('This usage report is in a format this page does not read')&&document.querySelector('#ai-usage-report').hidden`);
 
   await fill();await submit('#ai-usage-form');
-  await check('a report sends exactly its zone, range and grouping, and states them with its UTC bounds',
+  const calendarDate=value=>new Date(value+'T00:00:00Z').toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+  const bounds=`UTC · ${from} up to ${to}, not included · from ${calendarDate(from)}, 9:00 AM GMT+9 to ${calendarDate(to)}, 9:00 AM GMT+9 · by model · generated `;
+  await check('a report sends exactly its zone, range and grouping, and displays its bounds in the profile timezone',
     `JSON.stringify(${sent('/report')}.at(-1).body)===${JSON.stringify(JSON.stringify(request))}&&document.querySelector('#error').hidden&&!document.querySelector('#ai-usage-report').hidden`
-    +`&&document.querySelector('#ai-usage-bounds').textContent.startsWith('UTC · ${from} up to ${to}, not included · UTC ${from}T00:00:00+00:00 to ${to}T00:00:00+00:00 · by model · generated ')`);
+    +`&&document.querySelector('#ai-usage-bounds').textContent.startsWith(${JSON.stringify(bounds)})`,"document.querySelector('#ai-usage-bounds').textContent");
   await check("the report shows the API's currency references in its order, each with its rows, its provider tests and its summary, and this run's test priced",
     `(async()=>{const r=(await window.__api('settings/ai/usage/report',${JSON.stringify(request)})).data,shownSections=${sections},index=${mine};`
     +"if(index<0||shownSections.length!==r.currencies.length)return false;"
