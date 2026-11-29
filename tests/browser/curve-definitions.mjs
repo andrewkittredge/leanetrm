@@ -39,10 +39,12 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await persona('editor');await click('#nav-market');await wait(idle);await click('#nav-curve-definitions');await wait("document.querySelectorAll('#curve-definition-list .shortcut-saved-row').length>1&&"+idle);
  // Changing persona selects the newest available close; the rate curve marked there makes that 15 February, so return to 15 January.
  await set('#snapshot',await close('2021-01-15T16:00:00'));await wait(idle,30000);
- const names={usd_zero:'Synthetic zero rates',browser_zero:'Synthetic browser zero rates'};
- const open=code=>evaluate(`[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].find(r=>r.textContent.includes(${JSON.stringify(names[code])})).querySelector('button').click()`);
+ // The native fixture leaves the latest usd_zero draft named Pending.
+ const names={usd_zero:'Pending',browser_zero:'Synthetic browser zero rates'};
+ const open=code=>evaluate(`[...document.querySelectorAll('#curve-definition-list .shortcut-saved-row')].find(r=>r.querySelector('strong').textContent===${JSON.stringify(names[code])}).querySelector('button').click()`);
  await check('Curve definitions lists saved definitions and opens one',
-  "(()=>{const list=document.querySelector('#curve-definition-list').textContent;return list.includes('Synthetic zero rates')&&list.includes('Synthetic gas futures curve');})()");
+  "(()=>{const names=[...document.querySelectorAll('#curve-definition-list strong')].map(n=>n.textContent),gas=names.filter(n=>/^Choice [12] · Synthetic gas futures curve$/.test(n));return names.includes('Pending')&&gas.length===2&&new Set(gas).size===2;})()",
+  "document.querySelector('#curve-definition-list').textContent");
  await open('usd_zero');await wait(idle);
  await check('an opened definition fills the editor with its saved terms',"document.querySelector('#curve-definition-code').value==='usd_zero'&&document.querySelector('#curve-definition-code').readOnly");
  await click('#curve-definition-new');await wait(idle);
@@ -143,7 +145,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await click('#nav-market');await wait(idle);
  await click('#curves [data-curve-configure="future"]');await wait("!document.querySelector('#native-curve-inspector').hidden&&"+idle);
  await check('a seeded native curve shows its retained terms and immutable editing limit',
-  "document.querySelector('#native-curve-inspector-reason').textContent.includes('immutable')&&document.querySelector('#native-curve-inspector').textContent.includes('daily_settlement')&&!document.querySelector('#native-curve-derive').hidden&&document.querySelector('#error').hidden");
+  "document.querySelector('#native-curve-inspector-reason').textContent.includes('immutable')&&document.querySelector('#native-curve-inspector').textContent.includes('Daily Settlement')&&!document.querySelector('#native-curve-derive').hidden&&document.querySelector('#error').hidden");
  await click('#native-curve-derive');await wait("!document.querySelector('#custom-curves-page').hidden&&document.querySelector('[data-object-id=source]')&&"+idle);
  await check('a derived curve starts with the exact source and a distinct unset identity',
   "document.querySelector('#custom-curves-code').value===''&&document.querySelector('[data-object-id=source]').dataset.role==='curve'&&document.querySelector('#custom-curves-page').textContent.includes('New derived curve')&&document.querySelector('#error').hidden");

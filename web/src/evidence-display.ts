@@ -24,6 +24,7 @@ const fields=new Set(`body parameters request status result terms scope context 
  preservedBindings uncertain path id delta gamma sensitivities`.split(/\s+/));
 const classifications:Readonly<Record<string,readonly string[]>>={
  kind:['Delivery','Payment','Holding'],
+ role:['fixed_charge','energy_delivery','energy_charge','capacity_delivery','capacity_charge','certificate_delivery','certificate_charge','physical_delivery','consideration'],
  quantityState:['Forecast','Metered','Contractual','Estimated'],
  fixingState:['Fixed','Projected','Actual','Modeled','PublishedFixing','Estimated'],
  economicClass:['Realised','Estimated','Held','Unrealised'],

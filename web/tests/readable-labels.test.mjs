@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {friendly,referenceName,curveName,setCurveNames,publicText} from '../dist/market-view.js';
+import {friendly,displayName,referenceName,curveName,setCurveNames,publicText} from '../dist/market-view.js';
 import {referenceCalendarChoices} from '../dist/side-calendar.js';
 
 test('equal readable choices remain distinguishable without changing their values',async()=>{
@@ -64,4 +64,10 @@ test('choice labels never collide with authored names that resemble generated la
  const shown=distinctChoices(rows),reversed=new Map(distinctChoices([...rows].reverse()).map(r=>[r.value,r.label]));
  assert.equal(new Set(shown.map(r=>r.label)).size,4);
  for(const row of shown)assert.equal(row.label,reversed.get(row.value));
+});
+
+
+test('names containing identifier words are readable while exact symbols and addresses remain intact',()=>{
+ assert.equal(displayName('Synthetic north_hub curve'),'Synthetic North Hub curve');
+ for(const name of ['USD/E_A','America/New_York','https://example.invalid/source_one','hello_world@example.invalid'])assert.equal(displayName(name),name);
 });

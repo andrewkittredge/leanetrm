@@ -131,7 +131,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   // The provider's card records terms, attests and enables; a lost response is retained like a model change.
   await openProvider('Anthropic');
   await check('the provider card shows its usage mapping and key, and offers Enable once the replaced key leaves it unattested',
-    "!document.querySelector('#ai-provider-card').hidden&&document.querySelector('#ai-provider-facts').textContent.includes('messages_v1')&&document.querySelector('#ai-provider-facts').textContent.includes('key ends in 0002')&&!document.querySelector('#ai-provider-enable').hidden&&document.querySelector('#ai-provider-disable').hidden");
+    "!document.querySelector('#ai-provider-card').hidden&&document.querySelector('#ai-provider-facts').textContent.includes('Messages · Version 1')&&document.querySelector('#ai-provider-facts').textContent.includes('key ends in 0002')&&!document.querySelector('#ai-provider-enable').hidden&&document.querySelector('#ai-provider-disable').hidden");
   const terms={'#ai-terms-account':'Synthetic browser organization','#ai-terms-retention':'Synthetic: inputs are deleted within 7 days.','#ai-terms-retention-source':'https://example.invalid/browser/retention','#ai-terms-retention-on':'2026-10-01',
     '#ai-terms-training':'Synthetic: content is not used for training.','#ai-terms-training-source':'https://example.invalid/browser/training','#ai-terms-training-on':'2026-10-01',
     '#ai-terms-owner':'Synthetic: owners can view request logs.','#ai-terms-owner-source':'https://example.invalid/browser/owner','#ai-terms-owner-on':'2026-10-01'};

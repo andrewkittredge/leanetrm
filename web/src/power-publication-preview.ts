@@ -1,6 +1,6 @@
 import {userTime} from './user-time-display.js';
 import {button,choices,element,field,group,help,input,resultTable,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
-import {referenceName,displayName} from './market-view.js';
+import {referenceName,displayName,friendly} from './market-view.js';
 import {utcMicrosecondText} from './price-authoring-model.js';
 
 type Reference={revision:{catalogId:string;revisionId:string};code:string};
@@ -95,8 +95,8 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
    throw Error('The product response did not match the selected product and averaging policy.');
   result.append(help(`Selected-product coverage · ${response.expectedIntervals} expected intervals · ${response.missingIntervals} missing.`),
    help(`Native-hour average · ${response.formattedAverage??'Unavailable'} ${response.capture.unitLabel}. This diagnostic is not an official monthly exchange fixing.`),
-   help(`Delivery calendar · ${response.calendar.code} · Holidays in range: ${response.calendar.holidays.join(', ')||'none'}`));
-  const days=element('div');resultTable(days,['Operating date','Selected intervals','Missing','State',`Native-hour average · ${response.capture.unitLabel}`],response.days.map(d=>[d.operatingDate,String(d.expectedIntervals),String(d.missingIntervals),d.state,d.formattedAverage]));result.append(days);
+   help(`Delivery calendar · ${friendly(response.calendar.code)} · Holidays in range: ${response.calendar.holidays.join(', ')||'none'}`));
+  const days=element('div');resultTable(days,['Operating date','Selected intervals','Missing','State',`Native-hour average · ${response.capture.unitLabel}`],response.days.map(d=>[d.operatingDate,String(d.expectedIntervals),String(d.missingIntervals),friendly(d.state),d.formattedAverage]));result.append(days);
   const evidence=element('details');evidence.append(element('summary','Captured hourly evidence'));renderCapture(evidence,response.capture);result.append(evidence);
  }
  return {reset,sync};

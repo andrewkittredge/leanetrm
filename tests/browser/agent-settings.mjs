@@ -123,13 +123,13 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +"if(!window.__dropRole||String(args[0])!=='/api/settings/ai/agents')return r;const d=await r.json();d.roles=d.roles.filter(x=>x.code!=='risk_analyst');"
     +"return new Response(JSON.stringify(d),{status:200,headers:{'Content-Type':'application/json'}});}");
   const offered="JSON.stringify([...document.querySelectorAll('#ai-agent-roles input')].map(b=>[b.value,b.checked]))";
-  const leftOut="!document.querySelector('#ai-agent-roles-note').hidden&&document.querySelector('#ai-agent-roles-note').textContent==='A save leaves out risk_analyst: only roles that use agents can be allowed.'"
+  const leftOut="!document.querySelector('#ai-agent-roles-note').hidden&&document.querySelector('#ai-agent-roles-note').textContent==='A save leaves out Risk Analyst: only roles that use agents can be allowed.'"
     +`&&${offered}==='[["access_administrator",false],["market_data_editor",false],["trader",true]]'`;
   await click('#ai-agents-refresh');
   await check('a refresh names a chosen role that no longer uses agents, and no longer offers it',leftOut);
   await open();
   await check('so does opening the agent whose newest version allowed it, whose rows name the role as saved',
-    `${leftOut}&&document.querySelector('#ai-agent-draft').textContent.includes('risk_analyst (no longer uses agents)')`);
+    `${leftOut}&&document.querySelector('#ai-agent-draft').textContent.includes('Risk Analyst (no longer uses agents)')`);
   await evaluate('window.__dropRole=false');await click('#ai-agents-refresh');
   await check('a role that uses agents again is offered still chosen, and the note is gone',
     `document.querySelector('#ai-agent-roles-note').hidden&&${offered}==='[["access_administrator",false],["market_data_editor",false],["risk_analyst",true],["trader",true]]'`);

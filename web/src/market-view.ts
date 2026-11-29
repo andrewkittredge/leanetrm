@@ -57,7 +57,7 @@ export function friendly(code:unknown):string{
   .map(word=>abbreviations[word.toLowerCase()]??word.replace(/([a-z\d])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')).join(' ')
   .replace(/\b[A-Za-z]+/g,word=>abbreviations[word.toLowerCase()]??word[0].toUpperCase()+word.slice(1));
 }
-export const displayName=(name:string)=>/^[A-Za-z][A-Za-z\d]*_(?:[A-Za-z\d]+_)*[A-Za-z\d]+$/.test(name)?friendly(name):publicText(name);
+export const displayName=(name:string)=>publicText(name).split(/(\s+)/).map(word=>/^[A-Za-z][A-Za-z\d]*_(?:[A-Za-z\d]+_)*[A-Za-z\d]+$/.test(word)?friendly(word):word).join('');
 // Older responses/catalogs may have only an identifier. Its readable fallback is
 // presentation only; links, option values and commands always retain the exact code.
 export const referenceName=(name:string|null|undefined,code:string)=>name&&name!==code?displayName(name):friendly(code);

@@ -136,14 +136,15 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await check('opening the newest calibrated close selects it in the header and shows its surface',
    `${calls('vol-surfaces/read')}.at(-1).body.product==='nymex_lo'&&document.querySelector('.vol-close-chip[aria-current=true]')&&!document.querySelector('#vol-missing').offsetParent`);
 
-  // The trader may fit; the trader's own last fit of this key failed, and its explanation is shown next to the button.
+  // The native authority check leaves a failed fit after revoking the trader's permission;
+  // the browser fixture then restores that permission, so a new calibration is offered beside the retained failure.
   await persona('trader');await click('#example');await click('#nav-vol-surfaces');
   await choose('nymex_lo');
   const failed=await lastRead();
   await check('a calibrator is offered Calibrate at this close, with the failed job\'s explanation shown',
-   `${q(failed.answer.canFit===true&&failed.answer.job?.state==='failed'&&failed.answer.job.errorCode==='option_expired')}&&document.querySelector('#vol-fit-status').textContent.includes('Not calibrated at Working snapshot')&&
+   `${q(failed.answer.canFit===true&&failed.answer.job?.state==='failed'&&failed.answer.job.errorCode==='risk_job_authority_changed')}&&document.querySelector('#vol-fit-status').textContent.includes('Not calibrated at Working snapshot')&&
     /^Calibrate at Working snapshot · /.test(document.querySelector('#vol-fit-here')?.textContent)&&!document.querySelector('#vol-fit').offsetParent&&
-    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('Every series has expired')`,
+    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('The requesting user’s permissions changed')`,
    "[document.querySelector('#vol-fit-status')?.textContent,document.querySelector('#vol-fit-here')?.textContent,document.querySelector('#vol-fit-failure')?.textContent]");
 
   // Calibrating submits a job. Its response is lost after the backend queued it: the request is kept and retried under its own id.

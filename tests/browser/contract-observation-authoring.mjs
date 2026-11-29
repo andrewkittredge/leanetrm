@@ -23,8 +23,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  for(const slot of [0,1]){await evaluate(`[...${sides}[${slot}].querySelectorAll('button')].find(b=>b.textContent==='Generate monthly period rows').click()`);await wait(idle);}
  await chooseCalendars({evaluate,set,wait},'#scheduled-swap-editor','test_utc_every_day');
  await set('[data-role=period-source-mode]','contract');
- const curveValue=await evaluate("[...document.querySelector('[data-role=contract-curve]').options].find(o=>o.textContent.includes('future')&&!o.textContent.includes('carry')&&!o.textContent.includes('prefix')).value");
- await set('[data-role=contract-curve]',curveValue);
+ await set('[data-role=contract-curve]',source.curve);
+ await check('contract source keeps its exact curve with a readable label',`document.querySelector('[data-role=contract-curve]').value===${JSON.stringify(source.curve)}&&!document.querySelector('[data-role=contract-curve]').selectedOptions[0].textContent.includes('_')`);
  await check('contract selection has no inferred mode or prompt offset',"document.querySelector('[data-role=contract-selection-mode]').value===''&&document.querySelector('[data-role=contract-offset]').value===''");
  await set('[data-role=contract-selection-mode]','prompt_offset');await set('[data-role=contract-offset]','0');await set('[data-role=contract-roll]','contract_expiry_roll_v1');
  await set('[data-role=contract-expiry-policy]','require_live');await set('[data-role=contract-history-policy]','visible_corrections_at_cutoff_v1');await set('[data-role=contract-role]','daily_settlement');

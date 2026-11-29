@@ -1,4 +1,4 @@
-import {referenceName} from './market-view.js';
+import {referenceName,displayName} from './market-view.js';
 import {swingContractDetails,swingDetails,type SwingContract,type SwingReport} from './ticket-swing.js';
 import type {TicketTermSection,TermSectionId} from './ticket-types.js';
 import {scheduleMembers} from './ticket-schedule-members.js';
@@ -107,7 +107,7 @@ function editor(f:TicketField,value:string,choices:TicketChoice[]|undefined,edit
  return control;
 }
 
-const choiceText=(value:string,unit:string|null,choices:TicketChoice[]|undefined)=>{const label=choices?.find(c=>c.value===value)?.label??value;return label&&unit?`${label} ${unit}`:label;};
+const choiceText=(value:string,unit:string|null,choices:TicketChoice[]|undefined)=>{const label=displayName(choices?.find(c=>c.value===value)?.label??value);return label&&unit?`${label} ${unit}`:label;};
 
 function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undefined){
  const key=side===null?f.id:`${side}.${f.id}`,value=v?.value??'',entry=o.mode!=='booked',unit=resolvedUnit(f.unit,o.quantityUnit);
@@ -117,7 +117,7 @@ function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undef
  const row=el('div',`ticket-field ticket-${f.state}`);row.dataset.field=f.id;row.dataset.state=f.state;
  const label=el('span','ticket-label',labelText);label.title=f.meaning;
  const body=el('div','ticket-body');row.append(label,body);
- const chip=()=>{if(entry&&v?.looked){row.classList.add('ticket-looked');body.append(el('span','ticket-chip',v.looked.label));}};
+ const chip=()=>{if(entry&&v?.looked){row.classList.add('ticket-looked');body.append(el('span','ticket-chip',displayName(v.looked.label)));}};
  if(f.state==='soon'){
   // Coming soon: it cannot be entered, holds no value and is never sent; its hover text says what it will do.
   const control=el('input','ticket-control');control.disabled=true;control.setAttribute('aria-disabled','true');control.setAttribute('aria-label',labelText);control.title=f.soon??'';
@@ -125,7 +125,7 @@ function fieldRow(o:TicketView,f:TicketField,side:string|null,v:FieldValue|undef
  }else if(f.state==='editable'&&entry){
   chip();body.append(editor({...f,label:labelText},value,o.choices[key],next=>o.on.edit(side,f.id,next),o.zone,local=>o.on.editLocal(side,f.id,local)));
   if(unit)body.append(el('span','ticket-unit',unit));
-  if(v?.offered)body.append(button('ticket-offer',`Use ${f.type==='payment_date'?displayPaymentDate(v.offered.value):v.offered.value} (${v.offered.label})`,()=>o.on.accept(side,f.id)));
+  if(v?.offered)body.append(button('ticket-offer',`Use ${f.type==='payment_date'?displayPaymentDate(v.offered.value):v.offered.value} (${displayName(v.offered.label)})`,()=>o.on.accept(side,f.id)));
  }else{
   chip();
   const shown=f.allowNotApplicable&&value==='none'?'Not applicable':f.type==='choice'?choiceText(value,unit,o.choices[key]):f.type==='datetime'&&value?o.instant(value):f.type==='payment_date'&&value?displayPaymentDate(value):value&&unit?`${value} ${unit}`:value;

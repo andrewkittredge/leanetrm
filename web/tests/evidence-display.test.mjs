@@ -37,3 +37,11 @@ test('an exact review cannot confuse a field key with nested structure or a deco
  const labels=text.split('\n').filter(l=>/first|second|third/.test(l)).map(l=>l.slice(0,l.lastIndexOf(':')));
  assert.equal(new Set(labels).size,3);
 });
+
+
+test('known retained membership roles are readable while approvals keep exact role values',async()=>{
+ const {evidenceText}=await import('../dist/evidence-display.js');
+ const original={memberships:[{role:'fixed_charge',coefficient:'-1',side:{quantity:{slots:[{role:'energy_delivery',ordinal:0}]}}}]},before=structuredClone(original);
+ assert.match(evidenceText(original),/Role: Fixed Charge/);assert.match(evidenceText(original),/Role: Energy Delivery/);
+ assert.match(evidenceText(original,{exactValues:true}),/Role: "fixed_charge"/);assert.deepEqual(original,before);
+});
