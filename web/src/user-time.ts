@@ -6,6 +6,7 @@ export function localTimeValue(instant:string,zone:string,seconds=false){
 }
 // Formatting is presentation; the managed resolver determines actual instants.
 export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
+  input.dataset.userTimeInput='';
   const offsets=document.createElement('select');offsets.hidden=true;offsets.setAttribute('aria-label','Repeated local time · choose UTC offset');input.after(offsets);
   let exact:string|undefined,display='',displayZone=zone(),choicesKey='';
   function clearOffset(){offsets.replaceChildren();offsets.hidden=true;choicesKey='';}
@@ -13,7 +14,7 @@ export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
   offsets.addEventListener('change',()=>{exact=undefined;});
   function set(instant:string){exact=instant;displayZone=zone();input.value=localTimeValue(instant,displayZone,input.step==='1');display=input.value;clearOffset();}
   function clear(){exact=undefined;input.value='';display='';displayZone=zone();clearOffset();}
-  return {set,clear,refresh(){if(displayZone===zone())return;if(exact)set(exact);else clear();},async instant(){
+  const control={set,clear,refresh(){if(displayZone===zone())return;if(exact)set(exact);else clear();},async instant(){
     if(exact&&input.value===display&&displayZone===zone())return exact;
     const local=input.value,selectedZone=zone(),key=JSON.stringify([local,selectedZone]);
     const result=await api<{candidates:{instant:string;offset:string}[]}>('time/inspect',{localTime:local,timeZone:selectedZone});
@@ -25,6 +26,8 @@ export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
     if(!result.candidates.some(c=>c.instant===offsets.value))throw Error('That local time occurs twice. Choose its UTC offset before continuing.');
     return retain(offsets.value);
   }};
+  input.addEventListener('user-time-change',()=>control.refresh());
+  return control;
 }
 
 export function resolvedUtcInstant(value:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|\+00:00)$/.test(value))throw Error('Resolve the local time to an exact UTC instant first.');return value.replace(/\+00:00$/,'Z');}

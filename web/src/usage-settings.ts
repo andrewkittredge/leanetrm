@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayExactInstant,publicText} from './market-view.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {renderChart,clearChart,type ChartSpec} from './chart-view.js';
 import {guardedCsv,downloadCsv} from './csv-export.js';
@@ -165,7 +165,7 @@ export function usageCsv(report:Report,exportId:string){
 }
 export function exportRows(audit:Export[],instant:(at:string)=>string){return audit.map(a=>[instant(a.at),a.actor,a.zone,a.from,a.to,groupingName(a.by)]);}
 export function reportBounds(report:Report,instant:(at:string)=>string){
-  return `${report.zone} · ${report.from} up to ${report.to}, not included · UTC ${report.utcFrom} to ${report.utcTo} · by ${groupingName(report.by).toLowerCase()} `
+  return `${report.zone} · ${report.from} up to ${report.to}, not included · from ${instant(report.utcFrom)} to ${instant(report.utcTo)} · by ${groupingName(report.by).toLowerCase()} `
     +`· generated ${instant(report.generatedAt)}`;
 }
 export function exportPending(body:Record<string,unknown>){
@@ -179,7 +179,7 @@ export function exportPending(body:Record<string,unknown>){
 export function setupUsageSettings(options:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;identity:()=>string}){
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
   const select=(id:string)=>get<HTMLSelectElement>(id),form=get<HTMLFormElement>('ai-usage-form');
-  const instant=(at:string)=>displayInstant(at,options.zone());
+  const instant=(at:string)=>displayExactInstant(at,options.zone());
   const pending=new PendingCommand(knownUsageRejection);
   const storage=()=>`openetrm.ai.usage.request.${options.identity()}`;
   let directory:Directory|undefined,shown:Report|undefined,generation=0;

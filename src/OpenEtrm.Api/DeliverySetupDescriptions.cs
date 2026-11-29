@@ -56,8 +56,8 @@ internal static class DeliverySetupDescriptions
         ["policy"]="The explicit relationship between delivery and pricing quantities. The supported policy requires the same standard volume at 60 °F with no conversion.",
         ["from"]="The first delivery date covered by this binding, inclusive. This is contractual coverage, not the header's As of date.",
         ["to"]="The first delivery date no longer covered by this binding, exclusive.",
-        ["preview-from"]="The delivery start instant in UTC, inclusive. It must follow the header's valuation As of and fall within the binding's coverage.",
-        ["preview-to"]="The delivery end instant in UTC, exclusive. The whole interval must be covered by this binding and one monthly source contract.",
+        ["preview-from"]="The delivery start instant, inclusive, entered in your profile time zone. It must follow the header's valuation As of and fall within the binding's coverage.",
+        ["preview-to"]="The delivery end instant, exclusive, entered in your profile time zone. The whole interval must be covered by this binding and one monthly source contract.",
         ["quantity"]="The positive total standard volume in the grade's quantity unit. The preview values this amount; it does not assume a daily rate."
     }.ToFrozenDictionary();
 }

@@ -6,10 +6,11 @@ import {zonedInput} from './user-time.js';
 import {displayExactInstant} from './market-view.js';
 import {decorateSideCard,sideAddButton,alignSideCard,prepareSideDeck} from './side-card.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
-import {crudeClockHint,crudeConvention,crudePreview,crudeRequest,restoreCrudeCommand,type CrudeProfile,type CrudeFields,type CrudeValue} from './physical-crude-model.js';
+import {crudeClockHint,crudeConvention,indexedCrudeProfile,crudePreview,crudeRequest,restoreCrudeCommand,type CrudeProfile,type CrudeFields,type CrudeValue} from './physical-crude-model.js';
+import {crudeAssessmentFields,type CrudeAssessmentCatalog} from './crude-assessment-fields.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Party={id:string;revision:number;name:string};
-type Assignment={crudeSetupId?:string|null;code:string;definitionRevisionId:string;physical:Record<string,unknown>;quantityUnit:string;priceUnit:string;curve:string;curveName:string};
+type Assignment={crudeSetupId?:string|null;code:string;definitionRevisionId:string;physical:Record<string,unknown>;quantityUnit:string;priceUnit:string;curve:string;curveName:string;assessment?:CrudeAssessmentCatalog};
 type Catalog={sideCalendars:SideCalendarCatalogRow[];deliveryReferences:CrudeReferenceData;clocks:ClockRow[];profiles:CrudeProfile[];books:{id:string;name:string}[];legalEntities:Party[];counterparties:Party[];canBook:boolean;scope:string};
 type Value=CrudeValue;
 type Receipt={tradeId:string;instrumentId:string;operationId:string;revision:number};
@@ -44,7 +45,8 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
  const sideDeck=document.createElement('div');sideDeck.className='entry-side-deck';sideDeck.id='crude-side-cards';
  const sideFields=[...get('crude-form').querySelectorAll<HTMLFieldSetElement>('fieldset')].slice(1);sideFields[0].before(sideDeck);
  const sideCards=sideFields.map((fields,index)=>{const card=document.createElement('article'),title=document.createElement('h3');title.textContent=fields.querySelector('legend')!.textContent;fields.querySelector('legend')!.remove();card.id=['crude-delivery-side','crude-consideration-side','crude-handling-side'][index];card.append(title,fields);decorateSideCard(card,title,['Crude','Price','Fee'][index],['gas','cash','fee'][index]);sideDeck.append(card);return card;});
- const calendarControls=sideCards.map((card,index)=>{const calendar=sideCalendar({id:['crude-delivery-calendar','crude-consideration-calendar','crude-fee-calendar'][index],choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:index!==0}),changed:invalidate});card.append(calendar.element);return calendar;});
+ const calendarControls=sideCards.map((card,index)=>{const calendar=sideCalendar({id:['crude-delivery-calendar','crude-consideration-calendar','crude-fee-calendar'][index],choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:index===1&&val('crude-profile')===indexedCrudeProfile,payment:index!==0}),changed:invalidate});card.append(calendar.element);return calendar;});
+ const assessmentFields=crudeAssessmentFields({api:o.api,act:o.act,changed:invalidate,context:()=>context(),assignment:()=>resolved,calendar:()=>calendarControls[1].read()});sideCards[1].append(assessmentFields.element);
  const sideAdder=document.createElement('div');sideAdder.className='ticket-add';sideAdder.setAttribute('aria-label','Add crude side');
  const addTitle=document.createElement('span');addTitle.className='ticket-add-title';addTitle.textContent='Add side';
  const feeTerms=input('crude-fee-mode').closest('label')!;
@@ -74,6 +76,7 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
   reference(resolved);
  }
  function reference(a:Assignment|undefined){
+  assessmentFields.setCatalog(a?.assessment);
   const refs=catalog?.deliveryReferences,selected=selectedReferences();
   const grade=refs?.grades.find(r=>r.code===selected.grade),quantity=refs?.quantities.find(r=>r.code===selected.quantityCode);
   get('crude-quantity-unit').textContent=refs?.units.find(r=>r.code===quantity?.unit_code)?.symbol??'';
@@ -105,6 +108,8 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
   const clock=get<HTMLSelectElement>('crude-clock');get('crude-clock-hint').textContent=crudeClockHint(clock.value?clock.selectedOptions[0].text:undefined,o.zone());
   const locked=o.busy()||!!pending.command||o.historical()||!catalog;
   for(const node of get<HTMLFormElement>('crude-form').querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'))node.disabled=locked;
+  const indexed=val('crude-profile')===indexedCrudeProfile;assessmentFields.sync(indexed,locked);input('crude-price').disabled=locked||indexed;input('crude-price').required=!indexed;input('crude-price').closest('label')!.hidden=indexed;
+  sideCards[1].querySelector('.ticket-side-name')!.textContent=indexed?'Monthly assessment':'Fixed price';
   for(const id of ['crude-fee','crude-fee-direction','crude-fee-payment']){input(id).disabled=locked||val('crude-fee-mode')!=='per_unit';input(id).required=val('crude-fee-mode')==='per_unit';}
   for(const key of crudeReferenceFields)get<HTMLSelectElement>('crude-'+key).disabled=locked||get<HTMLSelectElement>('crude-'+key).options.length<=1;
   get<HTMLButtonElement>('crude-clear-references').disabled=locked;sideCards[2].hidden=val('crude-fee-mode')!=='per_unit';addFee.disabled=locked||val('crude-fee-mode')==='per_unit';removeFee.disabled=locked;
@@ -126,7 +131,9 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
   const assignment=await o.api<Assignment>('crude/resolve',{...selectedContext,physical:{referenceCatalogId:catalog.deliveryReferences.catalogId,referenceRevisionId:catalog.deliveryReferences.revisionId,...chosen},deliveryFrom,deliveryTo});
   if(started!==epoch||actor!==o.actor()||zone!==o.zone()||JSON.stringify(selectedContext)!==JSON.stringify(context()))throw Error('Physical selections or context changed. Resolve and preview again.');
   resolved=assignment;reference(assignment);
-  return {...crudeRequest(selectedContext,header,assignment,profile,{...fields,deliveryFrom,deliveryTo,paymentAt,handlingFeePaymentAt}),deliveryCalendarPolicy:calendarControls[0].read(),considerationCalendarPolicy:calendarControls[1].read(),feeCalendarPolicy:fields.feeMode==='per_unit'?calendarControls[2].read():null};
+  const assessment=profile?.code===indexedCrudeProfile?await assessmentFields.read():undefined;
+  if(started!==epoch||actor!==o.actor())throw Error('The assessment terms changed. Preview the current selections again.');
+  return {...crudeRequest(selectedContext,header,assignment,profile,{...fields,deliveryFrom,deliveryTo,paymentAt,handlingFeePaymentAt,assessment}),deliveryCalendarPolicy:calendarControls[0].read(),considerationCalendarPolicy:calendarControls[1].read(),feeCalendarPolicy:fields.feeMode==='per_unit'?calendarControls[2].read():null};
  }
  function render(value:Value,title:string,terms?:Record<string,unknown>){
   shownValue={value,title,terms};get('crude-result-title').textContent=title;

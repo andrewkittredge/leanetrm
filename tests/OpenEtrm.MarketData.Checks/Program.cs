@@ -3,6 +3,8 @@ using System.Numerics;
 using OpenEtrm.MarketData;
 using OpenEtrm.Security;
 
+if(args is ["--crude-indexed-cash"]){CrudeIndexedCashChecks.Run();return;}
+if(args is ["--crude-assessment-side"]){CrudeAssessmentSideChecks.Run();return;}
 if(args is ["--instrument-schedule"]){InstrumentScheduleChecks.Run();return;}
 if(args is ["--gas-composition-pricing"]){GasCompositionPricingChecks.Run();return;}
 if(args is ["--gas-instrument-schedule"]){GasInstrumentScheduleChecks.Run();return;}
@@ -215,6 +217,8 @@ if (args.Length > 0)
 
 GenericScheduleChecks.Run();
 CrudeReceiptCashChecks.Run();
+CrudeIndexedCashChecks.Run();
+CrudeAssessmentSideChecks.Run();
 DeliveryBehaviorChecks.Run();
 FacilityQuantityChecks.Run();
 StorageFacilityChecks.Run();

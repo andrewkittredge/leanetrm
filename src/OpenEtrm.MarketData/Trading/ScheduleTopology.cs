@@ -90,7 +90,7 @@ internal static class ScheduleTopology
     }
     internal static (string Kind,string Ports) Shape(string operation)=>operation switch
     {
-        "constant_price" or OperatingContractScheduleSource.Operation or "price_lookup" or CurvePriceScheduleSource.Operation or ContractObservationScheduleSource.Operation => ("price", ""),
+        "constant_price" or OperatingContractScheduleSource.Operation or "price_lookup" or CurvePriceScheduleSource.Operation or ContractObservationScheduleSource.Operation or AssessmentScheduleSource.Operation => ("price", ""),
         "quantity_input" or "quantity_literal" or "asset_capacity" or "profile_quantity" => ("quantity", ""),
         "quantity_normalize" => ("quantity", "input,basis"),
         "quantity_add" => ("quantity", "input+"),
@@ -117,6 +117,11 @@ internal static class ScheduleTopology
                 if(sources.Length!=3||sources.Any(b=>b.Kind!=(b.Port switch
                     {"market"=>"contract_price","quote"=>"quote","settlement"=>"settlement_source",_=>null})))
                     throw ScheduleDefinition.Error("A dated-contract observation requires exactly its market, quote and settlement source bindings.");
+                break;
+            case AssessmentScheduleSource.Operation:
+                if(sources.Length!=5||sources.Any(b=>b.Kind!=(b.Port switch
+                    {"market" or "forecast_market"=>"contract_price","quote"=>"quote","settlement" or "forecast_settlement"=>"settlement_source",_=>null})))
+                    throw ScheduleDefinition.Error("An assessment requires its independently bound actual and forecast markets and sources, in one exact quote.");
                 break;
             case "price_lookup":
             case CurvePriceScheduleSource.Operation:

@@ -3,6 +3,11 @@
 Status: local implementation with the bounded qualification recorded below.
 This is not a production activation record.
 
+The separate [monthly assessment purchase profile](indexed-crude-cash.md)
+composes this physical Side with indexed consideration and supports owned
+receipts, provisional/final cash and reviewed corrections. The fixed-price
+contract below retains its existing terms.
+
 ## Contract
 
 The first contract is a future obligation to receive or deliver a fixed total
