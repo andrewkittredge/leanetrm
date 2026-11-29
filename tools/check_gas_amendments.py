@@ -135,7 +135,7 @@ def check_restrictions(c,query,manifest,terms,context):
         refusal=runtime_query(query,manifest,f"SELECT security.gas_amendment_refusal('{catalog}','{serviced['tradeId']}',1,'{serviced['instrumentId']}','2020-12-18T16:00:00Z');")
         assert refusal=='gas_amendment_operational',('service-only native amendment refusal',refusal)
         opened=read(serviced)
-        # The whole replacement still refuses; the service account continues across an amendment from a later day (D477).
+        # The whole replacement still refuses; the service account continues across an amendment from a later day (D479).
         assert opened['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},opened['actions']['amend']
         draft=deepcopy(opened['draft']);next(s for s in draft['sides'] if s['kind']=='cash')['values']['cash_price']='3.2'
         change=dict(context=context,draft=draft,tradeId=serviced['tradeId'],bindingId=serviced['instrumentId'],expectedRevision=1,
@@ -174,7 +174,7 @@ def check_restrictions(c,query,manifest,terms,context):
         facility(dict(kind='allocate',ledgerId=ledger['ledgerId'],expectedPreviousId=None,sourceRevisionId=source['revisionId'],evidence='Synthetic allocation',
             allocations=[dict(obligationId=target_obligation,tradeRevision=1,quantity='100')]))
         for trade in (origin,target):
-            # The whole replacement refuses a facility reference; an amendment from a later day is offered, and its day decides (D477).
+            # The whole replacement refuses a facility reference; an amendment from a later day is offered, and its day decides (D479).
             opened=read(trade)
             assert opened['actions']['amend']=={'allowed':True,'reason':None,'policy':'running_gas_composition_forward_v1'},opened['actions']['amend']
             replacement=dict(context=context,draft=opened['draft'],tradeId=trade['tradeId'],bindingId=trade['instrumentId'],expectedRevision=1,

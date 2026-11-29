@@ -8585,7 +8585,7 @@ is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
 
-## D473 — A recorded gas payment names the binding whose schedule it settles
+## D475 — A recorded gas payment names the binding whose schedule it settles
 
 Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
 only the days its binding keeps; a recorded payment does not block amending
@@ -8623,9 +8623,9 @@ Unchanged: the whole replacement refuses a payment on a charge, as before;
 an imbalance cash-out settlement records its payment on the head's single
 binding; no API or screen records payments yet.
 
-## D474 — Gas payments are recorded through the API, against one binding at a time
+## D476 — Gas payments are recorded through the API, against one binding at a time
 
-Extends D473. `POST /api/gas/payments/record` records a payment through
+Extends D475. `POST /api/gas/payments/record` records a payment through
 `security.record_gas_cash_payment` under the Amend Trade permission, on working
 data only, and always names the binding: the request carries `bindingId`
 whether or not the trade holds one binding. A retried operation receives its
@@ -8649,7 +8649,7 @@ the binding, in whole minor units with the remainder on the last; it records
 nothing, and the allocation recorded is the one reviewed. Totals by trade or
 by binding are views of these facts.
 
-## D475 — Lifecycle billing reads the binding that governs each gas day
+## D477 — Lifecycle billing reads the binding that governs each gas day
 
 Extends D471. Policy selected by the owner on 2026-11-29: a scheduled billing
 job created before an amendment keeps running for a gas day its terms still
@@ -8695,7 +8695,7 @@ binding resolves exactly as before. The facility target resolver, and with it
 facility choices, facility and route allocations and delivery operations, is
 unchanged; delivery operations across bindings is later work.
 
-## D476 — Gas delivery operations act on one binding of an amended trade
+## D478 — Gas delivery operations act on one binding of an amended trade
 
 Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
 each binding of an amended trade now; letting a trade that already has
@@ -8740,9 +8740,9 @@ under the same pipeline account reference still refuses
 (`gas_operations_pool_continuity`); whether a new binding continues an existing
 service account is a question for amending a trade with operations.
 
-## D477 — Delivery operations carry across a running gas amendment
+## D479 — Delivery operations carry across a running gas amendment
 
-Extends D470 and D476. Selected by the owner on 2026-11-29 (the recommended
+Extends D470 and D478. Selected by the owner on 2026-11-29 (the recommended
 policies): only delivery operations dated on or after the effective day refuse
 an amendment; the same pipeline account continues, held by the retained binding
 to the day before the effective day and by the successor from it; plans before
@@ -8760,7 +8760,7 @@ planned on the successor's obligation. Facility days, their targets and their
 creating obligations are facility setup, not the trade's operations, and do not
 refuse. Earlier operations and plans stay with the binding that keeps their day.
 The writer reads every recorded fact; a pinned eligibility read reads those its
-knowledge cutoff holds, as payments do (D473).
+knowledge cutoff holds, as payments do (D475).
 
 The amendment carries the trade's service accounts in its own transaction,
 under the catalog write lock, once its revision has its bindings and
@@ -8784,7 +8784,7 @@ complementary bindings meet at the effective day, so the retained binding holds
 the account to the day before it and the successor from it, with no gap and no
 overlap. A later amendment from an earlier day, which drops a binding, is read
 the same way. A day none of its obligations governs is its origin obligation's,
-whose binding refuses it with `gas_operations_binding` (D476). Requests,
+whose binding refuses it with `gas_operations_binding` (D478). Requests,
 statements, imbalance agreements, their responses and applications, service
 anchors, nomination batches and the pipeline outlook use that obligation; a
 read states it for each account as `obligation_id`. A request, statement or
