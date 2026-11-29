@@ -13,6 +13,38 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Interactive demo seeds (2026-11-29)
+
+Four interactive previews stopped before serving. The checks did not take these
+paths together, so they passed while the demos failed.
+
+- Both gas demos: the partial 15 January frame was a shallow copy of the 08:00
+  frame, so a fixture that adds to every frame pinned its series twice in one
+  close. Each frame now owns its pins and members.
+- Both PPA demos: the PPA and interval fixtures date their contracts themselves
+  without declaring it, so the demo date plan check refused them. Each fixture
+  now declares the contracts its own SQL inserts, and the preview excludes every
+  declared contract from that check.
+- The gas operations demo then failed on two interactions with the gas basis
+  demo it includes. The operations history checks delivery-point totals that the
+  basis demo's trades share, so it now loads first. It records a second
+  agreement with a counterparty, so the basis demo names its framework agreement
+  when a booking asks which applies.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, .NET SDK 10.0.402
+and Node 24.22.3, on synthetic data in disposable databases. These are local
+results. "Started" means the preview seeded and reported its address; its screens
+were not tested by these runs. Other interactive seed flags were not tried.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --with-gas-basis-demo` | Started |
+| `tools/run_preview.py --with-gas-operations-demo` | Started |
+| `tools/run_preview.py --with-ppa` | Started |
+| `tools/run_preview.py --with-ppa --with-custom-curves` | Started |
+| `tools/run_preview.py --check --gas-basis-demo-check` | Passed, 91 printed checks |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests |
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
