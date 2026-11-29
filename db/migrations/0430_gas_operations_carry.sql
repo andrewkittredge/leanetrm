@@ -30,45 +30,56 @@ CREATE POLICY owner_access ON trading.gas_service_continuations TO openetrm_secu
 GRANT SELECT,INSERT ON trading.gas_service_continuations TO openetrm_security_owner;
 CREATE TRIGGER immutable_record BEFORE UPDATE OR DELETE ON trading.gas_service_continuations FOR EACH ROW EXECUTE FUNCTION market_data.guard_knowledge_receipt();
 
+-- An account and its continuations as the account's row security reads them: under the caller's authority over the
+-- account, and only what the read's knowledge view knows. A writer sees its own transaction.
+CREATE FUNCTION security.gas_service_account_known(a trading.gas_service_accounts) RETURNS boolean
+LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
+ SELECT security.gas_service_visible(a.catalog_id,a.id) AND(security.current_write_context() OR security.trading_visible(a.catalog_id,a.publication_order,a.effective_at))$$;
+CREATE FUNCTION security.gas_service_continuation_known(k trading.gas_service_continuations) RETURNS boolean
+LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
+ SELECT security.current_write_context() OR security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)$$;
+
 -- The obligation an account acts on for a gas day: of its own obligations, the one whose binding of the head governs the
 -- day. A day none of them governs is its origin obligation's, whose binding then refuses it by name (D478). Only a caller
--- with the account's own read authority learns it; every operation writer holds that authority.
+-- who may read the account in its knowledge view learns it; every operation writer may.
 CREATE FUNCTION security.gas_service_obligation(catalog uuid,account uuid,day date) RETURNS uuid
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT CASE WHEN security.gas_service_visible(gas_service_obligation.catalog,gas_service_obligation.account) THEN
+ SELECT CASE WHEN EXISTS(SELECT 1 FROM trading.gas_service_accounts known WHERE(known.catalog_id,known.id)=(gas_service_obligation.catalog,gas_service_obligation.account)
+   AND security.gas_service_account_known(known)) THEN
  coalesce((SELECT o.id FROM trading.gas_service_accounts a
    JOIN LATERAL(SELECT r.revision FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=(a.catalog_id,a.trade_id)
     AND(security.current_write_context() OR security.trading_visible(r.catalog_id,r.publication_order,r.effective_at)) ORDER BY r.revision DESC LIMIT 1)h ON true
    JOIN trading.gas_delivery_obligations o ON(o.catalog_id,o.trade_id)=(a.catalog_id,a.trade_id) AND(o.id=a.origin_obligation_id OR EXISTS(
-    SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(a.catalog_id,a.id,o.id)))
+    SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(a.catalog_id,a.id,o.id) AND security.gas_service_continuation_known(k)))
    JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(o.catalog_id,o.trade_id,h.revision,o.instrument_id)
    WHERE(a.catalog_id,a.id)=(gas_service_obligation.catalog,gas_service_obligation.account) AND(b.coverage_from IS NULL OR b.coverage_from<=gas_service_obligation.day)
     AND(b.coverage_to IS NULL OR gas_service_obligation.day<b.coverage_to)),
   (SELECT a.origin_obligation_id FROM trading.gas_service_accounts a WHERE(a.catalog_id,a.id)=(gas_service_obligation.catalog,gas_service_obligation.account))) END$$;
 
--- Every obligation each account the caller may read, as the account's row security reads it, can act on: the one it was opened on and each it was carried to. A
--- read joins its obligation-days to these first and asks gas_service_obligation only of carried accounts; an account never
--- carried acts on its origin obligation every day.
+-- Every obligation each account the caller may read in its knowledge view can act on: the one it was opened on and each
+-- it was carried to that the view knows. A read joins its obligation-days to these first and asks gas_service_obligation
+-- only of carried accounts; an account never carried acts on its origin obligation every day.
 CREATE FUNCTION security.gas_service_obligations(catalog uuid) RETURNS TABLE(account_id uuid,obligation_id uuid,carried boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WITH visible AS MATERIALIZED(SELECT a.catalog_id,a.id,a.origin_obligation_id FROM trading.gas_service_accounts a
-   WHERE a.catalog_id=gas_service_obligations.catalog AND security.gas_service_visible(a.catalog_id,a.id)
-    AND security.trading_visible(a.catalog_id,a.publication_order,a.effective_at)),
- carried AS MATERIALIZED(SELECT k.account_id,k.obligation_id FROM trading.gas_service_continuations k JOIN visible v ON(v.catalog_id,v.id)=(k.catalog_id,k.account_id))
+   WHERE a.catalog_id=gas_service_obligations.catalog AND security.gas_service_account_known(a)),
+ carried AS MATERIALIZED(SELECT k.account_id,k.obligation_id FROM trading.gas_service_continuations k JOIN visible v ON(v.catalog_id,v.id)=(k.catalog_id,k.account_id)
+   WHERE security.gas_service_continuation_known(k))
  SELECT v.id,v.origin_obligation_id,EXISTS(SELECT 1 FROM carried k WHERE k.account_id=v.id) FROM visible v
  UNION ALL SELECT k.account_id,k.obligation_id,true FROM carried k$$;
 
 -- An account's pool is its pipeline, zone, point, product and quantity unit. A side carries the account only when it states
--- that same pool, the unit being its valuation quote's, as for any operation source; the day's source of any request must
--- also be the account's pool.
+-- that same pool. Its unit is the one booking gives its schedule: the quote of its curve at the valuation assignment's
+-- reference version, which is the unit any operation source reads from that schedule. The day's source of any request
+-- must also be the account's pool.
 CREATE FUNCTION trading.gas_service_same_pool(a trading.gas_service_accounts,instrument uuid,slot integer) RETURNS boolean
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT EXISTS(SELECT 1 FROM trading.gas_component_terms m
   JOIN market_data.gas_valuation_assignments v ON(v.catalog_id,v.revision_id,v.code)=(m.catalog_id,m.definition_revision_id,m.assignment_code)
   JOIN market_data.curves c ON(c.catalog_id,c.revision_id,c.code)=(v.catalog_id,v.revision_id,v.curve_code)
-  JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(c.reference_catalog_id,c.reference_revision_id,c.quote_code)
+  JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(v.reference_catalog_id,v.reference_revision_id,c.quote_code)
   WHERE(m.catalog_id,m.instrument_id,m.slot,m.role)=(a.catalog_id,gas_service_same_pool.instrument,gas_service_same_pool.slot,'physical')
-   AND(m.pipeline_code,m.zone_code,m.point_code,m.product_code,q.catalog_id,q.quantity_code)=(a.pipeline_code,a.zone_code,a.point_code,a.product_code,a.reference_catalog_id,a.quantity_code))$$;
+   AND(m.pipeline_code,m.zone_code,m.point_code,m.product_code,v.reference_catalog_id,q.quantity_code)=(a.pipeline_code,a.zone_code,a.point_code,a.product_code,a.reference_catalog_id,a.quantity_code))$$;
 CREATE FUNCTION trading.gas_service_source_pool(a trading.gas_service_accounts,source jsonb) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT(source->>'reference_catalog_id',source->>'pipeline_code',source->>'zone_code',source->>'point_code',source->>'product_code',source->>'quantity_code')
@@ -126,15 +137,19 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
     OR EXISTS(SELECT 1 FROM pool p JOIN trading.gas_service_continuations k ON(k.catalog_id,k.account_id)=(catalog,p.id) WHERE k.obligation_id=ob.id)))
  SELECT coalesce(NOT open_from AND valid_from<cover_from OR NOT open_to AND valid_to>cover_to,false) FROM covered$$;
 
--- The review's form of both rules: the obligation's source proves authority over its trade and that it holds the day,
--- then the review refuses exactly what recording would.
+-- The review's form of both rules, with recording's authority: configuring services, then the obligation's source proves
+-- authority over its trade and that it holds the day, then the review refuses exactly what recording would.
 CREATE FUNCTION security.gas_service_terms_refusal(catalog uuid,obligation uuid,day date,as_of timestamptz,revision integer,holder text,reference text,valid_from date,valid_to date)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE source jsonb=security.gas_service_source(catalog,obligation,day,as_of);BEGIN
+DECLARE source jsonb;BEGIN
+ PERFORM security.require_gas_operations(catalog,'service');
+ source=security.gas_service_source(catalog,obligation,day,as_of);
  RETURN coalesce(security.gas_service_pool_refusal(catalog,source,holder,reference,obligation),
   CASE WHEN security.gas_service_terms_outside(catalog,source,holder,reference,obligation,revision,valid_from,valid_to) THEN 'gas_operations_binding' END);
 END$$;
 
+ALTER FUNCTION security.gas_service_account_known(trading.gas_service_accounts) OWNER TO openetrm_security_owner;
+ALTER FUNCTION security.gas_service_continuation_known(trading.gas_service_continuations) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.gas_service_obligation(uuid,uuid,date) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.gas_service_obligations(uuid) OWNER TO openetrm_security_owner;
 ALTER FUNCTION trading.gas_service_same_pool(trading.gas_service_accounts,uuid,integer) OWNER TO openetrm_security_owner;
@@ -143,7 +158,8 @@ ALTER FUNCTION trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer
 ALTER FUNCTION security.gas_service_pool_refusal(uuid,jsonb,text,text,uuid) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.gas_service_terms_refusal(uuid,uuid,date,timestamptz,integer,text,text,date,date) OWNER TO openetrm_security_owner;
-REVOKE ALL ON FUNCTION security.gas_service_obligation(uuid,uuid,date),security.gas_service_obligations(uuid),
+REVOKE ALL ON FUNCTION security.gas_service_account_known(trading.gas_service_accounts),security.gas_service_continuation_known(trading.gas_service_continuations),
+ security.gas_service_obligation(uuid,uuid,date),security.gas_service_obligations(uuid),
  trading.gas_service_same_pool(trading.gas_service_accounts,uuid,integer),trading.gas_service_source_pool(trading.gas_service_accounts,jsonb),
  trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz),security.gas_service_pool_refusal(uuid,jsonb,text,text,uuid),
  security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date),security.gas_service_terms_refusal(uuid,uuid,date,timestamptz,integer,text,text,date,date) FROM PUBLIC;

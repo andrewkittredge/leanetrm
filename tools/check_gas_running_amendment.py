@@ -422,7 +422,8 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
 def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running):
     """Delivery operations carry across a running amendment (D479): only operations and current plans dated on or after the
     effective day refuse it, and a service account continues on the successor binding from the effective day."""
-    from check_booked_side_programs import runtime_query
+    from check_booked_side_programs import runtime_query,capture_context
+    catalog_id=manifest['catalogId']
     def request(trade,revision,kind,details,day,binding=None):
         return dict(context=running,tradeId=trade,expectedRevision=revision,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
     def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
@@ -444,6 +445,16 @@ def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,runni
     held=account(trade,'2021-01-10','synthetic-carry-service')
     write(nomination(trade,1,held,'2021-01-20','synthetic-carry-early'))
     write(nomination(trade,1,held,'2021-02-10','synthetic-carry-late'))
+    # A knowledge view captured now knows this account and none of what the amendment will add; an account opened after
+    # it is unknown there.
+    pinned=capture_context(query,manifest,'2021-01-15')
+    write(service(trade,1,first,'synthetic-carry-unknown','2021-01-10'))
+    unknown=account(trade,'2021-01-10','synthetic-carry-unknown')
+    # The review has recording's authority: without the configure permission it refuses before it says anything about a pool.
+    unconfigured="DELETE FROM security.role_permissions WHERE permission='ConfigureGasServices';"
+    runtime_query(query,manifest,f"DO $$BEGIN PERFORM security.gas_service_terms_refusal('{catalog_id}','{first}','2021-01-10',clock_timestamp(),1,'legal_entity',"
+        f"'synthetic-carry-service','2021-01-01','2021-04-01');RAISE EXCEPTION 'Expected the service review to be refused';EXCEPTION WHEN SQLSTATE '42501' THEN END$$;",
+        prefix=unconfigured,commit=False)
     # A request dated on or after the effective day would be left on the cut binding: it refuses that day by name.
     refused(amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_operations')
     # Requests dated before the effective day stay where they are and do not refuse it.
@@ -451,11 +462,22 @@ def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,runni
     successor=rows(trade,binding=new)['rows'][0]['obligationId']
     assert successor!=first
     # The same account continues: on the retained binding to the day before the effective day, on the successor from it.
-    carried=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(account_id,from_obligation_id,obligation_id,revision,instrument_id,effective_day))::text FROM trading.gas_service_continuations WHERE trade_id='{trade}';"))
+    carried=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(account_id,from_obligation_id,obligation_id,revision,instrument_id,effective_day))::text FROM trading.gas_service_continuations WHERE account_id='{held['id']}';"))
     assert carried==[[held['id'],first,successor,2,new,'2021-02-11']],carried
     assert account(trade,'2021-02-10','synthetic-carry-service',old)['obligation_id']==first
     assert account(trade,'2021-02-11','synthetic-carry-service',new)['obligation_id']==successor
     assert account(trade,'2021-02-11','synthetic-carry-service',new)['id']==held['id']
+    # A reader with the earlier knowledge view sees the account as it then was: never carried, acting on its origin obligation.
+    bind=f"SELECT security.use_market_context('{catalog_id}','{pinned}');SELECT security.use_trading_context('{catalog_id}','2021-01-31T00:00:00Z');"
+    def obligations(view=''):
+        return json.loads(runtime_query(query,manifest,view+f"SELECT coalesce(jsonb_agg(jsonb_build_array(obligation_id,carried) ORDER BY obligation_id),'[]')::text "
+            f"FROM security.gas_service_obligations('{catalog_id}') WHERE account_id='{held['id']}';").splitlines()[-1])
+    def acting(account_id,day,view=''):
+        return runtime_query(query,manifest,view+f"SELECT coalesce(security.gas_service_obligation('{catalog_id}','{account_id}','{day}')::text,'none');").splitlines()[-1]
+    assert obligations()==sorted([[first,True],[successor,True]]) and obligations(bind)==[[first,False]],(obligations(),obligations(bind))
+    assert acting(held['id'],'2021-02-20')==successor and acting(held['id'],'2021-02-20',bind)==first
+    # An account that view does not know acts on nothing there.
+    assert acting(unknown['id'],'2021-01-20')==first and acting(unknown['id'],'2021-01-20',bind)=='none',(acting(unknown['id'],'2021-01-20'),acting(unknown['id'],'2021-01-20',bind))
     # The account acts on the obligation that governs each day, with no new account.
     write(nomination(trade,2,held,'2021-02-20','synthetic-carry-successor',new))
     write(nomination(trade,2,held,'2021-01-25','synthetic-carry-retained',old))
@@ -473,7 +495,6 @@ def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,runni
         'and the same account continues on the successor binding from the effective day; another trade cannot take it',flush=True)
 
     # An account carries only onto the same pool: the successor stating the side at another point is another pipeline account.
-    catalog_id=manifest['catalogId']
     locations=c.call('gas/catalog',running)['locations']
     here=next(p for p in locations if p['deliveryPoint']=='synthetic_gas_point_a')
     there=next(p for p in locations if p['deliveryPoint']=='synthetic_gas_point_b' and p['definitionRevisionId']==here['definitionRevisionId'])

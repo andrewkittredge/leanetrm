@@ -8830,7 +8830,9 @@ a later one the amendment drops. `trading.gas_service_continuations` records,
 once for each account, the successor's obligation that states the same physical
 side again, under the code that `require_gas_running_terms` already uses, and in
 the same pool: the same reference catalog, pipeline, zone, point, product and
-quantity unit as the account. The account, its service terms and their
+quantity unit as the account. The successor's unit is the one booking gives its
+schedule, the quote of its curve at the valuation assignment's reference
+version, which is the unit an operation source reads. The account, its service terms and their
 validity are unchanged; no account is created. An account that cannot be
 carried, because the successor does not state its side or states it in another
 pool, stays where it is when its latest terms end before the effective day or
@@ -8849,19 +8851,22 @@ statements, imbalance agreements, their responses and applications, service
 anchors, nomination batches and the pipeline outlook use that obligation; a
 read states it for each account as `obligation_id`. A request, statement or
 imbalance agreement also requires the day's source to be the account's own
-pool, and refuses with `gas_operations_scope` otherwise. Only a caller with
-the account's own read authority learns which obligation it acts on
-(`security.gas_service_obligation` returns nothing to anyone else); every
-operation writer holds that authority. Reads join
-their obligation-days to each account's own obligations first
-(`security.gas_service_obligations`), so only a carried account asks which of
-them holds a day.
+pool, and refuses with `gas_operations_scope` otherwise. Only a caller who may
+read the account learns which obligation it acts on, and only in a knowledge
+view that holds the account (`security.gas_service_obligation` returns nothing
+otherwise); every operation writer may. Reads join their obligation-days to
+each account's own obligations first (`security.gas_service_obligations`), so
+only a carried account asks which of them holds a day. Both read an account and
+its continuations as the account's row security does: under the caller's
+authority over the account and within the read's knowledge cutoff, so a view
+from before an amendment sees the account as it then was, never carried.
 
 A service names one of its account's own obligations on the trade
 (`security.gas_service_pool_refusal`), and its validity lies within the days
 their bindings of the head govern together (`security.gas_service_terms_outside`).
-Recording and the service review ask both rules, so the review refuses exactly
-what recording would: naming any other obligation for an existing pipeline
+Recording and the service review ask both rules, and the review asks them with
+recording's authority (configuring services), so it refuses exactly what
+recording would and tells nothing about a pool to a caller who may not record: naming any other obligation for an existing pipeline
 account, including another trade's, refuses with
 `gas_operations_pool_continuity` in either, and terms outside the account's
 days with `gas_operations_binding`.
