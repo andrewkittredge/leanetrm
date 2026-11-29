@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D479: a gas service account is one pipeline pool for its trade's life; an
+D481: a gas service account is one pipeline pool for its trade's life; an
 amendment records its continuation onto the successor obligation in the same
 pool, or refuses, and the head's bindings decide which of its obligations acts
 for a gas day.

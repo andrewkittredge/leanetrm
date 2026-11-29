@@ -10,15 +10,15 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472 and D475 to D479 checks below qualify committed capability
+deployment evidence; the newer D470–D472 and D475 to D481 checks below qualify committed capability
 that was not yet deployed there.
 
-## Delivery operations carried across a running gas amendment (D479)
+## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
 These are local results, not production activation. The results below are from
-the branch merged with D475 to D478 and master through migration 0427.
+the branch merged with D475 to D480 and master through migration 0427.
 
 | Check | Result |
 | --- | --- |
@@ -64,7 +64,7 @@ request is the case that arises); a route allocation plan or facility adoption
 on such a day, which the same refusal reads; a nomination batch for a carried
 account.
 
-## Gas delivery operations across bindings (D478)
+## Gas delivery operations across bindings (D480)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.

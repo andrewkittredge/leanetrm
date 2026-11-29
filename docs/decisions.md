@@ -8755,7 +8755,7 @@ binding resolves exactly as before. The facility target resolver, and with it
 facility choices, facility and route allocations and delivery operations, is
 unchanged; delivery operations across bindings is later work.
 
-## D478 — Gas delivery operations act on one binding of an amended trade
+## D480 — Gas delivery operations act on one binding of an amended trade
 
 Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
 each binding of an amended trade now; letting a trade that already has
@@ -8800,9 +8800,9 @@ under the same pipeline account reference still refuses
 (`gas_operations_pool_continuity`); whether a new binding continues an existing
 service account is a question for amending a trade with operations.
 
-## D479 — Delivery operations carry across a running gas amendment
+## D481 — Delivery operations carry across a running gas amendment
 
-Extends D470 and D478. Selected by the owner on 2026-11-29 (the recommended
+Extends D470 and D480. Selected by the owner on 2026-11-29 (the recommended
 policies): only delivery operations dated on or after the effective day refuse
 an amendment; the same pipeline account continues, held by the retained binding
 to the day before the effective day and by the successor from it; plans before
@@ -8846,7 +8846,7 @@ complementary bindings meet at the effective day, so the retained binding holds
 the account to the day before it and the successor from it, with no gap and no
 overlap. A later amendment from an earlier day, which drops a binding, is read
 the same way. A day none of its obligations governs is its origin obligation's,
-whose binding refuses it with `gas_operations_binding` (D478). Requests,
+whose binding refuses it with `gas_operations_binding` (D480). Requests,
 statements, imbalance agreements, their responses and applications, service
 anchors, nomination batches and the pipeline outlook use that obligation; a
 read states it for each account as `obligation_id`. A request, statement or

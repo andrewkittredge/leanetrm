@@ -498,13 +498,13 @@ when it was evaluated before the amendment's terms were in force
 (`gas_billing_revised`). The next scan schedules such a day under the latest
 terms.
 
-Delivery operations act on one binding at a time (D478): an operation's binding
+Delivery operations act on one binding at a time (D480): an operation's binding
 is its obligation's, a preview or read may name it, and a day or service terms
 outside it refuse with `gas_operations_binding`; a read of a trade with several
 bindings names one. Facility choices offer each binding's obligation on the
 days that binding governs, and the facility ledger and the trade's facility
 allocations count a line on any binding. A trade that already has delivery
-operations can be amended (D479): a request, statement or imbalance
+operations can be amended (D481): a request, statement or imbalance
 agreement dated on or after the effective day refuses it
 (`gas_amendment_operations`), as does a current facility, adoption or route plan
 that allocates the trade such a day until it is re-planned

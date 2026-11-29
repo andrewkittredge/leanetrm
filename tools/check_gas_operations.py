@@ -166,7 +166,7 @@ def run_checks(url, query, manifest):
     for ref,submitted,phase in [('before','2020-12-31T12:00:00Z','before_flow'),('during','2021-01-01T12:00:00Z','intraday'),('retro','2021-01-03T12:00:00Z','retro')]:
         p=nomination('synthetic-'+ref,submitted=submitted);assert c.call('gas/operations/preview',p)['review']['phase']==phase
     n,ncommand=write(nomination('synthetic-nomination'))
-    # A read naming the trade's one binding states the balances of that binding's own accounts; one naming none is unchanged (D478).
+    # A read naming the trade's one binding states the balances of that binding's own accounts; one naming none is unchanged (D480).
     import json
     instrument=query(f"SELECT instrument_id FROM trading.gas_trade_revisions WHERE trade_id='{trades[0]}' AND revision=1;")
     own=set(json.loads(query(f"SELECT json_agg(id)::text FROM trading.gas_delivery_obligations WHERE trade_id='{trades[0]}';")))

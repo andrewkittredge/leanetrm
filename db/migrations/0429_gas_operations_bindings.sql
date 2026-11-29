@@ -1,4 +1,4 @@
--- Gas delivery operations on an amended trade, one binding at a time (D478). An operation's binding is the binding of
+-- Gas delivery operations on an amended trade, one binding at a time (D480). An operation's binding is the binding of
 -- its obligation: the service's obligation, or the origin obligation of the accounts it names. A day that binding does
 -- not govern refuses by name. Facility reads count lines on every binding of a revision. A trade with one binding
 -- behaves exactly as before.

@@ -100,7 +100,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         }
         return balances;
     }
-    // The obligations of one binding of the trade: an operation acts on a binding through its obligation (D478).
+    // The obligations of one binding of the trade: an operation acts on a binding through its obligation (D480).
     async Task<HashSet<Guid>> Obligations(NpgsqlConnection c, Guid trade, Guid binding, CancellationToken ct) =>
         [.. (await PreviewDatabase.Rows(c, "SELECT json_build_object('id',id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,trade_id,instrument_id)=($1,$2,$3)",
             [database.Manifest.CatalogId, trade, binding], ct)).Select(r => r.Id("id"))];
@@ -111,7 +111,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
     async Task<Guid?> Instrument(NpgsqlConnection c, Guid obligation, CancellationToken ct) =>
         (await PreviewDatabase.Rows(c, "SELECT json_build_object('instrument',instrument_id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,id)=($1,$2)",
             [database.Manifest.CatalogId, obligation], ct)).Select(r => (Guid?)r.Id("instrument")).SingleOrDefault();
-    // The obligation an operation acts on: the service's own, or the obligation the owned account it names acts on for the day (D479).
+    // The obligation an operation acts on: the service's own, or the obligation the owned account it names acts on for the day (D481).
     static Guid? Obligation(JsonElement state, string kind, JsonElement d)
     {
         JsonElement? Row(string table, Guid? id) => id is {} key && Rows(state, table).FirstOrDefault(r => r.Id("id") == key) is { ValueKind: JsonValueKind.Object } row ? row : null;

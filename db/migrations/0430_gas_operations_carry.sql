@@ -1,4 +1,4 @@
--- Delivery operations carried across a running gas amendment (D479). Operations and current plans dated before the
+-- Delivery operations carried across a running gas amendment (D481). Operations and current plans dated before the
 -- effective day stay with the binding that keeps their day; one dated on or after it refuses the amendment by name.
 -- A service account continues: the amendment records, in its own transaction, that the account acts on the successor
 -- binding's obligation from the effective day. Which obligation an account acts on for a day is the one of its
@@ -40,7 +40,7 @@ LANGUAGE sql VOLATILE SET search_path=pg_catalog AS $$
  SELECT security.current_write_context() OR security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)$$;
 
 -- The obligation an account acts on for a gas day: of its own obligations, the one whose binding of the head governs the
--- day. A day none of them governs is its origin obligation's, whose binding then refuses it by name (D478). Only a caller
+-- day. A day none of them governs is its origin obligation's, whose binding then refuses it by name (D480). Only a caller
 -- who may read the account in its knowledge view learns it; every operation writer may.
 CREATE FUNCTION security.gas_service_obligation(catalog uuid,account uuid,day date) RETURNS uuid
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
