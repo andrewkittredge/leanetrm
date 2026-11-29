@@ -11,9 +11,11 @@ using OpenEtrm.MarketData.Trading;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasOperationsReadRequest(FuturesReadRequest Context, Guid TradeId, string Day);
+public sealed record GasOperationsReadRequest(FuturesReadRequest Context, Guid TradeId, string Day,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BindingId = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasOperationPreviewRequest(FuturesReadRequest Context, Guid TradeId, int ExpectedRevision, string Day, string Kind, JsonElement Details);
+public sealed record GasOperationPreviewRequest(FuturesReadRequest Context, Guid TradeId, int ExpectedRevision, string Day, string Kind, JsonElement Details,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? BindingId = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasOperationCommand(GasOperationPreviewRequest Preview, Guid OperationId, string PreviewHash);
 
@@ -98,10 +100,39 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         }
         return balances;
     }
+    // The obligations of one binding of the trade: an operation acts on a binding through its obligation (D476).
+    async Task<HashSet<Guid>> Obligations(NpgsqlConnection c, Guid trade, Guid binding, CancellationToken ct) =>
+        [.. (await PreviewDatabase.Rows(c, "SELECT json_build_object('id',id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,trade_id,instrument_id)=($1,$2,$3)",
+            [database.Manifest.CatalogId, trade, binding], ct)).Select(r => r.Id("id"))];
+    async Task<Guid?> Instrument(NpgsqlConnection c, Guid obligation, CancellationToken ct) =>
+        (await PreviewDatabase.Rows(c, "SELECT json_build_object('instrument',instrument_id)::text FROM trading.gas_delivery_obligations WHERE(catalog_id,id)=($1,$2)",
+            [database.Manifest.CatalogId, obligation], ct)).Select(r => (Guid?)r.Id("instrument")).SingleOrDefault();
+    // The obligation an operation acts on: the service's own, or the origin obligation of the owned account it names.
+    static Guid? Obligation(JsonElement state, string kind, JsonElement d)
+    {
+        JsonElement? Row(string table, Guid? id) => id is {} key && Rows(state, table).FirstOrDefault(r => r.Id("id") == key) is { ValueKind: JsonValueKind.Object } row ? row : null;
+        Guid? Origin(Guid? account) => Row("accounts", account) is {} a ? a.Id("origin_obligation_id") : null;
+        Guid? Owned(Guid? buyer, Guid? seller) => Row("accounts", buyer) is {} b && b.Text("holder_role") == "legal_entity" ? b.Id("origin_obligation_id") : Origin(seller);
+        Guid? Agreement(Guid? id) => Row("agreements", id) is {} t ? Owned(t.Id("buyer_account_id"), t.Id("seller_account_id")) : null;
+        Guid? Nomination(Guid? id) => Row("nominations", id) is {} n ? Origin(n.Id("account_id")) : null;
+        return kind switch
+        {
+            "service" => Id(d, "obligationId"),
+            "nomination" or "statement" => Origin(Id(d, "accountId")),
+            "nomination_apply" => Nomination(Id(d, "nominationId")),
+            "response" => Id(d, "nominationId") is {} n ? Nomination(n) : Agreement(Id(d, "imbalanceId")),
+            "imbalance" => Owned(Id(d, "buyerAccountId"), Id(d, "sellerAccountId")),
+            "imbalance_apply" => Agreement(Id(d, "imbalanceId")),
+            _ => null
+        };
+    }
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasOperationsReadRequest body, CancellationToken ct)
     {
         var day=DateWorkspace.Date(body.Day);var state=await State(c,body.TradeId,day,ct);
-        var balances=await Balances(c,state,day,frame.At,null,ct);
+        // A read for one binding states the balances of that binding's accounts.
+        HashSet<Guid>? accounts=null;
+        if(body.BindingId is {} binding){var own=await Obligations(c,body.TradeId,binding,ct);accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("origin_obligation_id"))).Select(a=>a.Id("id"))];}
+        var balances=await Balances(c,state,day,frame.At,accounts,ct);
         await using var permissions = ScheduleStore.Command(c, "SELECT jsonb_build_object('canConfigure',security.trading_access($1,'ConfigureGasServices'),'canRecord',security.trading_access($1,'RecordGasOperations') AND security.trading_access($1,'AmendTrade'))::text", database.Manifest.CatalogId);
         return new { body.TradeId, body.Day, state, balances, permissions = JsonSerializer.Deserialize<JsonElement>((string)(await permissions.ExecuteScalarAsync(ct))!), nominationProfile = GasNominationWorkflow.Profile, imbalanceProfile = GasImbalanceTrading.Profile, statementPolicies = new[] { GasImbalanceTrading.FinalPolicy, GasImbalanceTrading.ReportedPolicy }, roundingPolicy = GasCashBilling.RoundingImplementation, scope = "manual_nonportfolio_operations", liveConnection = "TBD" };
     }
@@ -114,11 +145,16 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         await using (var shape = ScheduleStore.Command(c, "SELECT security.validate_gas_operations($1::jsonb)", JsonSerializer.Serialize(new GasOperationCommand(request, Guid.NewGuid(), new string('0', 64)), Json)))
             await shape.ExecuteNonQueryAsync(ct);
         var day = DateWorkspace.Date(request.Day); var state = await State(c, request.TradeId, day, ct); var d = request.Details;
-        var selection = await daily.Select(c, frame, request.TradeId, GasDailyQuantitySelection.ProjectionPolicy, false, ct, day: day);
+        // The binding is the operation's obligation's; one the request names must be the same.
+        var acted = Obligation(state, request.Kind, d) is {} obligation ? await Instrument(c, obligation, ct) : null;
+        if (request.BindingId is {} named && acted is {} derived && named != derived)
+            throw Error("binding", "The operation's obligation belongs to another binding of this trade.");
+        var selection = await daily.Select(c, frame, request.TradeId, GasDailyQuantitySelection.ProjectionPolicy, false, ct, day: day, binding: request.BindingId ?? acted);
         if (Int(selection.Header, "revision") != request.ExpectedRevision) throw Error("conflict", "Refresh the selected booked revision.");
         object calculation = new { }; object review;
         JsonElement? Response(Guid parent, bool nomination, string side) => Last(Rows(state, "responses").Where(r => Id(r, nomination ? "nomination_id" : "imbalance_id") == parent && r.Text("side") == side));
-        Guid? Head(Guid obligation, string kind) => selection.Days.Single(r => r.ObligationId == obligation).Heads.SingleOrDefault(r => r.Text("kind") == kind) is var h && h.ValueKind == JsonValueKind.Object ? h.Id("id") : null;
+        Guid? Head(Guid obligation, string kind) => (selection.Days.SingleOrDefault(r => r.ObligationId == obligation)
+            ?? throw Error("binding", "This binding does not govern the obligation's delivery on this day.")).Heads.SingleOrDefault(r => r.Text("kind") == kind) is var h && h.ValueKind == JsonValueKind.Object ? h.Id("id") : null;
         async Task<(JsonElement Buyer, JsonElement Seller, JsonElement Source, GasImbalanceTransfer Transfer, object Basis)> Transfer(JsonElement terms, bool agreement)
         {
             var buyer = Account(state, terms.Id(agreement ? "buyer_account_id" : "buyerAccountId"), terms.Id(agreement ? "buyer_version_id" : "buyerVersionId"), day);

@@ -8648,3 +8648,32 @@ fills the inputs in proportion to the gas days each chosen occurrence holds of
 the binding, in whole minor units with the remainder on the last; it records
 nothing, and the allocation recorded is the one reviewed. Totals by trade or
 by binding are views of these facts.
+
+## D476 — Gas delivery operations act on one binding of an amended trade
+
+Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
+each binding of an amended trade now; letting a trade that already has
+operations be amended is separate work, and `gas_amendment_operational` still
+refuses it.
+
+An operation acts on its obligation's binding: the obligation a service names,
+or the origin obligation of the account a nomination, statement, response,
+application or imbalance agreement names. The binding is never inferred from a
+date. A preview and a read may name the binding (`bindingId`); a named binding
+that is not the obligation's refuses with `gas_operations_binding`, as does a
+day the obligation's binding does not govern and service terms that run outside
+it. A trade with one binding needs no `bindingId` and behaves as before.
+
+The facility target of an obligation-day, shared by services, facility
+allocations, route allocations and nomination batches, is the obligation's
+binding of the head whose coverage holds the day, with the quantity of the
+revision that booked its instrument. A facility or route allocation's
+reference to its trade revision names a binding of that revision, as
+determinations already do (D471). A read for one binding states the balances
+of that binding's accounts, and the Delivery tab's history shows that binding's
+accounts, nominations, statements, agreements and their responses.
+
+Not included: an account that a successor binding's obligation would reuse
+under the same pipeline account reference still refuses
+(`gas_operations_pool_continuity`); whether a new binding continues an existing
+service account is a question for amending a trade with operations.

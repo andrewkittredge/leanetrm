@@ -1,7 +1,8 @@
 # Amending a running physical gas trade: design
 
 Status: the first increment is built under D470, the second under D471, the
-third under D472, and recorded payments across bindings under D473. It specifies Slice 4 of
+third under D472, recorded payments across bindings under D473 and D474, and
+delivery operations on an amended trade under D476. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -278,10 +279,23 @@ Tests are written first and are independent of the implementation.
 - Independent adversarial review of the temporal selection, authority,
   idempotency and the valuation arithmetic before publication.
 
+## Delivery operations across bindings
+
+Selected by the owner on 29 November 2026 (D476): operations on a trade that is
+already amended now; amending a trade that already has operations later. An
+operation acts on its obligation's binding, the obligation a service names or
+the origin obligation of the account it names, never a binding inferred from a
+date. A day or service terms outside that binding refuse with
+`gas_operations_binding`. Facility targets, and the facility and route
+allocations made from them, resolve the obligation's binding of the head.
+A successor binding cannot yet reuse an existing pipeline service account
+(`gas_operations_pool_continuity`); account continuity belongs to amending a
+trade with operations.
+
 ## Not included
 
-- Carrying delivery operations, facility and transport links, rights, cash-out
-  and recorded payments. Each is a named refusal and a later increment.
+- Amending a trade that already has delivery operations, facility or transport
+  links, rights or cash-out. Each is a named refusal and a later increment.
 - Restating a started day, a termination, and a change of book alone without
   a new instrument.
 - A profit and loss column for the impact of amendments.

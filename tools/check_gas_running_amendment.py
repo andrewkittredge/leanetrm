@@ -193,7 +193,47 @@ def run_checks(url,query,manifest):
     print('PASS running gas amendment from an earlier day: a later binding is dropped, the one holding the day is cut, and its recorded facts stay',flush=True)
     billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
     payment_api_checks(c,url,trade,old,newest,running)
+    operation_checks(c,query,manifest,trade,old,newest,running,rows)
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def operation_checks(c,query,manifest,trade,kept,latest,running,rows):
+    """Delivery operations of an amended trade act on one binding at a time, through their obligation (D476)."""
+    principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
+    for role in ['gas_operator','gas_service_admin']:
+        query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
+    def obligation(binding):return rows(trade,binding=binding)['rows'][0]['obligationId']
+    def request(kind,details,day,binding=None):
+        return dict(context=running,tradeId=trade,expectedRevision=4,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
+    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def write(p):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p))
+    def service(anchor,ref,valid_from,valid_to,day,binding):
+        return request('service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=None,validFrom=valid_from,validTo=valid_to,active=True,
+            statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+    def read(day,binding):return c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,bindingId=binding))
+    def account(day,binding,ref):return next(a for a in read(day,binding)['state']['accounts'] if a['external_reference']==ref)
+    early,late=obligation(kept),obligation(latest)
+    # Each binding's obligation opens its own service account over the days the binding governs.
+    write(service(early,'synthetic-kept-service','2021-01-01','2021-02-01','2021-01-10',kept))
+    write(service(late,'synthetic-latest-service','2021-02-15','2021-04-01','2021-02-20',latest))
+    kept_account,late_account=account('2021-01-10',kept,'synthetic-kept-service'),account('2021-02-20',latest,'synthetic-latest-service')
+    # Service terms beyond the binding, or a day the binding does not govern, are another binding's.
+    assert c.call('gas/operations/configure',command(service(early,'synthetic-too-long','2021-01-01','2021-03-01','2021-01-10',kept)),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/preview',service(early,'synthetic-other-day','2021-01-01','2021-02-01','2021-02-20',None),expected=422)['code']=='gas_operations_binding'
+    def nomination(held,day,ref,binding):
+        return request('nomination',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference=ref,expectedPreviousId=None,quantity='100',
+            submittedAt='2021-01-09T12:00:00Z',channel='portal',reason='Synthetic scheduling request',evidence='Synthetic manual submission evidence'),day,binding)
+    # A nomination per binding, each for a day its binding governs; the nominated quantity lands on that binding's obligation.
+    write(nomination(kept_account,'2021-01-12','synthetic-kept-nomination',kept))
+    write(nomination(late_account,'2021-02-20','synthetic-latest-nomination',latest))
+    assert next(r for r in rows(trade,binding=kept)['rows'] if r['day']=='2021-01-12')['kind']=='nominated'
+    # A request that names another binding than its account's obligation is refused by name.
+    assert c.call('gas/operations/preview',nomination(kept_account,'2021-01-10','synthetic-misnamed',latest),expected=422)['code']=='gas_operations_binding'
+    # A read for one binding states the balances of its own accounts only.
+    assert {b['accountId'] for b in read('2021-01-10',kept)['balances']}=={kept_account['id']}
+    assert {b['accountId'] for b in read('2021-02-20',latest)['balances']}=={late_account['id']}
+    print('PASS gas delivery operations across bindings: a service account and a nomination per binding, terms and days outside a binding refused by name, '
+        'a misnamed binding refused, and balances read per binding',flush=True)
 
 
 def payment_api_checks(c,url,trade,kept,latest,running):

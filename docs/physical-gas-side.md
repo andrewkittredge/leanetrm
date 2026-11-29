@@ -484,6 +484,11 @@ panel, one binding at a time (D474). The panel lists the binding's payment
 occurrences and what is recorded against each, and can suggest a split of an
 amount by held gas days; the allocation recorded is the one the person states.
 
+Delivery operations act on one binding at a time (D476): an operation's binding
+is its obligation's, a preview or read may name it, and a day or service terms
+outside it refuse with `gas_operations_binding`. A trade that already has
+delivery operations still refuses an amendment (`gas_amendment_operational`).
+
 Scheduled and dispatched lifecycle billing and any read that names an amended
 trade without a binding refuse it; billing discovery leaves it
 out of its page and names it, so automatic daily billing does not bill it. A retained binding's
