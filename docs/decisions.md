@@ -4,6 +4,29 @@ Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
 
+## D483 — Fixed-price certified LNG cargo cash
+
+Select the bounded [certified LNG cash contract](lng-certified-cash.md) alongside
+unchanged legacy forecast cargoes. Load and discharge certificates have separate
+revision chains; billable stage, explicit due instants, title/risk stage clauses,
+quantity policy and rounding are retained independently. Only conforming gross
+energy can determine cash. Valid other quality measurements remain facts.
+
+Cargo consideration, fixed freight and energy-based handling are independently
+signed Sides. Fixed freight uses an exact rational normalization to the unchanged
+booked forecast. Each certified component replaces its full entitlement and
+contributes the difference between successive rounded totals. Documents,
+conserved external-payment allocations and explicit credit applications reuse
+the documented cash rules established for indexed crude.
+
+Initial payment dates remain on or after the discharge-end UTC date, including
+load-billed sales, under the shared payment-date policy.
+Completion-relative due dates, title-driven inventory, event pricing and in-term
+PV are not selected by this contract. Certificate reads and cash operations use
+an explicit operating date/certified cutoff, immutable original-publication
+facts, first-outcome replay and current authority through ordinary UI/assistant
+operations. A changed certificate or operating head invalidates reviewed work.
+
 ## D482 — Indexed crude transfers and reviewed assistant commands
 
 An external payment can allocate its signed amount to several documented open

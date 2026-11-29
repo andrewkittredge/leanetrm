@@ -13,6 +13,64 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Certified LNG cargo cash and operating screens (D483)
+
+Local checks on 29 November 2026 extend D482 at `bb8db2a4`, using stock
+PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. All database and browser resources are
+owned, disposable and synthetic. These results do not activate production.
+
+- The managed core suite passes 812 printed checks. New LNG cases independently
+  calculate the 980-to-982-tonne correction: 49,100 MMBtu, cargo −491,000,
+  unchanged freight −20,000, handling −4,910 and total adjustment −1,010.
+  New and retained four-Side instruments both value to 24,100 before loading;
+  fixed freight retains the literal 20,000 and an exact 1/49,000 membership.
+- Typed command, assistant workspace and saved-Side presentation checks pass.
+  Direct-energy certificate discovery permits an explicitly null conversion;
+  saved fee Sides retain their independent signs and rational quantity ratios.
+- Native populated upgrades preserve legacy rows, retained program bytes,
+  original booking responses and pre-upgrade historical reads. Altered
+  predecessor definitions, owners, configuration or privileges refuse.
+- Native actuals and cash checks cover separate load/discharge revision chains,
+  the N06 invoice/payment/correction path, a load-billed 500,000 sale with a
+  different discharge certificate, preserved forecast quantity, quality refusal,
+  historical reads, current authority and first-outcome replay. Concurrent
+  payment commands admit exactly one outcome; stale certificates, foreign
+  component allocations and later attachment of document children refuse.
+  Opposing 500 obligations remain gross until an explicit credit application
+  clears them, without changing external cash.
+- Both legacy and certified LNG instruments pass ordinary portfolio repricing,
+  selected-trade risk, independent symmetric shocks, immutable stress and queued
+  worker replay. Saved programs execute without the normalized term readers;
+  a later ambiguous mapping blocks new booking without changing the old pins.
+- The real assistant path with a synthetic provider passes typed discovery,
+  captured operating date/cutoff, preview, proposal, approval and exact retry.
+  Historical write preparation refuses, and a certificate published after the
+  question's cutoff invalidates the captured review.
+- All 49 native browser checks pass: 20 legacy booking/inspection checks and
+  29 certified cash checks. The latter book independent fees, record both custody
+  certificates, issue and pay three components, recover a lost payment response,
+  record the correction and show gross outstanding cash. Desktop and phone
+  screenshots were inspected. The 38 focused web checks and repository
+  verification group also pass.
+- The indexed-crude native regression passes after extraction of the shared
+  documented-cash ledger, raw command binder and operating-context reader.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --lng-certified-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --instrument-side-presentation`
+and `tools/run_preview.py --lng-cargo-check` with explicit stock PostgreSQL and
+SDK paths. Add `--browser-check --browser PATH` for the two owned browser suites.
+The native suite and browser assertions were qualified in separate runs.
+
+The [selected contract](lng-certified-cash.md) still bounds every initial
+payment date to the discharge-end UTC date or later. It does not implement
+completion-relative payment rules, off-spec acceptance, event pricing, in-term
+PV, inventory costing or shipping. Independent adversarial review covered
+authorization, temporal admission, immutable publication, numerical composition
+and the operating UI; the resulting publication and form-validation fixes have
+regression coverage.
+
 ## Indexed crude transfers and assistant entry (D482)
 
 Local checks on 29 November 2026 extend checkout

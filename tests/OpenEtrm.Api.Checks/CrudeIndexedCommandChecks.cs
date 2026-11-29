@@ -44,5 +44,5 @@ static class CrudeIndexedCommandChecks
             throw new Exception("Approval must retain the payment identity covered by the reviewed preview.");
         Console.WriteLine("PASS indexed assistant contracts: typed exact allocations, closed fields, pinned operating context and reviewed command identity");
     }
-    public static void Handler(HttpContext _,CrudeIndexedRequest<CrudeIndexedPaymentCommand> body){}
+    public static void Handler(HttpContext _,ReviewedCashRequest<CrudeIndexedPaymentCommand> body){}
 }

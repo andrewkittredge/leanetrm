@@ -26,29 +26,10 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
     private static string Ratio(JsonElement row,string n,string d) => Text(row,n)+"/"+Text(row,d);
     private static MarketDataException Invalid() => new("crude_indexed_history","The retained native facts and managed calculation must agree exactly.");
 
-    private async Task<(ScheduleContext Context,DateTimeOffset At,bool Working)> Scope(NpgsqlConnection c,FacilityQuantityContext request,ScheduleContext? selected,CancellationToken ct)
-    {
-        await using var authority=ScheduleStore.Command(c,"SELECT settlement_data.futures_margin_preview_authority($1)",Catalog);
-        var until=new DateTimeOffset((DateTime)(await authority.ExecuteScalarAsync(ct))!);
-        database.RegisterCommitAdmission(c,new LifecycleReadAdmission(Catalog,until));
-        var scope=await new OperationalBusinessContext(database).Resolve(c,request,selected,"crude_indexed_context",ct);
-        await TradingContext.AdmitSource(database,c,scope.Context,scope.At,ct);
-        return scope;
-    }
-    private async Task<T> Bound<T>(NpgsqlConnection c,(ScheduleContext Context,DateTimeOffset At,bool Working) scope,Func<Task<T>> read,CancellationToken ct)
-    {
-        await using(var save=ScheduleStore.Command(c,"SAVEPOINT crude_indexed_read"))await save.ExecuteNonQueryAsync(ct);
-        try
-        {
-            await new OperationalBusinessContext(database).BindResolved(c,scope,ct);
-            return await read();
-        }
-        finally
-        {
-            await using var restore=ScheduleStore.Command(c,"ROLLBACK TO SAVEPOINT crude_indexed_read;RELEASE SAVEPOINT crude_indexed_read");
-            await restore.ExecuteNonQueryAsync(CancellationToken.None);
-        }
-    }
+    private Task<(ScheduleContext Context,DateTimeOffset At,bool Working)> Scope(NpgsqlConnection c,FacilityQuantityContext request,ScheduleContext? selected,CancellationToken ct)
+        => new OperationalBusinessContext(database).Admit(c,request,selected,"crude_indexed_context",ct);
+    private Task<T> Bound<T>(NpgsqlConnection c,(ScheduleContext Context,DateTimeOffset At,bool Working) scope,Func<Task<T>> read,CancellationToken ct)
+        => new OperationalBusinessContext(database).ReadBound(c,scope,read,ct);
     private Task<JsonElement> Native(NpgsqlConnection c,Guid trade,CancellationToken ct) =>
         LifecycleNative.Read(c,"SELECT security.read_crude_indexed_cash($1,$2)::text",ct,Catalog,trade);
 

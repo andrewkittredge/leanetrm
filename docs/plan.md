@@ -5,7 +5,13 @@ One external transfer can explicitly allocate to several open obligations.
 After a stale rejection the operator can compare the rejected review's exact
 source identities with the replacement, including unchanged price values.
 The native browser path covers final adjustment, allocated payment, lost-response
-retry, correction and refund. Fixed-price LNG actuals and cash are the next slice.
+retry, correction and refund.
+
+D483 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
+including separate custody certificates, fixed freight and energy handling,
+Delivery/Billing entry and the N06 correction. Initial payment dates cannot
+precede the discharge-end UTC date, even for load-billed sales. Event pricing, elected tolerances,
+off-spec acceptance, in-term PV and logistics remain subsequent milestones.
 
 D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
@@ -689,8 +695,9 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. LNG operational
-actuals and other unsupported commodity workflows remain explicitly TBD.
+physical outline with commodity-specific saved conventions. D483 adds LNG
+certificates and billing for the explicitly selected certified cash profile;
+other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;
 financial contracts, permissions and persistence remain their existing owners.
 

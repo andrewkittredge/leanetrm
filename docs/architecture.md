@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D483 adds [certified LNG cargo cash](lng-certified-cash.md): independent load and
+discharge certificate revisions, explicitly staged fixed consideration and fee
+Sides, full-cargo corrections, documents and conserved payment allocations. Its
+operating reads use a business date and certified cutoff; the existing LNG PV
+boundary remains before loading. Initial payment dates cannot precede the
+discharge-end UTC date.
+
 D482 extends indexed crude cash with one external payment and exact, conserved
 allocations to documented obligations of the same trade, Side and currency.
 Legacy single-obligation payment rows and command outcomes remain unchanged.
@@ -428,8 +435,9 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. LNG operational
-actuals and other unsupported commodity workflows remain explicitly TBD.
+physical outline with commodity-specific saved conventions. D483 adds LNG
+certificates and billing for the explicitly selected certified cash profile;
+other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;
 financial contracts, permissions and persistence remain their existing owners.
 

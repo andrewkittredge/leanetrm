@@ -14,12 +14,13 @@ namespace OpenEtrm.Api;
 internal sealed record AssistantOperation(string Id,string Page,string Method,string Path,bool RequiresApproval,
     ImmutableArray<string> Permissions,bool CurrentOnly)
 {
+    internal bool ReviewedOperatingCash=>!Path.EndsWith("/status",StringComparison.Ordinal)&&(Path.StartsWith("crude/indexed/",StringComparison.Ordinal)||Path.StartsWith("lng/cash/",StringComparison.Ordinal));
     // Current-only is an execution restriction, not a declaration that financial inputs are unnecessary.
     public bool NeedsFinancialContext=>!CurrentOnly||Page is "lifecycle" or "facility_quantities" or "gas_setup" or "crude_setup" or "blotter" or "blotter_new_future" or "blotter_new_swap"||
         Page=="interval_curves"||Path=="portfolio/risk/jobs"&&RequiresApproval||
         Path is "market/closes/register" or "power/catalog" or "power/preview" or "power/settlement"||
         Page=="ppa"&&Path is not ("ppa/frames" or "ppa/status")||
-        Path is "custom-curves/save" or "custom-curves/publish" or "custom-curves/activation"||Path.StartsWith("crude/indexed/",StringComparison.Ordinal);
+        Path is "custom-curves/save" or "custom-curves/publish" or "custom-curves/activation"||ReviewedOperatingCash;
 }
 
 internal static class AssistantOperations
@@ -69,6 +70,13 @@ internal static class AssistantOperations
         {
             Add("physical_operations","ReadMarketData|ReadTrades",false,"crude/indexed/"+kind+"/preview");
             Add("physical_operations","AmendTrade|ReadMarketData|ReadTrades",true,"","crude/indexed/"+kind);
+        }
+        Add("physical_operations","ReadMarketData|ReadTrades",false,"lng/cash/read");
+        Add("physical_operations","AmendTrade|ReadMarketData|ReadTrades",true,"lng/cash/status");
+        foreach(var kind in new[]{"certificate","determination","document","payment","credit_application"})
+        {
+            Add("physical_operations","ReadMarketData|ReadTrades",false,"lng/cash/"+kind+"/preview");
+            Add("physical_operations","AmendTrade|ReadMarketData|ReadTrades",true,"","lng/cash/"+kind);
         }
         Add("lifecycle","ReadMarketData|ReadTrades",false,"lifecycle/view lifecycle/discover lifecycle/policies/read lifecycle/preview");
         // Product-native handlers select their own write/configuration permissions and
@@ -236,6 +244,8 @@ internal static class AssistantOperations
                     description["requiredWhen"]=type==typeof(PhysicalGasTerms)?"usageFee or usageTariffCode is present":"handlingFee is present";
                 if(type==typeof(SideCalendarPolicyInput)&&property.Name==nameof(SideCalendarPolicyInput.Implementation))
                     description["const"]=OpenEtrm.MarketData.Trading.SideCalendarPolicy.Implementation;
+                if(!property.PropertyType.IsValueType&&new NullabilityInfoContext().Create(property).ReadState==NullabilityState.Nullable)
+                    description["nullable"]=true;
                 properties[name]=description;
             }
         }
@@ -244,5 +254,5 @@ internal static class AssistantOperations
             result["additionalProperties"]=false;
         return result;
     }
-    internal static Type BodyContract(Type type)=>type.IsGenericType&&type.GetGenericTypeDefinition()==typeof(CrudeIndexedRequest<>)?type.GetGenericArguments()[0]:type;
+    internal static Type BodyContract(Type type)=>type.IsGenericType&&type.GetGenericTypeDefinition()==typeof(ReviewedCashRequest<>)?type.GetGenericArguments()[0]:type;
 }

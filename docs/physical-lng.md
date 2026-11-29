@@ -4,7 +4,7 @@ Status: implemented with local managed, native database/HTTP, browser and worker
 qualification. Production schema release, licensed market inputs and physical
 mapping activation remain separate installation steps.
 
-## First executable contract
+## Original forecast contract
 
 The bounded contract is one future LNG cargo, a fixed forecast discharge-energy
 quantity and an independent fixed-price consideration side. Loading and discharge
@@ -27,6 +27,11 @@ unit conversion alone cannot establish LNG energy content. The
 [GIIGNL custody transfer resources](https://www.giignl.org/resources) describe the
 distinct custody measurements; this implementation does not reproduce a custody
 measurement procedure or assert measured actuals.
+
+The separate [certified cash profile (D483)](lng-certified-cash.md) adds custody
+certificates, explicitly selected billing stages, fixed freight, energy handling,
+documents and cash corrections. Legacy forecast bookings keep their original
+identity, programs and behavior.
 
 ## Reference and pricing contract
 
@@ -107,9 +112,10 @@ remain available after loading starts, while this profile's PV refuses.
 
 ## Subsequent slices
 
-Physical load/discharge actuals, parcel allocation, loss/boil-off attribution,
-terminal inventory, regasification, demurrage, corrections, invoicing and payments
-require their own executable contracts. No operational completion is implied by
-pre-delivery valuation. Physical cargo logistics and tanker-freight pricing remain
-distinct workflows. Freight charges and broader fee catalogs are added with their
-first supported contractual consumer; no unused fee table is introduced here.
+The certified cash profile covers fixed-price certificates and settlement through
+its selected stage and due policies. Parcel allocation, loss/boil-off attribution,
+terminal inventory, regasification, demurrage, event pricing, quality acceptance,
+in-term value and cost recognition require their own executable contracts.
+Physical completion is not inferred from pre-delivery valuation. Fixed-per-cargo
+freight is an explicit fee Side; it does not implement tanker-freight pricing,
+charter hire or voyage cost allocation.

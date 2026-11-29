@@ -1439,7 +1439,7 @@ function explainDeliveriesHeld(){
 // An exact delivery opened from another page, on its trade's desk. A held desk is explained here, before this page is left.
 async function openNativeDelivery(target:Parameters<typeof physicalOperations.open>[0]){
   if(busy)return;
-  const desk=({physical_gas:'gas',physical_crude:'crude'} as const)[target.instrumentType];
+  const desk=({physical_gas:'gas',physical_crude:'crude',physical_lng:'lng'} as const)[target.instrumentType];
   if(deliveriesHeld(desk)){explainDeliveriesHeld();return;}
   if(!await mayLeave('page'))return;
   await act(async()=>{
