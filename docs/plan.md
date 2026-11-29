@@ -2668,13 +2668,22 @@ checks remain necessary to reproduce supported database upgrades. Neither
 migration history nor distinct current operations are duplicate pricing engines.
 
 
-D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping rows private until the complete result is validated. Refreshes and pivot views retain the `progressive` whole-workspace read.
+D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping valued rows private until the complete result is validated. D478 adds an independently authorized, bounded preview of booked facts during this wait. Refreshes and pivot views retain the `progressive` whole-workspace read.
 
 D477 aligns the initial stream's deadline with the 60-second asynchronous
 workbench read limit and supplies its browser deadline through bootstrap.
 Preparation, valuation and the final authority recheck share that bound.
 This removes the shorter first-navigation cutoff; reducing whole-portfolio
 read latency and hosted release qualification remain separate work.
+
+D478 uses the existing first page of at most 64 booked positions without another
+read or automatic page traversal. Full financial results still publish together.
+Further latency work must measure preparation, database reads, pure valuation,
+wire bytes and rendering separately. Current product runs share a connection
+and mutable request caches, so concurrent enumeration is not supported. Qualify
+immutable preparation and bounded pricing workers with deterministic parity,
+cancellation, authority and memory checks before enabling parallel pricing.
+Compression or another wire format requires a measured transfer bottleneck.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity
