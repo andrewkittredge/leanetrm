@@ -328,7 +328,7 @@ remaining bounds are recorded with the executable consumers in the linked contra
 | D273 | Pane arrangement is part of the saved Blotter view (layout version 6) | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). The saved view carries the docked arrangement, sizes and collapsed state of the Blotter's panes; earlier layouts are not migrated, and a narrow window stacks panes in one group. Reset layout restores the default split; with the details open it first asks about their edits, as collapsing them does, and is refused while the page is busy. Refines D251 |
 | D274 | The pop-out Blotter is tied to the main window over the `openetrm-blotter` channel and keeps its edits and requests owned through every hand-back | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). It follows the main window's context and shares the view both ways, but reads under its own session, with the account verified after each action; a context change applies once it is idle. Messages concern one pop-out by `instance`; its page report carries `edits` and `requests` flags. Retained (unconfirmed) trade requests and risk submissions pass to the main window through the opener's sessionStorage under their original request id (D238), never given up: if the opener is gone or cannot be read they stay in the pop-out behind `beforeunload`. A request handed over waits in the main window's storage until its next idle look: a command of the main window's own takes it over first and is refused while it is outstanding, and a pop-out never writes over an occupied slot. The main window asks only before giving up the pop-out's edits. Bring back sends `ended` with reason `brought_back` rather than closing the window, and the main window checks its storage once a second while idle so a handed-over request shows at once. Sign-out, an account change or closing the main window end the pop-out, and Navigate, the sidebar and saved views bring it to the front. Refines D271 |
 | D275 | Close-out drafts are produced by the backend; the browser never derives trade terms | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). `POST /api/trading/close-out-draft` returns a pre-filled draft; its price is the current curve price at the market close, labelled "Curve price at <instant> close". A partly settled swap closes its remaining periods. A refusal with code `close_out` shows in the details pane in place of the form. Nothing books without the person's submit |
-| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The financial grid draws no row until the entire valuation completes. D478 later permits a separate bounded, read-only preview of booked facts. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
+| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The financial grid draws no row until the entire valuation completes. D479 later permits a separate bounded, read-only preview of booked facts. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
 | D277 | The shared Blotter operations dispatcher refuses an operation while busy | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md), Shared operations). The Blotter's UI entry points (toolbar, keyboard, panes and row menu) dispatch named operations (group, sort, filter, columns, select, details, panes, reset layout, pop out, close-out, amend) through one dispatcher; the assistant does not dispatch them yet. A dispatched operation made while the page is busy is refused with a structured reason, never queued or dropped silently; one whose work fails is said in the banner and rejects with that failure, so its caller hears it. Work the pop-out hands back, and its questions, wait for the page to be idle outside the dispatcher |
 | D278 | One description-driven deal ticket draws every sided product for new, booked, amend and close-out; product editors are removed as products move | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md)). The backend serves each product's versioned description (fields, side kinds with their counts, schedule columns, tabs, levels and modes) and its operations hold every rule; the ticket only draws the description, the model's state and the backend's previews. A product's old editor is removed when it moves, with no second entry screen. Implemented locally for physical gas (`physical_gas` v1); swaps, heat-rate swaps, PPAs and later products still use their editors |
 | D279 | A ticket field is editable, looked up, derived, information or coming soon; coming-soon items are never sent | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md#field-states)). A lookup proposes a value in the shape the booking takes and says where it came from; editing it makes it the person's. Derived and information fields take no value. A coming-soon field, side kind, side column or tab carries its hover text in the description, is drawn greyed and disabled with a Coming soon tag, holds no value, reads nothing and is never sent; description validation refuses one without hover text or with anything it would read, require or book, and the booking refuses a value for one |
@@ -8709,7 +8709,54 @@ the binding, in whole minor units with the remainder on the last; it records
 nothing, and the allocation recorded is the one reviewed. Totals by trade or
 by binding are views of these facts.
 
-## D477 — Bound initial Blotter streaming by the workbench read limit
+## D477 — Lifecycle billing reads the binding that governs each gas day
+
+Extends D471. Policy selected by the owner on 2026-11-29: a scheduled billing
+job created before an amendment keeps running for a gas day its terms still
+govern; a job for a day the amendment moved to other terms is refused by name
+(`gas_billing_binding_moved`), and discovery schedules that day under the
+governing terms. Nothing bills a day under terms that no longer govern it.
+
+The billing worklist and discovery read every binding of the head revision:
+one member for each trade, payment slot and binding, over the gas days the
+binding governs, ordered by the binding's first day. Coverages never share a
+day, so (trade, slot, day) stays unique and the paging cursor keeps its form;
+a member that runs out leaves its own last day as the cursor. `refusedTrades`
+stays in the contract and is empty.
+
+A billing occurrence names its binding: `gas_daily_billing_v2` hashes the
+catalog, trade, binding instrument, slot and day. A new job names the latest
+revision and this identity (`lifecycle_schedule_settings` otherwise); a job
+saved under an earlier revision or the unbound `gas_daily_billing_v1` identity
+keeps it, and its review offer names the identity it was saved with. A job
+runs while its binding is a binding of its revision and governs its day in the
+latest one. Billing is under the trade's latest terms: a job evaluated before
+they were in force cannot bill under them and does not bill under the terms
+they replaced, so it is refused by name (`gas_billing_revised`). The action a
+job sends names the revision its pinned evaluation reads, which is then the
+latest; nothing substitutes current terms for the ones the job read.
+
+A dispatched child names the trade revision its day was assessed under, and a
+later revision's assessment is another occurrence. A child refused because the
+trade was revised therefore does not hold back the next scan, which dispatches
+the day under the latest revision to the binding that governs it. An earlier
+child still pending when that scan runs may run too; the day's determination
+is recorded once and the other is refused. A dispatched action targets the
+binding that governs its day (`gas_billing_conflict` otherwise), and a moved
+day refuses that one target only. An assessment names a binding of its
+revision, uses the quantity that binding holds and reads that binding's
+determinations.
+
+Billing states a day's contract through its own resolver,
+`security.resolve_gas_billing_targets`, derived from the facility target
+resolver: a day of a retained binding resolves against that binding, its
+instrument, the quantity it holds and its coverage, and a trade with one
+binding resolves exactly as before. The facility target resolver, and with it
+facility choices, facility and route allocations and delivery operations, is
+unchanged; delivery operations across bindings is later work.
+
+
+## D478 — Bound initial Blotter streaming by the workbench read limit
 
 The first Blotter valuation uses `POST /api/trading/workspace/stream`; subsequent
 workspace reads can use D404's asynchronous response channel. The stream's
@@ -8735,7 +8782,7 @@ and complete-result validation. There is no automatic retry, partial-result
 success or financial fallback. This fixes inconsistent first-load deadlines;
 it does not reduce calculation cost or qualify hosted workload capacity.
 
-## D478 — Show booked position details while initial valuation runs
+## D479 — Show booked position details while initial valuation runs
 
 The initial trade view shows its existing, independently authorized position-facts
 page while valuation is pending. This supersedes D276 only for booked facts;

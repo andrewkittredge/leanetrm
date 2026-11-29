@@ -58,7 +58,7 @@ list without moving it, and actions on a position from the position itself.
 6. The Blotter can pop out into its own window that stays tied to the main
    window.
 7. First load shows booked details and valuation progress; financial rows wait
-   for the complete report (D478).
+   for the complete report (D479).
 8. A context menu on the selected row offers the actions a trader takes on a
    position, including a pre-filled close-out reviewed before booking.
 9. Every Blotter action is one operation that the UI and the assistant both
@@ -260,7 +260,7 @@ positions and native booking operations remain in the common Blotter.
   under the toolbar and a status line show what is happening: "Valuing
   positions" while the read runs, and "Valuing positions · 74 of 120 complete" as
   the backend completes positions.
-- D478 shows the first authorized page of at most 64 booked positions in a
+- D479 shows the first authorized page of at most 64 booked positions in a
   separate read-only preview while values are pending. It states the displayed
   count and whole-scope count, and lists trade, book, instrument, market, delivery
   and booked quantity. It has no prices, totals, filters, grouping or row actions,
@@ -416,7 +416,7 @@ D272 (grid and details pane), D273 (saved layout), D274 (pop-out), D275
 - Close-out drafts are produced by the backend; the browser never derives
   trade terms.
 - First load shows booked facts and completion progress; financial rows wait
-  until the full result is ready (D478).
+  until the full result is ready (D479).
 
 ## Verification
 

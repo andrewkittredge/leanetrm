@@ -2692,13 +2692,13 @@ versions are part of schedules, valuation manifests and result identities.
 
 ## 8. Performance and result reuse
 
-D477 gives the initial Blotter row stream the same 60-second read limit as
+D478 gives the initial Blotter row stream the same 60-second read limit as
 asynchronous workbench evaluation, including preparation before its first frame
 and its final authority recheck. Bootstrap supplies that limit plus the configured
 response grace to both browser windows. Cancellation, exact context and complete
 result validation retain their existing contracts.
 
-D478 shows the independently authorized first page of booked positions while
+D479 shows the independently authorized first page of booked positions while
 the initial trade view is being valued. This bounded, read-only preview contains
 no prices or totals. It is discarded on navigation or denied authority and is
 replaced by the complete validated financial report. Refreshes retain the prior

@@ -145,7 +145,7 @@ admission and report contracts. Progressive trade rows retain their dedicated
 incremental stream. Identity bootstrap and context selection remain explicit
 HTTP operations.
 
-The initial Blotter row stream uses the same 60-second read limit (D477), from
+The initial Blotter row stream uses the same 60-second read limit (D478), from
 request admission through preparation, valuation and the final authority recheck.
 It remains a cancellable HTTP stream with its own frame contract. Bootstrap's
 `requestDeadlines.blotterStreamMilliseconds` adds the configured response grace
@@ -213,10 +213,10 @@ Correctness qualification does not establish production throughput, tail latency
 or the maximum supported financial workload. Deployment should preserve the
 existing proxy's disabled response buffering and allow the heartbeat interval.
 
-### Initial Blotter deadline qualification (D477)
+### Initial Blotter deadline qualification (D478)
 
 The owned mixed-instrument check holds directory preparation beyond the ordinary
-browser deadline. Before D477 it receives `503 request_cancelled`; with D477 it
+browser deadline. Before D478 it receives `503 request_cancelled`; with D478 it
 returns the identical retained stream, including all rows and totals. The browser
 also holds delivered frames past the ordinary deadline and completes without
 showing partial results. Existing cancellation, changed-profile and historical

@@ -1,5 +1,6 @@
 """A running physical gas trade takes new terms from an effective gas day forward (D470)."""
 from copy import deepcopy
+from datetime import datetime,timedelta,timezone
 import json
 from fractions import Fraction
 from uuid import uuid4
@@ -11,7 +12,7 @@ from synthetic_side_calendars import side_calendar_policy
 RUNNING='running_gas_composition_forward_v1'
 
 
-def run_checks(url,query,manifest):
+def run_checks(url,query,manifest,dotnet=None):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     workspace=c.call('workspace')
     before=dict(snapshotId=initial_frame(workspace,'2020-12-18')['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
@@ -147,11 +148,10 @@ def run_checks(url,query,manifest):
     operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
     work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[terms['bookId']],**{'from':'2021-01-01','to':'2021-01-03'},
         selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',after=None,limit=8))
-    assert {'tradeId':trade,'bookId':terms['bookId'],'reason':'gas_billing_revision'} in work['refusedTrades'],work['refusedTrades']
-    # The rest of the book still lists: one amended trade does not stop its discovery.
-    assert work['items'] and all(i['selection']['tradeId']!=trade for i in work['items']),work['items']
+    # Discovery reads every binding (D477): an amended trade is no longer left out.
+    assert work['refusedTrades']==[],work['refusedTrades']
     print('PASS running gas amendment: one trade, its booked instrument kept to the effective day and a successor from it on; exact retry and status; the earlier view unchanged; '
-        'a whole replacement and trade-level reads refuse by name; billing reads each binding over its days; discovery names the amended trade',flush=True)
+        'a whole replacement and trade-level reads refuse by name; billing reads each binding over its days; discovery leaves no trade out',flush=True)
 
     # Quantities: the January fact is still the retained binding's, and each day is recorded under the binding that governs it.
     kept=rows(trade,binding=old);fresh=rows(trade,binding=new)
@@ -192,8 +192,137 @@ def run_checks(url,query,manifest):
     assert next(r for r in rows(trade,binding=new)['rows'] if r['day']=='2021-02-03')['selected']=={'numerator':'95','denominator':'1'}
     print('PASS running gas amendment from an earlier day: a later binding is dropped, the one holding the day is cut, and its recorded facts stay',flush=True)
     billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
+    lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running)
     payment_api_checks(c,url,trade,old,newest,running)
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running):
+    """Lifecycle billing reads the binding that governs each gas day (D477)."""
+    import hashlib
+    from uuid import UUID
+    from check_booked_side_programs import runtime_query
+    from lifecycle_schedule_fixture import admit,process
+    catalog_id=manifest['catalogId']
+    def call(sql):return runtime_query(query,manifest,sql)
+    # Each trade is the only one in a book of its own, so its billing pages depend on nothing else.
+    def fresh_book(name):
+        book=str(uuid4())
+        query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'{name}',publication_order,effective_at FROM trading.books WHERE(catalog_id,id)=('{catalog_id}','{terms['bookId']}');")
+        return book
+    def booked(book,last):
+        sides=[{**terms['physicalSides'][0],'deliveryFrom':'2021-01-01','deliveryTo':last}]
+        return c.call('gas/composition/book',{**terms,'bookId':book,'physicalSides':sides,'operationId':str(uuid4())})
+    def amended(saved,book,first,last,price,context):
+        draft=stated(first,last,price);draft['trade']['book']=book
+        return amend({**amendment(saved,draft,first),'context':context})['instrumentId']
+    def final(trade,revision,obligation,day):
+        for kind,status in [('scheduled','provisional'),('allocated','final')]:record(trade,revision,obligation,day,'100',kind=kind,status=status)
+    def billed(trade):
+        return json.loads(query(f"SELECT coalesce(jsonb_agg(jsonb_build_array(day::text,instrument_id,trade_revision,trim_scale(rounded_total)::text) ORDER BY day),'[]')::text FROM trading.gas_cash_determinations WHERE trade_id='{trade}';"))
+    def occurrence(key):return str(UUID(hashlib.sha256(key.encode()).hexdigest()[:32]))
+    def unbound(trade,day):return occurrence(f'gas_daily_billing_v1/{catalog_id}/{trade}/1/{day}')
+    def bound(trade,binding,day):return occurrence(f'gas_daily_billing_v2/{catalog_id}/{trade}/{binding}/1/{day}')
+    def policy(mode):
+        selected=str(uuid4())
+        c.call('lifecycle/policies/save',dict(operationId=str(uuid4()),policyId=selected,expectedRevision=0,action='gas.bill_daily',mode=mode,
+            fromAt='2020-01-01T00:00:00Z',untilAt='2030-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))
+        return selected
+    automatic,reviewing=policy('automatic'),policy('review')
+    operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
+    def job(trade,day,binding,revision,key,selected=automatic,refusal=None,evaluated=operating):
+        source=dict(cashSlot=1,day=day,processingConvention=evaluated['convention'],businessDate=evaluated['businessDate'],evaluationAt=evaluated['evaluationAt'],
+            selectionPolicy='final_allocated_billing_v1',billingProfile='gas_final_daily_entry_cash_v1',decimalPlaces=2,
+            roundingPolicy='currency_minor_units_to_even_v1',scheduledPolicy='manual_scheduled_quantity_v1')
+        saved=admit(query,manifest,call,close_id=None,target=dict(handler='gas_billing',scopeId=trade,bindingId=binding),
+            action='gas.bill_daily',occurrence_id=key,policy_id=selected,policy_revision=1,
+            settings=dict(tradeRevision=revision,optionProfileRevision=None,swapProfileId=None,swapProfileRevision=None,marginPolicyId=None,marginPolicyRevision=None,gasSource=source),
+            execution_permission='AmendTrade',extra_permissions=[],expected_admission_error=refusal)
+        return saved and saved['id']
+    def run(job_id,mode='automatic',refusal=None):return process(query,manifest,call,job_id,mode=mode,refusal=refusal,dotnet=dotnet)
+    replica=lambda sql:query(f'BEGIN;SET LOCAL session_replication_role=replica;{sql}COMMIT;')
+
+    # Booked for 1 to 10 January, with jobs saved under its first terms before an amendment from 6 January valued before
+    # delivery: both bindings number their one payment slot 1.
+    book_p=fresh_book('Synthetic amended billing pages')
+    saved=booked(book_p,'2021-01-11');trade=saved['tradeId'];old=saved['instrumentId']
+    # A read certifies the booking's knowledge before jobs are saved against it.
+    rows(trade)
+    kept_job=job(trade,'2021-01-02',old,1,bound(trade,old,'2021-01-02'))
+    moved_job=job(trade,'2021-01-07',old,1,bound(trade,old,'2021-01-07'))
+    reviewed_job=job(trade,'2021-01-03',old,1,bound(trade,old,'2021-01-03'),selected=reviewing)
+    # A job saved before occurrences named their binding carries the unbound identity; it keeps it.
+    replica(f"UPDATE automation.lifecycle_profiles SET occurrence_id='{unbound(trade,'2021-01-03')}' WHERE id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{reviewed_job}');")
+    new=amended(saved,book_p,'2021-01-06','2021-01-11','3.1',before)
+    kept=rows(trade,binding=old)['rows'][0]['obligationId'];fresh=rows(trade,binding=new)['rows'][0]['obligationId']
+    for day,obligation in [('2021-01-02',kept),('2021-01-03',kept),('2021-01-07',fresh)]:final(trade,2,obligation,day)
+    # The worklist pages both bindings in gas-day order, each day under the binding that governs it, whether a page ends
+    # inside a binding or on the last day of the first.
+    expected=[(old if d<'2021-01-06' else new,d) for d in (f'2021-01-{n:02d}' for n in range(1,11))]
+    for limit,pages in [(8,2),(5,2),(4,3)]:
+        listed=[];after=None;cursors=[]
+        while True:
+            work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[book_p],**{'from':'2021-01-01','to':'2021-01-11'},
+                selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_entry_cash_v1',after=after,limit=limit))
+            assert {i['selection']['tradeId'] for i in work['items']}=={trade},work['items'][:1]
+            listed+=[(i['bindingId'],i['selection']['day'],i['state']) for i in work['items']]
+            if not work['hasMore']:break
+            after=work['next'];cursors.append(after['day'])
+        assert [(b,d) for b,d,_ in listed]==expected and len(cursors)==pages-1,(limit,listed,cursors)
+        states={d:s for _,d,s in listed}
+        assert states['2021-01-02']==states['2021-01-03']==states['2021-01-07']=='ready',(limit,states)
+        # A first binding that runs out at the page's end leaves its own last day as the cursor.
+        if limit==5:assert cursors==['2021-01-05'],cursors
+    # Jobs saved under the first revision follow it where its terms are kept: one bills its kept day under the latest
+    # revision, one refuses the day the amendment moved by name, and a review keeps the identity it was saved with.
+    run(kept_job)
+    run(moved_job,refusal='gas_billing_binding_moved')
+    run(reviewed_job,mode='review')
+    # A new job names the latest revision and the binding identity; the moved day is billed under the governing terms.
+    job(trade,'2021-01-02',old,1,bound(trade,old,'2021-01-02'),refusal='lifecycle_schedule_settings')
+    job(trade,'2021-01-07',new,2,unbound(trade,'2021-01-07'),refusal='lifecycle_schedule_settings')
+    run(job(trade,'2021-01-07',new,2,bound(trade,new,'2021-01-07')))
+    assert billed(trade)==[['2021-01-02',old,2,'-300'],['2021-01-07',new,2,'-310']],billed(trade)
+    print('PASS running gas lifecycle billing: the worklist pages each binding over its own days at every page size; jobs saved before an amendment bill a kept '
+        'day, refuse a moved day by name and review under their saved identity; new jobs name the latest revision and binding',flush=True)
+
+    # In live clock order an amendment is valued after jobs already saved: such a job cannot bill under terms not yet in
+    # force at its evaluation and refuses by name, and the next scan bills the kept day once under the latest revision.
+    book_l=fresh_book('Synthetic amended billing scan')
+    saved=booked(book_l,'2021-03-01');trade=saved['tradeId'];old=saved['instrumentId']
+    final(trade,1,rows(trade)['rows'][0]['obligationId'],'2021-01-02')
+    earlier=dict(operating,businessDate='2021-01-14',evaluationAt='2021-01-14T08:00:00Z')
+    now=datetime.now(timezone.utc)
+    source=dict(bookIds=[book_l],**{'from':'2021-01-02','to':'2021-01-03'},discoveryPolicy='gas_billing_scope_reassessment_v1',
+        selectionPolicy='final_allocated_billing_v1',billingProfile='gas_final_daily_entry_cash_v1',roundingPolicy='currency_minor_units_to_even_v1',
+        scheduledPolicy='manual_scheduled_quantity_v1',processingConvention='gas_processing_instant_utc_v1',knowledgePolicy='current_knowledge_at_execution_v1',
+        policyId=automatic,policyRevision=1,mode='automatic',readinessDelaySeconds=0,pageLimit=2,dispatchLimit=2,childTimeoutSeconds=30,childMaximumAttempts=2)
+    scan=c.call('gas/billing/enroll',dict(enrollmentId=str(uuid4()),expectedRevision=0,jobId=None,expectedJobVersion=None,source=source,
+        schedule=dict(requestId=str(uuid4()),name='Synthetic amended billing scan',operation='lifecycle_action_v1',dueAt=(now-timedelta(seconds=1)).isoformat(),
+            expiresAt=(now+timedelta(hours=1)).isoformat(),intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=30,
+            maximumAttempts=2,profileId=None,profileVersion=None)))['job']['id']
+    children=f"SELECT coalesce(jsonb_agg(jsonb_build_array(child.trade_revision,profile.binding_id) ORDER BY child.trade_revision),'[]')::text FROM automation.gas_billing_children child JOIN automation.jobs task ON task.id=child.job_id JOIN automation.lifecycle_profiles profile ON profile.id=task.lifecycle_profile_id WHERE child.profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{scan}');"
+    def rescan():
+        c.call('jobs/control',dict(requestId=str(uuid4()),id=scan,action='run_again',expectedVersion=int(query(f"SELECT version FROM automation.jobs WHERE id='{scan}';"))))
+        run(scan,mode='discovery')
+    run(scan,mode='discovery')
+    first=query(f"SELECT child.job_id FROM automation.gas_billing_children child WHERE child.profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{scan}');")
+    # The scan ran before the amendment was valued: its child is evaluated at the scan's instant, here an earlier one.
+    replica(f"UPDATE automation.lifecycle_gas_sources SET evaluation_at='{earlier['evaluationAt']}',business_date='{earlier['businessDate']}' WHERE profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{first}');")
+    early_job=job(trade,'2021-01-02',old,1,bound(trade,old,'2021-01-02'),evaluated=earlier)
+    # It falls due after the scan's child, so the two run in that order.
+    query(f"UPDATE automation.jobs SET next_due_at=clock_timestamp() WHERE id='{early_job}';")
+    amended(saved,book_l,'2021-02-01','2021-03-01','3.1',running)
+    run(first,refusal='gas_billing_revised')
+    run(early_job,refusal='gas_billing_revised')
+    rescan()
+    second=query(f"SELECT child.job_id FROM automation.gas_billing_children child WHERE child.profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{scan}') AND child.job_id<>'{first}';")
+    assert json.loads(query(children))==[[1,old],[2,old]],query(children)
+    run(second)
+    rescan()
+    assert json.loads(query(children))==[[1,old],[2,old]] and billed(trade)==[['2021-01-02',old,2,'-300']],(query(children),billed(trade))
+    print('PASS running gas lifecycle billing in live clock order: a job evaluated before the amendment refuses by name, and the next scan dispatches the '
+        'kept day under the latest revision to the binding that keeps it and bills it once',flush=True)
 
 
 def payment_api_checks(c,url,trade,kept,latest,running):

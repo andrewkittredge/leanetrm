@@ -166,10 +166,10 @@ writes the derived size/deadline placeholders and preserves nginx's own `$reques
 `$request_filename`, `$document_root`, `$is_args`, `$args`, `$remote_addr` and `$openetrm_backend` variables. Keep rendered configuration,
 certificate keys and installation addresses outside source control.
 
-D477 gives the initial Blotter stream, including the exchange-prefixed route,
+D478 gives the initial Blotter stream, including the exchange-prefixed route,
 its own gateway read timeout: the API's 60-second workbench read budget plus
 the selected response grace. Ordinary routes retain their existing timeout.
-Before releasing D477's API and browser assets together, render the gateway
+Before releasing D478's API and browser assets together, render the gateway
 from the installation's selected limits, validate it with the target nginx,
 install it and reload nginx. The previous rendered file is the rollback.
 The image updater does not install gateway configuration; an image-only or
