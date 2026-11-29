@@ -2,8 +2,9 @@
 
 Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D475 and D476, and
-lifecycle billing across bindings under D477, and delivery operations on an
-amended trade under D480. It specifies Slice 4 of
+lifecycle billing across bindings under D477, delivery operations on an
+amended trade under D480, and amending a trade with operations under D481. It
+specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -293,14 +294,29 @@ date. A day or service terms outside that binding refuse with
 allocations made from them, resolve the obligation's binding of the head; the
 facility ledger, its choices and a trade's facility allocations read lines on
 every binding. A read of a trade with several bindings names one.
-A successor binding cannot yet reuse an existing pipeline service account
-(`gas_operations_pool_continuity`); account continuity belongs to amending a
-trade with operations.
+An account acts, for a day, on whichever of its obligations has the head's
+binding for that day.
+
+## Carrying operations across an amendment
+
+Selected by the owner on 29 November 2026 (D481): only operations dated on or
+after the effective day refuse (`gas_amendment_operations`); a current facility,
+adoption or route plan on or after it refuses until re-planned
+(`gas_amendment_planned`); earlier operations and plans stay. The amendment
+records, in its own transaction, that each service account whose obligation
+held the effective day, or sat on a binding the amendment drops, continues on
+the successor obligation that states the same physical side again in the same
+pool (`trading.gas_service_continuations`); one that cannot, while its terms run
+into the new terms, refuses the amendment (`gas_amendment_service_pool`). The
+account is the same pool, with the same terms; the head's bindings decide which of its
+obligations holds a day, so the retained binding holds it to the day before the
+effective day and the successor from it. Any other obligation for an existing
+pool still refuses with `gas_operations_pool_continuity`.
 
 ## Not included
 
-- Amending a trade that already has delivery operations, facility or transport
-  links, rights or cash-out. Each is a named refusal and a later increment.
+- Amending a trade that already has rights or cash-out. Each is a named
+  refusal and a later increment.
 - Restating a started day, a termination, and a change of book alone without
   a new instrument.
 - A profit and loss column for the impact of amendments.
