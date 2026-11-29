@@ -1,5 +1,10 @@
 # Architecture and domain contracts
 
+D474 adds [price-index names](reference-data.md#price-index-names-d474) through
+the existing reviewed display metadata contract. Index names accompany exact
+reference identities in presentation responses; calculation rows stay original.
+Current searches use applied names, and historical reads keep source metadata.
+
 D472: a gas trade read's amend action names the policy it offers, and a running
 amendment's effective day is stated in the ticket, never chosen. A schedule
 view takes an optional binding coverage and shows only the values inside it.

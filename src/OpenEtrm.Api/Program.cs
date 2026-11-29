@@ -1405,7 +1405,9 @@ api.MapPost("/date-schedules/contracts/admissions",(HttpContext c,ContractAdmiss
 api.MapGet("/curve-definitions/catalog",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadMarketData",async(connection,ct)=>
 {
     var data=await marketReads.Data(connection,Pin(session),ct,ImmutableArray<Guid>.Empty,ReferenceReadScope.AllVisible);
-    return Results.Ok(new{choices=CurveDefinitions.Choices,maximumContracts=CurveDefinitions.MaximumContracts,references=CurveReferenceTerms.From(data.References),data.ReferenceRevision});
+    var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
+    var indexNames=IndexDisplayNames.Keys(data).ToDictionary(key=>key.Code,key=>names[key].Name);
+    return Results.Ok(new{choices=CurveDefinitions.Choices,maximumContracts=CurveDefinitions.MaximumContracts,references=CurveReferenceTerms.From(data.References),indexNames,data.ReferenceRevision});
 },c.RequestAborted))));
 // D318/D358: a definition's preview at the header's selected close, in that close's one exact context. Its mapping is the stored version
 // it names (an author's draft included), or the rows being edited, compiled in memory and never saved here. Authoring validates in the

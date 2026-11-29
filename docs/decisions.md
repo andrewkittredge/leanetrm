@@ -8584,3 +8584,25 @@ outside is not the binding's. A payment window that crosses the coverage's edge
 is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
+
+## D474 — Price-index names belong to reference presentation
+
+Decided 2026-11-28. Extend D164/D263 with a price-index name, using the same
+scoped write/seal permissions, reviewed commit, immutable cloned reference
+revision and item history. Each edit retains typed source and target index
+foreign keys. Applying it proves unchanged economic fields and reference keys.
+A name does not identify an index and need not be unique.
+
+Index selectors and summaries read names for exact catalog/revision/code keys
+under the request's authority and context. Current presentation can use the
+applied display revision; historical presentation keeps original source
+metadata. Names never replace calculation references or affect valuation inputs.
+Category and global search match the applied name as literal text. UI labels
+omit appended technical codes while links and submitted commands retain them.
+
+Existing index rows acquire a nullable name without inferred backfill. Until an
+explicit name is supplied, presentation formats the existing code readably;
+this fallback is neither stored nor used to resolve a business reference.
+Migration 0420 follows completed D469 physical-database admission, guards the
+replaced functions and preserves existing edit receipts. Qualification and
+consumer coverage are recorded in [reference data](reference-data.md#price-index-names-d474).

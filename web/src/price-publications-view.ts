@@ -3,12 +3,13 @@ import {authoringSession,button,choices,element,field,group,help,input,resultTab
 import {renderDataGrid,emptyGridLayout} from './data-grid.js';
 import {formatReferenceAddress} from './reference-address.js';
 import {setupPowerPublicationPreview} from './power-publication-preview.js';
+import {referenceName} from './market-view.js';
 
 type Revision={catalogId:string;revisionId:string};
 type Reference={revision:Revision;code:string};
 type Key={catalogId:string;id:string;version:number};
 type Publisher={key:Key;name:string};
-type Index={key:Reference;commodity:Reference;location:Reference;quote:Reference;unit:unknown;unitLabel?:string;symbol:string;statistic:string};
+type Index={key:Reference;commodity:Reference;location:Reference;quote:Reference;unit:unknown;unitLabel?:string;commodityName?:string;locationName?:string;symbol:string;statistic:string};
 type Definition={key:Key;references:Revision;publisher:Publisher;name:string;commodities:Reference[];indices:Index[];calendar:Reference;clock:Reference;implementation:string};
 type Choice={reference:Reference;name:string};
 type Occurrence={publication:Key;assessmentDate:string;assessmentFrom:string;assessmentTo:string;expectedReleaseAt:string;periods:{from:string;to:string}[]};
@@ -60,7 +61,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
  const capturedHost=element('section');capturedHost.id='price-publications-power';host.append(capturedHost);
  const unpublished=element('section'),unpublishedRows=element('div');unpublished.id='price-publications-unpublished';unpublished.hidden=true;
  unpublished.append(element('h3','Reference indexes no publication publishes'),help('These indexes are in the reference catalogue and are not yet in a saved publication. Add one to the publication that publishes it, above.'),unpublishedRows);host.append(unpublished);
- const captured=setupPowerPublicationPreview(capturedHost,o,()=>!session.unsaved()&&!session.blocked()?selected:undefined);
+ const captured=setupPowerPublicationPreview(capturedHost,o,()=>!session.unsaved()&&!session.blocked()?selected:undefined,key=>referenceName(catalog?.indices.find(i=>i.key.code===key.code&&i.key.revision.catalogId===key.revision.catalogId&&i.key.revision.revisionId===key.revision.revisionId)?.name,key.code));
  form.onsubmit=event=>{event.preventDefault();void o.act(savePublication);};
  form.addEventListener('input',()=>{session.mark();resolved.replaceChildren();});form.addEventListener('change',()=>{session.mark();resolved.replaceChildren();});
  previewSection.addEventListener('input',()=>{occurrenceSession.mark();resolved.replaceChildren();});previewSection.addEventListener('change',()=>{occurrenceSession.mark();resolved.replaceChildren();});
@@ -127,14 +128,14 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   publishers.disabled=o.busy()||session.blocked()||!catalog;publisherGrid?.syncPagination();
   const index=publisherList().findIndex(p=>p.id===publisherShown);publisherGrid?.selectRow(index<0?null:index);
  }
- // A reference index by its name, as the catalogue lists it; one the catalogue no longer lists keeps its code.
- const indexName=(code:string,quote:string)=>catalog?.indices.find(i=>i.key.code===code&&i.quote.code===quote)?.name??code;
- function indexLink(i:{key:Reference;name:string}){const link=element('a',`${i.name} (${i.key.code})`);link.href=formatReferenceAddress({table:'price_index_definitions',code:i.key.code});return link;}
+ const indexName=(code:string,quote:string)=>referenceName(catalog?.indices.find(i=>i.key.code===code&&i.quote.code===quote)?.name,code);
+ function indexLink(i:{key:Reference;name:string}){const link=element('a',referenceName(i.name,i.key.code));link.href=formatReferenceAddress({table:'price_index_definitions',code:i.key.code});return link;}
+ const indexDetails=(i:Omit<Index,'symbol'|'statistic'>)=>`${referenceName(i.commodityName??catalog?.commodities.find(c=>c.reference.code===i.commodity.code)?.name,i.commodity.code)} · ${referenceName(i.locationName,i.location.code)} · ${i.unitLabel??'Price unit unavailable'}`;
  // Reference indexes that no saved publication publishes, so that each one is seen from this page.
  function renderUnpublished(){
   const published=new Set(latestPublications(catalog?.publications??[]).flatMap(d=>d.indices.map(i=>`${i.key.code}:${i.quote.code}`))),rest=catalog?.indices.filter(i=>!published.has(`${i.key.code}:${i.quote.code}`))??[];
   unpublished.hidden=!rest.length;
-  resultTable(unpublishedRows,['Reference index','Commodity · location · quote'],rest.map(i=>[indexLink(i),`${i.commodity.code} · ${i.location.code} · ${i.unitLabel}`]));
+  resultTable(unpublishedRows,['Reference index','Commodity · location · quote'],rest.map(i=>[indexLink(i),indexDetails(i)]));
  }
  function syncLibrary(){
   library.disabled=o.busy()||session.blocked()||!catalog;
@@ -163,11 +164,11 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
  function renderIndices(){
   const member=(i:{key:Reference;quote:Reference})=>!!selected?.indices.some(m=>m.key.code===i.key.code&&m.quote.code===i.quote.code);
   const rows=[...catalog?.indices??[]].sort((a,b)=>Number(member(b))-Number(member(a))).map(i=>{
-   const include=input('','checkbox');include.value=i.key.code;include.dataset.index=i.key.code;include.dataset.quote=i.quote.code;include.setAttribute('aria-label',`Include ${i.name} in ${i.quote.code}`);
+   const include=input('','checkbox');include.value=i.key.code;include.dataset.index=i.key.code;include.dataset.quote=i.quote.code;include.setAttribute('aria-label',`Include ${referenceName(i.name,i.key.code)} · ${i.unitLabel??'Price unit unavailable'}`);
    const prior=selected?.indices.find(member=>member.key.code===i.key.code&&member.quote.code===i.quote.code);include.checked=!!prior;
    const symbol=input(''),statistic=input('');symbol.dataset.symbol=i.key.code;statistic.dataset.statistic=i.key.code;symbol.value=prior?.symbol??'';statistic.value=prior?.statistic??'';symbol.maxLength=statistic.maxLength=200;symbol.setAttribute('aria-label',`${i.name} vendor symbol`);statistic.setAttribute('aria-label',`${i.name} statistic`);
    include.onchange=()=>{if(include.checked)for(const other of indexTable.querySelectorAll<HTMLInputElement>('[data-index]'))if(other!==include&&other.dataset.index===include.dataset.index)other.checked=false;syncIndexRows();};
-   return [include,indexLink(i),`${i.commodity.code} · ${i.location.code} · ${i.unitLabel}`,symbol,statistic];
+   return [include,indexLink(i),indexDetails(i),symbol,statistic];
   });
   resultTable(indexTable,['Publishes','Reference index','Commodity · location · quote','Vendor symbol','Statistic'],rows);syncIndexRows();
  }
@@ -194,7 +195,7 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
   const occurrences=catalog?.occurrences?.filter(item=>selected&&item.occurrence.publication.id===selected.key.id&&item.occurrence.publication.version===selected.key.version)??[];
   if(occurrences.length)resultTable(savedOccurrences,['Assessment date','Covered periods','Expected release · UTC'],occurrences.map(({occurrence:o})=>[o.assessmentDate,o.periods.map(p=>`${p.from} → ${p.to}`).join(', '),o.expectedReleaseAt]));else savedOccurrences.replaceChildren(help('No publication dates saved for this version.'));
   const received=catalog?.releases?.filter(r=>selected&&r.publication.id===selected.key.id&&r.publication.version===selected.key.version)??[];
-  if(received.length)resultTable(releases,['Index','Price','Price unit','Stage','Published · UTC','Received · UTC'],received.map(r=>[r.indexCode,r.value,catalog?.indices.find(i=>i.key.code===r.indexCode&&i.quote.code===selected?.indices.find(s=>s.key.code===r.indexCode)?.quote.code)?.unitLabel??'—',r.correctsReleaseId?`${r.stage} · correction`:r.stage,r.publishedAt,r.receivedAt]));else releases.replaceChildren(help('No received prices visible for this version.'));
+  if(received.length)resultTable(releases,['Index','Price','Price unit','Stage','Published · UTC','Received · UTC'],received.map(r=>[indexName(r.indexCode,selected?.indices.find(i=>i.key.code===r.indexCode)?.quote.code??''),r.value,catalog?.indices.find(i=>i.key.code===r.indexCode&&i.quote.code===selected?.indices.find(s=>s.key.code===r.indexCode)?.quote.code)?.unitLabel??'—',r.correctsReleaseId?`${r.stage} · correction`:r.stage,r.publishedAt,r.receivedAt]));else releases.replaceChildren(help('No received prices visible for this version.'));
   status.textContent=selected?`${selected.name} · version ${selected.key.version}. Saving appends a version; existing curves retain their exact references.`:'New publication · select its publisher, commodities and methodology.';sync();return true;
  }
  function definition():Definition{

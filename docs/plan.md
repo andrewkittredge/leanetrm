@@ -1,5 +1,11 @@
 # Delivery plan and acceptance criteria
 
+D474 adds editable [price-index names](reference-data.md#price-index-names-d474)
+and uses them in reference, publication, contract-price, futures, swap and gas
+presentation. Local checks cover the PostgreSQL 19 schema upgrade, authorization,
+retained identities and browser choices. Existing unnamed indexes retain a
+presentation-only readable fallback until names are explicitly authored.
+
 D472 states the effective gas day in the deal ticket's amendment of a running
 gas trade, shows the days each binding keeps, draws a binding's schedule over
 the days it governs and reads each binding's days in Physical operations.

@@ -1008,7 +1008,7 @@ function renderBreakdown(view:CurveDetailTab){
 }
 
 function referenceName(table:string,code:string,references=presentedReferences(data())){return referenceLabel(exactRow(references[table]??[],'code',code));}
-const linkedTables:Record<string,string>={commodity_code:'commodities',fuel_commodity_code:'commodities',output_commodity_code:'commodities',currency_code:'currencies',quote_currency_code:'currencies',unit_code:'units',lot_unit_code:'units',from_unit_code:'units',to_unit_code:'units',quote_unit_code:'units',fuel_unit_code:'units',output_unit_code:'units',location_code:'locations',type_code:'location_types',exchange_code:'exchanges',clearing_house_code:'clearing_houses',source_code:'sources',qualification_source_code:'sources',product_code:'futures_products',series_code:'futures_series',clock_code:'clock_rules',market_clock_code:'clock_rules',calendar_code:'calendars',trading_calendar_code:'calendars',quantity_code:'quantity_specifications',basis_code:'measurement_bases',index_a_code:'price_index_definitions',index_b_code:'price_index_definitions',numerator_quantity_code:'quantity_specifications',denominator_quantity_code:'quantity_specifications'};
+const linkedTables:Record<string,string>={commodity_code:'commodities',fuel_commodity_code:'commodities',output_commodity_code:'commodities',currency_code:'currencies',quote_currency_code:'currencies',unit_code:'units',lot_unit_code:'units',from_unit_code:'units',to_unit_code:'units',quote_unit_code:'units',fuel_unit_code:'units',output_unit_code:'units',location_code:'locations',type_code:'location_types',exchange_code:'exchanges',clearing_house_code:'clearing_houses',source_code:'sources',qualification_source_code:'sources',product_code:'futures_products',series_code:'futures_series',clock_code:'clock_rules',market_clock_code:'clock_rules',calendar_code:'calendars',trading_calendar_code:'calendars',quantity_code:'quantity_specifications',basis_code:'measurement_bases',index_a_code:'price_index_definitions',index_b_code:'price_index_definitions',index_code:'price_index_definitions',numerator_quantity_code:'quantity_specifications',denominator_quantity_code:'quantity_specifications'};
 type ReferenceRows=Pick<ReferencePage,'references'|'referenceDisplay'|'referenceRevision'>;
 function referenceValue(r:Row,key:string,read:ReferenceRows){
   if(r[key]===null)return '—';const value=val(r,key);if(value==='true'||value==='false')return value==='true'?'Yes':'No';if(linkedTables[key]){const linked=linkedTables[key],rows=displayReferenceRows(linked,read.references[linked]??[],read.referenceDisplay,read.referenceRevision);return referenceName(linked,value,{[linked]:rows});}
@@ -1027,7 +1027,7 @@ function referenceCategory(){
   return section;
 }
 const listAddress=(table:string,search:string):ReferenceAddress=>search?{table,search}:{table};
-// Field names on an item's own page, where the Code fact above names the item; elsewhere `name` is a list's Description column.
+// Field names on an item's own page; elsewhere `name` is a list's Description column.
 const itemFieldNames:Record<string,string>={name:'Name',display_code:'Display code'};
 // The address of what the page shows. A move from a list, to another list or an item, is a new history entry; opening an address,
 // or the page from elsewhere, replaces the entry that led to it.
@@ -1071,8 +1071,8 @@ async function openReferenceItem(address:ReferenceAddress){
         throw Error('The reference item is missing or inconsistent. Refresh and try again.');
       const [row]=displayReferenceRows(table,read.rows,read.referenceDisplay,read.referenceRevision);
       const addressable=(linked:string|undefined)=>linked!==undefined&&referenceSections().some(s=>s.value===linked);
-      // The Code fact above names the item, so its grid leaves the code out and calls its name Name.
-      renderReferenceItem($('reference-item'),{list:heading.list,title:referenceLabel(row),facts:[['Code',code],...heading.facts]},
+      // The heading names the item; the address retains its exact identity.
+      renderReferenceItem($('reference-item'),{list:heading.list,title:referenceLabel(row),facts:heading.facts},
         publicColumns([row]).filter(c=>c.key!=='code').map(c=>({label:itemFieldNames[c.key]??c.name,value:referenceValue(row,c.key,read),editField:c.key,...(row[c.key]!==null&&addressable(linkedTables[c.key])?{linkTo:{table:linkedTables[c.key],code:String(row[c.key])}}:{})})));
       shownVersion=read.referenceDisplay?.version??0;
     }
@@ -1127,10 +1127,10 @@ function renderReference(){
   if(contextDirty||!referencePage)return;
   const {table:selected,rows,offset,hasMore}=referencePage;
   if(data().unitCatalog)unitConverter.populate({...data(),references:data().unitCatalog!.references},selected==='units'||selected==='unit_conversions');else unitConverter.reset();
-  const columns=publicColumns(rows),displayRows=displayReferenceRows(selected,rows,referencePage.referenceDisplay,referencePage.referenceRevision),shown=referencePage;
+  const displayRows=displayReferenceRows(selected,rows,referencePage.referenceDisplay,referencePage.referenceRevision),columns=publicColumns(displayRows).filter(c=>c.key!=='code'||!displayRows.every(row=>'name' in row)),shown=referencePage;
   // A row opens its item's page; rows of a category without codes have none.
   const open=(keylessCategories as readonly string[]).includes(selected)?undefined:(index:number)=>void act(()=>openReferenceItem({table:selected,code:String(rows[index].code),...shown.search?{search:shown.search}:{}}));
-  table('reference',columns.map(c=>c.name),displayRows.map(r=>columns.map(c=>referenceValue(r,c.key,shown))),[],undefined,open);
+  table('reference',columns.map(c=>c.name),displayRows.map(r=>columns.map(c=>c.key==='name'?referenceLabel(r):referenceValue(r,c.key,shown))),[],undefined,open);
   const filter=$('reference').querySelector<HTMLInputElement>('.table-search')!;filter.placeholder='Filter this page…';filter.setAttribute('aria-label','Filter this page');
   text('reference-page-status',rows.length?`Rows ${offset+1}–${offset+rows.length}${hasMore?canAdvanceReference()?' · more available':' · Refine your search to see more results.':''}`:'No rows on this page.');
 }
