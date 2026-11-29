@@ -74,6 +74,12 @@ internal static class GasParkCustodyWorkerChecks
             if(!omitRates)pins.AddRange(fixture.GetProperty("rateIds").EnumerateArray().Select(p=>p.GetGuid()));
             var frame=new InputFrame(Guid.NewGuid(),"Synthetic retained custody PRICE source",at,DateWorkspace.Date(fixture.Text("businessDate")),pins.ToImmutable(),
                 omitCommodity?ImmutableDictionary<string,ImmutableArray<Guid>>.Empty:ImmutableDictionary<string,ImmutableArray<Guid>>.Empty.Add("future",[fixture.Id("contractId")]),context);
+            if(fixture.TryGetProperty("closeId",out var closeId))
+            {
+                frame=await MarketCloses.Frame(connection,manifest.CatalogId,closeId.GetGuid(),context,ct);
+                if(frame.OriginCloseId!=closeId.GetGuid()||frame.ContextId!=context||frame.At!=at||frame.SourceInputs is null)
+                    throw new Exception("The worker regression must retain the published close and its exact source matrix.");
+            }
             if(nativeOnly)
             {
                 var terms=agreement.GetProperty("terms");
