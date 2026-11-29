@@ -79,7 +79,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   get('unavailable').textContent=[...reasons].join(' ');get('unavailable').hidden=blocked||!reasons.size;
   get('rows').inert=blocked;get('workflow').hidden=!selectedDelivery();get('activity').hidden=!view;get('selection').textContent=selectedDelivery()?`${day()} · ${selectedDelivery()!.sideCode} · ${selectedDelivery()!.deliveryPoint??''}`:'';get<HTMLButtonElement>('refresh').disabled=blocked;get('refresh').textContent=edits.edited()?'Discard inputs & refresh':'Refresh delivery rows';get<HTMLButtonElement>('confirm').disabled=blocked||!writable();get('confirm').hidden=!reviewed;
  }
- const ownAccounts=()=>view?.state.accounts.filter(a=>a.trade_id===o.tradeId&&a.origin_obligation_id===selectedDelivery()?.obligationId)??[];
+ const ownAccounts=()=>view?.state.accounts.filter(a=>a.trade_id===o.tradeId&&a.obligation_id===selectedDelivery()?.obligationId)??[];
  const nominations=()=>view?.state.nominations.filter(n=>ownAccounts().some(a=>a.id===n.account_id))??[];
  const ownedTransferAccounts=()=>ownAccounts().filter(a=>a.holder_role==='legal_entity');
  const ownAgreements=()=>view?.state.agreements.filter(t=>ownedTransferAccounts().some(a=>a.id===t.buyer_account_id||a.id===t.seller_account_id))??[];
@@ -119,7 +119,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   if(kind==='daily_quantity'){const row=daily.rows.find(r=>r.obligationId===d.obligationId&&r.day===day());if(!row)throw Error('Choose a retained day and side.');reviewed={path:'gas/quantities/record',body:quantityRecord(o.context(),daily,row,{kind:'allocated',status:String(d.status),quantity:String(d.quantity),evidence:String(d.evidence)})};}
   else{
    if(!view)throw Error('Operational source data is unavailable under your current authority.');
-   if(kind==='service'){d.active=d.active==='true';d.expectedPreviousId=own.find(a=>a.origin_obligation_id===d.obligationId&&a.holder_role===d.holderRole&&a.external_reference===d.externalReference)?.version_id??null;}
+   if(kind==='service'){d.active=d.active==='true';d.expectedPreviousId=own.find(a=>a.obligation_id===d.obligationId&&a.holder_role===d.holderRole&&a.external_reference===d.externalReference)?.version_id??null;}
    if(kind==='nomination'||kind==='statement'){if(!account)throw Error('Choose a current service account.');d.serviceVersionId=account.version_id;d.expectedPreviousId=latest((kind==='nomination'?view.state.nominations:view.state.statements).filter(r=>r.account_id===d.accountId&&(kind!=='nomination'||r.external_reference===d.externalReference)))?.id??null;}
    if(kind==='nomination_apply'){const responses=view.state.responses.filter(r=>r.nomination_id===d.nominationId);d.counterpartyResponseId=latest(responses.filter(r=>r.side==='counterparty'))?.id??null;d.pipelineResponseId=latest(responses.filter(r=>r.side==='pipeline'))?.id??null;d.expectedPreviousId=view.state.nominationApplications.filter(a=>a.nomination_id===d.nominationId).at(-1)?.id??null;}
    if(kind==='statement'){d.includedMovementId=d.includedMovementId==='none'?null:d.includedMovementId;if(d.status==='withdrawn')d.balance=null;}
@@ -138,7 +138,7 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
  get('confirm').onclick=()=>{if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;const command={path:String(reviewed.path),body:cloneRead(reviewed.body as Record<string,unknown>),operationId:crypto.randomUUID(),label:actions.find(a=>a[0]===kind)?.[1]??'Gas delivery operation'};busy=true;sync();void(async()=>{try{await workflow.queue(command);}catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed){reviewed=undefined;get('review').hidden=true;sync();}}})();};
  // The history of this binding: the accounts of its obligations and what was recorded against them (D476).
  function history(){if(!view||!daily)return;const s=view.state,bound=new Set(daily.rows.map(r=>r.obligationId));
-  const accounts=s.accounts.filter(a=>a.trade_id===o.tradeId&&bound.has(String(a.origin_obligation_id))),held=new Set(accounts.map(a=>a.id));
+  const accounts=s.accounts.filter(a=>a.trade_id===o.tradeId&&bound.has(String(a.obligation_id))),held=new Set(accounts.map(a=>a.id));
   const nominations=s.nominations.filter(n=>held.has(n.account_id)),agreements=s.agreements.filter(t=>held.has(t.buyer_account_id)||held.has(t.seller_account_id));
   const parents=new Set([...nominations,...agreements].map(x=>x.id));
   renderRegularTable(get('history'),'gas-operations:'+o.tradeId+':'+o.bindingId,o.tradeId,['Record','Reference','State / value','Evidence'],[

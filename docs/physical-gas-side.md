@@ -487,7 +487,12 @@ amount by held gas days; the allocation recorded is the one the person states.
 Delivery operations act on one binding at a time (D476): an operation's binding
 is its obligation's, a preview or read may name it, and a day or service terms
 outside it refuse with `gas_operations_binding`. A trade that already has
-delivery operations still refuses an amendment (`gas_amendment_operational`).
+delivery operations can be amended (D477): a request, statement or imbalance
+agreement dated on or after the effective day refuses it
+(`gas_amendment_operations`), as does a current facility, adoption or route plan
+that allocates the trade such a day until it is re-planned
+(`gas_amendment_planned`). Its service accounts continue on the successor
+binding from the effective day; earlier days stay with the retained binding.
 
 Scheduled and dispatched lifecycle billing and any read that names an amended
 trade without a binding refuse it; billing discovery leaves it

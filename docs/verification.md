@@ -1,5 +1,31 @@
 # Local verification and continuous integration
 
+## Delivery operations carried across a running gas amendment (D477)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 127 printed checks; before the change the new check failed on `gas_amendment_operational`. A trade with a service account and requests for 20 January and 10 February refuses an amendment from 1 February with `gas_amendment_operations` and takes one from 11 February. The same account continues: one continuation from the retained obligation to the successor's, effective 11 February; a read states the retained obligation for 10 February and the successor's for 11 February; requests for 25 January and 20 February land on their own binding's obligation, and one naming the other binding refuses `gas_operations_binding`. Its terms, which span both bindings, are revised through the successor's obligation as the same account; the same pipeline account on another trade's obligation refuses `gas_operations_pool_continuity`. A current facility plan allocating 10 February refuses an amendment from 1 February with `gas_amendment_planned`; after a replacement plan withdraws it the amendment is made, and the day is planned on the successor's obligation |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks. A service account or a facility reference still refuses the whole replacement with `gas_amendment_operational`; the ticket now offers the amendment from a later day for those trades |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged |
+| `tools/run_preview.py --check --facility-quantity-check` | Passed, 96 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks; nomination batches of single-binding trades are unchanged |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+| Web gas operations, operator quantity, operation field and physical operations tests | Passed, 29 tests; the panel matches accounts by the obligation they act on for the day |
+
+Not exercised: a balance statement or imbalance agreement dated on or after an
+effective day that has not started (both require an ended gas day, so the
+request is the case that arises); a route allocation plan or facility adoption
+on such a day, which the same refusal reads; a nomination batch and the
+pipeline outlook for a continued account; a second amendment that continues an
+account a second time or drops the binding it continued into. No independent
+adversarial review has been run on this change yet.
+
 ## Gas delivery operations across bindings (D476)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with

@@ -35,6 +35,8 @@ internal static class GasAmendments
   "gas_amendment_party"=>"An amendment of a running trade keeps its book, legal entity and counterparty.",
   "gas_amendment_retained"=>"Earlier terms of this trade are kept for the gas days before an effective day. A whole replacement would drop them; only an amendment from an effective gas day forward can change it.",
   "gas_amendment_recorded"=>"A quantity is recorded for a gas day on or after the effective day.",
+  "gas_amendment_operations"=>"A delivery request, balance statement or imbalance agreement is recorded for a gas day on or after the effective day. Choose a later effective day.",
+  "gas_amendment_planned"=>"A current facility or route plan allocates this trade a gas day on or after the effective day. Withdraw that allocation first, then plan the day on the new terms once the amendment is made.",
   "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
   "gas_amendment_charge"=>"A retained charge's period contains the effective day.",

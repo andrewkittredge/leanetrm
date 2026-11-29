@@ -1,8 +1,9 @@
 # Delivery plan and acceptance criteria
 
 D476 records gas delivery operations on each binding of an amended trade,
-through the operation's obligation. Amending a trade that already has
-operations, and continuing its service accounts across an amendment, remain.
+through the operation's obligation. D477 amends a trade that already has
+operations: only operations and current plans dated on or after the effective
+day refuse, and its service accounts continue on the successor binding.
 
 D474 records gas payments through the API and a payments panel in the Cash
 tab, one binding at a time, with a suggested split by held gas days for review.
@@ -23,9 +24,7 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. Remaining, in order: lifecycle billing and the billing worklist across bindings; a schedule view of
-a payment that crosses a binding's edge; amending a trade that already has
-delivery operations; and
-carrying delivery operations, facility and transport links, rights and cash-out
+a payment that crosses a binding's edge; and carrying rights and cash-out
 across an amendment.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).

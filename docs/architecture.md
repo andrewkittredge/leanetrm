@@ -1,5 +1,9 @@
 # Architecture and domain contracts
 
+D477: a gas service account is one pipeline pool for its trade's life; an
+amendment records its continuation onto the successor obligation, and the
+head's bindings decide which of its obligations acts for a gas day.
+
 D473: a recorded gas payment's lineage and revision reference name a binding;
 a payment is a fact and is never apportioned between bindings by the system.
 

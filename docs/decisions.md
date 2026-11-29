@@ -8677,3 +8677,57 @@ Not included: an account that a successor binding's obligation would reuse
 under the same pipeline account reference still refuses
 (`gas_operations_pool_continuity`); whether a new binding continues an existing
 service account is a question for amending a trade with operations.
+
+## D477 — Delivery operations carry across a running gas amendment
+
+Extends D470 and D476. Selected by the owner on 2026-11-29 (the recommended
+policies): only delivery operations dated on or after the effective day refuse
+an amendment; the same pipeline account continues, held by the retained binding
+to the day before the effective day and by the successor from it; plans before
+the effective day stay, and a current plan on or after it refuses until it is
+re-planned.
+
+A request, balance statement or imbalance agreement of the trade's accounts for
+a gas day on or after the effective day refuses with `gas_amendment_operations`:
+it would be left on a binding that no longer governs its day, and these facts
+are immutable. A current facility plan, a current facility adoption or a current
+route allocation plan that allocates the trade such a day refuses with
+`gas_amendment_planned`; replacing it with a plan that no longer allocates the
+trade that day lifts the refusal, and once the amendment is made the day is
+planned on the successor's obligation. Facility days, their targets and their
+creating obligations are facility setup, not the trade's operations, and do not
+refuse. Earlier operations and plans stay with the binding that keeps their day.
+The writer reads every recorded fact; a pinned eligibility read reads those its
+knowledge cutoff holds, as payments do (D473).
+
+The amendment carries the trade's service accounts in its own transaction,
+under the catalog write lock, once its revision has its bindings and
+obligations. For each account whose obligation held the effective day in the
+earlier head, `trading.gas_service_continuations` records the successor's
+obligation that states the same physical side again, under the code that
+`require_gas_running_terms` already uses. A side the successor does not state
+carries nothing. The account, its service terms and their validity are
+unchanged; no account is created.
+
+An account acts, for a gas day, on whichever of its obligations has the binding
+of the head that governs the day. Bindings of one revision do not overlap and
+complementary bindings meet at the effective day, so the retained binding holds
+the account to the day before it and the successor from it, with no gap and no
+overlap. A later amendment from an earlier day, which drops a binding, is read
+the same way. A day none of its obligations governs is its origin obligation's,
+whose binding refuses it with `gas_operations_binding` (D476). Requests,
+statements, imbalance agreements, their responses and applications, service
+anchors, nomination batches and the pipeline outlook use that obligation; a
+read states it for each account as `obligation_id`.
+
+A service names one of its account's own obligations, and its validity lies
+within the days their bindings of the head govern together. Naming any other
+obligation for an existing pipeline account, including another trade's, still
+refuses with `gas_operations_pool_continuity`.
+
+Rejected. Ending each account's validity and opening a new account on the
+successor: a pipeline account is one external pool (`gas_service_pool`), and a
+second account would split its balances and statements. Inferring the account's
+obligation from the latest continuation before a day: an amendment from an
+earlier day drops later bindings, so only the head's bindings say which
+obligation governs a day.

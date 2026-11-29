@@ -131,7 +131,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             ), days AS(
               SELECT * FROM unnest($4::uuid[],$5::date[]) AS d(obligation,day)
             ), eligible AS(
-              SELECT a.id,days.day FROM trading.gas_service_accounts a JOIN days ON days.obligation=a.origin_obligation_id
+              SELECT a.id,days.day FROM trading.gas_service_accounts a JOIN days ON days.obligation=security.gas_service_obligation(a.catalog_id,a.id,days.day)
               CROSS JOIN LATERAL(SELECT active,valid_from,valid_to FROM trading.gas_service_versions v
                 WHERE(v.catalog_id,v.account_id)=(a.catalog_id,a.id) ORDER BY revision DESC LIMIT 1)v
               WHERE a.catalog_id=$1 AND v.active AND days.day>=v.valid_from AND days.day<v.valid_to
