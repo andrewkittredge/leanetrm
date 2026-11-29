@@ -37,7 +37,7 @@ test('the operating workspace preserves the selected display zone in its saved S
 test('operating Side cards start empty and preserve repeated sources, independent payments and exact ordered transport',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
  const result=await evaluate(`(async()=>{
   const {setupStructuredPower}=await import('/structured-power-view.js');const host=document.getElementById('physical-power-page');host.hidden=false;let last=Promise.resolve();
-  const widget=setupStructuredPower(host,{api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
+  const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
   const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title)?.querySelector('input,select,textarea');
   const set=(parent,title,value)=>{const n=field(parent,title);if(!n)throw Error('Missing '+title);n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));};
   set(host,'Saved operating facility version','facility/1');await last;set(host,'Valuation','fixed');

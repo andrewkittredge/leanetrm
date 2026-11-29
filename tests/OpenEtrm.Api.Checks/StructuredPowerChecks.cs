@@ -73,6 +73,8 @@ public static class StructuredPowerChecks
         Equal(result.Valuation.Sides.Length,4);Equal(result.ClosingState!.Quantities[0].Quantity.Numerator,"0");
         Equal(result.Valuation.Sides[0].Rows[0].State,OpenEtrm.MarketData.Power.VolumeState.Forecast);
         Equal(result.Valuation.Sides[0].Rows[0].PriceUnitLabel,"USD/MWh");
+        var displayRow=JsonSerializer.SerializeToElement(result.Valuation.Sides[0].Rows[0]);
+        Equal(displayRow.TryGetProperty("ValueTiming",out var timing)?timing.GetString():null,"UtcPaymentDay");
         Equal(result.Valuation.Sides[0].Rows[0].EvidenceId,null);
         Equal(JsonSerializer.Serialize(result),JsonSerializer.Serialize(StructuredPowerPreview.Calculate(f.Data,frame,saved,frame.At,request)));
         Reject("battery_simultaneous",()=>StructuredPowerPreview.Calculate(f.Data,frame,saved,frame.At,request with{BatteryDispatch=[new("1","1","1")]}));

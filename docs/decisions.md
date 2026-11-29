@@ -355,7 +355,7 @@ remaining bounds are recorded with the executable consumers in the linked contra
 | D304 | Fit stored volatility surfaces under an explicit vol model, as risk-queue jobs, for viewing only | Decided by the owner, 2026-11-02 ([vol-surfaces.md](vol-surfaces.md)): rich/cheap is market implied volatility minus the fit, for every solved series; the page shows a heat map, a 3D surface and per-expiry smiles; a vol model is a named, versioned slot (`IVolModel`) with one model now, chosen explicitly by every fit and read, echoed in each response and persisted on each revision with the solver policy `american_futures_option_crr_v1` (an unknown model raises `vol_model_unknown`); surfaces are stored bitemporally; the pilot gets the example data; and fits run as background jobs, because the first synchronous fit took 11.7 s against a 5 s budget. Implementation increment, 2026-11-02, for the rest. The surface is view-only: option valuation, risk and close are unchanged, with no vega, vol shock or surface value. The first model, `smile_quadratic_log_moneyness_v1`, fits σ̂ = a + b·k + c·k² in k = ln(K/F) per expiry by equally weighted least squares in `LatticeDecimal`, from each strike's out-of-the-money solved volatility; fewer than five strikes spanning F, or a smile not positive over the fitted range, is a labelled per-expiry gap. Revisions are immutable and ride the trading publication protocol (`trading.publications`, `trading.knowledge_receipts`, `security.trading_visible`), keyed by exact product version, settlement date and model; a revision's inputs are the frame's valuation instant, stored on the revision, and every observation the calibration consumed, pinned exactly: each series' option and underlying settlements and the discount-curve points behind its discount factor to expiry. D238 recording returns a request's first outcome, keeps the key's latest revision for identical inputs and refuses different content for them as `vol_surface_nondeterministic` (checked against the latest revision only), and records a new revision when the valuation instant or any pinned observation differs; `inputsRevised` covers every pinned observation, discount-curve points included. The stored digest is the worker's SHA-256 of its canonical serialization, compared with the content when a refit is recorded; it is not a digest of the stored `jsonb`. Every listed series is listed, an expired one as `option_expired`; an expiry whose series have all expired is itself `option_expired`, is off the strike axis and is not drawn; a product with no live series is refused with `option_expired`, and one whose live series all fall outside the discount curve with `discount_coverage`. The jobs are kind `vol_surface_fit_v1` on the retained risk-job queue, under its lease, attempt, cancellation and security-generation rules; runtime is recorded, not enforced, and Risk-page job lists exclude fit jobs. Reading needs `ReadMarketData` and `ReadTrades`, since revisions ride trading visibility; submitting needs `PublishMarketData`, `ReadTrades` and `ReadMarketData` in the current workspace, and the submit operation refuses a context not captured from current knowledge with `historical_read_only` and holds a share lock on the knowledge clock until it commits; authority is rechecked by the worker before the fit and at publication; agents cannot fit. The agent option catalog becomes `trades.futures_option_catalog_v2` with required `product` and `expiry` arguments, and v1 is removed, because the example's 141 series no longer fit the unchanged 64 KiB tool-result bound in one result, and one product's series (50,229 bytes for ON) exceeded the check's 75% margin of it. The page's `options/catalog` read is unchanged. |
 | D306 | Let the page assistant set up and run statistical VaR through bounded reads | Owner-directed, 2026-11-03. The Risk page's VaR catalog (695 KB), aligned history (130 KB) and reports (parametric 1.34 MB; historical larger, with its full scenario matrix) for a two-factor synthetic book each exceed the unchanged 64 KiB tool-result bound, so classifying them would only refuse. Four Risk-page reads run the page's own code under the same permissions (`RunScenario`, `ReadTrades`, `ReadMarketData`) and the question's exact context pins. `portfolio/risk/statistical/setup` returns the catalog's history, parametric and historical capabilities and pricing policy for a scope. `portfolio/risk/parametric/summary` runs the same history alignment and delta-normal calculation as the page and returns its exact VaR, ES, deviation and mean per native measure, coverage, each factor's per-session price types, calibration rank and book/factor contributions ranked by size. `portfolio/risk/historical/summary` runs the same full-PV historical simulation and returns, per native measure, base, mean, VaR and ES, tail mass and quantile ties, book and trade allocations, and the scenarios carrying quantile or tail weight with their business dates, largest loss first; an explicitly requested matching parametric comparison adds its exact estimates. `portfolio/risk/historical/sample` returns one scenario of that study: its dates, each factor's from/to price, change and price types, each partition's loss and every holding's base PV, scenario PV and loss. Each amount the page shows becomes `{value, display}` through the tool amount display (D114) at the default money precision; the exact value is kept and the historical report itself carries no display strings. Books are named by id and factors by position, so each label appears once. Every policy stays explicit in the request; a history without a captured manifest is captured first under the same retained pins, and a non-retained context refuses. An unknown scenario refuses with `risk_historical_sample`. The projections are bounded by scope, not by the admission limits: roughly 150 trades in one measure, a 95% tail of 2,048 samples across three measures, or about 150 holdings in one scenario exceed the tool bound, and the assistant then receives the ordinary explicit `result_too_large` refusal after the calculation, never a partial result. The scenario read checks the scenario and the study's availability (`risk_historical_unavailable`) before pricing and does not run a requested comparison. Nothing is written, so none needs approval; queuing a VaR job is unchanged. See [the assistant workspace](assistant-workspace.md). |
 | D318 | Author curves from a rolling date-mapping window with explicit, matching terms | Owner-directed, 2026-11-04 ([curve-definitions.md](curve-definitions.md)). A curve names its commodity, location, quote, delivery profile, contract kind (with an exact futures product for futures), an exact published date-mapping version and how many of its positions it carries, its settlement target, a direct price rule and explicit missing-price and interpolation policies; none is defaulted. Contracts roll because the mapping resolves against the context date; the curve adds no roll rule, and publishers supply each close's marks. Curves are defined on Curves & prices and previewed at the header's selected close, in that close's exact context (current knowledge on its date, or the selected historical context on that date); schedules and date mappings stay on their own Settings page. Terms the contract and the curve both name must be equal: a futures product's and an index target's commodity, location, currency, unit and multiplier, and each futures position matches exactly one series of an executable product by delivery period and known last-trading instant. A preview reads reference terms and resolves its mapping in one exact retained context. Futures settle to their exchange settlement, OTC forwards to one published index. Index spreads, hourly physical settlement (nodal LMP), forwards settling to futures, formula contracts, carry-forward or interpolated prices and linear interpolation are shown as Coming soon and refused. First increment: catalog and read-only preview operations and the Curves step of Schedules & date mappings; durable versions follow in D358; D359 admits published interest-rate definitions into market revisions and prices from them, and D362 admits contract curves |
-| D334 | Close by regional session; the latest close for a session and business day is in force | Owner decisions and implementation recorded in [regional closes](regional-closes.md); design calls await review. Refines D162 and D219: a close names an exact versioned close session (clock, local cutoff, business calendar, curves) and an explicit business day, and its UTC instant is the session cutoff on that day. For each session and business day the close with the highest publication order is in force, evaluated on read; earlier ones are history and are refused for new work (`close_replaced`). A close must carry exactly its session's curves; nothing is carried forward. Recording needs a per-session grant. Every view, historical ones included, reads the close in force; this lifts only the knowledge-time checks on the close and its pins and is a recorded exception to the knowledge-cutoff rule. Saved results keep their exact close; pilot reports disclose replacement, while portfolio-job disclosure and historical worker close-session binding remain documented limitations. Each person's chosen session is remembered; no session is chosen for anyone. Only recorded closes are closes; unrecorded snapshots are working data offered separately, and built-in demo frames are seeded as session closes. Existing closes are retired and deployments reseeded (migration 0202 refuses a non-empty close history). Implemented in the repository; hosted activation requires separate qualification |
+| D334 | Close by regional session; the latest close for a session and business day is in force | Historical close exception superseded by D375. Original owner decisions and implementation recorded in [regional closes](regional-closes.md); design calls await review. Refines D162 and D219: a close names an exact versioned close session (clock, local cutoff, business calendar, curves) and an explicit business day, and its UTC instant is the session cutoff on that day. For each session and business day the close with the highest publication order is in force, evaluated on read; earlier ones are history and are refused for new work (`close_replaced`). A close must carry exactly its session's curves; nothing is carried forward. Recording needs a per-session grant. Every view, historical ones included, reads the close in force; this lifts only the knowledge-time checks on the close and its pins and is a recorded exception to the knowledge-cutoff rule. Saved results keep their exact close; pilot reports disclose replacement, while portfolio-job disclosure and historical worker close-session binding remain documented limitations. Each person's chosen session is remembered; no session is chosen for anyone. Only recorded closes are closes; unrecorded snapshots are working data offered separately, and built-in demo frames are seeded as session closes. Existing closes are retired and deployments reseeded (migration 0202 refuses a non-empty close history). Implemented in the repository; hosted activation requires separate qualification |
 
 | D412 | Keep consumed facility parameters separate from saved operating rights, their independent Sides and evidenced REC ownership | Decided 2026-11-16; [facility contract](operating-facilities.md), [trading and inventory contract](structured-power-trading.md), [details](#d412--operating-facility-versions-and-supplied-plan-previews). Extend exact reference locations with consumed physical/model parameters. Book complete exclusive supplied-plan rights through retained membership-owned schedules; compare separately booked financial hedges under shared scenarios. Standalone REC forwards own delivery/consideration Sides; durable manual inventory uses exact serial evidence, delivery capacity, certified history and idempotent commands. GUI consumers use those same authorized operations. Optimization and external registry submission remain separate. |
 
@@ -8206,7 +8206,7 @@ fingerprint. One that changes the dumped schema's text, or the dump's form,
 still stops for operator review. The updater has no other check of the
 database's release: the Compose hash covers the installed file, and the
 database container is the operator's to recreate (see
-[Database patch image](hosted-pilot.md#database-patch-image-postgresql-187)).
+[Historical database patch qualification](hosted-pilot.md#historical-database-patch-qualification-postgresql-186-to-187)).
 Another major release needs another data directory, whose system identifier
 differs from the baseline's; that path was not exercised for this decision.
 
@@ -8585,6 +8585,66 @@ is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
 
+## D473 — Monthly assessment crude purchases retain receipt-based cash corrections
+
+The selected bounded purchase composes an owned physical crude Side, a concrete
+monthly assessment consideration Side and an optional independently signed fixed
+fee. The Trade applies its external standard-volume quantity once. Each booked
+physical membership owns its delivery schedule. Exact units, grade, custody,
+parties, quote, calendar, captured publication clock and source objects are
+database relationships, with no inferred conversion or financial fallback.
+
+Consideration uses the equally weighted arithmetic mean of one exact direct
+assessment series over the selected month's eligible publication dates, plus
+an explicit signed differential. Each future publication has an independently
+selected forecast source. Due publications require one terminal visible final
+head. Conflicts, missing observations and preliminary corrections refuse final
+cash and due-actual pricing. Accepted historical evidence retains its exact pins.
+Pre-delivery PV and generic scenario repricing reuse the inherited Side contract;
+the existing in-term valuation boundary remains unchanged.
+
+The booked provisional price and provisional/final due dates are explicit.
+Receipt-specific determinations replace the prior exact entitlement without
+consuming quantity twice. A component sequence rounds the cumulative exact
+entitlement once to the currency's retained minor units, ties to even; each
+contribution is the difference between successive rounded totals. Documents and
+external cash allocations do not recalculate that entitlement. Zero or negative
+prices can create credits and refunds, with original payments retained.
+
+Credit application requires a reviewed explicit amount between two issued,
+opposite-signed open obligations on the same trade, consideration membership and
+currency. It cannot exceed either balance or record external cash. Ordinary
+final settlement keeps its booked UTC payment date; corrections, refunds and
+late final obligations require an entered due date. No automatic netting or
+implicit reuse of a correction's due date is permitted.
+
+The delivery sequence and qualification gates are recorded in the
+[indexed crude contract](indexed-crude-cash.md). This decision records the
+selected behavior and its bounded local implementation. The linked contract
+records native, historical, concurrent, upgrade and browser qualification and
+keeps LNG actuals/cash and in-term valuation as separate milestones.
+
+## D474 — Price-index names belong to reference presentation
+
+Decided 2026-11-28. Extend D164/D263 with a price-index name, using the same
+scoped write/seal permissions, reviewed commit, immutable cloned reference
+revision and item history. Each edit retains typed source and target index
+foreign keys. Applying it proves unchanged economic fields and reference keys.
+A name does not identify an index and need not be unique.
+
+Index selectors and summaries read names for exact catalog/revision/code keys
+under the request's authority and context. Current presentation can use the
+applied display revision; historical presentation keeps original source
+metadata. Names never replace calculation references or affect valuation inputs.
+Category and global search match the applied name as literal text. UI labels
+omit appended technical codes while links and submitted commands retain them.
+
+Existing index rows acquire a nullable name without inferred backfill. Until an
+explicit name is supplied, presentation formats the existing code readably;
+this fallback is neither stored nor used to resolve a business reference.
+Migration 0425 guards the replaced functions and preserves existing edit receipts. Qualification and
+consumer coverage are recorded in [reference data](reference-data.md#price-index-names-d474).
+
 ## D475 — A recorded gas payment names the binding whose schedule it settles
 
 Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
@@ -8820,3 +8880,4 @@ obligation from the latest continuation before a day: an amendment from an
 earlier day drops later bindings, so only the head's bindings say which
 obligation governs a day. Carrying an account onto a side restated at another
 point, pipeline or unit: it would mix two pools' balances and statements.
+

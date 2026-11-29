@@ -31,7 +31,7 @@ selection rule.
 
 ## Authoring and publication
 
-Scheduling → Facilities & delivery → Delivery setup → Crude oil offers Save, Validate and Publish. Each field is
+Reference Data → Locations & delivery → Delivery setup → Crude oil offers Save, Validate and Publish. Each field is
 selected explicitly. Validation checks typed references, standard-volume
 compatibility, and exactly one qualified monthly forward/fixing per covered
 month; it does not assert that market prices are available on every market date.
@@ -124,11 +124,14 @@ consideration/optional handling fee, and explicit undiscounted contractual PV.
 The original quote multiplier is retained. Delivery beginning at or before the
 valuation instant refuses this pre-delivery valuation profile.
 
-Delivery-to-cash operations for the new separate-master bindings deliberately
-refuse with `crude_mapped_lifecycle` before operational writes. Existing imported
-v1 assignments retain their independently qualified receipts, inventory and cash
-workflow. Extending those joins and contracts to maintained delivery masters is
-remaining work; native booking is not evidence of that qualification.
+The [monthly assessment purchase profile](indexed-crude-cash.md) supports owned
+receipts and cash through the exact saved delivery mapping and its standard-volume
+equivalence policy. Grade and custody retain the delivery revision; monetary
+quantities retain the pricing revision. Both catalogs' connected unit definitions
+must agree, and current authority over the delivery catalog is required.
+Fixed-price separate-master bookings still refuse with `crude_mapped_lifecycle`
+before operational writes. Existing imported v1 assignments retain their
+independently qualified receipts, inventory and cash workflow.
 
 Production activation additionally requires operator-supplied exact custody
 handoff references and reviewed installation data. A public terminal name alone

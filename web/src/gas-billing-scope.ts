@@ -1,3 +1,4 @@
+import {displayExactInstant} from './market-view.js';
 import {cloneRead} from './read-references.js';
 import {zonedInput} from './user-time.js';
 import {renderRegularTable} from './regular-table.js';
@@ -54,11 +55,12 @@ export function setupGasBillingScope(host:HTMLElement,o:{api:Api;act:(work:()=>P
   preview.disabled=blocked||!choices;next.hidden=!page?.hasMore;next.disabled=blocked||!page?.hasMore;
   once.disabled=enroll.disabled=blocked||!choices?.canEnroll||!reviewed;
  }
+ function showPolicies(){const selected=policy.value;options(policy,(choices?.policies??[]).map(p=>[JSON.stringify([p.id,p.revision,p.mode]),`${p.mode==='review'?'Review proposals':'Automatic original bills'} · ${p.id} · revision ${p.revision} · ${displayExactInstant(p.from_at,o.zone())} to ${displayExactInstant(p.until_at,o.zone())}`]));policy.value=selected;}
  async function context(){if(!business.value||!due.value)throw Error('Choose the processing business date and time.');return{convention:'gas_processing_instant_utc_v1',businessDate:business.value,evaluationAt:await dueTime.instant(),knowledgeMode:'current',retained:null};}
  load.onclick=()=>void o.act(async()=>{
   const version=++generation,actor=o.identity(),value=await o.api<Choices>('gas/billing/enrollment-choices',await context());
   if(version!==generation||actor!==o.identity())return;choices=value;reviewed=false;page=undefined;source=undefined;table.replaceChildren();
-  options(books,value.books.map(b=>[b.id,b.name]));options(policy,value.policies.map(p=>[JSON.stringify([p.id,p.revision,p.mode]),`${p.mode==='review'?'Review proposals':'Automatic original bills'} · ${p.id} · revision ${p.revision} · ${p.from_at} to ${p.until_at}`]));
+  options(books,value.books.map(b=>[b.id,b.name]));policy.value='';showPolicies();
   options(final,value.selectionPolicies.map(p=>[p,p==='final_allocated_billing_v1'?'Manual final allocations':'Accepted facility allocations']));
   options(profile,value.profiles.map(p=>[p,p==='gas_final_daily_entry_cash_v1'?'Daily entry cash: retained share and quantity part':'Whole daily fixed cash']));
   options(rounding,[[value.roundingPolicy,'Currency minor units, ties to even']]);options(discovery,[[value.discoveryPolicy,'Reassess the complete selected scope']]);
@@ -95,5 +97,5 @@ export function setupGasBillingScope(host:HTMLElement,o:{api:Api;act:(work:()=>P
   reviewed=false;status.textContent='Processing is scheduled. Use its job row to pause or view results.';sync();
  }
  once.onclick=()=>void o.act(()=>save(false));enroll.onclick=()=>void o.act(()=>save(true));sync();
- return{sync,reset(){generation++;choices=undefined;page=undefined;source=undefined;reviewed=false;form.reset();dueTime.clear();expiryTime.clear();table.replaceChildren();status.textContent='';root.open=false;sync();},refresh(){dueTime.refresh();expiryTime.refresh();showZone();invalidate();}};
+ return{sync,reset(){generation++;choices=undefined;page=undefined;source=undefined;reviewed=false;form.reset();dueTime.clear();expiryTime.clear();table.replaceChildren();status.textContent='';root.open=false;sync();},refresh(){dueTime.refresh();expiryTime.refresh();showZone();showPolicies();invalidate();}};
 }

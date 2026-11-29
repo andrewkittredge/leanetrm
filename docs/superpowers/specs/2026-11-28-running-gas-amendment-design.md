@@ -224,8 +224,8 @@ Automatic daily billing reads bindings too (D477): discovery lists each binding'
 days, an occurrence names its binding, and a job saved before an amendment
 keeps billing the days its terms still govern; a day the amendment moved, or a
 job evaluated before the amendment's terms were in force, is refused by name and
-scheduled again under the latest terms. Facility targets and delivery operations
-are unchanged.
+scheduled again under the latest terms. D477 leaves facility targets and
+delivery operations as they were; D478 acts on them per binding.
 
 With billing reading bindings, an amendment may follow a billed day. A
 determination for a gas day on or after the effective day refuses the

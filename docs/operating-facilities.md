@@ -186,7 +186,7 @@ unauthorized reads and deterministic replay under an exact retained context.
 They verify synthetic battery value 610, thermal guaranteed/consumption values
 760/840 and solar value 500 in the selected quote currency, plus 7 MWh of
 fixed-profile replacement exposure. Gross supplied-plan rows carry no fabricated
-meter evidence. Run from the repository with Python 3.10+, stock PostgreSQL 16+
+meter evidence. Run from the repository with Python 3.12+, stock PostgreSQL 19
 and the SDK pinned by `global.json`, supplying their installed binary paths:
 
 ```sh

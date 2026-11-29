@@ -1,4 +1,6 @@
+import {userTime} from './user-time-display.js';
 import {button,choices,element,field,group,help,input,resultTable,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
+import {referenceName} from './market-view.js';
 import {utcMicrosecondText} from './price-authoring-model.js';
 
 type Reference={revision:{catalogId:string;revisionId:string};code:string};
@@ -12,7 +14,7 @@ type ProductInspection={capture:Inspection;product:ProductChoice;block:string;av
  expectedIntervals:number;missingIntervals:number;complete:boolean;state:string;formattedAverage:string|null;
  days:{operatingDate:string;expectedIntervals:number;missingIntervals:number;state:string;formattedAverage:string|null}[]};
 
-export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOptions,selection:()=>Publication|undefined){
+export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOptions,selection:()=>Publication|undefined,label=(key:Reference)=>referenceName(undefined,key.code)){
  const fields=element('fieldset');fields.className='price-authoring-preview';
  fields.append(element('h3','Captured hourly prices'),help('Inspect a possible match to an existing PJM hourly source. This does not save a source binding or qualify prices as final settlements.'));
  const index=select('power-publication-index'),source=select('power-publication-source'),market=select('power-publication-market');
@@ -35,7 +37,7 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
  function ticket(){const at=generation,key=contextKey(),values=inputs();return ()=>at===generation&&key===contextKey()&&values===inputs();}
  function reset(){
   clear();context=contextKey();const p=selection();
-  choices(index,p?.indices.map(i=>({value:i.key.code,label:i.key.code}))??[]);
+  choices(index,p?.indices.map(i=>({value:i.key.code,label:label(i.key)}))??[]);
   choices(source,[]);choices(market,[{value:'DA',label:'Day-ahead'},{value:'RT',label:'Real-time'}]);
   products=[];choices(product,[]);choices(block,[]);choices(averaging,[]);
   from.value=through.value=known.value='';sync();
@@ -68,8 +70,8 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
  }
  function renderCapture(host:HTMLElement,response:Inspection){
   host.append(help(`Collected prices · not qualified final settlements. ${response.expectedIntervals} expected intervals · ${response.missingIntervals} missing. Source match inspected; no binding saved.`));
-  host.append(help(`Known at · ${response.knownAt} · Knowledge context ${response.contextId}`));
-  const rows=element('div');resultTable(rows,['Interval start · UTC','Interval end · UTC',`Captured price · ${response.unitLabel}`,'Provider revision','Batch','Known at · UTC'],response.rows.map(r=>[r.start,r.end,r.price.value,r.revision===null?'—':String(r.revision),r.batchId,r.knownAt]));host.append(rows);
+  const known=help('');known.append(userTime(response.knownAt,o.zone(),'Known at · ',` · Knowledge context ${response.contextId}`));host.append(known);
+  const rows=element('div');resultTable(rows,['Interval start','Interval end',`Captured price · ${response.unitLabel}`,'Provider revision','Batch','Known at'],response.rows.map(r=>[userTime(r.start,o.zone()),userTime(r.end,o.zone()),r.price.value,r.revision===null?'—':String(r.revision),r.batchId,userTime(r.knownAt,o.zone())]));host.append(rows);
  }
  async function inspect(){
   clear();const request=captureRequest(),valid=ticket();

@@ -13,6 +13,7 @@ def run_checks(query, manifest, target_revision):
         'units': 'unit_code', 'exchanges': 'exchange_code',
         'clearing_houses': 'clearing_house_code',
         'futures_products': 'futures_product_code', 'futures_series': 'futures_series_code',
+        'price_index_definitions': 'price_index_code',
     }
     # Populate only declared writable columns. The same invalid records must be
     # rejected with a foreign-key violation, including when generated selectors
@@ -62,4 +63,4 @@ def run_checks(query, manifest, target_revision):
       VALUES('{manifest['tenantId']}','{manifest['workspaceId']}','{catalog}','{other_source}',1,
        '{target_revision}','{uuid4()}','{actor}','{{}}','{{}}','2020-12-17T00:00:00Z')
     """)
-    print('PASS reference integrity: source and target items for nine types; activation exact source', flush=True)
+    print('PASS reference integrity: source and target items for ten types; activation exact source', flush=True)

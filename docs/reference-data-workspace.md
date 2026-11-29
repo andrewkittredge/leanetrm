@@ -13,9 +13,9 @@ authors needed one read-only SQL function, `security.reference_display_history`
 in migration 0130, so Phase 1 adds a schema head that needs the usual hosted
 schema release window.
 
-## Why
+## Original problem before Phase 1
 
-The Reference data page today is one "Show" dropdown of 24 categories, a search
+Before D263, the Reference data page was one "Show" dropdown of 24 categories, a search
 limited to the chosen category, a raw table per category and a separate editor
 card where the row is chosen again from a second dropdown. One exchange futures
 product is spread across four categories (Futures products, Futures contracts,

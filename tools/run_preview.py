@@ -109,6 +109,7 @@ def main():
     parser.add_argument('--gas-setup-check',action='store_true',help='Qualify versioned gas setup authoring and trade pins')
     parser.add_argument('--crude-lifecycle-check',action='store_true',help='Qualify crude receipts, inventory disposition and delivery-to-cash operations')
     parser.add_argument('--physical-crude-check',action='store_true',help='Qualify native fixed-volume crude booking and retained execution')
+    parser.add_argument('--indexed-crude-check',action='store_true',help='Qualify native indexed crude booking and receipt cash')
     parser.add_argument('--lng-cargo-check',action='store_true',help='Qualify native LNG cargo booking, exact references and saved Incoterms')
     parser.add_argument('--physical-gas-check',action='store_true',help='Qualify physical gas preview, durable schedules and booking UI operations')
     parser.add_argument('--demo-instruments-check',action='store_true',help='Verify mixed synthetic PPA and heat-rate bookings, blotter and risk')
@@ -267,6 +268,7 @@ def main():
     if args.gas_setup_check or args.gas_composition_check or args.gas_amendments_check or args.gas_indexed_check or args.gas_in_term_check or args.deal_ticket_check or args.gas_daily_quantity_check or args.gas_delivery_quantity_check or args.gas_imbalance_check or args.gas_charges_check or args.gas_pricing_check or args.gas_exercise_check or args.gas_swing_check or args.gas_swing_workload_check or args.facility_quantity_check: args.physical_gas_check=True
     if args.demo_instruments_check or args.gas_indexed_check or args.gas_in_term_check: args.check=True
 
+    if args.indexed_crude_check: args.physical_crude_check=True
     if args.retained_schedule_check or args.physical_gas_check or args.physical_crude_check or args.lng_cargo_check: args.check=True
     if args.gas_basis_demo_check: args.check=True
     gas_demo=args.with_gas_basis_demo or args.gas_basis_demo_check or args.physical_assistant_check
@@ -425,10 +427,14 @@ def main():
                 from gas_in_term_fixture import add_fixture as add_in_term_fixture
                 reference,market,security,manifest=add_in_term_fixture(reference,market,security,manifest)
         swing_chain=[]
+        crude_indexed_chain=[]
         swing_successors=[]
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
+            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424'):
+                crude_indexed_chain.append(migration)
+                continue
             if args.assistant_workspace_check and migration.name=='0415_assistant_page_identities.sql':
                 from check_fact_anchor_upgrade import run_checks as check_assistant_page_upgrade
                 check_assistant_page_upgrade(query,migration,number='0415',guard='assistant_page_identity_upgrade',
@@ -741,8 +747,8 @@ def main():
             check_booked_program_schema(query)
         if args.physical_crude_check or args.physical_assistant_check:
             from crude_fixture import prepare as prepare_crude
-            reference,market,manifest=prepare_crude(reference,market,manifest)
-            if args.crude_setup_check:
+            reference,market,manifest=prepare_crude(reference,market,manifest,indexed=args.indexed_crude_check)
+            if args.crude_setup_check or args.indexed_crude_check:
                 from crude_fixture import prepare_delivery
                 market,manifest=prepare_delivery(market,manifest)
                 from crude_fixture import DELIVERY_CATALOG,UNRELATED_CATALOG
@@ -1271,6 +1277,9 @@ def main():
                 from check_lng_retained import run_checks as check_lng_retained
                 check_lng_retained(url,query,manifest,lng_receipt)
             elif args.physical_crude_check:
+                if args.indexed_crude_check:
+                    from check_indexed_crude_upgrade import run_checks as check_indexed_upgrade
+                    check_indexed_upgrade(url,query,manifest,crude_indexed_chain)
                 from check_physical_crude_preview import run_checks as check_crude,run_shape_checks as check_crude_shapes
                 if args.crude_setup_check:
                     from check_crude_setup_editor import run_checks as check_crude_setup,run_resolution_authority_check
@@ -1296,12 +1305,15 @@ def main():
                     from check_crude_inventory_sales import run_checks as check_crude_inventory_sales
                     check_crude_inventory_sales(url,query,manifest,crude_receipt)
                 check_crude_portfolio(url,crude_receipt,run_worker=crude_risk_worker)
+                if args.indexed_crude_check:
+                    from check_indexed_crude import run_checks as check_indexed_crude
+                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker)
                 if args.browser_check:
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     # Full-page recovery scenarios repeatedly reload facts and valuation for the accumulated fixture.
                     # Keep each action bounded separately from the complete booking, corrections and sales suite.
-                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--crude-setup' if args.crude_setup_check else '--physical-crude'],cwd=ROOT,env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'},check=True,timeout=900)
+                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--indexed-crude' if args.indexed_crude_check else '--crude-setup' if args.crude_setup_check else '--physical-crude'],cwd=ROOT,env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'},check=True,timeout=900)
             elif args.physical_assistant_check:
                 from check_physical_assistant import run_checks as check_physical_assistant
                 physical_assistant=check_physical_assistant(url,query,manifest,fake_provider,gas_demo_fixture,dotnet,app_env,temporary)

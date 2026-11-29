@@ -16,7 +16,7 @@ crude.clocks=[{code:'utc',kind:'fixed_offset',fixed_offset_seconds:0}];
 
 async function init(evaluate,kind,catalog,pending){
  await evaluate(`(async()=>{sessionStorage.clear();window.catalog=${JSON.stringify(catalog)};window.requests=[];window.historical=false;window.snapshot='frame';window.editorErrors=[];${pending?`sessionStorage.setItem('${kind}-setup-command:synthetic',${JSON.stringify(JSON.stringify(pending))});`:''}
- window.editor=(await import('/${kind}-setup-editor.js')).${kind==='gas'?'setupGasConfiguration':'setupCrudeConfiguration'}({api:async(path,body)=>{requests.push({path,body});if(path.includes('/catalog'))return structuredClone(catalog);if(path.endsWith('/preview'))return {presentValue:'80',currency:{code:'USD'},curve:'curve'};${!pending?"if(path.endsWith('/save')){catalog.proposal={id:body.operationId,state:'draft',base_setup_id:body.baseSetupId,configuration:body.configuration};return {setupId:body.operationId,state:'draft',operationId:body.operationId};}":''}return ${JSON.stringify(pending?{setupId:pending.body.setupId??pending.body.operationId,state:pending.path.endsWith('/save')?'draft':'published',operationId:pending.body.operationId}: {valid:true,points:[]})};},act:async work=>{try{await work();}catch(e){editorErrors.push(e.message);}},busy:()=>false,actor:()=>'synthetic',historical:()=>historical,source:()=>${kind==='gas'?"snapshot":"({snapshotId:snapshot})"},marketLabel:()=> 'Header context'});await editor.load();})()`);
+ window.editor=(await import('/${kind}-setup-editor.js')).${kind==='gas'?'setupGasConfiguration':'setupCrudeConfiguration'}({zone:()=> 'America/Chicago',api:async(path,body)=>{requests.push({path,body});if(path==='time/inspect')return {candidates:[{instant:({'2021-01-01T00:00':'2021-01-01T06:00:00Z','2021-02-01T00:00':'2021-02-01T06:00:00Z'})[body.localTime],offset:'-06:00'}]};if(path.includes('/catalog'))return structuredClone(catalog);if(path.endsWith('/preview'))return {presentValue:'80',currency:{code:'USD'},curve:'curve'};${!pending?"if(path.endsWith('/save')){catalog.proposal={id:body.operationId,state:'draft',base_setup_id:body.baseSetupId,configuration:body.configuration};return {setupId:body.operationId,state:'draft',operationId:body.operationId};}":''}return ${JSON.stringify(pending?{setupId:pending.body.setupId??pending.body.operationId,state:pending.path.endsWith('/save')?'draft':'published',operationId:pending.body.operationId}: {valid:true,points:[]})};},act:async work=>{try{await work();}catch(e){editorErrors.push(e.message);}},busy:()=>false,actor:()=>'synthetic',historical:()=>historical,source:()=>${kind==='gas'?"snapshot":"({snapshotId:snapshot})"},marketLabel:()=> 'Header context'});await editor.load();})()`);
 }
 const helpCheck="[...document.querySelectorAll('#host select')].filter(s=>!s.hidden).every(s=>{const help=document.getElementById(s.getAttribute('aria-describedby'));return help&&help.textContent.length>10&&!help.closest('label');})";
 
@@ -66,6 +66,10 @@ test('crude opens a sole contextual binding and new forms use sole choices and t
   await init(evaluate,'crude',crude);
   assert.equal(await evaluate("document.querySelector('#cs-binding').value"),'synthetic_binding');
   assert.equal(await evaluate("document.querySelector('#cs-grade').disabled"),true,'opening the sole binding does not edit it');
+  for(const id of ['cs-preview-from','cs-preview-to']){
+   assert.equal(await evaluate(`document.getElementById(document.querySelector('#${id}').getAttribute('aria-describedby')).textContent`),'Definition for '+id.slice(3));
+   assert.equal(await evaluate(`document.querySelector('#${id}').nextElementSibling.getAttribute('aria-describedby')`),id+'-help','the repeated-hour offset shares its instant field definition');
+  }
   await evaluate("(async()=>{document.querySelector('#cs-new').click();await new Promise(r=>setTimeout(r,0));})()");
   for(const [key,wanted] of [['commodity','crude'],['grade','grade'],['facility','site'],['custodyPoint','custody'],['clock','utc'],['policy','same_volume'],['from','2021-01-01'],['to','2021-02-01']])assert.equal(await evaluate(`document.querySelector('#cs-${key}').value`),wanted);
   assert.equal(await evaluate("document.querySelector('#cs-code').value"),'');
@@ -119,6 +123,9 @@ test('crude shows field definitions and reads a historical header without enabli
   assert.deepEqual(await evaluate("requests.at(-1).body.calendarPolicy"),{implementation:'side_calendar_policy_v1',delivery:{applicable:true,calendar:crude.sideCalendars[0].reference},observation:{applicable:false,calendar:null},payment:{applicable:false,calendar:null}});
   assert.equal(await evaluate("requests.at(-1).body.knowledgeMode"),'context');
   assert.equal(await evaluate("requests.at(-1).body.snapshotId"),'frame');
+  assert.equal(await evaluate("requests.at(-1).body.deliveryFrom"),'2021-01-01T06:00:00Z');
+  assert.equal(await evaluate("requests.at(-1).body.deliveryTo"),'2021-02-01T06:00:00Z');
+  assert.deepEqual(await evaluate("requests.filter(r=>r.path==='time/inspect').map(r=>r.body.timeZone)"),['America/Chicago','America/Chicago']);
   await evaluate("document.querySelector('#cs-calendar-delivery').value='';document.querySelector('#cs-calendar-delivery').dispatchEvent(new Event('change'))");
   assert.equal(await evaluate("document.querySelector('#cs-value').textContent"),'','calendar changes invalidate delivery value');
   await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});

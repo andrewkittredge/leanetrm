@@ -6,6 +6,11 @@ delivery month, and adjustment notes for determinations made after it. A
 document is a record of which determinations it covers. It creates no payable,
 rounds nothing, proves no payment, and is not rendered, numbered or sent.
 
+D471 extends the read and document assessment across the retained bindings of an
+amended trade. Each payment day belongs to its binding; equal slot numbers on
+different bindings are different claims. This requires migration 0418 and is newer
+than the [verified hosted release](hosted-pilot.md#verified-release-baseline).
+
 ## Scope policy
 
 `gas_trade_month_gross_v1` is selected explicitly on every preview and issue
@@ -22,7 +27,8 @@ and retained on the document.
   `index_convention`). A trade with no billable payment day in a month has no
   bill for it.
 - The **expected days** of a billable payment are the retained gas days of its
-  physical source inside the month and the payment's own dates.
+  physical source inside the month, the payment's own dates and its binding's
+  coverage. Completeness is checked by binding, payment slot and gas day.
 - Payments we pay and payments we receive are totalled separately. No amount
   across the two is stored or returned.
 
@@ -50,8 +56,10 @@ determination's due instant; a document states no due date of its own.
 A payment keeps its booked direction. A negative price or a correcting credit
 changes the amount inside that payment's own total.
 
-A month that holds determinations of an earlier instrument of the trade
-refuses with `gas_bill_revision`. Billing an amended trade is separate work.
+A month can hold determinations of multiple retained instruments of the trade.
+A determination outside the selected revision's binding/payment/day coverage
+refuses with `gas_bill_revision`; a successor's payment cannot stand in for an
+earlier binding's claim.
 
 ## Operations
 
@@ -98,8 +106,9 @@ Open **Scheduling → Gas → Trade deliveries**, select the booked instrument a
 choose **Billing & corrections**. **Monthly bills** follows the daily
 determinations it gathers.
 
-- Each payment of the trade is listed as covered or not covered, with the
-  reason.
+- Each payment of the trade is listed with its binding coverage and as covered
+  or not covered, with the reason. Line labels resolve the payment by slot and
+  gas day within that coverage.
 - Each delivery month is offered with its state. An incomplete month states
   how many payment days lack a determination; reviewing it names them and
   offers nothing to issue. An issued month, and a month the read refuses for
@@ -126,9 +135,6 @@ Limits of the screen:
 - A working view whose business time precedes the trade's latest revision can
   review a document that the writer then refuses with `gas_bill_conflict`.
   The read does not say so beforehand.
-- A line is labelled with the payment the current trade revision has at the
-  line's cash slot. After an amendment that changes the trade's payments, a
-  line of an earlier document can carry the current payment's label.
 - A retained request whose original never committed, and whose month another
   account has since changed, can only be checked or retried. It cannot be
   discarded from the screen. Daily determinations behave the same.

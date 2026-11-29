@@ -3,6 +3,12 @@
 Status: locally implemented with the bounded qualification recorded below.
 Production activation remains a separate release gate.
 
+Monthly assessment purchases use the separate
+[`crude_indexed_receipt_cash_v1` contract](indexed-crude-cash.md). That profile
+retains receipt-specific price determinations, issued documents, payments and
+reviewed credit applications, and supports exact maintained delivery mappings.
+The fixed-price profiles described below retain their original behavior.
+
 ## Selected contract
 
 The first operational profile, `physical_crude_receipt_cash_v1`, applies to an

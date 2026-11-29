@@ -1,3 +1,4 @@
+import {zonedInput} from './user-time.js';
 import {cloneRead} from './read-references.js';
 import {sideCalendar,referenceCalendarChoices,type SideCalendarCatalogRow} from './side-calendar.js';
 import {setupVersionLabels} from './setup-versions.js';
@@ -9,15 +10,17 @@ type Version={id:string;state:'draft'|'published';base_setup_id:string|null;publ
 type Catalog={sideCalendars:SideCalendarCatalogRow[];deliveryReferences:CrudeReferenceData;sources:{definitionRevisionId:string;curve:string;name:string;suggestedDeliveryPeriod?:{from:string;to:string}|null}[];clocks:ClockRow[];quantityPolicies:{code:string;label:string}[];versions:Version[];proposals:Version[];contextSetups:Version[];proposal:Version|null;fieldDescriptions:Record<string,string>;canSave:boolean;canPublish:boolean};
 type Pending={path:string;body:Record<string,unknown>;uncertain:boolean};
 
-export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>Promise<T>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;actor:()=>string;historical:()=>boolean;source:()=>{snapshotId:string};marketLabel:()=>string}){
+export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>Promise<T>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;actor:()=>string;historical:()=>boolean;source:()=>{snapshotId:string};marketLabel:()=>string;zone:()=>string}){
  const root=document.getElementById('crude-setup-page')!;
  root.classList.add('delivery-setup');
  root.innerHTML=`<section class="card"><h2>Crude delivery setup</h2><p>Connect a grade, facility and custody point to an existing monthly assessment curve.</p>
  <div class="gas-setup-toolbar"><label>Delivery binding<select id="cs-binding"></select></label><input id="cs-version" type="hidden"><button id="cs-new" type="button" class="secondary">New binding</button><button id="cs-revise" type="button" class="secondary">Edit binding for this context</button></div><p class="field-help">Choose a published binding to inspect it, then edit a copy or create a new binding. Saved drafts are unpublished proposals. Save, check and publish are separate steps.</p>
  <div id="cs-proposals" class="field-help"></div><p id="cs-starting-values" class="field-help" hidden></p><form id="cs-fields" class="schedule-fields"><label>Binding code<input id="cs-code" required pattern="[a-z][a-z0-9_.-]{0,63}"></label><label>Commodity<select id="cs-commodity" required></select></label><label>Grade<select id="cs-grade" required></select></label><label>Facility<select id="cs-facility" required></select></label><label>Custody point<select id="cs-custodyPoint" required></select></label><label>Pricing source<select id="cs-source" required></select></label><label>Delivery clock<select id="cs-clock" required></select></label><label>Quantity relationship<select id="cs-policy" required></select></label><label>Valid from<input id="cs-from" type="date" required></label><label>Valid to · exclusive<input id="cs-to" type="date" required></label></form>
  <p id="cs-coverage" class="field-help"></p><p id="cs-version-state" role="status"></p><div class="schedule-actions"><button id="cs-save" type="button">Save draft</button><button id="cs-validate" type="button">Check saved draft</button><button id="cs-publish" type="button">Publish checked draft</button><button id="cs-retry" type="button" hidden>Retry original change</button></div><p id="cs-status" role="status"></p></section>
- <section class="card"><h3>Delivery value in this context</h3><p>Value an explicit delivery period and volume using the contextual published binding and the header’s prices. Delivery dates do not change the header’s As of or knowledge cutoff. The result is undiscounted; cash consideration and fees are separate obligations.</p><p id="cs-market"></p><div class="schedule-fields"><label>Delivery from · UTC<input id="cs-preview-from" type="datetime-local" step="1"></label><label>Delivery to · exclusive UTC<input id="cs-preview-to" type="datetime-local" step="1"></label><label>Total standard volume<input id="cs-quantity" inputmode="decimal"></label></div><button id="cs-preview" type="button">Calculate delivery value</button><p id="cs-value" role="status"></p></section>`;
+ <section class="card"><h3>Delivery value in this context</h3><p>Value an explicit delivery period and volume using the contextual published binding and the header’s prices. Delivery dates do not change the header’s As of or knowledge cutoff. The result is undiscounted; cash consideration and fees are separate obligations.</p><p id="cs-market"></p><div class="schedule-fields"><label>Delivery from · <span data-user-time-zone></span><input id="cs-preview-from" type="datetime-local" step="1"></label><label>Delivery to · exclusive · <span data-user-time-zone></span><input id="cs-preview-to" type="datetime-local" step="1"></label><label>Total standard volume<input id="cs-quantity" inputmode="decimal"></label></div><button id="cs-preview" type="button">Calculate delivery value</button><p id="cs-value" role="status"></p></section>`;
  const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+ const fromTime=zonedInput(get<HTMLInputElement>('cs-preview-from'),o.zone,o.api),toTime=zonedInput(get<HTMLInputElement>('cs-preview-to'),o.zone,o.api);
+ root.querySelectorAll<HTMLElement>('[data-user-time-zone]').forEach(node=>node.textContent=o.zone());
  const value=(id:string)=>get<HTMLInputElement|HTMLSelectElement>(id).value;
  const sourceKey=(p:{definitionRevisionId:string;curve:string})=>JSON.stringify([p.definitionRevisionId,p.curve]);
  let catalog:Catalog|undefined,selected:Version|undefined,base:string|null=null,dirty=false,valid=false,newEntry=false,deliveryDatesTouched=false,epoch=0,previewEpoch=0,pending:Pending|undefined;
@@ -83,7 +86,7 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
   get<HTMLSelectElement>('cs-policy').replaceChildren(new Option('Choose quantity relationship…',''),...c.quantityPolicies.map(p=>new Option(p.label,p.code)));
   get('cs-coverage').textContent='Choose each physical reference separately. Saving validates the maintained delivery relationship; publication configures the pricing source for new trades.';
   get('cs-market').textContent=o.marketLabel();
-  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input,label select'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
+  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input[id],label select[id]'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
   const v=id&&c.proposal?.id===id?c.proposal:undefined;
   open(v&&eligible(v)?v:v?c.contextSetups.find(h=>h.configuration.code===v.configuration.code):c.contextSetups.length===1?c.contextSetups[0]:undefined);
  }
@@ -124,8 +127,9 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
   const id=selected?.id,e=epoch,actor=o.actor();if(!id||dirty)throw Error('Choose a published binding.');
   const from=value('cs-preview-from'),to=value('cs-preview-to'),quantity=value('cs-quantity');if(!from||!to||!quantity)throw Error('Choose delivery instants and total standard volume.');
   const version=previewEpoch,calendarPolicy=calendar.read();
-  const utc=(s:string)=>s+(s.length===16?':00Z':'Z');
-  const result=await o.api<{presentValue:string;currency:{code:string};curve:string}>('crude-setup/preview',{...o.source(),setupId:id,knowledgeMode:'context',deliveryFrom:utc(from),deliveryTo:utc(to),quantity,calendarPolicy});
+  const deliveryFrom=await fromTime.instant(),deliveryTo=await toTime.instant();
+  if(e!==epoch||version!==previewEpoch||actor!==o.actor()||selected?.id!==id)return;
+  const result=await o.api<{presentValue:string;currency:{code:string};curve:string}>('crude-setup/preview',{...o.source(),setupId:id,knowledgeMode:'context',deliveryFrom,deliveryTo,quantity,calendarPolicy});
   if(e===epoch&&version===previewEpoch&&actor===o.actor()&&selected?.id===id)get('cs-value').textContent=`Delivery value: ${result.presentValue} ${result.currency.code} · ${result.curve}`;
  });
  for(const id of ['cs-preview-from','cs-preview-to','cs-quantity'])get(id).oninput=()=>{clearPreview();};

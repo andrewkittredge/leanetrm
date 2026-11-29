@@ -36,7 +36,7 @@ public sealed record SavedPricePublicationOccurrence(Guid Id, PricePublicationOc
 public sealed record PricePublicationChoice(ReferenceKey Reference, string Name);
 public sealed record PricePublicationIndexChoice(ReferenceKey Key, ReferenceKey Commodity, ReferenceKey Location,
     ReferenceKey Quote, PriceUnit Unit, string Name)
-{public string UnitLabel{get;init;}="";}
+{public string UnitLabel{get;init;}="";public string CommodityName{get;init;}="";public string LocationName{get;init;}="";}
 public sealed record PricePublicationCatalog(Guid CatalogId, ReferenceRevision References, bool CanEdit, bool CanIngest,
     ImmutableArray<PricePublisher> Publishers, ImmutableArray<PricePublicationDefinition> Publications,
     ImmutableArray<PricePublicationChoice> Commodities, ImmutableArray<PricePublicationIndexChoice> Indices,

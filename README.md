@@ -8,8 +8,10 @@ numerical policies and retained source lineage make calculations auditable;
 corrections never overwrite history. It is aimed at shops that need trade capture
 and risk with explicit inputs and a retained calculation history.
 
-> **Status:** a foundation, not a finished product. Try it as a disposable local
-> preview on synthetic data. Nothing here is production-qualified.
+> **Status:** an implemented baseline with a controlled hosted deployment and
+> bounded verification. See the [verified release](docs/hosted-pilot.md#verified-release-baseline)
+> for the deployed version and limits. Use synthetic data for local previews;
+> broader workflows and installation-specific production qualification remain open.
 
 For a worked PPA example, follow the [PPA tester guide](docs/experimental-ppa-testing.md)
 for synthetic booking, graphical break-even pricing and settlement previews.
@@ -18,28 +20,33 @@ The mandatory [instrument contract](docs/instrument-contracts.md) requires every
 financial product to derive from `Instrument`. Futures and exchange-traded options
 are the only Side-free products; all others must compose concrete Sides that own
 their schedules and PV. Independent signed memberships and trade quantities remain
-separate. The current composition refactor and its qualification gates are
+separate. Implemented composition and remaining qualification work are
 recorded in [the plan](docs/plan.md).
 
 ## What works today
 
-- **Trade capture:** futures, listed American options on futures, financial gas and
-  power swaps, factor swaps and PPAs with exact party references and retained
+- **Trade capture:** futures, listed American and European options on futures,
+  financial gas and power swaps, factor swaps and PPAs with exact party references and retained
   history. **New trade** groups instruments by product family. From a supported
   position in the Blotter, review an amendment, close-out or quantity-adjustment
   draft, or run risk for that trade. See the [Blotter workbench](docs/blotter-workbench.md).
 - **Physical gas:** fixed-quantity delivery with independent fixed or daily indexed
   consideration and fixed fee sides in the [deal ticket](docs/deal-ticket.md), explicit
-  fuel links, multi-month booking and versioned delivery setup. Future compositions
-  support amendments before operational/facility relationships exist. Contractual
+  fuel links, multi-month booking and versioned delivery setup. Committed master
+  also supports [running amendments](docs/physical-gas-side.md#running-amendments-d470)
+  from an effective gas day, stated in the deal ticket, plus reviewed daily billing
+  and monthly bills across bindings. These require migrations 0417–0419 and are newer than the verified
+  hosted release. Recorded payments, automatic billing and operational adapters
+  across those bindings remain limited as described in that contract. Contractual
   pre-delivery net MTM and interactive/queued scenario risk retain independent
   physical and payment forecasts. Started booked compositions retain remaining
   value, accrued unsettled cash and recorded payments under the explicit
   undiscounted policy.
   Manual nominations, acknowledgments, schedule adoption and imbalance reconciliation
   reuse retained daily quantities. Independent owned stock, operator claims/debts
-  and commodity loans retain their holdings and surviving cash; commercial invoice
-  issuance and broader physical settlement remain work. See
+  and commodity loans retain their holdings and surviving cash. Reviewed daily
+  cash determinations support [monthly bills and adjustment notes](docs/gas-monthly-bills.md);
+  commercial invoice issuance and broader physical settlement remain work. See
   [delivery operations](docs/gas-delivery-operations.md),
   [billing](docs/gas-cash-billing.md) and [owned holdings](docs/gas-owned-holdings.md)
 - **Gas services.** Park and Loan supports title transfer with a fixed fee or a fee
@@ -199,8 +206,8 @@ started storage rights from measured inventory, and dispatch and metered perform
 structured power rights. Broader futures settlement, inventory costing,
 post-delivery crude valuation and PPA cash acceptance and payment also remain open.
 Other gaps include EVT and operating backtests, broader agent credential
-management, production qualification and general swap/PPA portfolio execution
-from compact retained programs. See the
+management, broader workload and installation qualification, and general swap/PPA
+portfolio execution from compact retained programs. See the
 [delivery plan](docs/plan.md). If you want to help with any of these, start with
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -221,8 +228,8 @@ and sign-on your security team requires.
 
 **Support.** Ongoing fixes, upgrades and new products under an annual agreement.
 
-LeanETRM is not production-qualified yet. A pilot is how you find out what that
-would take for your book.
+The hosted release evidence does not qualify your book or integrations. A pilot
+establishes what your installation would still need before production.
 
 Contact: Joe Isaac, [joe@trustygenius.com](mailto:joe@trustygenius.com) or
 [LinkedIn](https://www.linkedin.com/in/jmisaac).
@@ -321,10 +328,10 @@ original USD examples.
 - [Operating policies, user preferences and process configuration](docs/operational-limits.md)
 - [Local verification and CI](docs/verification.md)
 
-The wider documents specify the intended system; they are not claims of implemented
-functionality or production qualification. The intended hosted domain is
-leanetrm.com. No hosted service or deployment is implied by this repository's
-current status.
+The documents distinguish implemented contracts, dated verification and proposed
+work. Historical plans and benchmark environments are not current setup instructions.
+The [hosted release baseline](docs/hosted-pilot.md#verified-release-baseline) records
+what was verified on leanetrm.com; committed features can be newer than that release.
 
 ## Development
 

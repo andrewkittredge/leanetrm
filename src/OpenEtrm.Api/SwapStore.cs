@@ -259,6 +259,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   foreach(var market in markets)
   {
    data=market.Data;frame=market.Frame;
+   var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
    var customProjections=await CustomCurves.ProjectionChoices(connection,database,data,frame,ct);
    foreach(var curve in data.Definitions["curves"])
    {
@@ -266,7 +267,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
    var quote=One(data.Quotes.Where(q=>q.Key.Code==curve.Text("quote_code")));
    if(target.Text("kind")!="index"||quote.Kind!=QuoteKind.Outright)continue;
    var samplings=SwapObservationCompatibility.SupportedSamplings(data,curve);
-   var settlementIndices=PriceSettlementInputs.CompatibleIndices(data,quote).Where(index=>index.Code!=target.Text("index_a_code")).ToArray();
+   var settlementIndices=PriceSettlementInputs.CompatibleIndices(data,quote,names).Where(index=>index.Code!=target.Text("index_a_code")).ToArray();
    // Retained terms remain inspectable without acquiring new-pricing eligibility.
    var retainedIndex=retained?.DefinitionRevisionId==data.DefinitionRevision.RevisionId&&
     new[]{retained.Floating,retained.FirstFloating}.Concat(retained.Scheduled is {} scheduled?new[]{scheduled.First,scheduled.Second}.SelectMany(s=>s.Periods).Select(p=>p.Floating):[]).Any(side=>side?.Curve==curve.Text("code")&&side.Index==target.Text("index_a_code"));
@@ -289,7 +290,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
     .Select(p=>new{p.Label,p.Reference,p.SelectedInContext,samplings=p.Reference.Selection==CustomCurveProjectionBinding.SupportedSelection?
      new[]{new{resetFrequency="monthly",averagingMethod="none"}}:p.Reference.Selection==CustomCurveProjectionBinding.ContainingDeliverySelection?
       new[]{new{resetFrequency="monthly",averagingMethod="none"},new{resetFrequency="daily",averagingMethod="arithmetic"}}:
-      new[]{new{resetFrequency="daily",averagingMethod="arithmetic"}}}).ToArray(),definitionRevisionId=data.DefinitionRevision.RevisionId,primitiveEntrySupported=!samplings.IsEmpty||settlementIndices.Length>0,curve=curve.Text("code"),index=target.Text("index_a_code"),settlementIndices,commodity=curve.Text("commodity_code"),currencyCode=quote.Currency.Code,currency=currency.Text("display_code"),
+      new[]{new{resetFrequency="daily",averagingMethod="arithmetic"}}}).ToArray(),definitionRevisionId=data.DefinitionRevision.RevisionId,primitiveEntrySupported=!samplings.IsEmpty||settlementIndices.Length>0,curve=curve.Text("code"),curveName=curve.Text("name"),index=target.Text("index_a_code"),indexName=names.Name(data.ReferenceRevision,target.Text("index_a_code")),settlementIndices,commodity=curve.Text("commodity_code"),currencyCode=quote.Currency.Code,currency=currency.Text("display_code"),
     fixingConvention=data.Definitions["index_fixing_observations"].Any(f=>f.Text("index_code")==target.Text("index_a_code"))?IndexFixing.SupportedImplementation:null,
     fixingUnavailableReason=data.Definitions["index_fixing_observations"].Any(f=>f.Text("index_code")==target.Text("index_a_code"))?null:"This index has no qualified fixing schedule for the selected observations.",
     quantityCode=quote.Quantity.Code,powerQuantitySupported=quantity.Text("unit_code")=="megawatt_hour"&&quantity.Text("dimension_code")=="energy",quantityChoices=DraftQuantities(data,quote.Quantity),unit=unit.Text("symbol"),quoteMultiplier=quote.Multiplier.ToString(),minimumPrice=quote.Minimum.ToString(),maximumPrice=quote.Maximum.ToString(),

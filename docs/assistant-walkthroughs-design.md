@@ -1,10 +1,16 @@
 # Page digests and visible walkthroughs
 
-Status: approved for local implementation; per-slice qualification is recorded in
+Status: historical approved design; per-slice qualification and the current
+`turns_v23` contract are recorded in
 [the implementation contract](assistant-walkthroughs.md). Baseline `2fdcd927`: `turns_v12`, D311;
 D312–D315 record the approved slices. Extend the [existing assistant](assistant-workspace.md)
 and `TurnWorker` loop. Backend evidence/plans/values; typed browser presentation.
 No generated pages/code or model-call prefetch.
+
+The fixed-guidance requirements below describe the original design. They were
+superseded by installation-owned prompts: no digest or walkthrough is requested
+automatically, and tool availability alone does not require a model call. See
+[current prompt ownership](ai-assistant.md#76-prompt-and-conversation-memory).
 
 ## D312 — Server page digest (slice 4.1)
 

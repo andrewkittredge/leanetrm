@@ -52,6 +52,7 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
         definition switch
         {
             Crude.CrudeValuationAssignment a when a.QuantityEquivalence is not null => "crude_valuation_assignment_v2",
+            Crude.RetainedCrudeInstrument c when !c.Assessments.IsEmpty => "retained_indexed_crude_instrument_v1",
             PpaInstrument p=>p.TermImplementation,
             ProfileQuantity p when !p.HourlyFactors.IsDefaultOrEmpty=>"ppa_profile_quantity_v2",
             FloatingSidePeriod p when !p.ContractObservations.IsDefaultOrEmpty=>"floating_side_period_v4",
@@ -85,6 +86,7 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
                 if (field.Name == nameof(Crude.CrudeValuationAssignment.QuantityEquivalence) &&
                     value is Crude.CrudeValuationAssignment { QuantityEquivalence: null }) continue;
                 if(field.Name==nameof(ProfileQuantity.HourlyFactors)&&value is ProfileQuantity profileIdentity&&profileIdentity.HourlyFactors.IsDefaultOrEmpty)continue;
+                if(field.Name==nameof(Crude.RetainedCrudeInstrument.Assessments)&&value is Crude.RetainedCrudeInstrument { Assessments.IsEmpty:true })continue;
                 var selected=field.GetValue(value);
                 if(selected is null && value is Gas.RetainedGasMember &&
                     field.Name is nameof(Gas.RetainedGasMember.SourceSlot) or nameof(Gas.RetainedGasMember.QuantityPolicy)
