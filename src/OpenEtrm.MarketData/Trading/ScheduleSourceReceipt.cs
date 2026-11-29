@@ -10,6 +10,7 @@ public sealed record ScheduleVolumeEvidence(AssetVolume Volume):ScheduleSourceEv
 public sealed record ScheduleCapacityEvidence(AssetKey Asset,AssetVersion Version,DeliveryInterval Interval,string Measure):ScheduleSourceEvidence;
 public sealed record ScheduleDiscountEvidence(SidePaymentFactor Factor):ScheduleSourceEvidence;
 public sealed record ScheduleContractObservationEvidence(ContractObservationLookup Lookup,ContractObservationPrice Resolution):ScheduleSourceEvidence;
+public sealed record ScheduleAssessmentEvidence(AssessmentPriceLookup Lookup,ContractObservationPrice Resolution):ScheduleSourceEvidence;
 public sealed record ScheduleDatedPriceEvidence(IndexPriceLookup Lookup,ResolvedPeriodPrice Resolution):ScheduleSourceEvidence;
 public sealed record ScheduleNativePriceEvidence(PreparedCurve Curve,IntervalPriceResolution Resolution,
     LocationAssignment? Assignment,ExactUnitPrice Price,SchedulePriceFacts State):ScheduleSourceEvidence;

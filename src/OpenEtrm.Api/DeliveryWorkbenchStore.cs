@@ -81,7 +81,14 @@ public sealed partial class DeliveryWorkbenchStore(PreviewDatabase database)
         var position=positions.SingleOrDefault()??throw new MarketDataException("delivery_workbench_source","Retain the exact visible purchase trade.");
         if(position.Head.Text("direction")!="1")throw new MarketDataException("delivery_workbench_profile","Select a purchase receipt trade for the transfer delivery profile.");
         var facts=await Native(c,"SELECT security.read_crude_lifecycle($1,$2)::text",ct,Catalog,trade);
-        var assessment=CrudeLifecycleStore.DeliveryAssessment(facts,scope.At);
+        DeliveryAssessment assessment;
+        if(facts.GetProperty("head").OptionalText("profile")==PhysicalCrudeStore.IndexedProfile)
+        {
+            facts=await Native(c,"SELECT security.read_crude_indexed_cash($1,$2)::text",ct,Catalog,trade);
+            var inputs=await CrudeIndexedCashStore.Parse(c,facts,ct);
+            assessment=new CrudeOwnedReceiptDeliveryBehavior().Assess(new(inputs.Physical,inputs.Receipts,scope.At));
+        }
+        else assessment=CrudeLifecycleStore.DeliveryAssessment(facts,scope.At);
         return new{profile=CrudeProfile,ownerId=await Owner(c,false,ct),context=scope.Context,at=scope.At,historical=!scope.Working,scopeId=trade,
             forms=Empty,configuration=Empty,canRecord=false,canConfigure=false,assessment,assessmentQuantityLabel=position.Physical.Text("unit")+" · certified standard volume",
             nativeActions=new[]{new{label="Open receipt, dispatch and correction operations",tradeId=trade,bindingId=position.Binding,revision=int.Parse(position.Head.Text("revision"),System.Globalization.CultureInfo.InvariantCulture),instrumentType="physical_crude",tab="delivery"}},

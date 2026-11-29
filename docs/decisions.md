@@ -8467,3 +8467,42 @@ financial fallback, retained-input rewrite or automatic failover. The deployment
 operator still verifies the current physical system identity independently.
 Other major transitions and recovery timelines remain separate decisions.
 See the [contract, operator sequence and qualification](postgresql-upgrade.md).
+
+## D472 — Monthly assessment crude purchases retain receipt-based cash corrections
+
+The selected bounded purchase composes an owned physical crude Side, a concrete
+monthly assessment consideration Side and an optional independently signed fixed
+fee. The Trade applies its external standard-volume quantity once. Each booked
+physical membership owns its delivery schedule. Exact units, grade, custody,
+parties, quote, calendar, captured publication clock and source objects are
+database relationships, with no inferred conversion or financial fallback.
+
+Consideration uses the equally weighted arithmetic mean of one exact direct
+assessment series over the selected month's eligible publication dates, plus
+an explicit signed differential. Each future publication has an independently
+selected forecast source. Due publications require one terminal visible final
+head. Conflicts, missing observations and preliminary corrections refuse final
+cash and due-actual pricing. Accepted historical evidence retains its exact pins.
+Pre-delivery PV and generic scenario repricing reuse the inherited Side contract;
+the existing in-term valuation boundary remains unchanged.
+
+The booked provisional price and provisional/final due dates are explicit.
+Receipt-specific determinations replace the prior exact entitlement without
+consuming quantity twice. A component sequence rounds the cumulative exact
+entitlement once to the currency's retained minor units, ties to even; each
+contribution is the difference between successive rounded totals. Documents and
+external cash allocations do not recalculate that entitlement. Zero or negative
+prices can create credits and refunds, with original payments retained.
+
+Credit application requires a reviewed explicit amount between two issued,
+opposite-signed open obligations on the same trade, consideration membership and
+currency. It cannot exceed either balance or record external cash. Ordinary
+final settlement keeps its booked UTC payment date; corrections, refunds and
+late final obligations require an entered due date. No automatic netting or
+implicit reuse of a correction's due date is permitted.
+
+The delivery sequence and qualification gates are recorded in the
+[indexed crude contract](indexed-crude-cash.md). This decision records the
+selected behavior and its bounded local implementation. The linked contract
+records native, historical, concurrent, upgrade and browser qualification and
+keeps LNG actuals/cash and in-term valuation as separate milestones.

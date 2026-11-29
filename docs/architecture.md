@@ -1,5 +1,14 @@
 # Architecture and domain contracts
 
+D472 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
+A concrete monthly assessment cash Side composes with the existing physical
+crude Side. Actual publications and explicitly mapped forecasts have separate
+exact-version source relationships. Receipt quantities, price determinations,
+documents, payments and reviewed credit applications retain independent facts.
+The bounded local implementation includes native admission, retained history,
+scenario risk, populated upgrades and the ticket-to-cash workflow. Qualification
+and remaining boundaries are recorded in that contract.
+
 D469 qualifies an explicit [PostgreSQL 18 to 19 transition](postgresql-upgrade.md).
 Existing catalogs retain their source lineage and immutable owner coordinates;
 a private continuity receipt binds that lineage to one verified successor
