@@ -97,12 +97,17 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
             return entry.Kind switch
             {
                 "document"=>(CrudeIndexedCashEvent)new CrudeIndexedDocument(id,n+1,at,[..Rows(r,"determinations").Select(x=>x.GetGuid())],[..Rows(r,"adjusts").Select(x=>x.GetGuid())]),
-                "payment"=>new CrudeIndexedPayment(id,n+1,at,r.Id("determination_id"),new(Number(r,"amount"),unit.Currency)),
+                "payment"=>Payment(r,id,n+1,at,unit.Currency,"determination_id"),
                 _=>new CrudeIndexedCreditApplication(id,n+1,at,r.Id("payable_id"),r.Id("receivable_id"),new(Number(r,"amount"),unit.Currency))
             };
         }).ToImmutableArray();
         return new(terms,physical,receipts,determinations,events);
     }
+    private static CrudeIndexedCashEvent Payment(JsonElement row,Guid id,int ordinal,DateTimeOffset at,ReferenceKey currency,string target)
+        => row.TryGetProperty("allocations",out var allocations)
+            ? new CrudeIndexedAllocatedPayment(id,ordinal,at,new(Number(row,"amount"),currency),
+                [..allocations.EnumerateArray().Select(a=>new CrudeIndexedPaymentAllocation(a.Id("determinationId"),new(Number(a,"amount"),currency)))])
+            : new CrudeIndexedPayment(id,ordinal,at,row.Id(target),new(Number(row,"amount"),currency));
     public async Task<object> Read(NpgsqlConnection c,CrudeIndexedReadRequest request,ScheduleContext? selected,CancellationToken ct)
     {
         var scope=await Scope(c,request.Context,selected,ct);
@@ -148,9 +153,18 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
         paid=value.Paid.Amount.ToString(),unissuedPayable=value.UnissuedPayable.Amount.ToString(),unissuedReceivable=value.UnissuedReceivable.Amount.ToString(),
         balances=value.Balances.Select(b=>new{b.DeterminationId,b.DocumentId,amount=b.Amount.Amount.ToString(),paid=b.Paid.Amount.ToString(),applied=b.Applied.Amount.ToString(),open=b.Open.Amount.ToString(),b.DueAt})};
     private static FacilityQuantityContext Context(JsonElement body) => body.GetProperty("context").Deserialize<FacilityQuantityContext>(Json)??throw Invalid();
-    private async Task<JsonElement> Prepare(NpgsqlConnection c,(ScheduleContext Context,DateTimeOffset At,bool Working) scope,JsonElement body,string kind,CancellationToken ct)
+    private async Task<JsonElement> Prepare(NpgsqlConnection c,(ScheduleContext Context,DateTimeOffset At,bool Working) scope,JsonElement body,string kind,CancellationToken ct,bool capturedWorkingPreview=false)
     {
-        if(!scope.Working)throw new MarketDataException("historical_read_only","Return to working data to review a new cash operation.");
+        if(!scope.Working)
+        {
+            if(!capturedWorkingPreview)throw new MarketDataException("historical_read_only","Return to working data to review a new cash operation.");
+            // A working assistant question retains its certified cutoff. Native
+            // admission still verifies every current fact against that exact cut;
+            // this read-only preview cannot advance knowledge or write a fact.
+            var request=JsonNode.Parse(body.GetRawText())!.AsObject();
+            request["context"]=JsonSerializer.SerializeToNode(new FacilityQuantityContext(scope.Context.EffectiveOn??throw Invalid(),"current",null,OperationalBusinessContext.Convention),Json);
+            body=JsonSerializer.SerializeToElement(request,Json);
+        }
         var preview=await LifecycleNative.Read(c,"SELECT security.preview_crude_indexed_cash($1,$2,$3::jsonb,$4,$5)::text",ct,Catalog,kind,body.GetRawText(),scope.At,scope.Context.ContextId!.Value);
         var state=await Native(c,body.Id("tradeId"),ct);await Verify(c,state,preview.GetProperty("calculation"),scope.At,ct);
         return preview;
@@ -158,13 +172,14 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
     public async Task<JsonElement> Preview(NpgsqlConnection c,JsonElement body,string kind,ScheduleContext? selected,CancellationToken ct)
     {
         var scope=await Scope(c,Context(body),selected,ct);
-        return await Bound(c,scope,()=>Prepare(c,scope,body,kind,ct),ct);
+        return await Bound(c,scope,()=>Prepare(c,scope,body,kind,ct,database.AssistantRequest?.Invoke()?.CapturedWorkingRead==true),ct);
     }
-    public async Task<JsonElement> Save(NpgsqlConnection c,JsonElement body,string kind,CancellationToken ct)
+    public async Task<JsonElement> Save(NpgsqlConnection c,JsonElement body,string kind,CancellationToken ct,Action? validate=null)
     {
         var old=await LifecycleNative.Read(c,"SELECT security.crude_lifecycle_status($1,$2,$3::jsonb||jsonb_build_object('commandKind',$4::text))::text",ct,
             Catalog,body.Id("operationId"),body.GetRawText(),"indexed_"+kind);
         if(old.TryGetProperty("eventId",out _))return old;
+        validate?.Invoke();
         var scope=await Scope(c,Context(body),null,ct);
         _=await Bound(c,scope,()=>Prepare(c,scope,body,kind,ct),ct);
         return await LifecycleNative.Read(c,"SELECT security.record_crude_indexed_cash($1,$2,$3::jsonb,$4,$5)::text",ct,Catalog,kind,body.GetRawText(),scope.At,scope.Context.ContextId!.Value);
@@ -206,7 +221,7 @@ public sealed class CrudeIndexedCashStore(PreviewDatabase database)
         CrudeIndexedCashEvent? fact=kind switch
         {
             "document"=>new CrudeIndexedDocument(id,ordinal,at,[..Rows(data,"determinationIds").Select(x=>x.GetGuid())],[..Rows(data,"adjusts").Select(x=>x.GetGuid())]),
-            "payment"=>new CrudeIndexedPayment(id,ordinal,at,data.Id("determinationId"),new(Number(data,"amount"),input.Terms.Unit.Currency)),
+            "payment"=>Payment(data,id,ordinal,at,input.Terms.Unit.Currency,"determinationId"),
             "credit_application"=>new CrudeIndexedCreditApplication(id,ordinal,at,data.Id("payableId"),data.Id("receivableId"),new(Number(data,"amount"),input.Terms.Unit.Currency)),
             _=>null
         };

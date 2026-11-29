@@ -1,5 +1,12 @@
 # Delivery plan and acceptance criteria
 
+D482 closes the indexed crude payment, stale-review and assistant entry gaps.
+One external transfer can explicitly allocate to several open obligations.
+After a stale rejection the operator can compare the rejected review's exact
+source identities with the replacement, including unchanged price values.
+The native browser path covers final adjustment, allocated payment, lost-response
+retry, correction and refund. Fixed-price LNG actuals and cash are the next slice.
+
 D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. D481 amends a trade that already has

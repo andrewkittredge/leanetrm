@@ -13,6 +13,40 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Indexed crude transfers and assistant entry (D482)
+
+Local checks on 29 November 2026 extend checkout
+`41e1ad484982dc72c858ec3a5614296a62d520dc`. The owned disposable environment uses
+stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. These results do not activate production.
+
+- Managed indexed cash checks cover exact multi-obligation payment conservation,
+  duplicate targets, sign, currency, over-allocation and unchanged legacy cash.
+- Typed API and assistant workspace checks cover required/unknown fields,
+  exact decimal strings, mandatory approval, operating-date/cutoff scope and
+  preservation of the reviewed command identity.
+- Native checks cover one 16,000 transfer clearing the original 15,000 remainder
+  and 1,000 adjustment, cross-trade refusal, competing payments, separate credit
+  application, retained payment history and cash-neutral physical quantity.
+- Populated upgrades retain fixed-price and indexed payment rows, immutable
+  program bytes and raw pre-upgrade command outcomes, including uppercase UUIDs
+  and numeric JSON amounts. Guard probes refuse changed predecessor bodies,
+  owners, configuration, privileges and execution flags atomically.
+- The real assistant provider fixture runs typed discovery, a captured working
+  preview, proposal, approval, retry and a historical write refusal. A source
+  correction published after capture stays out of the preview and prevents
+  recording the old review.
+- Five focused browser tests pass. The full native browser workflow passes
+  25 checks covering Scheduling, stale first-final source evidence, allocated
+  payment, lost response recovery, correction and refund.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-cash`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --crude-indexed-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --assistant-workspace` and
+`tools/run_preview.py --indexed-crude-check --browser-check` with explicit
+stock PostgreSQL, SDK and browser paths. The latter includes the populated
+upgrade and actual assistant tool path.
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with

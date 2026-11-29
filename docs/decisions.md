@@ -4,6 +4,32 @@ Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
 
+## D482 — Indexed crude transfers and reviewed assistant commands
+
+An external payment can allocate its signed amount to several documented open
+obligations of one trade's consideration Side. Each allocation has the payment's
+sign and currency, uses currency minor units, and cannot exceed its obligation.
+The nonzero allocations sum exactly to the external amount. Native admission
+records the parent and children in one publication; immutable relationship and
+conservation guards prevent later attachment. An allocated payment is one bank
+fact, while a credit application remains a separate noncash fact.
+
+Legacy single-target payments and raw command outcomes remain unchanged. New
+typed entry points validate closed fields after first-outcome lookup, so changing
+JSON binding cannot invalidate a previously accepted request.
+
+The assistant exposes the same read, preview and command operations with typed
+contracts. A physical cash question pins an explicit operating date without
+requiring a pricing frame. A working preview uses that exact captured knowledge
+cutoff; historical turns cannot prepare writes. Commands require approval and a
+fresh native comparison with the reviewed preview. Approval preserves the reviewed
+operation identity because it is part of that preview's digest.
+
+After a stale rejection, the screen retains the rejected preview solely to
+explain changed source identities when reviewing again. Any input, account,
+trade or context change clears that comparison. Equal price values with different
+source revisions remain visible changes. No browser calculation allocates money.
+
 Numbering note: two retained records use D271: the Blotter page-report layout in
 the requirements table (see [Blotter workbench](blotter-workbench.md)) and the
 later [fixed-volume physical crude decision](#d271--fixed-volume-physical-crude).

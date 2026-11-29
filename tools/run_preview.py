@@ -432,9 +432,12 @@ def main():
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
-            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424'):
+            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424','0431'):
                 crude_indexed_chain.append(migration)
                 continue
+            if migration.name.startswith('0432_'):
+                from check_fact_anchor_upgrade import run_checks as physical_cash_guard
+                physical_cash_guard(query,migration,number='0432',guard='physical_cash_assistant_upgrade',signatures=('assistant.pin_turn(uuid,bytea,date,jsonb)',))
             if args.assistant_workspace_check and migration.name=='0415_assistant_page_identities.sql':
                 from check_fact_anchor_upgrade import run_checks as check_assistant_page_upgrade
                 check_assistant_page_upgrade(query,migration,number='0415',guard='assistant_page_identity_upgrade',
@@ -1063,7 +1066,7 @@ def main():
         frozen_dll=temporary/'api'/dll.name
         log=(temporary/'app.log').open('w')
         api_env=app_env
-        if args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
+        if args.indexed_crude_check or args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
             # Provider tests reach a loopback fake provider through the check endpoint, and every proxy
             # setting names a trap that no request may reach (docs/ai-assistant.md §5.2, §13).
             from fake_model_provider import FakeProvider,Trap
@@ -1307,8 +1310,14 @@ def main():
                 check_crude_portfolio(url,crude_receipt,run_worker=crude_risk_worker)
                 if args.indexed_crude_check:
                     from check_indexed_crude import run_checks as check_indexed_crude
-                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker)
-                if args.browser_check:
+                    def indexed_browser(control):
+                        target=temporary/'browser-target.json'
+                        target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'indexedPriceControl':control}))
+                        subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--indexed-crude'],cwd=ROOT,env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'},check=True,timeout=900)
+                    from check_indexed_crude_assistant import run_checks as indexed_assistant
+                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker,run_browser=indexed_browser if args.browser_check else None,
+                        run_assistant=lambda booking:indexed_assistant(url,query,manifest,fake_provider,booking))
+                if args.browser_check and not args.indexed_crude_check:
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     # Full-page recovery scenarios repeatedly reload facts and valuation for the accumulated fixture.

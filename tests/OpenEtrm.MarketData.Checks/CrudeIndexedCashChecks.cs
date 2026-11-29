@@ -109,6 +109,19 @@ internal static class CrudeIndexedCashChecks
         var adjustment=new CrudeIndexedDocument(Guid.NewGuid(),3,At.AddDays(3),[final.Id],[original.Id]);
         var state=CrudeIndexedCash.Reconcile(terms,[provisional,final],[original,paid,adjustment],At.AddDays(4));
         Equal(state.Payable,"-16000");Equal(state.Receivable,"0");Equal(state.Paid,"-60000");
+        var bankPayment=new CrudeIndexedAllocatedPayment(Guid.NewGuid(),4,At.AddDays(4),new(D("-16000"),Unit.Currency),
+            [new(provisional.Id,new(D("-15000"),Unit.Currency)),new(final.Id,new(D("-1000"),Unit.Currency))]);
+        var onePayment=CrudeIndexedCash.Reconcile(terms,[provisional,final],[original,paid,adjustment,bankPayment],At.AddDays(4));
+        Equal(onePayment.Payable,"0");Equal(onePayment.Receivable,"0");Equal(onePayment.Paid,"-76000");
+        Reject("crude_indexed_payment",()=>CrudeIndexedCash.Reconcile(terms,[provisional,final],
+            [original,paid,adjustment,bankPayment with{Amount=new(D("-15999.99"),Unit.Currency)}],At.AddDays(4)));
+        Reject("crude_indexed_payment",()=>CrudeIndexedCash.Reconcile(terms,[provisional,final],
+            [original,paid,adjustment,bankPayment with{Allocations=[bankPayment.Allocations[0],bankPayment.Allocations[0]]}],At.AddDays(4)));
+        Reject("crude_indexed_payment",()=>CrudeIndexedCash.Reconcile(terms,[provisional,final],
+            [original,paid,adjustment,bankPayment with{Allocations=[new(Guid.NewGuid(),new(D("-16000"),Unit.Currency))]}],At.AddDays(4)));
+        Reject("crude_indexed_payment",()=>CrudeIndexedCash.Reconcile(terms,[provisional,final],
+            [original,paid,adjustment,bankPayment with{Allocations=[new(provisional.Id,new(D("-16000"),Unit.Currency))]}],At.AddDays(4)));
+        Console.WriteLine("PASS indexed crude: one external payment conserves explicit same-currency obligation allocations");
         var finish=new CrudeIndexedPayment(Guid.NewGuid(),4,At.AddDays(4),provisional.Id,new(D("-15000"),Unit.Currency));
         var finishAdjustment=new CrudeIndexedPayment(Guid.NewGuid(),5,At.AddDays(4),final.Id,new(D("-1000"),Unit.Currency));
         state=CrudeIndexedCash.Reconcile(terms,[provisional,final],[original,paid,adjustment,finish,finishAdjustment],At.AddDays(4));

@@ -44,6 +44,11 @@ Receipt quantities already used in a determination cannot be silently revised.
 Determination, document issue and cash payment are separate facts. Documents
 reference existing contributions and introduce no further rounding or entitlement.
 Payments retain signed gross allocations to the obligations they discharge.
+One external transfer may explicitly allocate to several documented obligations
+of this trade and consideration Side. The entered total must equal the exact
+sum of distinct, same-signed allocations; each is bounded by its documented open
+amount. A single bank fact retains all allocations. The legacy single-obligation
+wire form and stored rows remain valid.
 Source revisions, original determinations, issued documents and recorded payments
 remain immutable when a later correction is accepted.
 
@@ -107,9 +112,16 @@ with currency and volume labels from the retained database references. Cash is
 never recalculated or netted in the browser. Payment dates keep their contractual
 UTC day when the display time zone changes.
 
-The new cash endpoints are not added to the assistant's direct operation
-allowlist. A further typed agent adapter must qualify their operating-date and
-review contracts before direct agent cash commands are exposed.
+The assistant exposes the read and all seven preview/command pairs through
+closed typed contracts and the same authorized native operations. Questions
+retain the explicitly applied operating date and exact knowledge cutoff without
+a pricing frame. Historical questions can read but cannot prepare writes.
+Approval preserves the reviewed command identity, and recording rechecks current
+evidence. Existing raw request retries retain their first outcomes.
+
+After a stale source rejection, reviewing again compares against the rejected
+preview, including exact source identities when the price itself is unchanged.
+Changing inputs, account, trade or context clears that comparison.
 
 ## Qualification
 
@@ -133,9 +145,10 @@ No existing application database is used.
   access refuse. Another valid quote cannot satisfy a mismatched Side foreign key.
 - Focused presentation and navigation checks cover exact decimal evidence,
   historical context, stale accounts, supported profiles and the existing
-  binding-specific delivery screens. Ten full application browser checks cover
-  the maintained-delivery ticket, receipt-to-payment workflow and Scheduling
-  inspection with an exact-trade link that preserves the operating date.
+  binding-specific delivery screens. Twenty-five full application browser checks
+  cover the maintained-delivery ticket, Scheduling handoff, rejected first-final
+  evidence, final adjustment, one allocated 16,000 payment, lost-response retry,
+  late correction and a separately recorded 2,000 refund.
 - The initial macOS web suite records 2,469 passes and ten existing deal-ticket keyboard
   focus failures. All ten also reproduce in an untouched archive of the baseline
   checkout under the same browser. Subsequent Linux frontend CI passes all 2,492

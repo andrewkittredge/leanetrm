@@ -2343,14 +2343,20 @@ var crudeLifecycle=new CrudeLifecycleStore(database);
 var crudeIndexedCash=new CrudeIndexedCashStore(database);
 api.MapPost("/crude/indexed/read",(HttpContext c,CrudeIndexedReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
-foreach(var indexedKind in new[]{"receipt","determination","document","payment","credit_application","fee_invoice","fee_payment"})
+MapCrudeIndexed<CrudeIndexedReceiptCommand>("receipt");
+MapCrudeIndexed<CrudeIndexedDeterminationCommand>("determination");
+MapCrudeIndexed<CrudeIndexedDocumentCommand>("document");
+MapCrudeIndexed<CrudeIndexedPaymentCommand>("payment");
+MapCrudeIndexed<CrudeIndexedCreditCommand>("credit_application");
+MapCrudeIndexed<CrudeIndexedFeeInvoiceCommand>("fee_invoice");
+MapCrudeIndexed<CrudeIndexedFeePaymentCommand>("fee_payment");
+void MapCrudeIndexed<T>(string kind) where T:CrudeIndexedCommand
 {
- var kind=indexedKind;
- api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
-  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Preview(connection,body,kind,session.MarketContext,ct)),c.RequestAborted)));
- api.MapPost("/crude/indexed/"+kind,(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+ api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,CrudeIndexedRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>{body.Validate();return Results.Ok(await crudeIndexedCash.Preview(connection,body.Raw,kind,session.MarketContext,ct));},c.RequestAborted)));
+ api.MapPost("/crude/indexed/"+kind,(HttpContext c,CrudeIndexedRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
   if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
-  return Results.Ok(await crudeIndexedCash.Save(connection,body,kind,ct));
+  return Results.Ok(await crudeIndexedCash.Save(connection,body.Raw,kind,ct,body.Validate));
  },c.RequestAborted)));
 }
 api.MapPost("/crude/operations/read",(HttpContext c,PhysicalCrudeEditorRequest body)=>TradingRead(c,body.Context,

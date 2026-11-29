@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D482 extends indexed crude cash with one external payment and exact, conserved
+allocations to documented obligations of the same trade, Side and currency.
+Legacy single-obligation payment rows and command outcomes remain unchanged.
+Typed assistant operations share native admission and mandatory write approval;
+a question's preview retains its captured date and knowledge cutoff.
+
 D481: a gas service account is one pipeline pool for its trade's life; an
 amendment records its continuation onto the successor obligation in the same
 pool, or refuses, and the head's bindings decide which of its obligations acts

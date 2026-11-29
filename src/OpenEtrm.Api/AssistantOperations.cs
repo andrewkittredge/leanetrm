@@ -19,7 +19,7 @@ internal sealed record AssistantOperation(string Id,string Page,string Method,st
         Page=="interval_curves"||Path=="portfolio/risk/jobs"&&RequiresApproval||
         Path is "market/closes/register" or "power/catalog" or "power/preview" or "power/settlement"||
         Page=="ppa"&&Path is not ("ppa/frames" or "ppa/status")||
-        Path is "custom-curves/save" or "custom-curves/publish" or "custom-curves/activation";
+        Path is "custom-curves/save" or "custom-curves/publish" or "custom-curves/activation"||Path.StartsWith("crude/indexed/",StringComparison.Ordinal);
 }
 
 internal static class AssistantOperations
@@ -64,6 +64,12 @@ internal static class AssistantOperations
         // The native record handler also checks command-specific limit/adoption capabilities.
         Add("facility_quantities","ReadMarketData|ReadTrades|ReadFacilityQuantities",true,"facilities/quantities/status","facilities/quantities/record");
         Add("physical_operations","ReadMarketData|ReadTrades",false,"physical/operations/directory");
+        Add("physical_operations","ReadMarketData|ReadTrades",false,"crude/indexed/read");
+        foreach(var kind in new[]{"receipt","determination","document","payment","credit_application","fee_invoice","fee_payment"})
+        {
+            Add("physical_operations","ReadMarketData|ReadTrades",false,"crude/indexed/"+kind+"/preview");
+            Add("physical_operations","AmendTrade|ReadMarketData|ReadTrades",true,"","crude/indexed/"+kind);
+        }
         Add("lifecycle","ReadMarketData|ReadTrades",false,"lifecycle/view lifecycle/discover lifecycle/policies/read lifecycle/preview");
         // Product-native handlers select their own write/configuration permissions and
         // first-outcome receipts. Assistant approval never substitutes for either.
@@ -167,6 +173,7 @@ internal static class AssistantOperations
     static bool Simple(Type type)=>type.IsPrimitive||type==typeof(string)||type==typeof(Guid)||type==typeof(DateTimeOffset)||type==typeof(DateOnly)||Nullable.GetUnderlyingType(type) is {} inner&&Simple(inner);
     static JsonNode Describe(Type type,ImmutableHashSet<Type> path)
     {
+        type=BodyContract(type);
         if(Nullable.GetUnderlyingType(type) is {} nullable)return new JsonObject{["nullable"]=true,["value"]=Describe(nullable,path)};
         if(type==typeof(string)||type==typeof(Guid)||type==typeof(DateOnly)||type==typeof(DateTimeOffset))
             return new JsonObject{["type"]="string",["format"]=type==typeof(Guid)?"uuid":type==typeof(DateOnly)?"date":type==typeof(DateTimeOffset)?"date-time":null};
@@ -237,4 +244,5 @@ internal static class AssistantOperations
             result["additionalProperties"]=false;
         return result;
     }
+    internal static Type BodyContract(Type type)=>type.IsGenericType&&type.GetGenericTypeDefinition()==typeof(CrudeIndexedRequest<>)?type.GetGenericArguments()[0]:type;
 }

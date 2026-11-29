@@ -7,6 +7,9 @@ public sealed record CrudeIndexedDocument(Guid Id, int Ordinal, DateTimeOffset E
     ImmutableArray<Guid> Determinations, ImmutableArray<Guid> Adjusts) : CrudeIndexedCashEvent(Id, Ordinal, EffectiveAt);
 public sealed record CrudeIndexedPayment(Guid Id, int Ordinal, DateTimeOffset EffectiveAt,
     Guid DeterminationId, Money Amount) : CrudeIndexedCashEvent(Id, Ordinal, EffectiveAt);
+public sealed record CrudeIndexedPaymentAllocation(Guid DeterminationId, Money Amount);
+public sealed record CrudeIndexedAllocatedPayment(Guid Id, int Ordinal, DateTimeOffset EffectiveAt,
+    Money Amount, ImmutableArray<CrudeIndexedPaymentAllocation> Allocations) : CrudeIndexedCashEvent(Id, Ordinal, EffectiveAt);
 public sealed record CrudeIndexedCreditApplication(Guid Id, int Ordinal, DateTimeOffset EffectiveAt,
     Guid PayableId, Guid ReceivableId, Money Amount) : CrudeIndexedCashEvent(Id, Ordinal, EffectiveAt);
 public sealed record CrudeIndexedBalance(Guid DeterminationId, Guid? DocumentId, Money Amount, Money Paid, Money Applied,
@@ -33,6 +36,12 @@ public static partial class CrudeIndexedCash
         var paid = new Dictionary<Guid, ExactDecimal>();
         var applied = new Dictionary<Guid, ExactDecimal>();
         ExactDecimal Open(Guid id) => byId[id].Contribution.Amount - paid.GetValueOrDefault(id) - applied.GetValueOrDefault(id);
+        void Pay(Guid id, Money amount)
+        {
+            if (!documents.ContainsKey(id) || !CashPrecision(terms, amount) || !Fits(amount.Amount, Open(id)))
+                throw Error("crude_indexed_payment", "A signed cash payment requires a documented open obligation in its currency and cannot exceed it.");
+            paid[id] = paid.GetValueOrDefault(id) + amount.Amount;
+        }
         DateTimeOffset? previousAt = null;
         for (var n = 0; n < events.Length; n++)
         {
@@ -63,10 +72,15 @@ public static partial class CrudeIndexedCash
                     foreach (var id in document.Determinations) documents.Add(id, document.Id);
                     break;
                 case CrudeIndexedPayment payment:
-                    if (!documents.ContainsKey(payment.DeterminationId) || !CashPrecision(terms, payment.Amount) ||
-                        !Fits(payment.Amount.Amount, Open(payment.DeterminationId)))
-                        throw Error("crude_indexed_payment", "A signed cash payment requires a documented open obligation in its currency and cannot exceed it.");
-                    paid[payment.DeterminationId] = paid.GetValueOrDefault(payment.DeterminationId) + payment.Amount.Amount;
+                    Pay(payment.DeterminationId, payment.Amount);
+                    break;
+                case CrudeIndexedAllocatedPayment payment:
+                    if (!CashPrecision(terms, payment.Amount) || payment.Allocations.IsDefaultOrEmpty || payment.Allocations.Length > 128 ||
+                        payment.Allocations.Any(a => a is null || !CashPrecision(terms, a.Amount) || a.Amount.Amount.CompareTo(default) != payment.Amount.Amount.CompareTo(default)) ||
+                        payment.Allocations.Select(a => a.DeterminationId).Distinct().Count() != payment.Allocations.Length ||
+                        payment.Allocations.Aggregate(default(ExactDecimal), (sum, a) => sum + a.Amount.Amount) != payment.Amount.Amount)
+                        throw Error("crude_indexed_payment", "Retain one to 128 distinct same-sign obligation allocations that exactly conserve this external payment in its currency.");
+                    foreach (var allocation in payment.Allocations) Pay(allocation.DeterminationId, allocation.Amount);
                     break;
                 case CrudeIndexedCreditApplication credit:
                     if (credit.PayableId == credit.ReceivableId || !documents.ContainsKey(credit.PayableId) || !documents.ContainsKey(credit.ReceivableId) ||
