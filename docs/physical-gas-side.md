@@ -503,7 +503,12 @@ agreement dated on or after the effective day refuses it
 (`gas_amendment_operations`), as does a current facility, adoption or route plan
 that allocates the trade such a day until it is re-planned
 (`gas_amendment_planned`). Its service accounts continue on the successor
-binding from the effective day; earlier days stay with the retained binding.
+binding from the effective day, including one opened on a binding an amendment
+from an earlier day drops; earlier days stay with the retained binding. An
+account continues only onto the same pool: when the successor restates its side
+at another point, pipeline or unit and the account's terms run into the new
+terms, the amendment refuses (`gas_amendment_service_pool`). An account opened
+after an amendment stays on its own binding.
 
 Any read that names an amended trade without a binding refuses it. A retained
 binding's schedule view is not drawn, and it still needs market inputs for the

@@ -4,8 +4,9 @@ D476 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. D477 amends a trade that already has
 operations: only operations and current plans dated on or after the effective
-day refuse, and its service accounts continue on the successor binding. A
-qualified route allocation on a kept binding remains.
+day refuse, and its service accounts continue on the successor binding in the
+same pool. A qualified route allocation on a kept binding, and extending an
+account opened after an amendment to the trade's other binding, remain.
 
 D475 bills an amended gas trade through the billing worklist, discovery and
 scheduled jobs, each day under the binding that governs it; a job saved before

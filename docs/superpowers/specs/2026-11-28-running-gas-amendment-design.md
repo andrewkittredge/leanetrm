@@ -304,9 +304,11 @@ after the effective day refuse (`gas_amendment_operations`); a current facility,
 adoption or route plan on or after it refuses until re-planned
 (`gas_amendment_planned`); earlier operations and plans stay. The amendment
 records, in its own transaction, that each service account whose obligation
-held the effective day continues on the successor obligation that states the
-same physical side again (`trading.gas_service_continuations`). The account is
-the same pool, with the same terms; the head's bindings decide which of its
+held the effective day, or sat on a binding the amendment drops, continues on
+the successor obligation that states the same physical side again in the same
+pool (`trading.gas_service_continuations`); one that cannot, while its terms run
+into the new terms, refuses the amendment (`gas_amendment_service_pool`). The
+account is the same pool, with the same terms; the head's bindings decide which of its
 obligations holds a day, so the retained binding holds it to the day before the
 effective day and the successor from it. Any other obligation for an existing
 pool still refuses with `gas_operations_pool_continuity`.

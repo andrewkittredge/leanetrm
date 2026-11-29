@@ -8,23 +8,33 @@ These are local results, not production activation.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 127 printed checks; before the change the new check failed on `gas_amendment_operational`. A trade with a service account and requests for 20 January and 10 February refuses an amendment from 1 February with `gas_amendment_operations` and takes one from 11 February. The same account continues: one continuation from the retained obligation to the successor's, effective 11 February; a read states the retained obligation for 10 February and the successor's for 11 February; requests for 25 January and 20 February land on their own binding's obligation, and one naming the other binding refuses `gas_operations_binding`. Its terms, which span both bindings, are revised through the successor's obligation as the same account; the same pipeline account on another trade's obligation refuses `gas_operations_pool_continuity`. A current facility plan allocating 10 February refuses an amendment from 1 February with `gas_amendment_planned`; after a replacement plan withdraws it the amendment is made, and the day is planned on the successor's obligation |
-| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks. A service account or a facility reference still refuses the whole replacement with `gas_amendment_operational`; the ticket now offers the amendment from a later day for those trades |
-| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 139 printed checks. A trade with a service account and requests for 20 January and 10 February refuses an amendment from 1 February with `gas_amendment_operations` and takes one from 11 February; the same account continues from the retained obligation to the successor's, with requests landing on their own binding's obligation. The review of the same pipeline account on another trade's obligation refuses `gas_operations_pool_continuity`, as recording does. An amendment restating the side at another point while an account's terms run into it refuses `gas_amendment_service_pool`; terms ending before the effective day carry nothing and do not refuse; a request that would act on another pool's obligation refuses `gas_operations_scope`. An amendment from an earlier day carries an account opened on the binding it drops, a later amendment carries it again, and the pipeline outlook shows its terms on each day it acts. The trader learns the account's obligation; a risk analyst without gas operations read learns nothing. A current facility plan on or after the effective day refuses with `gas_amendment_planned` until withdrawn |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
 | `tools/run_preview.py --check --facility-quantity-check` | Passed, 96 printed checks |
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
 | `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
-| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks; nomination batches of single-binding trades are unchanged |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
-| Web gas operations, operator quantity, operation field and physical operations tests | Passed, 29 tests; the panel matches accounts by the obligation they act on for the day |
+
+An independent adversarial review found that an account could be carried onto a
+side restated at another pipeline, point or unit; that an amendment from an
+earlier day stranded an account opened on a binding it drops; that the pipeline
+outlook evaluated the account's obligation for every account and operating day;
+that the function returning an account's obligation answered any caller; and that
+the service review could offer terms recording refuses for another trade's pool.
+Each is fixed, and the new checks failed on the unfixed code: the review offered
+the other trade's terms, the earlier-day account kept its dropped obligation,
+and the outlook showed none of its days. Checking the read guard also showed
+that the knowledge-context flag is true for every current reader, so the
+obligation is returned only to a caller with the account's own read authority.
 
 Not exercised: a balance statement or imbalance agreement dated on or after an
 effective day that has not started (both require an ended gas day, so the
 request is the case that arises); a route allocation plan or facility adoption
-on such a day, which the same refusal reads; a nomination batch and the
-pipeline outlook for a continued account; a second amendment that continues an
-account a second time or drops the binding it continued into. No independent
-adversarial review has been run on this change yet.
+on such a day, which the same refusal reads; a nomination batch for a carried
+account; a pinned historical read of a carried account.
 
 ## Gas delivery operations across bindings (D476)
 

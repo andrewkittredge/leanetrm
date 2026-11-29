@@ -189,10 +189,14 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
             case "service":
                 var source = await Source(c, d.Id("obligationId"), day, frame.At, ct);
                 if (source.Id("trade_id") != request.TradeId || d.Text("holderRole") is not ("legal_entity" or "counterparty") || DateWorkspace.Date(d.Text("validFrom")) >= DateWorkspace.Date(d.Text("validTo"))) throw Error("service", "Supply an exact booked anchor, holder and nonempty supported day range.");
-                // The terms lie inside the days their pool's obligations govern; the review asks the rule recording applies.
-                await using (var covered = ScheduleStore.Command(c, "SELECT security.gas_service_terms_covered($1,$2,$3,$4,$5,$6,$7,$8,$9)", database.Manifest.CatalogId, d.Id("obligationId"), day, frame.At,
+                // The review refuses exactly what recording would: another pool's obligation, or terms outside the days the pool's obligations govern.
+                await using (var refusal = ScheduleStore.Command(c, "SELECT security.gas_service_terms_refusal($1,$2,$3,$4,$5,$6,$7,$8,$9)", database.Manifest.CatalogId, d.Id("obligationId"), day, frame.At,
                     request.ExpectedRevision, d.Text("holderRole"), d.Text("externalReference"), DateWorkspace.Date(d.Text("validFrom")), DateWorkspace.Date(d.Text("validTo"))))
-                    if (await covered.ExecuteScalarAsync(ct) is not true) throw Error("binding", "Service terms must lie inside the gas days this binding governs.");
+                    switch (await refusal.ExecuteScalarAsync(ct))
+                    {
+                        case "gas_operations_pool_continuity": throw Error("pool_continuity", "This pipeline account acts on another trade or obligation. Name the obligation it was opened on or carried to.");
+                        case "gas_operations_binding": throw Error("binding", "Service terms must lie inside the gas days the account's obligations govern on this trade.");
+                    }
                 review = new { action = "Save service terms", d, source };
                 break;
             case "nomination":

@@ -8764,12 +8764,19 @@ knowledge cutoff holds, as payments do (D473).
 
 The amendment carries the trade's service accounts in its own transaction,
 under the catalog write lock, once its revision has its bindings and
-obligations. For each account whose obligation held the effective day in the
-earlier head, `trading.gas_service_continuations` records the successor's
-obligation that states the same physical side again, under the code that
-`require_gas_running_terms` already uses. A side the successor does not state
-carries nothing. The account, its service terms and their validity are
-unchanged; no account is created.
+obligations. An account is carried when it has an obligation on a binding of
+the earlier head that reaches the effective day: the one that holds the day, or
+a later one the amendment drops. `trading.gas_service_continuations` records,
+once for each account, the successor's obligation that states the same physical
+side again, under the code that `require_gas_running_terms` already uses, and in
+the same pool: the same reference catalog, pipeline, zone, point, product and
+quantity unit as the account. The account, its service terms and their
+validity are unchanged; no account is created. An account that cannot be
+carried, because the successor does not state its side or states it in another
+pool, stays where it is when its latest terms end before the effective day or
+are inactive; when they are active into it, the amendment refuses with
+`gas_amendment_service_pool`, since the account could act on no obligation for
+those days and a pipeline account is never carried onto another pool.
 
 An account acts, for a gas day, on whichever of its obligations has the binding
 of the head that governs the day. Bindings of one revision do not overlap and
@@ -8780,18 +8787,36 @@ the same way. A day none of its obligations governs is its origin obligation's,
 whose binding refuses it with `gas_operations_binding` (D476). Requests,
 statements, imbalance agreements, their responses and applications, service
 anchors, nomination batches and the pipeline outlook use that obligation; a
-read states it for each account as `obligation_id`.
+read states it for each account as `obligation_id`. A request, statement or
+imbalance agreement also requires the day's source to be the account's own
+pool, and refuses with `gas_operations_scope` otherwise. Only a caller with
+the account's own read authority learns which obligation it acts on
+(`security.gas_service_obligation` returns nothing to anyone else); every
+operation writer holds that authority. Reads join
+their obligation-days to each account's own obligations first
+(`security.gas_service_obligations`), so only a carried account asks which of
+them holds a day.
 
-A service names one of its account's own obligations, and its validity lies
-within the days their bindings of the head govern together. Recording and the
-service review ask the same rule (`security.gas_service_terms_outside`), so a
-review never offers terms recording would refuse, nor refuses terms a carried
-account may hold. Naming any other obligation for an existing pipeline account,
-including another trade's, still refuses with `gas_operations_pool_continuity`.
+A service names one of its account's own obligations on the trade
+(`security.gas_service_pool_refusal`), and its validity lies within the days
+their bindings of the head govern together (`security.gas_service_terms_outside`).
+Recording and the service review ask both rules, so the review refuses exactly
+what recording would: naming any other obligation for an existing pipeline
+account, including another trade's, refuses with
+`gas_operations_pool_continuity` in either, and terms outside the account's
+days with `gas_operations_binding`.
+
+Continuity is recorded only by an amendment, for accounts that already exist
+when it is made. An account opened after an amendment, on the retained
+binding's obligation or the successor's, does not extend to the trade's other
+binding: naming that binding's obligation refuses with
+`gas_operations_pool_continuity`. Selected by the owner on 2026-11-29; it can be
+widened later.
 
 Rejected. Ending each account's validity and opening a new account on the
 successor: a pipeline account is one external pool (`gas_service_pool`), and a
 second account would split its balances and statements. Inferring the account's
 obligation from the latest continuation before a day: an amendment from an
 earlier day drops later bindings, so only the head's bindings say which
-obligation governs a day.
+obligation governs a day. Carrying an account onto a side restated at another
+point, pipeline or unit: it would mix two pools' balances and statements.

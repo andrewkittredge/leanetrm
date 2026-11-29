@@ -131,10 +131,11 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             ), days AS(
               SELECT * FROM unnest($4::uuid[],$5::date[]) AS d(obligation,day)
             ), eligible AS(
-              SELECT a.id,days.day FROM trading.gas_service_accounts a JOIN days ON days.obligation=security.gas_service_obligation(a.catalog_id,a.id,days.day)
+              -- An account never carried acts on its origin obligation every day; only a carried one asks which obligation holds the day.
+              SELECT a.account_id id,days.day FROM security.gas_service_obligations($1) a JOIN days ON days.obligation=a.obligation_id
               CROSS JOIN LATERAL(SELECT active,valid_from,valid_to FROM trading.gas_service_versions v
-                WHERE(v.catalog_id,v.account_id)=(a.catalog_id,a.id) ORDER BY revision DESC LIMIT 1)v
-              WHERE a.catalog_id=$1 AND v.active AND days.day>=v.valid_from AND days.day<v.valid_to
+                WHERE(v.catalog_id,v.account_id)=($1,a.account_id) ORDER BY revision DESC LIMIT 1)v
+              WHERE(NOT a.carried OR security.gas_service_obligation($1,a.account_id,days.day)=days.obligation) AND v.active AND days.day>=v.valid_from AND days.day<v.valid_to
               UNION SELECT account_id,day FROM statements
             )
             SELECT row_to_json(x)::text FROM (

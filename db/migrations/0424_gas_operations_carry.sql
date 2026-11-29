@@ -31,10 +31,12 @@ GRANT SELECT,INSERT ON trading.gas_service_continuations TO openetrm_security_ow
 CREATE TRIGGER immutable_record BEFORE UPDATE OR DELETE ON trading.gas_service_continuations FOR EACH ROW EXECUTE FUNCTION market_data.guard_knowledge_receipt();
 
 -- The obligation an account acts on for a gas day: of its own obligations, the one whose binding of the head governs the
--- day. A day none of them governs is its origin obligation's, whose binding then refuses it by name (D476).
+-- day. A day none of them governs is its origin obligation's, whose binding then refuses it by name (D476). Only a caller
+-- with the account's own read authority learns it; every operation writer holds that authority.
 CREATE FUNCTION security.gas_service_obligation(catalog uuid,account uuid,day date) RETURNS uuid
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT coalesce((SELECT o.id FROM trading.gas_service_accounts a
+ SELECT CASE WHEN security.gas_service_visible(gas_service_obligation.catalog,gas_service_obligation.account) THEN
+ coalesce((SELECT o.id FROM trading.gas_service_accounts a
    JOIN LATERAL(SELECT r.revision FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=(a.catalog_id,a.trade_id)
     AND(security.current_write_context() OR security.trading_visible(r.catalog_id,r.publication_order,r.effective_at)) ORDER BY r.revision DESC LIMIT 1)h ON true
    JOIN trading.gas_delivery_obligations o ON(o.catalog_id,o.trade_id)=(a.catalog_id,a.trade_id) AND(o.id=a.origin_obligation_id OR EXISTS(
@@ -42,30 +44,80 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
    JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(o.catalog_id,o.trade_id,h.revision,o.instrument_id)
    WHERE(a.catalog_id,a.id)=(gas_service_obligation.catalog,gas_service_obligation.account) AND(b.coverage_from IS NULL OR b.coverage_from<=gas_service_obligation.day)
     AND(b.coverage_to IS NULL OR gas_service_obligation.day<b.coverage_to)),
-  (SELECT a.origin_obligation_id FROM trading.gas_service_accounts a WHERE(a.catalog_id,a.id)=(gas_service_obligation.catalog,gas_service_obligation.account)))$$;
+  (SELECT a.origin_obligation_id FROM trading.gas_service_accounts a WHERE(a.catalog_id,a.id)=(gas_service_obligation.catalog,gas_service_obligation.account))) END$$;
 
--- An amendment carries each account of the trade whose obligation held the effective day in the earlier head to the
--- successor's obligation that states the same physical side again. A side the successor does not state carries nothing.
+-- Every obligation each account the caller may read, as the account's row security reads it, can act on: the one it was opened on and each it was carried to. A
+-- read joins its obligation-days to these first and asks gas_service_obligation only of carried accounts; an account never
+-- carried acts on its origin obligation every day.
+CREATE FUNCTION security.gas_service_obligations(catalog uuid) RETURNS TABLE(account_id uuid,obligation_id uuid,carried boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ WITH visible AS MATERIALIZED(SELECT a.catalog_id,a.id,a.origin_obligation_id FROM trading.gas_service_accounts a
+   WHERE a.catalog_id=gas_service_obligations.catalog AND security.gas_service_visible(a.catalog_id,a.id)
+    AND security.trading_visible(a.catalog_id,a.publication_order,a.effective_at)),
+ carried AS MATERIALIZED(SELECT k.account_id,k.obligation_id FROM trading.gas_service_continuations k JOIN visible v ON(v.catalog_id,v.id)=(k.catalog_id,k.account_id))
+ SELECT v.id,v.origin_obligation_id,EXISTS(SELECT 1 FROM carried k WHERE k.account_id=v.id) FROM visible v
+ UNION ALL SELECT k.account_id,k.obligation_id,true FROM carried k$$;
+
+-- An account's pool is its pipeline, zone, point, product and quantity unit. A side carries the account only when it states
+-- that same pool, the unit being its valuation quote's, as for any operation source; the day's source of any request must
+-- also be the account's pool.
+CREATE FUNCTION trading.gas_service_same_pool(a trading.gas_service_accounts,instrument uuid,slot integer) RETURNS boolean
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT EXISTS(SELECT 1 FROM trading.gas_component_terms m
+  JOIN market_data.gas_valuation_assignments v ON(v.catalog_id,v.revision_id,v.code)=(m.catalog_id,m.definition_revision_id,m.assignment_code)
+  JOIN market_data.curves c ON(c.catalog_id,c.revision_id,c.code)=(v.catalog_id,v.revision_id,v.curve_code)
+  JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(c.reference_catalog_id,c.reference_revision_id,c.quote_code)
+  WHERE(m.catalog_id,m.instrument_id,m.slot,m.role)=(a.catalog_id,gas_service_same_pool.instrument,gas_service_same_pool.slot,'physical')
+   AND(m.pipeline_code,m.zone_code,m.point_code,m.product_code,q.catalog_id,q.quantity_code)=(a.pipeline_code,a.zone_code,a.point_code,a.product_code,a.reference_catalog_id,a.quantity_code))$$;
+CREATE FUNCTION trading.gas_service_source_pool(a trading.gas_service_accounts,source jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
+ SELECT(source->>'reference_catalog_id',source->>'pipeline_code',source->>'zone_code',source->>'point_code',source->>'product_code',source->>'quantity_code')
+  IS NOT DISTINCT FROM(a.reference_catalog_id::text,a.pipeline_code::text,a.zone_code::text,a.point_code::text,a.product_code::text,a.quantity_code::text)$$;
+
+-- An amendment carries each account of the trade that has an obligation on a binding of the earlier head reaching the
+-- effective day, the one that holds the day or one the amendment drops, to the successor's obligation that states the same
+-- physical side in the same pool. An account whose latest terms are active into the effective day and that cannot be
+-- carried refuses the amendment; one whose terms end before it stays where it is.
 CREATE FUNCTION trading.continue_gas_services(catalog uuid,trade uuid,head integer,successor uuid,effective date,publication integer,valuation timestamptz) RETURNS void
-LANGUAGE sql SET search_path=pg_catalog AS $$
- INSERT INTO trading.gas_service_continuations
- SELECT a.catalog_id,a.id,a.trade_id,continue_gas_services.head+1,continue_gas_services.successor,o.id,s.id,continue_gas_services.effective,continue_gas_services.publication,continue_gas_services.valuation
- FROM trading.gas_service_accounts a
- JOIN trading.gas_delivery_obligations o ON(o.catalog_id,o.trade_id)=(a.catalog_id,a.trade_id) AND(o.id=a.origin_obligation_id OR EXISTS(
-  SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(a.catalog_id,a.id,o.id)))
- JOIN trading.gas_bindings(continue_gas_services.catalog,continue_gas_services.trade,continue_gas_services.head,continue_gas_services.effective) b ON b.instrument_id=o.instrument_id
- JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id,m.slot,m.role)=(o.catalog_id,o.instrument_id,o.slot,'physical')
- JOIN trading.gas_component_terms n ON(n.catalog_id,n.instrument_id,n.role,n.code)=(continue_gas_services.catalog,continue_gas_services.successor,'physical',m.code)
- JOIN trading.gas_delivery_obligations s ON(s.catalog_id,s.trade_id,s.instrument_id,s.slot)=(continue_gas_services.catalog,continue_gas_services.trade,continue_gas_services.successor,n.slot)
- WHERE(a.catalog_id,a.trade_id)=(continue_gas_services.catalog,continue_gas_services.trade)$$;
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE a trading.gas_service_accounts;held trading.gas_delivery_obligations;target uuid;BEGIN
+ FOR a IN SELECT * FROM trading.gas_service_accounts x WHERE(x.catalog_id,x.trade_id)=(catalog,trade) ORDER BY x.id LOOP
+  SELECT o.* INTO held FROM trading.gas_delivery_obligations o
+   JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(o.catalog_id,o.trade_id,head,o.instrument_id)
+   WHERE(o.catalog_id,o.trade_id)=(catalog,trade) AND(b.coverage_to IS NULL OR b.coverage_to>effective) AND(o.id=a.origin_obligation_id OR EXISTS(
+    SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,o.id)))
+   ORDER BY b.ordinal LIMIT 1;
+  CONTINUE WHEN held.id IS NULL;
+  SELECT s.id INTO target FROM trading.gas_component_terms m
+   JOIN trading.gas_component_terms n ON(n.catalog_id,n.instrument_id,n.role,n.code)=(catalog,successor,'physical',m.code)
+   JOIN trading.gas_delivery_obligations s ON(s.catalog_id,s.trade_id,s.instrument_id,s.slot)=(catalog,trade,successor,n.slot)
+   WHERE(m.catalog_id,m.instrument_id,m.slot,m.role)=(catalog,held.instrument_id,held.slot,'physical') AND trading.gas_service_same_pool(a,successor,n.slot);
+  IF target IS NULL THEN
+   IF EXISTS(SELECT 1 FROM(SELECT v.active,v.valid_to FROM trading.gas_service_versions v WHERE(v.catalog_id,v.account_id)=(catalog,a.id) ORDER BY v.revision DESC LIMIT 1)v
+    WHERE v.active AND v.valid_to>effective) THEN RAISE EXCEPTION 'gas_amendment_service_pool';END IF;
+   CONTINUE;
+  END IF;
+  INSERT INTO trading.gas_service_continuations VALUES(catalog,a.id,trade,head+1,successor,held.id,target,effective,publication,valuation);
+ END LOOP;
+END$$;
+
+-- A service names one of its pool's own obligations on the trade: the one it was opened on or one it was carried to. Any
+-- other names another pool. Recording and the review ask this one rule.
+CREATE FUNCTION security.gas_service_pool_refusal(catalog uuid,source jsonb,holder text,reference text,obligation uuid) RETURNS text
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ SELECT 'gas_operations_pool_continuity' FROM trading.gas_service_accounts a
+  WHERE(a.catalog_id,a.reference_catalog_id,a.pipeline_code,a.holder_role,a.external_reference)=(catalog,(source->>'reference_catalog_id')::uuid,source->>'pipeline_code',holder,reference)
+   AND CASE a.holder_role WHEN 'legal_entity' THEN a.legal_entity_id ELSE a.counterparty_id END=(source->>(CASE holder WHEN 'legal_entity' THEN 'legal_entity_id' ELSE 'counterparty_id' END))::uuid
+   AND(a.trade_id<>(source->>'trade_id')::uuid OR obligation IS DISTINCT FROM a.origin_obligation_id AND NOT EXISTS(SELECT 1 FROM trading.gas_service_continuations k
+    WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,obligation)))$$;
 
 -- Service terms lie within the gas days their pool's obligations govern under the trade's revision: the obligation it
--- was opened on and each it was carried to. A pool not yet opened is its named obligation's. Recording and the review
--- both ask this one rule.
+-- was opened on and each it was carried to. A pool not yet opened on this trade is its named obligation's. Recording and
+-- the review both ask this one rule.
 CREATE FUNCTION security.gas_service_terms_outside(catalog uuid,source jsonb,holder text,reference text,obligation uuid,revision integer,valid_from date,valid_to date)
 RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  WITH pool AS(SELECT a.id,a.origin_obligation_id FROM trading.gas_service_accounts a
-   WHERE(a.catalog_id,a.reference_catalog_id,a.pipeline_code,a.holder_role,a.external_reference)=(catalog,(source->>'reference_catalog_id')::uuid,source->>'pipeline_code',holder,reference)
+   WHERE(a.catalog_id,a.reference_catalog_id,a.pipeline_code,a.holder_role,a.external_reference,a.trade_id)=(catalog,(source->>'reference_catalog_id')::uuid,source->>'pipeline_code',holder,reference,(source->>'trade_id')::uuid)
     AND CASE a.holder_role WHEN 'legal_entity' THEN a.legal_entity_id ELSE a.counterparty_id END=(source->>(CASE holder WHEN 'legal_entity' THEN 'legal_entity_id' ELSE 'counterparty_id' END))::uuid),
  covered AS(SELECT bool_or(gb.coverage_from IS NULL) open_from,min(gb.coverage_from) cover_from,bool_or(gb.coverage_to IS NULL) open_to,max(gb.coverage_to) cover_to
    FROM trading.gas_delivery_obligations ob
@@ -74,18 +126,29 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
     OR EXISTS(SELECT 1 FROM pool p JOIN trading.gas_service_continuations k ON(k.catalog_id,k.account_id)=(catalog,p.id) WHERE k.obligation_id=ob.id)))
  SELECT coalesce(NOT open_from AND valid_from<cover_from OR NOT open_to AND valid_to>cover_to,false) FROM covered$$;
 
--- The review's form of the rule: the obligation's source proves authority over its trade and that it holds the day.
-CREATE FUNCTION security.gas_service_terms_covered(catalog uuid,obligation uuid,day date,as_of timestamptz,revision integer,holder text,reference text,valid_from date,valid_to date)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT NOT security.gas_service_terms_outside(catalog,security.gas_service_source(catalog,obligation,day,as_of),holder,reference,obligation,revision,valid_from,valid_to)$$;
+-- The review's form of both rules: the obligation's source proves authority over its trade and that it holds the day,
+-- then the review refuses exactly what recording would.
+CREATE FUNCTION security.gas_service_terms_refusal(catalog uuid,obligation uuid,day date,as_of timestamptz,revision integer,holder text,reference text,valid_from date,valid_to date)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE source jsonb=security.gas_service_source(catalog,obligation,day,as_of);BEGIN
+ RETURN coalesce(security.gas_service_pool_refusal(catalog,source,holder,reference,obligation),
+  CASE WHEN security.gas_service_terms_outside(catalog,source,holder,reference,obligation,revision,valid_from,valid_to) THEN 'gas_operations_binding' END);
+END$$;
 
 ALTER FUNCTION security.gas_service_obligation(uuid,uuid,date) OWNER TO openetrm_security_owner;
+ALTER FUNCTION security.gas_service_obligations(uuid) OWNER TO openetrm_security_owner;
+ALTER FUNCTION trading.gas_service_same_pool(trading.gas_service_accounts,uuid,integer) OWNER TO openetrm_security_owner;
+ALTER FUNCTION trading.gas_service_source_pool(trading.gas_service_accounts,jsonb) OWNER TO openetrm_security_owner;
 ALTER FUNCTION trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz) OWNER TO openetrm_security_owner;
+ALTER FUNCTION security.gas_service_pool_refusal(uuid,jsonb,text,text,uuid) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date) OWNER TO openetrm_security_owner;
-ALTER FUNCTION security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) OWNER TO openetrm_security_owner;
-REVOKE ALL ON FUNCTION security.gas_service_obligation(uuid,uuid,date),trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz),
- security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date),security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION security.gas_service_obligation(uuid,uuid,date),security.gas_service_terms_covered(uuid,uuid,date,timestamptz,integer,text,text,date,date) TO openetrm_runtime;
+ALTER FUNCTION security.gas_service_terms_refusal(uuid,uuid,date,timestamptz,integer,text,text,date,date) OWNER TO openetrm_security_owner;
+REVOKE ALL ON FUNCTION security.gas_service_obligation(uuid,uuid,date),security.gas_service_obligations(uuid),
+ trading.gas_service_same_pool(trading.gas_service_accounts,uuid,integer),trading.gas_service_source_pool(trading.gas_service_accounts,jsonb),
+ trading.continue_gas_services(uuid,uuid,integer,uuid,date,integer,timestamptz),security.gas_service_pool_refusal(uuid,jsonb,text,text,uuid),
+ security.gas_service_terms_outside(uuid,jsonb,text,text,uuid,integer,date,date),security.gas_service_terms_refusal(uuid,uuid,date,timestamptz,integer,text,text,date,date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION security.gas_service_obligation(uuid,uuid,date),security.gas_service_obligations(uuid),
+ security.gas_service_terms_refusal(uuid,uuid,date,timestamptz,integer,text,text,date,date) TO openetrm_runtime;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
@@ -147,11 +210,19 @@ $b$,''),
     jsonb_build_array('b.origin_obligation_id','security.gas_service_obligation(catalog,b.id,flow_day)',2),
     jsonb_build_array($b$   IF(security.gas_service_obligation(catalog,a.id,flow_day),a.trade_id) IS DISTINCT FROM((d->>'obligationId')::uuid,trade) THEN RAISE EXCEPTION 'gas_operations_pool_continuity';END IF;
   END IF;$b$,
-     $a$   IF a.trade_id<>trade OR(d->>'obligationId')::uuid IS DISTINCT FROM a.origin_obligation_id AND NOT EXISTS(SELECT 1 FROM trading.gas_service_continuations k
-    WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,(d->>'obligationId')::uuid)) THEN RAISE EXCEPTION 'gas_operations_pool_continuity';END IF;
+     $a$   IF security.gas_service_pool_refusal(catalog,source,d->>'holderRole',d->>'externalReference',(d->>'obligationId')::uuid) IS NOT NULL THEN RAISE EXCEPTION 'gas_operations_pool_continuity';END IF;
   END IF;
   IF security.gas_service_terms_outside(catalog,source,d->>'holderRole',d->>'externalReference',(d->>'obligationId')::uuid,head.revision,(d->>'validFrom')::date,(d->>'validTo')::date)
-  THEN RAISE EXCEPTION 'gas_operations_binding';END IF;$a$))),
+  THEN RAISE EXCEPTION 'gas_operations_binding';END IF;$a$),
+    -- A request acts only on its own pool's obligation for the day.
+    jsonb_build_array($b$  source=security.gas_service_source(catalog,security.gas_service_obligation(catalog,a.id,flow_day),flow_day,as_of);
+  IF kind='nomination' THEN$b$,
+     $a$  source=security.gas_service_source(catalog,security.gas_service_obligation(catalog,a.id,flow_day),flow_day,as_of);
+  IF NOT trading.gas_service_source_pool(a,source) THEN RAISE EXCEPTION 'gas_operations_scope';END IF;
+  IF kind='nomination' THEN$a$),
+    jsonb_build_array($b$other_source=security.gas_service_source(catalog,security.gas_service_obligation(catalog,b.id,flow_day),flow_day,as_of);$b$,
+     $a$other_source=security.gas_service_source(catalog,security.gas_service_obligation(catalog,b.id,flow_day),flow_day,as_of);
+  IF NOT trading.gas_service_source_pool(a,source) OR NOT trading.gas_service_source_pool(b,other_source) THEN RAISE EXCEPTION 'gas_operations_scope';END IF;$a$))),
   ('security.gas_operations_version(uuid,uuid,uuid,date,timestamp with time zone,uuid,boolean)','4e5e343f8f2b09cf72bd3e8eab27f418161f35967bbbbbc5372e7e30467dada2',jsonb_build_array(
     jsonb_build_array('security.gas_operations_anchor_context(catalog,a.origin_obligation_id,as_of,context)','security.gas_operations_anchor_context(catalog,security.gas_service_obligation(catalog,a.id,flow_day),as_of,context)'))),
   -- A batch request names the account that acts on its target obligation for the request's day.
@@ -159,7 +230,10 @@ $b$,''),
     jsonb_build_array('(a.origin_obligation_id,a.trade_id,n.account_id,','(security.gas_service_obligation(catalog,a.id,n.day),a.trade_id,n.account_id,'))),
   -- A read states, for each account, the obligation it acts on for the day read.
   ('security.read_gas_operations(uuid,uuid,date)','7759060bd65e38a16be705b3305219152232292e39394920422bce8d8c3f5bae',jsonb_build_array(
-    jsonb_build_array('SELECT a.*,v.id version_id,','SELECT a.*,security.gas_service_obligation(a.catalog_id,a.id,flow_day) obligation_id,v.id version_id,')))
+    jsonb_build_array('SELECT a.*,v.id version_id,','SELECT a.*,CASE WHEN carried.account_id IS NULL THEN a.origin_obligation_id ELSE security.gas_service_obligation(a.catalog_id,a.id,flow_day) END obligation_id,v.id version_id,'),
+    jsonb_build_array('FROM trading.gas_service_accounts a JOIN LATERAL(SELECT * FROM trading.gas_service_versions v',
+     'FROM trading.gas_service_accounts a LEFT JOIN(SELECT DISTINCT k.account_id FROM security.gas_service_obligations(catalog) k WHERE k.carried) carried ON carried.account_id=a.id '
+     'JOIN LATERAL(SELECT * FROM trading.gas_service_versions v')))
  )v(signature,hash,changes) LOOP
   definition=pg_get_functiondef(to_regprocedure(target.signature));
   IF definition IS NULL OR encode(sha256(convert_to(definition,'UTF8')),'hex')<>target.hash
