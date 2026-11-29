@@ -1,5 +1,10 @@
 # Architecture and domain contracts
 
+D474 adds [price-index names](reference-data.md#price-index-names-d474) through
+the existing reviewed display metadata contract. Index names accompany exact
+reference identities in presentation responses; calculation rows stay original.
+Current searches use applied names, and historical reads keep source metadata.
+
 D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
 A concrete monthly assessment cash Side composes with the existing physical
 crude Side. Actual publications and explicitly mapped forecasts have separate

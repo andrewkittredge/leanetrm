@@ -26,3 +26,13 @@ test('reference choices belong to one explicitly selected backend market',async(
  assert.throws(()=>marketReferenceChoices([a,a],'old'),/Reload/);
  assert.equal(marketReferenceChoices([a,b]),undefined);
 });
+
+
+test('index discovery searches authored names without merging equal labels or crossing revision boundaries',()=>{
+ const rows=[{commodity:'gas',index:'synthetic_a',indexName:'Regional daily assessment',curve:'curve_a',curveName:'Winter forward prices',definitionRevisionId:'a'},
+  {commodity:'gas',index:'synthetic_b',indexName:'Regional daily assessment',curve:'curve_b',curveName:'Summer forward prices',definitionRevisionId:'a'},
+  {commodity:'gas',index:'synthetic_a',indexName:'Regional daily assessment',curve:'curve_a',curveName:'Winter forward prices',definitionRevisionId:'b'}];
+ assert.deepEqual(filterSwapIndices(rows,'gas','regional daily','a'),rows.slice(0,2));
+ assert.deepEqual(filterSwapIndices(rows,'gas','Winter forward','a'),[rows[0]]);
+ assert.deepEqual(filterSwapIndices(rows,'gas','synthetic_b','a'),[rows[1]]);
+});

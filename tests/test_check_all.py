@@ -55,6 +55,17 @@ def gas_helpers(group, helpers):
 
 
 class CheckAllTests(unittest.TestCase):
+    def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
+        helpers = ('tools/check_index_display.py', 'tools/check_index_display_upgrade.py')
+        for group in ('all', 'database', 'reference'):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock postgres/bin'), Path('/managed sdk/dotnet'), Path('/browser executable'),
+                           group=group, run=lambda command, **options: commands.append(command))
+            for helper in helpers:
+                expected = [sys.executable, helper, '--pg-bin', '/stock postgres/bin']
+                self.assertEqual(commands.count(expected), 1 if group in ('all', 'database') else 0, (group, helper))
+
     def test_charge_preview_rejects_other_fixture_suites_before_startup(self):
         for flag in ('--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-indexed-check'):
             with self.subTest(flag=flag):
