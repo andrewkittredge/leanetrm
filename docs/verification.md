@@ -10,8 +10,59 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477 and D480 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
+
+## Delivery operations carried across a running gas amendment (D481)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The results below are from
+the branch merged with D475 to D480 and master through migration 0427.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 139 printed checks. A trade with a service account and requests for 20 January and 10 February refuses an amendment from 1 February with `gas_amendment_operations` and takes one from 11 February; the same account continues from the retained obligation to the successor's, with requests landing on their own binding's obligation. The review of the same pipeline account on another trade's obligation refuses `gas_operations_pool_continuity`, as recording does. An amendment restating the side at another point while an account's terms run into it refuses `gas_amendment_service_pool`; terms ending before the effective day carry nothing and do not refuse; a request that would act on another pool's obligation refuses `gas_operations_scope`. An amendment from an earlier day carries an account opened on the binding it drops, a later amendment carries it again, and the pipeline outlook shows its terms on each day it acts. The trader learns the account's obligation; a risk analyst without gas operations read learns nothing. A current facility plan on or after the effective day refuses with `gas_amendment_planned` until withdrawn |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks |
+
+An independent adversarial review found that an account could be carried onto a
+side restated at another pipeline, point or unit; that an amendment from an
+earlier day stranded an account opened on a binding it drops; that the pipeline
+outlook evaluated the account's obligation for every account and operating day;
+that the function returning an account's obligation answered any caller; and that
+the service review could offer terms recording refuses for another trade's pool.
+Each is fixed, and the new checks failed on the unfixed code: the review offered
+the other trade's terms, the earlier-day account kept its dropped obligation,
+and the outlook showed none of its days. Checking the read guard also showed
+that the knowledge-context flag is true for every current reader, so the
+obligation is returned only to a caller with the account's own read authority.
+
+A second, focused review of those fixes found that the account's obligations
+were read with continuations a historical view could not know, that the service
+review answered pool questions without the configure permission, that the
+obligation lookup checked authority but not when the account became known, and
+that the successor's unit was read from the curve's reference version rather
+than the valuation assignment's, as booking does. Each is fixed: both obligation
+reads share the account's row security and the read's knowledge cutoff, the
+review requires configuring services, and the unit follows booking. The check
+pins a knowledge view before the amendment: there the account is never carried
+and acts on its origin obligation, and an account opened after the view acts on
+nothing. Without the configure permission the review is refused; on the unfixed
+code it answered.
+
+Not exercised: a balance statement or imbalance agreement dated on or after an
+effective day that has not started (both require an ended gas day, so the
+request is the case that arises); a route allocation plan or facility adoption
+on such a day, which the same refusal reads; a nomination batch for a carried
+account.
 
 ## Gas delivery operations across bindings (D480)
 

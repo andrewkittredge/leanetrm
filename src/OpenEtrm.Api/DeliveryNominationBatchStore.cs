@@ -75,7 +75,7 @@ public sealed class DeliveryNominationBatchStore(PreviewDatabase database)
             var day=DateWorkspace.Date(target.Day);
             var state=await LifecycleNative.Read(c,"SELECT security.read_gas_operations($1,$2,$3)::text",ct,catalog,target.Trade,day);
             var accounts=state.GetProperty("accounts").EnumerateArray().Where(account=>account.Id("trade_id")==target.Trade&&
-                account.Id("origin_obligation_id")==target.Obligation&&account.Text("holder_role")=="legal_entity"&&account.GetProperty("active").GetBoolean()&&
+                account.Id("obligation_id")==target.Obligation&&account.Text("holder_role")=="legal_entity"&&account.GetProperty("active").GetBoolean()&&
                 DateWorkspace.Date(account.Text("valid_from"))<=day&&day<DateWorkspace.Date(account.Text("valid_to")))
                 .Select(account=>new{id=account.Id("id"),versionId=account.Id("version_id"),label=account.Text("external_reference"),expectedPreviousId=(Guid?)null}).ToArray();
             await using var reference=ScheduleStore.Command(c,"SELECT reference_number FROM trading.trade_references WHERE(catalog_id,trade_id)=($1,$2)",catalog,target.Trade);
