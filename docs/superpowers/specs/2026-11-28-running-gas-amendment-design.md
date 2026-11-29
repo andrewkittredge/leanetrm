@@ -1,7 +1,7 @@
 # Amending a running physical gas trade: design
 
-Status: the first increment is built under D470, the second under D471 and
-the third under D472. It specifies Slice 4 of
+Status: the first increment is built under D470, the second under D471, the
+third under D472, and recorded payments across bindings under D473. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -122,7 +122,8 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
 | `gas_amendment_charge` | A retained charge's period contains the effective day |
-| `gas_amendment_payment` | A payment is recorded on the trade |
+| `gas_amendment_payment` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D473; the first increment refused any payment) |
+| `gas_amendment_paid` | A recorded payment settles only days on or after the effective day (D473) |
 | `gas_amendment_retained` | A whole replacement (`future_gas_composition_replace_v1`) of a trade that retains earlier terms |
 
 A retained charge wholly before the effective day stays in force. One wholly
@@ -214,9 +215,8 @@ day. `gas_bill_revision` refuses a month holding a determination outside those
 days. A bill records the head revision and its own instrument, as before.
 
 Recorded payments name a slot and an occurrence, and occurrence numbers restart
-in each instrument's schedule, so a payment on an amended trade must name its
-binding. No HTTP operation records gas payments yet; recording one on an
-amended trade keeps refusing until the operation that names the binding exists.
+in each instrument's schedule, so a payment on an amended trade names its
+binding (D473; see [Recorded payments across bindings](#recorded-payments-across-bindings)).
 Automatic daily billing assesses and dispatches by revision and instrument in
 several places; until it reads bindings, billing discovery keeps leaving an
 amended trade out of its page and naming it, and a scheduled or dispatched
@@ -228,6 +228,22 @@ amendment (`gas_amendment_billed`, ahead of the quantity it was made from); a
 bill line names a determination, so this covers bills too. The billing writer
 takes the catalog write lock the amendment writer holds, so neither can pass
 the other between reading the head and writing.
+
+## Recorded payments across bindings
+
+Selected by the owner on 29 November 2026 (D473). A payment names its binding:
+its slot, occurrence numbers and no-prepayment rule are that binding's. Its
+lineage is keyed by trade, instrument, slot and business key, so a revision
+never moves to another binding. A payment is never apportioned: when a binding
+keeps part of a paid occurrence, the payment settles the share it keeps and
+cash beyond it shows overpaid. The person recording a payment states its
+allocation; a suggested split in a later screen would only fill in explicit
+allocations for review.
+
+An amendment over a paid period refuses unless the role may amend behind
+settlement; one that would leave a payment settling no kept day refuses for
+everyone. Aggregation by trade or by binding, gross or net, is a view of these
+facts and never changes them.
 
 ## Increments
 

@@ -8584,3 +8584,38 @@ outside is not the binding's. A payment window that crosses the coverage's edge
 is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
+
+## D473 — A recorded gas payment names the binding whose schedule it settles
+
+Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
+only the days its binding keeps; a recorded payment does not block amending
+from a later day unless the amendment would cut a paid period; that block may
+be overridden by the Amend behind settlement permission (D442); this increment
+is the database operation, with an API and screen later.
+
+`security.record_gas_cash_payment` takes an optional `bindingId`: the
+instrument of a binding of the head revision. A trade with one binding names
+it by itself; one with several requires it (`gas_payment_binding`). The slot,
+the occurrence numbers and the no-prepayment rule are that binding's, and an
+occurrence wholly outside its coverage is not its (`gas_payment_occurrence`).
+A payment's lineage is keyed by trade, instrument, slot and business key, so a
+later revision stays with its binding and the same key on another binding is
+another payment. Its reference to the trade revision names a binding of that
+revision. Every existing payment already names one.
+
+A payment is a recorded fact and is never apportioned. When a binding keeps
+part of a paid occurrence, the payment settles the share it keeps; cash
+beyond that share shows overpaid on that binding and is never moved to
+another. The person recording a payment states its allocation; a suggested
+split, if offered later, is a review aid that produces explicit allocations.
+
+A running amendment refuses with `gas_amendment_paid`, for everyone, when a
+payment settles an occurrence whose kept days all fall on or after the
+effective day: that cash would settle nothing the trade still holds. It
+refuses with `gas_amendment_payment` when a payment's kept days straddle the
+effective day, unless the role holds Amend behind settlement; the payment
+then stays with its binding and settles the days it keeps.
+
+Unchanged: the whole replacement refuses a payment on a charge, as before;
+an imbalance cash-out settlement records its payment on the head's single
+binding; no API or screen records payments yet.

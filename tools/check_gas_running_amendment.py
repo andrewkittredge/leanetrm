@@ -320,11 +320,40 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
     across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
     assert across['code']=='schedule_view' and 'crosses' in across['message'],across
-    # A payment names a slot and occurrence, not an instrument: it is refused on a trade with several bindings.
-    payment=dict(operationId=str(uuid4()),tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
-        currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])
+    # A payment names the binding whose schedule it settles (D473). The successor's occurrence starts on 9 November, so
+    # nothing of it has been delivered to pay for; the retained occurrence's 1,240 is owed.
     from check_booked_side_programs import runtime_query
-    statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps(payment)}'::jsonb,'2026-11-06T21:00:00Z');"
-    try:runtime_query(query,manifest,statement);raise AssertionError('A payment on a trade with several bindings was recorded')
-    except RuntimeError as error:assert 'gas_payment_revision' in str(error),error
-    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; its schedule is refused rather than split, and a payment is refused by name',flush=True)
+    def pay(body,refusal=None):
+        statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps({**body,'operationId':str(uuid4())})}'::jsonb,'2026-11-06T21:00:00Z');"
+        if refusal is None:return json.loads(runtime_query(query,manifest,statement).splitlines()[-1])
+        try:runtime_query(query,manifest,statement);raise AssertionError('Expected '+refusal)
+        except RuntimeError as error:assert refusal in str(error),error
+    remittance=dict(tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
+        currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])
+    pay(remittance,'gas_payment_binding')
+    pay({**remittance,'bindingId':new},'gas_payment_occurrence')
+    recorded=pay({**remittance,'bindingId':old})
+    assert recorded['revision']==1 and query(f"SELECT instrument_id FROM trading.gas_cash_payments WHERE id='{recorded['paymentId']}';")==old,recorded
+    refresh();settled=held()
+    assert settled[old][2]==0 and settled[new]==parts[new],settled
+    print('PASS running gas amendment value of a payment over the cut: the retained days keep 1,240 owed and 2,170 due, the successor 930, and their sum is the whole; its schedule is refused rather than split; a payment names its binding and settles the retained 1,240',flush=True)
+
+    # A payment over a period the amendment would cut refuses it, unless the role may amend behind settlement (D442);
+    # the payment then stays with the days its terms keep.
+    loaded=load({**single,'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
+    paid=pay(dict(remittance,tradeId=trade,expectedRevision=1,businessKey='synthetic-paid-period'))
+    restated=deepcopy(cash(old,1)[1])
+    for side in restated['sides']:
+        for name in('delivery_from','cash_start'):
+            if name in side['values']:side['values'][name]='2026-11-09'
+    request=dict(context=working,draft=restated,tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
+        reason='Synthetic restatement over a paid period',policy=RUNNING,effectiveDay='2026-11-09')
+    assert c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_payment'
+    grant="INSERT INTO security.role_permissions SELECT id,'AmendBehindSettlement' FROM security.roles WHERE code='trader' ON CONFLICT DO NOTHING;"
+    query(grant)
+    try:amended=c.call('tickets/amend',{**request,'operationId':str(uuid4())})
+    finally:query("DELETE FROM security.role_permissions WHERE permission='AmendBehindSettlement' AND role_id=(SELECT id FROM security.roles WHERE code='trader');")
+    refresh();kept=held()
+    assert amended['revision']==2 and kept[old][2]==0 and kept[amended['instrumentId']][2]==0,kept
+    assert query(f"SELECT trade_revision||':'||instrument_id FROM trading.gas_cash_payments WHERE id='{paid['paymentId']}';")==f'1:{old}'
+    print('PASS running gas amendment over a recorded payment: refused by name, allowed behind settlement, and the payment stays with the days its terms keep',flush=True)

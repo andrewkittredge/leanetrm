@@ -1,5 +1,8 @@
 # Architecture and domain contracts
 
+D473: a recorded gas payment's lineage and revision reference name a binding;
+a payment is a fact and is never apportioned between bindings by the system.
+
 D472: a gas trade read's amend action names the policy it offers, and a running
 amendment's effective day is stated in the ticket, never chosen. A schedule
 view takes an optional binding coverage and shows only the values inside it.
