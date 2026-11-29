@@ -40,7 +40,7 @@ internal static class DeliveryQuantityChecks
         // A payment recorded against the occurrence is the head's: it settles the head's accrual and never the tail's.
         var paid=f.State(payments:[new(Guid.NewGuid(),1,0,at.AddMinutes(-1),at.AddMinutes(-1),ExactMoney.Parse("-6000",f.Currency))],coverage:new(f.From,cut));
         var settled=f.Evaluate(paid,at);Equal(settled.RealizedUnsettled,"0");Equal(settled.Rows.Single(r=>r.Slot==1).Expected!,"-3000");
-        // A payment of the whole occurrence settles only the days the head keeps (D473): the head's ended two days owe
+        // A payment of the whole occurrence settles only the days the head keeps (D474): the head's ended two days owe
         // 6,000, so 12,000 leaves it overpaid by 6,000.
         var wholePayment=f.State(payments:[new(Guid.NewGuid(),1,0,at.AddMinutes(-1),at.AddMinutes(-1),ExactMoney.Parse("-12000",f.Currency))],coverage:new(f.From,cut));
         var over=f.Evaluate(wholePayment,at).Rows.Single(r=>r.Slot==1);

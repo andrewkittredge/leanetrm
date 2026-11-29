@@ -472,7 +472,7 @@ payment across its edge is refused for display rather than split. In Physical
 operations each binding is a row, and its Delivery tab reads that binding's
 days; recording a delivery operation on an amended trade still refuses.
 
-A recorded payment names its binding (D473): `bindingId` is required on a trade
+A recorded payment names its binding (D474): `bindingId` is required on a trade
 with several. It settles that binding's occurrences, and only the days the
 binding keeps; cash beyond them shows overpaid. A running amendment refuses
 over a paid period (`gas_amendment_payment_period`, which Amend behind settlement

@@ -1,8 +1,16 @@
 # Delivery plan and acceptance criteria
 
-D473 records a gas payment against the binding whose schedule it settles, and
+D474 records a gas payment against the binding whose schedule it settles, and
 lets a paid trade be amended from a later day. An API and payments screen that
 name the binding, with an optional suggested split for review, come next.
+
+D473 implements [indexed crude through receipt cash](indexed-crude-cash.md)
+first: monthly assessment pricing, explicit provisional/final terms, exact
+receipt coverage and cumulative rounding, separate documents/payments and
+reviewed same-component credit applications. The bounded local implementation
+qualifies native admission, historical reads, queued risk, UI and populated upgrades.
+Fixed-price LNG receipts/cash follows that gate; in-term valuation precedes
+richer logistics. Neither later milestone is implemented by the crude changes.
 
 D472 states the effective gas day in the deal ticket's amendment of a running
 gas trade, shows the days each binding keeps, draws a binding's schedule over
@@ -2272,10 +2280,10 @@ populated additive-upgrade check preserves prior operational and cash history.
 Automated crude closes, amendments and cancellation remain further work.
 Production activation remains a separate release gate.
 
-Indexed crude consideration is not implemented. D391 supplies only its curve
-operator: a custom curve that averages contract positions over calendar or trade
-months. Consuming that output on a crude Side, with booking, PV, risk, delivery
-and cash, is separate, later work.
+D473 adds [monthly assessment crude consideration](indexed-crude-cash.md) with
+explicit direct actual and forecast sources, booking, PV, scenario risk and
+receipt cash. D391's broader custom formula curves and explicit contract-roll
+policies remain separate consumers; D473 does not admit them as trade projections.
 
 D293 local implementation adds the [crude delivery setup workflow](crude-delivery-setups.md):
 versioned Save/Validate/Publish, separate exact delivery and pricing namespaces,

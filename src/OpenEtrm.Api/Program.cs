@@ -311,6 +311,10 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="lng_conflict" => (409,p.MessageText,"This LNG operation already belongs to different terms or ownership."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("lng_",StringComparison.Ordinal) => (422,p.MessageText,"The LNG operation requires compatible exact physical, pricing, quantity and Incoterms terms. Preview the complete current terms again."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_conflict" => (409,p.MessageText,"This crude operation already belongs to different terms or ownership."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "crude_indexed_preview_changed" or "crude_indexed_context" => (409,p.MessageText,"The reviewed receipt, cash or market inputs changed or are outside the selected knowledge view. Read the operating date again and review the current evidence."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_assessment_missing_final" => (422,p.MessageText,"Every due publication needs a final actual observation. A missing or preliminary assessment cannot be replaced by a forecast for final cash."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_assessment_conflicting_heads" => (422,p.MessageText,"An assessment has competing current publication revisions. Resolve the source correction chain before determining final cash."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_indexed_due_date" => (422,p.MessageText,"Retain the booked due date for ordinary provisional/final cash. Enter an explicit UTC due date for a correction, refund or late final determination."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("crude_",StringComparison.Ordinal) => (422,p.MessageText,"The crude operation requires complete compatible terms and retained schedules."),
     MarketDataException m when m.Code=="gas_revision_conflict" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState=="P0001" && GasAmendments.Message(p.MessageText) is {} message => (p.MessageText=="gas_revision_conflict"?409:422,p.MessageText,message),
@@ -2303,6 +2307,8 @@ api.MapPost("/crude/catalog",(HttpContext c,FuturesReadRequest body)=>FuturesRea
  (connection,data,frame,ct)=>crudeStore.CatalogRead(connection,data,frame,ct),expectedConvention:PhysicalCrudeStore.Convention));
 api.MapPost("/crude/preview",(HttpContext c,PhysicalCrudeWriteRequest body)=>FuturesRead(c,new(body.SnapshotId,body.Convention,body.KnowledgeMode),
  (connection,data,frame,ct)=>crudeStore.Preview(connection,data,frame,body,ct),expectedConvention:PhysicalCrudeStore.Convention,crudeSetup:body.CrudeSetupId));
+api.MapPost("/crude/assessment/dates",(HttpContext c,CrudeAssessmentDatesRequest body)=>FuturesRead(c,body.Context,
+ (connection,data,frame,ct)=>crudeStore.AssessmentDates(connection,data,body,ct),expectedConvention:PhysicalCrudeStore.Convention,crudeSetup:body.CrudeSetupId));
 api.MapPost("/crude/directory",(HttpContext c,FuturesReadRequest body)=>TradingRead(c,body,
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>crudeStore.Directory(connection,ct),ct),expectedConvention:PhysicalCrudeStore.Convention));
 api.MapPost("/crude/editor",(HttpContext c,PhysicalCrudeEditorRequest body)=>FuturesRead(c,body.Context,
@@ -2326,6 +2332,19 @@ api.MapPost("/crude/book",(HttpContext c,PhysicalCrudeWriteRequest body)=>Locked
 }));
 
 var crudeLifecycle=new CrudeLifecycleStore(database);
+var crudeIndexedCash=new CrudeIndexedCashStore(database);
+api.MapPost("/crude/indexed/read",(HttpContext c,CrudeIndexedReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+ async(connection,ct)=>Results.Ok(await crudeIndexedCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
+foreach(var indexedKind in new[]{"receipt","determination","document","payment","credit_application","fee_invoice","fee_payment"})
+{
+ var kind=indexedKind;
+ api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Preview(connection,body,kind,session.MarketContext,ct)),c.RequestAborted)));
+ api.MapPost("/crude/indexed/"+kind,(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
+  return Results.Ok(await crudeIndexedCash.Save(connection,body,kind,ct));
+ },c.RequestAborted)));
+}
 api.MapPost("/crude/operations/read",(HttpContext c,PhysicalCrudeEditorRequest body)=>TradingRead(c,body.Context,
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>crudeLifecycle.Read(connection,view.CalculationFrame,body.TradeId,view.Working,ct),ct),expectedConvention:PhysicalCrudeStore.Convention));
 api.MapPost("/crude/operations/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await crudeLifecycle.Status(connection,body.OperationId,ct)),c.RequestAborted)));

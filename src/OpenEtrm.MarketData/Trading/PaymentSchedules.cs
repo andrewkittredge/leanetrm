@@ -128,6 +128,7 @@ public sealed class ExplicitDiscounting : ISideDiscounting
 public sealed record SchedulePriceTerm
 {
     public static SchedulePriceTerm FromLookup(IndexPriceLookup lookup)=>new(ExactDecimal.Parse("1"),null,lookup);
+    public static SchedulePriceTerm FromAssessment(AssessmentPriceLookup lookup)=>new(ExactDecimal.Parse("1"),lookup,null);
     // Preparation preserves the consumer's explicit delivery-mark contract. A
     // published payment fixing is not required to qualify its physical mark.
     public bool UsesDeliveryMark { get; init; }
@@ -136,6 +137,7 @@ public sealed record SchedulePriceTerm
     public DateOnly? FixedPriceDate { get; }
     public IndexPriceLookup? Lookup { get; }
     public ContractObservationLookup? ContractObservation { get; }
+    public AssessmentPriceLookup? Assessment { get; }
     public UnitPrice? Spread { get; }
     internal SchedulePriceTerm(ExactDecimal weight, UnitPrice? fixedPrice, IndexPriceLookup? lookup,UnitPrice? spread=null)
     {
@@ -156,6 +158,12 @@ public sealed record SchedulePriceTerm
         if(weight.CompareTo(default)<=0||fixedPrice is null)
             throw new MarketDataException("schedule_price","A fixed price reference requires an exact term, operating date and positive weight.");
         Weight=weight;FixedPrice=fixedPrice;FixedPriceDate=operatingDate;
+    }
+    internal SchedulePriceTerm(ExactDecimal weight,AssessmentPriceLookup lookup,UnitPrice? spread)
+    {
+        if(lookup is null || weight.CompareTo(default)<=0 || spread is not null && spread.Unit!=PriceUnit.FromQuote(lookup.Assessment.Quote))
+            throw new MarketDataException("schedule_price","Retain a positive assessment weight and an explicit differential in the exact quote unit.");
+        Weight=weight;Assessment=lookup;Spread=spread;
     }
 }
 
@@ -339,8 +347,9 @@ public sealed partial class SideValuationContext
     {
         if (term.FixedPrice is { } fixedPrice) return new(term, fixedPrice.At(term.FixedPriceDate??
             (fixedPrice is FlatPrice?DateOnly.MinValue:throw new MarketDataException("schedule_price","A dated fixed price term requires its operating date."))), []);
-        if(term.ContractObservation is {} observation)
+        if(term.ContractObservation is not null || term.Assessment is not null)
         {
+            var observation=term.ContractObservation??term.Assessment!.Select(Snapshot.ValuationAt);
             var sampled=(observationPricing??throw ContractObservationLookup.Invalid()).Resolve(observation,observationScenario!);
             return new(term,term.Spread is {} adder?sampled.Price.Add(ExactUnitPrice.FromPrice(adder)):sampled.Price,sampled.Lineage,sampled.State);
         }
@@ -427,7 +436,7 @@ public sealed record SidePaymentSchedule : SideSchedule
     public ImmutableArray<ScheduleRow> Payments { get; }
     public override IReadOnlyList<ScheduleRow> Rows=>Payments;
     public override ImmutableArray<CurveRequest> Dependencies => Payments.SelectMany(p => p.Prices)
-        .Where(p => p.Lookup is not null||p.ContractObservation is not null).Select(p => p.ContractObservation?.Market??p.Lookup!.ProjectionRequest).Distinct().ToImmutableArray();
+        .Where(p => p.Lookup is not null||p.ContractObservation is not null||p.Assessment is not null).Select(p => p.Assessment?.Forecast.Market??p.ContractObservation?.Market??p.Lookup!.ProjectionRequest).Distinct().ToImmutableArray();
     public override ImmutableArray<CurveRequest> DependenciesAt(MarketSnapshot snapshot)
     {
         if (snapshot is null || !TradingInstant.IsSupported(snapshot.ValuationAt))
@@ -435,8 +444,8 @@ public sealed record SidePaymentSchedule : SideSchedule
         return PriceDependencies(Payments.SelectMany(p=>p.Prices),snapshot);
     }
     internal static ImmutableArray<CurveRequest> PriceDependencies(IEnumerable<SchedulePriceTerm> prices,MarketSnapshot snapshot)=>
-        prices.Where(p => p.Lookup is not null||p.ContractObservation is not null)
-            .Select(p => p.ContractObservation is {} observation?observation.ProjectionAt(snapshot):PeriodPriceSelector.ProjectionAt(p.Lookup!, snapshot)).OfType<CurveRequest>().Distinct().ToImmutableArray();
+        prices.Where(p => p.Lookup is not null||p.ContractObservation is not null||p.Assessment is not null)
+            .Select(p => p.Assessment is {} assessment?assessment.ProjectionAt(snapshot):p.ContractObservation is {} observation?observation.ProjectionAt(snapshot):PeriodPriceSelector.ProjectionAt(p.Lookup!, snapshot)).OfType<CurveRequest>().Distinct().ToImmutableArray();
     internal SidePaymentSchedule(ScheduleRow payment)
         : this(payment.SideId, payment.Currency, payment.UnitQuantity, payment.Implementation, [payment]) { }
     internal SidePaymentSchedule(Guid sideId, ReferenceKey currency, Quantity unitQuantity, string implementation,

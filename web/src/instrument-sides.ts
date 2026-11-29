@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {overviewTermSections,type PhysicalOverviewSection} from './physical-instrument.js';
 
 export type InstrumentSide={slot:number;sideId:string;label:string;roleLabel:string;directionLabel:string;overviewSections:PhysicalOverviewSection[]};
@@ -43,7 +44,7 @@ export function renderInstrumentSides(host:HTMLElement,value:unknown,options:{zo
    const termsHost=options.disclosure?node('details'):card;if(options.disclosure){termsHost.append(node('summary','Exact Side terms'));card.append(termsHost);}
    for(const terms of overviewTermSections(side.overviewSections,options.zone)){
     const details=node('section');details.append(node('h5',terms.title));const list=node('dl');list.className='side-terms-list';
-    for(const [label,value,exact] of terms.rows){const row=node('div');row.className='side-term';const shown=node('dd',value);if(exact!==undefined)shown.title=exact;row.append(node('dt',label),shown);list.append(row);}
+    for(const [label,value,exact] of terms.rows){const row=node('div');row.className='side-term';const shown=node('dd');shown.append(exact===undefined?value:userTime(exact,options.zone));if(exact!==undefined)shown.title=exact;row.append(node('dt',label),shown);list.append(row);}
     details.append(list);termsHost.append(details);
    }
    deck.append(card);

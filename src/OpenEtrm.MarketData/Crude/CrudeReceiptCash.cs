@@ -14,6 +14,7 @@ public sealed record CrudePhysicalCashTerms(string Implementation, Guid TradeId,
     string TemperatureScale, Quantity ContractQuantity, CrudeDeliveryWindow Delivery, DateTimeOffset PaymentAt,
     CrudeCashRate Consideration, CrudeCashRate? HandlingFee, CrudeCashRounding Rounding)
 {
+    public CrudeReceiptTerms Physical => new(TradeId, OwnerLegalEntityId, Location, Grade, ContractQuantity, Delivery);
     public DateTimeOffset? HandlingFeePaymentAt { get; init; }
     public DateTimeOffset PaymentFor(CrudeCashComponent component)=>component switch
     {
@@ -96,25 +97,13 @@ public static class CrudeReceiptCash
     {
         RequireTerms(terms);
         RequireTime(asOf, "crude_context");
-        RequireFacts(receipts, r => r.Id); RequireFacts(dispositions, d => d.Id);
+        RequireFacts(dispositions, d => d.Id);
         RequireFacts(dispatches, d => d.Id); RequireFacts(invoices, i => i.Id); RequireFacts(payments, p => p.Id);
+        var accepted = CrudeReceiptQuantities.Assess(terms.Physical, receipts, asOf).Accepted.Amount;
         var byReceipt = receipts.ToDictionary(r => r.Id);
         var byDisposition = dispositions.ToDictionary(d => d.Id);
         var zero = default(ExactDecimal);
-        var accepted = zero; var inventory = zero; var onward = zero; var dispatched = zero;
-        foreach (var receipt in receipts)
-        {
-            RequireQuantity(receipt.Quantity, terms.Quantity.Key, "crude_receipt_quantity");
-            if (receipt.Grade != terms.Grade || receipt.Location != terms.Location)
-                throw Error("crude_receipt_reference", "Accepted receipt must retain the exact contractual grade and custody references.");
-            if (receipt.Title != CrudeReceiptTitle.Transferred)
-                throw Error("crude_receipt_title", "This receipt profile requires explicit title transfer at acceptance.");
-            RequireTime(receipt.AcceptedAt, "crude_receipt_time");
-            if (receipt.AcceptedAt < terms.Delivery.From || receipt.AcceptedAt >= terms.Delivery.To || receipt.AcceptedAt > asOf)
-                throw Error("crude_receipt_time", "Receipt acceptance must belong to the contractual window and selected effective context.");
-            accepted += receipt.Quantity.Amount;
-        }
-        if (accepted.CompareTo(terms.ContractQuantity.Amount) > 0) throw Error("crude_receipt_quantity", "Accepted quantity cannot exceed the zero-tolerance contractual total.");
+        var inventory = zero; var onward = zero; var dispatched = zero;
         foreach (var disposition in dispositions)
         {
             RequireQuantity(disposition.Quantity, terms.Quantity.Key, "crude_disposition_quantity");

@@ -1,0 +1,323 @@
+"""Indexed crude booking and cash checks in the runner's owned synthetic database."""
+from decimal import Decimal
+from fractions import Fraction
+from uuid import uuid4
+from preview_client import PreviewClient, initial_frame
+from preview_fixture import trade_booking
+from synthetic_side_calendars import side_calendar_policy
+
+
+def run_checks(url, query, manifest, *, run_worker):
+    c = PreviewClient(url)
+    c.bootstrap()
+    c.call('profile', {'profile': 'trader'})
+    frame = initial_frame(c.call('workspace'), '2020-12-18')
+    context = dict(snapshotId=frame['id'], convention='physical_crude_fixed_volume_v1', knowledgeMode='current')
+    catalog = c.call('crude/catalog', context)
+    assignment = catalog['assignments'][0]
+    def source(name):
+        row = next(s for s in catalog['assessment']['sources'] if s['curve'] == name)
+        return {k: row[k] for k in ('curve', 'contractId', 'seriesId')}
+    actual, forecast = source('synthetic_crude_assessment'), source('synthetic_crude_forecast')
+    clock = next(s['reference'] for s in catalog['assessment']['clocks'] if s['reference']['code'] == 'test_utc')
+    calendar = dict(revision=clock['revision'], code='test_utc_every_day')
+    body = dict(**context, **trade_booking(), operationId=str(uuid4()), bookId=catalog['books'][1]['id'],
+                definitionRevisionId=assignment['definitionRevisionId'], assignmentCode=assignment['code'],
+                profile='physical_crude_monthly_assessment_v1', quantityBasis='standard_volume_total', tolerance='0', discounting=False,
+                deliveryFrom='2021-01-01T00:00:00Z', deliveryTo='2021-02-01T00:00:00Z', paymentAt='2021-02-05T00:00:00Z',
+                quantity='1000', direction='receive', considerationDirection='pay', fixedPrice=None,
+                handlingFee=None, handlingFeeDirection=None,
+                deliveryCalendarPolicy=side_calendar_policy(calendar, delivery=True, observation=False, payment=False),
+                considerationCalendarPolicy=side_calendar_policy(calendar, delivery=True, observation=True, payment=True),
+                assessment=dict(pricingMonth='2021-01-01', publicationClock=clock, publicationTime='12:00', assessment=actual,
+                                forecasts=[dict(day=f'2021-01-{day:02d}', source=forecast) for day in range(1, 32)],
+                                differential='2', provisionalPrice='75', provisionalDueAt='2021-02-02T00:00:00Z'))
+    dates = c.call('crude/assessment/dates', dict(context=context, definitionRevisionId=body['definitionRevisionId'],
+                   pricingMonth='2021-01-01', publicationClock=clock, publicationTime='12:00', calendarPolicy=body['considerationCalendarPolicy']))
+    assert [d['day'] for d in dates['observations']] == [f'2021-01-{day:02d}' for day in range(1, 32)]
+    assert all(d['fixingAt'].startswith(d['day']+'T12:00:00') for d in dates['observations'])
+    # The independent forecast is 80, so cash is -82,000 and the physical mark is 80,000.
+    value = c.call('crude/preview', body)
+    assert Decimal(value['presentValue']) == -2000, value
+    booked = c.call('crude/book', body)
+    assert c.call('crude/book', body) == booked
+    assert c.call('crude/editor', {'context': context, 'tradeId': booked['tradeId']})['terms']['assessment'] == body['assessment']
+    assert query(f"SELECT count(*) FROM trading.crude_assessment_sides a JOIN trading.crude_memberships m ON(m.catalog_id,m.side_id)=(a.catalog_id,a.side_id) WHERE m.instrument_id='{booked['instrumentId']}'") == '1'
+    shared = {**context, 'convention': 'trading_workspace_v1'}
+    exact = dict(context=shared, tradeId=booked['tradeId'], bindingId=booked['instrumentId'], revision=1, instrumentType='physical_crude')
+    position = c.call('trading/position', exact)
+    holding = position['holding']
+    assert holding['fixedPrice'] is None and Fraction(holding['presentValue']) == -2000
+    assert set(holding['projectionCurves']) == {'synthetic_crude_forward', 'synthetic_crude_forecast'}
+    retained = {**shared, 'knowledgeMode': 'retained', 'contextId': position['context']['contextId']}
+    c.call('profile', {'profile': 'risk'})
+    c.select_inputs(position['context'])
+    risk = c.call('portfolio/risk/catalog', dict(context=retained, bookIds=[body['bookId']], portfolioIds=[]))
+    bumps = [dict(factor=next(f['factor'] for f in risk['factors'] if name in f['curves']), size='1', convention=risk['bumpConvention'])
+             for name in ('synthetic_crude_forward', 'synthetic_crude_forecast')]
+    request = dict(context=retained, bookIds=[body['bookId']], portfolioIds=[], bumps=bumps, convention=risk['convention'],
+                   numericalPolicy=risk['numericalPolicy'], pricingPolicy=risk['pricingPolicy'], stress=[])
+    report = c.call('portfolio/risk', request)
+    for factor, delta in zip(report['factors'], (1000, -1000)):
+        position = next(p for p in factor['positions'] if p['tradeId'] == booked['tradeId'])
+        assert {k: Fraction(position['values'][k]) for k in ('base', 'up', 'down', 'delta', 'gamma')} == dict(base=-2000, up=-2000+delta, down=-2000-delta, delta=delta, gamma=0)
+    job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
+    run_worker()
+    completed = c.call('portfolio/risk/jobs/'+job['id'])
+    assert completed['state'] == 'completed', completed
+    assert completed['result']['factors'] == report['factors']
+    check_delivery_masters(url, query, manifest, context, body)
+    cash = PreviewClient(url)
+    cash.bootstrap()
+    cash.call('profile', {'profile': 'trader'})
+    operating = dict(convention='facility_business_date_end_utc_v1', effectiveOn='2021-01-31', knowledgeMode='current', retained=None)
+    state = cash.call('crude/indexed/read', dict(context=operating, tradeId=booked['tradeId']))
+    assert state['cash']['payable'] == '0' and state['physical']['remaining'] == '1000', state
+    def read(day='2021-02-01', target=None):
+        return cash.call('crude/indexed/read', dict(context={**operating, 'effectiveOn': day}, tradeId=target or booked['tradeId']))
+    def command(kind, day, key, *, target=None, **fields):
+        current = read(day, target)
+        request = dict(context={**operating, 'effectiveOn': day}, tradeId=target or booked['tradeId'], expectedRevision=1,
+                       expectedVersion=current['state']['version'], operationId=str(uuid4()), businessKey=key,
+                       profile='crude_indexed_receipt_cash_v1', effectiveAt=day+'T15:00:00Z', evidence='Synthetic independent cash check', **fields)
+        request['effectiveAt'] = cash.call('time/inspect', dict(localTime=day+'T15:00:00', timeZone='UTC'))['candidates'][0]['instant']
+        preview = cash.call('crude/indexed/'+kind+'/preview', request)
+        accepted = {**request, 'previewHash': preview['previewHash']}
+        result = cash.call('crude/indexed/'+kind, accepted)
+        assert cash.call('crude/indexed/'+kind, accepted) == result, 'An exact retry must return its first outcome'
+        return result, accepted
+    receipt, receipt_request = command('receipt', '2021-01-15', 'synthetic_receipt', quantity='1000', titleTransferred=True)
+    provisional, provisional_request = command('determination', '2021-01-15', 'synthetic_provisional', receiptId=receipt['eventId'], stage='provisional', dueAt='2021-02-02T00:00:00Z')
+    assert Decimal(provisional['calculation']['data']['contribution']) == -75000
+    document, _ = command('document', '2021-01-15', 'synthetic_provisional_invoice', determinationIds=[provisional['eventId']], adjusts=[])
+    command('payment', '2021-01-16', 'synthetic_partial_payment', determinationId=provisional['eventId'], amount='-60000')
+    assert read()['cash']['payable'] == '-15000'
+    from crude_fixture import CAT, REVISION
+    observation_ids = [str(uuid4()) for _ in range(31)]
+    query('BEGIN;'+''.join(f"""INSERT INTO market_data.observations SELECT catalog_id,'{oid}',revision_id,id,reference_catalog_id,reference_revision_id,
+      'fixture','synthetic_assessment_{n}','1','trader_mark','final','2021-01-{n:02d}T12:00:00Z',clock_timestamp(),74,NULL
+      FROM market_data.series WHERE(catalog_id,revision_id,id)=('{CAT}','{REVISION}','{actual['seriesId']}');"""
+      for n, oid in enumerate(observation_ids, 1))+'COMMIT;')
+    stale_request = {**provisional_request, 'operationId': str(uuid4()), 'context': {**operating, 'effectiveOn': '2021-02-01'},
+                     'expectedVersion': read()['state']['version'], 'businessKey': 'synthetic_stale_final', 'effectiveAt': '2021-02-01T15:00:00Z',
+                     'stage': 'final', 'dueAt': '2021-02-05T00:00:00Z'}
+    stale_request.pop('previewHash')
+    stale_review = cash.call('crude/indexed/determination/preview', stale_request)
+    latest = observation_ids[0]
+    for version, price in [('stale_review_change', 80), ('stale_review_restored', 74)]:
+        changed = str(uuid4())
+        query(f"""INSERT INTO market_data.observations SELECT catalog_id,'{changed}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
+          source_code,source_event_id,'{version}',role,'final',observed_at,clock_timestamp(),{price},id FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{latest}');""")
+        latest = changed
+        refused = cash.call('crude/indexed/determination', {**stale_request, 'previewHash': stale_review['previewHash']}, expected=409)
+        assert refused['code'] == 'crude_indexed_preview_changed'
+    observation_ids[0] = latest
+    final, _ = command('determination', '2021-02-01', 'synthetic_final', receiptId=receipt['eventId'], stage='final', dueAt='2021-02-05T00:00:00Z')
+    assert Decimal(final['calculation']['data']['contribution']) == -1000
+    final_document, _ = command('document', '2021-02-01', 'synthetic_final_invoice', determinationIds=[final['eventId']], adjusts=[document['eventId']])
+    final_view = read()
+    assert final_view['cash']['payable'] == '-16000'
+    correction_ids = [str(uuid4()) for _ in range(31)]
+    query('BEGIN;'+''.join(f"""INSERT INTO market_data.observations SELECT catalog_id,'{new}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
+      source_code,source_event_id,'final_correction',role,'final',observed_at,clock_timestamp(),72,id FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{old}');"""
+      for old, new in zip(observation_ids, correction_ids))+'COMMIT;')
+    correction, _ = command('determination', '2021-02-02', 'synthetic_correction', receiptId=receipt['eventId'], stage='final', dueAt='2021-02-10T00:00:00Z')
+    assert Decimal(correction['calculation']['data']['contribution']) == 2000
+    command('document', '2021-02-02', 'synthetic_credit_note', determinationIds=[correction['eventId']], adjusts=[final_document['eventId']])
+    command('payment', '2021-02-02', 'synthetic_remaining_payment', determinationId=provisional['eventId'], amount='-14000')
+    before_credit = read('2021-02-02')
+    assert (before_credit['cash']['payable'], before_credit['cash']['receivable'], before_credit['cash']['paid']) == ('-2000', '2000', '-74000')
+    command('credit_application', '2021-02-02', 'synthetic_apply_credit_one', payableId=provisional['eventId'], receivableId=correction['eventId'], amount='1000')
+    command('credit_application', '2021-02-02', 'synthetic_apply_credit_two', payableId=final['eventId'], receivableId=correction['eventId'], amount='1000')
+    settled = read('2021-02-02')
+    assert (settled['cash']['payable'], settled['cash']['receivable'], settled['cash']['paid']) == ('0', '0', '-74000')
+    assert settled['physical'] == dict(accepted='1000', remaining='0', owned='1000')
+    # Historical reads keep the accepted price evidence even after all 31 sources are corrected.
+    selected = cash.call('market/context', dict(effectiveOn=final_view['context']['effectiveOn'], knownAt=final_view['context']['knownAt'], mode='at', selection='latest_correction'))['context']
+    historic = cash.call('crude/indexed/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), tradeId=booked['tradeId']))
+    assert historic['cash'] == final_view['cash'] and historic['state']['determinations'] == final_view['state']['determinations']
+    historic_workbench = cash.call('delivery/workbench/crude-receipt/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), scopeId=booked['tradeId']))
+    assert historic_workbench['historical'] and historic_workbench['indexedCash']['historical']
+    assert historic_workbench['indexedCash']['cash'] == historic['cash']
+    assert historic_workbench['indexedCash']['state']['determinations'] == historic['state']['determinations']
+    cash.call('crude/indexed/receipt', receipt_request, expected=422)
+    cash.call('market/current', {})
+    assert cash.call('crude/indexed/determination', provisional_request) == provisional
+    same = {**provisional_request, 'operationId': str(uuid4()), 'dueAt': '2021-02-02T00:00:00.000000+00:00'}
+    assert cash.call('crude/indexed/determination', same)['eventId'] == provisional['eventId']
+    cash.call('crude/indexed/determination', {**same, 'operationId': str(uuid4()), 'dueAt': '2021-02-02T00:00:00.0000001Z'}, expected=422)
+    cash.call('crude/indexed/determination', {**same, 'operationId': str(uuid4()), 'dueAt': '2021-02-02T01:00:00+01:00'}, expected=422)
+    cash.call('crude/indexed/determination', {**same, 'operationId': str(uuid4()), 'effectiveAt': '2021-01-15T15:00:00.0000001Z'}, expected=422)
+    cash.call('crude/indexed/determination', {**same, 'operationId': str(uuid4()), 'previewHash': 'a'*17000}, expected=422)
+    cash.call('crude/indexed/receipt', {**receipt_request, 'operationId': str(uuid4()), 'expectedVersion': settled['state']['version'], 'quantity': '999'}, expected=422)
+    # Partial receipts share cumulative minor-unit rounding; the independent fixed fee keeps its own ledger.
+    small_body = {**body, 'operationId': str(uuid4()), 'quantity': '2', 'handlingFee': '0.005', 'handlingFeeDirection': 'receive',
+                  'handlingFeePaymentAt': '2021-02-06T00:00:00Z', 'feeCalendarPolicy': side_calendar_policy(calendar, delivery=True, observation=False, payment=True),
+                  'assessment': {**body['assessment'], 'provisionalPrice': '0.005'}}
+    small = cash.call('crude/book', small_body)['tradeId']
+    partials, fees = [], []
+    for n in range(2):
+        received, _ = command('receipt', '2021-01-15', f'synthetic_partial_{n}', target=small, quantity='1', titleTransferred=True)
+        determined, _ = command('determination', '2021-01-15', f'synthetic_fraction_{n}', target=small, receiptId=received['eventId'], stage='provisional', dueAt='2021-02-02T00:00:00Z')
+        partials.append(determined['eventId'])
+        assert Decimal(determined['calculation']['data']['contribution']) == (Decimal(0) if n == 0 else Decimal('-0.01'))
+        fee, _ = command('fee_invoice', '2021-01-15', f'synthetic_fee_{n}', target=small, receiptId=received['eventId'])
+        fees.append(fee['eventId'])
+        assert Decimal(fee['calculation']['data']['amount']) == (Decimal(0) if n == 0 else Decimal('0.01'))
+    # Two reviewers race to issue the same covered contributions under different
+    # document references. Exactly one can consume the expected state version.
+    from concurrent.futures import ThreadPoolExecutor
+    contenders = []
+    for n in range(2):
+        client = PreviewClient(url); client.bootstrap(); client.call('profile', {'profile': 'trader'})
+        request = dict(context={**operating, 'effectiveOn': '2021-01-15'}, tradeId=small, expectedRevision=1,
+                       expectedVersion=read('2021-01-15', small)['state']['version'], operationId=str(uuid4()), businessKey=f'synthetic_combined_invoice_{n}',
+                       profile='crude_indexed_receipt_cash_v1', effectiveAt='2021-01-15T15:00:00Z', evidence='Synthetic concurrent document review', determinationIds=partials, adjusts=[])
+        review = client.call('crude/indexed/document/preview', request)
+        contenders.append((client, {**request, 'previewHash': review['previewHash']}))
+    def issue(contender, kind='document'):
+        client, request = contender
+        try:
+            return client.call('crude/indexed/'+kind, request), request
+        except AssertionError as error:
+            assert 'got 409' in str(error), str(error)
+            return None
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(issue, contenders))
+    assert len([r for r in outcomes if r is not None]) == 1, outcomes
+    combined, combined_request = next(r for r in outcomes if r is not None)
+    assert len(read('2021-01-15', small)['state']['documents']) == 1
+    reversed_order = cash.call('crude/indexed/document', {**combined_request, 'operationId': str(uuid4()), 'determinationIds': list(reversed(partials))})
+    assert reversed_order['unchanged'] and reversed_order['eventId'] == combined['eventId']
+    command('fee_payment', '2021-01-15', 'synthetic_fee_received', target=small, invoiceId=fees[1], amount='0.01')
+    fee_state = read('2021-01-15', small)
+    assert fee_state['fee']['paid'] == '0.01' and fee_state['cash']['paid'] == '0', 'Fixed fee cash must not settle indexed consideration'
+    # Two distinct receipt determinations cannot both take the first zero-cent
+    # contribution. The second reviewer must accept the new cumulative penny.
+    race_trade = cash.call('crude/book', {**small_body, 'operationId': str(uuid4())})['tradeId']
+    race_receipts = [command('receipt', '2021-01-15', f'synthetic_race_receipt_{n}', target=race_trade, quantity='1', titleTransferred=True)[0]['eventId'] for n in range(2)]
+    candidates = []
+    for n, (client, _) in enumerate(contenders):
+        request = dict(context={**operating, 'effectiveOn': '2021-01-15'}, tradeId=race_trade, expectedRevision=1, expectedVersion=2,
+            operationId=str(uuid4()), businessKey=f'synthetic_race_price_{n}', profile='crude_indexed_receipt_cash_v1',
+            effectiveAt='2021-01-15T15:00:00Z', evidence='Synthetic concurrent determination review',
+            receiptId=race_receipts[n], stage='provisional', dueAt='2021-02-02T00:00:00Z')
+        preview = client.call('crude/indexed/determination/preview', request)
+        assert Decimal(preview['calculation']['data']['contribution']) == 0
+        candidates.append((client, {**request, 'previewHash': preview['previewHash']}))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda c: issue(c, 'determination'), candidates))
+    assert sum(outcome is not None for outcome in outcomes) == 1
+    winner, winner_request = next(outcome for outcome in outcomes if outcome is not None)
+    loser = next(request for _, request in candidates if request['receiptId'] != winner_request['receiptId'])
+    second, _ = command('determination', '2021-01-15', loser['businessKey'], target=race_trade,
+                        receiptId=loser['receiptId'], stage='provisional', dueAt=loser['dueAt'])
+    assert Decimal(winner['calculation']['data']['contribution']) == 0 and Decimal(second['calculation']['data']['contribution']) == Decimal('-0.01')
+    assert len(read('2021-01-15', race_trade)['state']['determinations']) == 2
+    foreign_receipt = {**provisional_request, 'operationId': str(uuid4()), 'tradeId': small, 'expectedVersion': fee_state['state']['version']}
+    cash.call('crude/indexed/determination/preview', foreign_receipt, expected=422)
+    # Exact quote/Side foreign keys refuse another valid quote object from the same reference revision.
+    query(f"""DO $probe$ BEGIN BEGIN INSERT INTO trading.crude_assessment_prices
+      SELECT catalog_id,gen_random_uuid(),side_id,reference_catalog_id,reference_revision_id,'synthetic_crude_outright',stage,numerator,denominator
+      FROM trading.crude_assessment_prices WHERE(catalog_id,id)=('{CAT}','{provisional['eventId']}');
+      RAISE EXCEPTION 'mismatched_quote_accepted';EXCEPTION WHEN foreign_key_violation THEN NULL;END;END$probe$;""")
+    # A preliminary terminal head blocks finalisation, even with an older final
+    # and a fully populated forecast curve. Accepted history keeps its old pins.
+    preliminary = str(uuid4())
+    query(f"""INSERT INTO market_data.observations SELECT catalog_id,'{preliminary}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
+      source_code,source_event_id,'preliminary_correction',role,'preliminary',observed_at,clock_timestamp(),73,id FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{correction_ids[0]}');""")
+    next_request = {**provisional_request, 'operationId': str(uuid4()), 'context': {**operating, 'effectiveOn': '2021-02-03'},
+                    'effectiveAt': '2021-02-03T15:00:00Z', 'expectedVersion': read('2021-02-03')['state']['version'],
+                    'businessKey': 'synthetic_blocked_final', 'stage': 'final', 'dueAt': '2021-02-12T00:00:00Z'}
+    refused = cash.call('crude/indexed/determination/preview', next_request, expected=422)
+    assert refused['code'] == 'crude_assessment_missing_final', refused
+    assert read('2021-02-03')['cash'] == settled['cash'], 'Later source publication must not restate accepted cash'
+    conflict = str(uuid4())
+    query(f"""INSERT INTO market_data.observations SELECT catalog_id,'{conflict}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
+      source_code,'synthetic_independent_head','1',role,'final',observed_at,clock_timestamp(),72,NULL FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{preliminary}');""")
+    refused = cash.call('crude/indexed/determination/preview', next_request, expected=422)
+    assert refused['code'] == 'crude_assessment_conflicting_heads', refused
+    cash.call('profile', {'profile': 'risk'})
+    cash.call('crude/indexed/payment', {**combined_request, 'operationId': str(uuid4())}, expected=403)
+    print('PASS indexed crude: native retained booking, exact reference relationships and reload', flush=True)
+    return booked
+
+
+def check_delivery_masters(url, query, manifest, context, booking):
+    """The ordinary resolver's exact delivery masters survive receipt and cash."""
+    c = PreviewClient(url); c.bootstrap(); c.call('profile', {'profile': 'editor'})
+    catalog = c.call('crude-setup/catalog')
+    delivery = next(d for d in catalog['deliveryPoints'] if d['grade_code'] == 'synthetic_delivery_grade')
+    source = next(s for s in catalog['sources'] if s['curve'] == 'synthetic_crude_forward')
+    configuration = dict(code='synthetic_indexed_delivery', deliveryReferenceCatalogId=delivery['catalog_id'],
+        deliveryReferenceRevisionId=delivery['revision_id'], commodity=delivery['commodity_code'], grade=delivery['grade_code'],
+        facility=delivery['facility_code'], custodyPoint=delivery['custody_point_code'], clock='test_utc',
+        definitionRevisionId=source['definitionRevisionId'], curve=source['curve'], validFrom='2021-01-01', validTo='2021-02-01',
+        quantityPolicy='same_standard_volume_at_60f_v1')
+    saved = c.call('crude-setup/save', dict(operationId=str(uuid4()), baseSetupId=None, configuration=configuration))
+    c.call('profile', {'profile': 'approver'}); c.call('crude-setup/publish', dict(operationId=str(uuid4()), setupId=saved['setupId']))
+    c.call('profile', {'profile': 'trader'})
+    grade = next(g for g in catalog['deliveryReferences']['grades'] if g['code'] == configuration['grade'])
+    physical = dict(referenceCatalogId=delivery['catalog_id'], referenceRevisionId=delivery['revision_id'],
+        commodity=configuration['commodity'], grade=configuration['grade'], facility=configuration['facility'],
+        custodyPoint=configuration['custodyPoint'], quantityCode=grade['quantity_code'], clock=configuration['clock'])
+    resolved = c.call('crude/resolve', dict(**context, physical=physical, deliveryFrom=booking['deliveryFrom'], deliveryTo=booking['deliveryTo']))
+    assignment = resolved
+    body = {**booking, 'operationId': str(uuid4()), 'assignmentCode': assignment['code'], 'crudeSetupId': assignment['crudeSetupId'],
+            'definitionRevisionId': assignment['definitionRevisionId'], 'handlingFee': '0.1', 'handlingFeeDirection': 'pay',
+            'handlingFeePaymentAt': booking['paymentAt']}
+    # Fixed fee calendars have no observations.
+    body['feeCalendarPolicy'] = side_calendar_policy(booking['assessment']['publicationClock'] | {'code': 'test_utc_every_day'}, delivery=True, observation=False, payment=True)
+    booked = c.call('crude/book', body)
+    operating = dict(convention='facility_business_date_end_utc_v1', effectiveOn='2021-01-31', knowledgeMode='current', retained=None)
+    def read(): return c.call('crude/indexed/read', dict(context=operating, tradeId=booked['tradeId']))
+    state = read()
+    assert state['state']['delivery']['delivery_revision_id'] == delivery['revision_id']
+    assert state['state']['head']['reference_revision_id'] == source['referenceRevisionId'] != delivery['revision_id']
+    assert state['physical']['remaining'] == '1000'
+    def record(kind, **fields):
+        current = read()
+        request = dict(context=operating, tradeId=booked['tradeId'], expectedRevision=1, expectedVersion=current['state']['version'],
+            operationId=str(uuid4()), businessKey='synthetic_mapped_'+kind, profile='crude_indexed_receipt_cash_v1',
+            effectiveAt='2021-01-15T12:00:00Z', evidence='Synthetic maintained delivery evidence', **fields)
+        preview = c.call('crude/indexed/'+kind+'/preview', request)
+        return c.call('crude/indexed/'+kind, {**request, 'previewHash': preview['previewHash']})['eventId']
+    receipt = record('receipt', quantity='400', titleTransferred=True)
+    determination = record('determination', receiptId=receipt, stage='provisional', dueAt=body['assessment']['provisionalDueAt'])
+    record('document', determinationIds=[determination], adjusts=[])
+    record('payment', determinationId=determination, amount='-30000')
+    fee = record('fee_invoice', receiptId=receipt)
+    record('fee_payment', invoiceId=fee, amount='-40')
+    state = read()
+    assert state['physical'] == dict(accepted='400', remaining='600', owned='400')
+    assert state['cash']['paid'] == '-30000' and state['cash']['payable'] == '0'
+    assert state['fee']['paid'] == '-40'
+    workbench = c.call('delivery/workbench/crude-receipt/read', dict(context=operating, scopeId=booked['tradeId']))
+    for part in ['physical', 'cash', 'fee', 'display']:
+        assert workbench['indexedCash'][part] == state[part], 'Scheduling and Trade deliveries share the authorized cash projection'
+    assert workbench['indexedCash']['context'] == workbench['context']
+    assert workbench['indexedCash']['state']['head']['trade_id'] == booked['tradeId']
+    assert isinstance(workbench['indexedCash']['state']['receipts'][0]['quantity'], str)
+    assert isinstance(workbench['indexedCash']['state']['determinations'][0]['price']['numerator'], str)
+    assert workbench['nativeActions'][0]['label'] == 'Open indexed receipts and cash'
+    assert workbench['indexedCash']['display'] == dict(quantityUnit='bbl (42 US gal)', currency='USD')
+    assert workbench['tables'] == [], 'Indexed history uses its dedicated shared presentation'
+    assert workbench['assessment']['profile'] == 'crude_owned_receipt_transfer_v1'
+    assert workbench['assessment']['quantitySpecification']['revision']['revisionId'] == source['referenceRevisionId']
+    activity = workbench['assessment']['activities'][0]
+    assert activity['location']['revision']['revisionId'] == delivery['revision_id'] and activity['quantity'] == '400'
+    assert activity['geometry']['kind'] == 'transfer' and activity['geometry']['through'] is None
+    legacy = {**body, 'operationId': str(uuid4()), 'profile': 'physical_crude_standard_volume_v1', 'fixedPrice': '70', 'assessment': None,
+              'considerationCalendarPolicy': body['feeCalendarPolicy']}
+    legacy_trade = c.call('crude/book', legacy)
+    refused = c.call('crude/operations/read', dict(context=context, tradeId=legacy_trade['tradeId']), expected=422)
+    assert refused['code'] == 'crude_mapped_lifecycle', 'The new profile must not silently enable the legacy mapping contract'
+    # Delivery authority is checked at use, even after the exact economic booking.
+    tenant, workspace = manifest['tenantId'], manifest['workspaceId']
+    query(f"DELETE FROM security.reference_catalog_scopes WHERE(catalog_id,tenant_id,workspace_id)=('{delivery['catalog_id']}','{tenant}','{workspace}');")
+    try:
+        c.call('crude/indexed/read', dict(context=operating, tradeId=booked['tradeId']), expected=403)
+    finally:
+        query(f"INSERT INTO security.reference_catalog_scopes VALUES('{delivery['catalog_id']}','{tenant}','{workspace}','owner');")
+    assert read()['cash'] == state['cash']
+    print('PASS indexed crude delivery masters: exact resolver mapping, separate unit revisions, partial owned receipt and independent cash', flush=True)

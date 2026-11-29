@@ -28,6 +28,8 @@ public sealed record PhysicalCrudeWriteRequest(Guid SnapshotId,string? Conventio
  public SideCalendarPolicyInput? FeeCalendarPolicy { get; init; }
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public string? HandlingFeePaymentAt { get; init; }
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public CrudeAssessmentInput? Assessment { get; init; }
 }
 public sealed record PhysicalCrudeEditorRequest(FuturesReadRequest Context,Guid TradeId);
 
@@ -42,8 +44,15 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
 {
  public const string Convention="physical_crude_fixed_volume_v1";
  public const string Profile="physical_crude_standard_volume_v1";
- // The one admitted profile's name; any other retained code is refused rather than shown as a code.
- public static string ProfileName(string? code)=>code==Profile?"Fixed standard volume at 60°F · zero tolerance · undiscounted":throw Invalid("The crude trade names an unsupported contract profile.");
+ public const string IndexedProfile="physical_crude_monthly_assessment_v1";
+ // Retained profiles are named explicitly; unknown contracts are refused.
+ public static string ProfileName(string? code)=>code switch{Profile=>"Fixed standard volume at 60°F · zero tolerance · undiscounted",IndexedProfile=>"Monthly assessment purchase · provisional and final cash · undiscounted",_=>throw Invalid("The crude trade names an unsupported contract profile.")};
+ private static object Profiles()=>new[]{Profile,IndexedProfile}.Select(code=>new{code,quantityBasis="standard_volume_total",tolerance="0",discounting=false,label=ProfileName(code)}).ToArray();
+ public async Task<object> AssessmentDates(NpgsqlConnection c,PreviewData data,CrudeAssessmentDatesRequest body,CancellationToken ct)
+ {
+  data=await SideCalendarPolicies.Prepare(c,data,[body.CalendarPolicy],ct);
+  return CrudeAssessmentInputs.Dates(data,body);
+ }
  private Guid Catalog=>database.Manifest.CatalogId;
  private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
  private static MarketDataException Invalid(string message)=>new("crude_input",message);
@@ -59,8 +68,8 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
    books=await PreviewDatabase.Rows(c,"SELECT row_to_json(b)::text FROM trading.books b WHERE catalog_id=$1 ORDER BY name",[Catalog],ct),
    legalEntities=await TradeParties.Catalog(c,Catalog,true,ct),counterparties=await TradeParties.Catalog(c,Catalog,false,ct),
    canBook=await PreviewDatabase.HasPermission(c,"BookTrade",ct),
-   profiles=new[]{new{code=Profile,quantityBasis="standard_volume_total",tolerance="0",discounting=false,label=ProfileName(Profile)}},
-   scope="Select the physical commodity, grade, facility, custody point, volume specification and clock separately. Pricing is resolved from their maintained mapping and complete delivery interval. Separate-master delivery-to-cash remains unsupported."};
+   profiles=Profiles(),
+   scope="Select the physical commodity, grade, facility, custody point, volume specification and clock separately. Pricing is resolved from their maintained mapping and complete delivery interval. Indexed purchases support owned receipts and cash through the retained standard-volume equivalence; fixed-price separate-master delivery-to-cash remains unsupported."};
  }
  internal async Task RecheckReferences(NpgsqlConnection c,CancellationToken ct)
  {
@@ -104,7 +113,7 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
   var currency=One(data.References["currencies"].Where(r=>r.Text("code")==quote.Currency.Code)).Text("display_code");
   return new{code=row.Text("code"),definitionRevisionId=sourceRevision,crudeSetupId=row.OptionalId("setup_id"),
    physical=body.Physical,curve=curve.Text("code"),curveName=curve.Text("name"),
-   quantityUnit=unit,priceUnit=Presentation.PriceUnitLabel.Format(PriceUnit.FromQuote(quote),currency,unit)};
+   quantityUnit=unit,priceUnit=Presentation.PriceUnitLabel.Format(PriceUnit.FromQuote(quote),currency,unit),assessment=CrudeAssessmentInputs.Catalog(data)};
  }
  private async Task<ImmutableArray<JsonElement>> Assignments(NpgsqlConnection c,PreviewData data,CancellationToken ct,bool currentOnly=false,string? assignmentCode=null)
  {
@@ -138,12 +147,12 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
   }).ToArray();
   return new{assignments,books=await PreviewDatabase.Rows(c,"SELECT row_to_json(b)::text FROM trading.books b WHERE catalog_id=$1 ORDER BY name",[Catalog],ct),
    legalEntities=await TradeParties.Catalog(c,Catalog,true,ct),counterparties=await TradeParties.Catalog(c,Catalog,false,ct),canBook=await PreviewDatabase.HasPermission(c,"BookTrade",ct),
-   profiles=new[]{new{code=Profile,quantityBasis="standard_volume_total",tolerance="0",discounting=false,label=ProfileName(Profile)}},
-   scope="Future fixed total standard volume at 60°F, one exact grade and custody point within one forward month. Independently directed physical delivery, fixed consideration and optional handling fee. Imported assignments retain their supported Delivery and cash workflow. Separately maintained delivery setups currently support contractual booking and pre-delivery valuation; their receipt/inventory/cash workflow is not yet qualified."};
+   profiles=Profiles(),assessment=CrudeAssessmentInputs.Catalog(data),
+   scope="Future fixed total standard volume at 60°F, one exact grade and custody point within one forward month. Select fixed-price or monthly assessment purchase consideration and an independently directed optional fee. Indexed purchases support owned receipts and cash through exact maintained delivery mappings; fixed-price separate-master delivery-to-cash remains unsupported."};
  }
  internal async Task<CrudeValuationAssignment> Metadata(NpgsqlConnection c,PreviewData data,PhysicalCrudeWriteRequest body,CancellationToken ct,DateTimeOffset? resolveAt=null)
  {
-  if(body.Convention!=Convention||body.KnowledgeMode!="current"||body.Profile!=Profile||body.QuantityBasis!="standard_volume_total"||body.Tolerance is null||ExactDecimal.Parse(body.Tolerance)!=default||body.Discounting!=false||body.DefinitionRevisionId!=data.DefinitionRevision.RevisionId)
+  if(body.Convention!=Convention||body.KnowledgeMode!="current"||body.Profile is not(Profile or IndexedProfile)||body.QuantityBasis!="standard_volume_total"||body.Tolerance is null||ExactDecimal.Parse(body.Tolerance)!=default||body.Discounting!=false||body.DefinitionRevisionId!=data.DefinitionRevision.RevisionId)
    throw Invalid("Choose the explicit fixed-total 60°F standard-volume, zero-tolerance, undiscounted profile and exact current source revision.");
   var row=One((await Assignments(c,data,ct,assignmentCode:body.AssignmentCode)).Where(x=>x.Text("code")==body.AssignmentCode));
   var physical=new CrudePhysicalSelection(row.Id("delivery_catalog_id"),row.Id("delivery_revision_id"),row.Text("commodity_code"),row.Text("grade_code"),
@@ -178,7 +187,7 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
   var selection=PriceSettlementSelection.CurveTarget(R(target.Text("index_a_code")));
   return new(R(row.Text("code")),R(row.Text("commodity_code")),R(row.Text("grade_code")),new(R(row.Text("facility_code")),R(row.Text("custody_point_code"))),quantity,R(clock),ExactDecimal.Parse(row.Text("standard_temperature")),row.Text("temperature_scale"),selection,quote,new(new(new(data.DefinitionRevision,row.Text("curve_code")),contract.Key),contract),One(PriceSettlementInputs.Fixings(data,selection,quote,[contract])));
  }
- private async Task<(PhysicalCrudeInstrument Instrument,CrudeValuationAssignment Assignment,ExactDecimal Quantity)> Resolve(NpgsqlConnection c,PreviewData data,PhysicalCrudeWriteRequest body,DateTimeOffset valuation,CancellationToken ct)
+ private async Task<(SidedInstrument Instrument,CrudeValuationAssignment Assignment,ExactDecimal Quantity)> Resolve(NpgsqlConnection c,PreviewData data,PhysicalCrudeWriteRequest body,DateTimeOffset valuation,CancellationToken ct)
  {
   data=await SideCalendarPolicies.Prepare(c,data,[body.DeliveryCalendarPolicy,body.ConsiderationCalendarPolicy,body.FeeCalendarPolicy],ct);
   var assignment=await Metadata(c,data,body,ct,valuation);var quantity=ExactDecimal.Parse(Required(body.Quantity));
@@ -196,9 +205,14 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
   if(body.HandlingFee is null&&body.HandlingFeeDirection is not null)throw Invalid("A handling-fee direction requires a handling fee.");
   if(body.HandlingFee is null&&body.FeeCalendarPolicy is not null)throw Invalid("An absent handling-fee Side cannot have calendar bindings.");
   if((body.HandlingFee is not null)!=(body.HandlingFeePaymentAt is not null))throw Invalid("A handling-fee Side requires its own payment date; an absent fee cannot have one.");
-  return(new(Guid.NewGuid(),physical,Cash(Required(body.FixedPrice),payment,body.ConsiderationCalendarPolicy),body.HandlingFee is {} fee?Cash(fee,Instant(body.HandlingFeePaymentAt),body.FeeCalendarPolicy):null,Sign(body.Direction,true),Sign(body.ConsiderationDirection),body.HandlingFee is null?null:Sign(body.HandlingFeeDirection)),assignment,quantity);
+  if(body.Profile==IndexedProfile)
+   return(new IndexedCrudePurchaseInstrument(Guid.NewGuid(),physical,CrudeAssessmentInputs.Resolve(data,body,physical),
+    body.HandlingFee is {} indexedFee?Cash(indexedFee,Instant(body.HandlingFeePaymentAt),body.FeeCalendarPolicy):null,
+    body.HandlingFee is null?null:Sign(body.HandlingFeeDirection)),assignment,quantity);
+  if(body.Assessment is not null)throw Invalid("Assessment terms require the explicit indexed profile.");
+  return(new PhysicalCrudeInstrument(Guid.NewGuid(),physical,Cash(Required(body.FixedPrice),payment,body.ConsiderationCalendarPolicy),body.HandlingFee is {} fee?Cash(fee,Instant(body.HandlingFeePaymentAt),body.FeeCalendarPolicy):null,Sign(body.Direction,true),Sign(body.ConsiderationDirection),body.HandlingFee is null?null:Sign(body.HandlingFeeDirection)),assignment,quantity);
  }
- private async Task<object> Value(NpgsqlConnection c,PreviewData data,InputFrame frame,PhysicalCrudeWriteRequest body,PhysicalCrudeInstrument? draft,CrudeValuationAssignment assignment,ExactDecimal quantity,ImmutableArray<RetainedSideProgram>? retained,CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? inspectSlot=null)
+ private async Task<object> Value(NpgsqlConnection c,PreviewData data,InputFrame frame,PhysicalCrudeWriteRequest body,SidedInstrument? draft,CrudeValuationAssignment assignment,ExactDecimal quantity,ImmutableArray<RetainedSideProgram>? retained,CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? inspectSlot=null)
  {
   if(frame.ContextId is not {} contextId)throw Invalid("Crude valuation requires a certified calculation context.");
   if(frame.At>=Instant(body.DeliveryFrom))throw new MarketDataException("crude_lifecycle","This valuation profile applies only before delivery starts. Use Delivery and cash to inspect accepted receipts, invoices and payments.");
@@ -207,8 +221,18 @@ public sealed class PhysicalCrudeStore(PreviewDatabase database)
   if(inspectSlot is {} selectedSlot)programs=[programs.Single(p=>p.Slot==selectedSlot)];
   var context=(await new KnowledgeResolver(Catalog).Read(c,contextId,ct)).Context;
   var snapshot=MarketSnapshotBinding.Bind(data.Snapshot(frame),contextId,SchedulePreview.ParseAt(context.KnownAt));
-  var deps=(programs.Any(p=>p.Program.Document.Instructions.Any(i=>i.Output.Operation=="price_lookup"))?new[]{assignment.Lookup}:[]).Select(x=>PeriodPriceSelector.ProjectionAt(x,snapshot)).OfType<CurveRequest>().Distinct().ToImmutableArray();
-  var market=data.Model.Build(snapshot,deps,ct);var sources=ScheduleMarketSources.ForPhysicalCrude(market,[assignment]);
+  var assessments=programs.SelectMany(p=>BookedScheduleLookups.Assessments(data,p.Program)).Distinct().ToImmutableArray();
+  var physicalPrices=programs.Any(p=>p.Program.Document.Instructions.Any(i=>i.Output.Operation=="price_lookup"))?new[]{assignment.Lookup}:[];
+  var deps=physicalPrices.Select(x=>PeriodPriceSelector.ProjectionAt(x,snapshot)).Concat(assessments.Select(a=>a.ProjectionAt(snapshot))).OfType<CurveRequest>().Distinct().ToImmutableArray();
+  CurveBuild market;
+  if(assessments.IsEmpty)market=data.Model.Build(snapshot,deps,ct);
+  else
+  {
+   var prepared=await CustomCurves.PrepareMarket(c,database,data,frame,snapshot,PinnedContext.Exact(context),[],deps,CustomCurves.MarketPreparation.ValuationDependencies,ct,
+    activePrices:[..physicalPrices.Select(SchedulePriceTerm.FromLookup),..assessments.Select(SchedulePriceTerm.FromAssessment)]);
+   market=prepared.Valuation.ProgramMarket(prepared.Bindings,prepared.Authority,ct);
+  }
+  var sources=ScheduleMarketSources.ForPhysicalCrude(market,[assignment],assessments);
   var discount=new ExplicitDiscounting(ExactDecimal.Parse("1"),DiscountFactorSource.Undiscounted);
   var sides=new List<object>();ExactMoney? total=null;
   foreach(var program in programs)

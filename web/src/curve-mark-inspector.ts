@@ -1,3 +1,4 @@
+import {userTime} from './user-time-display.js';
 import {mountMarkTerm,termOptions} from './curve-mark-charts.js';
 import {cellPresentation,keyId,keyLabel,type DraftCell,type HistoryEntry,type LayoutCell,type Setup} from './curve-mark-model.js';
 
@@ -7,10 +8,10 @@ function node<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,css?:str
  if(css)element.className=css;
  return element;
 }
-export function markDetail(list:HTMLDListElement,label:string,value:string){
- list.append(node('dt',label),node('dd',value));
+export function markDetail(list:HTMLDListElement,label:string,value:string|HTMLElement){
+ const term=node('dd');term.append(value);list.append(node('dt',label),term);
 }
-type InspectorOptions={reset:()=>void;edit:()=>void;strip:()=>void;next:()=>void;previous:()=>void;close:()=>void};
+type InspectorOptions={zone:()=>string;reset:()=>void;edit:()=>void;strip:()=>void;next:()=>void;previous:()=>void;close:()=>void};
 export function setupMarkInspector(host:HTMLElement,o:InspectorOptions){
  host.innerHTML=`<div class="mark-inspector-top"><h3>Cell inspector</h3><button type="button" class="secondary mark-drawer-close">Close</button></div>
  <div class="mark-inspector-cell"></div><section class="mark-term" hidden><h4>Monthly term structure</h4><div class="mark-term-chart" role="img"></div></section>
@@ -83,7 +84,7 @@ export function setupMarkInspector(host:HTMLElement,o:InspectorOptions){
    if(!effectiveEligible)group.append(node('span','Later effective','mark-pill'));
    const facts=node('dl',undefined,'mark-inspector-facts');
    markDetail(facts,'Fact',mark.id);markDetail(facts,'Predecessor',previousId??'—');markDetail(facts,'Actor',actorId);
-   markDetail(facts,'Effective',mark.effectiveAt);markDetail(facts,'Known',mark.knownAt);
+   markDetail(facts,'Effective',userTime(mark.effectiveAt,o.zone()));markDetail(facts,'Known',userTime(mark.knownAt,o.zone()));
    group.append(node('p',reason||'—','mark-revision-reason'),facts);items.append(group);
   }
  }
