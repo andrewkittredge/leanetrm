@@ -8850,3 +8850,61 @@ under the same pipeline account reference still refuses
 (`gas_operations_pool_continuity`); whether a new binding continues an existing
 service account is a question for amending a trade with operations.
 
+## D483 — Operating records are a table, and a storage facility shows its state at a glance
+
+Decided by the owner, 2026-11-29. The read contracts, authorization and native
+assessment are unchanged; this adds what the facility reads return and how the
+shared operating consumers present their records.
+
+People choosing a physical facility, transport entitlement, route or delivery
+scope want to see every record and its state, then open one, rather than pick a
+name from a drop-down. The shared operating view (`described-operations-view`)
+therefore lists its records in the shared data grid, which searches, filters,
+sorts and pages them. A row opens its record, and **New … definition** starts a
+new one where the consumer authors definitions. A record that is open and no
+longer listed keeps a row of its own. The table is updated in place as records
+are read again, so the person keeps their page, filters and sort; a refused read
+or a change of account withdraws every row. Opening the row already open reads
+nothing more unless the context changed. A delivery workbench has no
+definitions, so it has no button to return to no scope.
+
+A storage facility's directory row states, from the backend: its pipeline
+points, quantity basis and inventory range; its measured closing level, the
+headroom below its maximum and its fill; its assessment (within limits, the
+number of breached intervals, or unassessed with the assessor's reason). A
+breach is counted by assessed interval, which the assessor splits at each
+activity boundary, so one condition can span several. The range, ratchets and
+quantity basis are those of the rule revision the measured window was judged
+under, never a later definition's; a measured assessment whose rule revision the
+read does not retain is refused. Each row also states whether
+a chosen plan exists or needs reassessment; whether a linked source needs
+reconciliation; and when its measured window ends. Each row is the facility's
+own read and the same measured assessment its inspection shows, so the two
+cannot disagree. A facility whose activity links quantities of a trade the
+account may not read (`gas_quantity_denied`, `gas_quantity_trade`), or that holds
+more than one read supports (`storage_facility_scope`), keeps its row with the
+reason; its read is isolated in a savepoint so it cannot stop the other rows.
+Lapsed authority over the facility catalog still fails the whole directory. The
+directory stays bounded at 200 facilities, each read once per directory read,
+and the page reads the directory before each facility it opens; that cost has
+not been measured at the bound.
+
+The fill is the closing level's place in the inventory range, rounded once, half
+to even, to one decimal of a percent (`storage_fill_percent_half_even_1_v1`). It
+is for display only: no limit, plan or breach is judged from it. Closing level
+and headroom are exact.
+
+An opened facility's read also returns its summary and a drawing: the
+governing ratchet bands and their revision, the measured path the assessor
+computed (each interval's exact opening and closing level, flow per hour and
+breach, in the reader's terms) and the chosen plan's witnessed path, each with
+the range and band edges of the revision it was assessed under. The page shows the summary as
+tiles, the measured and planned inventory paths against the range and band
+edges with breached intervals marked, and the ratchets with the closing level
+marked. It uses the storage contract's chart module, which now draws flows per
+gas day or per hour; numbers are parsed only to place marks.
+
+Paths are drawn one step per assessed interval, so unequal intervals are equally
+wide; each step's tooltip states its exact window. Allocations, the facility
+quantity ledger's own choice of ledger, and the gas day position are not yet
+tables. See [storage facility operations](storage-facility-operations.md).

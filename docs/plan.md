@@ -1,5 +1,13 @@
 # Delivery plan and acceptance criteria
 
+D483 lists the operating consumers' records (physical facilities, transport
+capacity, route plans and delivery scopes) in a searchable, sortable table in
+place of a drop-down, and gives each storage facility a backend summary of its
+measured state and an overview of tiles, inventory paths and ratchets. The
+facility quantity ledger's own ledger choice, the gas day position and trade
+delivery day history are still pickers, and the directory's cost at its
+200-facility bound is not yet measured.
+
 D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. Amending a trade that already has operations,

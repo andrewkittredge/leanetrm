@@ -4,6 +4,7 @@ import {join,dirname} from 'node:path';
 import {chooseCalendars} from './side-calendars.mjs';
 import {newTrade} from './new-trade.mjs';
 import {openPhysicalTrade,openTradeDeliveries,selectDeliveryFrame} from './physical-operations-grid.mjs';
+import {openRecord} from './operation-records.mjs';
 
 // The runner publishes the synthetic maintained delivery mapping through its
 // authorized setup operations before opening this ordinary application page.
@@ -52,7 +53,7 @@ export async function run(actions){
  await check('indexed ticket and receipt cash fit the desktop viewport',fitsWidth);
  await click('#nav-facilities-crude');await wait(idle);
  await set('#date-context-on','2021-01-31');await wait(idle);await click('#use-business-date-current');await wait(idle);
- await set('[data-delivery-workbench-crude=scope]',trade);
+ await openRecord({wait,click},'delivery-workbench-crude',trade);
  await wait(`${idle}&&!document.querySelector('#crude-delivery-workspace [data-indexed-crude]').hidden`);
  await check('Scheduling shows the same owned receipts, issued consideration and external cash',"document.querySelector('#crude-delivery-workspace [data-indexed-crude]').textContent.includes('600')&&document.querySelector('#crude-delivery-workspace [data-indexed-crude]').textContent.includes('-30000')&&document.querySelector('#crude-delivery-workspace [data-native-delivery]').textContent==='Open indexed receipts and cash'");
  await check('indexed Scheduling fits the desktop viewport',fitsWidth);
@@ -60,7 +61,7 @@ export async function run(actions){
  // opening its exact trade revision; the link must replace the panel's remembered
  // January 31 operating date with the January 15 date now shown in Scheduling.
  await selectDeliveryFrame(actions,'2021-01-15T08:');
- await set('[data-delivery-workbench-crude=scope]',trade);await wait(`${idle}&&!document.querySelector('#crude-delivery-workspace [data-native-delivery]').disabled`);
+ await openRecord({wait,click},'delivery-workbench-crude',trade);await wait(`${idle}&&!document.querySelector('#crude-delivery-workspace [data-native-delivery]').disabled`);
  const artifacts=await mkdtemp(join(tmpdir(),'openetrm-indexed-scheduling-'));console.log('INDEXED_SCHEDULING_VISUAL_ARTIFACTS='+artifacts);
  await shot('indexed-scheduling');await copyFile(join(dirname(process.argv[2]),'indexed-scheduling.png'),join(artifacts,'indexed-scheduling.png'));
  await click('#crude-delivery-workspace [data-native-delivery]');

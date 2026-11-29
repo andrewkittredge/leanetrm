@@ -100,7 +100,7 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
   });
   ratchetHelp.textContent=(shown.unit?`Inventory in ${shown.unit} and flow in ${shown.unit} per gas day. `:'')+'The last band ends at contracted capacity.';
   add.disabled=rows.length>=catalog.maximumRatchets;
-  try{drawRatchets(chart,{bands:ratchetBands(current),unit:shown.unit??'',opening:current.fields.openingInventory?.trim()||null,
+  try{drawRatchets(chart,{bands:ratchetBands(current),unit:shown.unit??'',per:'day',opening:current.fields.openingInventory?.trim()||null,
    terminal:current.fields.terminalMinimum?.trim()&&current.fields.terminalMaximum?.trim()?[current.fields.terminalMinimum,current.fields.terminalMaximum]:null});}
   catch{chart.replaceChildren();}
   sync();
