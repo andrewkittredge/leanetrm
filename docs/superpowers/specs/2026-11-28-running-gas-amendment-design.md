@@ -287,7 +287,9 @@ operation acts on its obligation's binding, the obligation a service names or
 the origin obligation of the account it names, never a binding inferred from a
 date. A day or service terms outside that binding refuse with
 `gas_operations_binding`. Facility targets, and the facility and route
-allocations made from them, resolve the obligation's binding of the head.
+allocations made from them, resolve the obligation's binding of the head; the
+facility ledger, its choices and a trade's facility allocations read lines on
+every binding. A read of a trade with several bindings names one.
 A successor binding cannot yet reuse an existing pipeline service account
 (`gas_operations_pool_continuity`); account continuity belongs to amending a
 trade with operations.

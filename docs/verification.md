@@ -8,8 +8,8 @@ These are local results, not production activation.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 125 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses; a read for one binding states only its accounts' balances |
-| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 126 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage, in review or recording, and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses, as does its retry of a recorded fact; a read names one of the trade's bindings and states only its accounts' balances. Facility choices offer the kept binding's obligation on its own days at the head revision; an allocation of 95 on it counts in the ledger against a limit of 90 (breached) and appears in the trade's facility allocations |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged, and a read naming the trade's one binding states only its own account's balance |
 | `tools/run_preview.py --check --facility-quantity-check` | Passed, 96 printed checks. Its forged second revision is written in replica mode, which skips the trigger that gives a revision its bindings, so the fixture now states that one binding |
 | `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
 | `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
@@ -18,12 +18,22 @@ These are local results, not production activation.
 | `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
 | Web gas operations, physical operations, operator quantity and operation field browser tests | Passed, 23 tests; the operations panel sends its binding on every read and preview |
 
+An independent adversarial review found that facility choices failed for the
+whole catalog once any amended trade had a kept binding, because a target's
+labels joined its revision on the revision's own instrument; that the facility
+ledger silently dropped allocation lines on a kept binding, understating the
+allocated quantity; that a trade's facility allocations omitted kept bindings;
+that a read accepted an unknown binding and stated every binding when none was
+named; that a service review offered a hash for terms recording would refuse;
+that malformed input raised an internal error; that the service source refused
+by coverage before proving trade authority, with a head chosen unlike the
+resolver's; and that a retried fact naming another binding received the first
+outcome. Each is fixed, with a check in the running amendment checks; the
+single-binding balance scope is asserted in the operations check.
+
 Not exercised: amending a trade that already has delivery operations (still
 refused); a service account continued from one binding into the next under the
-same pipeline account reference; facility and route allocations against a kept
-binding of an amended trade, which the facility check covers only for a trade
-with one binding. No independent adversarial review has been run on this
-change yet.
+same pipeline account reference; a route allocation against a kept binding.
 
 ## Running gas amendment ticket and screens (D472)
 

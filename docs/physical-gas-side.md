@@ -486,14 +486,17 @@ amount by held gas days; the allocation recorded is the one the person states.
 
 Delivery operations act on one binding at a time (D476): an operation's binding
 is its obligation's, a preview or read may name it, and a day or service terms
-outside it refuse with `gas_operations_binding`. A trade that already has
-delivery operations still refuses an amendment (`gas_amendment_operational`).
+outside it refuse with `gas_operations_binding`; a read of a trade with several
+bindings names one. Facility choices offer each binding's obligation on the
+days that binding governs, and the facility ledger and the trade's facility
+allocations count a line on any binding. A trade that already has delivery
+operations still refuses an amendment (`gas_amendment_operational`).
 
 Scheduled and dispatched lifecycle billing and any read that names an amended
 trade without a binding refuse it; billing discovery leaves it
 out of its page and names it, so automatic daily billing does not bill it. A retained binding's
-schedule view is not drawn, facility allocation choices do not offer its days,
-and it still needs market inputs for the days it no longer governs.
+schedule view is not drawn, facility allocation choices do not offer the days it
+no longer governs, and it still needs market inputs for those days.
 
 ## Future composition amendments
 

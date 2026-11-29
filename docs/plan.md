@@ -1,8 +1,10 @@
 # Delivery plan and acceptance criteria
 
 D476 records gas delivery operations on each binding of an amended trade,
-through the operation's obligation. Amending a trade that already has
-operations, and continuing its service accounts across an amendment, remain.
+through the operation's obligation, and counts facility allocations on each
+binding in the facility ledger. Amending a trade that already has operations,
+continuing its service accounts across an amendment, and a qualified route
+allocation on a kept binding remain.
 
 D474 records gas payments through the API and a payments panel in the Cash
 tab, one binding at a time, with a suggested split by held gas days for review.

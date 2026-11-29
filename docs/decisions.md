@@ -8669,9 +8669,25 @@ allocations, route allocations and nomination batches, is the obligation's
 binding of the head whose coverage holds the day, with the quantity of the
 revision that booked its instrument. A facility or route allocation's
 reference to its trade revision names a binding of that revision, as
-determinations already do (D471). A read for one binding states the balances
-of that binding's accounts, and the Delivery tab's history shows that binding's
-accounts, nominations, statements, agreements and their responses.
+determinations already do (D471). Facility choices label a target from its
+trade revision, the facility ledger counts an allocation line on any binding of
+its revision, and a trade's facility allocations are those of each binding of
+its head on the days it governs. A read naming a binding states the balances of
+that binding's accounts, and the Delivery tab's history shows that binding's
+accounts, nominations, statements, agreements and their responses. A read names
+one of the head's bindings: an unknown binding, or no binding on a trade with
+several, refuses with `gas_operations_binding`. A retried fact that names
+another binding than its own refuses rather than receiving the first outcome.
+A service review refuses terms outside its binding before a hash is offered.
+Authority over the obligation's trade is proved before a day outside its
+binding is refused.
+
+Visible on a trade with one binding: the Delivery tab always names its binding,
+so its balances are those of the trade's own accounts rather than every account
+visible in the state; a read that names no binding is unchanged. A request
+naming an account or obligation of another trade now refuses with
+`gas_quantity_binding`, or `gas_operations_binding`, where it refused with
+`gas_operations_scope` or `gas_operations_service` before.
 
 Not included: an account that a successor binding's obligation would reuse
 under the same pipeline account reference still refuses
