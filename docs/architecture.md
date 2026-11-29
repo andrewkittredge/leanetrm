@@ -9,6 +9,18 @@ The bounded local implementation includes native admission, retained history,
 scenario risk, populated upgrades and the ticket-to-cash workflow. Qualification
 and remaining boundaries are recorded in that contract.
 
+D471 resolves a daily gas billing claim, named by payment slot and gas day, to
+the binding of the head revision that governs the day. A determination's
+revision reference names a binding, and a monthly bill expects each binding's
+days inside its coverage.
+
+D470 gives a gas trade revision one or more bindings: an instrument and the gas
+days it governs. A running trade is amended from an effective gas day forward
+under `running_gas_composition_forward_v1`; its earlier instruments keep the
+days before that day and every fact recorded against them, and nothing is
+copied or restated. Each binding is a position valued over its coverage.
+Readers that cannot yet read several bindings refuse an amended trade by name.
+
 D469 qualifies an explicit [PostgreSQL 18 to 19 transition](postgresql-upgrade.md).
 Existing catalogs retain their source lineage and immutable owner coordinates;
 a private continuity receipt binds that lineage to one verified successor

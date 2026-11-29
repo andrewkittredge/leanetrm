@@ -5,8 +5,8 @@ const line=(id,cashSlot,day,amount)=>({determinationId:id,cashSlot,day,amount,or
 const bill={id:'bill',ordinal:1,kind:'bill',previousId:null,payTotal:'-594',receiveTotal:'20',currency:'usd',effectiveAt:'2021-01-15T08:00:00Z',evidence:'Synthetic bill',
  lines:[line('a',1,'2021-01-01','-300'),line('b',2,'2021-01-01','10')]};
 const view={expectedRevision:1,canWrite:true,scopePolicy:'gas_trade_month_gross_v1',amountPolicy:'sum_of_daily_determinations_v1',
- payments:[{cashSlot:1,code:'payment',role:'consideration',direction:-1,covered:true,reason:null},{cashSlot:2,code:'fee',role:'fee',direction:1,covered:true,reason:null},
-  {cashSlot:3,code:'capacity',role:'charge',direction:-1,covered:false,reason:'payment_kind'}],
+ payments:[{instrumentId:'instrument',coverageFrom:null,coverageTo:null,cashSlot:1,code:'payment',role:'consideration',direction:-1,covered:true,reason:null},{instrumentId:'instrument',coverageFrom:null,coverageTo:null,cashSlot:2,code:'fee',role:'fee',direction:1,covered:true,reason:null},
+  {instrumentId:'instrument',coverageFrom:null,coverageTo:null,cashSlot:3,code:'capacity',role:'charge',direction:-1,covered:false,reason:'payment_kind'}],
  months:[{month:'2021-01-01',state:'adjustment_ready',refusal:null,missing:[],documents:[bill]},
   {month:'2021-02-01',state:'incomplete',refusal:null,missing:[{cashSlot:1,day:'2021-02-02'},{cashSlot:2,day:'2021-02-02'}],documents:[]},
   {month:'2021-03-01',state:'refused',refusal:'gas_bill_later_document',missing:[],documents:[]}]};

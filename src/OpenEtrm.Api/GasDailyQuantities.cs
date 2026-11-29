@@ -13,7 +13,8 @@ using OpenEtrm.Shared.Numerics;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasDailyReadRequest(FuturesReadRequest Context,Guid TradeId,string SelectionPolicy,bool IncludeHistory=true,bool MeasurePerformance=false);
+// BindingId selects one binding of the trade's head revision. A trade with several bindings requires it.
+public sealed record GasDailyReadRequest(FuturesReadRequest Context,Guid TradeId,string SelectionPolicy,bool IncludeHistory=true,bool MeasurePerformance=false,Guid? BindingId=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasDailyWriteRequest(FuturesReadRequest Context,Guid TradeId,int ExpectedRevision,Guid OperationId,Guid ObligationId,string Kind,string Status,string Day,[property:JsonRequired]string? Quantity,string Evidence,[property:JsonRequired]Guid? ExpectedPreviousId);
 
@@ -29,15 +30,28 @@ public sealed class GasDailyQuantities(PreviewDatabase database)
  // can assess several payments without repeatedly loading the same programs.
  internal sealed record Inputs(JsonElement Header,ImmutableArray<JsonElement> Obligations,ImmutableArray<JsonElement> Heads,
   ImmutableArray<JsonElement> History,ILookup<(int,DateOnly),JsonElement>? ValuationHeads,ImmutableArray<RetainedSideProgram> Programs,double[] Milliseconds);
- internal Task<Selection> Select(NpgsqlConnection c,InputFrame frame,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? obligation=null,DateOnly? day=null)=>
-  Select(c,frame.ContextId,frame.At,trade,policy,includeHistory,ct,obligation,day);
- internal async Task<Selection> Select(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? obligation=null,DateOnly? day=null)
-  =>Select(await Load(c,contextId,at,trade,policy,includeHistory,ct),at,policy,obligation,day);
- internal async Task<Inputs> Load(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct)
+ internal Task<Selection> Select(NpgsqlConnection c,InputFrame frame,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? obligation=null,DateOnly? day=null,Guid? binding=null)=>
+  Select(c,frame.ContextId,frame.At,trade,policy,includeHistory,ct,obligation,day,binding);
+ internal async Task<Selection> Select(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? obligation=null,DateOnly? day=null,Guid? binding=null)
+  =>Select(await Load(c,contextId,at,trade,policy,includeHistory,ct,binding),at,policy,obligation,day);
+ // The header is the trade's head revision with one of its bindings: that binding's instrument, the quantity of the
+ // revision that booked it, and the gas days it governs. A trade with several bindings requires the binding to be named.
+ internal async Task<Inputs> Load(NpgsqlConnection c,Guid? contextId,DateTimeOffset at,Guid trade,string policy,bool includeHistory,CancellationToken ct,Guid? binding=null)
  {
   var timer=Stopwatch.StartNew();var marks=new List<double>();void Mark()=>marks.Add(timer.Elapsed.TotalMilliseconds-marks.Sum());
   await using(var authority=ScheduleStore.Command(c,"SELECT security.require_gas_quantity_trade($1,$2,false)",database.Manifest.CatalogId,trade))await authority.ExecuteNonQueryAsync(ct);
-  var header=(await PreviewDatabase.Rows(c,"SELECT row_to_json(r)::text FROM trading.gas_trade_revisions r WHERE(catalog_id,trade_id)=($1,$2) ORDER BY revision DESC LIMIT 1",[database.Manifest.CatalogId,trade],ct)).Single();
+  var header=(await PreviewDatabase.Rows(c,"""
+   SELECT(to_jsonb(r)||jsonb_build_object('instrument_id',b.instrument_id,'quantity',o.quantity,'coverage_from',b.coverage_from,'coverage_to',b.coverage_to,
+    'bindings',(SELECT count(*) FROM trading.gas_revision_bindings x WHERE(x.catalog_id,x.trade_id,x.revision)=(r.catalog_id,r.trade_id,r.revision))))::text
+   FROM(SELECT * FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id)=($1,$2) ORDER BY revision DESC LIMIT 1)r
+   JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision)=(r.catalog_id,r.trade_id,r.revision) AND b.instrument_id=coalesce($3,r.instrument_id)
+   CROSS JOIN LATERAL(SELECT o.quantity FROM trading.gas_trade_revisions o
+    WHERE(o.catalog_id,o.trade_id,o.instrument_id)=(b.catalog_id,b.trade_id,b.instrument_id) AND o.revision<=r.revision ORDER BY o.revision DESC LIMIT 1)o
+   """,[database.Manifest.CatalogId,trade,(object?)binding??DBNull.Value],ct)).SingleOrDefault();
+  if(header.ValueKind!=JsonValueKind.Object)throw new MarketDataException("gas_quantity_binding","The selected binding is not one of this gas trade's current bindings.");
+  // A read that names no binding is of a trade with one. It never chooses among several.
+  if(binding is null&&header.Text("bindings")!="1")
+   throw new MarketDataException("gas_quantity_binding","This gas trade holds terms for more than one period. Select one of its bindings.");
   var obligations=await PreviewDatabase.Rows(c,"""
    SELECT row_to_json(x)::text FROM(SELECT o.*,m.code,m.ratio_n::text,m.ratio_d::text,m.pipeline_code,m.zone_code,m.point_code,m.quantity_policy
    FROM trading.gas_delivery_obligations o JOIN trading.gas_component_terms m USING(catalog_id,instrument_id,slot)
@@ -67,7 +81,11 @@ public sealed class GasDailyQuantities(PreviewDatabase database)
   {
    var slot=int.Parse(o.Text("slot"),CultureInfo.InvariantCulture);var p=programs.Single(p=>p.Slot==slot);
    var booked=ScheduleNumber.Parse(header.Text("quantity"));var scale=new ExactRatio(BigInteger.Parse(o.Text("ratio_n"))*booked.Numerator,BigInteger.Parse(o.Text("ratio_d"))*booked.Denominator);
-   foreach(var contract in GasDailyQuantitySelection.ReadContract(p.Program,scale).Where(c=>day is null||c.Day==day))
+   // A day the binding does not govern is not this binding's to read or record.
+   // A header read for the revision's own instrument alone states no coverage: that instrument governs all its days.
+   static DateOnly? Bound(JsonElement header,string name)=>header.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.String?DateWorkspace.Date(value.GetString()!):null;
+   var from=Bound(header,"coverage_from");var to=Bound(header,"coverage_to");
+   foreach(var contract in GasDailyQuantitySelection.ReadContract(p.Program,scale).Where(c=>(day is null||c.Day==day)&&(from is null||c.Day>=from)&&(to is null||c.Day<to)))
    {
     var matching=byDay.GetValueOrDefault((o.Id("id"),contract.Day),[]);
     var observations=(valuationHeads is null?matching:valuationHeads[(slot,contract.Day)]).Select(h=>new GasQuantityObservation(h.Id("id"),h.Text("kind"),h.Text("status"),ExactQuantity.FromQuantity(new(ExactDecimal.Parse(h.OptionalText("quantity")??"0"),contract.Quantity.Specification)),h.Text("evidence"),h.Text("source"))).ToImmutableArray();
@@ -88,7 +106,7 @@ public sealed class GasDailyQuantities(PreviewDatabase database)
   !await MayAmend(c,ct)?new("gas_quantity_denied","Your current role does not have Amend Trade permission."):null;
  public async Task<object> Read(NpgsqlConnection c,InputFrame frame,GasDailyReadRequest body,CancellationToken ct)
  {
-  var s=await Select(c,frame,body.TradeId,body.SelectionPolicy,body.IncludeHistory,ct);
+  var s=await Select(c,frame,body.TradeId,body.SelectionPolicy,body.IncludeHistory,ct,binding:body.BindingId);
   var rows=s.Days.Select(d=>{var (contract,selected)=(d.Contract,d.Selected);
    return new{obligationId=d.ObligationId,sideCode=d.SideCode,pipeline=d.Pipeline,zone=d.Zone,deliveryPoint=d.DeliveryPoint,day=contract.Day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),contract.Start,contract.End,quantitySpecification=contract.Quantity.Specification,
     contractual=Q(contract.Quantity),selected=Q(selected.Quantity),normalizedInput=Q(selected.NormalizedQuantity),selected.Kind,selected.RevisionId,selected.Evidence,provenance=selected.Provenance.IsDefault?null:(object)selected.Provenance,quantityPolicy=d.QuantityPolicy??"contract",contract.Root,contract.Instruction,contract.Grid,

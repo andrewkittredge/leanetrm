@@ -224,6 +224,52 @@ internal static class PhysicalLifecycleChecks
         Console.WriteLine("PASS physical lifecycle: realized unsettled cash and unrealized remaining delivery at the location mark, discounted until due, frozen under shocks");
         DeliveredDays(demo);
         DeliveredDayBoundary(demo);
+        Coverage(demo);
+    }
+
+    // A held binding can govern part of its instrument's gas days. The expected cash is summed by hand from the
+    // fixture's daily prices at 100 a day; the parts of a partition are also required to add up to the whole.
+    private static void Coverage(Demo demo)
+    {
+        static bool Cash(PhysicalLifecycleRow r)=>r.Slot>=Demo.Months;
+        static string[] Due(PhysicalLifecycleValue value)=>[..value.ExpectedCash.Select(x=>
+            x.DueAt.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+" "+x.Amount.ToExactString())];
+        var paid=demo.SeptemberPaid(Demo.Close);var whole=demo.Value(Demo.Close,paid,Demo.Undiscounted);
+        var first=new DateOnly(2026,9,1);var end=new DateOnly(2027,1,1);var cut=new DateOnly(2026,11,20);
+        var head=demo.Value(Demo.Close,paid,Demo.Undiscounted,coverage:new(first,cut));
+        var tail=demo.Value(Demo.Close,[],Demo.Undiscounted,coverage:new(cut,end));
+        // September paid, October and Nov 1-5 accrued, Nov 6-19 remaining: 5*311+318+3*322+10*324=6079 falls due on Dec 10.
+        Require(Due(head).SequenceEqual(["2026-11-10 -9300","2026-12-10 -6079"]),"The days before the cut keep their cash: "+string.Join(", ",Due(head)));
+        // Nov 20-29 at 3.24 and Nov 30 at 3.29 are 3569; December is unchanged.
+        Require(Due(tail).SequenceEqual(["2026-12-10 -3569","2027-01-10 -10912"]),"The days from the cut carry the rest: "+string.Join(", ",Due(tail)));
+        Equal(head.RealizedUnsettled,"-10855");Equal(tail.RealizedUnsettled,"0");
+        // The holding's headline value is the value of the days it governs.
+        Equal(demo.Headline(Demo.Close,paid,Demo.Undiscounted,coverage:new(first,cut)),head.Total.ToExactString());
+        Equal(demo.Headline(Demo.Close,[],Demo.Undiscounted,coverage:new(cut,end)),tail.Total.ToExactString());
+        // A mark moves only the days a binding governs. Nov 7 marked 3.40 against its 3.22 fixing is +18 for whichever part holds Nov 7.
+        var nov7=new DateOnly(2026,11,7);
+        string Marked(DeliveryDayCoverage part,ImmutableArray<CashOccurrencePayment> settled)=>demo.Headline(Demo.Close,settled,Demo.Undiscounted,marked:(nov7,"3.4"),coverage:part);
+        Equal(Marked(new(first,nov7),paid),"-10855");Equal(Marked(new(nov7,end),[]),"18");
+        Equal(Marked(new(first,cut),paid),"-10837");Equal(Marked(new(cut,end),[]),"0");
+        Require(head.Rows.Count(Cash)==80&&head.Rows.Count(r=>!Cash(r))==80&&tail.Rows.Count(Cash)==42&&tail.Rows.Count(r=>!Cash(r))==42&&
+            head.Rows.All(r=>r.DeliveryFrom<cut)&&tail.Rows.All(r=>r.DeliveryFrom>=cut),"A gas day outside the coverage has no row.");
+        // Whatever the cut and the valuation instant, complementary parts add up to the whole, measure by measure and row by row.
+        foreach(var at in new[]{Demo.Close,Fixture.Utc("2026-10-15T21:00:00Z"),Fixture.Utc("2026-12-20T21:00:00Z")})
+        foreach(var day in new[]{new DateOnly(2026,10,15),new DateOnly(2026,11,6),new DateOnly(2026,11,7),cut,new DateOnly(2026,12,1)})
+        {
+            var settled=at<Fixture.Utc("2026-10-10T00:00:00Z")?[]:demo.SeptemberPaid(at);
+            var all=demo.Value(at,settled,Demo.Undiscounted);
+            var before=demo.Value(at,settled,Demo.Undiscounted,coverage:new(first,day));var after=demo.Value(at,[],Demo.Undiscounted,coverage:new(day,end));
+            Equal(before.Unrealized.Add(after.Unrealized),all.Unrealized.ToExactString());
+            Equal(before.RealizedUnsettled.Add(after.RealizedUnsettled),all.RealizedUnsettled.ToExactString());
+            Equal(before.Total.Add(after.Total),all.Total.ToExactString());
+            static string Key(PhysicalLifecycleRow r)=>string.Join("|",r.Slot,r.Occurrence,r.DeliveryFrom,r.DeliveryTo,r.Delivery,r.Settlement,r.Accrued?.ToExactString(),r.Paid.ToExactString(),
+                r.Outstanding?.ToExactString(),r.Unrealized?.ToExactString(),r.RealizedUnsettled?.ToExactString(),r.QuantityBasis,r.DueAt,r.Expected?.ToExactString(),r.PaidAt);
+            Require(before.Rows.Concat(after.Rows).Select(Key).Order().SequenceEqual(all.Rows.Select(Key).Order()),$"The parts cut at {day} keep every row of the whole at {at:u}.");
+        }
+        Reject("physical_lifecycle_coverage",()=>_=new DeliveryDayCoverage(cut,cut));
+        Reject("physical_lifecycle_coverage",()=>_=new DeliveryDayCoverage(end,first));
+        Console.WriteLine("PASS physical lifecycle coverage: a binding values the gas days it governs, and complementary bindings add up to the whole");
     }
 
     private sealed class Demo
@@ -305,7 +351,7 @@ internal static class PhysicalLifecycleChecks
             new(Guid.NewGuid(),slot,occurrence,paidAt,knownAt,ExactMoney.Parse(amount,quote.Currency));
         internal ImmutableArray<CashOccurrencePayment> SeptemberPaid(DateTimeOffset knownAt)=>
             [..Enumerable.Range(0,30).Select(n=>Payment(Months,n,Fixture.Utc("2026-10-10T00:00:00Z"),knownAt,"-290"))];
-        internal PhysicalCashState State(ImmutableArray<CashOccurrencePayment> paid)=>new(Trade.Id,Binding,Held,Trade.BookId,paid,PhysicalCashState.Policy);
+        internal PhysicalCashState State(ImmutableArray<CashOccurrencePayment> paid,DeliveryDayCoverage? coverage=null)=>new(Trade.Id,Binding,Held,Trade.BookId,paid,PhysicalCashState.Policy,coverage:coverage);
 
         internal void OccurrenceContexts(ImmutableArray<CashOccurrencePayment> paid, Action<string, Action>? inspect = null)
         {
@@ -396,7 +442,7 @@ internal static class PhysicalLifecycleChecks
             return (RiskEngine.PrepareConnected(ConnectedValuation.Prepare(market.Graph,market.Snapshot),bindings,[portfolio],market),portfolio);
         }
         internal PhysicalLifecycleValue Value(DateTimeOffset at,ImmutableArray<CashOccurrencePayment> paid,ISideDiscounting discount,(DateOnly,string)? revised=null,string? shift=null,
-            (DateOnly,string?)? marked=null,Func<DateOnly,bool>? shocked=null)=>Lifecycle(Trade,Instrument,State(paid),at,discount,revised,shift,marked,shocked);
+            (DateOnly,string?)? marked=null,Func<DateOnly,bool>? shocked=null,DeliveryDayCoverage? coverage=null)=>Lifecycle(Trade,Instrument,State(paid,coverage),at,discount,revised,shift,marked,shocked);
         // A shock is a +shift scenario on the selected daily marks, by default every forecast November mark, over the unshocked base.
         private PhysicalLifecycleValue Lifecycle(Trade trade,RetainedGasInstrument instrument,PhysicalCashState state,DateTimeOffset at,ISideDiscounting discount,(DateOnly,string)? revised,string? shift,
             (DateOnly,string?)? marked=null,Func<DateOnly,bool>? shocked=null)
@@ -429,9 +475,9 @@ internal static class PhysicalLifecycleChecks
             return ConstructedSideRows([..members],State([]),valued,quote.Currency);
         }
         // The holding's headline is the ordinary unit value scaled by the booked quantity.
-        internal string Headline(DateTimeOffset at,ImmutableArray<CashOccurrencePayment>? paid,ISideDiscounting discount,(DateOnly,string?)? marked=null)
+        internal string Headline(DateTimeOffset at,ImmutableArray<CashOccurrencePayment>? paid,ISideDiscounting discount,(DateOnly,string?)? marked=null,DeliveryDayCoverage? coverage=null)
         {
-            var (prepared,_)=Prepare([Trade],at,paid is {} p?State(p):null,discount,marked:marked);
+            var (prepared,_)=Prepare([Trade],at,paid is {} p?State(p,coverage):null,discount,marked:marked);
             return RiskEngine.CalculateExact(prepared,[],RiskEngine.ExactNumericalPolicy).Groups.Single().BaseValues.Single().Value.ToExactString();
         }
         // The same terms retained with the future-delivery lifecycles, held beside the started trade with no lifecycle state.

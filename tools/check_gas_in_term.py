@@ -199,6 +199,8 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     expired_mark_checks(c, context, body, other)
     payment_revision_checks(c, query, manifest, frame, context, body, load)
     refusal_checks(c, query, manifest, frame, body, trade_id, loaded['instrumentId'], other, revision['paymentId'], load)
+    from check_gas_running_amendment import valuation_checks as running_amendment_value
+    running_amendment_value(c, query, manifest, frame, context, body, load, lambda: capture_context(query, manifest, '2026-11-06'))
 
 
 def without_bulk_observation_visibility(query, reads):

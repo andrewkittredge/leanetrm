@@ -117,6 +117,7 @@ public sealed partial class TradeReads
         ReadBound(connection,view,async()=>
         {
             var positions=await GasPositions.Read(connection,database.Manifest,[],[],ct,trade:trade);
+            if(positions.Length>1)throw new MarketDataException("gas_binding_required","This gas trade holds terms for more than one period. Select one of its bindings.");
             if(positions.Length!=1)throw TradePositionSelection.Unavailable();
             var position=positions[0];
             if(revision is {} requested&&requested!=int.Parse(position.Head.Text("revision"),CultureInfo.InvariantCulture))

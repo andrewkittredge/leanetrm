@@ -4,18 +4,32 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
+using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
-// One gas trade holds one retained instrument; its immutable instrument identity
-// is also its position binding. Physical sides remain obligations of that position.
+// One gas trade holds one retained instrument for each binding of its head revision; the immutable instrument identity
+// is the position binding. A binding governs the gas days of its coverage. Physical sides remain obligations of that position.
 internal sealed record GasPosition(JsonElement Head,JsonElement Book,ImmutableArray<JsonElement> Physical)
 {
  internal Guid Trade=>Head.Id("trade_id");
  internal Guid Binding=>Head.Id("instrument_id");
  internal Guid Definition=>Head.Id("definition_revision_id");
+ // The revision that booked this binding's instrument. The head revision is the trade's.
+ internal int BindingRevision=>int.Parse(Head.Text("binding_revision"),CultureInfo.InvariantCulture);
+ // Only an earlier binding is cut, and only at the effective day that ended it: the writer admits a successor whose
+ // every term is on or after its own effective day, so the last binding governs its whole instrument.
+ internal DeliveryDayCoverage? Coverage=>Head.OptionalText("coverage_to") is {} to?
+  new(Head.OptionalText("coverage_from") is {} from?DateWorkspace.Date(from):DateOnly.MinValue,DateWorkspace.Date(to)):null;
  internal string From=>Physical.Select(p=>p.Text("delivery_from")).Min(StringComparer.Ordinal)!;
- internal string To=>Physical.Select(p=>p.Text("delivery_to")).Max(StringComparer.Ordinal)!;
+ internal string To
+ {
+  get
+  {
+   var end=Physical.Select(p=>p.Text("delivery_to")).Max(StringComparer.Ordinal)!;
+   return Head.OptionalText("coverage_to") is {} cut&&string.CompareOrdinal(cut,end)<0?cut:end;
+  }
+ }
  internal string[] Curves=>[..Physical.Select(p=>p.Text("curve_code")).Distinct().Order(StringComparer.Ordinal)];
  internal string MarketLabel=>string.Join(" / ",Physical.Select(p=>p.Text("curve_name")).Distinct().Order(StringComparer.Ordinal));
  internal ReferenceRevision Reference=>new(Physical[0].Id("reference_catalog_id"),Physical[0].Id("reference_revision_id"));
@@ -74,8 +88,15 @@ internal static class GasPositions
   // revisions (its head is still its latest visible one), and the scope's instruments, never every instrument per head.
   // A visible head whose instrument is outside the scope is kept and refused below, as an earlier revision of a moved trade.
   var heads=await PreviewDatabase.Rows(connection,"""
-   WITH heads AS(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions WHERE catalog_id=$1
+   WITH latest AS(SELECT DISTINCT ON(trade_id) * FROM trading.gas_trade_revisions WHERE catalog_id=$1
     AND($3::uuid IS NULL OR trade_id=$3) AND($4::uuid[] IS NULL OR trade_id=ANY($4::uuid[])) ORDER BY trade_id,revision DESC),
+   -- One row for each binding of the head revision: the head's booking facts, with the binding's own instrument and the
+   -- quantity of the revision that booked it.
+   heads AS(SELECT(jsonb_populate_record(NULL::trading.gas_trade_revisions,to_jsonb(h)||jsonb_build_object('instrument_id',b.instrument_id,'quantity',o.quantity))).*,
+     o.revision binding_revision,b.ordinal binding_ordinal,b.coverage_from,b.coverage_to
+    FROM latest h JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision)=(h.catalog_id,h.trade_id,h.revision)
+    CROSS JOIN LATERAL(SELECT o.revision,o.quantity FROM trading.gas_trade_revisions o
+     WHERE(o.catalog_id,o.trade_id,o.instrument_id)=(b.catalog_id,b.trade_id,b.instrument_id) AND o.revision<=h.revision ORDER BY o.revision DESC LIMIT 1)o),
    instruments AS MATERIALIZED(SELECT * FROM trading.gas_instruments WHERE catalog_id=$1 AND instrument_id=ANY($5::uuid[]))
    SELECT row_to_json(x)::text FROM(
     SELECT r.*,r.instrument_id binding_id,i.catalog_id IS NOT NULL instrument_in_scope,i.definition_revision_id,i.composition,i.gas_setup_id,i.quantity_basis,i.fixed_price,i.usage_fee,i.usage_tariff_code,i.usage_fee_direction,i.payment_at,
@@ -88,13 +109,13 @@ internal static class GasPositions
     JOIN trading.booking_facts f ON(f.catalog_id,f.trade_id)=(r.catalog_id,r.trade_id)
     JOIN trading.legal_entities e ON(e.catalog_id,e.id,e.revision)=(r.catalog_id,r.legal_entity_id,r.legal_entity_revision)
     JOIN trading.counterparties p ON(p.catalog_id,p.id,p.revision)=(r.catalog_id,r.counterparty_id,r.counterparty_revision)
-    WHERE r.book_id=ANY($2::uuid[]) ORDER BY tr.reference_number,r.instrument_id)x
+    WHERE r.book_id=ANY($2::uuid[]) ORDER BY tr.reference_number,r.binding_ordinal)x
    """,[manifest.CatalogId,selected.Keys.ToArray(),(position?.TradeId??trade) is {} tradeId?(object)tradeId:DBNull.Value,(object?)trades?.ToArray()??DBNull.Value,
     scope.Select(p=>p.Id("binding_id")).Distinct().ToArray()],ct);
   if(scope.Length!=heads.Length||heads.Any(h=>!h.GetProperty("instrument_in_scope").GetBoolean())||!scope.Select(p=>(p.Id("trade_id"),p.Id("binding_id"),p.Id("book_id"))).ToHashSet()
    .SetEquals(heads.Select(p=>(p.Id("trade_id"),p.Id("instrument_id"),p.Id("book_id")))))
    throw new MarketDataException("position_facts","Every held gas position requires its exact authorized temporal head and sources.");
-  if(position is not null)position.Require(heads);
+  if(position is not null){position.Require(heads);heads=[..heads.Where(h=>h.Id("binding_id")==position.BindingId)];}
   if(heads.IsEmpty)return [];
   // Resolve only the held memberships once; reference joins must not repeat
   // their row-security checks for unrelated catalogue combinations.
