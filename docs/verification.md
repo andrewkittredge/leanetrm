@@ -36,6 +36,17 @@ and Chrome for Testing 158.0.8127.88 on macOS arm64:
 - The repository verification group passes. No full combined CI run is
   represented by these local results.
 
+Integration review added the shared filterable history grids with 25-row pages,
+record evidence and separate document/payment child rows. A browser regression
+first failed on the missing filter controls, then on nonnumeric amount filters;
+it now passes paging through 55 certificates, filtering to one record, opening
+its evidence and selecting an allocation by an exact numeric range. All 39
+cash-focused web checks pass. The physical schedule check also requests backend
+totals for each Side, comparing them with the exact signed rows in the retained
+context. Native LNG/crude runs, including their 51/25 browser checks, pass with
+these integration checks. Desktop and phone screenshots were inspected, and
+the independent review's findings are resolved.
+
 ## Certified LNG cargo cash and operating screens (D485)
 
 Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock

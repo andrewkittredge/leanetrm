@@ -193,6 +193,9 @@ def check_physical(url,query,manifest,saved,instrument_type,expected):
         assert page['manifest']==side['manifest'] and page['rows']
         assert page['total']==len(page['rows'])
         assert sum(Fraction(row['presentValue']) for row in page['rows'])==total
+        totalled=c.call('trading/side-schedules',{**selected,'totals':True})
+        assert totalled['contextId']==directory['contextId']
+        check_totals(totalled['page']['totals'],page['rows'])
         assert all(row['start']<row['end'] and row['lifecycle']['delivery']=='Scheduled' for row in page['rows'])
         row=page['rows'][0]
         detail=c.call('trading/side-schedules',{**selected,'contribution':row['key']})['page']

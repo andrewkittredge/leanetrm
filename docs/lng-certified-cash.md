@@ -93,6 +93,11 @@ conversion selection for direct-energy certificates. A working question keeps
 its captured operating date and cutoff. Approval preserves the operation identity
 covered by the preview; execution still requires native current-head admission.
 
+Delivery and Billing show the authorized histories in shared filterable tables,
+with 25-row pages and row selection for evidence. Document determinations,
+adjusted documents and payment allocations remain separate rows. The displayed
+cash and energy summaries come from the backend; the browser does not net them.
+
 Migrations 0433–0435 retain legacy rows and program bytes. Certified terms and fee
 rows must join the instrument's original publication. Operational events require
 their exact typed children, owned Side and schedule links, original publication
