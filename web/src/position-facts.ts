@@ -1,8 +1,8 @@
 import {tradingInstrumentTypes,type TradingInstrumentType} from './trading-instrument-types.js';
 import type {Holding} from './desk-model.js';
 
-// Booked facts are a separate read from valuation. The Blotter reads their first page for the count of positions it is valuing, and never
-// draws rows from it; the complete priced response must still describe the same booked bindings.
+// Booked facts are a separate read from valuation. The Blotter can show their bounded first page while values are pending;
+// the complete priced response must still describe the same booked bindings.
 export type FactsContext={contextId:string;effectiveOn:string;knownAt:string};
 export type PositionFact={tradeId:string;bindingId:string;revision:number;tradeReference:string;bookId:string;book:string;
   instrumentType:TradingInstrumentType;marketLabel:string|null;deliveryFrom:string|null;deliveryTo:string|null;
