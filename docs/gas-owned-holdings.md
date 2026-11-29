@@ -475,7 +475,7 @@ grants no configuration or job capability. Human and service administration
 cannot assign it. Delegated operations still require the live agent, delegator,
 workspace and source intersection and the same explicit review. Losing current
 agent or delegator authority also refuses access to a retained write receipt.
-Settings › AI saves the additional operating role explicitly with the agent
+Administration › AI saves the additional operating role explicitly with the agent
 version, independently of allowed delegator roles. Publish activates None or
 Gas and ends old delegations when that choice changes. A fresh user grant must
 cover the version's exact gas and tool permissions. The reader role remains;
