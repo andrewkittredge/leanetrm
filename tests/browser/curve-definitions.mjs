@@ -56,8 +56,9 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   "[...document.querySelector('#curve-definition-compounding').options].some(o=>o.disabled&&o.textContent.includes('Semi-annual'))&&[...document.querySelector('#curve-definition-daycount').options].some(o=>o.disabled&&o.textContent.includes('30/360'))");
  await check('the interest-rate specification select is gone',"!document.querySelector('#curve-definition-rate')");
  await set('#curve-definition-code','browser_zero');await set('#curve-definition-name','Synthetic browser zero rates');
- for(const [id,text] of [['currency','usd'],['unit','Percent per year'],['daycount','ACT/365 Fixed'],['compounding','Continuous'],
-  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['source','fixture'],['mapping','rate_tenors']])await evaluate(choose(id,text));
+ await set('#curve-definition-currency','usd');await set('#curve-definition-source','fixture');
+ for(const [id,text] of [['unit','Percent per year'],['daycount','ACT/365 Fixed'],['compounding','Continuous'],
+  ['rate-interpolation','Log-linear discount factor'],['extrapolation','Flat forward'],['mapping','rate_tenors']])await evaluate(choose(id,text));
  await wait("document.querySelectorAll('#curve-definition-rows tr').length===3&&"+idle);
  await click('#curve-definition-add');await wait("document.querySelectorAll('#curve-definition-rows tr').length===4");
  await evaluate(`(()=>{const r=document.querySelectorAll('#curve-definition-rows tr')[3];for(const [f,v] of [['label','9M'],['date','oe.rate_days[273]']]){const n=r.querySelector('[data-field="'+f+'"]');n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
