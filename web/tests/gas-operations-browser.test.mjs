@@ -31,16 +31,21 @@ test('the manual desk groups four stages, selects sole references and pins every
 }));
 
 test('changing evidence invalidates a reviewed operation and an accepted command uses global transport',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
- const result=await evaluate(`(async()=>{const {setupGasOperations}=await import('/gas-operations.js');let queued;const tick=()=>new Promise(r=>setTimeout(r,20));
- const api=async(path)=>path==='time/inspect'?{candidates:[{instant:'2021-01-03T00:00:00Z'}]}:path==='time/resolve'?{instant:'2021-01-03T00:00:00Z'}:path==='gas/quantities/read'?${JSON.stringify(daily)}:path==='gas/operations/preview'?{previewHash:'review',review:{action:'Record submitted request'}}:${JSON.stringify(view)};
- const widget=setupGasOperations(document.querySelector('#host'),{api,context:()=>({snapshotId:'header',knowledgeMode:'current'}),tradeId:'trade',actor:()=> 'actor',zone:()=> 'UTC',workflow:{busy:()=>false,pending:()=>undefined,queue:async c=>{queued=c},changed(){}}});await tick();const root=document.querySelector('.gas-operations');root.querySelector('[data-operation="nomination"]').click();
+ const result=await evaluate(`(async()=>{const {setupGasOperations}=await import('/gas-operations.js');let queued;const calls=[];const tick=()=>new Promise(r=>setTimeout(r,20));
+ const api=async(path,body)=>(calls.push({path,body}),path==='time/inspect'?{candidates:[{instant:'2021-01-03T00:00:00Z'}]}:path==='time/resolve'?{instant:'2021-01-03T00:00:00Z'}:path==='gas/quantities/read'?${JSON.stringify(daily)}:path==='gas/operations/preview'?{previewHash:'review',review:{action:'Record submitted request'}}:${JSON.stringify(view)});
+ const widget=setupGasOperations(document.querySelector('#host'),{api,context:()=>({snapshotId:'header',knowledgeMode:'current'}),tradeId:'trade',bindingId:'binding',actor:()=> 'actor',zone:()=> 'UTC',workflow:{busy:()=>false,pending:()=>undefined,queue:async c=>{queued=c},changed(){}}});await tick();const root=document.querySelector('.gas-operations');root.querySelector('[data-operation="nomination"]').click();
  const set=(name,value)=>{const input=root.querySelector('[name='+name+']');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}))};
  for(const [k,v] of [['externalReference','Synthetic request'],['quantity','100'],['submittedAt','2021-01-03T00:00:00'],['channel','portal'],['reason','Synthetic retro request'],['evidence','Synthetic evidence']])set(k,v);
  // The server remains the time resolver; this stub supplies its single explicit candidate.
  root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await tick();const visible=!root.querySelector('[data-ops=confirm]').hidden;
  set('evidence','Synthetic revised evidence');const invalidated=root.querySelector('[data-ops=confirm]').hidden;
- root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await tick();root.querySelector('[data-ops=confirm]').click();await tick();return {visible,invalidated,edited:widget.unsaved(),queued:queued?.path};})()`);
+ root.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await tick();root.querySelector('[data-ops=confirm]').click();await tick();return {visible,invalidated,edited:widget.unsaved(),queued:queued?.path,
+  bindings:calls.filter(c=>['gas/quantities/read','gas/operations/read','gas/operations/preview'].includes(c.path)).map(c=>[c.path,c.body.bindingId])};})()`);
  assert.equal(result.invalidated,true);assert.equal(result.visible,true);assert.equal(result.queued,'gas/operations/record');
+ // Every read and review names the binding this delivery row belongs to (D480).
+ assert.ok(result.bindings.length>=3,JSON.stringify(result.bindings));
+ for(const [path,binding] of result.bindings)assert.equal(binding,'binding',path);
+ assert.ok(result.bindings.some(([path])=>path==='gas/operations/preview'));assert.ok(result.bindings.some(([path])=>path==='gas/operations/read'));
 }));
 
 test('losing private operations authority clears private history while native allocation remains available',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
