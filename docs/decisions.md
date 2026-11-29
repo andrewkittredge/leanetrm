@@ -8585,7 +8585,7 @@ is not split for display, because a view never infers a share; the schedule
 refuses by name and the valuation is unchanged. In Physical operations each
 binding is its own row, and its Delivery tab reads that binding's days.
 
-## D473 — A recorded gas payment names the binding whose schedule it settles
+## D475 — A recorded gas payment names the binding whose schedule it settles
 
 Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
 only the days its binding keeps; a recorded payment does not block amending
@@ -8623,9 +8623,9 @@ Unchanged: the whole replacement refuses a payment on a charge, as before;
 an imbalance cash-out settlement records its payment on the head's single
 binding; no API or screen records payments yet.
 
-## D474 — Gas payments are recorded through the API, against one binding at a time
+## D476 — Gas payments are recorded through the API, against one binding at a time
 
-Extends D473. `POST /api/gas/payments/record` records a payment through
+Extends D475. `POST /api/gas/payments/record` records a payment through
 `security.record_gas_cash_payment` under the Amend Trade permission, on working
 data only, and always names the binding: the request carries `bindingId`
 whether or not the trade holds one binding. A retried operation receives its
@@ -8649,7 +8649,7 @@ the binding, in whole minor units with the remainder on the last; it records
 nothing, and the allocation recorded is the one reviewed. Totals by trade or
 by binding are views of these facts.
 
-## D475 — Lifecycle billing reads the binding that governs each gas day
+## D477 — Lifecycle billing reads the binding that governs each gas day
 
 Extends D471. Policy selected by the owner on 2026-11-29: a scheduled billing
 job created before an amendment keeps running for a gas day its terms still

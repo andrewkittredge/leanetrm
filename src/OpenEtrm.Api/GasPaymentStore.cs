@@ -17,7 +17,7 @@ public sealed record GasPaymentRecordRequest(FuturesReadRequest Context, Guid Op
     [property: JsonRequired] int ExpectedRevision, [property: JsonRequired] int Slot, string BusinessKey, string PaidAt, string Currency, string Amount,
     ImmutableArray<GasPaymentAllocation> Allocations);
 
-// Recorded gas payments of one binding through the API (D474). The person recording a payment states its allocation to
+// Recorded gas payments of one binding through the API (D476). The person recording a payment states its allocation to
 // the binding's occurrences; the database records it as a fact and replays a known operation to its first outcome.
 public sealed class GasPaymentStore(PreviewDatabase database)
 {

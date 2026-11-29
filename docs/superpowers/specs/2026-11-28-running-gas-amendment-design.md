@@ -1,8 +1,8 @@
 # Amending a running physical gas trade: design
 
 Status: the first increment is built under D470, the second under D471, the
-third under D472, recorded payments across bindings under D473 and D474, and
-lifecycle billing across bindings under D475. It specifies Slice 4 of
+third under D472, recorded payments across bindings under D475 and D476, and
+lifecycle billing across bindings under D477. It specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
 the rest is the maintainer's design, corrected after an independent review. See
@@ -123,8 +123,8 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout` | A retained instrument has an imbalance cash-out pair |
 | `gas_amendment_charge` | A retained charge's period contains the effective day |
-| `gas_amendment_payment_period` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D473; the first increment refused any payment) |
-| `gas_amendment_paid` | A recorded payment settles only days on or after the effective day (D473) |
+| `gas_amendment_payment_period` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D475; the first increment refused any payment) |
+| `gas_amendment_paid` | A recorded payment settles only days on or after the effective day (D475) |
 | `gas_amendment_retained` | A whole replacement (`future_gas_composition_replace_v1`) of a trade that retains earlier terms |
 
 A retained charge wholly before the effective day stays in force. One wholly
@@ -144,8 +144,8 @@ that has not started.
   the effective day.
 - **Daily billing and monthly bills.** A claim is a payment of the binding that
   covers the day; see [Billing across bindings](#billing-across-bindings).
-  Lifecycle billing and billing discovery read every binding (D475), and
-  recorded payments name their binding (D473).
+  Lifecycle billing and billing discovery read every binding (D477), and
+  recorded payments name their binding (D475).
 - **A read that names only the trade.** A trade with several bindings
   requires the binding to be named; the read refuses otherwise.
 - **Earlier knowledge and business time.** A view before the amendment sees
@@ -217,8 +217,8 @@ days. A bill records the head revision and its own instrument, as before.
 
 Recorded payments name a slot and an occurrence, and occurrence numbers restart
 in each instrument's schedule, so a payment on an amended trade names its
-binding (D473; see [Recorded payments across bindings](#recorded-payments-across-bindings)).
-Automatic daily billing reads bindings too (D475): discovery lists each binding's
+binding (D475; see [Recorded payments across bindings](#recorded-payments-across-bindings)).
+Automatic daily billing reads bindings too (D477): discovery lists each binding's
 days, an occurrence names its binding, and a job saved before an amendment
 keeps billing the days its terms still govern; a day the amendment moved, or a
 job evaluated before the amendment's terms were in force, is refused by name and
@@ -234,7 +234,7 @@ the other between reading the head and writing.
 
 ## Recorded payments across bindings
 
-Selected by the owner on 29 November 2026 (D473). A payment names its binding:
+Selected by the owner on 29 November 2026 (D475). A payment names its binding:
 its slot, occurrence numbers and no-prepayment rule are that binding's. Its
 lineage is keyed by trade, instrument, slot and business key, so a revision
 never moves to another binding. A payment is never apportioned: when a binding
@@ -258,7 +258,7 @@ facts and never changes them.
 2. **Built (D471). Daily billing and monthly bills** across bindings, which lifts
    `gas_amendment_billed` and the billing and bill refusals; see
    [Billing across bindings](#billing-across-bindings).
-   Recorded payments (D473, D474) and lifecycle billing and the worklist (D475)
+   Recorded payments (D475, D476) and lifecycle billing and the worklist (D477)
    followed.
 3. **Built (D472). The ticket and the screens**: the effective day in the
    amendment ticket, retained days shown read-only, and every binding in

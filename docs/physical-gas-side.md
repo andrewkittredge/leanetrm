@@ -472,7 +472,7 @@ payment across its edge is refused for display rather than split. In Physical
 operations each binding is a row, and its Delivery tab reads that binding's
 days; recording a delivery operation on an amended trade still refuses.
 
-A recorded payment names its binding (D473): `bindingId` is required on a trade
+A recorded payment names its binding (D475): `bindingId` is required on a trade
 with several. It settles that binding's occurrences, and only the days the
 binding keeps; cash beyond them shows overpaid. A running amendment refuses
 over a paid period (`gas_amendment_payment_period`, which Amend behind settlement
@@ -480,12 +480,12 @@ overrides) and over a payment whose days would all be dropped
 (`gas_amendment_paid`, for everyone).
 
 Payments are recorded through `gas/payments/record` and the Cash tab's payments
-panel, one binding at a time (D474). The panel lists the binding's payment
+panel, one binding at a time (D476). The panel lists the binding's payment
 occurrences and what is recorded against each, and can suggest a split of an
 amount by held gas days; the allocation recorded is the one the person states.
 
 The billing worklist, discovery, scheduled jobs and dispatched actions bill an
-amended trade day by day under the binding that governs each day (D475). A job
+amended trade day by day under the binding that governs each day (D477). A job
 saved before an amendment keeps billing the days its terms still govern; it is
 refused by name for a day the amendment moved (`gas_billing_binding_moved`) and
 when it was evaluated before the amendment's terms were in force
