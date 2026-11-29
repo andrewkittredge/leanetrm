@@ -51,7 +51,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
                 Catalog, request.PolicyId, request.PolicyRevision, request.Action, request.Context.AsOf, request.Automatic);
             var billing = new GasCashBillingStore(database);
             var components = await billing.Components(c, selection.Billing.TradeId, new(null, source.ContextId!.Value, request.Context.AsOf), ct);
-            var value = OneBinding(await billing.Prepare(c, new(null, source.ContextId!.Value, request.Context.AsOf), selection.Billing, ct, components));
+            var value = await billing.Prepare(c, new(null, source.ContextId!.Value, request.Context.AsOf), selection.Billing, ct, components);
             if (value.InstrumentId != request.Target.BindingId)
                 throw new MarketDataException("gas_billing_conflict", "Retain the booked instrument that governs the selected gas day.");
             if (value.SourceId != selection.SourceId || value.PreviousId != selection.ExpectedPreviousId)
@@ -60,9 +60,6 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         }, ct);
     }
 
-    // Scheduled and dispatched billing reads one binding for each trade; an amended trade is billed from its billing panel.
-    static GasCashBillingStore.Prepared OneBinding(GasCashBillingStore.Prepared value) => value.Bindings == 1 ? value :
-        throw new MarketDataException("gas_billing_revision", "This gas trade holds terms for more than one period. Bill its days from the trade's billing panel.");
     static string? Refusal(GasCashBillingStore.Prepared value, bool automatic) => !automatic ? null :
         value.PreviousId is not null ? "gas_billing_automatic_correction" : value.Reconciliation.Status != "matched" ? "gas_billing_reconciliation" : null;
     static string Hash(GasCashBillingStore.Prepared value, LifecycleActionRequest request, GasBillingActionSelection selection) =>
@@ -74,11 +71,12 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         var selection = Read(request);
         var until = await LifecycleNative.ActionAuthority(c, database, Action, LifecycleNative.Body(request, selection), ct);
         var value = await Prepare(c, request, selection, ct);
-        return Review(request, selection, value, until);
+        return Review(request, selection, value, until, Occurrence(Catalog, selection.Billing, request.Target.BindingId));
     }
 
+    // The offer names the occurrence it bills: an operator's preview the binding's, a saved job the identity it was saved with.
     LifecycleActionReview Review(LifecycleActionRequest request, GasBillingActionSelection selection,
-        GasCashBillingStore.Prepared value, DateTimeOffset until)
+        GasCashBillingStore.Prepared value, DateTimeOffset until, Guid occurrence)
     {
         var reason = Refusal(value, request.Automatic);
         var details = JsonSerializer.SerializeToElement(new
@@ -88,7 +86,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             reconciliation = GasCashBillingStore.ReconciliationView(value.Reconciliation), value.DueAt
         }, LifecycleNative.Json);
         return new(new(request.Target, Action, value.PreviousId is null ? "Determine daily gas cash" : "Review daily gas correction",
-            Occurrence(Catalog, selection.Billing), request.Context.AsOf, null, reason is null, reason, selection.Billing.ExpectedRevision, 0)
+            occurrence, request.Context.AsOf, null, reason is null, reason, selection.Billing.ExpectedRevision, 0)
             { PolicyId = request.PolicyId, PolicyRevision = request.PolicyRevision, Selection = request.Selection }, Hash(value, request, selection), details, Catalog, until);
     }
 
@@ -123,12 +121,15 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
         return new(outcome, new LifecycleNativeAdmission(Catalog, request.OperationId, Action, body, "AmendTrade", until));
     }
 
-    internal static Guid Occurrence(Guid catalog, GasBillingSelection selection)
-    {
-        var key = string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"gas_daily_billing_v1/{catalog:D}/{selection.TradeId:D}/{selection.CashSlot}/{selection.Day}");
-        return new Guid(Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..32]);
-    }
+    // A billing occurrence is a payment slot and gas day of one binding (D475). Coverages never share a day, so the
+    // binding names which terms bill it; an amendment that moves the day to other terms makes it another occurrence.
+    internal static Guid Occurrence(Guid catalog, GasBillingSelection selection, Guid binding) =>
+        Key($"gas_daily_billing_v2/{catalog:D}/{selection.TradeId:D}/{binding:D}/{selection.CashSlot}/{selection.Day}");
+    // The identity of a job saved before occurrences named their binding. Such a job keeps it.
+    static Guid UnboundOccurrence(Guid catalog, GasBillingSelection selection) =>
+        Key($"gas_daily_billing_v1/{catalog:D}/{selection.TradeId:D}/{selection.CashSlot}/{selection.Day}");
+    static Guid Key(FormattableString key) =>
+        new(Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key.ToString(System.Globalization.CultureInfo.InvariantCulture))))[..32]);
 
     internal async Task<(JsonElement? Proposal, JsonElement? Outcome)> RunScheduled(NpgsqlConnection c, LifecycleScheduleDefinition definition,
         LifecycleReadContext context, Guid operation, string mode, CancellationToken ct)
@@ -141,11 +142,21 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             context.BusinessDate != DateWorkspace.Date(gas.BusinessDate))
             throw new MarketDataException("gas_billing_context", "Retain the exact scheduled processing clock.");
         var selection = gas.Selection(definition);
-        if (Occurrence(Catalog, selection) != definition.OccurrenceId)
+        if (definition.OccurrenceId != Occurrence(Catalog, selection, definition.Target.BindingId) && definition.OccurrenceId != UnboundOccurrence(Catalog, selection))
             throw new MarketDataException("lifecycle_schedule_source", "Retain this exact gas payment and day.");
         var source = await LifecycleNative.Source(c, database, context, ct);
         var store = new GasBillingOperatingStore(database);
-        var prepared = OneBinding(await store.Prepare(c, new(source, context.AsOf), selection, ct));
+        // A job made under an earlier revision bills under the terms its evaluation reads, which the database admits only
+        // when they are the latest, while its binding governs the day (D475).
+        var day = DateWorkspace.Date(selection.Day);
+        var governing = GasCashBillingStore.Component(await store.Bound(c, new(source, context.AsOf), () =>
+            new GasCashBillingStore(database).Components(c, selection.TradeId, new(null, source.ContextId!.Value, context.AsOf), ct), ct), selection.CashSlot, day);
+        if (governing.ValueKind != JsonValueKind.Object)
+            throw new MarketDataException("gas_billing_interval", "No binding of this trade bills this payment on this gas day.");
+        if (governing.Id("instrument_id") != definition.Target.BindingId)
+            throw new MarketDataException("gas_billing_binding_moved", "An amendment moved this gas day to other terms. Its billing is scheduled under them.");
+        selection = selection with { ExpectedRevision = int.Parse(governing.Text("revision"), System.Globalization.CultureInfo.InvariantCulture) };
+        var prepared = await store.Prepare(c, new(source, context.AsOf), selection, ct);
         if (prepared.PreviousId is not null)
             throw new MarketDataException("gas_billing_correction_required", "A source-only task cannot choose correction timing or evidence.");
         var request = new LifecycleActionRequest(operation, context, definition.Target, definition.Action, definition.PolicyId, definition.PolicyRevision, automatic, new('0', 64),
@@ -159,7 +170,7 @@ internal sealed class GasBillingLifecycleActions(PreviewDatabase database) : ILi
             request.Action, context.AsOf, automatic), ct);
         // A single attempt reviews and executes the same immutable input cut.
         // Native execution independently rechecks current heads and exact cash.
-        var review = Review(request, action, prepared, until);
+        var review = Review(request, action, prepared, until, definition.OccurrenceId);
         database.RegisterCommitAdmission(c, review);
         request = request with { PreviewHash = review.Hash };
         if (!automatic) return (JsonSerializer.SerializeToElement(new { request, review = new { review.Hash, review.Offer, review.Details } }, LifecycleNative.Json), null);
