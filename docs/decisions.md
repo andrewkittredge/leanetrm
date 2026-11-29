@@ -8850,3 +8850,89 @@ under the same pipeline account reference still refuses
 (`gas_operations_pool_continuity`); whether a new binding continues an existing
 service account is a question for amending a trade with operations.
 
+## D481 — Delivery operations carry across a running gas amendment
+
+Extends D470 and D480. Selected by the owner on 2026-11-29 (the recommended
+policies): only delivery operations dated on or after the effective day refuse
+an amendment; the same pipeline account continues, held by the retained binding
+to the day before the effective day and by the successor from it; plans before
+the effective day stay, and a current plan on or after it refuses until it is
+re-planned.
+
+A request, balance statement or imbalance agreement of the trade's accounts for
+a gas day on or after the effective day refuses with `gas_amendment_operations`:
+it would be left on a binding that no longer governs its day, and these facts
+are immutable. A current facility plan, a current facility adoption or a current
+route allocation plan that allocates the trade such a day refuses with
+`gas_amendment_planned`; replacing it with a plan that no longer allocates the
+trade that day lifts the refusal, and once the amendment is made the day is
+planned on the successor's obligation. Facility days, their targets and their
+creating obligations are facility setup, not the trade's operations, and do not
+refuse. Earlier operations and plans stay with the binding that keeps their day.
+The writer reads every recorded fact; a pinned eligibility read reads those its
+knowledge cutoff holds, as payments do (D475).
+
+The amendment carries the trade's service accounts in its own transaction,
+under the catalog write lock, once its revision has its bindings and
+obligations. An account is carried when it has an obligation on a binding of
+the earlier head that reaches the effective day: the one that holds the day, or
+a later one the amendment drops. `trading.gas_service_continuations` records,
+once for each account, the successor's obligation that states the same physical
+side again, under the code that `require_gas_running_terms` already uses, and in
+the same pool: the same reference catalog, pipeline, zone, point, product and
+quantity unit as the account. The successor's unit is the one booking gives its
+schedule, the quote of its curve at the valuation assignment's reference
+version, which is the unit an operation source reads. The account, its service terms and their
+validity are unchanged; no account is created. An account that cannot be
+carried, because the successor does not state its side or states it in another
+pool, stays where it is when its latest terms end before the effective day or
+are inactive; when they are active into it, the amendment refuses with
+`gas_amendment_service_pool`, since the account could act on no obligation for
+those days and a pipeline account is never carried onto another pool.
+
+An account acts, for a gas day, on whichever of its obligations has the binding
+of the head that governs the day. Bindings of one revision do not overlap and
+complementary bindings meet at the effective day, so the retained binding holds
+the account to the day before it and the successor from it, with no gap and no
+overlap. A later amendment from an earlier day, which drops a binding, is read
+the same way. A day none of its obligations governs is its origin obligation's,
+whose binding refuses it with `gas_operations_binding` (D480). Requests,
+statements, imbalance agreements, their responses and applications, service
+anchors, nomination batches and the pipeline outlook use that obligation; a
+read states it for each account as `obligation_id`. A request, statement or
+imbalance agreement also requires the day's source to be the account's own
+pool, and refuses with `gas_operations_scope` otherwise. Only a caller who may
+read the account learns which obligation it acts on, and only in a knowledge
+view that holds the account (`security.gas_service_obligation` returns nothing
+otherwise); every operation writer may. Reads join their obligation-days to
+each account's own obligations first (`security.gas_service_obligations`), so
+only a carried account asks which of them holds a day. Both read an account and
+its continuations as the account's row security does: under the caller's
+authority over the account and within the read's knowledge cutoff, so a view
+from before an amendment sees the account as it then was, never carried.
+
+A service names one of its account's own obligations on the trade
+(`security.gas_service_pool_refusal`), and its validity lies within the days
+their bindings of the head govern together (`security.gas_service_terms_outside`).
+Recording and the service review ask both rules, and the review asks them with
+recording's authority (configuring services), so it refuses exactly what
+recording would and tells nothing about a pool to a caller who may not record: naming any other obligation for an existing pipeline
+account, including another trade's, refuses with
+`gas_operations_pool_continuity` in either, and terms outside the account's
+days with `gas_operations_binding`.
+
+Continuity is recorded only by an amendment, for accounts that already exist
+when it is made. An account opened after an amendment, on the retained
+binding's obligation or the successor's, does not extend to the trade's other
+binding: naming that binding's obligation refuses with
+`gas_operations_pool_continuity`. Selected by the owner on 2026-11-29; it can be
+widened later.
+
+Rejected. Ending each account's validity and opening a new account on the
+successor: a pipeline account is one external pool (`gas_service_pool`), and a
+second account would split its balances and statements. Inferring the account's
+obligation from the latest continuation before a day: an amendment from an
+earlier day drops later bindings, so only the head's bindings say which
+obligation governs a day. Carrying an account onto a side restated at another
+point, pipeline or unit: it would mix two pools' balances and statements.
+

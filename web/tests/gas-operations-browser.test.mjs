@@ -2,7 +2,7 @@ import {gasDeliveryFixture} from './physical-delivery-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
-const account={id:'account',trade_id:'trade',origin_obligation_id:'obligation',version_id:'version',holder_role:'legal_entity',external_reference:'Synthetic service',active:true,revision:1,valid_from:'2021-01-01',valid_to:'2021-02-01',statement_policy:'final_statement_balance_v1'};
+const account={id:'account',trade_id:'trade',origin_obligation_id:'obligation',obligation_id:'obligation',version_id:'version',holder_role:'legal_entity',external_reference:'Synthetic service',active:true,revision:1,valid_from:'2021-01-01',valid_to:'2021-02-01',statement_policy:'final_statement_balance_v1'};
 const daily={expectedRevision:1,canWrite:true,rows:[{obligationId:'obligation',sideCode:'receipt',pipeline:'synthetic_pipe',zone:'synthetic_zone',deliveryPoint:'synthetic_point',kind:'contractual',revisionId:null,day:'2021-01-01',start:'2021-01-01T06:00:00Z',end:'2021-01-02T06:00:00Z',quantitySpecification:{code:'gas_unit'},contractual:{numerator:'100',denominator:'1'},selected:{numerator:'100',denominator:'1'},heads:[]}]};
 daily.delivery=gasDeliveryFixture(daily);
 const view={permissions:{canConfigure:true,canRecord:true},nominationProfile:'manual_confirmed_ceiling_v1',imbalanceProfile:'paired_offsetting_imbalance_v1',roundingPolicy:'currency_minor_units_to_even_v1',statementPolicies:['final_statement_balance_v1'],balances:[{accountId:'account',amount:null,refusal:'Missing statement'}],state:{accounts:[account],nominations:[],statements:[],agreements:[],responses:[],movements:[],nominationApplications:[],imbalanceApplications:[],heads:[]}};
