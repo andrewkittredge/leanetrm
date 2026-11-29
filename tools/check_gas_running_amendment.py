@@ -468,7 +468,7 @@ def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,runni
     assert account(trade,'2021-02-11','synthetic-carry-service',new)['obligation_id']==successor
     assert account(trade,'2021-02-11','synthetic-carry-service',new)['id']==held['id']
     # A reader with the earlier knowledge view sees the account as it then was: never carried, acting on its origin obligation.
-    bind=f"SELECT security.use_market_context('{catalog_id}','{pinned}');SELECT security.use_trading_context('{catalog_id}','2021-01-31T00:00:00Z');"
+    bind=f"SELECT security.use_market_context('{catalog_id}','{pinned}');SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');"
     def obligations(view=''):
         return json.loads(runtime_query(query,manifest,view+f"SELECT coalesce(jsonb_agg(jsonb_build_array(obligation_id,carried) ORDER BY obligation_id),'[]')::text "
             f"FROM security.gas_service_obligations('{catalog_id}') WHERE account_id='{held['id']}';").splitlines()[-1])
