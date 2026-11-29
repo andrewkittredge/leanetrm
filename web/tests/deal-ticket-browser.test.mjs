@@ -577,7 +577,7 @@ test('opening an unpriced amendment still labels the editable gas quantity with 
    const api=async path=>{
     if(path==='tickets/description')return d;
     if(path==='tickets/trade')return {draft:{product,version:1,trade:{},sides:[{kind:'physical',code:'gas',values:{quantity:'100'}}]},
-     actions:{amend:{allowed:true},record:{allowed:false},closeOut:{allowed:false}},definitionRevisionId:'synthetic-definition',
+     actions:{amend:{allowed:true,policy:'future_gas_composition_replace_v1'},record:{allowed:false},closeOut:{allowed:false}},definitionRevisionId:'synthetic-definition',
      schedule:null,groups:null,summaries:null,scheduleRefusal:{code:'exercise_marks',message:'Missing exercise marks.'},quantityUnit:'MMBtu',links:[]};
     throw Error('Unexpected request '+path);
    };

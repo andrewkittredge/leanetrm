@@ -34,8 +34,8 @@ recorded in [the plan](docs/plan.md).
   consideration and fixed fee sides in the [deal ticket](docs/deal-ticket.md), explicit
   fuel links, multi-month booking and versioned delivery setup. Committed master
   also supports [running amendments](docs/physical-gas-side.md#running-amendments-d470)
-  from an effective gas day, plus reviewed daily billing and monthly bills across
-  bindings. These require migrations 0417–0418 and are newer than the verified
+  from an effective gas day, stated in the deal ticket, plus reviewed daily billing
+  and monthly bills across bindings. These require migrations 0417–0419 and are newer than the verified
   hosted release. Recorded payments, automatic billing and operational adapters
   across those bindings remain limited as described in that contract. Contractual
   pre-delivery net MTM and interactive/queued scenario risk retain independent

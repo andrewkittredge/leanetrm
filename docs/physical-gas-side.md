@@ -468,6 +468,16 @@ under; a bill holds the determinations of every binding of the month, and its
 payments list each binding's coverage. `gas/billing/read` names each claim's
 instrument.
 
+The deal ticket offers the running amendment once a day has started, a
+quantity is recorded or earlier terms are kept, while some day could still
+take new terms (D472). It asks for the effective gas day, shows read-only the
+days each binding keeps, and refuses by name, when the day is previewed, the
+refusals that depend on it. A binding that keeps earlier terms refuses its own
+amendment (`gas_amendment_kept`). Its schedule shows the days it governs; a
+payment across its edge is refused for display rather than split. In Physical
+operations each binding is a row, and its Delivery tab reads that binding's
+days; recording a delivery operation on an amended trade still refuses.
+
 Recorded payments, scheduled and dispatched lifecycle billing and any read that
 names an amended trade without a binding refuse it; billing discovery leaves it
 out of its page and names it, so automatic daily billing does not bill it. A retained binding's
