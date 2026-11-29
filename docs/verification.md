@@ -61,6 +61,29 @@ were not tested by these runs. Other interactive seed flags were not tried.
 | `tools/run_preview.py --check --gas-basis-demo-check` | Passed, 91 printed checks |
 | `python3 -m unittest discover -s tests` | Passed, 221 tests |
 
+### Interactive reads during gas seeding
+
+Interactive gas operations seeding omits fault injection, cross-session read
+counters, authority-expiry probes and temporary policy changes. The ordinary
+gas operations check still runs those probes. The delivery authority probe takes
+the security epoch lock before changing unit-table policies, matching authorized
+readers' lock order in both setup and cleanup. Setup runs beside a reader that
+holds the epoch and reads units after the exact setup session is observed
+waiting.
+
+The follow-up on the same local toolchain passed:
+
+- `tools/run_preview.py --check --gas-operations-check`: 101 printed checks,
+  including the retained authority-expiry probes and concurrent probe setup.
+- `python3 -m unittest discover -s tests`: 221 tests.
+- `--with-gas-operations-demo` with concurrent reads during startup: 28 workspace,
+  28 physical-directory and 46 gas-quantity requests succeeded. The preview
+  completed seeding and stayed available.
+- Manual Chrome verification: the Trader blotter and Trade deliveries listed ten
+  seeded trades. Filtering to one trade and opening Delivery showed both contract
+  days. At the selected December close these show contractual quantities; this
+  browser check does not assert later operational history.
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with

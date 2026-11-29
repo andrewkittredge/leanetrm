@@ -1182,7 +1182,7 @@ def main():
         # so it is loaded first, while its own trades are the only ones there.
         if args.with_gas_operations_demo and not args.check:
             from check_gas_operations import run_checks as seed_gas_operations
-            operations_demo=seed_gas_operations(url,query,manifest)
+            operations_demo=seed_gas_operations(url,query,manifest,probe_database=False)
             (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
             print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
         if gas_demo:
