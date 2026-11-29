@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 from threading import Event
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, call
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import check_gas_swing_unit_numerics as unit_oracle
@@ -73,13 +73,17 @@ class SwingOracleChecks(unittest.TestCase):
                         raise reading
                     return reading
                 process.poll.side_effect = lambda: None if readings else 0
+                def wait(timeout=None):
+                    if timeout is not None and readings:
+                        raise subprocess.TimeoutExpired('worker', timeout)
+                process.wait.side_effect = wait
                 with patch.object(subprocess, 'Popen', return_value=process), \
                      patch.object(subprocess, 'run', side_effect=sample), patch('time.sleep'):
                     with self.assertRaises((RuntimeError, OSError)):
                         run_preview.measure_worker(['worker'], None, {}, 1)
                 self.assertEqual([valid], readings)
                 process.kill.assert_called_once()
-                process.wait.assert_called_once()
+                self.assertEqual(call(), process.wait.call_args)
 
     def test_worker_rss_start_race_accepts_zero_until_the_worker_first_runs(self):
         # A started process has no resident pages until it runs: Linux reports it runnable (R) or waiting on its image (D).
@@ -157,6 +161,27 @@ class SwingOracleChecks(unittest.TestCase):
                             run_preview.measure_worker(['worker'], None, {}, 1)
                 process.kill.assert_not_called()
                 process.wait.assert_called_once()
+
+    def test_worker_rss_accepts_a_final_zero_when_the_exit_completes_just_after_the_sample(self):
+        # An exiting process has released its pages but cannot be waited for yet when ps reads it.
+        for state in ('R', 'D'):
+            with self.subTest(state=state):
+                process = Mock(pid=123, returncode=0)
+                readings = [subprocess.CompletedProcess(['ps'], 0, reading)
+                            for reading in ('128 R', '256 R', f'0 {state}')]
+                exited = []
+                process.poll.side_effect = lambda: 0 if exited else None
+                def wait(timeout=None):
+                    if not readings:
+                        exited.append(True)
+                    return 0
+                process.wait.side_effect = wait
+                with patch.object(subprocess, 'Popen', return_value=process), \
+                     patch.object(subprocess, 'run', side_effect=lambda *a, **kw: readings.pop(0)), patch('time.sleep'):
+                    self.assertEqual((128, 256), run_preview.measure_worker(['worker'], None, {}, 30))
+                process.kill.assert_not_called()
+                # The grace for the exit to complete is bounded.
+                self.assertLessEqual(process.wait.call_args_list[0].kwargs['timeout'], run_preview.EXIT_GRACE_SECONDS)
 
     def test_worker_process_timeout_and_unsuccessful_exit_are_reaped(self):
         process = Mock(pid=123, returncode=None)
