@@ -16,17 +16,22 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--vol-surface',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--calendar-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--payment-date-policy',)),
+    ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--schedule-pivot',)),
     ('tests/OpenEtrm.Rates.Checks/OpenEtrm.Rates.Checks.csproj', ()),
     ('tests/OpenEtrm.Shared.Checks/OpenEtrm.Shared.Checks.csproj', ()),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--context-resolution',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--read-references',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--schedules',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--schedule-pivots',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--power-hedge',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--async-reads',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--assistant-prompts',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--published-clock',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--calendar-authoring',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--gas-ticket',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--gas-payment-split',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--crude-indexed-commands',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--lng-certified-commands',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--curve-mark-editor',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--historical-risk',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--monte-carlo-risk',)),
@@ -69,6 +74,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         check('regional seed build',[str(dotnet),'build','tools/OpenEtrm.Seed/OpenEtrm.Seed.csproj','--no-restore'],suite=regional_group)
     check('owned process cleanup', [sys.executable, 'tools/check_owned_process.py'])
     check('owned browser readiness', ['node', '--test', 'tests/browser/owned-browser.test.mjs', 'tests/browser/gas-ticket.test.mjs'])
+    check('hosted diagnostic request guards', ['node', '--test', 'tests/browser/hosted-benchmark.test.mjs', 'tests/browser/hosted-fence.test.mjs'])
     # Each integration checkout builds its own assets; shared behavior checks
     # execute only in their named groups.
     if group in ('database', *GROUPS):
@@ -122,6 +128,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         check(label,[sys.executable,f'tools/{helper}.py','--pg-bin',str(pg_bin)],suite='physical')
     check('native volatility-fit admission expiry',[sys.executable,'tools/check_vol_surface_admission_expiry.py','--pg-bin',str(pg_bin)], suite='database')
     check('owned reference metadata database',[sys.executable,'tools/check_reference_editing.py','--pg-bin',str(pg_bin)], suite='database')
+    check('price index display authorization',[sys.executable,'tools/check_index_display.py','--pg-bin',str(pg_bin)], suite='database')
+    check('populated price index display upgrade',[sys.executable,'tools/check_index_display_upgrade.py','--pg-bin',str(pg_bin)], suite='database')
     check('populated payment-day program upgrade',[sys.executable,'tools/check_payment_day_upgrade.py','--pg-bin',str(pg_bin)], suite='database')
     check('calendar migration helper contracts',[sys.executable,'tools/check_calendar_upgrade.py','--pg-bin',str(pg_bin)], suite='database')
     check('native Side calendar bindings',[sys.executable,'tools/check_side_calendar_policies.py','--pg-bin',str(pg_bin)], suite='database')
@@ -143,6 +151,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_european_option','European option style, value beside an American series, refused early exercise and expiry'),
         ('check_lifecycle_scheduling','lifecycle scheduler source admission and replay'),
         ('check_lifecycle_scheduled_bookings','scheduled native bookings retain exact lifecycle policies'),
+        ('check_close_sweeps','close-triggered lifecycle sweeps across closes, replacements, limits and physical delivery'),
         ('check_gas_source_ancestors','applied gas corrections, pending financial writes and captured source ancestry'),
         ('check_gas_physical_known','captured physical gas delivery dependencies'),
         ('check_gas_cashout_projection','cashout profiles, native valuation and retained economic workers'),
@@ -342,6 +351,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     preview_check('isolated exchange futures, option reference storage, option booking and browser', [*preview, '--exchange-check', '--browser-check', '--browser', str(browser)], suite='exchange')
     preview_check('isolated hosted authentication and browser', [*preview, '--hosted-check', '--browser-check', '--browser', str(browser)])
     preview_check('isolated jobs and infrastructure browser', [*preview, '--jobs-check', '--historical-pool-check', '--browser-check', '--browser', str(browser)])
+    preview_check('running lifecycle schedulers and explicit demo policies', [*preview, '--scheduler-check'], suite='lifecycle')
     preview_check('additive reference demo and exact-version discounting',[*preview,'--reference-demo-check'], suite='reference')
     preview_check('regional closes and independent currency pricing seed',[*preview,'--regional-seed-check'],suite='reference')
     check('interactive regional and date seed startup',[sys.executable,'tools/run_preview.py','--pg-bin',str(pg_bin),

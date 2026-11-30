@@ -19,8 +19,9 @@ separately owns its entitlement, ratchets, plan and charges. Allocating its flow
 to a facility is still open. Adding a contract cannot increase physical capacity.
 
 The first consumer is storage physical operation under an explicitly complete
-facility scope. It does not install the full commercial Storage instrument or a
-Transport agreement. Opening physical inventory is dated evidence with revisions,
+facility scope. Commercial [Storage](gas-storage-contract.md) and
+[Transport](gas-transport-financial.md) are separately implemented contracts;
+this asset workflow neither books them nor expands their economic scope. Opening physical inventory is dated evidence with revisions,
 not a default copied to each contract. A physical observation or movement does not
 create an owned lot, commodity liability, contractual fulfillment or cash.
 
@@ -82,6 +83,32 @@ allocation ledger; it does not create a second writable physical quantity.
 The initial facility directory displays at most 200 assets and states when more
 exist. Broader facility discovery needs a qualified searched or paged authoring
 path; the reported-flow search does not search the asset directory.
+
+## Directory and overview (D483)
+
+The directory is a table that is searched, filtered, sorted and paged in the
+page; a row opens its facility. Each row carries the facility's summary, read
+from its own facts and measured assessment as its inspection reads them:
+
+| Field | Meaning |
+| --- | --- |
+| `points` | Each `pipeline / point` of the current definition |
+| `quantity`, `minimum`, `maximum`, `rulesRevision` | The quantity basis, exact inventory range and the rule revision they come from: the one the measured window was judged under, else the current definition |
+| `assessment`, `breaches` | `within_limit`, `breached` with the number of breached assessed intervals, or `unassessed` |
+| `closing`, `headroom` | Exact measured closing level and `maximum − closing`; absent when unassessed |
+| `fillPercent`, `fillPolicy` | `(closing − minimum) / (maximum − minimum)` as a percentage rounded once, half to even, to one decimal (`storage_fill_percent_half_even_1_v1`), for display only |
+| `plan` | `none`, `chosen` or `reassessment_required` |
+| `source` | `exact` or `reconciliation_required` |
+| `measuredThrough`, `reason` | When the measured window ends, stated only with a closing level, and why an assessment is unavailable |
+
+A row whose activity links quantities of a trade the account may not read, or
+that holds more than one read supports, carries `summary: null` and the reason in
+`unavailable`. A facility read also returns `summary` and `drawing`: the
+governing ratchet bands with their revision, the measured path's intervals
+(exact levels, flow per hour, violation codes and the breach in the reader's
+terms) and the chosen plan's witnessed path, each path with the range and band
+edges of the revision it was assessed under. The page draws tiles, both paths
+with breached intervals marked, and the ratchets with the closing level.
 
 ## Transaction admission
 

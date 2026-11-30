@@ -1,5 +1,19 @@
 # Managed risk workers
 
+## Mini-grid scope and ongoing refinement
+
+The implemented mini-grid uses a registered Docker Swarm service with one or two
+risk-worker replicas. Workers claim independent complete retained runs; the pool
+does not distribute one run's scenarios across nodes. Scaling, drain, heartbeats,
+diagnostics and recovery/replay have the bounded qualification below.
+
+Further performance and operating refinement is in progress as of 2026-11-30.
+The disposable multi-node check proves functional behavior, not linear speedup,
+production throughput or target-host capacity. Future performance claims need
+measured workloads, unique contracts, scenarios, evaluated/reused work, memory,
+concurrency and environment. The risk pool does not by itself enable arbitrary
+assistant browser or Python execution.
+
 Open **Jobs & Infrastructure → Risk worker pool**. Capacity cards show requested replicas, the last count observed in the Docker service specification and the installed maximum. A filterable table shows worker tasks, state, node, engine version and last heartbeat; selecting a row opens its details. The panel refreshes every five seconds while open, deferring while another action is busy. Swarm service replica count expresses desired placement. An idle or busy heartbeat comes from an actual worker process. Process CPU/memory usage and host uptime are not collected.
 
 On this branch, node cards connect each observed worker to its active retained
@@ -13,7 +27,7 @@ eligible holdings in the admitted books.
 
 Scope uses the existing exact actor/tenant/workspace `risk.owner` authority.
 Infrastructure administration and diagnostic permissions do not grant access
-to another owner's financial job. Migration 0425 adds no new permissions or tables.
+to another owner's financial job. Migration 0446 adds no new permissions or tables.
 Its private projector requires the current task, attempt, worker registration,
 fresh heartbeat, unexpired lease and active job state, then rechecks assignment
 and authority before returning. Book names come only from the job's immutable
@@ -170,7 +184,7 @@ paths exceeded the 30 MB retained source/generation bound before pricing.
 The qualified run used the explicitly shorter December 1–18 history instead.
 An earlier 8,192-path run over only December 15–18 generated flat draws and
 reused all unit values; it was excluded from repricing performance evidence.
-The retained-size limitation is superseded on this branch by D487's verified
+The retained-size limitation is superseded on this branch by D498's verified
 chunk storage; the initial timings above remain measurements of their original
 shorter-history workload. A subsequent local check completed the formerly
 refused January–December, 1,024-path request as a 36,430,126-byte report in 35

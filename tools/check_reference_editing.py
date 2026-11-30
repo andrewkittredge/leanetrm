@@ -35,7 +35,7 @@ def run_checks(query, manifest):
     assert editable=={'currencies':text('name','Name'),'commodities':text('name','Name'),
       'locations':descriptors,'location_types':text('description','Description'),'units':text('symbol','Display symbol',80),
       'exchanges':text('name','Name'),'clearing_houses':text('name','Name'),
-      'futures_products':text('name','Name'),'futures_series':text('series_label','Contract label')},'Unexpected editable reference policy'
+      'futures_products':text('name','Name'),'futures_series':text('series_label','Contract label'),'price_index_definitions':text('name','Name')},'Unexpected editable reference policy'
     assert query("SELECT security.reference_display_fields('locations')=ARRAY['name','latitude','longitude'];")=='t'
     # Every cloned reference FK must point inside the same qualified closure;
     # this catches a newly required dependency missing from the ordered inventory.
@@ -205,7 +205,8 @@ def run_checks(query, manifest):
     check_display_scale(query,manifest)
 
 
-def main(checks=run_checks, before_migration=None, fixture_factory=None, arguments=None, cleanup_ready=None, through_migration=None):
+def main(checks=run_checks, before_migration=None, fixture_factory=None, arguments=None, cleanup_ready=None, through_migration=None,
+         server_settings=()):
     import argparse
     import os
     from pathlib import Path
@@ -247,7 +248,8 @@ def main(checks=run_checks, before_migration=None, fixture_factory=None, argumen
         try:
             safe_to_remove=False
             run([binaries/'pg_ctl','-D',directory/'data','-l',directory/'postgres.log','-w','-o',
-                 shlex.join(['-k',str(directory),'-h','','-p','55439','-c','track_commit_timestamp=on']),'start'])
+                 shlex.join(['-k',str(directory),'-h','','-p','55439',
+                             *(part for setting in ('track_commit_timestamp=on',*server_settings) for part in ('-c',setting))]),'start'])
             query((root / 'db/bootstrap.sql').read_text())
             for migration in sorted((root/'db/migrations').glob('*.sql')):
                 if through_migration is not None and migration.name[:4]>through_migration:break

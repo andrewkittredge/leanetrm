@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {decimalText,liveSurface,type Measure,type SurfaceExpiry,type SurfaceSeries,type VolSurfaceResult} from './vol-surface-view.js';
 
 // The option chain of one expiry as the Options page draws it. Every figure is the stored surface's: this module orders,
@@ -38,7 +39,7 @@ const reasons:Record<string,string>={
  theta_days_differ:'These thetas run to different days, so they are not one sum',
  market_inputs_missing:'This close has no market inputs for the product’s definition'};
 /** Why a figure is missing, in words where the page knows the code. */
-export const measureReason=(code:string)=>Object.hasOwn(reasons,code)?reasons[code]:code;
+export const measureReason=(code:string)=>Object.hasOwn(reasons,code)?reasons[code]:friendly(code);
 
 /** The expiries a chain can be drawn for: every one that has not expired, in the surface's order. */
 export const chainExpiries=(surface:VolSurfaceResult):SurfaceExpiry[]=>liveSurface(surface).surface.expiries;

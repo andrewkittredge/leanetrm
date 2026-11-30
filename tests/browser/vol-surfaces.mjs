@@ -93,7 +93,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
    `document.querySelector('#page-title').textContent==='Vol surfaces'&&document.querySelector('#page-section').textContent==='MARKETS'&&
     document.querySelector('.vol-hero .vol-eyebrow').textContent==='Working snapshot'&&/2026/.test(document.querySelector('#vol-here').textContent)&&
     [...document.querySelectorAll('.vol-product-card')].map(c=>c.dataset.product).sort().join()==='nymex_lo,nymex_on'&&!document.querySelector('.vol-product-card[aria-pressed=true]')&&
-    !!document.querySelector('#vol-placeholder').offsetParent&&document.querySelector('#vol-model').textContent===${q(model)}&&!document.querySelector('#vol-model').matches('input,select')`,
+    !!document.querySelector('#vol-placeholder').offsetParent&&document.querySelector('#vol-model').textContent==='Quadratic log-moneyness smile · version 1'&&!document.querySelector('#vol-model').matches('input,select')`,
    `[document.querySelector('#page-title').textContent,document.querySelector('.vol-hero').textContent,${cards},document.querySelector('#vol-model')?.textContent]`);
   // The HTTP checks left nymex_on calibrated at this working snapshot, and nymex_lo only at earlier ones.
   await check('each product card says whether it is calibrated here, or where it last was, calibrated here first',
@@ -136,14 +136,15 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await check('opening the newest calibrated close selects it in the header and shows its surface',
    `${calls('vol-surfaces/read')}.at(-1).body.product==='nymex_lo'&&document.querySelector('.vol-close-chip[aria-current=true]')&&!document.querySelector('#vol-missing').offsetParent`);
 
-  // The trader may fit; the trader's own last fit of this key failed, and its code is shown next to the button.
+  // The native authority check leaves a failed fit after revoking the trader's permission;
+  // the browser fixture then restores that permission, so a new calibration is offered beside the retained failure.
   await persona('trader');await click('#example');await click('#nav-vol-surfaces');
   await choose('nymex_lo');
   const failed=await lastRead();
-  await check('a calibrator is offered Calibrate at this close, with the failed job\'s code shown',
-   `${q(failed.answer.canFit===true&&failed.answer.job?.state==='failed')}&&document.querySelector('#vol-fit-status').textContent.includes('Not calibrated at Working snapshot')&&
+  await check('a calibrator is offered Calibrate at this close, with the failed job\'s explanation shown',
+   `${q(failed.answer.canFit===true&&failed.answer.job?.state==='failed'&&failed.answer.job.errorCode==='risk_job_authority_changed')}&&document.querySelector('#vol-fit-status').textContent.includes('Not calibrated at Working snapshot')&&
     /^Calibrate at Working snapshot · /.test(document.querySelector('#vol-fit-here')?.textContent)&&!document.querySelector('#vol-fit').offsetParent&&
-    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes(${q(failed.answer.job?.errorCode??'')})`,
+    !!document.querySelector('#vol-fit-failure').offsetParent&&document.querySelector('#vol-fit-failure').textContent.includes('Access changed after submission. Review current access before trying again.')`,
    "[document.querySelector('#vol-fit-status')?.textContent,document.querySelector('#vol-fit-here')?.textContent,document.querySelector('#vol-fit-failure')?.textContent]");
 
   // Calibrating submits a job. Its response is lost after the backend queued it: the request is kept and retried under its own id.
@@ -174,7 +175,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
    q(JSON.stringify(submitted.body)===JSON.stringify(lost.body)&&submitted.answer.jobId===lost.answer.jobId),q([lost.body,submitted.body,lost.answer,submitted.answer]));
   await settled(`/queued|running/i.test(document.querySelector('#vol-fit-status').textContent)&&!document.querySelector('#vol-fit')?.offsetParent`,30000);
   await check('the queued or running job is shown with its state, and nothing offers a second calibration meanwhile',
-   `/^Calibrating at Working snapshot · .* · (queued|running) · /.test(document.querySelector('#vol-fit-status').textContent)&&!document.querySelector('#vol-fit')?.offsetParent&&
+   `/^Calibrating at Working snapshot · .* · (Queued|Running) · /.test(document.querySelector('#vol-fit-status').textContent)&&!document.querySelector('#vol-fit')?.offsetParent&&
     !document.querySelector('#vol-missing').offsetParent&&document.querySelector('#vol-fit-retry').hidden`,
    "document.querySelector('#vol-fit-status').textContent");
   const sinceRetry=`${calls('vol-surfaces/read')}.filter(c=>c.sent>${q(submitted.sent)})`;
@@ -259,7 +260,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   const expiryIndex=fitted.surface.expiries.findIndex(e=>e.expiryAt===solved.series.expiryAt);
   await check('the hovered series is highlighted in its expiry\'s smile and fills the shared readout',
    `(()=>{${inPage}const smile=document.querySelectorAll('#vol-smiles .vol-smile')[${expiryIndex}];
-    return smile.dataset.linked===${q(solved.series.code)}&&term('Series')===${q(solved.series.code)}&&term('Strike')===${q(solved.series.strike)}&&/^-?\\d+\\.\\d{4}$/.test(term('k'))&&
+    return smile.dataset.linked===${q(solved.series.code)}&&term('Right')===${q(solved.series.right==='call'?'Call':'Put')}&&term('Strike')===${q(solved.series.strike)}&&term('Expiry').startsWith(smile.querySelector('h4').textContent)&&/^-?\\d+\\.\\d{4}$/.test(term('Log-moneyness'))&&
      asPoints(term('Market'),${q(solved.series.marketVolatility)})&&asPoints(term('Fitted'),${q(solved.fitted)})&&asPoints(term('Rich / cheap'),${q(solved.richCheap)});})()`,
    "[document.querySelector('#vol-readout').innerText,[...document.querySelectorAll('#vol-smiles .vol-smile')].map(s=>s.dataset.linked)]");
   await check('each smile header shows its RMS and maximum residual as volatility points',
@@ -315,7 +316,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await settled(`${ready}==='fitted'&&Number(${canvas3d}?.dataset.gaps)>0`,30000);
   await check('uncovered points are mesh gaps and expose their backend reason on hover and focus',
    `(()=>{const s=${calls('vol-surfaces/read')}.at(-1).answer.surface,gaps=s.expiries.flatMap(e=>e.nodes.filter(n=>!n.covered)),buttons=[...document.querySelectorAll('.vol-axis-gap')];
-    const first=buttons[0];first.focus();return gaps.length===buttons.length&&gaps.every(n=>buttons.some(b=>b.title.includes(n.reason.code)))&&first.textContent.includes(gaps[0].reason.code)&&${canvas3d}.dataset.joins==='';})()`);
+    const first=buttons[0];first.focus();return gaps.length===buttons.length&&gaps.every(n=>buttons.some(b=>n.reason.code&&b.title.includes(n.reason.message)))&&first.textContent.includes(gaps[0].reason.message)&&${canvas3d}.dataset.joins==='';})()`);
   await set('#vol-axis','log_moneyness_v1');
   await settled(`${ready}==='fitted'&&${canvas3d}?.dataset.axis==='log_moneyness_v1'`,30000);
   // The canvas takes its colours from the theme's tokens each time it draws. An emulated colour scheme does not fire the media query's
@@ -358,12 +359,12 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await settled(`${canvas3d}.dataset.linked===${q(other.series.code)}`,5000);
   await check('hovering a stalk in the 3D view highlights its series in the heat map, its smile and the readout',
    `(async()=>{${inPage}const d=${heat}.getModel().getSeriesByIndex(0).getData(),el=d.getItemGraphicEl(d.indexOfName(${q(other.series.code)}));
-    return !!el&&el.currentStates.includes('emphasis')&&term('Series')===${q(other.series.code)}&&document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].dataset.linked===${q(other.series.code)};})()`,
+    return !!el&&el.currentStates.includes('emphasis')&&term('Right')===${q(other.series.right==='call'?'Call':'Put')}&&term('Strike')===${q(other.series.strike)}&&term('Expiry').startsWith(document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].querySelector('h4').textContent)&&document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].dataset.linked===${q(other.series.code)};})()`,
    `(async()=>{const d=${heat}.getModel().getSeriesByIndex(0).getData(),el=d.getItemGraphicEl(d.indexOfName(${q(other.series.code)}));return [el?.currentStates,document.querySelector('#vol-readout').innerText];})()`);
   await picture('vol-surface-fitted');
   // A refit's job is checked on only while its product is shown; the next product's stored revision is flagged as having revised inputs.
   await click('#vol-fit');
-  await settled(`/^Calibrating at .* · (queued|running) · /.test(document.querySelector('#vol-fit-status').textContent)`,30000);
+  await settled(`/^Calibrating at .* · (Queued|Running) · /.test(document.querySelector('#vol-fit-status').textContent)`,30000);
   await check('a later fit is a new request with an id of its own',`${calls('vol-surfaces/fit')}.length===3&&${calls('vol-surfaces/fit')}.at(-1).body.requestId!==${q(submitted.body.requestId)}`);
   await evaluate('window.reviseNextRead=true');await choose('nymex_on');
   const switched=await evaluate('performance.now()');
@@ -400,7 +401,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   const gapped=(await lastRead()).answer;
   const gap=gapped.surface.expiries.findIndex(e=>e.status!=='fitted');
   if(gap<0)throw Error('The unsettled close fitted every nymex_lo expiry.');
-  const reason=gapped.surface.expiries[gap].status;
+  const reason='Too few solved strikes on both sides of the futures price to fit this expiry';
+  await check('the unsettled expiry retains its exact insufficient-strikes status',q(gapped.surface.expiries[gap].status==='vol_fit_insufficient_strikes'));
   const gapSeries=gapped.surface.series.find(s=>s.series.expiryAt===gapped.surface.expiries[gap].expiryAt);
   const rowTip=await hover(gapped.surface,gapSeries.series.expiryAt,gapSeries.series.strike,gapSeries.series.right);
   await check('the expiry without a fit shows its reason in the heat map and in its smile',

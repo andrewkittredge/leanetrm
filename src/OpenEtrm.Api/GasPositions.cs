@@ -128,6 +128,7 @@ internal static class GasPositions
    )
    SELECT row_to_json(x)::text FROM(
     SELECT m.*,a.reference_catalog_id,a.reference_revision_id,a.curve_code,a.pipeline_code,a.zone_code,a.point_code,a.product_code,c.name curve_name,
+     pipeline.name pipeline_name,zone.name zone_name,point.name point_name,product.name product_name,
      q.quantity_code,q.currency_code,q.multiplier,n.commodity_code,co.name commodity_name,u.symbol unit,cu.display_code currency
     FROM members m
     JOIN market_data.gas_valuation_assignments a ON(a.catalog_id,a.revision_id,a.code)=(m.catalog_id,m.definition_revision_id,m.assignment_code)
@@ -137,6 +138,10 @@ internal static class GasPositions
     JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(n.catalog_id,n.revision_id,n.unit_code)
     JOIN ref_data.commodities co ON(co.catalog_id,co.revision_id,co.code)=(n.catalog_id,n.revision_id,n.commodity_code)
     JOIN ref_data.currencies cu ON(cu.catalog_id,cu.revision_id,cu.code)=(q.catalog_id,q.revision_id,q.currency_code)
+    LEFT JOIN ref_data.locations pipeline ON(pipeline.catalog_id,pipeline.revision_id,pipeline.code)=(a.reference_catalog_id,a.reference_revision_id,a.pipeline_code)
+    LEFT JOIN ref_data.locations zone ON(zone.catalog_id,zone.revision_id,zone.code)=(a.reference_catalog_id,a.reference_revision_id,a.zone_code)
+    LEFT JOIN ref_data.locations point ON(point.catalog_id,point.revision_id,point.code)=(a.reference_catalog_id,a.reference_revision_id,a.point_code)
+    LEFT JOIN ref_data.commodities product ON(product.catalog_id,product.revision_id,product.code)=(a.reference_catalog_id,a.reference_revision_id,a.product_code)
     ORDER BY m.instrument_id,m.slot)x
    """,[manifest.CatalogId,heads.Select(h=>h.Id("instrument_id")).Distinct().ToArray()],ct);
   var byInstrument=physical.ToLookup(p=>p.Id("instrument_id"));

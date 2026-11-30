@@ -8,7 +8,7 @@ namespace OpenEtrm.MarketData.Trading;
 internal sealed record PpaGraphPrices(SchedulePriceColumn Values, ImmutableArray<IntervalPriceResolution> Resolutions);
 
 internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, CurveBuild scenario,
-    ScheduleGraphBuilder graph, IntervalPriceResolver admission, CancellationToken cancellation)
+    ScheduleGraphBuilder graph, IntervalPriceResolver admission, IntervalPriceResolver frozenPrices, CancellationToken cancellation)
 {
 
     private readonly Dictionary<(CurveKey, DateOnly, bool,PriceSettlementSelection?), PpaGraphPrices> months = [];
@@ -21,7 +21,7 @@ internal sealed class PpaPriceGraphCompiler(IntervalValuationInputs inputs, Curv
         // Existing admission owns expiry, actual eligibility, frozen knowledge and
         // selected-anchor validation. Its numeric result is used only for frozen
         // facts; live results are compiled from their actual graph dependencies.
-        var resolutions = (frozen ? inputs.BaseResolver : admission).Prices(key, month,selection);
+        var resolutions = (frozen ? frozenPrices : admission).Prices(key, month,selection);
         var grid = PpaQuantityGraphCompiler.Grid(resolutions.Select(p => p.Interval));
         var links = new SchedulePriceCell[resolutions.Length];
         foreach (var group in resolutions.Select((value, index) => (value, index)).GroupBy(p =>

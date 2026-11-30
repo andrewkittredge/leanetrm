@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Large retained risk reports and infrastructure views (D487, branch)
+## Large retained risk reports and infrastructure views (D498, branch)
 
 Checked on 30 November 2026. These changes are local branch implementation;
 the application and production schema have not been upgraded by these checks.
@@ -23,6 +23,821 @@ grid workload definitions and measurements are recorded in the
 [managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
 The standard runner includes the encoder in its managed group and the large
 report custody and active-workload authority suites in its risk group.
+
+## Futures entry, bounded Blotter pricing and PPA responses (D495)
+
+On 30 November 2026, the synthetic mixed-product benchmark compared master
+`7bfd16db` with this change. Both API builds used .NET SDK 10.0.402 Release and
+runtime 10.0.13 on Linux 7.0.14 aarch64, with PostgreSQL 19.0 in a separate owned
+container. The API had two CPUs, a 3 GiB memory limit and no swap. Five measured
+workspace/stream pairs followed warm-up; separate stage observations also used
+five samples. No other qualification workload ran during either measurement.
+
+The workload has 63 positions: eight futures sharing one contract, sixteen
+financial swaps over four contracts, eight heat-rate swaps over two contracts,
+five short PPAs over four contracts, and 26 distinct gas contracts. Each gas
+contract has two 31-day physical schedules and one fixed payment. There is one
+retained close and one base scenario. The exposed work counters show one futures
+contract, six swap valuations for 24 swap trades, one supplemental market load
+and five PPA bindings. Every stream equals its complete workspace, all positions
+are valued, and gas totals also match independent cash arithmetic.
+
+| Measurement | Base | Candidate |
+| --- | ---: | ---: |
+| Complete stream, median | 6.148 s | 5.693 s |
+| First rows, median | 1.465 s | 1.415 s |
+| Complete workspace, median | 6.012 s | 5.515 s |
+| Gas stage arrival interval, median | 4.077 s | 3.718 s |
+| Futures catalog, median | 0.177 s | 0.161 s |
+| API process RSS, maximum sampled at 100 ms | 556,191,744 B | 540,504,064 B |
+| API container memory peak observed | 487,661,568 B | 445,186,048 B |
+
+The complete stream improved by 7.4% in this workload. Neither run recorded an
+OOM event or CPU throttling. Gas preparation remains the largest stage. Stage
+arrival intervals include reads, preparation, pricing and transport; they are
+not CPU profiles. These small synthetic samples do not establish hosted latency
+or a percentile distribution. Futures entry now requests the catalog instead of
+the complete workspace; the hosted browser journey must measure the resulting
+user-visible improvement separately.
+
+Focused correctness checks used macOS arm64, .NET SDK 10.0.402, PostgreSQL 19.0
+and Chrome for Testing. The complete Blotter-loading preview passed, including
+360 browser checks and its native HTTP, authority, storage and swap projection
+checks. Futures entry reads one fresh catalog without portfolio repricing,
+preserves held rows, rejects stale/incomplete/denied reads and obtains a fresh
+draft curve before reusing it within that ticket.
+
+The exchange-entry browser checks also verify one futures catalog request and
+no workspace reprice when opening a new future. The independent swap preview
+passed 211 browser checks, including one exact-definition curve read at the
+draft's explicitly current source and reuse on repeated pricing.
+All 116 table and Blotter-workbench browser checks passed, including unchanged
+held summaries and context while the independent futures catalog is pending
+and after it completes.
+
+The Risk pricing-policy selector remains visible and usable within a 390-pixel
+viewport, including the longer independent-gas policy label. A regression on
+the actual page markup failed with persistent horizontal overflow before the
+control and its flex label were constrained; all three focused Risk loading and
+layout checks passed afterward, with both policy labels retained in full.
+
+Focused native checks cover ordered overlap with at most two prepared items,
+early-disposal/cancellation joins, exact single-flight swap evaluation, market
+cache eviction and unchanged retained graphs, and refusal of altered gas
+knowledge coordinates. PPA response checks retain all frame metadata and exact
+discount evidence while reducing the synthetic frame response from 30,685,927
+to 11,111 bytes and discount evidence from 34,421,524 to 243,392 bytes. The native
+PPA scenario passed 33 PPA, 34 break-even and 38 settlement checks, including an
+independent exact discount-factor/PV/root/sensitivity example.
+
+Fourteen hosted diagnostic guard/paint checks passed, including real-browser
+popup and worker interception. The repository CI group now runs the request
+guards; all 52 gate-runner checks passed. Diagnostic output remains private and
+the runner neither fills nor submits trade bookings. The synthetic gas oracle
+requires every seeded trade exactly once before comparing independent values;
+its regression rejects missing, duplicate, misidentified and incorrect rows.
+Independent adversarial review found no remaining actionable issues.
+
+## Schedule pivots (D488, local)
+
+Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
+Node 24.22.3, PostgreSQL 19.0 and Chrome for Testing 158. Database scenarios use
+isolated disposable resources and synthetic data.
+
+| Check | Result |
+| --- | --- |
+| Frontend and API builds | Passed |
+| Affected schedule, delivery, outlook and shared layout frontend checks | 123 passed, none skipped |
+| Position-window, pivot model and Blotter model/operation checks | 48 passed, none skipped; includes four pivot-model checks also counted above |
+| Managed schedule pivot and physical adapter checks | Passed: exact rational sums, mandatory unit/revision/component/direction partitions, missing/withdrawn stages, row limits and cancellation |
+| Generic schedule reader and operational context checks | Passed: exact memberships, complete reads, final authority checks, historical header coordinates and no current fallback |
+| PPA preparation and series-index checks | Passed: all 721 DST-month rows and both Sides across two months match independent native inspections, including signed fractional scaling; month projection reuses one valuation |
+| Gas operations real-application scenario | Passed, 155 printed checks including the new pivot browser check; exact retained delivery and pipeline totals, current reader authority, different certified same-day cutoffs and altered header coordinates are covered |
+| PPA bookings real-application scenario | Passed, 331 printed checks including 57 browser checks; native draft/stored pivots and shared Side pivots agree with independent interval values and preserve exact read scope |
+
+Independent adversarial review covered numerical, temporal, authorization and
+asynchronous behavior. Fixed findings include incomplete revocation cleanup,
+recapturing a later cutoff, missing cancellation forwarding, detached-window
+read admission, inconsistent row counts and repeated full PPA valuations within
+one pivot. Historical pipeline pivots resolve the original header context and
+require the pinned report to match it. The final source review found no remaining
+actionable issues. The PPA pivot was inspected in a real-application screenshot.
+
+Limits: pivot filters hide returned groups; they do not recompute totals over
+filtered native rows. PPA native period quantities retain their existing
+convention. Saved views, charts, subtotals and cell drill-through are not added.
+Long-term performance is not established by these small scenarios. Crude/LNG
+pivots use the native adapters, but dedicated live pivot scenarios for those
+products were not run. The full frontend suite and tools/check_all.py were not
+rerun for this change.
+
+## Physical schedule tables (D487, local)
+
+Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
+Node 24.22.3, PostgreSQL 19.0 and Chrome for Testing 158. All fixtures use
+isolated disposable databases and synthetic data. These are local results.
+
+| Check | Result |
+| --- | --- |
+| API and frontend builds | Passed; API build has no warnings or errors |
+| Full frontend suite | 2,545 of 2,555 passed; none skipped. The ten failures are the previously recorded deal-ticket typed day-quantity browser cases, also observed on the unchanged base. All new schedule tests pass |
+| Targeted frontend: `ppa*.test.mjs`, `physical-delivery*.test.mjs`, `pipeline-outlook-browser.test.mjs` | 56 passed, none skipped. Covers cross-month pagination/filtering and original record selection, multiple bindings, transient draft IDs, sparse-month request caps, exact continuation, payment dates/DST, policy/actor changes, partial retry, revocation, malformed receipts and changed calculation versions |
+| `run_preview.py --gas-operations-check --browser-check` | Passed, 151 printed checks. Includes equality of daily source records under daily/monthly summaries, native delivery actions, service history, source authority and the browser outlook |
+| `run_preview.py --ppa-bookings-check --browser-check` | Passed, 327 printed checks including 56 browser checks. Draft inspection pages retain the selected economic slot across transient IDs; stored and draft selectors cannot mix. Native DST rows, actuals policies, exact amounts/provenance, amended bindings, revocation and 390-pixel layout are exercised |
+
+Independent adversarial review covered the asynchronous reads, exact context,
+authority and calculation identity. Findings about stale initial valuation
+failures and changing calculation receipts were reproduced and fixed. A
+malformed later page clears previously loaded records; a transient transport
+failure instead states the incomplete filter scope and resumes only its missing
+page. The desktop native table and phone layout were inspected in captured
+real-application screenshots.
+
+Limitations: physical delivery and Gas outlook pagination is over returned
+authorized records, not a new server cursor. Each PPA inspection page still
+evaluates the whole selected trade or draft. Automatic reading is bounded to
+4,096 rows or 32 requests; larger detail reads need **Read all rows**. Complete
+PPA books retain summary-only valuation. No pivot aggregation is added. The
+full `tools/check_all.py` was not run.
+
+## Close-triggered lifecycle sweeps (D493)
+
+Local runs on 2026-11-29 on base `ecf827e2` with D492, macOS arm64, PostgreSQL 18
+(Homebrew), .NET 10.0.402 Debug, Node 24, Chrome for Testing, each database check in its
+own disposable cluster with synthetic data, one at a time. Final results follow the
+independent review fixes listed below.
+
+| Run | Result |
+| --- | --- |
+| `tools/check_close_sweeps.py` before migration 0440 | exit 1: `save_close_sweep_enrollment` does not exist |
+| `tools/check_close_sweeps.py` | exit 0, 37 PASS: refused enrollment shapes and idempotent request; choices; a first page dispatching one expiry, deferring one by the dispatch limit and reporting one unconfigured; retry after execution with the executed expiry no longer listed; idle page; replaced close swept again; a child submitted outside the page refused; exercise-created futures dispatched at a later close under the enrollment policy; waiting children standing for their occurrences at a following close; physical delivery excluded when not enrolled; the built worker binary sweeping, dispatching and exercising; migration guards refusing 14 altered helpers and a changed profile shape |
+| `tools/check_lifecycle_swaps.py` | exit 0, 131 PASS, including a swap period not due mid-period, dispatched and determined once at the first close after its end, and not listed at a later close |
+| `check_lifecycle_scheduling`, `check_lifecycle_actions` after the fixes; `check_lifecycle_option_scheduling`, `check_lifecycle_scheduled_bookings`, `check_lifecycle_option_expiries`, `check_european_option`, `check_futures_physical_delivery` before them | exit 0: 116, 79, 25, 37, 32, 30 and 79 PASS |
+| `run_preview.py --check --gas-billing-check` | exit 0, 139 PASS (it first exposed a variable that shadowed the gas branch's `scan` alias, since fixed) |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 221 OK |
+| `node --test` web suite | 2,535 pass; the 10 failures are the typed day quantity checks that fail on unchanged master in this browser; the sweep form, Jobs, report and gas scope tests pass (13/13 after the last edits) |
+| Interactive preview with `--with-exchange` | a sweep enrolled from the Jobs form as the trader; the preview scheduler swept the demo closes through business day 2020-12-18 and the job's outcome listed its session, actions and last close |
+
+The independent review found, and this increment fixes: determined swap periods
+matched by the wrong identity; margin occurrences before execution listed although the
+journal never determines them; waiting or review-pending occurrences dispatched again at
+every later close; the full history re-listed at every close; unclassified sweep errors
+and an admission race ending in a blocked job; a revision restarting the close cursor; gas
+holdings writes allowed during a physical-delivery scan; a replaced close in progress
+still swept; an uncertain enrollment lost on reload; and an unvalidated report payload.
+Hosted and Swarm deployments were not changed or exercised. The demo dataset has no
+adopted margin policies or swap profiles, so the interactive sweep dispatched no child.
+
+On 30 November 2026, combined-branch qualification on macOS arm64 with stock
+PostgreSQL 19.0 and .NET SDK 10.0.402 reproduced three additional retry defects:
+a changed admitted close day could not record its empty retry page; a replacement
+close deferred by the owner quota retained its predecessor's cursor; and an
+enrollment revision mistook its cancelled predecessor child for executable work.
+The fixes passed independent adversarial review. The ordinary close-sweep suite,
+including the real worker and migration guards, and three fresh-fixture native
+regressions all passed. The required lifecycle check now runs those regressions
+as well as the ordinary suite. Repository checks passed (228 tests), as did the
+managed schedule-pivot business and adapter checks, now both explicitly included
+in the managed CI partition. The complete frontend suite passed 2,607 tests with
+none skipped. Matching API and worker builds, the preview scheduler check, the gas
+charge API/browser workflow (15 browser checks), and gas billing with retained
+charge rows and crossing payments (31 billing and 20 physical browser checks)
+also passed on this combined tree. This is local qualification, not deployment evidence.
+
+## Preview lifecycle scheduler (D492)
+
+Local runs on 2026-11-29 on base `ecf827e2`, macOS arm64, PostgreSQL 18 (Homebrew),
+.NET 10.0.402 Debug, each in its own disposable cluster with synthetic data, one at a time.
+
+| Run | Result |
+| --- | --- |
+| `run_preview.py --check --scheduler-check` before the change | exit 1: `baseline demo lifecycle policies: {}` |
+| `run_preview.py --check --scheduler-check` | exit 0; both catalogs: exactly the stated policies and window, a repeated seed that records no policy or command, exactly one scheduler with a lifecycle runtime, and a readiness job whose run that scheduler's login completed |
+| `run_preview.py --scheduler-check --jobs-check` | exit 2: `--scheduler-check runs alone` |
+| `tools/check_lifecycle_option_scheduling.py` | exit 0; the built worker binary claims and completes a scheduled automatic option expiry under its own service login, exercising into the strike-basis future |
+| Same check with `BookTrade` removed from the service role (on the earlier base `5db0fcdb`) | exit 1: the scheduler claims no run |
+| `tools/check_lifecycle_scheduled_bookings.py` | exit 0, 37 PASS |
+| `tools/check_lifecycle_swaps.py` (shared fixture) | exit 0, 129 PASS |
+| `run_preview.py --check --pilot-close-check` (shared worker environment) | exit 0, 110 PASS |
+| `tests/test_scheduler_fixture.py` | 3 OK: a startup exit raises with its log; a later stop is reported with its log; a requested stop is not |
+| Interactive preview with `--with-exchange` (on the earlier base `5db0fcdb`) | both schedulers started; a readiness job created on the Jobs page completed on attempt 1; stopping the preview removed the schedulers and the database |
+
+A review-mode task and a task saved over HTTP have not been run by the preview
+scheduler. Hosted and Swarm deployments were not changed or exercised.
+
+## Reading the evidence
+
+The sections below record checks at their stated commits, dates and environments.
+Earlier “not run” or open-release statements describe those checkpoints, not the
+latest aggregate result. The
+[2026-11-28 release run](https://github.com/zerodrift/leanetrm/actions/runs/46183298382)
+passed all twenty registered verification groups on PostgreSQL 19.0 for
+`ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
+browser suites. This does not add missing test cases or qualify every financial
+workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 and D490 checks below qualify committed capability
+that was not yet deployed there.
+
+## Operating facilities directory and saved-parameter overview (D412)
+
+Run on 29 November 2026 on macOS with Node 24.22.3, .NET SDK 10.0.402,
+stock PostgreSQL 19.0 and Chrome for Testing 158. All examples are synthetic.
+
+| Check | Result |
+| --- | --- |
+| Frontend and API builds | Passed |
+| `web/tests/structured-power*.test.mjs` | 28 passed, no skips. Includes exact-version row selection, retained filters, 25-row pagination, discarded edits, pending requests, stale responses after identity reset, refused reads, precise saved limits and a narrow viewport |
+| `tools/run_preview.py --structured-power-check --browser-check` | Passed, 158 printed checks including 16 operating-facility and 19 structured-trading browser checks |
+| Desktop and phone render inspection | Checked the facility directory, selected battery schematic and saved limits; the interactive preview contains battery, thermal and solar records in the same table |
+
+Regression checks first failed without the directory and the corrected edit
+guards. Saving operating parameters preserves an unsaved supplied plan;
+confirmed Refresh, Add and row changes discard plan and trading inputs together.
+The diagram displays saved parameters without computing dispatch, availability
+or live state. Directory pagination is over the existing authorized all-version
+read. Server-side directory paging, live telemetry, optimization and plan
+comparison are not part of this change. The full repository suite was not run.
+
+## Crude/LNG cash with Side schedule tables (D482, D484–D485)
+
+On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
+with Side schedule tables at `1a9a9749` and master through `cd081c93`.
+The LNG editor retains readable reference labels and certified cash entry.
+The cash decisions are D484 and D485; D482 remains the schedule-table decision.
+
+Using stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13
+and Chrome for Testing 158.0.8127.88 on macOS arm64:
+
+- API and web builds pass; the managed core suite reports 813 checks passed.
+- Targeted LNG/crude command, assistant workspace, instrument Side presentation
+  and generic schedule reader checks pass.
+- All 73 focused web tests pass with no skips, including Side schedule tables,
+  retained context, cash forms and uncertain-command recovery.
+- Both complete native preview runs pass on separate owned disposable
+  databases: `--lng-cargo-check --browser-check` includes 51 browser checks;
+  `--indexed-crude-check --browser-check` includes 25. These runs also cover
+  populated upgrades, historical admission, current authority, retained worker
+  valuation, assistant commands and cash corrections.
+- The repository verification group passes. No full combined CI run is
+  represented by these local results.
+
+Integration review added the shared filterable history grids with 25-row pages,
+record evidence and separate document/payment child rows. A browser regression
+first failed on the missing filter controls, then on nonnumeric amount filters;
+it now passes paging through 55 certificates, filtering to one record, opening
+its evidence and selecting an allocation by an exact numeric range. All 39
+cash-focused web checks pass. The physical schedule check also requests backend
+totals for each Side, comparing them with the exact signed rows in the retained
+context. Native LNG/crude runs, including their 51/25 browser checks, pass with
+these integration checks. Desktop and phone screenshots were inspected, and
+the independent review's findings are resolved.
+
+## Certified LNG cargo cash and operating screens (D485)
+
+Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock
+PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. All database and browser resources are
+owned, disposable and synthetic. These results do not activate production.
+
+- The managed core suite passes 812 printed checks. New LNG cases independently
+  calculate the 980-to-982-tonne correction: 49,100 MMBtu, cargo −491,000,
+  unchanged freight −20,000, handling −4,910 and total adjustment −1,010.
+  New and retained four-Side instruments both value to 24,100 before loading;
+  fixed freight retains the literal 20,000 and an exact 1/49,000 membership.
+- Typed command, assistant workspace and saved-Side presentation checks pass.
+  Direct-energy certificate discovery permits an explicitly null conversion;
+  saved fee Sides retain their independent signs and rational quantity ratios.
+- Native populated upgrades preserve legacy rows, retained program bytes,
+  original booking responses and pre-upgrade historical reads. Altered
+  predecessor definitions, owners, configuration or privileges refuse.
+- Native actuals and cash checks cover separate load/discharge revision chains,
+  the N06 invoice/payment/correction path, a load-billed 500,000 sale with a
+  different discharge certificate, preserved forecast quantity, quality refusal,
+  historical reads, current authority and first-outcome replay. Concurrent
+  payment commands admit exactly one outcome; stale certificates, foreign
+  component allocations and later attachment of document children refuse.
+  Opposing 500 obligations remain gross until an explicit credit application
+  clears them, without changing external cash.
+- Both legacy and certified LNG instruments pass ordinary portfolio repricing,
+  selected-trade risk, independent symmetric shocks, immutable stress and queued
+  worker replay. Saved programs execute without the normalized term readers;
+  a later ambiguous mapping blocks new booking without changing the old pins.
+- The real assistant path with a synthetic provider passes typed discovery,
+  captured operating date/cutoff, preview, proposal, approval and exact retry.
+  Historical write preparation refuses, and a certificate published after the
+  question's cutoff invalidates the captured review.
+- All 49 native browser checks pass: 20 legacy booking/inspection checks and
+  29 certified cash checks. The latter book independent fees, record both custody
+  certificates, issue and pay three components, recover a lost payment response,
+  record the correction and show gross outstanding cash. Desktop and phone
+  screenshots were inspected. The 38 focused web checks and repository
+  verification group also pass.
+- The indexed-crude native regression passes after extraction of the shared
+  documented-cash ledger, raw command binder and operating-context reader.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --lng-certified-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --instrument-side-presentation`
+and `tools/run_preview.py --lng-cargo-check` with explicit stock PostgreSQL and
+SDK paths. Add `--browser-check --browser PATH` for the two owned browser suites.
+The native suite and browser assertions were qualified in separate runs.
+
+The [selected contract](lng-certified-cash.md) still bounds every initial
+payment date to the discharge-end UTC date or later. It does not implement
+completion-relative payment rules, off-spec acceptance, event pricing, in-term
+PV, inventory costing or shipping. Independent adversarial review covered
+authorization, temporal admission, immutable publication, numerical composition
+and the operating UI; the resulting publication and form-validation fixes have
+regression coverage.
+
+## Indexed crude transfers and assistant entry (D484)
+
+Local checks on 29 November 2026 extend checkout
+`41e1ad484982dc72c858ec3a5614296a62d520dc`. The owned disposable environment uses
+stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. These results do not activate production.
+
+- Managed indexed cash checks cover exact multi-obligation payment conservation,
+  duplicate targets, sign, currency, over-allocation and unchanged legacy cash.
+- Typed API and assistant workspace checks cover required/unknown fields,
+  exact decimal strings, mandatory approval, operating-date/cutoff scope and
+  preservation of the reviewed command identity.
+- Native checks cover one 16,000 transfer clearing the original 15,000 remainder
+  and 1,000 adjustment, cross-trade refusal, competing payments, separate credit
+  application, retained payment history and cash-neutral physical quantity.
+- Populated upgrades retain fixed-price and indexed payment rows, immutable
+  program bytes and raw pre-upgrade command outcomes, including uppercase UUIDs
+  and numeric JSON amounts. Guard probes refuse changed predecessor bodies,
+  owners, configuration, privileges and execution flags atomically.
+- The real assistant provider fixture runs typed discovery, a captured working
+  preview, proposal, approval, retry and a historical write refusal. A source
+  correction published after capture stays out of the preview and prevents
+  recording the old review.
+- Five focused browser tests pass. The full native browser workflow passes
+  25 checks covering Scheduling, stale first-final source evidence, allocated
+  payment, lost response recovery, correction and refund.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-cash`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --crude-indexed-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --assistant-workspace` and
+`tools/run_preview.py --indexed-crude-check --browser-check` with explicit
+stock PostgreSQL, SDK and browser paths. The latter includes the populated
+upgrade and actual assistant tool path.
+
+## Route allocation choices and knowledge (D490)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 and
+0437. All data is synthetic. These are local results, not production activation.
+
+The gas billing check captures a knowledge view after the route allocations of
+the running amendment checks and reads a daily route's allocation choices in it.
+It then books another trade at the route's receipt point, delivering on the
+route's claimed day. Without migration 0437 the earlier view's second read is
+refused with `gas_quantity_trade`, because the new trade has no revision in that
+view. With it, the new trade is offered in a current view and the earlier view
+offers exactly what it offered before.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0437, 144 passed and the new check failed |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+Not exercised: a trade whose valuation assignment, reference version or setup
+the reader cannot read, or whose valuation definition is not in effect on the
+read's date. Each takes the same `gas_quantity_trade` path as a trade outside
+the view. Nor is an allocation recorded through the service while such a trade
+sits at the node, which the choices read repeated after the write no longer
+rolls back.
+
+## Operation paths across a running gas amendment (D481)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
+migration 0436. All data is synthetic. These are local results, not production
+activation. Each path below passed on the code as merged when the preview held
+only these checks' trades.
+
+Run after the other running amendment checks, with a few dozen gas trades in the
+catalog, the delivery workbench read of a route timed out (`57014`): its
+allocation choices resolved a facility target for every obligation-day at the
+route node's point, across every trade and day. A choice is compatible only when
+the obligation-day's native interval equals a claim interval at the node, so
+migration 0436 skips days more than two days from every claim at the node, in the
+route plans the read considers, before resolving any target. The choices are unchanged; the delivery workbench checks,
+which compare them, pass.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 144 printed checks, including the five below |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+- **Statement on or after the effective day.** A statement is for a gas day that
+  has ended when it is recorded, and an amendment takes effect from a day that
+  has not started at its valuation, so the two meet only when the amendment is
+  valued before the statement was recorded. A trade booked at the December
+  frame, with a final statement for 10 January recorded at the January frame,
+  refuses an amendment valued at the December frame from 10 January with
+  `gas_amendment_operations`; from 11 January the amendment is made and the
+  statement stays with the kept binding. An imbalance agreement requires a final
+  statement on both of its accounts for its day, so every agreement on or after
+  the effective day is accompanied by a statement that already refuses the
+  amendment; its clause cannot refuse on its own.
+- **Facility adoptions.** An adopted plan allocating 8 February refuses an
+  amendment from 1 February with `gas_amendment_planned` after a later plan has
+  withdrawn the trade; once the adoption is retracted the amendment is made. An
+  adopted plan for 7 February does not refuse an amendment from 8 February.
+- **Route allocation plans.** A trade allocated through daily routes on
+  20 January and 5 February refuses an amendment from 1 February with
+  `gas_amendment_planned`; once the 5 February allocation is released the
+  amendment is made and the 20 January allocation stays.
+- **Route allocation on a kept binding.** After the amendment, 20 January is
+  allocated under revision 2 to the kept binding's obligation; 5 February
+  allocated to the kept obligation refuses with `delivery_workbench_target` and
+  is allocated to the successor's. Each allocation offers the carried account
+  for its nominations.
+- **Nomination batch for a carried account.** Batches for 20 January and
+  5 February record the same account's requests on the kept obligation and on
+  the successor's. An account opened on the kept binding after the amendment
+  has no terms for 5 February (`gas_operations_service`), and another trade's
+  account is refused by the API before the batch is reviewed
+  (`gas_quantity_binding`).
+
+Not exercised: the batch's own database scope refusal
+(`delivery_nomination_batch_scope`) for an account whose terms cover the day but
+which acts on another obligation of the same trade; such an account cannot be
+configured, since terms cannot run past the binding they are recorded on and an
+account carries only onto its own successor.
+
+## Gas demo seeding beside a reader (2026-11-29)
+
+The gas operations demo failed once during seeding with a PostgreSQL deadlock
+while its page was open.
+
+- The delivery authority check changed a `ref_data.units` policy and then roles
+  in one transaction. An authorized read locks the security epoch before the
+  tables it reads, so the two could wait on each other. The check now takes the
+  epoch first, in setup and restore. Its setup runs beside a reader that holds
+  the epoch until the change waits for it; with the previous order that run fails
+  with `deadlock detected`.
+- With a client reading the preview during seeding, the demo then failed on the
+  check that counts trade revision reads across sessions. The demo now records
+  the operations history without the checks that alter schema or authority or
+  count reads across sessions. `--gas-operations-check` still runs them.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, on synthetic data
+in disposable databases. These are local results. The reading client repeated the
+workspace, physical directory and gas quantity requests throughout startup; it
+did not write. No automated check seeds a demo or reads it while it seeds.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| The same, with the setup locking units before the epoch | Failed with `deadlock detected`, as intended |
+| `tools/run_preview.py --check --physical-crude-check` | Passed, 97 printed checks |
+| `--with-gas-operations-demo` with the reading client, four runs | Started; every request made once the API answered succeeded |
+| `--with-gas-basis-demo`, `--with-ppa`, and `--with-ppa --with-custom-curves`, each with the reading client | Started; every request made once the API answered succeeded |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests, before the last edit to the delivery authority check, which they do not import |
+
+## Batch read bounds on never-analysed tables (2026-11-29)
+
+A [hosted database group](https://github.com/zerodrift/leanetrm/actions/runs/46317844364)
+failed the reference version tuple bound with 358 event and receipt tuples read
+for seventeen market revisions, on a change that does not reach that check.
+Running `ANALYZE` on the check's three small tables before a measurement
+reproduces a failure: PostgreSQL then reads them sequentially, which is the
+cheaper plan at 178 rows. Automatic analysis takes those statistics at a time
+that varies between runs. `tools/check_observation_batch_reads.py` now starts its
+disposable cluster with automatic analysis off and requires that setting before
+measuring. The bounds therefore say nothing about plans chosen from statistics.
+
+On macOS (arm64) with PostgreSQL 18, the exact lookup that migration 0249
+replaced also stays within the bound, so this local run does not show that the
+check would detect its return. The whole check passed with 35 printed checks.
+
+## Interactive demo seeds (2026-11-29)
+
+Four interactive previews stopped before serving. The checks did not take these
+paths together, so they passed while the demos failed.
+
+- Both gas demos: the partial 15 January frame was a shallow copy of the 08:00
+  frame, so a fixture that adds to every frame pinned its series twice in one
+  close. Each frame now owns its pins and members.
+- Both PPA demos: the PPA and interval fixtures date their contracts themselves
+  without declaring it, so the demo date plan check refused them. Each fixture
+  now declares the contracts its own SQL inserts, and the preview excludes every
+  declared contract from that check.
+- The gas operations demo then failed on two interactions with the gas basis
+  demo it includes. The operations history checks delivery-point totals that the
+  basis demo's trades share, so it now loads first. It records a second
+  agreement with a counterparty, so the basis demo names its framework agreement
+  when a booking asks which applies.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, .NET SDK 10.0.402
+and Node 24.22.3, on synthetic data in disposable databases. These are local
+results. "Started" means the preview seeded and reported its address; its screens
+were not tested by these runs. Other interactive seed flags were not tried.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --with-gas-basis-demo` | Started |
+| `tools/run_preview.py --with-gas-operations-demo` | Started |
+| `tools/run_preview.py --with-ppa` | Started |
+| `tools/run_preview.py --with-ppa --with-custom-curves` | Started |
+| `tools/run_preview.py --check --gas-basis-demo-check` | Passed, 91 printed checks |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests |
+
+### Interactive reads during gas seeding
+
+Interactive gas operations seeding omits fault injection, cross-session read
+counters, authority-expiry probes and temporary policy changes. The ordinary
+gas operations check still runs those probes. The delivery authority probe takes
+the security epoch lock before changing unit-table policies, matching authorized
+readers' lock order in both setup and cleanup. Setup runs beside a reader that
+holds the epoch and reads units after the exact setup session is observed
+waiting.
+
+The follow-up on the same local toolchain passed:
+
+- `tools/run_preview.py --check --gas-operations-check`: 101 printed checks,
+  including the retained authority-expiry probes and concurrent probe setup.
+- `python3 -m unittest discover -s tests`: 221 tests.
+- `--with-gas-operations-demo` with concurrent reads during startup: 28 workspace,
+  28 physical-directory and 46 gas-quantity requests succeeded. The preview
+  completed seeding and stayed available.
+- Manual Chrome verification: the Trader blotter and Trade deliveries listed ten
+  seeded trades. Filtering to one trade and opening Delivery showed both contract
+  days. At the selected December close these show contractual quantities; this
+  browser check does not assert later operational history.
+
+## Lists that were text, as tables and labelled figures (local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run. Presentation only: no read or
+calculation changed.
+
+Gas bills list the trade's payments and its months as tables, and a month is
+opened from its row; a month already on a document or unavailable in the view
+is not chosen and says why. A reviewed bill states the backend's two totals and
+its evidence as labelled figures above a table of its lines. Delivery price
+collection jobs, the permissions each assignable role grants, a risk run's work
+counts and the trades a PPA refusal affects are tables or labelled figures
+instead of joined text. A refused trade without a readable reference is named by
+its exact identifier.
+
+| Check | Result |
+| --- | --- |
+| Web tests (`gas-bills-browser`, `physical-operations-browser`, `ppa-view`, `risk-submission-edits-browser`) | Passed, including months that cannot be billed, the chosen month, refusal parts and the run's pricer-call figure |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 190 printed checks, opening the month from its row and reading the review's figures and lines |
+| `tools/run_preview.py --check --ppa-check --browser-check` | Passed, 328 printed checks. This run does not include the PPA browser suite, which an earlier version of this row said it did |
+| `tools/run_preview.py --check --ppa-bookings-check --browser-check` | Passed, 325 printed checks, including 55 PPA browser checks with the mixed-revision refusal. Before the identifier correction the hosted run failed that check |
+| `tools/run_preview.py --check --browser-check` (standard suites) | 2,568 printed checks passed, including the collection jobs, the roles and permissions table, its clearing on denied administration and the risk work evidence. It then stopped at a phone-width check of the risk workspace editor, where the pricing policy drop-down, which this change does not touch, is 6 pixels wider than a 390-pixel viewport here; the suites after it did not run |
+
+## Operating records as tables and storage facility overview (D483, local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.Api.Checks -- --storage-facility-insight` | Passed. Summaries and drawings come from the real assessor: closing 150 in a 0 to 1000 range is 15% full with 850 of headroom; 60 an hour against a 25-an-hour ratchet is one breached interval; 12.25% rounds half to even to 12.2; a closing level below the minimum is -5%; a facility redefined after its measured window keeps the measured revision's range and bands; a measured revision the read does not retain is refused; plan paths keep their witness's exact ratios |
+| `--storage-facility-adapters`, `--storage-facility-setup` | Passed |
+| `tools/check_storage_facility_browser.py` | Passed, 32 full-app checks, including the opened facility's measured 1200 closing level and breaches in its tiles, its measured and planned paths and ratchets, and the same figures in its directory row |
+| `tools/check_gas_transport_capacity_browser.py`, `check_gas_transport_route_browser.py`, `check_gas_transport_financial_browser.py`, `check_delivery_workbench_http.py` | Passed: 89, 79, 67 and 38 printed checks, opening entitlements, routes and delivery scopes from their tables |
+| `tools/run_preview.py --check --indexed-crude-check --browser-check` | Passed, 111 printed checks, opening the crude receipt scope from its table |
+| Web facility tests (`facility-operations-browser`, `facilities-workspace-browser`, `gas-storage-ticket`, `structured-entry-browser`) | Passed, 47 tests, including the facility table's states, an unavailable row, the opened facility's tiles and charts with breached intervals marked, and the table keeping its filter when a facility opens |
+| Web suite (`npm test`) | 2,492 of 2,504 passed. Ten are the deal ticket's typed day-quantity cases, which fail here on untouched master too; the other two timed out under load and pass when their files run alone (structured power, 4 tests; Side schedule inspection, 23 tests) |
+
+An independent adversarial review found that a facility linked to quantities of
+a trade the account may not read would fail the whole directory, that rows and
+drawings mixed the measured window's rule revision with the current one, and
+that the table leaked a grid at every read and lost the person's page. Each is
+fixed, the last two with checks. It also led to counting breaches by interval in
+the wording, stating a measured window only with a closing level, and not
+reading again when the open row is opened.
+
+Not exercised: a directory row for a facility linked to a trade the account may
+not read, against the real database (it needs a second account's restricted
+trade); the directory's cost at its 200-facility bound, where each row is one
+full facility read; the gas storage contract screens, which share the chart
+module, in a browser (their unit tests pass).
+
+## Delivery operations carried across a running gas amendment (D481)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The results below are from
+the branch merged with D475 to D480 and master through migration 0427.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 139 printed checks. A trade with a service account and requests for 20 January and 10 February refuses an amendment from 1 February with `gas_amendment_operations` and takes one from 11 February; the same account continues from the retained obligation to the successor's, with requests landing on their own binding's obligation. The review of the same pipeline account on another trade's obligation refuses `gas_operations_pool_continuity`, as recording does. An amendment restating the side at another point while an account's terms run into it refuses `gas_amendment_service_pool`; terms ending before the effective day carry nothing and do not refuse; a request that would act on another pool's obligation refuses `gas_operations_scope`. An amendment from an earlier day carries an account opened on the binding it drops, a later amendment carries it again, and the pipeline outlook shows its terms on each day it acts. The trader learns the account's obligation; a risk analyst without gas operations read learns nothing. A current facility plan on or after the effective day refuses with `gas_amendment_planned` until withdrawn |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks |
+
+An independent adversarial review found that an account could be carried onto a
+side restated at another pipeline, point or unit; that an amendment from an
+earlier day stranded an account opened on a binding it drops; that the pipeline
+outlook evaluated the account's obligation for every account and operating day;
+that the function returning an account's obligation answered any caller; and that
+the service review could offer terms recording refuses for another trade's pool.
+Each is fixed, and the new checks failed on the unfixed code: the review offered
+the other trade's terms, the earlier-day account kept its dropped obligation,
+and the outlook showed none of its days. Checking the read guard also showed
+that the knowledge-context flag is true for every current reader, so the
+obligation is returned only to a caller with the account's own read authority.
+
+A second, focused review of those fixes found that the account's obligations
+were read with continuations a historical view could not know, that the service
+review answered pool questions without the configure permission, that the
+obligation lookup checked authority but not when the account became known, and
+that the successor's unit was read from the curve's reference version rather
+than the valuation assignment's, as booking does. Each is fixed: both obligation
+reads share the account's row security and the read's knowledge cutoff, the
+review requires configuring services, and the unit follows booking. The check
+pins a knowledge view before the amendment: there the account is never carried
+and acts on its origin obligation, and an account opened after the view acts on
+nothing. Without the configure permission the review is refused; on the unfixed
+code it answered.
+
+Not exercised at this checkpoint: a balance statement or imbalance agreement
+dated on or after the effective day; a route allocation plan or facility
+adoption on such a day; a nomination batch for a carried account. Each is now
+exercised; see [Operation paths across a running gas amendment](#operation-paths-across-a-running-gas-amendment-d481).
+
+## Gas delivery operations across bindings (D480)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation. The results below are
+from the branch merged with D475 to D477 and master through migration 0428.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 135 printed checks. On the running amendment trade, a service account is configured on each binding's obligation and a nomination recorded under each; service terms past a binding's coverage, in review or recording, and a day another binding governs refuse `gas_operations_binding`; a request naming the other binding refuses, as does its retry of a recorded fact; a read names one of the trade's bindings and states only its accounts' balances. Facility choices offer the kept binding's obligation on its own days at the head revision; an allocation of 95 on it counts in the ledger against a limit of 90 (breached) and appears in the trade's facility allocations |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks; single-binding operations are unchanged, and a read naming the trade's one binding states only its own account's balance |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. Its forged second revision is written in replica mode, which skips the trigger that gives a revision its bindings, so the fixture now states that one binding |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| Web gas operations, physical operations, operator quantity and operation field browser tests | Passed, 23 tests; the operations panel sends its binding on every read and preview |
+
+An independent adversarial review found that facility choices failed for the
+whole catalog once any amended trade had a kept binding, because a target's
+labels joined its revision on the revision's own instrument; that the facility
+ledger silently dropped allocation lines on a kept binding, understating the
+allocated quantity; that a trade's facility allocations omitted kept bindings;
+that a read accepted an unknown binding and stated every binding when none was
+named; that a service review offered a hash for terms recording would refuse;
+that malformed input raised an internal error; that the service source refused
+by coverage before proving trade authority, with a head chosen unlike the
+resolver's; and that a retried fact naming another binding received the first
+outcome. Each is fixed, with a check in the running amendment checks; the
+single-binding balance scope is asserted in the operations check.
+
+Not exercised: amending a trade that already has delivery operations (still
+refused); a service account continued from one binding into the next under the
+same pipeline account reference; a route allocation against a kept binding.
+
+## Lifecycle billing across bindings (D477)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+The results below are from the branch merged with D475, D476 and master
+through migration 0427.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 133 printed checks. A trade booked 1 to 10 January, in a book of its own, is amended before delivery from 6 January: the worklist pages its two bindings, both with payment slot 1, in gas-day order at page sizes eight, five and four, each day under the binding that governs it; at five the first page ends on the first binding's last day and its cursor names that day. Jobs saved under the first revision before the amendment bill 2 January under the kept binding (-300, recorded under the latest revision), refuse 7 January by name (`gas_billing_binding_moved`), and a review-mode job saved with the unbound occurrence identity publishes its review under that identity. New jobs under the earlier revision or the unbound identity are refused at admission; a job under the latest revision and the bound identity bills 7 January (-310). In live clock order, an amendment valued after a job's evaluation and after a scan's child: both are refused by name (`gas_billing_revised`); the next scan dispatches 2 January under the latest revision to the binding that keeps it and bills it once, and a further scan dispatches nothing. Before the fix the review job failed with `lifecycle_schedule_result` and the earlier child with `gas_billing_interval`. Scheduled entry billing, enrollment and every other billing check unchanged |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0428 after the swing chain. A first run under load from two concurrent suites timed out a risk input (`risk_input_timeout`); the run alone passed |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks. The facility target resolver is unchanged; billing uses its own resolver |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks, including the billing worklist |
+| `web` `gas-billing-scope-browser` | Passed, 2 tests |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+
+Not exercised natively: a job saved before migration 0428 under the unbound
+identity (the check writes that identity onto a saved job's profile, as such a
+job carries it); the live clock order itself (a scan's child is given an
+evaluation before the amendment, since synthetic valuation instants precede
+the run); indexed and facility-allocated billing across bindings through
+lifecycle actions.
+
+## Gas payments API and screen (D476)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on the payments API
+merged with D475 and master through migration 0425. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 175 printed checks. The payments API reads a binding's occurrences and recorded payments, records a payment against its binding, returns an exact retry and its status, refuses a conflicting retry, another binding's undelivered occurrence, an unknown trade and a payment made after the working As of, keeps a retained view read only, and refuses a reader; a revised payment is a new revision while the first operation keeps its first outcome |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,967 printed checks |
+| Web tests: gas payments, physical operations and indexed crude operations | Passed, 23 of 23 |
+
+An independent adversarial review found that a suggested split could offer an
+occurrence a zero share that cannot be recorded; that a redraw discarded typed
+allocations; that a payment could be recorded at a working As of before its
+paid instant; that the panel's write permission ignored the request's working
+frame; that a payment conflict was treated as unproven on retry; and that an
+unknown trade had no named refusal. Each is fixed, with a check.
+
+Not exercised natively: the payments panel against a live database in a
+browser; its behaviour is covered by the browser unit tests with a stub API.
+
+## Recorded gas payments across bindings (D475)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22. All data is synthetic.
+These are local results, not production activation.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --delivery-quantities` | Passed. A payment of a whole occurrence on a binding that keeps two of its days settles their 6,000 and leaves the binding overpaid by 6,000 |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 113 printed checks. On the in-term trade cut at 9 November: a payment refuses without its binding, refuses on the successor's undelivered occurrence, and settles the retained 1,240 on the kept binding; 25 November paid by the kept binding refuses as outside it. A whole 3,100 paid before an amendment from 9 November refuses the amendment by name, is allowed behind settlement, stays with its binding, leaves the successor owing its 930, and the trade worth what it was; recorded again under the amended revision it is the same payment. A paid 25 November recorded at a later business time refuses an amendment from 20 November for everyone |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 123 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks; a settled upfront premium is offered the forward amendment, and the whole replacement still refuses a charge payment |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 98 printed checks |
+| `tools/run_preview.py --check --gas-delivery-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 179 printed checks, with migrations 0417 to 0426 after the swing chain |
+| `tools/check_all.py --group managed` | Passed, 2,960 printed checks |
+
+An independent adversarial review found that both refusals counted superseded
+revisions, so revising a payment never lifted them; that recording the same
+payment after an amendment made a new revision; that the whole replacement
+shared the running refusal's message; that the migration assumed lineages
+held one instrument without checking; and that the new rules were not
+exercised. Each is fixed, with a check.
+
+Not exercised natively: the race between an amendment and a payment (both
+writers take the catalog write lock).
+
+## Side schedules with every Side and row at once (D482, local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run. The browser scenarios and the
+web suite were run again on this change merged with master through D479.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --schedule-totals` | Passed. Totals read every page of a 132-row Side; delivery quantity 195, amount 130/3 and present value -65/2 + 23/4 match independent sums; mixed units or currencies and missing values give their reasons, never zero |
+| `tests/OpenEtrm.Api.Checks -- --generic-schedules` | Passed. A page asked for its totals carries them from the same evaluation; directory and calculation reads refuse the flag |
+| `tools/run_preview.py --check --ppa-bookings-check` | Passed, 270 printed checks. A PPA window's totals equal the exact sums of its 25 native rows across the DST change |
+| `tools/run_preview.py --check --gas-indexed-check --browser-check` | Passed, 102 printed checks. A physical gas Side's totals equal the exact sums of its 59 rows; the ticket's Side tab reads to its last row without being asked |
+| `--gas-charges-check`, `--gas-pricing-check`, `--gas-delivery-quantity-check`, `--gas-imbalance-check`, `--gas-exercise-check`, `--gas-in-term-check`, each with `--browser-check` | Passed: 118, 105, 102, 103, 128 and 122 printed checks |
+| `--facility-quantity-check`, `--unified-trading-check`, `--demo-instruments-check`, `--scheduled-swap-check`, `--live-calculation-check`, `--draft-check`, each with `--browser-check` | Passed: 139, 157, 180, 252, 131 and 288 printed checks. The demo PPA opens on All Sides and a month from its month row reads all its rows in bounded pages |
+| Web Side schedule tests (`side-schedule-rows`, `side-schedule-inspection-browser`) | Passed, 35 tests, including a 4,096-row automatic read limit per Side, a failing Side that leaves the others read, a month opened while other months are still being totalled, filters kept while rows arrive and while grouping, Side tabs side by side or one above another and kept for the next trade of the kind, and Side panes kept in sight inside a maximized page pane |
+| Web suite (`npm test`) | 2,504 of 2,514 passed on the merged tree. The ten failures are the deal ticket's typed day-quantity cases, which fail here on untouched master too |
+
+An independent adversarial review found that a month row without a total
+broke numeric sorting, that one failing Side stopped every other Side, that
+redrawing the whole grid at every page grew quadratically, that the status was
+announced at every page, and that the totals' wording claimed more than the
+rows show. Each is fixed with a check. Reviewing the running page also showed
+that the grid was rebuilt at every draw, losing the person's filters, that
+grouped rows repeated the totals under each group, and that a maximized Blotter
+pane hid the Side panes of a dock inside it; each is fixed.
+
+Not exercised: the full `tools/check_all.py` (the installed Node is 24.22.3,
+while `.node-version` pins 24.22.0); a position whose Side exceeds 4,096 rows
+against the real backend (exercised with synthetic stand-in reads); the cost of
+reading a long operating Side, which evaluates the Side once per 128-row page.
+The interactive `--with-gas-basis-demo` and `--with-ppa` previews fail while
+seeding, independently of this change.
 
 ## Running gas amendment ticket and screens (D472)
 
@@ -1464,6 +2279,12 @@ disposable database, and the full repository Python suite passed all 186 tests.
 
 ## European futures options (D449)
 
+The following is the original 2026-11-24 checkpoint. The later
+[full release gate](#reading-the-evidence) passed the registered exchange and
+lifecycle browser suites. Those suites do not contain a dedicated European
+browser fixture; the specific coverage gaps below remain separate from aggregate
+CI success.
+
 Qualified on synthetic data in two places on 2026-11-24. A workstation (macOS arm64,
 .NET SDK 10.0.402, Node 24.22.0) ran the checks that need no database. A Linux
 x86_64 container (Ubuntu 24.04.5, PostgreSQL 18.7, .NET SDK 10.0.402, Python 3.12.3)
@@ -2321,7 +3142,7 @@ portfolio/worker suites passed again after bringing the change onto master
 `7f202f1e`. An empty historical demand also has a regression check that
 requires the original no-SQL path.
 
-With the repository SDK and PostgreSQL 18 utilities on the path, run the
+With the repository SDK and PostgreSQL 19 utilities on the path, run the
 repository checks with these commands.
 
 ```sh
@@ -3416,7 +4237,7 @@ synthetic fixtures. No existing database or application is a verification target
 - The exact Node version in `.node-version`, including its bundled npm.
 - Python 3.12+ with assertions enabled; the preview launcher uses Python 3.12
   f-string syntax. The hosted job uses Ubuntu's Python 3.12.
-- Installed stock PostgreSQL 18 binaries, including `initdb`, `pg_ctl` and `psql`.
+- Installed stock PostgreSQL 19 binaries, including `initdb`, `pg_ctl` and `psql`.
 - An installed Chromium-compatible browser. Keep its normal sandbox enabled.
 
 Run as an ordinary user, not root. PostgreSQL's shared system service is not used.
@@ -4967,11 +5788,11 @@ request runs no CI; its pull request run verifies the same head. Checkout and to
 pinned to exact commits. The checks job has read-only repository access, does not
 persist checkout credentials and requires no repository secrets. The full local
 `check_all.py` command remains available. [Impact selection](ci-impact.md)
-chooses from the four shared groups and fourteen integration groups. Shared
+chooses from the four shared groups and sixteen integration groups. Shared
 behavior suites run once; each selected integration group performs its own locked
 build and owns its disposable application, browser and database. Each group keeps
 its 90-minute deadline and existing per-command/resource deadlines. The complete
-local gate retains all 185 commands in the same order.
+local gate retains every registered command in the same order.
 
 The stable `Stock database and browser checks` aggregate requires successful
 impact selection and every selected job. Failed, cancelled and skipped jobs
@@ -4981,7 +5802,7 @@ All master pushes remain full because the updater admits a release only for the
 exact current branch head; a documentation push must not strand earlier runtime
 changes. Pull requests never publish an application release.
 
-The job installs stock PostgreSQL 18.7 from the reviewed package lock and uses
+The job installs stock PostgreSQL 19.0 from the reviewed package lock and uses
 the runner's Chrome. [Dependency caches](ci-dependencies.md) cover NuGet, npm and
 verified PostgreSQL packages, including Ubuntu runtime dependencies. The producer
 verifies signed archives once; consumer jobs verify pinned hashes and perform
@@ -7955,3 +8776,224 @@ a `dotnet` process as the actor. In roughly a dozen places a late actor is
 refused at its first guard with the code the check expects, so a lost race
 passes without testing the in-flight case. That reading was by inspection and
 was not checked by running each suite under delay.
+
+## Bounded PPA pricing parallelism (2026-11-29, local)
+
+D486 overlaps independent Side-row preparation and assigns distinct instruments
+to at most four valuation sessions, capped further by the runtime's processor
+count. Largest admitted instrument workloads are assigned first; all bindings
+of one instrument stay together. Database reads, quantity preparation and
+mutable discount providers remain sequential. Each worker retains reusable
+admitted price months, projects detached exact measures, then releases a
+completed instrument's unit graphs. Quantity-preparation caches are released
+after constructing the receipt. Aggregate admission still covers the whole
+request, including different resolved discount factors.
+
+The stream and progressive workspace authorize publication using the existing
+exact-input visibility proof instead of rebuilding the position directory.
+Fresh identity, exact context, input visibility, session generation and hosted
+sign-in checks remain. Unvalued PPA rows retain their non-root booked reference
+version in that proof. Per-trade progress frames and final atomic financial-grid
+publication are unchanged.
+
+The managed core run reported 813 passing checks and passed the added exact
+serial/parallel comparisons at degrees 1, 2 and 4. These cover shared retained
+Sides, a 721-hour DST oracle, frozen prices, repeated unit/measure reuse,
+factor-aware aggregate work admission, original failure order and cancellation.
+Targeted API stream, PPA admission, work-limit and async-read checks passed. The
+final stock PostgreSQL 19 mixed-instrument integration passed stream/workspace
+and historical parity, profile revocation, abort cleanup, read-authority expiry
+during final publication, position facts/details and retained risk-worker parity.
+A new regression first reproduced publication of an unvalued PPA after withdrawal
+of its separate reference scope; both stream and progressive reads now refuse
+publication after the controlled gate wait. The API schedules suite passes with
+historical Havana repeated/skipped-midnight fixtures and explicit timezone
+premise assertions, replacing its future-date assumption. Independent review
+covered mutable state, exact authority, context identity, cancellation, memory
+ownership, admission and the browser measurement protocol.
+
+Integration with master `785ca94f` preserves D484–D485 and their migrations.
+The Release build, targeted managed checks and 219 repository checks passed.
+The stock PostgreSQL 19 LNG upgrade, browser, cash and retained-worker suite
+also passed. Added transport checks require the independent 49,000 legacy and
+24,100 four-Side certified LNG values, comparing the complete ordinary,
+progressive and streamed workspaces at one retained context.
+
+A CI worker-memory sampler race was reproduced with failing checks: Linux can
+release resident pages before the child's exit status becomes available. The
+sampler now waits at most one second, within the existing workload deadline,
+to confirm exit after a positive sample followed by zero runnable memory. A
+still-live child, missing positive measurement or unsuccessful exit still
+fails qualification. All 15 sampler/oracle checks and independent review passed.
+
+The native comparison used unmodified master `ecf827e2` and frozen D486 Release
+binaries, .NET SDK 10.0.402/runtime 10.0.13, PostgreSQL 19.0 and Chrome
+158.0.8127.89. Client, API and database ran on one macOS 27.2.1 arm64 machine with
+14 logical processors and 48 GiB RAM. Both API processes used
+`DOTNET_PROCESSOR_COUNT=2`, with no operating-system CPU quota or memory cap.
+The baseline ran first and the candidate second. No builds or other task checks
+ran during timing; other applications remained active.
+
+`tools/benchmark_blotter_stream.py`, with the launcher's
+`--blotter-stream-benchmark --browser ... --output ...`, measures the actual
+application through `tools/benchmark_blotter_browser.mjs`. Each of five browser
+samples starts in a newly loaded page, selects the exact fixture close, then
+times the Blotter click until every expected financial-grid row key is installed
+and two animation frames have elapsed. Login, bootstrap and close selection are
+outside the clock; the API is already warm. Booked-facts timing records DOM
+availability. Resource timings include only completed requests. The native run
+uses five standard API timing pairs for the existing overhead guard; other API
+scopes use one parity-smoke pair. Those single samples are not throughput claims.
+
+All workloads use synthetic observations and one base scenario at the
+2020-12-18 close. Browser scopes contain all authorized books:
+
+| Browser workload | Positions | Unique contracts: future / financial swap / heat-rate / PPA | Baseline median (range), seconds | Candidate median (range), seconds |
+| --- | ---: | --- | --- | --- |
+| Standard mixed example | 37 | 1 / 4 / 2 / 4 | 1.953 (1.881–2.496) | 1.380 (1.343–1.528) |
+| Standard plus one twenty-year PPA | 38 | 1 / 4 / 2 / 5 | 8.555 (8.073–9.025) | 7.200 (7.057–7.243) |
+| Previous scope plus eight distinct two-year PPAs and one repeated binding | 47 | 1 / 4 / 2 / 13 | 11.676 (11.436–13.800) | 9.399 (9.264–9.502) |
+
+The long contract has five Sides and 175,320 hourly intervals (876,600 admitted
+native unit rows). Each added two-year contract has five Sides and 17,544 hourly
+intervals: 701,760 unit rows across eight distinct contracts. The ninth binding
+reuses one unit at another quantity. The combined read evaluates one future
+unit and six swap units for 24 swap trades, with one supplemental market load.
+These are native unit-work counts; the HTTP report does not export individual
+schedule-graph node counters.
+
+The combined browser median fell by 2.278 seconds, or 19.5%. Standard and
+single-long-contract medians fell by 29.4% and 15.8%. These observations cover
+the combined pricing, memory and publication-proof changes; they do not isolate
+parallel pricing's contribution. Five sequential samples on an active workstation
+do not establish a hosted latency guarantee. Candidate booked-facts medians were
+394, 379 and 444 ms respectively.
+
+| Sampled peak API RSS during native browser runs, GiB | Baseline | Candidate |
+| --- | ---: | ---: |
+| Standard | 0.699 | 0.704 |
+| Long contract | 2.480 | 2.591 |
+| Combined | 3.921 | 3.382 |
+
+RSS was sampled every 100 ms and is not an operating-system high-water mark.
+The combined uncapped peak fell by 0.539 GiB, but still exceeded 3 GiB. Memory
+under the hosted limit was therefore qualified separately, with Linux cgroup
+accounting and the runtime operating under that limit.
+
+The capped candidate ran in an owned Linux arm64 container with a 3 GiB memory
+limit, no additional swap, a two-CPU quota and 128 PIDs. PostgreSQL 19 and the
+client ran separately with 4 GiB and two CPUs. Docker Engine 29.9.3 used an
+eight-CPU, 16 GiB Linux VM, kernel 7.0.14 and cgroup v2. There were no host binds
+or production resources. Each API scope had one unmeasured warm-up and five
+alternating workspace/stream pairs with fresh request-owned valuation.
+
+| Capped API workload | Positions | Workspace p50, seconds | First rows p50, seconds | Stream complete p50, seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 33 | 2.054 | 1.090 | 2.101 |
+| Standard plus long contract | 34 | 10.278 | 0.971 | 10.213 |
+| Eight distinct two-year contracts and one repeated binding | 13 | 3.849 | 0.400 | 4.153 |
+| Combined | 47 | 12.432 | 1.052 | 11.716 |
+
+Every workload completed. The kernel's cumulative charged-memory peak was
+2,624,331,776 bytes (2.444 GiB), leaving 569 MiB below the limit, with zero
+memory-limit, OOM or OOM-kill events. Sampled combined process RSS was 2.479 GiB;
+RSS and cgroup charging account for shared pages differently. The cgroup peak
+is the relevant measure for the enforced container limit.
+
+The unchanged standard-stream guard is `stream p50 <= workspace p50 * 1.1 +
+50 ms`. The candidate passed natively (1,266 ms against a 1,437 ms limit) and
+under the cap (2,101 ms against 2,309 ms). The native baseline reproduced its
+failure (1,435 ms against 1,319 ms). No threshold, deadline or financial policy
+was loosened. Controlled revocation checks protect the final-authority change.
+
+This qualifies the sampled single-request workloads under the configured API
+budget. Concurrent-user capacity, deployment-host timings and cold-login latency
+remain unmeasured. The capped and native timings have different environments and
+must not be treated as an isolated cross-platform speed comparison.
+
+## A payment occurrence across bindings (D489)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
+0439. All data is synthetic. These are local results, not production activation.
+
+The gas billing check reads the payments of a trade amended twice, whose kept
+binding governs January of an occurrence over 1 January to 1 March. The kept
+binding holds 31 days of it. The binding from 1 to 15 February is listed with
+its occurrence over 1 February to 1 March, of which it holds 14 days, and the
+binding from 15 February with its occurrence over 15 February to 1 April, of
+which it holds 45, each in its currency. Each later binding lists the kept
+binding's occurrence in turn, and once a payment is recorded against the kept
+binding, its -1100 allocation. A trade amended before delivery from 10 January,
+with a payment recorded against each binding, shows each binding's occurrence
+and allocation in the other's view: 9 held days and -100 on the kept binding, 50
+and -200 on the successor, both in usd. A payment is recorded against a revision
+once a working read has certified its knowledge, so the check reads the trade's
+payments before recording them. The backend suggests a split, refusing an amount
+finer than the currency or with a trailing line break, no occurrence, an
+occurrence the binding does not have and a changed head revision. It totals a
+stated allocation, refusing an amount finer than the currency, no allocation
+(`gas_payment_input`), an occurrence the binding does not have and a changed head
+revision. A capacity charge's
+January and February rows, held for 31 and 28 days, receive -47.28 and -42.72 of
+-90. Without migration 0439 and the new endpoints the check fails on the first
+held-day field. The browser test shows the panel asking the backend for the
+split and the total under the read head revision, showing another binding's
+figures in their currency, offering for recording only an allocation the backend
+finds equal to the amount, and exporting no arithmetic.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks; without the change, 132 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 201 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 105 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2986 printed checks, including `OpenEtrm.Api.Checks --gas-payment-split` |
+| `node --test web/tests/gas-payments-browser.test.mjs` | Passed, 3 tests; without the change, the panel still exported its own split |
+
+`tools/check_all.py --group frontend` failed on ten deal ticket day-quantity entry
+tests that fail identically on the base commit; the payments tests passed.
+
+
+## Charges across a running gas amendment (D491)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
+0438. All data is synthetic. These are local results, not production activation.
+
+The gas billing check books a trade receiving 100 a day through January and
+February with a capacity charge of 10 a day at 0.5 over the same days, one row
+a month paid on the 5th of the next, and a lump sum of 40 for 31 January. At
+booking, before delivery starts, the trade owes 155 on 5 February, 140 on
+5 March and 40 on 1 February. An amendment from 10 February, inside February's
+row, refuses with `gas_amendment_charge`. From 1 February, terms that drop the
+charge, change its rate or end it on 15 February refuse with
+`gas_amendment_charge_terms`, as do terms that change its direction, daily
+quantity or payment day or end it on 15 March. Terms that state it again unchanged from
+1 February are made: the kept binding owes January's 155 and the lump sum, the
+successor February's 140, and together they owe what the uncut trade owed. Each
+binding's payment read lists only its own rows. A charge from 15 January has a
+short first row: an amendment from 20 January refuses with
+`gas_amendment_charge`, and amendments from 1 February and from 15 January are
+made. A charge clocked on a second side that ends with January refuses an
+amendment from 1 February with `gas_amendment_charge_clock`. Without migration
+0438 the first of the 1 February refusals is `gas_amendment_charge`, and 145
+checks pass before it fails. With the first version of 0438, which inferred a
+charge's rows from its basis and did not name an ended clock side, every check
+passed except the last, which received `gas_amendment_charge_terms`.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 146 printed checks; without 0438, 145 passed and the new check failed |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,968 printed checks |
+
+Not exercised: a capacity charge restated with another clock side or valuation
+assignment; a payment recorded on a kept charge row after the amendment, at a
+frame after delivery has started; and the ticket's preview, which, as for
+`gas_amendment_term`, does not run the check on the stated terms; recording the
+amendment does.

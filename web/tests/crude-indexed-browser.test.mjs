@@ -2,6 +2,50 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
 
+test('assessment entry explains missing published clocks and recovers only with an explicit selection',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await withBrowserPage('<main id="host"></main>',async evaluate=>{
+  const result=await evaluate(`(async()=>{
+   const {crudeAssessmentFields}=await import('/crude-assessment-fields.js');let calls=0;
+   const ui=crudeAssessmentFields({api:async()=>{calls++;},act:async f=>f(),changed:()=>{},context:()=>({}),assignment:()=>undefined,calendar:()=>({})});
+   document.querySelector('#host').append(ui.element);ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);
+   const button=document.querySelector('[data-action=dates]'),clock=document.querySelector('[name=clock]'),state=document.querySelector('[data-state]');
+   button.click();const empty={disabled:button.disabled,message:state.textContent,calls};
+   document.querySelector('[name=pricingMonth]').dispatchEvent(new Event('change',{bubbles:true}));const afterEdit=state.textContent;
+   ui.setCatalog({sources:[],clocks:[{reference:{revision:{catalogId:'catalog',revisionId:'revision'},code:'captured'},name:'Captured clock'}]});ui.sync(true,false);
+   const available={disabled:button.disabled,selected:clock.value,message:state.textContent};ui.sync(true,true);const locked=button.disabled;
+   ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);return{empty,afterEdit,available,locked,disabledAgain:button.disabled};
+  })()`);
+  assert.equal(result.empty.disabled,true);assert.equal(result.empty.calls,0);
+  assert.match(result.empty.message,/published clock rules/);assert.match(result.empty.message,/reference revision/);
+  assert.equal(result.afterEdit,result.empty.message);assert.equal(result.available.disabled,false);assert.equal(result.available.selected,'');
+  assert.doesNotMatch(result.available.message,/unavailable/);assert.equal(result.locked,true);assert.equal(result.disabledAgain,true);
+ });
+});
+
+for(const staleCode of ['crude_indexed_preview_changed','crude_indexed_context'])test('stale first-final '+staleCode+' compares rejected source identities and allocated cash stays one command',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
+  const result=await evaluate(`(async()=>{
+   const {setupCrudeIndexedOperations}=await import('/crude-indexed-operations.js');
+   let source='reviewed-source',actor='trader',failure;const jobs=[],calls=[],queued=[];
+   const data={context:{},historical:false,state:{version:6,canWrite:true,head:{revision:1},assessment:{provisional_due_at:'2027-02-02T00:00:00Z',final_due_at:'2027-02-05T00:00:00Z'},receipts:[{id:'receipt',quantity:'1000',business_key:'Cargo',effective_at:'2027-01-15T12:00:00Z'}],determinations:[],documents:[],invoices:[],cashPayments:[],creditApplications:[]},display:{quantityUnit:'bbl',currency:'USD'},physical:{accepted:'1000',remaining:'0',owned:'1000'},cash:{payable:'-16000',receivable:'0',paid:'-60000',unissuedPayable:'0',unissuedReceivable:'0',balances:[{determinationId:'original',documentId:'invoice',amount:'-75000',paid:'-60000',applied:'0',open:'-15000',dueAt:'2027-02-02T00:00:00Z'},{determinationId:'adjustment',documentId:'note',amount:'-1000',paid:'0',applied:'0',open:'-1000',dueAt:'2027-02-05T00:00:00Z'}]},fee:null};
+   const ui=setupCrudeIndexedOperations({api:async(path,body)=>{calls.push({path,body});if(path.endsWith('/read'))return structuredClone(data);if(path==='time/inspect')return{candidates:[{instant:'2027-02-01T15:00:00Z',offset:'+00:00'}]};return{previewHash:'a'.repeat(64),calculation:{unchanged:false,data:path.includes('/payment/')?{amount:body.amount,allocations:body.allocations}:{receiptId:'receipt',price:{numerator:'76',denominator:'1',observations:[{ordinal:0,sourceCatalogId:'catalog',observationId:source,observedAt:'2027-01-01T12:00:00Z',value:'74'}]}}}};},act:async f=>{const j=f().catch(e=>failure=e.code);jobs.push(j);await j;},busy:()=>false,actor:()=>actor,zone:()=>'UTC',context:()=>({knowledgeMode:'current'}),retained:()=>undefined,host:()=>document.querySelector('#host'),queue:async c=>{if(c.path.endsWith('/determination'))throw Object.assign(Error('Sources changed'),{code:${JSON.stringify(staleCode)}});queued.push(c);},pending:()=>undefined,changed:()=>{}});
+   const field=n=>document.querySelector('[name="'+n+'"]'),edit=(n,v)=>{field(n).value=v;field(n).dispatchEvent(new Event('change',{bubbles:true}));},review=async()=>{document.querySelector('[data-command]').dispatchEvent(new Event('submit',{cancelable:true}));await Promise.all(jobs.splice(0));};
+   await ui.open('trade','2027-02-01');for(const [n,v]of Object.entries({kind:'determination',businessKey:'Final',effectiveAt:'2027-02-01T15:00',evidence:'Certificate',receipt:'receipt',stage:'final',dueAt:'2027-02-05'}))edit(n,v);
+   await review();document.querySelector('[data-record]').click();await Promise.all(jobs.splice(0));const rejectedDisabled=document.querySelector('[data-record]').disabled;
+   source='replacement-source';await review();const comparison=document.querySelector('[data-preview]').textContent;
+   edit('evidence','Edited economic review');await review();const editedComparison=document.querySelector('[data-preview]').textContent;
+   edit('kind','payment');edit('paymentMode','allocated');edit('amount','-16000');for(const [id,value]of [['original','-15000'],['adjustment','-1000']]){const input=document.querySelector('[data-allocation="'+id+'"]');input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+   await review();document.querySelector('[data-record]').click();await Promise.all(jobs.splice(0));actor='different';ui.sync();
+   return{failure,rejectedDisabled,comparison,editedComparison,queued,hidden:document.querySelector('[data-command]').hidden};
+  })()`);
+  assert.equal(result.failure,staleCode);assert.equal(result.rejectedDisabled,true);
+  assert.match(result.comparison,/reviewed-source/);assert.match(result.comparison,/replacement-source/);assert.match(result.comparison,/previously reviewed/);
+  assert.doesNotMatch(result.editedComparison,/previously reviewed/);assert.equal(result.hidden,true);
+  assert.equal(result.queued.length,1);assert.equal(result.queued[0].body.amount,'-16000');
+  assert.deepEqual(result.queued[0].body.allocations,[{determinationId:'original',amount:'-15000'},{determinationId:'adjustment',amount:'-1000'}]);
+ });
+});
+
 test('indexed operations preserve booked due coordinates, fee direction and review scope',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
   const result=await evaluate(`(async()=>{

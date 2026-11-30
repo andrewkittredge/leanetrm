@@ -1,5 +1,35 @@
 # Final daily gas cash determinations
 
+## Accruals, statements and accounting
+
+These are commercial billing obligations. Supported selected-quantity valuation
+separately estimates expected/accrued cash, and billing compares contractual,
+scheduled and final quantities. A final bill is not automatically matched to the
+valuation accrual or to an anticipated/received external statement. Full shadow
+P&L monetary reconciliation remains open, as do WACOG inventory costing and
+accounting journal posting. See
+[gas accounting coverage](accounting-policy-boundary.md#current-gas-accounting-coverage).
+
+## Amended trades (D471)
+
+Reviewed billing resolves a payment slot and gas day to the head revision's
+binding that governs that day. It uses that instrument's payment, obligation,
+fixing and booked quantity; a retained day is billed or corrected under its
+original instrument. Claim reads include `instrumentId`, and determinations
+reference the exact revision binding. The billing writer serializes with
+amendments so a concurrent change cannot redirect the reviewed claim.
+
+[Monthly bills](gas-monthly-bills.md) can gather determinations across these
+bindings. D475–D477 add binding-specific recorded payments and billing through
+worklists, discovery, scheduled jobs and dispatched lifecycle actions. A saved job
+keeps the days its binding still governs; moved days and evaluations made before
+the amendment's terms were in force refuse explicitly and are rescheduled by the
+next scan. See [running amendments](physical-gas-side.md#running-amendments-d470).
+The [D471 verification record](verification.md#gas-billing-across-bindings-d471)
+states the bounded checks and remaining coverage gaps, including indexed and
+quantity-part billing across bindings. This requires migration 0418 and is newer
+than the [verified hosted release](hosted-pilot.md#verified-release-baseline).
+
 ## Pricing-entry profiles (D447, D459)
 
 `gas_final_daily_fixed_cash_v1` retains its original boundary: share one, no

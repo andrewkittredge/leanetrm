@@ -1,5 +1,16 @@
 # Jobs, workers and infrastructure
 
+## Close-driven sweep scope
+
+[#414](https://github.com/zerodrift/leanetrm/pull/414), merged through
+[#409](https://github.com/zerodrift/leanetrm/pull/409), adds a
+real lifecycle scheduler to interactive previews and explicit close-sweep
+enrollments for futures margin, option expiry and swap determination. Enrollments
+select books, close session, day window, action policies and physical-delivery
+participation. Jobs displays assessed occurrence outcomes; replaced closes and
+pending/retried children retain their explicit rules. Hosted Compose/Swarm
+scheduler installation remains separate from these merged preview capabilities.
+
 Jobs & Infrastructure manages scheduled jobs and, when registered, a risk
 worker pool. The pool has been exercised on a disposable three-VM Swarm,
 including drain and worker replacement. Target-host capacity and production
@@ -540,7 +551,8 @@ consumer. Its processing instant/business date replace the recorded-close input
 only for that product. Exact source policies and retained booking terms drive
 the shared billing/reconciliation operation. Recurring scopes use existing
 jobs/runs, first-admitted inputs, owner quotas and one-off children; they do not
-generalize the close-based tasks below into recurring financial calendars.
+generalize the close-based tasks below into recurring financial calendars;
+D493 sweeps add recurring close-triggered dispatch of those tasks.
 See [gas processing](gas-cash-billing.md#reconciliation-and-scheduled-processing-d459)
 for fixed-window reassessment, backpressure, updates and partial result semantics.
 
@@ -596,5 +608,110 @@ The disposable native qualification exercises real physical-future manual,
 review and automatic tasks, exact-version and semantic retries, capability
 intersection, first-wait/read deadline expiry, malformed review scope/hash, and
 rollback of real financial work without its exact task result. It also probes
-helper metadata/privilege drift and public function identity. Product-specific
-option/swap worker and complete app/browser qualification remain separate gates.
+helper metadata/privilege drift and public function identity. The native
+option-expiry check also runs the built worker binary (D492). The swap worker and
+complete app/browser qualification remain separate gates.
+
+## Local preview scheduler (D492)
+
+An interactive standard preview runs the real scheduler. For the baseline
+catalog, and for the exchange example when `--with-exchange` loads it, the
+preview registers a scheduler login, a separate runtime login, a service
+principal and the `automation.workers` and `automation.pilot_runtime_logins`
+rows. It then starts `OpenEtrm.Worker` with private connection files and that
+catalog's manifest, and waits until the worker's host has started; a worker
+that exits during startup stops the preview with its log. A scheduler that stops
+later is reported with its log. Ctrl+C stops the schedulers with the preview.
+
+The service role holds only the permissions lifecycle occurrences execute with:
+`RunJobs`, `ReadMarketData`, `ReadTrades`, `AmendTrade`, `BookTrade`,
+`ReadGasOwnedHoldings` and `RecordGasOwnedHoldings`. A task still runs under the
+intersection with its owner's and delegator's authority. The service cannot
+publish closes, so generated pilot-close and close-book risk jobs saved in the
+preview are not claimed.
+
+The preview saves synthetic demo policies through `lifecycle/policies/save`:
+listed-option expiry automatic in the exchange example; futures margin on
+review in both catalogs; swap period determination and daily gas billing on
+review in the baseline. They make the existing configuration paths executable:
+a listed option's saved profile, a future's margin adoption or a swap profile,
+then a one-off task against a recorded close, and gas billing tasks and their
+recurring Daily gas processing enrollments (D459), which need no close. The
+startup output names each scheduler and its policies.
+
+`--no-build` refuses to start unless `src/OpenEtrm.Worker` is built and its
+copies of the API assemblies match the API build, because the worker runs the
+API's own operations. Worker-only source edits are not detected, as with any
+other `--no-build` output. This applies to interactive standard previews,
+`--regional-seed-startup-check` and `--scheduler-check`.
+
+Qualified so far: `--scheduler-check` confirms, for both catalogs, the stated
+policies, an idempotent repeated seed, exactly one scheduler with a lifecycle
+runtime, and a readiness job completed by that scheduler. The native
+option-expiry check runs the built worker binary with the same service identity
+for an automatic expiry. A review-mode task and a task saved through the
+preview's HTTP or browser path have not yet been run by the preview scheduler.
+
+Remaining work:
+
+- A task whose service or owner lacks a required capability is never claimed:
+  `automation.claim_lifecycle_next` skips it before its expiry and reconciliation
+  steps, so it stays active, counts toward the owner's quota and is not expired.
+  Thirty-two such tasks in a workspace fill the claim window and starve eligible
+  lifecycle tasks. Correcting this needs a reviewed migration.
+- The hosted compose file has no scheduler, and the Swarm scheduler has no
+  lifecycle runtime files. Enabling either is a separately reviewed release step.
+- The lifecycle runtime is still configured through variables named for pilot
+  closes (`OPENETRM_PILOT_RUNTIME_CONNECTION_FILE`, `OPENETRM_PILOT_MANIFEST_FILE`).
+
+## Close-triggered lifecycle sweeps (D493)
+
+**Jobs → Close lifecycle sweep** enrolls one close session, a business-day window
+of at most 366 days, explicit books and actions (futures margin, listed-option
+expiry, swap period determination), the futures margin policy when futures are
+swept, whether physically delivered occurrences are dispatched, page and dispatch
+limits, child timeout and attempts, and a polling interval of 60 to 3,600
+seconds. `GET /api/lifecycle/sweeps/choices` lists the sessions, the books visible
+now, the latest futures margin policies and the caller's permissions;
+`POST /api/lifecycle/sweeps/enroll` saves through
+`automation.save_close_sweep_enrollment`, idempotently by request id.
+
+The scheduler claims a due enrollment like any lifecycle task. For a sweep, the
+worker calls `automation.run_close_sweep_page()` and publishes its outcome as the
+run's discovery result in the same transaction; SQL alone lists, assesses and
+dispatches the page:
+
+- The page works on the close in progress, else the oldest close in force for the
+  session whose business day is in the window and whose publication order is above
+  the last close swept. A replaced close is left, including one in progress; its
+  replacement is swept in turn.
+- Trades are read at the run's admitted context and the close instant. Candidates
+  are adopted margin occurrences after the trade's execution (or at it when the
+  policy includes the opening) and at or before the close instant, held options
+  whose contract expired by then, and configured swap periods ended by the close's
+  business day. Occurrences with a native outcome are not listed.
+- Each candidate is recorded as `ready`, `configuration_required` (an option without
+  a profile) or `physical_delivery_excluded` before any dispatch.
+  A ready one becomes a one-off child anchored to that close, under the trade's
+  own policy (futures: the enrollment's); `automation.create_lifecycle_job_scoped`
+  admits a sweep child only as that exact assessment of the running page.
+- One child exists per enrollment, close and occurrence, and a child still waiting or
+  awaiting a person's action stands for its occurrence at later closes; a failed
+  child does not, so the next close retries it. A product refusal of one
+  child is recorded and the page continues; authority and fence failures abort the
+  page and keep its cursor. The dispatch limit and owner quota defer the rest and
+  retry in 60 seconds; a full page continues in a second; a finished close
+  advances the enrollment and the next close follows in a second, otherwise the
+  enrollment waits for its interval.
+
+Scan runs have trade and gas holdings writes denied and cannot execute native
+actions. A revision of the same session continues after the closes already swept. Children run under the ordinary owner, delegator and service
+intersection. A sweep carries `BookTrade` when it sweeps options and the gas
+holdings permissions when it dispatches physical delivery; a child inherits that
+capability set. The job's lifecycle outcome states the session, window, actions
+and close swept through, and lists every assessed occurrence in a table.
+
+Remaining work: book- or desk-level policies in place of per-trade configuration,
+a report of business days whose cutoff passed without a recorded close, an
+end-of-day status view across sessions, and the unclaimed-task starvation recorded
+under D492, which applies to sweep children too.

@@ -4,6 +4,13 @@ D380 admits a bounded full-month, already-started fixed physical power contract
 through the existing Instrument/Side booking and valuation operations. It does
 not implement cash settlement, invoicing, physical inventory or futures margin.
 
+This bridge reconciles prices for unchanged contractual quantities and terms.
+It does not explain actual-versus-forecast physical quantity changes or match
+ISO statement charge codes, uplift and resettlement amounts. PPA cash previews
+and overdue/delivered valuation measures are separate consumers; none supplies
+a complete shadow P&L-to-statement workflow or accounting journal. See
+[power accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 `in_term_fixed_power_contractual_v1` is an explicit new-booking admission: hourly
 contractual MW, one complete active calendar month, profile quantity, flat fixed
 consideration, no normalization or discounting, monthly unadjusted payment on

@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import type {DeliveryQuantityEvidence,TicketChoice} from './ticket-types.js';
 import {numberText} from './schedule-grid.js';
 
@@ -71,31 +72,31 @@ export function swingDetails(right:SwingReport,unit:string,currency:string,insta
  };
  section.append(table('Daily elections and delivery', ['Gas day','Election deadline',`Commercial (${unit})`,`Selected (${unit})`,'Commercial evidence','Selected quantity evidence','Delivery records','Assessment'],
   right.days.map(d=>[d.day,instant(d.exerciseAt),commercial(d),exact(d.selectedQuantity),
-   commercialEvidence(d),d.quantityEvidence.map(e=>`${e.source} · ${e.reference} · ${e.revisionId}`).join('\n')||'—',
-   d.operationalRecords.map(o=>`${o.kind} · ${o.status} · ${exact(o.quantity)} · ${o.evidence.reference} · ${o.evidence.revisionId}`).join('\n')||'—',assessment(d.state)]),[2,3]));
+   commercialEvidence(d),d.quantityEvidence.map(e=>`${friendly(e.source)} · ${e.reference} · ${e.revisionId}`).join('\n')||'—',
+   d.operationalRecords.map(o=>`${friendly(o.kind)} · ${friendly(o.status)} · ${exact(o.quantity)} · ${o.evidence.reference} · ${o.evidence.revisionId}`).join('\n')||'—',assessment(d.state)]),[2,3]));
  const drawer=el('details');drawer.className='swing-quant';drawer.append(el('summary','Quant details'));
  const policyTerms:[string,string][]=[];
  if(contract){
   const period=right.periods[0];
-  policyTerms.push(['Plan rule',contract.planRule],['Deadline rule',contract.deadlineRule],['Lead hours',String(contract.leadHours)],
-   ['Limit period',period.limitPeriod],['Total basis',period.totalBasis??contract.periodLabels.basis],
-   ['Changed-day rule',period.countRule??contract.periodLabels.changedDays]);
+  policyTerms.push(['Plan rule',friendly(contract.planRule)],['Deadline rule',friendly(contract.deadlineRule)],['Lead hours',String(contract.leadHours)],
+   ['Limit period',friendly(period.limitPeriod)],['Total basis',friendly(period.totalBasis??contract.periodLabels.basis)],
+   ['Changed-day rule',friendly(period.countRule??contract.periodLabels.changedDays)]);
  }
- drawer.append(facts([['Counted PV scope',right.scope],['Model',right.pricing.model],['Price assumption','One common lognormal price factor'],['Day count',right.pricing.dayCount],
-  ['Numerical grid',right.pricing.numericalPolicy],['Volatility convention',right.pricing.marksConvention],['Scenario','Base market · no scenario bump'],
-  ['Quantity selection',right.quantityPolicy],...policyTerms,['Daily limits',`${range(right.dailyMinimum,right.dailyMaximum)} ${unit}`],['Planning step',`${exact(right.planningStep)} ${unit}`],
+ drawer.append(facts([['Counted PV scope',friendly(right.scope)],['Model',friendly(right.pricing.model)],['Price assumption','One common lognormal price factor'],['Day count',friendly(right.pricing.dayCount)],
+  ['Numerical grid',friendly(right.pricing.numericalPolicy)],['Volatility convention',friendly(right.pricing.marksConvention)],['Scenario','Base market · no scenario bump'],
+  ['Quantity selection',friendly(right.quantityPolicy)],...policyTerms,['Daily limits',`${range(right.dailyMinimum,right.dailyMaximum)} ${unit}`],['Planning step',`${exact(right.planningStep)} ${unit}`],
   ['Time steps',String(right.work.factorSteps)],['Maximum price nodes',String(right.estimate.maximumPriceNodes)],
   ['Maximum volume states',String(right.work.maximumStates)],['Counted operations',String(right.work.operations)],
   ['Counted workspace (bytes)',String(right.work.peakBytes)],['Estimated operations',String(right.estimate.operations)],['Estimated workspace (bytes)',String(right.estimate.peakBytes)]]));
  if(right.forwardInputs.length)drawer.append(table('Forward inputs',['From','To','Curve','Contract','Price','Observations'],
-  right.forwardInputs.map(f=>[f.from,f.to,f.market.curve.code,f.market.contract.id,exact(f.price),f.observations.map(o=>o.id).join(', ')]),[4]));
+  right.forwardInputs.map(f=>[f.from,f.to,friendly(f.market.curve.code),f.market.contract.id,exact(f.price),f.observations.map(o=>o.id).join(', ')]),[4]));
  if(right.marks.length)drawer.append(table('Monthly volatility marks',['Month','Curve','Definition revision','Volatility','Mark revision'],
-  right.marks.map(m=>[m.month,m.curve.code,m.curve.revision.revisionId,exact(m.volatility),m.revisionId]),[3]));
+  right.marks.map(m=>[m.month,friendly(m.curve.code),m.curve.revision.revisionId,exact(m.volatility),m.revisionId]),[3]));
  drawer.append(el('h4','Intrinsic comparison'));
  if(right.comparison){
   const plan=right.comparison;
   drawer.append(facts([['Forward plan value',`${exact(plan.amount)} ${currency}`],['Planned days',String(plan.plannedDays)],
-   ['Unassessed days',String(plan.unassessedDays)],['Plan rule',plan.model],['Comparison scope',plan.scope]]));
+   ['Unassessed days',String(plan.unassessedDays)],['Plan rule',friendly(plan.model)],['Comparison scope',friendly(plan.scope)]]));
  }else drawer.append(el('p','No assessed plan'));
  drawer.append(
   table('Current forward strip and intrinsic plan',['Gas day',contract?`Forward (${contract.priceUnit})`:'Forward',`Physical per unit (${currency})`,`Fixed per unit (${currency})`,`Intrinsic plan (${unit})`],

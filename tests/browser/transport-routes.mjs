@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {withOwnedBrowser} from './owned-browser.mjs';
+import {openRecord,recordsReady} from './operation-records.mjs';
 
 const q=JSON.stringify,R='transport-routes',C='transport-capacity';
 const selector=(consumer,name)=>`[data-${consumer}=${name}]`;
@@ -81,7 +82,7 @@ async function run(a){
   }
   const key=consumer===R?'routeId':'entitlementId';await wait(`${consumer===R?'routeSource':'capacitySource'}?.${key}===${q(call.result[key])}&&${idle}`,60000);return call;
  }
- async function selectRoute(id){await set(selector(R,'route'),id);await wait(`routeSource?.routeId===${q(id)}&&!document.querySelector('[data-transport-routes=route]').disabled&&${idle}`,60000);}
+ async function selectRoute(id){await openRecord({wait,click},R,id);await wait(`routeSource?.routeId===${q(id)}&&${recordsReady('transport-routes')}&&${idle}`,60000);}
  async function refreshRoute(id){await click('[data-facilities-view=route]',60000);await selectRoute(id);await click(selector(R,'refresh'),60000);await wait(`routeSource?.routeId===${q(id)}&&${idle}`,60000);}
  const definition=structuredClone(f.definition);delete definition.routeId;
  definition.nodes=definition.nodes.map(({nodeId,...row})=>row);
@@ -122,13 +123,13 @@ async function run(a){
   await check((fresh?'fresh semantic acknowledgement':'original-operation replay')+' preserves current heads and memberships without a synthetic zero assessment',`routeSource.facts.stateVersion===${q(before.stateVersion)}`);
  }
  await acknowledge(firstPreview,firstRecord,{fresh:true});await acknowledge(firstPreview,firstRecord);
- await set(selector(R,'route'),'');await wait(`!routeSource?.routeId&&${idle}`,60000);
+ await openRecord({wait,click},R,'');await wait(`!routeSource?.routeId&&${idle}`,60000);
  const secondDefinition=structuredClone(definition);secondDefinition.businessKey='synthetic_browser_route_b';await review(R,'define',secondDefinition);const secondRecord=await record(R),other=secondRecord.result.routeId;
  await check('another immutable route cannot adopt logical source streams already owned by the first route',"!Object.hasOwn(routeSource.forms,'plan')&&routeSource.facts.memberships.length===0&&routeSource.facts.plans.length===0");
  const occupied=await source(R),occupiedRequest={context:firstPreview.body.context,ownerId:occupied.ownerId,operationId:await evaluate('crypto.randomUUID()'),effectiveAt:f.effectiveAt,command:{kind:'plan',routeId:other,definitionId:occupied.facts.definition.id,expectedStateVersion:occupied.facts.stateVersion,admissionPolicy:'complete_current_sources_and_conserving_route_v1',...plan(occupied.facts,'synthetic_browser_route_plan_b')}};
  const denied=await post(R,'preview',occupiedRequest);assert.ok(denied.status>=400&&denied.status<500,JSON.stringify(denied));assert.equal(denied.value.code,'gas_transport_route_membership');
  const entry=(await source(R)).facts.sourceCapacities.find(c=>c.entitlement.business_key==='synthetic_route_entry');
- async function capacity(id){await click('[data-facilities-view=transport]',60000);await set(selector(C,'entitlement'),id);await wait(`capacitySource?.entitlementId===${q(id)}&&!document.querySelector('[data-transport-capacity=entitlement]').disabled&&${idle}`,60000);return (await source(C)).facts;}
+ async function capacity(id){await click('[data-facilities-view=transport]',60000);await openRecord({wait,click},C,id);await wait(`capacitySource?.entitlementId===${q(id)}&&${recordsReady('transport-capacity')}&&${idle}`,60000);return (await source(C)).facts;}
  const oldCapacity=await capacity(entry.entitlement.id),head=oldCapacity.plans[0];
  const claims=oldCapacity.claims.map(c=>({pathId:c.path_id,receiptFrom:c.receipt_from,receiptTo:c.receipt_to,receiptQuantity:c.receipt_quantity,deliveryFrom:c.delivery_from,deliveryTo:c.delivery_to,deliveryQuantity:c.delivery_quantity}));
  await review(C,'plan',{businessKey:head.business_key,expectedPreviousId:head.id,claims,evidence:'Synthetic same-quantity source correction with a new native revision'});await record(C);
@@ -159,13 +160,13 @@ async function run(a){
  await selectRoute(id);await acknowledge(adoptedPreview,adoptedRecord);await acknowledge(adoptedPreview,adoptedRecord,{fresh:true});
  await check('receipt-first replay of old accepted adoption does not reinstall released memberships',"routeSource.facts.plans[0].kind==='release'&&routeSource.facts.plans[0].revision===3&&routeSource.facts.memberships.length===0");
  await selectRoute(other);await click('#profile-open');await set('#zone','America/Chicago');await click('#profile-save',60000);
- await check('only backend-declared instant columns and the knowledge cut use the selected local zone',"[...document.querySelectorAll('[data-transport-routes=inspection] td')].some(cell=>cell.title.startsWith('2020-12-20T01:00:00')&&cell.textContent.includes('2020-12-19'))&&document.querySelector('[data-transport-routes=context]').title===routeSource.context.knownAt&&document.querySelector('[data-transport-routes=context]').textContent.includes('America/Chicago')&&document.querySelector('[data-transport-routes=inspection]').textContent.includes('3600000000')");
+ await check('only backend-declared instant columns and the knowledge cut use the selected local zone',"[...document.querySelectorAll('[data-transport-routes=inspection] td')].some(cell=>cell.title.startsWith('2020-12-20T01:00:00')&&cell.textContent.includes('Dec 19, 2020')&&cell.textContent.includes('7:00 PM CST'))&&document.querySelector('[data-transport-routes=context]').title===routeSource.context.knownAt&&document.querySelector('[data-transport-routes=context]').textContent.includes('America/Chicago')&&document.querySelector('[data-transport-routes=inspection]').textContent.includes('3600000000')");
  await evaluate("[...document.querySelectorAll('[data-transport-routes=inspection] h3')].find(heading=>heading.textContent.endsWith('Delivery timing and rate')).closest('section').scrollIntoView({block:'start'})");await shot('transport-route-local-time');
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await click('[data-route-command=plan]',60000);
  await pick("document.querySelector('[data-transport-routes=editor]')",'flows','entries');await evaluate("document.querySelector('[name=flows]').closest('.operation-field').querySelector(':scope > button').click();document.querySelector('[data-operation-entry=flows]').scrollIntoView({block:'start'})");
  await check('phone source mapping keeps the exact saved segment and native claim controls visible without copied financial terms',`${fitsWidth}&&document.querySelector('[data-operation-entry=flows] [name=segmentId]')&&document.querySelector('[data-operation-entry=flows] [name=claimId]')&&!document.querySelector('[data-transport-routes=editor] [name=receiptQuantity]')`);await shot('transport-route-mobile');
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});await click('#as-of-context>summary');await click('#date-context-latest',60000);await click('#apply-view-context',60000);
- await wait(`routeSource?.historical===true&&!document.querySelector('[data-transport-routes=route]').disabled&&${idle}`,60000);await selectRoute(other);
+ await wait(`routeSource?.historical===true&&${recordsReady('transport-routes')}&&${idle}`,60000);await selectRoute(other);
  await check('retained Route inspection is read only under the selected exact graph and business context',`routeSource.routeId===${q(other)}&&routeSource.historical===true&&[...document.querySelectorAll('[data-route-command]')].every(button=>button.disabled)&&routeCalls.filter(call=>call.path==='/api/gas/transport/routes/read').at(-1).body.context.knowledgeMode==='retained'&&document.querySelector('#snapshot').value===''`);
  await check('the full route workflow has no hidden physical facility, owned-stock, financial ticket or price evaluation read',"routeCalls.every(call=>!call.path.startsWith('/api/facilities/')&&!call.path.startsWith('/api/gas/owned/')&&!call.path.startsWith('/api/tickets/')&&!['/api/evaluate','/api/history','/api/price-inspection'].includes(call.path))");
 }

@@ -35,7 +35,8 @@ public static partial class CustomCurves
             var data=await database.Read(connection,ct,selectedRevision:revision,observationIds:[],includeCalendarDays:false);
             _=await store.References(connection,definition,data,ct);
             var versions=(await store.Read(connection,ct)).ToDictionary(v=>(v.Id,v.Version));
-            return Results.Ok(new{definition,description=DescribeComposition(body.Composition,versions)});
+            var description=DescribeComposition(body.Composition,versions);
+            return Results.Ok(new{definition,description=description.OriginalText(),descriptionParts=description});
         }));
         api.MapGet("/custom-curves/activation",(HttpContext c,Guid curveId)=>operation(c,"ReadMarketData",null,async(connection,pin,ct)=>
             Results.Ok(new{plan=await activations.Read(connection,curveId,ct)})));

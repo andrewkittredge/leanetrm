@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 import {infrastructureStatus} from './infrastructure-view.js';
 
@@ -53,7 +54,7 @@ export function setupWorkerPool(options:Options){
   async function logs(stream:'worker'|'node'){
     const version=++generation,identity=options.identity();log.replaceChildren();log.hidden=false;log.className='infra-console';
     const header=append(log,'div');header.className='card-heading';
-    append(header,'h4',stream==='worker'?'Worker application log':'Swarm node events');
+    append(header,'h4',stream==='worker'?'Worker application log':'Server events');
     const controls=append(header,'div');controls.className='infra-actions';
     const reload=button(controls,'Refresh logs',()=>logs(stream));reload.disabled=true;
     const close=append(controls,'button','Close console');close.type='button';close.className='secondary';close.onclick=closeConsole;
@@ -84,17 +85,17 @@ export function setupWorkerPool(options:Options){
     if(!pool){selectedTask=null;append(panel,'p','No managed risk worker pool is registered.');}
     else{
       const summary=append(panel,'div');summary.className='infra-metrics';
-      for(const [label,value] of [['Requested',String(pool.desired)],['Swarm replicas',String(pool.observed??'Unknown')],['Installed maximum',String(pool.maximum)]]){
+      for(const [label,value] of [['Requested',String(pool.desired)],['Configured replicas',String(pool.observed??'Unknown')],['Installed maximum',String(pool.maximum)]]){
         const metric=append(summary,'div');append(metric,'span',label+': ');append(metric,'strong',value);
       }
-      const observation=append(panel,'p',pool.observedAt?'Last controller observation: '+options.instant(pool.observedAt):'Awaiting controller observation.');observation.className='field-help';
+      const observation=append(panel,'p',pool.observedAt?'Status checked: '+options.instant(pool.observedAt):'Awaiting controller observation.');observation.className='field-help';
       if(pool.diagnostic){const diagnostic=append(panel,'p',pool.diagnostic.replaceAll('_',' '));diagnostic.className='infra-notice';diagnostic.setAttribute('role','status');}
       const controls=append(panel,'div');controls.className='infra-actions';
       if(pool.canScale){
         for(let count=1;count<=pool.maximum;count++)button(controls,'Run '+count+(count===1?' worker':' workers'),()=>options.scale(pool,count));
         button(controls,'Stop after current jobs',()=>options.scale(pool,0));
       }else append(controls,'span','Worker capacity is read-only for your current access.').className='field-help';
-      append(panel,'p','Stopping closes new claims and lets current jobs finish. Queued jobs remain available when workers resume.').className='field-help';
+      append(panel,'p','Configured replicas are the last observed service setting; task heartbeats below show worker activity. Stopping closes new claims and lets current jobs finish. Queued jobs remain available when workers resume.').className='field-help';
       const map=append(panel,'div');map.className='infra-workload-map';map.setAttribute('aria-label','Observed worker assignments');
       for(const task of pool.tasks){
         const card=append(map,'article');card.className='infra-workload-node';
@@ -113,7 +114,7 @@ export function setupWorkerPool(options:Options){
       function inspect(task:WorkerTask){
         selectedTask=task.id;detail.replaceChildren();detail.hidden=false;
         append(detail,'h4','Worker '+task.id);
-        append(detail,'p',task.node+' · '+task.state+' · '+(task.seen?'Last heartbeat '+options.instant(task.seen):'Awaiting heartbeat'));
+        append(detail,'p',task.node+' · '+friendly(task.state)+' · '+(task.seen?'Last heartbeat '+options.instant(task.seen):'Awaiting heartbeat'));
         if(task.workload){
           const work=task.workload;
           append(detail,'h4',workloadName(work));append(detail,'p',requestedWork(work)+' · attempt '+work.attempt);

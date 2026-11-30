@@ -73,13 +73,19 @@ class SwingOracleChecks(unittest.TestCase):
                         raise reading
                     return reading
                 process.poll.side_effect = lambda: None if readings else 0
+                def wait(timeout=None):
+                    if timeout is not None:
+                        raise subprocess.TimeoutExpired(['worker'], timeout)
+                    return process.returncode
+                process.wait.side_effect = wait
                 with patch.object(subprocess, 'Popen', return_value=process), \
                      patch.object(subprocess, 'run', side_effect=sample), patch('time.sleep'):
                     with self.assertRaises((RuntimeError, OSError)):
                         run_preview.measure_worker(['worker'], None, {}, 1)
                 self.assertEqual([valid], readings)
                 process.kill.assert_called_once()
-                process.wait.assert_called_once()
+                self.assertEqual(2 if failure in lost else 1, process.wait.call_count)
+                self.assertEqual({}, process.wait.call_args.kwargs)
 
     def test_worker_rss_start_race_accepts_zero_until_the_worker_first_runs(self):
         # A started process has no resident pages until it runs: Linux reports it runnable (R) or waiting on its image (D).
@@ -135,6 +141,54 @@ class SwingOracleChecks(unittest.TestCase):
                 run_preview.measure_worker(['worker'], None, {}, 1)
         process.kill.assert_not_called()
         process.wait.assert_called_once()
+
+    def test_worker_rss_zero_runnable_sample_requires_confirmed_exit(self):
+        # Linux can release the pages before ps observes the process's exit state.
+        for state, values, exit_code in product(('R', 'D'), ([], [128, 256]), (0, 9)):
+            with self.subTest(state=state, values=values, exit_code=exit_code):
+                process = Mock(pid=123, returncode=exit_code)
+                reads = [subprocess.CompletedProcess(['ps'], 0, f'{value} R') for value in values]
+                reads.append(subprocess.CompletedProcess(['ps'], 0, f'0 {state}'))
+                process.poll.side_effect = lambda: None if reads else exit_code
+                with patch.object(subprocess, 'Popen', return_value=process), \
+                     patch.object(subprocess, 'run', side_effect=lambda *a, **kw: reads.pop(0)), patch('time.sleep'):
+                    if exit_code:
+                        with self.assertRaises(subprocess.CalledProcessError) as error:
+                            run_preview.measure_worker(['worker'], None, {}, 1)
+                        self.assertEqual(exit_code, error.exception.returncode)
+                    elif values:
+                        self.assertEqual((128, 256), run_preview.measure_worker(['worker'], None, {}, 1))
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'positive RSS'):
+                            run_preview.measure_worker(['worker'], None, {}, 1)
+                process.kill.assert_not_called()
+                process.wait.assert_called_once()
+
+    def test_worker_rss_waits_briefly_for_exit_after_pages_are_released(self):
+        # ps can report zero while the kernel still reports the exiting child as runnable.
+        for state, exit_code in product(('R', 'D'), (0, 9)):
+            with self.subTest(state=state, exit_code=exit_code):
+                process = Mock(pid=123, returncode=None)
+                reads = [subprocess.CompletedProcess(['ps'], 0, text)
+                         for text in ('128 R', '256 R', f'0 {state}')]
+                process.poll.side_effect = lambda: process.returncode
+                def finish(timeout=None):
+                    if timeout is not None:
+                        self.assertGreater(timeout, 0)
+                        self.assertLessEqual(timeout, 1)
+                        process.returncode = exit_code
+                    return process.returncode
+                process.wait.side_effect = finish
+                with patch.object(subprocess, 'Popen', return_value=process), \
+                     patch.object(subprocess, 'run', side_effect=lambda *a, **kw: reads.pop(0)), patch('time.sleep'):
+                    if exit_code:
+                        with self.assertRaises(subprocess.CalledProcessError) as error:
+                            run_preview.measure_worker(['worker'], None, {}, 2)
+                        self.assertEqual(exit_code, error.exception.returncode)
+                    else:
+                        self.assertEqual((128, 256), run_preview.measure_worker(['worker'], None, {}, 2))
+                process.kill.assert_not_called()
+                self.assertEqual([], reads)
 
     def test_worker_process_timeout_and_unsuccessful_exit_are_reaped(self):
         process = Mock(pid=123, returncode=None)

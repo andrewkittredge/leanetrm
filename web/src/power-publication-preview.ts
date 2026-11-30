@@ -1,5 +1,6 @@
 import {userTime} from './user-time-display.js';
 import {button,choices,element,field,group,help,input,resultTable,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
+import {referenceName,displayName,friendly} from './market-view.js';
 import {utcMicrosecondText} from './price-authoring-model.js';
 
 type Reference={revision:{catalogId:string;revisionId:string};code:string};
@@ -13,7 +14,7 @@ type ProductInspection={capture:Inspection;product:ProductChoice;block:string;av
  expectedIntervals:number;missingIntervals:number;complete:boolean;state:string;formattedAverage:string|null;
  days:{operatingDate:string;expectedIntervals:number;missingIntervals:number;state:string;formattedAverage:string|null}[]};
 
-export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOptions,selection:()=>Publication|undefined){
+export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOptions,selection:()=>Publication|undefined,label=(key:Reference)=>referenceName(undefined,key.code)){
  const fields=element('fieldset');fields.className='price-authoring-preview';
  fields.append(element('h3','Captured hourly prices'),help('Inspect a possible match to an existing PJM hourly source. This does not save a source binding or qualify prices as final settlements.'));
  const index=select('power-publication-index'),source=select('power-publication-source'),market=select('power-publication-market');
@@ -36,7 +37,7 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
  function ticket(){const at=generation,key=contextKey(),values=inputs();return ()=>at===generation&&key===contextKey()&&values===inputs();}
  function reset(){
   clear();context=contextKey();const p=selection();
-  choices(index,p?.indices.map(i=>({value:i.key.code,label:i.key.code}))??[]);
+  choices(index,p?.indices.map(i=>({value:i.key.code,label:label(i.key)}))??[]);
   choices(source,[]);choices(market,[{value:'DA',label:'Day-ahead'},{value:'RT',label:'Real-time'}]);
   products=[];choices(product,[]);choices(block,[]);choices(averaging,[]);
   from.value=through.value=known.value='';sync();
@@ -49,7 +50,7 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
  async function loadSources(){
   clear();choices(source,[]);const valid=ticket();
   const catalog=await o.api<{sources:Source[]}>('power-imports');if(!valid())return;
-  choices(source,catalog.sources.filter(s=>s.provider==='PJM'&&s.minutes===60).map(s=>({value:s.id,label:`${s.name} · ${s.market}`})));
+  choices(source,catalog.sources.filter(s=>s.provider==='PJM'&&s.minutes===60).map(s=>({value:s.id,label:`${displayName(s.name)} · ${s.market}`})));
  }
  function captureRequest(){
   const p=selection();
@@ -81,8 +82,8 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
   clear();products=[];choices(product,[]);choices(block,[]);choices(averaging,[]);const valid=ticket();
   const catalog=await o.api<{products:ProductChoice[];blocks:{code:string;name:string}[];averaging:{code:string;name:string}[]}>(`price-publications/power/products?snapshotId=${encodeURIComponent(o.snapshot())}`);
   if(!valid())return;products=catalog.products;
-  choices(product,products.map(p=>({value:`${p.code}:${p.version}`,label:`${p.name} · v${p.version}`})));
-  choices(block,catalog.blocks.map(b=>({value:b.code,label:b.name})));choices(averaging,catalog.averaging.map(a=>({value:a.code,label:a.name})));
+  choices(product,products.map(p=>({value:`${p.code}:${p.version}`,label:`${displayName(p.name)} · v${p.version}`})));
+  choices(block,catalog.blocks.map(b=>({value:b.code,label:displayName(b.name)})));choices(averaging,catalog.averaging.map(a=>({value:a.code,label:displayName(a.name)})));
  }
  async function inspectProduct(){
   clear();const capture=captureRequest(),p=products.find(p=>`${p.code}:${p.version}`===product.value);
@@ -94,8 +95,8 @@ export function setupPowerPublicationPreview(host:HTMLElement,o:PriceAuthoringOp
    throw Error('The product response did not match the selected product and averaging policy.');
   result.append(help(`Selected-product coverage · ${response.expectedIntervals} expected intervals · ${response.missingIntervals} missing.`),
    help(`Native-hour average · ${response.formattedAverage??'Unavailable'} ${response.capture.unitLabel}. This diagnostic is not an official monthly exchange fixing.`),
-   help(`Delivery calendar · ${response.calendar.code} · Holidays in range: ${response.calendar.holidays.join(', ')||'none'}`));
-  const days=element('div');resultTable(days,['Operating date','Selected intervals','Missing','State',`Native-hour average · ${response.capture.unitLabel}`],response.days.map(d=>[d.operatingDate,String(d.expectedIntervals),String(d.missingIntervals),d.state,d.formattedAverage]));result.append(days);
+   help(`Delivery calendar · ${friendly(response.calendar.code)} · Holidays in range: ${response.calendar.holidays.join(', ')||'none'}`));
+  const days=element('div');resultTable(days,['Operating date','Selected intervals','Missing','State',`Native-hour average · ${response.capture.unitLabel}`],response.days.map(d=>[d.operatingDate,String(d.expectedIntervals),String(d.missingIntervals),friendly(d.state),d.formattedAverage]));result.append(days);
   const evidence=element('details');evidence.append(element('summary','Captured hourly evidence'));renderCapture(evidence,response.capture);result.append(evidence);
  }
  return {reset,sync};

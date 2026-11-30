@@ -88,9 +88,10 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `${shown}.startsWith('This usage report is in a format this page does not read')&&document.querySelector('#ai-usage-report').hidden`);
 
   await fill();await submit('#ai-usage-form');
-  await check('a report sends exactly its zone, range and grouping, and states them with its UTC bounds',
+  const profileBound=day=>new Intl.DateTimeFormat('en',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Tokyo',timeZoneName:'short'}).format(new Date(day+'T00:00:00Z'));
+  await check('a report sends exactly its reporting zone, range and grouping, and displays its bounds in the profile zone',
     `JSON.stringify(${sent('/report')}.at(-1).body)===${JSON.stringify(JSON.stringify(request))}&&document.querySelector('#error').hidden&&!document.querySelector('#ai-usage-report').hidden`
-    +`&&document.querySelector('#ai-usage-bounds').textContent.startsWith('UTC · ${from} up to ${to}, not included · UTC ${from}T00:00:00+00:00 to ${to}T00:00:00+00:00 · by model · generated ')`);
+    +`&&document.querySelector('#ai-usage-bounds').textContent.startsWith(${JSON.stringify(`UTC · ${from} up to ${to}, not included · from ${profileBound(from)} to ${profileBound(to)} · by model · generated `)})`);
   await check("the report shows the API's currency references in its order, each with its rows, its provider tests and its summary, and this run's test priced",
     `(async()=>{const r=(await window.__api('settings/ai/usage/report',${JSON.stringify(request)})).data,shownSections=${sections},index=${mine};`
     +"if(index<0||shownSections.length!==r.currencies.length)return false;"
@@ -102,7 +103,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +"&&r.currencies[index].rows.some(x=>x.member.kind==='tests'&&x.calls.priced>=1)&&!!shownSections[index].querySelector('.chart canvas');})()");
   await check("a reader holding ReadMarketData sees this run's currency named as its reference data names it",
     `(async()=>{const r=(await window.__api('settings/ai/usage/report',${JSON.stringify(request)})).data;`
-    +`return ${sections}[${mine}].querySelector('h3').textContent.startsWith(${JSON.stringify(`${usd.displayCode} · ${usd.name}`)});})()`);
+    +`return ${sections}[${mine}].querySelector('h3').textContent.replace(/^Choice [1-9]\\d* · /,'')===${JSON.stringify(`${usd.displayCode} · ${usd.name}`)};})()`);
 
   // An export records the report it carries, which the audit lists; the CSV carries the exact reference.
   await persona(reader);
@@ -117,7 +118,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `(async()=>{const b=${sent('/export')}.at(-1)?.body,a=${audit},lines=${csv}.split('\\r\\n');`
     +`return ${sent('/export')}.length===${exported+1}&&Object.keys(b).sort().join()==='by,from,operationId,to,zone'&&a[0].operationId===b.operationId`
     +`&&lines.includes('"Generated","'+a[0].at+'"')&&lines.includes('"Export ID","'+b.operationId+'"')&&['"Usage report"','"Report format","usage_report_v1"','"Time zone","UTC"','"From","${from}"','"To, not included","${to}"','"Grouped by","Model"',`
-    +`'"Cost method","token_cost_v1"','"Ratio method","token_cost_report_v1"'].every(l=>lines.includes(l))&&lines.some(l=>l.includes(${tests}))`
+    +`'"UTC from","${from}T00:00:00+00:00"','"UTC to","${to}T00:00:00+00:00"','"Cost method","token_cost_v1"','"Ratio method","token_cost_report_v1"'].every(l=>lines.includes(l))&&lines.some(l=>l.includes(${tests}))`
     +`&&JSON.stringify(${auditRows}[0].slice(1))===${JSON.stringify(JSON.stringify(['Browser usage reader','UTC',from,to,'Model']))}&&!${retained}&&document.querySelector('#error').hidden;})()`);
   // A member name a spreadsheet could read as a formula; a stubbed answer adds one.
   await evaluate("window.__formula=true;window.__tracked1=window.fetch;window.fetch=async(...args)=>{const r=await window.__tracked1(...args);"

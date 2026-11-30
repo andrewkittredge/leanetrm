@@ -4,6 +4,8 @@ using System.Globalization;
 using OpenEtrm.Api;
 using OpenEtrm.MarketData;
 using var nativeInputs=NativeReadInputs.Open(args);
+if(args is ["--lng-certified-commands"]){LngCashCommandChecks.Run();return;}
+if(args is ["--crude-indexed-commands"]){CrudeIndexedCommandChecks.Run();return;}
 if(args is ["--currency-contracts"]){CurrencyContractChecks.Run();TradingBlotterChecks.Run();OptionPositionAnalyticsChecks.Run();return;}
 if(args is ["--currency-pivots"]){TradingBlotterChecks.Run();return;}
 if(args is ["--read-references"]){ReadReferenceChecks.Run();return;}
@@ -31,6 +33,7 @@ if(args is ["--gas-transport-financial-worker-verify",var financialTransportWork
 if(args is ["--gas-transport-financial-setup"]){GasTransportFinancialSetupChecks.Run();return;}
 if(args is ["--storage-facility-native",var storageFixture]){await StorageFacilityNativeChecks.RunNative(storageFixture);return;}
 if(args is ["--storage-facility-adapters"]){StorageFacilityAdapterChecks.Run();return;}
+if(args is ["--storage-facility-insight"]){StorageFacilityInsightChecks.Run();return;}
 if(args is ["--gas-transport-capacity-adapters"]){GasTransportCapacityAdapterChecks.Run();return;}
 if(args is ["--operational-business-context"]){OperationalBusinessContextChecks.Run();return;}
 if(args is ["--gas-transport-capacity-source"]){GasTransportCapacitySourceChecks.Run();return;}
@@ -149,6 +152,7 @@ if(args is ["--selected-rate-sources"]){SelectedRateSourceChecks.Run();return;}
 if(args is ["--context-resolution"]){ContextResolutionChecks.Run();return;}
 if(args is ["--unified-catalogue"]){UnifiedCatalogueChecks.Run();return;}
 if(args is ["--curve-version-inputs"]){CurveVersionInputChecks.Run();return;}
+if(args is ["--schedule-pivots"]){SchedulePivotAdapterChecks.Run();return;}
 if(args is ["--generic-schedules"]){await BookedScheduleReaderChecks.Run();return;}
 if(args is ["--delivery-setup-defaults"]){DeliverySetupDefaultsChecks.Run();return;}
 if(args is ["--market-calendar-demand"]){await MarketCalendarDemandChecks.Run();return;}
@@ -178,6 +182,7 @@ if(args is ["--schedule-preview"]){SchedulePreviewChecks.Run();return;}
 if(args is ["--ticket-description"]){TicketDescriptionChecks.Run();return;}
 if(args is ["--gas-swing-native-book",var prefixRoot,var prefixInput]){await GasSwingBookingFixture.Book(prefixRoot,prefixInput);return;}
 if(args is ["--gas-ticket"]){GasTicketChecks.Run();return;}
+if(args is ["--gas-payment-split"]){GasPaymentSplitChecks.Run();return;}
 if(args is ["--gas-park-loan-ticket"]){GasParkLoanTicketChecks.Run();GasParkLoanPortfolioChecks.Run();GasParkLoanPositionChecks.Run();GasParkLoanActionChecks.Run();return;}
 if(args is ["--gas-park-loan-balance-fee"]){GasParkLoanBalanceFeeAdapterChecks.Run();return;}
 if(args is ["--gas-park-custody"]){GasParkCustodyAdapterChecks.Run();GasParkCustodyDraftChecks.Run();GasParkCustodyPositionChecks.Run();return;}
@@ -248,6 +253,7 @@ if(args is ["--automation-controller",var connectionFile,var profileId])
 }
 
 if(args is ["--futures-execution"]){FuturesExecutionChecks.Run();return;}
+if(args is ["--hosted-configuration"]){HostedConfigurationChecks.Run();return;}
 
 if (args is ["--hosted-access"])
 {
@@ -271,12 +277,15 @@ if (args is ["--power-imports"])
 }
 if(args is ["--model-providers"]){await ModelProviderChecks.Run();return;}
 if(args is ["--turn-streams"]){await TurnStreamChecks.Run();return;}
-if(args is ["--blotter-stream"]){await BlotterStreamChecks.Run();return;}
+if(args is ["--blotter-pricing"]){await BlotterPricingChecks.Run();return;}
+if(args is ["--gas-blotter-context"]){GasBlotterContextChecks.Run();return;}
+if(args is ["--blotter-stream"]){GasBlotterContextChecks.Run();await BlotterPricingChecks.Run();await BlotterStreamChecks.Run();return;}
 
 if (args is ["--schedules"])
 {
     GasSourceInstrumentEvidenceChecks.Run();
     StorageFacilityAdapterChecks.Run();
+    StorageFacilityInsightChecks.Run();
     GasTransportCapacityAdapterChecks.Run();
     OperationalBusinessContextChecks.Run();
     GasTransportCapacitySourceChecks.Run();
@@ -329,6 +338,8 @@ if (args is ["--schedules"])
     AssistantWalkthroughChecks.Run();
     TradingBlotterChecks.Run();
     await TurnStreamChecks.Run();
+    await BlotterPricingChecks.Run();
+    GasBlotterContextChecks.Run();
     await BlotterStreamChecks.Run();
     PowerImportChecks.Run();
     SwapChangeReviewChecks.Run();

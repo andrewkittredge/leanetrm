@@ -17,7 +17,7 @@ test('a thermal plan shows the selected operating version and pricing profile be
   const trades={books:[],legalEntities:[],counterparties:[],convention:'right',canBook:true,facilityProfiles:[profile,{...profile,id:'west',name:'West profile',outputLocation:'Bus W',outputCurve:'Power W'}]};
   let last,authorized=true;const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>path.endsWith('power-trades/catalog')?trades:path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[facility]:facility,
    act:work=>(last=work()),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>'synthetic',trading:{available:()=>authorized,openTrade:async()=>{}}});
-  await widget.load();const choice=host.querySelector('select');choice.value='plant/4';choice.dispatchEvent(new Event('change'));await last;
+  await widget.load();while(!host.querySelector('.operating-facility-directory .tabulator-row'))await new Promise(r=>setTimeout(r,10));host.querySelector('.operating-facility-directory .tabulator-row').click();await last;
   const field=title=>[...host.querySelectorAll('label')].find(x=>x.firstChild.textContent===title)?.querySelector('select,textarea');
   const profileSelect=field('Thermal facility pricing profile'),plan=field('Supplied interval plan'),summary=host.querySelector('.operating-plan-facility');
   const before=!!(profileSelect.compareDocumentPosition(plan)&Node.DOCUMENT_POSITION_FOLLOWING),empty=profileSelect.value;
@@ -73,14 +73,15 @@ test('facility form preserves exact transport, backend side values and actor-spe
   for(const [title,value] of Object.entries({'Existing facility location':'existing','Operating clock':'utc','Native interval':'60','Power quantity (MW)':'mw','Energy quantity (MWh)':'mwh','Effective from (UTC, ending in Z)':'2031-01-01T00:00:00Z','Effective to (UTC, ending in Z)':'2032-01-01T00:00:00Z'}))state.set(title,value);
   const params={maximumChargeMw:'10.000000000001',maximumDischargeMw:'10',minimumStoredMwh:'0',maximumStoredMwh:'10',chargeEfficiency:'0.9',dischargeEfficiency:'0.9',meterBoundary:'grid_side_ac',lossPolicy:'zero_auxiliary_and_self_discharge',capacityPolicy:'fixed',simultaneousPolicy:'prohibited',chargingOrigin:'grid',throughputPolicy:'uncapped'};
   for(const [key,value] of Object.entries(params)){const control=host.querySelector('[data-field='+key+']');control.value=value;control.dispatchEvent(new Event(control.tagName==='SELECT'?'change':'input',{bubbles:true}));}
-  const forms=host.querySelectorAll('form');if(!forms[0].reportValidity())throw Error('The completed physical parameters did not validate.');forms[0].requestSubmit();await state.last;
-  for(const [title,value] of Object.entries({'First operating date':'2031-01-01','First native interval (one-based)':'1','Valuation':'fixed','One complete resource-right quantity for valuation':'right','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted'}))state.set(title,value);
+  const forms=host.querySelectorAll('form');if(!forms[0].reportValidity())throw Error('The completed physical parameters did not validate: '+[...forms[0].querySelectorAll(':invalid')].map(n=>n.closest('label')?.textContent+': '+n.value).join('; '));forms[0].requestSubmit();await state.last;
+  for(const [title,value] of Object.entries({'First operating date':'2031-01-01','First delivery interval (starting at 1)':'1','Valuation':'fixed','One complete resource-right quantity for valuation':'right','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted'}))state.set(title,value);
   await state.click('Use battery sale/purchase payment preset');
   for(const [index,side]of [...host.querySelectorAll('[data-operating-side]')].entries())for(const [title,value]of Object.entries({'Pricing':'fixed','Fixed-price quote':'energy','Fixed price':index===0?'100':'20','Monthly payment convention':'monthly_calendar_unadjusted','Payment days after delivery month':'18'}))state.set(title,value,side);
   for(const [key,value] of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'})){const control=host.querySelector('[data-field='+key+']');control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}));}
   state.set('Supplied interval plan','10,0,1\\n0,8.1,1');if(!forms[1].reportValidity())throw Error('The completed supplied plan did not validate.');forms[1].requestSubmit();await state.last;
-  return {error:state.error??null,save:state.requests.find(x=>x.path.endsWith('/save')).body,preview:state.requests.find(x=>x.path.endsWith('/preview')).body,closing:host.textContent.includes('Closing state quantity')&&host.textContent.includes('stored energy'),shown:host.textContent.includes('Remaining operating value: 610 usd'),highlighted:host.querySelector('.operating-plan-value strong')?.textContent==='610 usd',priceUnits:host.textContent.includes('100 USD/MWh')&&host.textContent.includes('20 USD/MWh'),gross:host.textContent.includes('810')&&host.textContent.includes('-200'),overflow:document.documentElement.scrollWidth>innerWidth,timestamps:[...host.querySelectorAll('th')].map(n=>n.textContent)};
+  return {nativeQuantities:[...host.querySelectorAll('table')].flatMap(t=>{const i=[...t.querySelectorAll('th')].findIndex(h=>h.textContent==='Native quantity');return i<0?[]:[...t.querySelectorAll('tbody tr')].map(r=>r.children[i].textContent);}),error:state.error??null,save:state.requests.find(x=>x.path.endsWith('/save')).body,preview:state.requests.find(x=>x.path.endsWith('/preview')).body,closing:host.textContent.includes('Closing state quantity')&&host.textContent.includes('stored energy'),shown:host.textContent.includes('Remaining operating value: 610 usd'),highlighted:host.querySelector('.operating-plan-value strong')?.textContent==='610 usd',priceUnits:host.textContent.includes('100 USD/MWh')&&host.textContent.includes('20 USD/MWh'),gross:host.textContent.includes('810')&&host.textContent.includes('-200'),overflow:document.documentElement.scrollWidth>innerWidth,timestamps:[...host.querySelectorAll('th')].map(n=>n.textContent)};
  })()`);
+ assert.deepEqual(submitted.nativeQuantities,['Native MWh','Native MWh','Native MWh','Native MWh']);
  assert.equal(submitted.error,null);assert.equal(submitted.save.facility.terms.facilityCode,'existing');assert.equal(submitted.save.facility.terms.battery.maximumChargeMw,'10.000000000001');assert.equal(Object.hasOwn(submitted.save.facility.terms,'rightQuantityCode'),false);
  assert.equal(submitted.highlighted,true,'the remaining value retains its structured entry emphasis');assert.equal(submitted.priceUnits,true,'each native price retains its complete managed unit');
  assert.equal(submitted.preview.composition.rightQuantityCode,'right');assert.equal(submitted.preview.composition.sides[1].price.fixedPrice,'20');assert.equal(submitted.preview.batteryDispatch[1].dischargeMw,'8.1');assert.equal(submitted.shown,true);assert.equal(submitted.closing,true);assert.equal(submitted.gross,true);assert.equal(submitted.overflow,false);assert.equal(submitted.timestamps.includes('Value date'),true,'a mixed Side schedule must describe delivery or payment value timing without inventing cash');assert.equal(submitted.timestamps.includes('Payment UTC'),false);
@@ -107,4 +108,79 @@ test('each explicitly added Side chooses fixed or an exact flat market contract 
  set('Operating kind','battery');set('Energy quantity (MWh)','mwh');set('Valuation currency','usd');set('Valuation','fixed');[...host.querySelectorAll('button')].find(n=>n.textContent==='Use battery sale/purchase payment preset').click();const [sale,charge]=host.querySelectorAll('[data-operating-side]');set('Pricing','selected_contract_flat_v1',sale);set('Market contract',JSON.stringify(['market_power','january-contract']),sale);set('Pricing','fixed',charge);
  return {selected:field('Market contract',sale).value,market:!field('Market contract',sale).disabled,fixedHidden:field('Fixed price',sale).disabled,chargeFixed:!field('Fixed price',charge).disabled,chargeMarketHidden:field('Market contract',charge).disabled,label:field('Pricing',sale).selectedOptions[0].textContent};})()`);
  assert.deepEqual(result,{selected:JSON.stringify(['market_power','january-contract']),market:true,fixedHidden:true,chargeFixed:true,chargeMarketHidden:true,label:'Selected market contract applied flat across supplied intervals'});
+}));
+
+
+test('facility rows retain exact versions, filter in place and show saved limits without implying live state',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {setupStructuredPower}=await import('/structured-power-view.js'),host=document.getElementById('physical-power-page');host.hidden=false;
+  const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('The expected facility row did not render');};
+  const terms={facilityCode:'existing',clockCode:'utc',intervalMinutes:60,powerQuantityCode:'mw',energyQuantityCode:'mwh',kind:'battery',battery:{maximumChargeMw:'10.000000000001',maximumDischargeMw:'8',minimumStoredMwh:'2',maximumStoredMwh:'25',chargeEfficiency:'0.9',dischargeEfficiency:'0.8'}};
+  const rows=[1,2].map(version=>({id:'battery',version,effectiveFrom:'2031-01-01T00:00:00Z',effectiveTo:'2032-01-01T00:00:00Z',terms}));
+  let last=Promise.resolve(),requests=[];const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async(path,body)=>{requests.push({path,body});return path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?rows:rows.find(x=>x.version===body.version);},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>'synthetic'});
+  await widget.load();const directory=host.querySelector('.operating-facility-directory');if(!directory)throw Error('Operating facilities need a table');
+  await until(()=>directory.querySelectorAll('.tabulator-row:not(.tabulator-calcs)').length===2);
+  const search=directory.querySelector('input[type=search]');search.value='Synthetic existing';search.dispatchEvent(new Event('input'));
+  directory.querySelectorAll('.tabulator-row:not(.tabulator-calcs)')[1].click();await last;
+  const insight=host.querySelector('.operating-facility-insight'),text=insight.textContent;
+  const graphic=!!insight.querySelector('svg');const filterKept=search.isConnected&&search.value==='Synthetic existing';
+  const exact=requests.filter(x=>x.path.endsWith('/get')).at(-1).body;
+  widget.contextChanged();return {exact,text,filterKept,graphic,cleared:!directory.textContent.includes('Synthetic existing')&&!insight.textContent.includes('25')};
+ })()`);
+ assert.equal(result.exact.version,2);assert.equal(result.exact.facilityId,'battery');assert.ok(result.filterKept);assert.match(result.text,/10\.000000000001/);assert.match(result.text,/25/);assert.match(result.text,/Saved operating limits/);assert.match(result.text,/live/i);assert.ok(result.graphic);assert.ok(result.cleared);
+}));
+
+test('a refused facility refresh clears old records and a late selection cannot cross account reset',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {setupStructuredPower}=await import('/structured-power-view.js'),host=document.getElementById('physical-power-page');host.hidden=false;
+  const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('The expected facility row did not render');};
+  const row={id:'solar',version:1,effectiveFrom:'2031-01-01T00:00:00Z',effectiveTo:'2032-01-01T00:00:00Z',terms:{kind:'solar',facilityCode:'existing',clockCode:'utc',intervalMinutes:60,energyQuantityCode:'mwh',solar:{stage:'delivered'}}};
+  let last,release,denied=false,owner='alpha';const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>{if(denied)throw Object.assign(Error('Access denied'),{code:'access_denied'});if(path.endsWith('/catalog'))return ${JSON.stringify(catalog)};if(path.endsWith('/list'))return [row];return new Promise(r=>release=()=>r(row));},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>owner});
+  await widget.load();const directory=host.querySelector('.operating-facility-directory');if(!directory)throw Error('Operating facilities need a table');await until(()=>directory.querySelector('.tabulator-row'));
+  directory.querySelector('.tabulator-row').click();await until(()=>release);owner='beta';widget.contextChanged();release();await last;
+  const stale=!host.querySelector('.operating-facility-insight').textContent.includes('delivered');
+  await widget.load();await until(()=>directory.querySelector('.tabulator-row'));denied=true;try{await widget.load();}catch{}
+  return {stale,cleared:!directory.textContent.includes('Synthetic existing')};
+ })()`);assert.deepEqual(result,{stale:true,cleared:true});
+}));
+
+
+test('the facility table pages records and asks before discarding a supplied plan',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async(evaluate,command)=>{
+ const state=await evaluate(`(async()=>{
+  const {setupStructuredPower}=await import('/structured-power-view.js'),host=document.getElementById('physical-power-page');host.hidden=false;
+  const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Expected table or discard question');};
+  const rows=Array.from({length:30},(_,n)=>({id:'solar'+n,version:1,effectiveFrom:'2031-01-01T00:00:00Z',effectiveTo:'2032-01-01T00:00:00Z',terms:{kind:'solar',facilityCode:'existing',clockCode:'utc',intervalMinutes:60,energyQuantityCode:'mwh',solar:{stage:'delivered'}}}));
+  let last,gets=[];const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async(path,body)=>{if(path.endsWith('/catalog'))return ${JSON.stringify(catalog)};if(path.endsWith('/list'))return rows;gets.push(body.facilityId);return rows.find(r=>r.id===body.facilityId);},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>'synthetic'});
+  await widget.load();const directory=host.querySelector('.operating-facility-directory');await until(()=>directory.querySelector('.tabulator-row'));
+  const rowCount=directory.querySelectorAll('.tabulator-row').length;
+  directory.querySelector('[data-row-key="solar0/1"]').click();await last;
+  const plan=host.querySelector('textarea');plan.value='12,';plan.dispatchEvent(new Event('input',{bubbles:true}));
+  directory.querySelector('[data-row-key="solar1/1"]').click();await until(()=>document.querySelector('#operating-facility-choice-prompt button'));
+  [...document.querySelectorAll('#operating-facility-choice-prompt button')].find(b=>b.textContent==='Keep editing').click();await last;
+  const kept=gets.length===1&&plan.value==='12,';
+  directory.querySelector('[data-row-key="solar1/1"]').click();await until(()=>document.querySelector('#operating-facility-choice-prompt button'));
+  [...document.querySelectorAll('#operating-facility-choice-prompt button')].find(b=>b.textContent==='Discard changes').click();await last;
+  const text=host.querySelector('.operating-facility-insight').textContent;
+  return {rowCount,kept,discarded:plan.value===''&&gets.at(-1)==='solar1',text};
+ })()`);
+ assert.equal(state.rowCount,25);assert.ok(state.kept);assert.ok(state.discarded);assert.match(state.text,/does not establish installed capacity/);
+ await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+ const fits=await evaluate("(()=>{const n=document.querySelector('.operating-facility-insight');return n.scrollWidth<=n.clientWidth+1;})()");assert.ok(fits,'facility insight fits a narrow screen');
+}));
+
+
+test('saving parameters does not save the supplied plan and Refresh really discards it',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {setupStructuredPower}=await import('/structured-power-view.js'),host=document.getElementById('physical-power-page');host.hidden=false;
+  const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Expected discard question');};
+  const facility={id:'solar',version:1,effectiveFrom:'2031-01-01T00:00:00Z',effectiveTo:'2032-01-01T00:00:00Z',terms:{kind:'solar',facilityCode:'existing',clockCode:'utc',intervalMinutes:60,energyQuantityCode:'mwh',solar:{stage:'delivered'}}};
+  let last,rows=[facility];const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async(path,body)=>{if(path.endsWith('/catalog'))return ${JSON.stringify(catalog)};if(path.endsWith('/list'))return rows;if(path.endsWith('/save')){rows=[...rows,body.facility];return {changed:true,facility:body.facility};}return facility;},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>'synthetic'});
+  await widget.load();await until(()=>host.querySelector('.tabulator-row'));host.querySelector('.tabulator-row').click();await last;
+  const plan=host.querySelector('textarea');plan.value='12,';plan.dispatchEvent(new Event('input',{bubbles:true}));
+  const form=host.querySelector('form');form.closest('details').open=true;const stage=form.querySelector('[data-field=stage]');stage.value='generated';stage.dispatchEvent(new Event('change',{bubbles:true}));form.requestSubmit();await last;
+  const kept=widget.unsaved()&&plan.value==='12,';
+  [...host.querySelectorAll('button')].find(b=>b.textContent==='Refresh').click();await until(()=>document.querySelector('#operating-facility-choice-prompt button'));
+  [...document.querySelectorAll('#operating-facility-choice-prompt button')].find(b=>b.textContent==='Discard changes').click();await last;
+  return {kept,discarded:plan.value===''&&!widget.unsaved()};
+ })()`);assert.deepEqual(result,{kept:true,discarded:true});
 }));

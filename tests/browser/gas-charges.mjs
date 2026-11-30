@@ -1,3 +1,4 @@
+import {scheduleCells} from './position-schedules.mjs';
 import {blotterAt,bookedTicket,closeOn,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
 import {newTrade} from './new-trade.mjs';
 import {chooseCalendars} from './side-calendars.mjs';
@@ -120,23 +121,19 @@ export async function run(actions){
   `${term('Amount')}?.textContent==='5000 USD'&&${term('Rate per unit per day')}?.textContent==='0.02 USD/MMBtu (IT)/day'&&${term('Daily quantity')}?.textContent==='10000 MMBtu (IT)'`);
  await openBookedSchedules(actions);
  const inspector=bookedTicket+' .inspection-rows';
- const rows=inspector+' tbody tr:has(.inspection-calculation)';
- const rowValues=`[...document.querySelectorAll(${q(rows)})].map(row=>[
-  row.cells[2].textContent,row.cells[6].querySelector('span').textContent,
-  ...[...row.cells[8].querySelectorAll('small')].map(line=>line.textContent).filter(text=>/^(Accrued|Outstanding|To come[^:]*):/.test(text))
- ])`;
+ const rowValues=scheduleCells(bookedTicket,['Payment date / time','Amount','Accrued','Outstanding','To come (unrealized PV)']);
  const inspect=async(side,expected,label)=>{
   const tab=bookedTicket+` [data-tab="${side}"]`;
   await wait(visible(tab),30000);
   await click(tab);
-  await wait(`document.querySelectorAll(${q(rows)}).length===${expected.length}&&!${at(inspector)}.hasAttribute('aria-busy')`,30000);
+  await wait(`${rowValues}.length===${expected.length}&&!${at(inspector)}.hasAttribute('aria-busy')`,30000);
   await check(label,`JSON.stringify(${rowValues})===${q(JSON.stringify(expected))}`,rowValues);
  };
- await inspect('charge-1',[['Apr 1, 2021','-5,000','Accrued: -5,000','Outstanding: -5,000','To come (unrealized present value): 0']],
+ await inspect('charge-1',[['Apr 1, 2021','-5,000','-5,000','-5,000','0']],
   'the booked lump sum has one row with 5,000 accrued and zero to come');
  await inspect('charge-2',[
-  ['May 2, 2021','-6,000','Accrued: -2,000','Outstanding: -2,000','To come (unrealized present value): -4,000'],
-  ['Jun 2, 2021','-6,200','Accrued: 0','Outstanding: 0','To come (unrealized present value): -6,200'],
-  ['Jul 2, 2021','-2,000','Accrued: 0','Outstanding: 0','To come (unrealized present value): -2,000']
+  ['May 2, 2021','-6,000','-2,000','-2,000','-4,000'],
+  ['Jun 2, 2021','-6,200','0','0','-6,200'],
+  ['Jul 2, 2021','-2,000','0','0','-2,000']
  ],'the booked capacity charge has one row per month with exact accrued and to-come cash');
 }

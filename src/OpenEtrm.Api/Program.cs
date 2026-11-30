@@ -173,7 +173,7 @@ const string malformed="The request is incomplete or malformed.";
     // A missing or ended session is session_ended on the assistant's routes, which offer a reload; pages keep access_denied (§8).
     PreviewSessionEnded when apiPath.StartsWithSegments("/api/assistant") => (403,"session_ended",TurnStream.Refusal("session_ended")),
     PreviewDeniedException or PreviewSessionEnded => (403,"access_denied","The selected test identity cannot perform this operation."),
-    MarketDataException m when m.Code is "gas_location_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "gas_location_conflict" or "gas_payment_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "cash_payment_conflict" or "cash_payment_revision"
         => (409,p.MessageText,"The payment revision or request changed. Reload the current allocation or retry the unchanged original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="cash_payment_input"
@@ -294,6 +294,7 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p is {SqlState:"P0001",MessageText:"contract_date_conflict"} or {SqlState:"23505",ConstraintName:"contract_date_versions_pkey" or "one_contract_date_draft"} => (409,"contract_date_conflict","The selected date definition changed. Reload before editing."),
     PostgresException p when p is {SqlState:"P0001",MessageText:"custom_curve_conflict"} or {SqlState:"23505",ConstraintName:"custom_curve_versions_pkey" or "one_custom_curve_draft"} => (409,"custom_curve_conflict","The selected curve changed. Reload before editing."),
     PostgresException p when p.SqlState=="42501" && p.MessageText=="gas_operations_denied" => (403,"access_denied","Your roles do not permit this gas operations read or change for this delivery."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="gas_operations_binding" => (422,p.MessageText,"This binding of the trade does not govern the operation's gas day or service terms."),
     PostgresException p when p.MessageText.StartsWith("gas_operations_") => (p.MessageText.Contains("conflict")||p.MessageText.Contains("stale")?409:422,p.MessageText,"The manual operation requires compatible current service terms, explicit evidence and the reviewed source heads. Refresh and review the operation."),
     PostgresException p when apiPath.StartsWithSegments("/api/gas/operations") && p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" or "P0002" => (422,"gas_operations_input","Supply the complete explicit manual operation with exact sources, canonical dates and evidence."),
     PostgresException p when p.SqlState is "23505" or "40001" && apiPath.StartsWithSegments("/api/curve-definitions") => (409,"curve_definition_conflict","This curve definition or its mapping changed. Reload or retry the exact original command."),
@@ -308,6 +309,8 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState is "23505" or "40001" && apiPath.StartsWithSegments("/api/tou-products") => (409,"tou_conflict","This TOU product changed or its code already exists. Reload before editing."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="ppa_conflict" => (409,p.MessageText,"The trade or operation changed. Reconcile its original request or current head."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("ppa_",StringComparison.Ordinal) => (422,p.MessageText,"The PPA operation does not meet its explicit terms, pins, coverage or limits."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "lng_cash_conflict" or "lng_cash_context" or "lng_cash_preview_changed" => (409,p.MessageText,"The reviewed LNG certificate or cash head changed. Read the operating date again and review the current evidence."),
+    PostgresException p when p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" or "P0002" && apiPath.StartsWithSegments("/api/lng/cash") => (422,"lng_cash_input","Supply complete supported certificate and cash fields with exact owned source identities."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="lng_conflict" => (409,p.MessageText,"This LNG operation already belongs to different terms or ownership."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("lng_",StringComparison.Ordinal) => (422,p.MessageText,"The LNG operation requires compatible exact physical, pricing, quantity and Incoterms terms. Preview the complete current terms again."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_conflict" => (409,p.MessageText,"This crude operation already belongs to different terms or ownership."),
@@ -324,6 +327,9 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" && apiPath.StartsWithSegments("/api/gas/billing") => (422,"gas_billing_input","Supply compatible exact source, cash terms and a new correction occurrence."),
     PostgresException p when p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" && apiPath.StartsWithSegments("/api/gas/bills") => (422,"gas_bill_input","Supply an exact trade, delivery month, scope policy and reviewed document."),
 
+    PostgresException p when p.SqlState=="P0001" && GasPaymentStore.Message(p.MessageText) is {} paymentMessage => (p.MessageText=="gas_payment_conflict"?409:422,p.MessageText,paymentMessage),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="gas_settlement_conflict" => (409,p.MessageText,"This payment belongs to an imbalance cash-out settlement and is revised only through it."),
+    PostgresException p when p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" && apiPath.StartsWithSegments("/api/gas/payments") => (422,"gas_payment_input",GasPaymentStore.Message("gas_payment_input")!),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("gas_",StringComparison.Ordinal) => (422,p.MessageText,"The gas operation requires complete compatible terms and retained schedules."),
     MarketDataException m when m.Code is "gas_billing_conflict" or "gas_billing_stale_preview" or "gas_bill_conflict" or "gas_bill_stale_preview" or "gas_operations_conflict" or "gas_operations_stale_preview" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="catalogue_conflict" => (409,m.Code,m.Message),
@@ -462,7 +468,9 @@ app.Use(async (context,next)=>
     // Authorized event streams have their own session, heartbeat and write bounds.
     using var deadline=CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
     var intervalRead=apiPath.StartsWithSegments("/api/ppa")||string.Equals(apiPath.Value,"/api/trading/position",StringComparison.OrdinalIgnoreCase);
-    if(!LiveContexts.Matches(context.Request.Method,apiPath)&&!TurnStream.Matches(context.Request.Method,apiPath)&&!AsyncReads.Matches(context.Request.Method,apiPath))deadline.CancelAfter(TimeSpan.FromSeconds(intervalRead?processLimits.ExtendedRequestSeconds:processLimits.RequestSeconds));
+    if(!LiveContexts.Matches(context.Request.Method,apiPath)&&!TurnStream.Matches(context.Request.Method,apiPath)&&!AsyncReads.Matches(context.Request.Method,apiPath))
+        deadline.CancelAfter(BlotterStreamWriter.Matches(context.Request.Method,apiPath)?BlotterStreamWriter.ReadLimit
+            :TimeSpan.FromSeconds(intervalRead?processLimits.ExtendedRequestSeconds:processLimits.RequestSeconds));
     context.RequestAborted=deadline.Token;
     try
     {
@@ -1111,13 +1119,14 @@ api.MapGet("/ppa/frames",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
 {
     if(session.MarketContext is not null)throw new MarketDataException("ppa_historical","PPA frames use explicit current-session bundle selection.");
     var frames=await ppaStore.FramesRead(connection,session.Frames.Values.Where(f=>f.ContextId is null).OrderBy(f=>f.At).ThenBy(f=>f.Id),ct);
-    var bytes=PpaStore.Response(frames);
+    var bytes=PpaStore.Response(PpaStore.FrameChoices(frames));
     await ppaStore.Recheck(connection,null,ct);
     foreach(var frame in frames)await ppaStore.Recheck(connection,frame,ct);
     return (IResult)new PpaJsonResult(bytes,200);
 },c.RequestAborted))));
 api.MapPost("/ppa/catalog",(HttpContext c,IntervalCurveCatalogRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.CatalogRead(connection,frame!,ct)));
 api.MapPost("/ppa/directory",(HttpContext c,PpaDirectoryRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Directory(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.KnownAt,"books",body.BookIds,ppaStore.ReferenceFor(frame!),ct)));
+api.MapPost("/ppa/schedules/pivot",(HttpContext c,PpaSchedulePivotRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Pivot(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/inspect",(HttpContext c,PpaInspectRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Inspect(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/break-even",(HttpContext c,PpaBreakEvenRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>new PpaBreakEvenStore(database,ppaStore).Solve(connection,frame!,body,ct)));
 api.MapPost("/ppa/validate",(HttpContext c,PpaValidateRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Validate(connection,frame!,body,ct)));
@@ -1409,7 +1418,9 @@ api.MapPost("/date-schedules/contracts/admissions",(HttpContext c,ContractAdmiss
 api.MapGet("/curve-definitions/catalog",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadMarketData",async(connection,ct)=>
 {
     var data=await marketReads.Data(connection,Pin(session),ct,ImmutableArray<Guid>.Empty,ReferenceReadScope.AllVisible);
-    return Results.Ok(new{choices=CurveDefinitions.Choices,maximumContracts=CurveDefinitions.MaximumContracts,references=CurveReferenceTerms.From(data.References),data.ReferenceRevision});
+    var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
+    var indexNames=IndexDisplayNames.Keys(data).ToDictionary(key=>key.Code,key=>names[key].Name);
+    return Results.Ok(new{choices=CurveDefinitions.Choices,maximumContracts=CurveDefinitions.MaximumContracts,references=CurveReferenceTerms.From(data.References),indexNames,data.ReferenceRevision});
 },c.RequestAborted))));
 // D318/D358: a definition's preview at the header's selected close, in that close's one exact context. Its mapping is the stored version
 // it names (an author's draft included), or the rows being edited, compiled in memory and never saved here. Authoring validates in the
@@ -1902,7 +1913,6 @@ Task<IResult> FuturesRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConne
 }
 // The page keeps request policy: conventions, risk and amendment permissions, and the booking and amendment flags.
 Task<IResult> TradingRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> read,bool scenario=false,Guid? headTrade=null,bool amendmentPreview=false,string? expectedConvention=null,bool dealRisk=false,bool combinedWorkspace=false,bool concurrent=false,
-    Func<NpgsqlConnection,TradingView,CancellationToken,Task>? recheck=null,
     Func<NpgsqlConnection,TradingView,CancellationToken,Task>? publicationCheck=null,
     Func<NpgsqlConnection,CancellationToken,Task>? sourceAdmission=null,
     Func<NpgsqlConnection,TradingReadSelection,CancellationToken,Task>? initialAdmission=null)
@@ -1914,9 +1924,9 @@ Task<IResult> TradingRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConne
         completedView=completed.View;return Results.Ok(completed.Result);
     }
     if(!concurrent)return Locked(c,session=>Execute(Profile(session),()=>Capture(session,body)));
-    if(!combinedWorkspace||scenario||dealRisk||amendmentPreview||headTrade is not null||recheck is null)
+    if(!combinedWorkspace||scenario||dealRisk||amendmentPreview||headTrade is not null)
         throw new InvalidOperationException("Only the read-only combined workspace can release the session gate.");
-    return Concurrent(c,body,async(session,capture)=>(await Execute(Profile(session),capture),completedView!),recheck);
+    return Concurrent(c,body,async(session,capture)=>(await Execute(Profile(session),capture),completedView!));
 }
 Task<(object Result,TradingView View)> ExecuteTrading(string profile,Func<TradingReadSelection> capture,FuturesReadRequest body,
     Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> read,CancellationToken cancellation,
@@ -2037,23 +2047,27 @@ async Task RequireReadAccess(NpgsqlConnection connection,CancellationToken ct)
 }
 // A read-only trading read outside the session gate: the selection is captured under the gate, which is released while the
 // read runs and taken again to authorize its result before the caller publishes it.
-async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSession,Func<TradingReadSelection>,Task<(T Result,TradingView View)>> read,
-    Func<NpgsqlConnection,TradingView,CancellationToken,Task> recheck)
+async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSession,Func<TradingReadSelection>,Task<(T Result,TradingView View)>> read)
 {
     var session=Session(c);TradingReadSelection? selection=null;
-    await session.Gate.WaitAsync(c.RequestAborted);
-    var held=true;(T Result,TradingView View) completed;
-    try
+    (T Result,TradingView View) completed;AsyncReadVisibilityProof evidence;
+    using(var visibility=new AsyncReadVisibility())
     {
-        completed=await read(session,()=>
+        await session.Gate.WaitAsync(c.RequestAborted);
+        var held=true;
+        try
         {
-            // Authenticate before validating the selected frame, as a gated
-            // trading read does. Release only after immutable capture.
-            selection=Capture(session,body);session.Gate.Release();held=false;
-            return selection;
-        });
+            completed=await read(session,()=>
+            {
+                // Authenticate before validating the selected frame, as a gated
+                // trading read does. Release only after immutable capture.
+                selection=Capture(session,body);session.Gate.Release();held=false;
+                return selection;
+            });
+        }
+        finally {if(held)session.Gate.Release();}
+        evidence=visibility.Seal();
     }
-    finally {if(held)session.Gate.Release();}
     await session.Gate.WaitAsync(c.RequestAborted);
     try
     {
@@ -2063,7 +2077,12 @@ async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSe
         return await database.WithIdentity(selection.Profile,"ReadTrades",async(connection,ct)=>
         {
             await RequireReadAccess(connection,ct);
-            await recheck(connection,completed.View,ct);
+            // Rebind the exact completed view and freshly authorize every input
+            // it used, without reconstructing the whole position directory.
+            await tradeReads.ReadBound(connection,completed.View,async()=>
+            {
+                await evidence.Require(connection,ct);return true;
+            },ct);
             await MarketBundle.RequireReferenceVisibility(connection,database.Manifest,ct);
             selection.RequireSession(session);
             return completed.Result;
@@ -2331,18 +2350,44 @@ api.MapPost("/crude/book",(HttpContext c,PhysicalCrudeWriteRequest body)=>Locked
  },c.RequestAborted);
 }));
 
+var lngCash=new LngCargoCashStore(database);
+api.MapPost("/lng/cash/read",(HttpContext c,LngCashReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+ async(connection,ct)=>Results.Ok(await lngCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
+api.MapPost("/lng/cash/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",
+ async(connection,ct)=>Results.Ok(await lngCash.Status(connection,body.OperationId,ct)),c.RequestAborted)));
+MapLngCash<LngCertificateCommand>("certificate");
+MapLngCash<LngCashDeterminationCommand>("determination");
+MapLngCash<LngCashDocumentCommand>("document");
+MapLngCash<LngCashPaymentCommand>("payment");
+MapLngCash<LngCashCreditCommand>("credit_application");
+void MapLngCash<T>(string kind) where T:LngCashCommand
+{
+ api.MapPost("/lng/cash/"+kind+"/preview",(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>{body.Validate();return Results.Ok(await lngCash.Preview(connection,body.Raw,kind,session.MarketContext,ct));},c.RequestAborted)));
+ api.MapPost("/lng/cash/"+kind,(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
+  return Results.Ok(await lngCash.Save(connection,body.Raw,kind,ct,body.Validate));
+ },c.RequestAborted)));
+}
+
 var crudeLifecycle=new CrudeLifecycleStore(database);
 var crudeIndexedCash=new CrudeIndexedCashStore(database);
 api.MapPost("/crude/indexed/read",(HttpContext c,CrudeIndexedReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
-foreach(var indexedKind in new[]{"receipt","determination","document","payment","credit_application","fee_invoice","fee_payment"})
+MapCrudeIndexed<CrudeIndexedReceiptCommand>("receipt");
+MapCrudeIndexed<CrudeIndexedDeterminationCommand>("determination");
+MapCrudeIndexed<CrudeIndexedDocumentCommand>("document");
+MapCrudeIndexed<CrudeIndexedPaymentCommand>("payment");
+MapCrudeIndexed<CrudeIndexedCreditCommand>("credit_application");
+MapCrudeIndexed<CrudeIndexedFeeInvoiceCommand>("fee_invoice");
+MapCrudeIndexed<CrudeIndexedFeePaymentCommand>("fee_payment");
+void MapCrudeIndexed<T>(string kind) where T:CrudeIndexedCommand
 {
- var kind=indexedKind;
- api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
-  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Preview(connection,body,kind,session.MarketContext,ct)),c.RequestAborted)));
- api.MapPost("/crude/indexed/"+kind,(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+ api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>{body.Validate();return Results.Ok(await crudeIndexedCash.Preview(connection,body.Raw,kind,session.MarketContext,ct));},c.RequestAborted)));
+ api.MapPost("/crude/indexed/"+kind,(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
   if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
-  return Results.Ok(await crudeIndexedCash.Save(connection,body,kind,ct));
+  return Results.Ok(await crudeIndexedCash.Save(connection,body.Raw,kind,ct,body.Validate));
  },c.RequestAborted)));
 }
 api.MapPost("/crude/operations/read",(HttpContext c,PhysicalCrudeEditorRequest body)=>TradingRead(c,body.Context,
@@ -2377,6 +2422,13 @@ api.MapPost("/gas/billing/enroll",(HttpContext c,GasBillingEnrollmentRequest bod
 {
  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll gas processing in the current workspace.");
  return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await GasBillingEnrollmentJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
+}));
+api.MapGet("/lifecycle/sweeps/choices",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await CloseSweepJobs.Choices(connection,database,ct)),c.RequestAborted))));
+api.MapPost("/lifecycle/sweeps/enroll",(HttpContext c,CloseSweepEnrollmentRequest body)=>Locked(c,session=>
+{
+ if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a close sweep in the current workspace.");
+ return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await CloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
 }));
 api.MapPost("/gas/billing/read",(HttpContext c,GasBillingReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBilling.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
@@ -2532,6 +2584,19 @@ api.MapPost("/gas/quantities/status",(HttpContext c,FuturesStatusRequest body)=>
 api.MapPost("/gas/quantities/record",(HttpContext c,GasDailyWriteRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
  if(await gasDaily.RecordRefusal(connection,TradingReadSelection.IsWorking(session,body.Context),ct) is {} refused)throw refused;
  return Results.Ok(await gasDaily.Save(connection,Frame(session,body.Context.SnapshotId),body,ct));
+},c.RequestAborted)));
+var gasPayments=new GasPaymentStore(database);
+api.MapPost("/gas/payments/read",(HttpContext c,GasPaymentReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Read(connection,view.CalculationFrame,body,view.Working,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/split",(HttpContext c,GasPaymentSplitRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Split(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/review",(HttpContext c,GasPaymentReviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Review(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await gasPayments.Status(connection,body.OperationId,ct)),c.RequestAborted)));
+api.MapPost("/gas/payments/record",(HttpContext c,GasPaymentRecordRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+ if(body.Context is null)throw new MarketDataException("gas_payment_context","Supply the selected payment context.");
+ if(await gasDaily.RecordRefusal(connection,TradingReadSelection.IsWorking(session,body.Context),ct) is {} refused)throw refused;
+ return Results.Ok(await gasPayments.Record(connection,Frame(session,body.Context.SnapshotId),body,ct));
 },c.RequestAborted)));
 
 api.MapPost("/gas/swing/read",(HttpContext c,JsonElement request)=>
@@ -2804,6 +2869,10 @@ api.MapPost("/trading/changes",async Task<IResult>(HttpContext c,BlotterChangesR
 });
 api.MapPost("/trading/gas",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,
     (connection,view,ct)=>tradeReads.GasTrade(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/physical/schedules/pivot",(HttpContext c,PhysicalSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("position_request","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.PhysicalSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/trading/side-schedules/pivot",(HttpContext c,SideSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.SideSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/side-schedules",(HttpContext c,SideScheduleReadRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
     (connection,view,ct)=>tradeReads.SideSchedule(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/crude",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,
@@ -2860,8 +2929,7 @@ api.MapPost("/trading/workspace/stream",async(HttpContext c,TradingWorkspaceStre
   response["blotter"]!.AsObject().Remove("holdings");
   foreach(var json in new[]{response["catalog"]!.AsObject(),response["blotter"]!.AsObject()})await Rights(connection,json,view,selection,json["books"] is not null,ct);
   return (response,view);
- },c.RequestAborted),
-  async(connection,view,ct)=>{await tradeReads.Positions(connection,view,body.View.BookIds,body.View.PortfolioIds,0,1,ct);});
+ },c.RequestAborted));
  var complete=new System.Text.Json.Nodes.JsonObject{["valued"]=positions,["positions"]=positions};
  foreach(var name in new[]{"blotter","summaries","catalog"}){var node=result[name];result.Remove(name);complete[name]=node;}
  await writer.Complete(complete,c.RequestAborted);
@@ -3522,8 +3590,7 @@ api.MapPost("/trading/workspace",(HttpContext c,TradingWorkspaceRequest body)=>
  if(!body.Progressive)return ServeRead(c,"trading.workspace.v1",body);
  return TradingRead(c,body.Context,
   (connection,view,ct)=>tradeReads.Workspace(connection,view,body.View,body.Summaries.IsDefault?[]:body.Summaries,body.BookingCatalog=="directory",ct),
-  expectedConvention:TradingBlotter.Convention,combinedWorkspace:true,concurrent:true,
-  recheck:async(connection,view,ct)=>{await tradeReads.Positions(connection,view,body.View.BookIds,body.View.PortfolioIds,0,1,ct);});
+  expectedConvention:TradingBlotter.Convention,combinedWorkspace:true,concurrent:true);
 });
 api.MapPost("/trading/blotter",(HttpContext c,FuturesBlotterRequest body)=>ServeRead(c,"trading.blotter.v1",
     Selected(body,body.Context,"blotter_view","Supply the selected context.")));

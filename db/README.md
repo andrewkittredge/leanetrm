@@ -26,6 +26,19 @@ application. See [current implementation](../docs/implementation.md) and
 
 Recent schema groups and their contracts:
 
+- [0418](migrations/0418_gas_billing_bindings.sql) resolves reviewed
+  [daily billing](../docs/gas-cash-billing.md) and [monthly bills](../docs/gas-monthly-bills.md)
+  across each amended trade's retained bindings (D471). Scheduled lifecycle
+  billing still refuses these trades.
+- [0417](migrations/0417_gas_revision_bindings.sql) implements bounded
+  [running gas amendments](../docs/physical-gas-side.md#running-amendments-d470):
+  each binding owns its effective gas days; unsupported cross-binding consumers
+  refuse. This is newer than the [verified hosted baseline](../docs/hosted-pilot.md#verified-release-baseline).
+- [0416](migrations/0416_postgresql19_continuity.sql) adds the explicitly admitted
+  [PostgreSQL 19 continuity contract](../docs/postgresql-upgrade.md), preserving
+  source lineage and exact retained commit-time evidence.
+- [0415](migrations/0415_assistant_page_identities.sql) aligns assistant admission
+  with the [displayed page identity](../docs/assistant-workspace.md#page-identity-and-observation-d468).
 - [0414](migrations/0414_issue_reports.sql) adds [issue reports](../docs/issue-reports.md):
   immutable workspace policy revisions, one retained report per person and
   request identity, single dispatch admission and explicit resolution of
@@ -202,8 +215,10 @@ Recent schema groups and their contracts:
   not add live pipeline connectivity or accounting posting.
 - 0204: [exact observation reads](../docs/exact-observation-reads.md) bounded by
   selected IDs with current authority, retained-worker and close-pin checks.
-- 0202: [regional close sessions](../docs/regional-closes.md), explicit selected
-  session/business-day closes and their latest-close historical exception.
+- 0202: [regional close sessions](../docs/regional-closes.md) and explicit selected
+  session/business-day closes. Its original latest-close historical exception
+  was superseded by D375 and migration 0231: close selection and prices obey
+  the explicit knowledge cutoff.
 - 0200–0201: [whole-delivery curve splicing](../docs/custom-curves.md) and
   [shared curve price queries](../docs/curve-evaluation.md), with exact input
   references, interval coverage and retained source evidence.

@@ -1,10 +1,80 @@
 # Architecture and domain contracts
 
-D487 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d487).
+## Front-to-back product scope and proposed extensions
+
+The product requirement spans power, gas, crude, LNG and NGLs, multiple currencies,
+and front-to-back trade, physical, risk, settlement and accounting workflows.
+The [practitioner coverage map](front-to-back-coverage.md) separates that intended
+scope from implemented consumers. It does not qualify NGL operations or a full
+accounting engine by association with shared infrastructure.
+
+The proposed extension boundaries are [parcel/cargo accounting](parcel-cargo-accounting.md),
+[ISO settlement modules](iso-settlement-charges.md) and
+[margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+Shared authorized facts, temporal evidence, quantities and cash remain native;
+market-, contract- and method-specific behavior requires explicit supported
+consumers. These proposals select no plugin framework, table catalog, live
+financial policy or external deployment. Instrument/Side pricing, independently
+owned booked schedules and the existing accounting-policy boundary remain in force.
+
+## Decision and contract record
+
+D498 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d498).
 Queued calculations publish immutable, owner-authorized chunks under the same
 attempt and lease, with exact hashes and atomic completion. Clients reconstruct
 the complete report before displaying financial results. Direct-result and
 numerical work limits remain unchanged.
+
+D495 separates futures ticket choices from portfolio valuation and permits at
+most two prepared gas or swap calculations within one admitted Blotter stage.
+Database reads and publication remain sequential. Gas Blotter uses the same
+Instrument valuation without building inspection-only schedules. PPA choices
+and discount receipts project bounded, exact evidence rather than repeating
+complete market frames. See the [decision](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing).
+
+D493: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
+expiry and swap period occurrences of its books at each recorded close in force for one
+session, under each trade's saved policy. SQL lists, assesses and dispatches every page;
+unconfigured options and excluded physical occurrences are reported, never defaulted.
+See [close-triggered sweeps](automation.md#close-triggered-lifecycle-sweeps-d493).
+
+D492: an interactive standard preview runs the real lifecycle scheduler per
+catalog with a least-privilege service identity and explicit synthetic demo
+policies (option expiry automatic; margin, swap determination and gas billing on
+review). Installed schemas and deployments still provision none of these. See
+[the preview scheduler](automation.md#local-preview-scheduler-d492).
+
+D486 permits bounded PPA calculation workers within one admitted Blotter read.
+Database hydration and discount-provider evidence remain sequential. Workers
+own valuation sessions and retain each instrument's repeated bindings together;
+the aggregate work limit, exact inputs and final authority check still cover
+the whole request. See the [decision](decisions.md#d486--bounded-ppa-pricing-workers-within-one-admitted-blotter-read).
+
+D485 adds [certified LNG cargo cash](lng-certified-cash.md): independent load and
+discharge certificate revisions, explicitly staged fixed consideration and fee
+Sides, full-cargo corrections, documents and conserved payment allocations. Its
+operating reads use a business date and certified cutoff; the existing LNG PV
+boundary remains before loading. Initial payment dates cannot precede the
+discharge-end UTC date.
+
+D484 extends indexed crude cash with one external payment and exact, conserved
+allocations to documented obligations of the same trade, Side and currency.
+Legacy single-obligation payment rows and command outcomes remain unchanged.
+Typed assistant operations share native admission and mandatory write approval;
+a question's preview retains its captured date and knowledge cutoff.
+
+D481: a gas service account is one pipeline pool for its trade's life; an
+amendment records its continuation onto the successor obligation in the same
+pool, or refuses, and the head's bindings decide which of its obligations acts
+for a gas day.
+
+D475: a recorded gas payment's lineage and revision reference name a binding;
+a payment is a fact and is never apportioned between bindings by the system.
+
+D474 adds [price-index names](reference-data.md#price-index-names-d474) through
+the existing reviewed display metadata contract. Index names accompany exact
+reference identities in presentation responses; calculation rows stay original.
+Current searches use applied names, and historical reads keep source metadata.
 
 D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
 A concrete monthly assessment cash Side composes with the existing physical
@@ -125,7 +195,9 @@ native elapsed-time intervals.
 D439 lets a forward PPA amendment end later than the trade did; earlier periods keep
 their exact terms. D441 amends a scheduled swap that has started from a later month forward
 and keeps its started months locked; D442 reserves an amendment dated before the swap's
-latest settlement activity to the Trade supervisor role. Running gas and storage are designed, not built. D440 separates commercial
+latest settlement activity to the Trade supervisor role. D470 implements the first
+[running gas amendment](physical-gas-side.md#running-amendments-d470) increment;
+storage amendments and the listed gas adapters remain work. D440 separates commercial
 changes, which await their own confirmation, from book and memo changes, which
 carry the earlier one. See [amending a running trade](superpowers/specs/2026-11-20-running-trade-amendment-design.md).
 
@@ -143,8 +215,10 @@ exact source facts and personal close selections without saved context objects.
 D435 completes the [runtime context cutover](ephemeral-context-cutover.md).
 Contexts are constructed per operation and job attempt. Business facts, admitted
 job inputs and outcomes persist; generic context objects and their compatibility
-storage do not. Focused local qualification is recorded in the cutover contract;
-full CI and the fresh hosted installation remain release gates.
+storage do not. The pre-0376 transition requires a fresh installation/reseed;
+later releases do not repeat that reset. Focused qualification is recorded in the
+cutover contract, and the [verified hosted baseline](hosted-pilot.md#verified-release-baseline)
+has crossed this boundary with the full release gate passed.
 
 The commercial [gas storage contract](gas-storage-contract.md) owns its entitlement
 and daily ratchets independently of the physical facility (D432). Booking retains
@@ -333,7 +407,8 @@ force. See [gas billing](gas-cash-billing.md#selected-metadata-reads-d355).
 
 D354 groups the shared view context and bounds selected-frame correction reads.
 The close session and recorded date remain separate from the knowledge cutoff;
-help explains their meanings and the close-in-force exception. One authorized
+help explains the D375 rule that the close and its prices must be known at that
+cutoff. One authorized
 observation set decides both requested anchors and their correction siblings.
 Calendar frame reads reuse the existing exact-pin reader. No financial policy,
 tool shape, assistant runtime or grant changes. See [historical context](context.md#shared-context-header-and-selected-fact-reads-d354).
@@ -410,8 +485,9 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. LNG operational
-actuals and other unsupported commodity workflows remain explicitly TBD.
+physical outline with commodity-specific saved conventions. D485 adds LNG
+certificates and billing for the explicitly selected certified cash profile;
+other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;
 financial contracts, permissions and persistence remain their existing owners.
 
@@ -2621,13 +2697,13 @@ through all lazy/paged reads.
 
 The baseline requires a bitemporal historical environment: business/effective
 time and a knowledge cutoff. A user can select a past context and see trades,
-market information and their dependencies under that selection. D334 is an
-explicit exception: the latest recorded close for the selected regional session
-and business day is in force even when its close/pins were recorded after the
-cutoff. This condition is disclosed; reference/definition visibility and other
-facts retain the cutoff. Saved results keep their exact close; pilot close reports
+market information and their dependencies under that selection. D375 supersedes
+D334's former exception: select the close known in force for the selected regional
+session and business day at the explicit cutoff. Its prices, reference/definition
+visibility and other facts obey that same cutoff. Saved results keep their exact
+close; pilot close reports
 disclose replacement, while portfolio risk job views do not yet expose that status.
-See [regional closes](regional-closes.md#historical-views-always-latest) for this
+See [regional closes](regional-closes.md#historical-views-known-at-the-cutoff) for this
 policy and the remaining worker limitations.
 The server resolves the requested coordinates into an immutable context used by
 UI, API, agents, schedules, PV/risk, background jobs and exports.
@@ -2655,7 +2731,11 @@ column or allow later imports/corrections to leak into earlier knowledge.
 
 See [Historical context and temporal data](context.md) for coordinates, retention,
 market-observation rules, UI switching, date resolution and qualification gates.
-The resolver implementation is an open decision; the product requirement is not.
+Supported consumers implement engine commit-time certification with immutable
+publication receipts on stock PostgreSQL. Runtime contexts derive from that
+history; D469 adds the explicitly admitted 18-to-19 continuity path. Broader
+recovery and coverage qualification remains bounded by the
+[context contract](context.md) and [upgrade contract](postgresql-upgrade.md).
 
 Saved calculations retain immutable input manifests, result schemas and operator
 versions. Historical replay either uses the retained implementation or reports
@@ -2680,6 +2760,19 @@ automated lifecycle processing with manual commands. Lifecycle inputs and state
 versions are part of schedules, valuation manifests and result identities.
 
 ## 8. Performance and result reuse
+
+D478 gives the initial Blotter row stream the same 60-second read limit as
+asynchronous workbench evaluation, including preparation before its first frame
+and its final authority recheck. Bootstrap supplies that limit plus the configured
+response grace to both browser windows. Cancellation, exact context and complete
+result validation retain their existing contracts.
+
+D479 shows the independently authorized first page of booked positions while
+the initial trade view is being valued. This bounded, read-only preview contains
+no prices or totals. It is discarded on navigation or denied authority and is
+replaced by the complete validated financial report. Refreshes retain the prior
+complete report marked stale. Neither preview rows nor streamed partial values
+enter financial actions, grouping, risk or export.
 
 D428 applies negotiated gzip to an explicit allowlist of existing JSON HTTP/SSE
 reads and reuses compact completion JSON at SSE publication. Financial projections,

@@ -72,19 +72,20 @@ internal sealed class PpaScheduleGraph
         return (parent ?? basis).WithMarketScenario(scenario.Graph, cancellation);
     }
     internal static PpaScheduleGraph Compile(IntervalValuationInputs inputs, PpaInstrument instrument, DeliveryCoverage coverage,
-        CurveBuild scenario, ImmutableArray<SidePaymentFactor> factors, IntervalPriceResolver admission, CancellationToken cancellation = default)
+        CurveBuild scenario, ImmutableArray<SidePaymentFactor> factors, IntervalPriceResolver admission, IntervalPriceResolver frozen, CancellationToken cancellation = default)
     {
         inputs.ValidateCoverage(instrument, coverage); cancellation.ThrowIfCancellationRequested();
         if (scenario is null || !scenario.Snapshot.HasSameInputs(inputs.Snapshot) || !ReferenceEquals(scenario.Model, inputs.BaseMarket.Model) || factors.IsDefault)
             throw PpaErrors.Error("ppa_context", "graph", "Supply the exact admitted price authority, prepared schedule and resolved factor list.");
         if (admission is null) throw PpaErrors.Error("ppa_context", "price_admission", "Supply the exact session price admission resolver.");
         admission.RequireContext(scenario, inputs.Read.Curves);
+        frozen.RequireContext(inputs.BaseMarket,inputs.Read.Curves);
         var sourceContext = scenario.Connected.Scenario.Plan.Context;
         if(sourceContext.ContextId!=inputs.KnowledgeContext||sourceContext.KnownAt!=inputs.Snapshot.Knowledge!.KnownAt)
             throw PpaErrors.Error("ppa_context","knowledge","The price graph and quantity inputs must share the admitted resolved context.");
         var graph = new ScheduleGraphBuilder(scenario.Connected, new(2_000_000, 8_000_000, 35_136, 32_000_000), sourceContext);
         var quantities = new PpaQuantityGraphCompiler(inputs, instrument, coverage, graph, cancellation);
-        var prices = new PpaPriceGraphCompiler(inputs, scenario, graph, admission, cancellation);
+        var prices = new PpaPriceGraphCompiler(inputs, scenario, graph, admission, frozen, cancellation);
         var factorsByKey = factors.ToImmutableDictionary(f => f.Payment);
         var sides = ImmutableDictionary.CreateBuilder<Guid, PpaGraphSide>();
         foreach (var member in instrument.Memberships)

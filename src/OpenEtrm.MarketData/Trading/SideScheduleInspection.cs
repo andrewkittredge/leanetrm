@@ -52,6 +52,8 @@ public sealed record ScheduleInspectionPage(string Side,string Manifest,DateTime
  public ImmutableArray<ExerciseGroupReport> Groups{get;init;}
  [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
  public ImmutableArray<SwingRightReport> SwingRights{get;init;}
+ [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+ public ScheduleInspectionTotals? Totals{get;init;}
 }
 
 // Read evaluated schedules without regenerating dates or performing pricing.

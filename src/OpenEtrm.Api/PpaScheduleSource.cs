@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
+using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
@@ -30,17 +31,31 @@ internal sealed class PpaScheduleSource(PreviewDatabase database):IBookedSchedul
   var schedules=new RetainedScheduleStore(database);
   async Task<ImmutableArray<BookedScheduleSide>> Directory(CancellationToken token)=>BookedScheduleSources.Headers(await schedules.Directory(c,instrument,frame.ContextId,frame.At,token),windows.ToImmutable());
   var headers=await Directory(ct);
+  // One request retains one complete valuation; windows only materialize its native rows.
+  (InstrumentValuation Value,ExactDecimal Quantity)? evaluated=null;
   async Task<SideScheduleSnapshot> Evaluate(int slot,string? window,CancellationToken token)
   {
-   var side=headers.Single(s=>s.Slot==slot);SideScheduleSnapshot? result=null;
-   var known=SchedulePreview.ParseAt(view.Context.KnownAt).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'",CultureInfo.InvariantCulture);
-   var request=new PpaPreviewRequest(frame.Id,terms.DefinitionRevisionId,terms.ReferenceCatalogId,terms.ReferenceRevisionId,"trades",[selected.TradeId],true,null,null,null,null,known,PpaBlotter.PendingActuals,[window!]);
-   await store.Preview(c,frame,request,token,new(request,selected.BindingId,side.SideId,0,1),frame.ContextId,(id,value,quantity)=>
+   var side=headers.Single(s=>s.Slot==slot);var month=PpaCompiler.Day(window!);
+   if(evaluated is null)
    {
-    if(id!=selected.BindingId)throw TradePositionSelection.Unavailable();
-    result=BookedScheduleSources.Inspect(value,headers,quantity)[slot];
-   });
-   return result??throw BookedScheduleSources.Missing();
+    var known=SchedulePreview.ParseAt(view.Context.KnownAt).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'",CultureInfo.InvariantCulture);
+    var request=new PpaPreviewRequest(frame.Id,terms.DefinitionRevisionId,terms.ReferenceCatalogId,terms.ReferenceRevisionId,"trades",[selected.TradeId],true,null,null,null,null,known,PpaBlotter.PendingActuals,[window!]);
+    (InstrumentValuation Value,ExactDecimal Quantity)? captured=null;
+    await store.Preview(c,frame,request,token,new(request,selected.BindingId,side.SideId,0,1),frame.ContextId,(id,value,quantity)=>
+    {
+     if(id!=selected.BindingId)throw TradePositionSelection.Unavailable();
+     _=BookedScheduleSources.Identities(value,headers);
+     captured=(value,quantity);
+    });
+    evaluated=captured??throw BookedScheduleSources.Missing();
+   }
+   var retained=evaluated??throw BookedScheduleSources.Missing();
+   var contribution=retained.Value.Sides.Single(s=>s.SideId==side.SideId);
+   if(contribution.Value is not IntervalSideValuation leg)throw BookedScheduleSources.Missing();
+   var signed=ScheduleNumber.Parse(contribution.Coefficient.ToString());
+   var coefficient=new OpenEtrm.Shared.Numerics.SignedRatio(contribution.QuantityRatio.Numerator,contribution.QuantityRatio.Denominator)*
+    new OpenEtrm.Shared.Numerics.SignedRatio(signed.Numerator,signed.Denominator);
+   return leg.InspectMonth(side.Manifest,retained.Quantity,coefficient,month,BookedScheduleSources.Utc,token);
   }
   async Task Recheck(CancellationToken token)
   {

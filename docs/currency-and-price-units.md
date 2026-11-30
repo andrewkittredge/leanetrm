@@ -1,9 +1,54 @@
 # Exact currency and price units (D438)
 
+## Implemented multi-currency scope and FX boundary
+
+Supported currency-denominated trades select compatible forward/index inputs and
+an exact currency-specific discount curve. The [regional preset](regional-seed.md)
+adds GBP, EUR and CAD examples alongside USD. Yield/zero-rate definitions retain
+explicit day count, compounding, interpolation and extrapolation; payments consume
+their own curve's discount factors. This does not supply FX conversion or a single
+translated portfolio total.
+
+Cross-currency commodity settlement, quanto and compo products remain unsupported.
+A quanto fixes the contractual conversion into the payment currency. A composite
+(compo) option instead depends on the FX-converted underlying with a strike in
+the payment currency. See [quanto lecture notes](https://www.columbia.edu/~mh2078/ContinuousFE/FX_Quanto.pdf)
+and [composite-option treatment](https://faculty.fordham.edu/rchen/afi.pdf).
+An index label plus a payment currency does not determine those terms; the exact
+FX fixing, payoff, units and model would need a supported contract.
+
+AECO is not an implemented product consumer of the CAD preset. Neither an
+AECO-in-USD payoff nor its reverse can be inferred from synthetic CAD pricing.
+The current preset does not claim a qualified Canadian market data/product setup.
+
 Currency identity is the full reference catalogue, revision and code. Display
 codes, names and symbols never establish equality. Money aggregates only within
 one exact currency; no FX conversion or cross-revision denomination mapping is
 implied.
+
+## Front-to-back currency workflows
+
+The intended multi-currency scope extends beyond separately denominated prices
+and discount curves. The following remain proposed, not current capabilities:
+
+| Currency responsibility | Required explicit contract |
+| --- | --- |
+| Trade and settlement | Quote versus payment currency, contractual FX fixing/source/time, conversions, rounding and cross-currency payoff terms |
+| Inventory cost | Cost-pool currency, acquisition and subsequent-cost FX evidence, permitted cost allocation and correction treatment |
+| Accounting | Legal-entity/book functional currency, transaction recognition, foreign-currency receivable/payable remeasurement, realised/unrealised FX and journal mapping |
+| Reporting | Presentation currency, translation policy and retained rate versions; consolidated reporting is separate from converting a screen total |
+| Margin and collateral | Calculation, obligation and collateral currencies, eligible assets, FX haircuts, valuation cutoffs and settlement instructions |
+
+Conversion policies cannot be inferred from equal currency labels, an available
+FX quote or a yield curve. A reporting conversion does not authorize FX settlement
+or cross-currency payment netting. Costing, economic P&L and financial-accounting
+FX effects must retain their separately selected meanings.
+
+The [IAS 21 overview](https://www.ifrs.org/issued-standards/list-of-standards/ias-21-the-effects-of-changes-in-foreign-exchange-rates/)
+describes functional/presentation-currency responsibilities, and
+[FASB standards](https://www.fasb.org/standards) identifies the US GAAP authority.
+These references do not select a reporting framework or accounting policy for
+the application; see [the accounting design](accounting-policy-boundary.md).
 
 ## Ownership and integrity
 

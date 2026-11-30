@@ -26,7 +26,7 @@ const draw=`(async()=>{
 test('a grid draws its rows, headers, groups, totals, pages and empty state in the dark theme',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await withBrowserPage(page,async evaluate=>{
   await evaluate(draw);
-  for(const part of ['.tabulator-header .tabulator-col','.tabulator-row.tabulator-group','.tabulator-row.openable-row','.tabulator-table .tabulator-row.tabulator-calcs .tabulator-cell','.tabulator-footer .tabulator-calcs-holder .tabulator-cell','.tabulator-paginator .tabulator-page','.tabulator-placeholder-contents','.grid-soon-tag'])
+  for(const part of ['.tabulator-header .tabulator-col','.tabulator-row.tabulator-group','.tabulator-row.openable-row','.tabulator-footer .tabulator-calcs-holder .tabulator-cell','.tabulator-paginator .tabulator-page','.tabulator-placeholder-contents','.grid-soon-tag'])
    assert.ok(await evaluate(`document.querySelectorAll(${JSON.stringify(part)}).length>0`),`the grids draw no ${part}`);
   assert.deepEqual(await evaluate(`${themeAudit}(document.body)`),{grounds:[],text:[]});
   // The open row of a workspace grid is marked on the accent's soft ground and keeps its text readable.

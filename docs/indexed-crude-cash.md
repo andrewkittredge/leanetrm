@@ -4,6 +4,17 @@ Status: local implementation with bounded synthetic qualification, extending
 checkout `ecac5a38fd48c01bb938a12a22a060e366400a0e`. This is not a production
 activation record. Existing fixed-price contracts retain their original behavior.
 
+## Commercial reconciliation and accounting boundary
+
+Provisional/final cash, documented obligations, explicit payment allocations,
+refund balances and reviewed credits are implemented. Their reconciliation does
+not calculate inventory cost, COGS or realised trading margin, and does not bridge
+a retained shadow P&L estimate to received external statements. Price corrections
+retain the accepted receipt quantity; they do not silently revise physical stock.
+The pre-delivery valuation boundary remains separate from these operating cash
+records. See [crude quantity/cost scope](physical-crude-operations.md#quantity-inventory-cost-and-pl-boundary)
+and [accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 ## Selected contract
 
 One purchase receives a positive contractual quantity of one grade at one custody
@@ -15,6 +26,20 @@ The exact calendar, publication clock, source, quote, forecast mapping, eligible
 dates and equal observation weights are retained at booking. Missing, preliminary
 or conflicting due evidence cannot determine final cash. Financial reads retain
 the requested business time and knowledge cutoff and enforce current authority.
+
+Assessment entry offers only clocks with published captures in the exact pricing
+reference revision. Present captures are validated; duplicate or malformed captures
+still refuse. When no captures exist, the ticket explains the missing reference
+publication and disables loading dates. It never substitutes installed timezone
+rules or chooses a clock on the operator's behalf. Fixed-price crude delivery
+clock eligibility is unchanged.
+
+A sealed reference revision cannot be repaired by appending captures. Enabling
+assessment entry for such an installation requires a new, complete reference
+publication with explicit clock coverage, compatible successor market definitions
+and reviewed source selections. Existing bookings and historical contexts retain
+their original exact revisions. The entry correction itself performs no reference
+publication or installation upgrade.
 
 Delivery mappings retain their exact setup and reference versions. Grade,
 facility and custody refer to the delivery catalog. Quote, currency and pricing
@@ -44,6 +69,11 @@ Receipt quantities already used in a determination cannot be silently revised.
 Determination, document issue and cash payment are separate facts. Documents
 reference existing contributions and introduce no further rounding or entitlement.
 Payments retain signed gross allocations to the obligations they discharge.
+One external transfer may explicitly allocate to several documented obligations
+of this trade and consideration Side. The entered total must equal the exact
+sum of distinct, same-signed allocations; each is bounded by its documented open
+amount. A single bank fact retains all allocations. The legacy single-obligation
+wire form and stored rows remain valid.
 Source revisions, original determinations, issued documents and recorded payments
 remain immutable when a later correction is accepted.
 
@@ -75,10 +105,10 @@ replayed commands, corrected observations and revoked authority have independent
 checks. Payments and credit applications cannot change owned barrels.
 
 The existing pre-delivery valuation boundary remains in force. In-term physical
-value, inventory costing, generated closes, LNG actuals/cash, event-relative
-pricing, marine movements, pipeline operations and external invoice dispatch
-remain separately qualified work. The delivery sequence is indexed crude through
-cash, fixed-price LNG actuals/cash, then in-term valuation before richer logistics.
+value, inventory costing, generated closes, event-relative pricing, marine
+movements, pipeline operations and external invoice dispatch remain open.
+[Fixed-price certified LNG cash](lng-certified-cash.md) is separately implemented;
+in-term valuation and richer logistics are subsequent milestones.
 
 ## Operating workflow
 
@@ -107,9 +137,16 @@ with currency and volume labels from the retained database references. Cash is
 never recalculated or netted in the browser. Payment dates keep their contractual
 UTC day when the display time zone changes.
 
-The new cash endpoints are not added to the assistant's direct operation
-allowlist. A further typed agent adapter must qualify their operating-date and
-review contracts before direct agent cash commands are exposed.
+The assistant exposes the read and all seven preview/command pairs through
+closed typed contracts and the same authorized native operations. Questions
+retain the explicitly applied operating date and exact knowledge cutoff without
+a pricing frame. Historical questions can read but cannot prepare writes.
+Approval preserves the reviewed command identity, and recording rechecks current
+evidence. Existing raw request retries retain their first outcomes.
+
+After a stale source rejection, reviewing again compares against the rejected
+preview, including exact source identities when the price itself is unchanged.
+Changing inputs, account, trade or context clears that comparison.
 
 ## Qualification
 
@@ -133,12 +170,18 @@ No existing application database is used.
   access refuse. Another valid quote cannot satisfy a mismatched Side foreign key.
 - Focused presentation and navigation checks cover exact decimal evidence,
   historical context, stale accounts, supported profiles and the existing
-  binding-specific delivery screens. Ten full application browser checks cover
-  the maintained-delivery ticket, receipt-to-payment workflow and Scheduling
-  inspection with an exact-trade link that preserves the operating date.
-- The broad web suite records 2,469 passes and ten existing deal-ticket keyboard
+  binding-specific delivery screens. Twenty-five full application browser checks
+  cover the maintained-delivery ticket, Scheduling handoff, rejected first-final
+  evidence, final adjustment, one allocated 16,000 payment, lost-response retry,
+  late correction and a separately recorded 2,000 refund.
+- The initial macOS web suite records 2,469 passes and ten existing deal-ticket keyboard
   focus failures. All ten also reproduce in an untouched archive of the baseline
-  checkout under the same browser; this increment does not claim that suite green.
+  checkout under the same browser. Subsequent Linux frontend CI passes all 2,492
+  tests without failures or skips.
+- Local assistant browser qualification reaches a `knowledge_coverage` refusal
+  when following a live job target. The same failure reproduces on the untouched
+  `5d62c5f7` checkout before the profile-timezone changes. This local run does not
+  establish full assistant qualification; the required CI group remains separate.
 
 Reproduce with `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
 `dotnet run --project tests/OpenEtrm.Api.Checks`, and the owned preview runner:
@@ -153,5 +196,7 @@ python3 tools/run_preview.py --contract-observation-curve-check \
 
 The contract-observation curve regression passes independently. Use the pinned
 Node version on `PATH`, Python 3.13, and `CHROME_BIN` when running `npm --prefix
-web test`. Qualification is bounded to these contracts and synthetic cases;
-LNG actuals/cash, in-term valuation and production activation remain separate.
+web test`. Qualification is bounded to these contracts and synthetic cases.
+The separately implemented [certified LNG cash profile](lng-certified-cash.md)
+has its own qualification. In-term valuation and installation-specific production
+activation remain separate work.

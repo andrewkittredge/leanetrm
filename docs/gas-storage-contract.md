@@ -1,5 +1,14 @@
 # Commercial gas storage contract (D432, D433)
 
+## Extrinsic modeling in progress
+
+Storage extrinsic modeling is in progress as of 2026-11-30. Current implementation
+values supplied plans and proposes a deterministic intrinsic plan using an exact
+inventory lattice. It does not yet qualify stochastic re-optimization or option
+value above that intrinsic plan. Model/calibration choices, exercise behavior and
+independent numerical/performance qualification belong to the new workstream;
+this status adds no executable pricing policy.
+
 Open **New trade → Structured → Gas storage** to book a contract. In its
 Blotter detail, **Propose plan** searches at the selected forward prices.
 Review the inventory path and choose **Record as plan** to use it for valuation.
@@ -216,7 +225,7 @@ infeasibility and both legacy size bounds. A separate exhaustive listing ranks
 complete paths in four small cases and checks the objective and every selected
 day flow. Each path is replayed through the supplied-plan operation.
 
-`python3 tools/check_gas_storage_contract_storage.py --pg-bin <PostgreSQL 18 bin>`
+`python3 tools/check_gas_storage_contract_storage.py --pg-bin <PostgreSQL 19 bin>`
 runs eight checks on booking and plan storage. They cover authority, closed
 tables, malformed commands, policies, capacity, ratchet coverage and reference terms,
 gas-day order and contract coverage, replay and the same-fact no-op, plan

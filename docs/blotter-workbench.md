@@ -57,7 +57,8 @@ list without moving it, and actions on a position from the position itself.
    arrangement is part of a saved Blotter view.
 6. The Blotter can pop out into its own window that stays tied to the main
    window.
-7. First load shows progress instead of provisional rows.
+7. First load shows booked details and valuation progress; financial rows wait
+   for the complete report (D479).
 8. A context menu on the selected row offers the actions a trader takes on a
    position, including a pre-filled close-out reviewed before booking.
 9. Every Blotter action is one operation that the UI and the assistant both
@@ -243,6 +244,11 @@ positions and native booking operations remain in the common Blotter.
   the dock, with the Blotter's read kept behind it; a booked trade is followed
   here, where its position opens. The pop-out Blotter, which has no sidebar,
   keeps new futures and swaps in its details pane.
+- A new future reads the authorized `futures/catalog` operation without rerunning
+  the portfolio valuation (D495). Its catalog cannot relabel held values. On the
+  main New trade page, current entry authority and the draft curve cache are
+  separate from the held Blotter. Stale or incomplete catalog responses cannot
+  open a ticket; current access denial clears protected data.
 - Futures and swap amendment editors keep **Preview changes** and **Save
   amendment** together in a sticky action bar. Saving is enabled only after
   the current terms have been previewed and explicitly confirmed. Editing
@@ -255,20 +261,33 @@ positions and native booking operations remain in the common Blotter.
 
 ## First load
 
-- The grid shows no rows until the entire valuation completes. A thin progress bar
+- The financial grid waits until the entire valuation completes. A thin progress bar
   under the toolbar and a status line show what is happening: "Valuing
   positions" while the read runs, and "Valuing positions · 74 of 120 complete" as
   the backend completes positions.
-- The provisional facts table (`renderFacts`, `trading/positions` paging for
-  display) is removed from the first-load path. Opening a position before the
-  valuation finishes is not offered. The facts read supplies the count and
-  cross-checks the final valuation scope; it never draws rows.
+- D479 shows the first authorized page of at most 64 booked positions in a
+  separate read-only preview while values are pending. It states the displayed
+  count and whole-scope count, and lists trade, book, instrument, market, delivery
+  and booked quantity. It has no prices, totals, filters, grouping or row actions,
+  and does not automatically fetch more pages. The same facts cross-check the
+  final valuation scope. Opening a position waits for the complete report.
 - The first load of a trade view consumes `trading/workspace/stream`. Its
   completed-position count updates progress while valued rows remain private
   until the terminal complete frame and its context are validated. The grid,
   group subtotals and summary strip appear together from the complete result.
-  A refused, truncated or inconsistent stream displays no partial result.
+  A refused, truncated or inconsistent stream displays no partial financial result.
+  Ordinary valuation failure may retain the independently read facts with an
+  explicit failure status; denied authority clears them. Navigation discards the
+  preview, and late facts or frames cannot restore it. Working facts and working
+  valuation retain their independently captured contexts; only a historical read
+  requires the identical context. The final report replaces the whole preview.
   Refreshes and pivot views retain the whole-workspace read.
+- Gas and swap stages prepare on the admitted connection and overlap at most two
+  calculations while preserving row order and exact valuation inputs. Cancellation
+  joins all workers before the read closes. Gas summaries omit inspection-only
+  schedule projections; full trade inspection retains them. See
+  [D495](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing)
+  and the [repeatable benchmark](hosted-journey-benchmark.md).
 - A failed valuation keeps the toolbar usable and shows the reason and a
   Retry in the grid area. A failed count of the positions, read beside the
   valuation, is said as the count's own failure, with its reason and Retry. A refresh of an already loaded Blotter keeps the
@@ -407,7 +426,8 @@ D272 (grid and details pane), D273 (saved layout), D274 (pop-out), D275
   both ways; it reads under its own session.
 - Close-out drafts are produced by the backend; the browser never derives
   trade terms.
-- First load shows completion progress and no rows until the full result is ready.
+- First load shows booked facts and completion progress; financial rows wait
+  until the full result is ready (D479).
 
 ## Verification
 
@@ -415,9 +435,10 @@ D272 (grid and details pane), D273 (saved layout), D274 (pop-out), D275
   run): scroll position and selected row are unchanged after regrouping,
   sorting, filtering, column changes, a refreshed valuation, opening and
   collapsing details, and resizing the window.
-- First load advances completion progress but renders no row before the full
+- First load shows a bounded booked preview and completion progress before
   valuation completes. Refused, truncated and inconsistent streams expose no
-  partial result; cancellation and late frames cannot restore a departed view.
+  partial financial result. Denial clears facts; cancellation and late facts or
+  frames cannot restore a departed view. Multiple bindings retain separate keys.
 - Panes: drag to each edge and centre, resize, collapse, save view, reload,
   reset layout; narrow-width stacking.
 - Pop-out: context change in the main window reaches the pop-out; view change

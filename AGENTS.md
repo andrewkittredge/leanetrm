@@ -40,6 +40,12 @@ choices. Update the decision record when a decision changes.
 
 - TypeScript is presentation only. Keep pricing, schedules, TOU evaluation,
   settlement aggregation, units and other business rules in the managed backend.
+- Present records read from the database in the shared filterable tables
+  (`web/src/data-grid.ts`, `web/src/regular-table.ts`), with paging for large
+  sets, not in a drop-down picked one at a time or as lines of joined text.
+  Selecting a row opens its details, with charts or summary figures where they
+  help. Drop-downs choose input values in forms. Totals and summaries come from
+  the backend.
 
 - Use TDD for new behavior and bug fixes: write a meaningful failing behavior
   check first, implement the smallest correct change, then refactor with checks
@@ -136,6 +142,26 @@ choices. Update the decision record when a decision changes.
   business key is a new revision with its own knowledge time, never an
   overwrite. Reads resolve revisions by knowledge time under an explicit
   policy, never by row or insertion order.
+
+## Documentation in every pull request
+
+- Review documentation impact in every PR. Update the relevant Markdown files in
+  the same PR as a feature, bug fix, contract, workflow, API, setup or operational
+  change. A README entry alone does not replace the owning feature documentation.
+- Update `README.md` when capability or user-visible scope changes, the owning
+  `docs/*.md` contracts and guides when behavior changes, and `docs/plan.md` when
+  work completes or remaining scope changes. Update decisions when a decision
+  changes, and verification records only with checks actually performed.
+- Search related guides for superseded claims and fix contradictory status,
+  limitations, examples and navigation. Preserve dated historical evidence as
+  history, clearly distinguished from current behavior.
+- Distinguish implemented on the PR branch, merged, deployed and proposed work.
+  Label any referenced outstanding PR as pending; on integration reconcile that
+  status and remove obsolete blockers. Do not claim qualification from a design.
+- The PR description must list documentation updated and the remaining limitations.
+  If no documentation changes are needed, explain why in the PR description;
+  do not make a token Markdown edit to satisfy the requirement. Reviewers check
+  documentation alongside code before merge.
 
 ## Verification and review
 

@@ -4,7 +4,11 @@ The daily quantity workflow records trade-owned operational evidence separately
 from immutable contractual Side programs. It accepts composed gas bookings only;
 stored single-point trades are not enrolled. No trade amendment, physical
 completion, cash determination, payment, inventory or weighted inventory-cost
-calculation follows from recording or selecting a quantity. D445 adds an explicit
+calculation follows from recording or selecting a quantity. WACOG means weighted
+average cost of gas; neither this workflow nor the owned-gas quantity ledger
+implements its cost pools or withdrawal/COGS allocation. See
+[gas accounting coverage](accounting-policy-boundary.md#current-gas-accounting-coverage).
+D445 adds an explicit
 valuation consumer for newly opted-in physical memberships, described below.
 
 D321 adds a separate [facility-final input policy](gas-basis-demo.md#final-input-contract).
@@ -20,7 +24,10 @@ membership slot through exact foreign keys. Future composition amendments now
 create new revision-owned occurrences; they refuse trades with daily quantity,
 service or facility relationships rather than infer continuity. Reads select the
 retained selected revision's obligations. Two trades using reusable Sides have
-different obligation identities and facts.
+different obligation identities and facts. The future-replacement restriction
+above does not describe the later running-amendment profile: D470 and D480–D481
+preserve earlier bindings and apply quantities/operations to their exact governed
+days. See [running amendments](physical-gas-side.md#running-amendments-d470).
 
 A quantity series identifies an obligation, quantity kind, manual source profile
 and delivery stage. Supported kinds are nominated, confirmed, scheduled and

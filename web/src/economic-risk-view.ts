@@ -1,3 +1,5 @@
+import {displayName} from './market-view.js';
+import {evidenceText} from './evidence-display.js';
 import {cloneRead} from './read-references.js';
 import {node,table} from './risk-report-elements.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
@@ -155,7 +157,7 @@ export function setupEconomicRisk(host:HTMLElement,resultHost:HTMLElement,o:Opti
   try{
    const c=await o.api<EconomicSetup>('portfolio/risk/economic/setup',selected);if(!current(version)||canonicalEconomic(o.scope())!==scopeStamp)return;
    if(c.context?.contextId!==selected.context.contextId||!Array.isArray(c.sessions)||!Array.isArray(c.pricing)||!c.projection?.physicalDelivery?.length||!c.convention||!c.numericalPolicy)throw Error('The event-aware setup does not match the selected source. Refresh Risk.');
-   configuration=c;fill(pricing,c.pricing);fill(session,c.sessions.map(s=>({value:JSON.stringify([s.code,s.version]),label:`${s.name} · version ${s.version}`})));
+   configuration=c;fill(pricing,c.pricing);fill(session,c.sessions.map(s=>({value:JSON.stringify([s.code,s.version]),label:`${displayName(s.name)} · version ${s.version}`})));
    bindingChoices(c);
    fill(path,c.projection.pricePaths);fill(disposition,c.projection.cashDisposition);fill(accumulation,c.projection.cashAccumulation);fill(expiry,c.projection.inputExpiry);fill(physical,c.projection.physicalDelivery);
    fill(drift,c.risk.drifts);paths.max=String(c.risk.limits.maxPaths);
@@ -303,7 +305,7 @@ export function setupEconomicRisk(host:HTMLElement,resultHost:HTMLElement,o:Opti
   const graph=()=>{const partition=r.economic[Number(selected.value)];renderChart(plot,{title:'Economic loss distribution · '+currencyName(partition.currency),subtitle:'Complete backend full-revaluation loss observations',axis:'category',categoryTitle:'Economic loss interval',unit:'Paths',kind:'bar',series:[{id:'economic-losses',name:'Paths',points:partition.histogram.map((b,i)=>({x:String(i),label:`${amountText(b.lower,'money')} to ${amountText(b.upper,'money')}`,y:String(b.count),text:String(b.count)}))}]});};
   selected.onchange=graph;resultHost.append(selected,plot);graph();
   const evidence=node('details'),data=node('pre');evidence.append(node('summary','Captured policies and event-source evidence'),data);
-  const captured=report;evidence.ontoggle=()=>{if(evidence.open&&!data.textContent)data.textContent=JSON.stringify({request:captured.request,horizon:captured.horizon,products:captured.products,optionCalibrations:captured.optionCalibrations},null,2);};resultHost.append(evidence);
+  const captured=report;evidence.ontoggle=()=>{if(evidence.open&&!data.textContent)data.textContent=evidenceText({request:captured.request,horizon:captured.horizon,products:captured.products,optionCalibrations:captured.optionCalibrations});};resultHost.append(evidence);
  }
  function schedule(){stop();if(!job||!['queued','running','cancellation_requested'].includes(job.state))return;const actor=o.identity(),id=job.id;timer=setTimeout(()=>{
   if(actor!==o.identity()||job?.id!==id)return;if(o.busy()){schedule();return;}void o.act(()=>openJob(id)).catch(()=>undefined);

@@ -11,7 +11,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await command('Page.navigate',{url});await wait(idle);
   // A held read, released by the scenario, shows what the details show while the Blotter is read again; a count of the positions can be
   // made to fail once.
-  await evaluate(`(()=>{const send=window.fetch;window.fetch=async(input,init)=>{if(['/api/trading/workspace','/api/trading/workspace/stream'].includes(String(input))&&window.__detailsHold){window.__detailsHold=false;await new Promise(resolve=>{window.__detailsRelease=resolve;});}
+  await evaluate(`(()=>{const send=window.fetch;window.__detailsWorkspaceReads=0;window.fetch=async(input,init)=>{if(['/api/trading/workspace','/api/trading/workspace/stream'].includes(String(input))){window.__detailsWorkspaceReads++;if(window.__detailsHold){window.__detailsHold=false;await new Promise(resolve=>{window.__detailsRelease=resolve;});}}
+    if(String(input)==='/api/futures/catalog'&&window.__detailsHoldCatalog){window.__detailsHoldCatalog=false;await new Promise(resolve=>{window.__detailsRelease=resolve;});}
     if(String(input)==='/api/trading/positions'&&window.__failCount){window.__failCount=false;return new Response(JSON.stringify({code:'request_failed',message:'Synthetic count failure.'}),{status:500,headers:{'Content-Type':'application/json'}});}
     const response=await send(input,init);
     if(String(input)==='/api/trading/workspace'&&response.ok)window.__detailsWorkspace=(await response.clone().json()).blotter;
@@ -151,15 +152,17 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await check('a new read that no longer holds the selected position collapses the details, never leaving the pane empty',`${collapsed}&&document.querySelector('#position-details').hidden`,room);
   await evaluate("(()=>{for(const o of document.querySelector('#blotter-books').options)o.selected=false;})()");
   await click('#blotter-apply');await wait(`document.querySelector('#futures-page').dataset.pricingState==='complete'&&!!document.querySelector('#desk-positions .tabulator-row[data-row-key]')&&${idle}`);
-  // A read for the priced contracts, as a future chosen on New trade's page makes, keeps every summary strip item of the Blotter behind
-  // that page marked stale until it lands.
-  await startNewTrade({click,wait,evaluate});
-  await evaluate("window.__detailsHold=true;document.querySelector('#new-trade-futures').click()");await wait("typeof window.__detailsRelease==='function'");
+  // Futures entry reads its own catalog, preserving the held Blotter summary and its exact context throughout that read.
   const strip="[...document.querySelectorAll('#blotter-strip .strip-item')]";
-  await check('a read for the priced contracts keeps every summary strip item of the Blotter, each marked stale',
-    `${strip}.length>0&&${strip}.every(i=>i.hasAttribute('data-stale')&&!!i.querySelector('.strip-stale'))`,`${strip}.map(i=>[i.textContent,i.hasAttribute('data-stale')])`);
+  const summary=`JSON.stringify({context:document.querySelector('#futures-page').dataset.pricingContext,state:document.querySelector('#futures-page').dataset.pricingState,items:${strip}.map(i=>[i.textContent,i.hasAttribute('data-stale'),!!i.querySelector('.strip-stale')])})`;
+  const heldSummary=await evaluate(summary),workspaceReads=await evaluate('window.__detailsWorkspaceReads');
+  await startNewTrade({click,wait,evaluate});
+  await evaluate("window.__detailsHoldCatalog=true;document.querySelector('#new-trade-futures').click()");await wait("typeof window.__detailsRelease==='function'");
+  const heldUnchanged=`${strip}.length>0&&${summary}===${JSON.stringify(heldSummary)}&&window.__detailsWorkspaceReads===${workspaceReads}`;
+  await check('loading futures choices preserves the held summary and context without a workspace reprice',heldUnchanged,summary);
   await evaluate('window.__detailsRelease();window.__detailsRelease=undefined');
   await wait(`document.querySelector('#futures-page').dataset.pricingState==='complete'&&!!document.querySelector('#position-details-form #futures-new-trade')&&${idle}`).catch(observed);
+  await check('the completed futures catalog leaves the held summary and context unchanged',heldUnchanged,summary);
   // Leaving New trade's page shows the Blotter again with its details collapsed; the read that checks it is over before the next begins.
   await closeNewTrade({click,evaluate,wait});await wait(`${collapsed}&&document.querySelector('#futures-page').dataset.readState!=='pending'&&${idle}`).catch(observed);
   // A count of the positions that fails beside the valuation is said as the count's own failure, never as the valuation's.

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Collections.Concurrent;
+using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.MarketData.Power;
 
 namespace OpenEtrm.MarketData.Trading;
@@ -46,28 +47,29 @@ public sealed class IntervalValuationInputs
     public Guid KnowledgeContext { get; }
     public ImmutableHashSet<DateOnly> DetailMonths { get; }
     public ValuationReceipt Receipt { get; private set; }=null!;
-    public int VolumeComputations=>quantities.VolumeComputations;
-    public int VolumeNormalizations=>quantities.VolumeNormalizations;
-    public int SeriesValidations=>quantities.SeriesValidations;
-    public int SeriesSelections=>quantities.SeriesSelections;
-    public int PriceIntervalInspections { get; private set; }
+    public int VolumeComputations { get; }
+    public int VolumeNormalizations { get; }
+    public int SeriesValidations { get; }
+    public int SeriesSelections { get; }
+    private int priceIntervalInspections;
+    public int PriceIntervalInspections=>Volatile.Read(ref priceIntervalInspections);
     private int priceDependencyResolutions;
     public int PriceDependencyResolutions=>Volatile.Read(ref priceDependencyResolutions);
     internal CurveBuild BaseMarket { get; }
-    internal IntervalPriceResolver BaseResolver { get; }
     private readonly ImmutableDictionary<Guid,PpaInstrument> instruments;
     private readonly Dictionary<(Guid Instrument,Guid Side),ImmutableArray<PreparedRowInputs>> rows=[];
     private readonly Dictionary<(Guid Instrument,Guid Side),IntervalSideSchedule> schedules=[];
     private readonly ConcurrentDictionary<(Guid Instrument,Guid Side,DeliveryCoverage Coverage),ImmutableArray<PreparedRowInputs>> scopedRows=[];
     private readonly ConcurrentDictionary<(Guid Instrument,DeliveryCoverage Coverage),PreparedScheduleScope> scopes=[];
     private readonly Dictionary<(Guid Instrument,Guid Side),ImmutableArray<PreparedQuantityRow>> quantityRows=[];
-    private readonly PpaQuantityPreparation quantities;
-    private readonly Dictionary<(CurveKey Curve,DateOnly Month),HashSet<(DateTimeOffset Start,DateTimeOffset End)>> priceIntervals=[];
+    private readonly ConcurrentDictionary<(CurveKey Curve,DateOnly Month),Lazy<HashSet<(DateTimeOffset Start,DateTimeOffset End)>>> priceIntervals=[];
     private readonly ImmutableDictionary<Guid,ImmutableArray<DeliveryCoverage>> preparedCoverage;
     private IntervalValuationInputs(IntervalReferenceData reference,IntervalReadData read,ImmutableArray<PpaInstrument> instruments,
         CurveBuild baseMarket,DateTimeOffset knownAt,Guid knowledgeContext,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,string coveragePolicy,ImmutableHashSet<DateOnly> detailMonths,
-        ImmutableDictionary<Guid,ImmutableArray<DeliveryCoverage>> coverage)
+        ImmutableDictionary<Guid,ImmutableArray<DeliveryCoverage>> coverage,int concurrency,CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
+        if(concurrency is <1 or >OrderedCalculation.MaximumConcurrency)throw new ArgumentOutOfRangeException(nameof(concurrency));
         if(reference is null || read is null || reference.Clocks is null || reference.Quantities is null || reference.Assets is null || reference.Sources is null || reference.Assignments.IsDefault ||
             read.Series is null || read.Curves is null || baseMarket is null || baseMarket.Shock is not null || baseMarket.Snapshot.Definitions!=reference.Definitions ||
             knownAt.Offset!=TimeSpan.Zero || knownAt.Ticks%10!=0 || knowledgeContext==Guid.Empty || !Enum.IsDefined(knowledgePolicy) || !Enum.IsDefined(pending) || coveragePolicy!="ppa_coverage_v1" || detailMonths is null ||
@@ -83,13 +85,13 @@ public sealed class IntervalValuationInputs
             coverage.Values.Any(v=>v.IsDefaultOrEmpty || v.Any(c=>c is null)))
             throw PpaErrors.Error("ppa_segment_coverage","prepared_coverage","Declare nonempty exact input coverage for every selected instrument.");
         Reference=reference;Read=read;BaseMarket=baseMarket;KnownAt=knownAt;KnowledgeContext=knowledgeContext;KnowledgePolicy=knowledgePolicy;Policy=pending;DetailMonths=detailMonths;
-        this.instruments=instruments.ToImmutableDictionary(i=>i.Id);quantities=new(this);
+        this.instruments=instruments.ToImmutableDictionary(i=>i.Id);var quantities=new PpaQuantityPreparation(this);
         preparedCoverage=coverage.ToImmutableDictionary(p=>p.Key,p=>Union(p.Value));
         if(read.Curves.Any(p=>p.Key!=p.Value.Key || p.Key.Revision!=reference.Definitions || p.Value.ValuationAt!=Snapshot.ValuationAt || p.Value.KnownAt!=knownAt))
             throw PpaErrors.Error("ppa_context","curves","Every curve must retain the request's exact pins and cutoffs.");
-        BaseResolver=new(baseMarket,read.Curves);
         foreach(var instrument in instruments)
         {
+            cancellation.ThrowIfCancellationRequested();
             Require(instrument);
             foreach(var span in coverage[instrument.Id])ValidateTermCoverage(instrument,span);
             if(!reference.Quantities.TryGetValue(instrument.UnitQuantity.Specification,out var unit) || unit.Unit.Code!="megawatt" || unit.Dimension.Code!="power")
@@ -106,10 +108,15 @@ public sealed class IntervalValuationInputs
                     throw PpaErrors.Error("ppa_cadence","schedule","An interval instrument requires interval schedules from every shared side.");
                 schedules.Add((instrument.Id,member.Side.Id),schedule);
             }
-            foreach(var member in instrument.Memberships)Quantity(instrument,member.Side);
-            foreach(var member in instrument.Memberships)rows.Add((instrument.Id,member.Side.Id),PrepareRows(instrument,member.Side));
+            foreach(var member in instrument.Memberships){cancellation.ThrowIfCancellationRequested();Quantity(instrument,member.Side);}
+            // Sibling quantities and schedules are complete before any worker reads
+            // them. Only the joined, ordered result writes to the request dictionaries.
+            var parallel=instrument.Memberships.Sum(member=>(long)quantityRows[(instrument.Id,member.Side.Id)].Length)>=4096?concurrency:1;
+            var prepared=OrderedCalculation.Run(instrument.Memberships.Length,parallel,
+                index=>PrepareRows(instrument,instrument.Memberships[index].Side,cancellation),cancellation);
+            for(var index=0;index<prepared.Length;index++)rows.Add((instrument.Id,instrument.Memberships[index].Side.Id),prepared[index]);
         }
-        priceIntervals.Clear();priceIntervals.TrimExcess();
+        priceIntervals.Clear();
         var volumes=quantityRows.Values.SelectMany(v=>v).SelectMany(r=>r.Lineage).Distinct().ToArray();
         var actuals=read.Curves.Values.SelectMany(c=>c.Periods.Values).SelectMany(p=>p.Actuals.Values).Distinct().ToArray();
         Receipt=new(reference.Definitions,reference.Reference,Snapshot.Id,Snapshot.ValuationAt,knownAt,knowledgeContext,pending,coveragePolicy,
@@ -127,11 +134,23 @@ public sealed class IntervalValuationInputs
             FixingRules=[..read.Curves.Values.Select(c=>c.Curve).OfType<PeriodContractCurve>().SelectMany(c=>c.Fixings).Distinct()],
             AssetVersions=[..quantityRows.Values.SelectMany(v=>v).SelectMany(row=>row.CapacityVersions.Concat(row.Lineage.Select(v=>v.AssetVersion))).Distinct()]
         };
+        VolumeComputations=quantities.VolumeComputations;VolumeNormalizations=quantities.VolumeNormalizations;
+        SeriesValidations=quantities.SeriesValidations;SeriesSelections=quantities.SeriesSelections;
+        // Rows and receipts retain the needed immutable quantities and lineage.
+        // Raw volume and selection indexes belong only to input construction.
+        quantityRows.Clear();
+
+        ImmutableArray<PreparedQuantityRow> Quantity(PpaInstrument instrument,Side side)
+        {
+            var key=(instrument.Id,side.Id);if(quantityRows.TryGetValue(key,out var found))return found;
+            var result=quantities.Prepare(side,instrument,slot=>Quantity(instrument,instrument.Memberships.Single(m=>m.Slot==slot).Side));
+            quantityRows.Add(key,result);return result;
+        }
     }
     public static IntervalValuationInputs Prepare(IntervalReferenceData reference,IntervalReadData read,ImmutableArray<PpaInstrument> instruments,
         CurveBuild baseMarket,DateTimeOffset knownAt,Guid knowledgeContext,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,string coveragePolicy,ImmutableHashSet<DateOnly> detailMonths,
-        ImmutableDictionary<Guid,ImmutableArray<DeliveryCoverage>> coverage)=>
-        new(reference,read,instruments,baseMarket,knownAt,knowledgeContext,knowledgePolicy,pending,coveragePolicy,detailMonths,coverage);
+        ImmutableDictionary<Guid,ImmutableArray<DeliveryCoverage>> coverage,int concurrency=1,CancellationToken cancellation=default)=>
+        new(reference,read,instruments,baseMarket,knownAt,knowledgeContext,knowledgePolicy,pending,coveragePolicy,detailMonths,coverage,concurrency,cancellation);
     private static ImmutableArray<DeliveryCoverage> Union(ImmutableArray<DeliveryCoverage> coverage)
     {
         var spans=new List<DeliveryCoverage>();
@@ -154,15 +173,9 @@ public sealed class IntervalValuationInputs
             !retained.Memberships.Select(m=>(m.Slot,m.Side.Id)).SequenceEqual(instrument.Memberships.Select(m=>(m.Slot,m.Side.Id))))
             throw PpaErrors.Error("ppa_context","instrument","Only exact immutable instruments prepared in this request can be valued.");
     }
-    internal ImmutableArray<PreparedQuantityRow> Quantity(PpaInstrument instrument,Side side)
+    private ImmutableArray<PreparedRowInputs> PrepareRows(PpaInstrument instrument,Side side,CancellationToken cancellation)
     {
-        var key=(instrument.Id,side.Id);if(quantityRows.TryGetValue(key,out var found))return found;
-        var result=quantities.Prepare(side,instrument,slot=>Quantity(instrument,instrument.Memberships.Single(m=>m.Slot==slot).Side));
-        quantityRows.Add(key,result);return result;
-    }
-    private ImmutableArray<PreparedRowInputs> PrepareRows(PpaInstrument instrument,Side side)
-    {
-        var quantities=Quantity(instrument,side);var bindings=new Dictionary<ReferenceKey,ImmutableArray<LocationAssignment>>();
+        var quantities=quantityRows[(instrument.Id,side.Id)];var bindings=new Dictionary<ReferenceKey,ImmutableArray<LocationAssignment>>();
         var physical=side is not(FixedSide or FloatingSide);
         var role=instrument.Memberships.Single(m=>ReferenceEquals(m.Side,side)).Slot.Role;
         var attribute=role is PpaRole.CertificateDelivery or PpaRole.CertificatePayment or PpaRole.CapacityDelivery or PpaRole.CapacityPayment;
@@ -177,6 +190,7 @@ public sealed class IntervalValuationInputs
         var selected=quantities.Select((q,n)=>(q,n)).ToDictionary(p=>p.q.Interval.Start);
         return [..schedules[(instrument.Id,side.Id)].Rows.Where(row=>Includes(instrument,row.Interval!)).Select(row=>
         {
+            cancellation.ThrowIfCancellationRequested();
             if(!selected.TryGetValue(row.Interval!.Start,out var prepared)||prepared.q.Interval!=row.Interval)
                 throw PpaErrors.Error("ppa_cadence","quantity","Each generated schedule row requires its exact native quantity input.");
             var q=prepared.q;var n=prepared.n;
@@ -241,17 +255,16 @@ public sealed class IntervalValuationInputs
     }
     private bool HasPriceInterval(PreparedCurve curve,DateOnly month,DeliveryInterval interval)
     {
-        var key=(curve.Key,month);
-        if(!priceIntervals.TryGetValue(key,out var cells))
+        var cells=priceIntervals.GetOrAdd((curve.Key,month),static (key,state)=>new(()=>
         {
-            cells=[];
-            foreach(var cell in curve.Period(month).Intervals)
+            var selected=new HashSet<(DateTimeOffset Start,DateTimeOffset End)>();
+            foreach(var cell in state.Curve.Period(key.Month).Intervals)
             {
-                PriceIntervalInspections++;
-                cells.Add((cell.Start,cell.End));
+                Interlocked.Increment(ref state.Inputs.priceIntervalInspections);
+                selected.Add((cell.Start,cell.End));
             }
-            priceIntervals.Add(key,cells);
-        }
+            return selected;
+        },LazyThreadSafetyMode.ExecutionAndPublication),(Inputs:this,Curve:curve)).Value;
         return cells.Contains((interval.Start,interval.End));
     }
     private static IEnumerable<QuantityComponent> Components(Side side,PreparedQuantityRow row)=>row.Components.IsEmpty && side is PowerPhysicalSide physical?

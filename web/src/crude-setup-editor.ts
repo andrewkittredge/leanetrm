@@ -3,7 +3,7 @@ import {cloneRead} from './read-references.js';
 import {sideCalendar,referenceCalendarChoices,type SideCalendarCatalogRow} from './side-calendar.js';
 import {setupVersionLabels} from './setup-versions.js';
 import {crudeChoices,type CrudeReferenceData} from './crude-selection.js';
-import type {ClockRow} from './market-view.js';
+import {referenceName,friendly,distinctChoices,type ClockRow} from './market-view.js';
 import {describeDeliveryField,selectOnlyDeliveryChoice} from './delivery-setup-fields.js';
 type Configuration={code:string;deliveryReferenceCatalogId:string;deliveryReferenceRevisionId:string;commodity:string;grade:string;facility:string;custodyPoint:string;clock:string;definitionRevisionId:string;curve:string;validFrom:string;validTo:string;quantityPolicy:string};
 type Version={id:string;state:'draft'|'published';base_setup_id:string|null;publication_order:number|null;configuration:Configuration};
@@ -69,24 +69,25 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
   }
   const visible=catalog?.versions??[],labels=setupVersionLabels(version&&!visible.some(v=>v.id===version.id)?[...visible,version]:visible);
   get('cs-version-state').textContent=version?`${revise?'Revision of ':''}${labels.get(version.id)??'a saved setup not listed here'}`:'New binding · review starting values and complete the remaining terms.';
-  get('cs-status').textContent=sameReferences?'':`This setup was saved against an earlier delivery reference revision (${c!.commodity}, ${c!.grade}, ${c!.facility}, ${c!.custodyPoint}, ${c!.clock}). Revising it into the current masters requires choosing each physical field again.`;clearPreview();sync();
+  get('cs-status').textContent=sameReferences?'':`This setup was saved against an earlier delivery reference revision (${friendly(c!.commodity)}, ${friendly(c!.grade)}, ${friendly(c!.facility)}, ${friendly(c!.custodyPoint)}, ${friendly(c!.clock)}). Revising it into the current masters requires choosing each physical field again.`;clearPreview();sync();
  }
  function suggestPeriod(){const period=catalog?.sources.find(s=>sourceKey(s)===value('cs-source'))?.suggestedDeliveryPeriod;if(period&&!deliveryDatesTouched&&!value('cs-from')&&!value('cs-to')){get<HTMLInputElement>('cs-from').value=period.from;get<HTMLInputElement>('cs-to').value=period.to;}}
  async function refresh(id?:string){
   const {snapshotId}=o.source();if(!snapshotId){get('cs-status').textContent='Select and apply a market close in the header to inspect delivery setup.';sync();return;}const query=new URLSearchParams({snapshotId});if(id)query.set('proposalId',id);
   const e=epoch,actor=o.actor(),c=await o.api<Catalog>('crude-setup/catalog'+(query.size?'?'+query:''));if(e!==epoch||actor!==o.actor())return;
   catalog=c;
-  get<HTMLSelectElement>('cs-binding').replaceChildren(new Option('Choose a binding…',''),...c.contextSetups.map(v=>new Option(v.configuration.code,v.configuration.code)));
-  get('cs-proposals').replaceChildren();for(const v of c.proposals.filter(v=>v.state==='draft'&&eligible(v))){const button=document.createElement('button');button.type='button';button.className='text-button';button.textContent='Review proposal · '+v.configuration.code;button.dataset.crudeDraft=v.id;button.onclick=()=>void leave().then(go=>{if(go)open(v);});get('cs-proposals').append(button);}
+  get<HTMLSelectElement>('cs-binding').replaceChildren(new Option('Choose a binding…',''),...distinctChoices(c.contextSetups.map(v=>({value:v.configuration.code,label:friendly(v.configuration.code)}))).map(v=>new Option(v.label,v.value)));
+  const proposals=c.proposals.filter(v=>v.state==='draft'&&eligible(v)),proposalLabels=new Map(distinctChoices(proposals.map(v=>({value:v.id,label:friendly(v.configuration.code)}))).map(v=>[v.value,v.label]));
+  get('cs-proposals').replaceChildren();for(const v of proposals){const button=document.createElement('button');button.type='button';button.className='text-button';button.textContent='Review proposal · '+proposalLabels.get(v.id);button.dataset.crudeDraft=v.id;button.onclick=()=>void leave().then(go=>{if(go)open(v);});get('cs-proposals').append(button);}
   const physicalChoices=crudeChoices(c.deliveryReferences,c.clocks);
   for(const key of ['commodity','grade','facility','custodyPoint'] as const)
    get<HTMLSelectElement>('cs-'+key).replaceChildren(new Option('Choose…',''),...physicalChoices[key].map(r=>new Option(r.label,r.value)));
-  get<HTMLSelectElement>('cs-source').replaceChildren(new Option('Choose existing pricing source…',''),...c.sources.map(s=>new Option(`${s.name} · ${s.curve}`,sourceKey(s))));
+  get<HTMLSelectElement>('cs-source').replaceChildren(new Option('Choose existing pricing source…',''),...distinctChoices(c.sources.map(s=>({value:sourceKey(s),label:referenceName(s.name,s.curve)}))).map(s=>new Option(s.label,s.value)));
   get<HTMLSelectElement>('cs-clock').replaceChildren(new Option('Choose delivery clock…',''),...physicalChoices.clock.map(k=>new Option(k.label,k.value)));
   get<HTMLSelectElement>('cs-policy').replaceChildren(new Option('Choose quantity relationship…',''),...c.quantityPolicies.map(p=>new Option(p.label,p.code)));
   get('cs-coverage').textContent='Choose each physical reference separately. Saving validates the maintained delivery relationship; publication configures the pricing source for new trades.';
   get('cs-market').textContent=o.marketLabel();
-  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input,label select'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
+  for(const input of root.querySelectorAll<HTMLInputElement|HTMLSelectElement>('label input[id],label select[id]'))describeDeliveryField(input,c.fieldDescriptions?.[input.id.slice(3)]);
   const v=id&&c.proposal?.id===id?c.proposal:undefined;
   open(v&&eligible(v)?v:v?c.contextSetups.find(h=>h.configuration.code===v.configuration.code):c.contextSetups.length===1?c.contextSetups[0]:undefined);
  }
@@ -130,7 +131,7 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
   const deliveryFrom=await fromTime.instant(),deliveryTo=await toTime.instant();
   if(e!==epoch||version!==previewEpoch||actor!==o.actor()||selected?.id!==id)return;
   const result=await o.api<{presentValue:string;currency:{code:string};curve:string}>('crude-setup/preview',{...o.source(),setupId:id,knowledgeMode:'context',deliveryFrom,deliveryTo,quantity,calendarPolicy});
-  if(e===epoch&&version===previewEpoch&&actor===o.actor()&&selected?.id===id)get('cs-value').textContent=`Delivery value: ${result.presentValue} ${result.currency.code} · ${result.curve}`;
+  if(e===epoch&&version===previewEpoch&&actor===o.actor()&&selected?.id===id)get('cs-value').textContent=`Delivery value: ${result.presentValue} ${result.currency.code} · ${friendly(result.curve)}`;
  });
  for(const id of ['cs-preview-from','cs-preview-to','cs-quantity'])get(id).oninput=()=>{clearPreview();};
  const dialog=document.createElement('dialog');dialog.id='cs-leave';dialog.innerHTML='<p>Discard unsaved crude setup changes?</p><div class="schedule-actions"><button type="button" id="cs-keep">Keep editing</button><button type="button" id="cs-discard">Discard changes</button></div>';root.append(dialog);

@@ -88,10 +88,10 @@ test('a focused console button does not stop status refresh or permission revoca
 
 test('worker details and keyboard focus follow the same task across refreshed observations',settings,()=>withBrowserPage(page,async evaluate=>{
  await evaluate(`(async()=>{const {setupWorkerPool}=await import('/worker-pool-view.js');window.pool=${JSON.stringify(pool)};window.view=setupWorkerPool({identity:()=>'actor',instant:v=>v,busy:()=>false,act:async w=>w(),scale:async()=>{},api:async()=>({pool,canReadLogs:true})});view.show(pool,true);const row=document.querySelector('#jobs-worker-pool tbody tr');row.focus();row.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));})()`);
- for(const state of ['busy','draining']){
+ for(const [state,label] of [['busy','Busy'],['draining','Draining']]){
   await evaluate(`pool={...pool,tasks:[{...pool.tasks[0],state:${JSON.stringify(state)}}]};view.show(pool,true)`);
   assert.equal(await evaluate("document.querySelector('.infra-worker-detail').hidden"),false);
-  assert.match(await evaluate("document.querySelector('.infra-worker-detail').textContent"),new RegExp(state));
+  assert.match(await evaluate("document.querySelector('.infra-worker-detail').textContent"),new RegExp(label));
   assert.equal(await evaluate("document.activeElement===document.querySelector('#jobs-worker-pool tbody tr')"),true);
  }
  await evaluate('view.show({...pool,tasks:[]},true)');
@@ -107,7 +107,7 @@ test('the Jobs page connects node details, job history and the worker console',s
  const directory={workerPool:runningPool,canReadWorkerLogs:true,page:0,total:2,jobs:[job,{...job,id:'job-two',name:'Another synthetic job',runs:[{...job.runs[0],id:'run-two',observation:'other job details'}]}],collectionJobs:{page:0,total:0,jobs:[],settings:{minimumDayOffset:-31,maximumDayOffset:-1,maximumNameLength:80}},profiles:[],canCreate:true,manageAll:true,observedAt:node.observedAt,infrastructure:{state:'configured',observedAt:node.observedAt,nodes:[node,{...node,id:'manager',name:'Synthetic manager',role:'manager'}],commands:[]}};
  await evaluate(`(async()=>{const {setupJobs}=await import('/jobs-view.js');window.directory=${JSON.stringify(directory)};window.view=setupJobs({api:async path=>path.startsWith('jobs?')?directory:[{id:1,source:'synthetic-task',message:'completed synthetic run',at:'2026-11-30T15:00:00Z'}],act:async w=>{window.action=w();await action;},busy:()=>false,identity:()=>'actor',instant:v=>v,zone:()=>'UTC',contextReady:()=>true});await view.load();})()`);
  await evaluate("document.querySelector('#jobs-table button[aria-label=\"View run history for Synthetic daily readiness\"]').click()");
- assert.match(await evaluate("document.querySelector('#job-history').textContent"),/worker ready/);
+ assert.match(await evaluate("document.querySelector('#job-history').textContent"),/Worker Ready/);
  assert.doesNotMatch(await evaluate("document.querySelector('#job-history').textContent"),/other job details/);
  await evaluate("document.querySelector('#jobs-nodes tbody button').click()");
  assert.equal(await evaluate("document.querySelector('#jobs-node-details').hidden"),false);
@@ -120,6 +120,11 @@ test('the Jobs page connects node details, job history and the worker console',s
  assert.equal(await evaluate('window.innerWidth'),390,'the responsive check uses a narrow layout viewport');
  assert.equal(await evaluate('document.documentElement.scrollWidth<=window.innerWidth'),true,'narrow layouts keep table scrolling inside the card');
  if(process.env.INFRASTRUCTURE_SCREENSHOT){await evaluate("document.querySelector('#jobs-pool-card').scrollIntoView()");const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(process.env.INFRASTRUCTURE_SCREENSHOT.replace('.png','-mobile.png'),Buffer.from(shot.data,'base64'));}
+ await evaluate("directory.jobs[0]={...directory.jobs[0],name:'Close sweep futures.margin',runs:[{...directory.jobs[0].runs[0],state:'cancellation_requested',observation:'worker_ready'}]};view.load()");
+ await evaluate("document.querySelector('#jobs-table button[aria-label^=\"View run history for\"]').click()");
+ assert.match(await evaluate("document.querySelector('#job-history h3').textContent"),/Futures margin/);
+ assert.doesNotMatch(await evaluate("document.querySelector('#job-history').textContent"),/futures\.margin|cancellation_requested|worker_ready/);
+ assert.match(await evaluate("document.querySelector('#job-history tbody').textContent"),/Cancellation requested.*Worker Ready/);
  await evaluate('view.reset()');
  assert.equal(await evaluate("document.querySelector('#jobs-infra-log').textContent"),'');
  assert.equal(await evaluate("document.querySelector('#job-history').textContent"),'');

@@ -54,11 +54,11 @@ test('the codes Usage shares with the model commands are stated in its own terms
   for(const code of [undefined,'report_zone_invalid','report_range_invalid','access_denied'])assert.equal(usageMessage(code),undefined);
 });
 
-test("a currency is labelled by the reader's scoped read as Models & prices labels it, naming its reference only where two totals would read the same",()=>{
+test("a currency is labelled by the reader's scoped read as Models & prices labels it, keeping equally named exact references distinct",()=>{
   const alternate={currency:{...usd,revisionId:'r2'},label:{...label,revisionId:'r2',revisionKey:'usage_alternate'}};
   const euro={currency:{...usd,code:'eur'},label:null};
   assert.deepEqual(sectionLabels([section(),euro]),['USD · US Dollar','Currency not readable · eur']);
-  assert.deepEqual(sectionLabels([section(),alternate]),['USD · US Dollar (synthetic_reference initial_v1 usd)','USD · US Dollar (synthetic_reference usage_alternate usd)']);
+  assert.deepEqual(sectionLabels([section(),alternate]),['Choice 1 · USD · US Dollar','Choice 2 · USD · US Dollar']);
   // A reader who cannot read a reference sees no name for its revision, only which of the unreadable totals sharing its
   // code it is, in the report's order; the CSV carries each exact reference.
   assert.deepEqual(sectionLabels([section({label:null}),{...alternate,label:null}]),['Currency not readable · usd (reference 1 of 2)','Currency not readable · usd (reference 2 of 2)']);

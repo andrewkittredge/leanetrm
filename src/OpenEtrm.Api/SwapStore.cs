@@ -185,6 +185,9 @@ public sealed partial class SwapStore(PreviewDatabase database)
  }
  private async Task<FinancialSwapEvaluation> Evaluate(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,
   Guid? instrumentId,Guid? fixedId,Guid? floatingId,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)>? markets=null,FinancialSwapInstrument? retained=null,CustomCurves.PreparationScope? preparationScope=null)
+  =>(await PrepareEvaluation(connection,data,frame,body,instrumentId,fixedId,floatingId,ct,markets,retained,preparationScope))(ct);
+ private async Task<Func<CancellationToken,FinancialSwapEvaluation>> PrepareEvaluation(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,
+  Guid? instrumentId,Guid? fixedId,Guid? floatingId,CancellationToken ct,ImmutableArray<(PreviewData Data,InputFrame Frame)>? markets=null,FinancialSwapInstrument? retained=null,CustomCurves.PreparationScope? preparationScope=null)
  {
   if(body.DefinitionRevisionId!=data.DefinitionRevision.RevisionId)
   {
@@ -208,7 +211,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   var mapping=body.Discounting==true?await Discount(connection,data,frame,terms.Instrument.Currency,ct):null;
   var dependencies=terms.Instrument.DependenciesAt(snapshot);
   var connected=await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,[terms.Instrument],dependencies,CustomCurves.MarketPreparation.ValuationDependencies,ct,preparationScope:preparationScope);
-  return FinancialSwapValuation.Evaluate(terms.Instrument,connected.Valuation,connected.Bindings,connected.Authority,mapping,ct);
+  return cancellation=>FinancialSwapValuation.Evaluate(terms.Instrument,connected.Valuation,connected.Bindings,connected.Authority,mapping,cancellation);
  }
  private static FinancialSwapValue Scale(FinancialSwapEvaluation value,SwapWriteRequest terms)=>
   value.Scale(new Quantity(ExactDecimal.Parse(Required(terms.Quantity)),value.Instrument.UnitQuantity.Specification));
@@ -259,6 +262,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
   foreach(var market in markets)
   {
    data=market.Data;frame=market.Frame;
+   var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
    var customProjections=await CustomCurves.ProjectionChoices(connection,database,data,frame,ct);
    foreach(var curve in data.Definitions["curves"])
    {
@@ -266,7 +270,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
    var quote=One(data.Quotes.Where(q=>q.Key.Code==curve.Text("quote_code")));
    if(target.Text("kind")!="index"||quote.Kind!=QuoteKind.Outright)continue;
    var samplings=SwapObservationCompatibility.SupportedSamplings(data,curve);
-   var settlementIndices=PriceSettlementInputs.CompatibleIndices(data,quote).Where(index=>index.Code!=target.Text("index_a_code")).ToArray();
+   var settlementIndices=PriceSettlementInputs.CompatibleIndices(data,quote,names).Where(index=>index.Code!=target.Text("index_a_code")).ToArray();
    // Retained terms remain inspectable without acquiring new-pricing eligibility.
    var retainedIndex=retained?.DefinitionRevisionId==data.DefinitionRevision.RevisionId&&
     new[]{retained.Floating,retained.FirstFloating}.Concat(retained.Scheduled is {} scheduled?new[]{scheduled.First,scheduled.Second}.SelectMany(s=>s.Periods).Select(p=>p.Floating):[]).Any(side=>side?.Curve==curve.Text("code")&&side.Index==target.Text("index_a_code"));
@@ -289,7 +293,7 @@ public sealed partial class SwapStore(PreviewDatabase database)
     .Select(p=>new{p.Label,p.Reference,p.SelectedInContext,samplings=p.Reference.Selection==CustomCurveProjectionBinding.SupportedSelection?
      new[]{new{resetFrequency="monthly",averagingMethod="none"}}:p.Reference.Selection==CustomCurveProjectionBinding.ContainingDeliverySelection?
       new[]{new{resetFrequency="monthly",averagingMethod="none"},new{resetFrequency="daily",averagingMethod="arithmetic"}}:
-      new[]{new{resetFrequency="daily",averagingMethod="arithmetic"}}}).ToArray(),definitionRevisionId=data.DefinitionRevision.RevisionId,primitiveEntrySupported=!samplings.IsEmpty||settlementIndices.Length>0,curve=curve.Text("code"),index=target.Text("index_a_code"),settlementIndices,commodity=curve.Text("commodity_code"),currencyCode=quote.Currency.Code,currency=currency.Text("display_code"),
+      new[]{new{resetFrequency="daily",averagingMethod="arithmetic"}}}).ToArray(),definitionRevisionId=data.DefinitionRevision.RevisionId,primitiveEntrySupported=!samplings.IsEmpty||settlementIndices.Length>0,curve=curve.Text("code"),curveName=curve.Text("name"),index=target.Text("index_a_code"),indexName=names.Name(data.ReferenceRevision,target.Text("index_a_code")),settlementIndices,commodity=curve.Text("commodity_code"),currencyCode=quote.Currency.Code,currency=currency.Text("display_code"),
     fixingConvention=data.Definitions["index_fixing_observations"].Any(f=>f.Text("index_code")==target.Text("index_a_code"))?IndexFixing.SupportedImplementation:null,
     fixingUnavailableReason=data.Definitions["index_fixing_observations"].Any(f=>f.Text("index_code")==target.Text("index_a_code"))?null:"This index has no qualified fixing schedule for the selected observations.",
     quantityCode=quote.Quantity.Code,powerQuantitySupported=quantity.Text("unit_code")=="megawatt_hour"&&quantity.Text("dimension_code")=="energy",quantityChoices=DraftQuantities(data,quote.Quantity),unit=unit.Text("symbol"),quoteMultiplier=quote.Multiplier.ToString(),minimumPrice=quote.Minimum.ToString(),maximumPrice=quote.Maximum.ToString(),
@@ -610,15 +614,30 @@ public sealed partial class SwapStore(PreviewDatabase database)
  private async IAsyncEnumerable<ImmutableArray<JsonObject>> Value(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<JsonElement> books,JsonElement[] rows,
   Work work,[EnumeratorCancellation]CancellationToken ct)
  {
+  await foreach(var valued in BlotterPricing.Run(PrepareRows(connection,data,frame,books,rows,work,ct),ct))
+  {
+   if(valued.Reason is {} reason)work.Unvalued.Add((valued.Head,reason));
+   yield return [valued.Row];
+  }
+ }
+ private sealed record PricedRow(JsonObject Row,JsonElement Head,string? Reason);
+ private sealed record PreparedUnit(SidedInstrument Instrument,BlotterPricing.Once<(FinancialSwapEvaluation? Value,string? Reason)> Value);
+ private static BlotterPricing.Once<(FinancialSwapEvaluation? Value,string? Reason)> Unit(Func<CancellationToken,FinancialSwapEvaluation> calculate)=>new(ct=>
+ {
+  try{return(calculate(ct),null);}
+  catch(MarketDataException error)when(ValuationStatus.PositionSpecific(error)){return(null,error.Code);}
+ });
+ private async IAsyncEnumerable<Func<CancellationToken,PricedRow>> PrepareRows(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<JsonElement> books,JsonElement[] rows,
+  Work work,[EnumeratorCancellation]CancellationToken ct)
+ {
   // This cache cannot outlive the authorized read operation. Economic identity
   // includes discounting and distinguishes unit work under this context.
   // Every other bundle a held swap is booked in is required at this close: one with no frame there refuses the read, saying so.
   var required=rows.Select(r=>r.Id("definition_revision_id")).Where(r=>r!=data.DefinitionRevision.RevisionId).ToHashSet();
   var markets=required.Count==0?[]:await database.ReadInputMarkets(connection,frame,ct,data,required);
-  var values=new Dictionary<(DefinitionIdentity Economics,DefinitionIdentity Binding,Guid RetainedId),FinancialSwapEvaluation>();
-  var unvalued=new Dictionary<(DefinitionIdentity Economics,DefinitionIdentity Binding,Guid RetainedId),string>();
+  var values=new Dictionary<(DefinitionIdentity Economics,DefinitionIdentity Binding,Guid RetainedId),PreparedUnit>();
   var identities=new Dictionary<Guid,((DefinitionIdentity Economics,DefinitionIdentity Binding,Guid RetainedId) Key,FinancialSwapInstrument Instrument)>();
-  var scheduledValues=new Dictionary<(DefinitionRevision Definition,Guid Instrument),(SidedInstrument Instrument,FinancialSwapEvaluation? Value,string? Reason)>();
+  var scheduledValues=new Dictionary<(DefinitionRevision Definition,Guid Instrument),PreparedUnit>();
   var schedules=new RetainedScheduleStore(database);
   var sourceHistories=new ContractObservationSamples.History();
   var preparationScope=new CustomCurves.PreparationScope();
@@ -633,16 +652,22 @@ public sealed partial class SwapStore(PreviewDatabase database)
    var terms=Terms(market.Data,row,market.Frame.Id);var id=row.Id("instrument_id");
    var source=market.Data;
    var book=One(books.Where(b=>b.Id("id")==row.Id("book_id")));
-   SidedInstrument instrument;HeldValue held;
+   SidedInstrument instrument;Func<CancellationToken,HeldValue> calculate;
    // D220: a position-specific failure leaves the position unvalued at the close, with that code; any other failure fails the read.
    var settlement=await SettlementState(connection,row.Id("trade_id"),ct);
    if(settlement.GetProperty("occurrences").GetArrayLength()!=0)
    {
-    bindingValuations++;LifecycleEvaluation? lifecycle=null;string? reason=null;
-    try{lifecycle=await EvaluateLifecycle(connection,source,market.Frame,row,terms,settlement,ct,schedules,sourceHistories,preparationScope);}
+    bindingValuations++;
+    PreparedLifecycle? lifecycle=null;string? reason=null;
+    try{lifecycle=await PrepareLifecycle(connection,source,market.Frame,row,terms,settlement,ct,schedules,sourceHistories,preparationScope);}
     catch(MarketDataException error) when(ValuationStatus.PositionSpecific(error)){reason=error.Code;}
     instrument=lifecycle?.Instrument??(await ResolveRetained(connection,source,market.Frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,schedules)).Instrument;
-    held=lifecycle is null?new(null,null,reason,"Active",null):new(Exact(lifecycle.Value.RemainingValue),null,null,"Active",LifecycleValue(lifecycle.Value));
+    calculate=cancellation=>
+    {
+     if(lifecycle is null)return new(null,null,reason,"Active",null);
+     try{var value=lifecycle.Calculate(cancellation);return new(Exact(value.Value.RemainingValue),null,null,"Active",LifecycleValue(value.Value));}
+     catch(MarketDataException error)when(ValuationStatus.PositionSpecific(error)){return new(null,null,error.Code,"Active",null);}
+    };
    }
    else if(terms.Scheduled is not null)
    {
@@ -651,20 +676,24 @@ public sealed partial class SwapStore(PreviewDatabase database)
     {
      try
      {
-      var priced=await ScheduledPriceDetail(connection,source,market.Frame,terms,id,ct,schedules,sourceHistories,preparationScope);
-      scheduled=(priced.Resolved.Instrument,priced.UnitValue,null);
+      var priced=await PrepareScheduledPrice(connection,source,market.Frame,terms,id,ct,schedules,sourceHistories,preparationScope);
+      scheduled=new(priced.Resolved.Instrument,Unit(priced.Calculate));
      }
      catch(MarketDataException error) when(ValuationStatus.PositionSpecific(error))
      {
-      scheduled=((await ResolveRetained(connection,source,market.Frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,schedules)).Instrument,null,error.Code);
+      scheduled=new((await ResolveRetained(connection,source,market.Frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,schedules)).Instrument,new(_=>(null,error.Code)));
      }
      scheduledValues.Add(key,scheduled);
     }
     instrument=scheduled.Instrument;
     if(instrument.Id!=id||!instrument.SupportsQuantityScaling)
      throw Error("instrument_identity","Scheduled valuation reuse requires the exact retained instrument and its declared quantity scaling capability.");
-    var value=scheduled.Value?.Scale(new Quantity(ExactDecimal.Parse(Required(terms.Quantity)),instrument.UnitQuantity.Specification));
-    held=value is null?new(null,null,scheduled.Reason,"Projection",null):new(Exact(value.ExactPresentValue),null,null,"Projection",null);
+    calculate=cancellation=>
+    {
+     var unit=scheduled.Value.Value(cancellation);
+     var value=unit.Value?.Scale(new Quantity(ExactDecimal.Parse(Required(terms.Quantity)),instrument.UnitQuantity.Specification));
+     return value is null?new(null,null,unit.Reason,"Projection",null):new(Exact(value.ExactPresentValue),null,null,"Projection",null);
+    };
    }
    else
    {
@@ -675,22 +704,28 @@ public sealed partial class SwapStore(PreviewDatabase database)
     }
     var key=identity.Key;instrument=identity.Instrument;
     // A position-specific failure leaves the unit, and each position holding it, unvalued.
-    if(!values.ContainsKey(key)&&!unvalued.ContainsKey(key))
-     try{values.Add(key,await Evaluate(connection,data,frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,markets,identity.Instrument,preparationScope));}
-     catch(MarketDataException error) when(ValuationStatus.PositionSpecific(error)){unvalued.Add(key,error.Code);}
-    if(values.TryGetValue(key,out var unitValue))
+    if(!values.TryGetValue(key,out var prepared))
     {
+     try{prepared=new(instrument,Unit(await PrepareEvaluation(connection,data,frame,terms,id,row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,markets,identity.Instrument,preparationScope)));}
+     catch(MarketDataException error)when(ValuationStatus.PositionSpecific(error)){prepared=new(instrument,new(_=>(null,error.Code)));}
+     values.Add(key,prepared);
+    }
+    calculate=cancellation=>
+    {
+     var unit=prepared.Value.Value(cancellation);
+     if(unit.Value is not {} unitValue)return new(null,null,unit.Reason,"Projection",null);
      if(unitValue.Instrument.InstrumentId!=id)throw Error("instrument_identity","Equivalent retained terms cannot silently replace an exact published instrument identity.");
      var value=Scale(unitValue,terms);ValidateProjections(value,row);
      // A mark is the floating side's one reset price; an averaged side has several and so no mark.
-     held=new(Exact(value.ExactPresentValue),value.Sides[1].Payments[0].Cashflow.Prices is {Length:1} resets?resets[0].ExactPrice:null,null,"Projection",null);
-    }
-    else held=new(null,null,unvalued[key],"Projection",null);
+     return new(Exact(value.ExactPresentValue),value.Sides[1].Payments[0].Cashflow.Prices is {Length:1} resets?resets[0].ExactPrice:null,null,"Projection",null);
+    };
    }
-   var holding=HoldingRow(source,row,book,terms,instrument,held);
-   if(held.Reason is {} unvaluedReason)work.Unvalued.Add((row,unvaluedReason));
-   work.Valuations=values.Count+unvalued.Count+scheduledValues.Count+bindingValuations;
-   yield return [JsonNode.Parse(holding.GetRawText())!.AsObject()];
+   work.Valuations=values.Count+scheduledValues.Count+bindingValuations;
+   yield return cancellation=>
+   {
+    var held=calculate(cancellation);
+    return new(JsonNode.Parse(HoldingRow(source,row,book,terms,instrument,held).GetRawText())!.AsObject(),row,held.Reason);
+   };
   }
  }
  // What a held swap's valuation at the close states: its value, its mark when it has one curve price, or the position-specific

@@ -1,10 +1,10 @@
 # Payment-block storage experiment
 
-Status: backend-only local experiment. This tests a candidate physical layout for
-D258 before a production migration, booking cutover or UI integration. The
-existing retained-row format remains the application format during this test.
-D258 subsequently accepts compact vector retention for the local application
-trial; integration and release qualification remain separate from these results.
+Status: historical backend storage experiment for D258. At the time of this test,
+the application still used retained scalar rows. The application now retains
+`side_schedule_blocks_v2`; see [whole-term side schedules](side-schedules.md#stored-definitions)
+for its implemented layout and consumers. The measurements and five-table schema
+below describe the experiment, not the current application schema or release qualification.
 
 ## Representation
 

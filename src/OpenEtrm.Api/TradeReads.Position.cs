@@ -87,7 +87,7 @@ public sealed partial class TradeReads
             "delivery","custody",position.Physical.Text("custody_point_name"),[new("crude_delivery_cash_v1","Delivery & cash",true)],ct);
     Task<PhysicalDeliveryView> LngDelivery(NpgsqlConnection connection,TradingView view,LngPosition position,CancellationToken ct)=>
         PhysicalDeliveryViews.Contract(connection,database,view.CalculationFrame,position.Fact(),position.TotalQuantity,position.Head.Text("direction"),
-            "cargo","lng_custody",position.Physical.Text("discharge_custody_name"),[new("lng_actuals","Cargo actuals & reconciliation",false)],ct);
+            "cargo","lng_custody",position.Physical.Text("discharge_custody_name"),[new("lng_actuals","Cargo certificates & cash",position.Terms(Guid.Empty).Profile==OpenEtrm.MarketData.Lng.LngCargoCash.Profile)],ct);
     static string CrudeProfileName(CrudePosition position)=>PhysicalCrudeStore.ProfileName(
         position.Head.TryGetProperty("request",out var request)&&request.TryGetProperty("profile",out var profile)?profile.GetString():null);
     async Task<object> CrudeTerms(NpgsqlConnection connection,TradingView view,CrudePosition position,CancellationToken ct)
@@ -128,6 +128,8 @@ public sealed partial class TradeReads
     {
         var components=await PreviewDatabase.Rows(connection,"SELECT row_to_json(m)::text FROM trading.gas_component_terms m WHERE(catalog_id,instrument_id)=($1,$2) ORDER BY slot",[database.Manifest.CatalogId,position.Binding],ct);
         var indexedCash=await PreviewDatabase.Rows(connection,"SELECT (to_jsonb(i)||jsonb_build_object('spread',trim_scale(i.spread)::text))::text FROM trading.gas_index_cash_terms i WHERE(catalog_id,instrument_id)=($1,$2) ORDER BY slot",[database.Manifest.CatalogId,position.Binding],ct);
+        ReferenceKey IndexKey(JsonElement row)=>new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("index_code"));
+        var indexNames=await IndexDisplayNames.Read(connection,indexedCash.Where(row=>row.OptionalText("index_code") is not null).Select(IndexKey),ct);
         if(components.Any(m=>m.Text("role")=="indexed_consideration"&&!indexedCash.Any(i=>i.Text("slot")==m.Text("slot"))))
             throw new MarketDataException("position_facts","The indexed gas component requires its exact retained pricing and payment terms.");
         var composed=position.Head.GetProperty("composition").GetBoolean();
@@ -164,7 +166,8 @@ public sealed partial class TradeReads
              JOIN trading.trade_references sr ON(sr.catalog_id,sr.trade_id)=(s.catalog_id,s.trade_id)
             ) x
             """,[database.Manifest.CatalogId,position.Trade],ct);
-        var terms=new{head=position.Head,physical=position.Physical,components,indexedCash,facilityAllocations,history,
+        var terms=new{head=position.Head,physical=position.Physical,components,
+            indexedCash=indexedCash.Select(row=>row.OptionalText("index_code") is null?(object)row:indexNames.Present(row,IndexKey(row),"index_name")),facilityAllocations,history,
             confirmations=confirmations.Select(r=>new{agreements=r.Text("agreements"),purchaseTradeId=r.Id("purchase_id"),saleTradeId=r.Id("sale_id"),
                 purchaseReference=TradingReference.Trade(int.Parse(r.Text("purchase_reference"),CultureInfo.InvariantCulture)),
                 saleReference=TradingReference.Trade(int.Parse(r.Text("sale_reference"),CultureInfo.InvariantCulture))}),

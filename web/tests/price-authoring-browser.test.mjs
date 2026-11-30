@@ -255,13 +255,13 @@ test('publishers are listed first and choosing one lists its publications; each 
   assert.deepEqual(await evaluate(rows),[['Synthetic gas daily','Synthetic publisher','Synthetic gas hub, Synthetic gas basis','1'],['Synthetic gas weekly','Synthetic publisher','None yet','1']]);
   await evaluate("document.querySelectorAll('#price-publications-publishers .tabulator-row')[0].click()");
   await waitFor("document.querySelectorAll('#price-publications-library .tabulator-row').length===3");
-  assert.deepEqual(await evaluate("[...document.querySelectorAll('#price-publications-unpublished tbody tr')].map(r=>r.cells[0].textContent)"),['Synthetic power hub (power-hub)','Synthetic gas spare (gas-spare)']);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#price-publications-unpublished tbody tr')].map(r=>r.cells[0].textContent)"),['Synthetic power hub','Synthetic gas spare']);
   assert.equal(await evaluate("document.querySelector('#price-publications-unpublished a').getAttribute('href')"),'#reference/price_index_definitions/power-hub');
   await evaluate("document.querySelector('#price-publications-library [data-publication-key=\"daily:1\"]').click()");
   await waitFor("document.querySelector('#price-publications-library').dataset.selectedPublication==='daily:1'");
   const offered="[...document.querySelectorAll('#price-publications-indices tbody tr')].filter(r=>!r.hidden).map(r=>[r.querySelector('[data-index]').dataset.index,r.querySelector('[data-index]').checked])";
   assert.deepEqual(await evaluate(offered),[['gas-basis',true],['gas-hub',true],['gas-spare',false]],'the indexes it publishes come first, then those it could');
-  assert.equal(await evaluate("document.querySelector('#price-publications-indices a[href=\"#reference/price_index_definitions/gas-hub\"]').textContent"),'Synthetic gas hub (gas-hub)');
+  assert.equal(await evaluate("document.querySelector('#price-publications-indices a[href=\"#reference/price_index_definitions/gas-hub\"]').textContent"),'Synthetic gas hub');
   assert.match(await evaluate("document.querySelector('#price-publications-form').textContent"),/Indexes it publishes/);
  });
 });

@@ -1,10 +1,22 @@
 # Listed options on futures
 
+## Broker commissions pending merge
+
+As of 2026-11-30, [#415](https://github.com/zerodrift/leanetrm/pull/415) adds
+execution broker references, versioned commission schedules, determination and
+fee cash for futures and listed futures-option executions. Missing schedule or
+required input leaves a fee unassessed with a reason. Commission inclusion in
+option/futures holdings, Blotter and P&L, and exercise/assignment fees, remain
+follow-up work. [Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417)
+combines this with the profile-timezone work and adds commission retry/upgrade
+compatibility fixes; it also remains pending. This does not implement margined
+option premiums.
+
 Status: local implementation, verified as recorded in
 [verification](verification.md#listed-american-futures-options-d288) and, for European
 exercise, in [verification](verification.md#european-futures-options-d449), which also
-lists the checks that have not yet been run. This is not a production activation
-record. The decisions are [D288 and D449](decisions.md).
+distinguishes the original checkpoint from later full CI and missing coverage.
+This is not a production activation record. The decisions are [D288 and D449](decisions.md).
 
 The first release covers two NYMEX products in the
 [exchange futures example](exchange-futures.md#nymex-cl-and-listed-options):
@@ -138,7 +150,9 @@ The implementation reuses a discounted continuation only within its lattice node
 and next state, resolving it on first use. It retains successor accumulation,
 rounding and first-decision tie order. Each lattice owns its successor arrays;
 zero-intrinsic decisions and exact zero/one arithmetic avoid repeated allocations.
-No calibration is reused across snapshots or scenarios. The owned workload check
+The tree-state optimization adds no calibration cache across snapshots or runs.
+Within one run, scenario repricing holds the base calibration under the explicit
+policy below; it does not recalibrate each shocked price. The owned workload check
 pins the complete calibration receipt and an 800 MB allocation ceiling for one
 synthetic at-the-money gas call: 400 steps, 13 tree prices and no scenarios. The
 independent numerical oracles, recorded decisions and risk digest remain checks
@@ -541,8 +555,9 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Other option types.** An expiry on the underlying's last trading day is
   designed, not built (the same decision). Cash-settled, weekly, calendar spread,
   crack spread and average-price options remain.
-- **European exercise, not yet done.** Its real-browser checks have not been run
-  (see [verification](verification.md#european-futures-options-d449)).
+- **European exercise coverage.** The later full release gate passed the registered
+  exchange and lifecycle browser suites, but there is no dedicated European browser
+  fixture (see [verification](verification.md#european-futures-options-d449)).
   European series are refused in the lifecycle projection and its reference
   strategies. The example lists no European product. A European product whose
   holders may file contrary instructions is not supported. No check values a
@@ -555,11 +570,16 @@ The sensitivities are the option model's own; Risk reports keep theirs.
 - **Recording expiry.** Nothing records an expiry without configuration: a person
   saves the trade's action policy and option profile
   ([lifecycle actions](lifecycle-actions.md)). Under a `manual` policy a person
-  determines the expiry in Scheduling › Lifecycle; under `review` the scheduled job
+  determines the expiry in Trading › Lifecycle; under `review` the scheduled job
   stores a proposal for a person to execute; under `automatic` the scheduled job
   records the expiry and the linked future
   ([lifecycle delivery](lifecycle-delivery.md)). Until then a held series past expiry
-  stays visibly unprocessed (`option_expired`).
+  stays visibly unprocessed (`option_expired`). The interactive preview starts a
+  scheduler for the exchange example with a synthetic automatic expiry policy, and a
+  native check runs an automatic expiry through that worker binary (D492). A
+  close-triggered sweep (D493) dispatches these tasks for every expired, configured
+  holding in its books at each recorded close. Deployments still run no scheduler
+  for them.
 - **Intraday notice cutoffs.** Not enforced until the source states a time zone; a
   same-day late notice is accepted.
 - **Close operations.** Pilot close and close-book policies do not yet state an

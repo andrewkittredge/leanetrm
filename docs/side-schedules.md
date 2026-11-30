@@ -1,5 +1,19 @@
 # Whole-term side schedules
 
+## Current presentation and remaining extensions
+
+D482 shows every Side and its rows together in the position inspector, with
+filters and calculation detail. Older staged reader descriptions below document
+the underlying bounded APIs, not a requirement to choose one Side before seeing
+the position's schedules.
+
+Merged through [#409](https://github.com/zerodrift/leanetrm/pull/409): [#405](https://github.com/zerodrift/leanetrm/pull/405)
+extends cross-month tables to physical delivery, Gas outlook and PPA details;
+[#408](https://github.com/zerodrift/leanetrm/pull/408) adds backend pivots over
+all authorized records, including unread pages. Saved pivot views, charts,
+subtotals, cell drill-through and broad long-term performance qualification
+remain open.
+
 ## Implementer contract (D353)
 
 Every `SideValuation` implements `InspectSchedule(manifest, scale, coefficient,
@@ -35,8 +49,10 @@ and `swap_binding_cash_inspection_unavailable`; use its settlement/P&L operation
 for the ledger. Due ordinary payments expose the native refusal with null values.
 No lifecycle or payment fact is inferred to make a row render successfully.
 
-Status: local implementation trial; full integration and storage qualification are
-in progress. No hosted release is qualified by this record.
+Status: implemented shared inspection and compact retained storage, with the
+bounded consumers and dated measurements below. General swap/PPA portfolio
+execution from compact programs remains separate work. Release evidence is
+recorded in the [hosted baseline](hosted-pilot.md#verified-release-baseline).
 
 D253 uses one `Side` contract for sided instruments. `FixedSide` and
 `FloatingSide` support dated swap periods and native PPA intervals. Physical
@@ -117,19 +133,31 @@ separate tabs. Exact backend membership slots select the displayed Side;
 daily quantity entry uses the existing record/status workflow in Physical operations.
 Crude, LNG and unavailable gas plans use the same read-only inspector directly.
 
-The inspector shows its rows as soon as its tab opens: nothing is expanded or
-chosen first. It has a tab for each Side, the first selected, and under it one
-table. A Side with delivery windows lists every window in that table in order,
-each under its own heading with its row count; the next window is read when the
-rows before it are reached, and a window longer than its first rows offers the
-rest in place. A Side without windows reads on the same way until its last row.
-The end of the rows is judged inside their own scrolling box, wherever that box
-sits on the page. Rows already shown stay where they are. A read that fails
-keeps them, says why and is repeated only when asked. A newer read of the same
-position, such as a refresh or a live correction, opens on the Side last shown.
+The inspector shows every Side of a position in one grid as soon as its tab
+opens (D482): nothing is chosen or expanded first. A Side column names each
+row's Side; a ticket's Side tab shows only its own Side, without that column.
+Beside **All Sides** each Side has a tab of its own, which can be dragged, or
+moved from its menu, to stand beside or below the others; the arrangement is
+kept for the next position of the same instrument type while the page is open.
+The grid shows 100 rows a page, searches and filters every row read, sorts on
+the exact backend values and groups the rows by Side on request. Each fact a row
+states has its own column, and a column no row fills is not shown.
 
-Opening a displayed Side reads its authorized directory and 32 contribution rows; each window opens with 32,
-and further rows are read 128 at a time, the API's cap. Calculation inputs load only after selecting **Calculation**, following
+The inspector reads its authorized directory, then each Side without being asked,
+one page of at most 128 rows (the API's cap) at a time. A Side read as one run is
+read to its first 4,096 rows, and to its last when the person asks; its first
+page carries the Side's totals, drawn below the rows. A Side whose source declares delivery windows shows each window as a
+month row: one read of the window's first row with its totals. Opening a month
+row reads the rest of its rows before any other read still waiting. Rows already
+read stay in place while more arrive, redrawn at most every 600 ms, and the status
+is announced once reading settles. A Side whose read fails keeps its rows and says
+why while the other Sides are read; it is read again only when asked.
+
+Totals are the backend's: a row page asked for them carries the exact sums of
+the values every row of its Side or window shows: the present value the rows show,
+summed over all of them, and quantity and amount for each row kind, or the reason a total is absent
+(`missing_values`, `mixed_units`, `mixed_currencies`, `no_rows`). The browser
+never adds rows itself. Calculation inputs load only after selecting **Calculation**, following
 stored typed operand addresses rather than generating another schedule. A
 reduction includes its actual averaging/application inputs. An input-page read
 is bounded to 65,536 discovered cells and supports cancellation.
@@ -162,9 +190,11 @@ before returning the result. UI cancellation and request epochs fence late repli
 loss of position/artifact visibility clears retained values and controls and
 invalidates the parent view.
 
-The gas valuation selection remains contractual net MTM: physical market value
-plus signed consideration. This view does not admit started gas valuation,
-create determinations/payments or introduce another financial measure. The
+The original pre-delivery gas measure is contractual net MTM: physical market
+value plus signed consideration. D360 also implements started gas valuation with
+remaining value, accrued unsettled cash and recorded payments under the explicit
+[lifecycle contract](physical-gas-side.md). Inspection itself creates no
+determination or payment and chooses no financial measure. The
 separate managed indexed-purchase example qualifies 31 paid, four fixed-unpaid
 and 57 projected rows through the same evaluated-row projection; it does not
 supply a durable booking/payment workflow. PPA and swap application inspection
@@ -173,8 +203,8 @@ No new schedule tables or risk logic are introduced.
 
 ## Stored definitions
 
-The compact trial uses twenty tables for retained schedules and their publication
-protocol. Six contain the pricing structure:
+The implemented compact layout retains schedules and their publication protocol.
+Six tables contain the pricing structure:
 
 | Table | Contents |
 | --- | --- |
@@ -188,7 +218,7 @@ protocol. Six contain the pricing structure:
 The remaining tables retain shared side identity, typed quantity ports and their
 composition, private request chunks and seals, publication authority, and the
 instrument-to-schedule mapping. They serve booking, safe retry, historical reads
-and access control. This physical layout remains subject to storage qualification.
+and access control. Qualification is bounded by the workloads recorded below.
 It is common to the supported commodity families; no separate schedule table is
 created for gas, power or a cross-commodity instrument.
 
@@ -401,3 +431,53 @@ PPA booking is available in the common New trade panel. The dedicated PPA page
 remains available for its existing pricing and lifecycle workflows.
 One-time seed and development-release tooling remains private; its execution is
 qualified separately from the public synthetic checks.
+
+## PPA workbench native detail (D487)
+
+The PPA workbench's draft preview and retained single-trade valuation show all
+original periods in a filterable, paginated table. Native detail reads every
+binding, Side and server-declared month progressively through `ppa/inspect`,
+without a month selector. This is separate from the shared Side inspector
+above because the workbench retains its explicitly chosen pending-actuals
+policy and valuation inputs. Complete-book valuation still shows summaries.
+
+The native table displays 100 records per page. Reads request up to 128 records
+and pause automatically at 4,096 rows or 32 requests; **Read all rows** continues.
+The status gives the loaded and expected counts and says whether filters cover
+all records. Filtering never implies that unread records were searched. A
+selected record exposes exact price, quantity and source evidence. Payment dates
+keep their contractual date; native timestamps retain repeated DST hours.
+
+Draft inspection selects the economic Side by role and ordinal, with no stored
+binding or Side ID. Every read uses the original terms, coverage and valuation
+context and validates its receipt before appending rows. Retained trades use
+their exact binding and Side IDs, including multiple bindings within one month.
+The existing API still values the complete selection for each detail page.
+
+### Schedule pivots (D488)
+
+Open **Pivot** above a schedule table, arrange dimensions in Rows and Columns,
+choose measures and apply. Fields can be dragged between axes or moved with the
+arrow controls; axes can be swapped. At least one row dimension and measure are
+required. **Show schedule rows** returns to the existing native table and filters.
+Each movable Side pane has its own pivot. Result filters hide groups and do not
+change their totals; all unread native pages are included in the managed read.
+
+`POST /trading/side-schedules/pivot` takes an exact position, a required nullable
+Side slot (null explicitly selects all Sides) and a `SchedulePivotSpec`.
+`POST /ppa/schedules/pivot` takes the existing single-trade or draft preview
+request, with no detail-month restriction, and that same spec. It preserves the
+preview's pending-actuals policy and folds exact native period summaries.
+`POST /physical/schedules/pivot` takes an exact gas/crude/LNG position, its explicit
+selection policy and spec. Gas day position accepts an optional spec and exact
+pipeline scope through its existing `gas/pipeline-outlook` read, together with
+`pivotContext`: the displayed report's complete resolved context and read proof.
+Historical pivots must match the context selected in the header.
+
+The convention is `schedule_row_totals_v1`. Each consumer declares its supported
+dimensions and measures. Row count is metadata; quantities, amounts and PV are
+exact managed sums in mandatory component/unit/currency partitions. Physical
+tracks remain separate measures, with direction retained. A missing value or
+withdrawn record cannot become a zero or an apparently complete partial sum.
+No price averaging, unit conversion, net-flow policy or stock/rate aggregation
+is introduced. Full-scope reads have explicit row/group limits and cancellation.

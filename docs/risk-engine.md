@@ -17,12 +17,12 @@ qualify financial compilation, database loading or end-to-end throughput.
 The risk operation uses the same resolved financial environment as the header
 date selectors. Effective and knowledge coordinates select retained business
 state; the selected market frame supplies explicit valuation/observation cutoffs
-and exact observation pins. Under [D334](regional-closes.md#historical-views-always-latest),
-interactive session-bound reads use the in-force close and its pins, including
-prices recorded after a historical knowledge cutoff. Other business facts retain
-that cutoff. Retained jobs keep their exact admitted inputs, but the worker does
-not bind a close session: replay of close prices first recorded after the cutoff
-remains a [documented limitation](regional-closes.md#remaining-work).
+and exact observation pins. Under [D375](regional-closes.md#historical-views-known-at-the-cutoff),
+interactive reads select the close known in force for its session and business
+day at the explicit knowledge cutoff; later closes and prices cannot enter the
+view. Other business facts obey the same cutoff. Retained jobs keep their exact
+admitted inputs under their supported session modes, without an after-cutoff
+exception. Remaining close-session limits are [recorded separately](regional-closes.md#remaining-work).
 An actor's current authority accompanies that environment and is checked
 separately. A historical context never restores a historical permission.
 
@@ -83,9 +83,13 @@ reconstruction checks. Parallel/bucket selection does not invent unprepared matu
 The UI filters offered descriptors, collects explicit amounts and bucket dates,
 and displays backend results. It performs no selection or shock arithmetic.
 
-Frozen observations cannot receive primitive quote shifts. Relative shifts,
-rate/volatility/correlation shocks and arbitrary contract attribute changes are
-unsupported. A future valuation regime needs a typed, versioned contract and a
+Frozen observations cannot receive primitive quote shifts. This quote-curve
+scenario contract does not itself supply relative, rate, volatility or correlation
+shocks, or arbitrary contract attribute changes. Separate typed volatility inputs
+support explicit shifts for qualified consumers including listed options, gas
+exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base calibrated
+volatility and do not resample an analytical smile. Correlation shocks and general
+surface-driven portfolio risk remain unsupported. A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
 
@@ -397,9 +401,9 @@ An oversized result becomes an explicit failed job, so lease recovery cannot
 repeatedly compute it forever. This storage ceiling is not a peak-memory or
 browser-capacity guarantee.
 
-### Large retained reports (D487)
+### Large retained reports (D498)
 
-Migration 0426 stores `risk_report_utf8_chunks_v1` as ordered byte chunks of at
+Migration 0447 stores `risk_report_utf8_chunks_v1` as ordered byte chunks of at
 most 1 MiB, with at most 256 chunks. Stock PostgreSQL TOAST handles compression;
 there is no external object store, filesystem spool or lossy financial summary.
 The worker serializes the complete report once without another full JSON string

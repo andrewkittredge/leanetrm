@@ -83,7 +83,7 @@ import {renderRegularTable,clearTableFilters} from './regular-table.js';
 import {type CurveWorkbook,curveWorkbook,rateWorkbook,renderWorkbook} from './curve-workbook.js';
 import {type PricingGraph,pricingGraph,pricingEquation} from './pricing-view.js';
 import {renderPricingGraph} from './pricing-graph-view.js';
-import {type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,deliveryMonth,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
+import {weekendDays,displayName,type Row,type Frame,type Workspace,type CurveResult,type Point,type ReferenceDisplay,type ReferenceRevision,displayReferenceRows,referenceLabel,presentedReferences,val,publicText,friendly,curveName,setCurveNames,exactRow,indexedRow,commodityName,displayInstant,deliveryMonth,frameOptions,quoteUnit,publicColumns,timeLabels,allCurves,displayDate,pointDate,pointIdentity,deliveryLabel,historyPriceLabel,summaryTiles,contractCountText,priceSourceInputIds} from './market-view.js';
 import {dataSections,keylessCategories,referenceGroups} from './data-sections.js';
 import {renderReferenceItem,renderIndexPublications,type IndexPublication} from './reference-detail.js';
 import {publicationsOfIndex} from './price-authoring-model.js';
@@ -199,7 +199,7 @@ const listedCurve=()=>{const found=directory().curves.find(c=>c.code===curve);if
 function pointValueSelection(){
  const listed=navigation?.curves.find(item=>item.code===curve);if(!listed)return;
  const snapshot=select('snapshot').value;
- return {source:listed.source,curveCode:listed.code,label:listed.name,frame:navigation?.frames.find(item=>item.id===snapshot)??null,
+ return {source:listed.source,curveCode:listed.code,label:displayName(listed.name),frame:navigation?.frames.find(item=>item.id===snapshot)??null,
   stamp:JSON.stringify([administrationScope,exampleId,currentProfile,snapshot,historicalContext()??null,contextDirty,closeSession])};
 }
 const isRates=()=>!!curve&&listedCurve().marketType==='rates';
@@ -810,7 +810,7 @@ function renderPrices(){
   $('inactive-contracts').hidden=statuses.length===0;
   if(!statuses.length)$('inactive-contracts').replaceChildren();
   if(statuses.length)table('inactive-contracts',['Delivery period','Marking status','Boundary'],statuses.map(c=>[
-    deliveryLabel(c.deliveryFrom,c.deliveryTo),c.expired?c.status:`${c.status} · ${friendly(c.unavailableReason)}`,instant(c.expiry)]));
+    deliveryLabel(c.deliveryFrom,c.deliveryTo),c.expired?c.status:`${friendly(c.status)} · ${friendly(c.unavailableReason)}`,instant(c.expiry)]));
   const rates=result.kind==='rates';if(result.availability==='no_remaining_contracts'){pricingContract='';closeContract();text('price-date',`As of: ${instant(result.at)}`);text('build-info','No eligible live contracts');clearChart($('curve-chart'),'No eligible live contracts for this market date.');$('contracts').replaceChildren();return;}
   const exportCurve={snapshotId:result.snapshotId,curve:result.curve,contractDisplay:prefs.contractDisplay};
   renderChart($('curve-chart'),{exportImage:download=>void act(async()=>{try{await api('evaluate',exportCurve);}catch(error){clearPrices();throw error;}download();}),title:curveName(result.curve),axis:rates?'maturity':'delivery',unit:$('unit').textContent??'',series:[{name:curveName(result.curve),points:result.points.map(p=>({x:pointIdentity(p),label:rates?displayDate(pointDate(p)):deliveryLabel(p.deliveryFrom!,p.deliveryTo!),y:p.value}))}]});
@@ -1015,11 +1015,11 @@ function renderBreakdown(view:CurveDetailTab){
 }
 
 function referenceName(table:string,code:string,references=presentedReferences(data())){return referenceLabel(exactRow(references[table]??[],'code',code));}
-const linkedTables:Record<string,string>={commodity_code:'commodities',fuel_commodity_code:'commodities',output_commodity_code:'commodities',currency_code:'currencies',quote_currency_code:'currencies',unit_code:'units',lot_unit_code:'units',from_unit_code:'units',to_unit_code:'units',quote_unit_code:'units',fuel_unit_code:'units',output_unit_code:'units',location_code:'locations',type_code:'location_types',exchange_code:'exchanges',clearing_house_code:'clearing_houses',source_code:'sources',qualification_source_code:'sources',product_code:'futures_products',series_code:'futures_series',clock_code:'clock_rules',market_clock_code:'clock_rules',calendar_code:'calendars',trading_calendar_code:'calendars',quantity_code:'quantity_specifications',basis_code:'measurement_bases',index_a_code:'price_index_definitions',index_b_code:'price_index_definitions',numerator_quantity_code:'quantity_specifications',denominator_quantity_code:'quantity_specifications'};
+const linkedTables:Record<string,string>={commodity_code:'commodities',fuel_commodity_code:'commodities',output_commodity_code:'commodities',currency_code:'currencies',quote_currency_code:'currencies',unit_code:'units',lot_unit_code:'units',from_unit_code:'units',to_unit_code:'units',quote_unit_code:'units',fuel_unit_code:'units',output_unit_code:'units',location_code:'locations',type_code:'location_types',exchange_code:'exchanges',clearing_house_code:'clearing_houses',source_code:'sources',qualification_source_code:'sources',product_code:'futures_products',series_code:'futures_series',clock_code:'clock_rules',market_clock_code:'clock_rules',calendar_code:'calendars',trading_calendar_code:'calendars',quantity_code:'quantity_specifications',basis_code:'measurement_bases',index_a_code:'price_index_definitions',index_b_code:'price_index_definitions',index_code:'price_index_definitions',numerator_quantity_code:'quantity_specifications',denominator_quantity_code:'quantity_specifications'};
 type ReferenceRows=Pick<ReferencePage,'references'|'referenceDisplay'|'referenceRevision'>;
 function referenceValue(r:Row,key:string,read:ReferenceRows){
-  if(r[key]===null)return '—';const value=val(r,key);if(value==='true'||value==='false')return value==='true'?'Yes':'No';if(linkedTables[key]){const linked=linkedTables[key],rows=displayReferenceRows(linked,read.references[linked]??[],read.referenceDisplay,read.referenceRevision);return referenceName(linked,value,{[linked]:rows});}
-  if(key.endsWith('_at')||key==='eligible_from')return instant(value);if(key==='code')return friendly(value);
+  if(r[key]===null)return '—';if(key==='weekend_mask')return weekendDays(r[key]);const value=val(r,key);if(value==='true'||value==='false')return value==='true'?'Yes':'No';if(linkedTables[key]){const linked=linkedTables[key],rows=displayReferenceRows(linked,read.references[linked]??[],read.referenceDisplay,read.referenceRevision);return referenceName(linked,value,{[linked]:rows});}
+  if(key.endsWith('_at')||key==='eligible_from')return instant(value);if(key==='code')return friendly(value);if(key==='name')return displayName(value);
   if(/^-?\d+(\.\d+)?$/.test(value)||['name','symbol','display_code','source_series_code','zone_name','series_label','delivery_from','delivery_to','event_date','date','locator','evidence'].includes(key))return value;
   return friendly(value);
 }
@@ -1034,7 +1034,7 @@ function referenceCategory(){
   return section;
 }
 const listAddress=(table:string,search:string):ReferenceAddress=>search?{table,search}:{table};
-// Field names on an item's own page, where the Code fact above names the item; elsewhere `name` is a list's Description column.
+// Field names on an item's own page; elsewhere `name` is a list's Description column.
 const itemFieldNames:Record<string,string>={name:'Name',display_code:'Display code'};
 // The address of what the page shows. A move from a list, to another list or an item, is a new history entry; opening an address,
 // or the page from elsewhere, replaces the entry that led to it.
@@ -1078,8 +1078,8 @@ async function openReferenceItem(address:ReferenceAddress){
         throw Error('The reference item is missing or inconsistent. Refresh and try again.');
       const [row]=displayReferenceRows(table,read.rows,read.referenceDisplay,read.referenceRevision);
       const addressable=(linked:string|undefined)=>linked!==undefined&&referenceSections().some(s=>s.value===linked);
-      // The Code fact above names the item, so its grid leaves the code out and calls its name Name.
-      renderReferenceItem($('reference-item'),{list:heading.list,title:referenceLabel(row),facts:[['Code',code],...heading.facts]},
+      // The heading names the item; the address retains its exact identity.
+      renderReferenceItem($('reference-item'),{list:heading.list,title:referenceLabel(row),facts:heading.facts},
         publicColumns([row]).filter(c=>c.key!=='code').map(c=>({label:itemFieldNames[c.key]??c.name,value:referenceValue(row,c.key,read),editField:c.key,...(row[c.key]!==null&&addressable(linkedTables[c.key])?{linkTo:{table:linkedTables[c.key],code:String(row[c.key])}}:{})})));
       shownVersion=read.referenceDisplay?.version??0;
     }
@@ -1134,10 +1134,10 @@ function renderReference(){
   if(contextDirty||!referencePage)return;
   const {table:selected,rows,offset,hasMore}=referencePage;
   if(data().unitCatalog)unitConverter.populate({...data(),references:data().unitCatalog!.references},selected==='units'||selected==='unit_conversions');else unitConverter.reset();
-  const columns=publicColumns(rows),displayRows=displayReferenceRows(selected,rows,referencePage.referenceDisplay,referencePage.referenceRevision),shown=referencePage;
+  const displayRows=displayReferenceRows(selected,rows,referencePage.referenceDisplay,referencePage.referenceRevision),columns=publicColumns(displayRows).filter(c=>c.key!=='code'||!displayRows.every(row=>'name' in row)),shown=referencePage;
   // A row opens its item's page; rows of a category without codes have none.
   const open=(keylessCategories as readonly string[]).includes(selected)?undefined:(index:number)=>void act(()=>openReferenceItem({table:selected,code:String(rows[index].code),...shown.search?{search:shown.search}:{}}));
-  table('reference',columns.map(c=>c.name),displayRows.map(r=>columns.map(c=>referenceValue(r,c.key,shown))),[],undefined,open);
+  table('reference',columns.map(c=>c.name),displayRows.map(r=>columns.map(c=>c.key==='name'?referenceLabel(r):referenceValue(r,c.key,shown))),[],undefined,open);
   const filter=$('reference').querySelector<HTMLInputElement>('.table-search')!;filter.placeholder='Filter this page…';filter.setAttribute('aria-label','Filter this page');
   text('reference-page-status',rows.length?`Rows ${offset+1}–${offset+rows.length}${hasMore?canAdvanceReference()?' · more available':' · Refine your search to see more results.':''}`:'No rows on this page.');
 }
@@ -1200,7 +1200,7 @@ async function showCloseHistory(){
  if(!shown?.close)return;
  const history=await api<{replaced:{id:string;name:string;recordedBy:string|null;recordedAt:string}[]}>('market/closes/history',{session:shown.close.session,businessDate:shown.close.businessDate});
  if(select('snapshot').value!==shown.id)return;
- $('close-history-list').replaceChildren(...history.replaced.map(c=>el('li',`${c.name} · recorded ${instant(c.recordedAt)}${c.recordedBy?' by '+c.recordedBy:''} · replaced`)));
+ $('close-history-list').replaceChildren(...history.replaced.map(c=>el('li',`${displayName(c.name)} · recorded ${instant(c.recordedAt)}${c.recordedBy?' by '+c.recordedBy:''} · replaced`)));
  host.hidden=!history.replaced.length;
 }
 let navigationSnapshot='';
@@ -1445,7 +1445,7 @@ function explainDeliveriesHeld(){
 // An exact delivery opened from another page, on its trade's desk. A held desk is explained here, before this page is left.
 async function openNativeDelivery(target:Parameters<typeof physicalOperations.open>[0]){
   if(busy)return;
-  const desk=({physical_gas:'gas',physical_crude:'crude'} as const)[target.instrumentType];
+  const desk=({physical_gas:'gas',physical_crude:'crude',physical_lng:'lng'} as const)[target.instrumentType];
   if(deliveriesHeld(desk)){explainDeliveriesHeld();return;}
   if(!await mayLeave('page'))return;
   await act(async()=>{
@@ -1479,7 +1479,7 @@ const curveMarks=setupCurveMarks($('curve-marks-page'),{api,zone:()=>prefs.timeZ
   const sources=[{source:primary,label:'Current catalogue selection'}];
   for(const curve of navigation.curves){
    if(!sources.some(option=>curveMarkSourceId(option.source)===curveMarkSourceId(curve.source)))
-    sources.push({source:curve.source,label:`Source for ${curve.name} · ${curve.code}`});
+    sources.push({source:curve.source,label:`Source for ${referenceName(curve.name,curve.code)}`});
   }
   return sources;
  },changed:()=>{if(initialWorkspaceReady)syncUnloadQuestion();}});
@@ -1888,7 +1888,7 @@ function pageState():PageState{
     case 'parties':return {page,kind:select('party-kind').value};
     case 'futures':return {page,...futures.report()};
     case 'lifecycle':return {page};
-    case 'physical-operations':return {page,physical:physicalOperations.shown(),desk:physicalOperations.desk()};
+    case 'physical-operations':return {page,physical:physicalOperations.shown(),desk:physicalOperations.desk(),businessDate:physicalOperations.businessDate()};
     case 'rec-inventory':{const businessDate=recInventory.businessDate();return {page,...(businessDate?{businessDate}:{})};}
     case 'physical-power':return {page};
     case 'facilities':return {page,businessDate:$<HTMLInputElement>('date-context-on').value,facilityLedger:facilities.selected(),facilitySection:facilities.section()};
@@ -1907,6 +1907,7 @@ function pageState():PageState{
 function pageContext():PageContext{
   if(contextDirty)return {mode:'unapplied'};
   const chosen=select('snapshot').value,shown=chosen?navigation?.frames.find(f=>f.id===chosen):undefined,frameLabel=shown?instant(shown.at):null,view=historicalContext();
+  if(page==='physical-operations'&&physicalOperations.businessDate()){const businessDate=physicalOperations.businessDate()!;return view?{mode:'retained',contextId:view.contextId!,effectiveOn:view.effectiveOn,knownAtLabel:instant(view.knownAt!),frameId:null,frameLabel:null}:{mode:'current',businessDate,frameId:null,frameLabel:null};}
   if(page==='rec-inventory'&&!view){const businessDate=recInventory.businessDate();return {mode:'current',...(businessDate?{businessDate}:{}),frameId:null,frameLabel:null};}
   if(page==='facilities'||page==='rec-inventory')return view?{mode:'retained',contextId:view.contextId!,effectiveOn:view.effectiveOn,knownAtLabel:instant(view.knownAt!),frameId:null,frameLabel:null}
     :{mode:'current',businessDate:$<HTMLInputElement>('date-context-on').value,frameId:null,frameLabel:null};
@@ -2146,7 +2147,7 @@ const markWorkspaceReady=workspaceReadyMarker(()=>initialWorkspaceReady&&!busy&&
 void act(async()=>{
 const [examples,boot]=await Promise.all([transport<{id:string;name:string;url:string}[]>('examples',undefined,'/api/'),api<ProfileChoices & {csrfToken:string;profile:string|null;runId:string;tenantId:string;workspaceId:string;access?:StartupAccess|null}>(startupBootstrapPath)]);
 deadlines.read(boot.requestDeadlines);
-const chooser=select('example-dataset');chooser.replaceChildren(...examples.map(e=>new Option(e.name,e.id)));chooser.value=exampleId;chooser.onchange=()=>void (async()=>{
+const chooser=select('example-dataset');chooser.replaceChildren(...examples.map(e=>new Option(displayName(e.name),e.id)));chooser.value=exampleId;chooser.onchange=()=>void (async()=>{
   const selected=examples.find(e=>e.id===chooser.value);
   if(!selected)return;
   // Another example is another page load, which gives up what the panel holds unless the person keeps it: the select then shows the example the page is.

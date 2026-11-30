@@ -5,7 +5,8 @@ using OpenEtrm.MarketData;
 namespace OpenEtrm.Api;
 
 public sealed record StructuredPowerPriceContract(string CurveCode,Guid ContractId,string QuoteCode,
-    string QuantityCode,string CurrencyCode,string DeliveryFrom,string DeliveryTo,string Label,Guid DefinitionRevisionId);
+    string QuantityCode,string CurrencyCode,string DeliveryFrom,string DeliveryTo,string Label,Guid DefinitionRevisionId,
+    string CurveName,string PriceUnitLabel);
 
 internal static class StructuredPowerTradeCatalog
 {
@@ -28,7 +29,7 @@ internal static class StructuredPowerTradeCatalog
                 var to=contract.DeliveryTo.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
                 var name=curve.TryGetProperty("name",out var label)&&label.ValueKind==System.Text.Json.JsonValueKind.String?label.GetString()!:code;
                 result.Add(new(code,request.Contract.Id,quote.Key.Code,quote.Quantity.Code,quote.Currency.Code,from,to,
-                    $"{name} · {from} to {to} · {data.PriceUnit(code)}",data.DefinitionRevision.RevisionId));
+                    $"{name} · {from} to {to} · {data.PriceUnit(code)}",data.DefinitionRevision.RevisionId,name,data.PriceUnit(code)));
             }
         }
         return result.ToImmutable();

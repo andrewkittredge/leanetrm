@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import {PendingCommand} from './pending-command.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Version={page:string;version:number;instructions:string;recorded_at:string};
@@ -42,7 +43,7 @@ export function setupPagePrompts(options:{api:Api;act:(work:()=>Promise<void>)=>
     directory=next;instructions.maxLength=next.configuration.maximumLength;
     page.replaceChildren(...Object.entries({application:'Application',page:'Pages',tool:'Tools',provider_test:'Provider test'}).map(([kind,label])=>{
       const group=document.createElement('optgroup');group.label=label;
-      group.append(...next.pages.filter(p=>p.kind===kind).map(p=>new Option(p.name,p.id)));return group;
+      group.append(...next.pages.filter(p=>p.kind===kind).map(p=>new Option(displayName(p.name),p.id)));return group;
     }));
     if(next.pages.some(p=>p.id===chosen))page.value=chosen;
     select();

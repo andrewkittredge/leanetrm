@@ -276,7 +276,13 @@ fixing's series must name that exact contract. A published monthly price can
 earn ended days while later days stay unrealized;
 before publication those rows are forecasts and accrue nothing. The retired
 strict daily convention refuses new booking and remains readable on saved trades.
-Final daily billing accepts only whole, share-one, full-source-term fixed cash.
+Final daily billing uses explicitly selected [billing profiles](gas-cash-billing.md).
+The original profile accepts only whole, share-one, full-source-term fixed cash;
+D459 adds retained shares, daily parts and payment dates, and D464 adds reviewed
+indexed determinations. D471 extends reviewed daily billing and monthly bills
+across D470 bindings. D475–D477 extend recorded payments, scheduled lifecycle
+billing and the billing worklist to their governed bindings; remaining coverage
+and qualification limits are recorded in those contracts.
 
 Schedule rows expose taken quantity, `band_v1`/`shortfall_v1` when present,
 source quantity, rank and evidence. Entry amounts and any undecided exercise
@@ -449,10 +455,11 @@ stays with the instrument it was recorded under, and a later quantity for that
 day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
-Refused by name: a trade with a quantity recorded on or after the effective
-day, a payment, a cash determination for a day on or after it, delivery
-operations, facility or transport links, an exercise or quantity right, an
-imbalance cash-out, or a charge whose period holds the effective day.
+Current refusals include quantities or cash determinations for days on or after
+the effective day, unsupported exercise/quantity rights, imbalance cash-out and
+cuts inside retained charge rows. Payments and operational links are not blanket refusals:
+D475 and D480–D481 below define their paid-period, future-operation, current-plan
+and service-pool constraints.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
@@ -467,16 +474,76 @@ quantity is recorded or earlier terms are kept, while some day could still
 take new terms (D472). It asks for the effective gas day, shows read-only the
 days each binding keeps, and refuses by name, when the day is previewed, the
 refusals that depend on it. A binding that keeps earlier terms refuses its own
-amendment (`gas_amendment_kept`). Its schedule shows the days it governs; a
-payment across its edge is refused for display rather than split. In Physical
-operations each binding is a row, and its Delivery tab reads that binding's
-days; recording a delivery operation on an amended trade still refuses.
+amendment (`gas_amendment_kept`). Its schedule shows the days it governs.
+The valuation schedule does not split a payment amount across a binding boundary
+and reports a display refusal for a crossing window. The separate Cash panel
+shows occurrence coverage across bindings and supports reviewed allocation
+suggestions (D489 below). In Physical operations each binding is a row, and its
+Delivery tab reads that binding's days. D480 below adds recording against the
+selected binding's obligation.
 
-Recorded payments, scheduled and dispatched lifecycle billing and any read that
-names an amended trade without a binding refuse it; billing discovery leaves it
-out of its page and names it, so automatic daily billing does not bill it. A retained binding's
-schedule view is not drawn, facility allocation choices do not offer its days,
-and it still needs market inputs for the days it no longer governs.
+A recorded payment names its binding (D475): `bindingId` is required on a trade
+with several. It settles that binding's occurrences, and only the days the
+binding keeps; cash beyond them shows overpaid. A running amendment refuses
+over a paid period (`gas_amendment_payment_period`, which Amend behind settlement
+overrides) and over a payment whose days would all be dropped
+(`gas_amendment_paid`, for everyone).
+
+Payments are recorded through `gas/payments/record` and the Cash tab's payments
+panel, one binding at a time (D476). The panel lists the binding's payment
+occurrences, the gas days it holds of each and what is recorded against each,
+and, for each occurrence, the same payment's occurrences over overlapping gas
+days in the trade's other terms, with their held days, currency and allocations
+(D489). The backend suggests a split of an amount by held gas
+days and totals a stated allocation; the allocation recorded is the one the
+person states, once the backend finds it equal to the amount.
+
+The billing worklist, discovery, scheduled jobs and dispatched actions bill an
+amended trade day by day under the binding that governs each day (D477). A job
+saved before an amendment keeps billing the days its terms still govern; it is
+refused by name for a day the amendment moved (`gas_billing_binding_moved`) and
+when it was evaluated before the amendment's terms were in force
+(`gas_billing_revised`). The next scan schedules such a day under the latest
+terms.
+
+Delivery operations act on one binding at a time (D480): an operation's binding
+is its obligation's, a preview or read may name it, and a day or service terms
+outside it refuse with `gas_operations_binding`; a read of a trade with several
+bindings names one. Facility choices offer each binding's obligation on the
+days that binding governs, and the facility ledger and the trade's facility
+allocations count a line on any binding. A trade that already has delivery
+operations can be amended (D481): a request, statement or imbalance
+agreement dated on or after the effective day refuses it
+(`gas_amendment_operations`), as does a current facility, adoption or route plan
+that allocates the trade such a day until it is re-planned
+(`gas_amendment_planned`). Its service accounts continue on the successor
+binding from the effective day, including one opened on a binding an amendment
+from an earlier day drops; earlier days stay with the retained binding. An
+account continues only onto the same pool: when the successor restates its side
+at another point, pipeline or unit and the account's terms run into the new
+terms, the amendment refuses (`gas_amendment_service_pool`). An account opened
+after an amendment stays on its own binding.
+
+A retained charge is cut only between its rows (D491). A capacity charge's rows
+are its calendar months, clipped to its term, so an effective day inside its
+term must be the first day of a month (`gas_amendment_charge` otherwise). The
+stated terms carry a cut charge again under its code from the effective day, to
+the same end and economically unchanged: the same basis, direction, rate, daily
+quantity, payment terms, valuation assignment and clock side; its calendar
+bindings are not compared (`gas_amendment_charge_terms` otherwise). A cut
+charge clocked on a side that has ended by the effective day refuses
+(`gas_amendment_charge_clock`). Its earlier rows stay with the kept binding. A
+lump sum covers one gas day and is never cut. The ticket's preview shows the
+first two refusals; whether the stated terms carry the charge again is checked
+when the amendment is recorded.
+
+Binding-scoped delivery reads require the binding when the trade has several.
+The ticket and delivery views show its governed days. Shared payment occurrences
+show the coverage and allocated cash of each related binding, with suggested
+splits and allocation totals calculated by the backend (D489). Route choices
+respect the selected knowledge view and current read authority. Supported
+valuation still requires its selected pricing sources; an amendment does not
+invent missing market inputs.
 
 ## Future composition amendments
 
@@ -682,7 +749,7 @@ fuel remains a separate quantity rule; the existing managed fuel foundation does
 not enable it in booking. Configuration must distinguish market-location basis
 from separately owed service costs rather than entering one expense twice.
 
-Scheduling → Facilities & delivery → Delivery setup → Natural gas provides economic authoring for the admitted
+Reference Data → Locations & delivery → Delivery setup → Natural gas provides economic authoring for the admitted
 profile. The general reference browser retains the imported master relationships;
 a published setup's own point and meter relationships are inspected in the gas
 setup editor and consumed by its pinned trades. This is separate from the
@@ -735,7 +802,7 @@ profiles. A pipeline-level tariff does not itself prove a transportation right.
 
 ## Draft, validate and publish gas delivery setup
 
-The local **Gas delivery setup** view under Scheduling → Facilities & delivery edits a complete snapshot of
+The **Gas delivery setup** view under Reference Data → Locations & delivery edits a complete snapshot of
 point relationships, shared valuation groups, meter assignments and per-unit
 tariffs. Select existing master locations, products, clocks, quantities, quotes
 and curves. Creating a new location-master identity is a separate reference-data

@@ -12,6 +12,7 @@ import signal
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from urllib.request import urlopen
 from uuid import uuid4
@@ -23,6 +24,16 @@ ROOT = Path(__file__).resolve().parents[1]
 # The sessions of the 64 a scope keeps that this process leaves free once the page-assistant checks have run: the
 # browser checks' own and later suites'.
 SESSION_MARGIN = 10
+
+
+def reserve_port(requested):
+    """Return the API's loopback port and the socket the caller closes when it launches the API. A port chosen here
+    (requested 0) stays bound until then, so a fixture's listener started in between cannot be given it."""
+    reservation = socket.socket()
+    if requested == 0:
+        reservation.bind(('127.0.0.1', 0))
+        requested = reservation.getsockname()[1]
+    return requested, reservation
 
 
 def measure_worker(command, cwd, env, timeout):
@@ -51,7 +62,19 @@ def measure_worker(command, cwd, env, timeout):
             # A started process has no resident pages until it first runs: Linux
             # reports it runnable (R) or waiting on its image (D).
             starting = rss == 0 and first is None and state in ('R', 'D')
-            if sample.returncode or rss is None or (rss == 0 and not exiting and not starting):
+            # Linux can release the pages before ps observes the exit state.
+            # Accept this final zero only when our child has actually exited;
+            # a continuing worker must still provide a valid measurement.
+            finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            if sample.returncode == 0 and first is not None and rss == 0 and state in ('R', 'D') and not finished:
+                # Pages may disappear just before waitpid can reap the child. Confirm
+                # exit within one second and the workload deadline; never skip a live lost sample.
+                try:
+                    process.wait(timeout=max(0, min(1, deadline-time.monotonic())))
+                    finished = True
+                except subprocess.TimeoutExpired:
+                    pass
+            if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')
             if rss > 0:
@@ -132,8 +155,9 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
-    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time the streamed Blotter against trading/workspace in the seeded standard example, then with one twenty-year hourly PPA, and write a JSON report to --output')
-    parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
+    parser.add_argument('--blotter-stage-benchmark',action='store_true',help='Time mixed swap, PPA and gas pricing stages and futures catalog reads in an owned synthetic fixture; write JSON to --output')
+    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
+    parser.add_argument('--output',type=Path,help='The JSON report file of a Blotter benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
     parser.add_argument('--contract-dates-check',action='store_true',help='Qualify the shared contract-date library')
@@ -155,6 +179,7 @@ def main():
     parser.add_argument('--historical-pool-check',action='store_true',help='Farm out synthetic historical settlement scenarios across two actual managed workers')
     parser.add_argument('--risk-pool-workload-check',action='store_true',help='Measure two local managed full-PV simulation workers and a complete-book delta ladder; Swarm placement is simulated')
     parser.add_argument('--jobs-check',action='store_true',help='Qualify owned jobs and the shared infrastructure screen')
+    parser.add_argument('--scheduler-check',action='store_true',help='Qualify the running lifecycle scheduler and its explicit demo policies in both examples')
     parser.add_argument('--issue-report-check',action='store_true',help='Qualify issue report submission against a loopback synthetic tracker')
     parser.add_argument('--with-issue-tracker',action='store_true',help='Connect this preview to a loopback synthetic issue tracker, so issue reports can be tried by hand')
     parser.add_argument('--reference-import-check',action='store_true',help='Qualify private inactive reference intake in an owned database')
@@ -213,6 +238,11 @@ def main():
     if args.ephemeral_context_check or args.curve_marks_check: args.check=True
     if args.historical_pool_check or args.risk_pool_workload_check: args.jobs_check=True
     if args.risk_report_check: args.monte_carlo_risk_check=True
+    if args.scheduler_check:
+        if any(value for name,value in vars(args).items() if name.endswith(('_check','_benchmark')) and name!='scheduler_check'):
+            parser.error('--scheduler-check runs alone; omit other named checks and benchmarks')
+        args.check=True
+        if args.example!='standard':parser.error('--scheduler-check requires the standard fixture')
     if args.market_dates_benchmark_only:args.market_dates_reads_check=True
     if args.market_dates_reads_check:args.market_dates_check=True
     if args.structured_power_check:
@@ -283,10 +313,10 @@ def main():
     if args.lifecycle_swap_browser_check and not args.browser_check: parser.error('--lifecycle-swap-browser-check requires --browser-check and --browser')
     fixing_frames=args.lifecycle_swap_browser_check or args.price_authoring_check or args.gas_operations_check or args.gas_billing_check or gas_demo or args.physical_crude_check or args.lng_cargo_check or args.crude_lifecycle_check or args.with_gas_quantity_dates or args.gas_amendments_check or args.gas_indexed_check or args.gas_daily_quantity_check or args.gas_delivery_quantity_check or args.gas_imbalance_check or args.gas_charges_check or args.gas_pricing_check or args.gas_exercise_check or args.gas_swing_check or args.gas_swing_workload_check or args.facility_quantity_check or args.factor_swap_check or args.scheduled_swap_check or args.index_fixing_check or args.swap_risk_holdings_check or args.side_observation_check or args.close_out_drafts_check
 
-    if args.blotter_stream_benchmark and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
-        parser.error('--blotter-stream-benchmark requires an --output file outside the repository')
-    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark:
-        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
+    if (args.blotter_stream_benchmark or args.blotter_stage_benchmark) and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
+        parser.error('Blotter benchmarks require an --output file outside the repository')
+    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
+        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark+args.blotter_stage_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
             parser.error('Each --*-benchmark runs alone in the standard fixture, without another benchmark or any --*-check option')
         args.check = True
     if args.power_context_check:args.power_flat_check=True
@@ -319,6 +349,8 @@ def main():
     for binary in [dotnet,*bins.values()]:
         if not binary.is_file():
             parser.error(f'Missing installed binary: {binary}')
+    # Interactive standard previews and their dedicated check run the real lifecycle scheduler (D492).
+    scheduler_enabled=args.example=='standard' and (not args.check or args.scheduler_check)
     env = {k:v for k,v in os.environ.items() if not k.startswith(('PG','OPENETRM_PREVIEW_','ASPNETCORE_','DOTNET_'))}
     env.update({'PGTZ':'UTC','DOTNET_CLI_TELEMETRY_OPTOUT':'1','DOTNET_NOLOGO':'1'})
     if not args.no_build:
@@ -326,6 +358,9 @@ def main():
         subprocess.run(['npm','run','build','--prefix','web'],cwd=ROOT,env=env,check=True,timeout=60)
         subprocess.run([str(dotnet),'restore','src/OpenEtrm.Api','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
         subprocess.run([str(dotnet),'build','src/OpenEtrm.Api','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
+        if scheduler_enabled:
+            subprocess.run([str(dotnet),'restore','src/OpenEtrm.Worker','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
+            subprocess.run([str(dotnet),'build','src/OpenEtrm.Worker','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
         if args.gas_swing_check or args.gas_billing_check or args.jobs_check:
             subprocess.run([str(dotnet),'restore','tests/OpenEtrm.Api.Checks','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
             subprocess.run([str(dotnet),'build','tests/OpenEtrm.Api.Checks','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
@@ -335,6 +370,9 @@ def main():
     dll=ROOT/'src/OpenEtrm.Api/bin/Debug/net10.0/OpenEtrm.Api.dll'
     if not dll.is_file() or not (ROOT/'web/dist/index.html').is_file():
         parser.error('Build the API and web assets before using --no-build')
+    from scheduler_fixture import WORKER_DLL as worker_dll,stale_worker_assemblies
+    if scheduler_enabled and (stale:=stale_worker_assemblies()):
+        parser.error('Build src/OpenEtrm.Worker before using --no-build; the preview runs the lifecycle scheduler with the API build: '+', '.join(stale))
     seed_dll=ROOT/'tools/OpenEtrm.Seed/bin/Debug/net10.0/OpenEtrm.Seed.dll'
     if args.with_regional_seed and not seed_dll.is_file():
         parser.error('Build tools/OpenEtrm.Seed before using --no-build with the regional preset')
@@ -350,6 +388,9 @@ def main():
     child=None
     browser_process=None
     risk_worker_process=None
+    scheduler_processes=[]
+    schedulers_stopping=threading.Event()
+    exchange_manifest=None
     browser_cleanup_ok=True
     log=None
     def run(command,**kwargs):
@@ -431,13 +472,20 @@ def main():
                 reference,market,security,manifest=add_in_term_fixture(reference,market,security,manifest)
         swing_chain=[]
         crude_indexed_chain=[]
+        lng_cash_chain=[]
         swing_successors=[]
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
-            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424'):
+            if args.lng_cargo_check and migration.name[:4] in ('0433','0434','0435'):
+                lng_cash_chain.append(migration)
+                continue
+            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424','0431'):
                 crude_indexed_chain.append(migration)
                 continue
+            if migration.name.startswith('0432_'):
+                from check_fact_anchor_upgrade import run_checks as physical_cash_guard
+                physical_cash_guard(query,migration,number='0432',guard='physical_cash_assistant_upgrade',signatures=('assistant.pin_turn(uuid,bytea,date,jsonb)',))
             if args.assistant_workspace_check and migration.name=='0415_assistant_page_identities.sql':
                 from check_fact_anchor_upgrade import run_checks as check_assistant_page_upgrade
                 check_assistant_page_upgrade(query,migration,number='0415',guard='assistant_page_identity_upgrade',
@@ -470,12 +518,12 @@ def main():
                 from check_fact_anchor_upgrade import run_checks as check_pool_upgrade
                 check_pool_upgrade(query,migration,number='0366',guard='managed_pool_upgrade',signatures=(
                     'risk.claim(integer,text)','risk.heartbeat(uuid,uuid,integer)','automation.observe_nodes(text,jsonb)'))
-            if args.risk_pool_workload_check and migration.name=='0425_pool_workload_scope.sql':
+            if args.risk_pool_workload_check and migration.name=='0446_pool_workload_scope.sql':
                 from check_fact_anchor_upgrade import run_checks as check_workload_upgrade
-                check_workload_upgrade(query,migration,number='0425',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',))
-            if args.risk_report_check and migration.name=='0426_risk_report_chunks.sql':
+                check_workload_upgrade(query,migration,number='0446',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',))
+            if args.risk_report_check and migration.name=='0447_risk_report_chunks.sql':
                 from check_fact_anchor_upgrade import run_checks as check_report_upgrade
-                check_report_upgrade(query,migration,number='0426',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'))
+                check_report_upgrade(query,migration,number='0447',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'))
             if migration.name in ('0363_batched_close_source_visibility.sql','0364_shared_hidden_day_admission.sql'):
                 from check_market_dates_upgrade import run_checks as check_market_dates_upgrade
                 check_market_dates_upgrade(query,migration)
@@ -774,13 +822,13 @@ def main():
         if args.index_fixing_check:
             from check_index_fixings import prepare as prepare_index_fixings
             reference,market,manifest=prepare_index_fixings(reference,market,manifest)
-        if args.ephemeral_context_check or args.side_calendar_check or args.power_flat_check or args.interval_curves_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.ephemeral_context_check or args.side_calendar_check or args.power_flat_check or args.interval_curves_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from interval_curve_fixture import prepare as prepare_interval_curves
             reference,market,security,manifest=prepare_interval_curves(reference,market,security,manifest)
         if args.power_flat_check:
             from check_power_output_settlement import prepare as prepare_power_output_settlement
             market=prepare_power_output_settlement(market,manifest)
-        if args.ephemeral_context_check or args.side_calendar_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.ephemeral_context_check or args.side_calendar_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_fixture import prepare as prepare_ppa
             reference,market,security,manifest=prepare_ppa(reference,market,security,manifest)
             if not args.check:
@@ -788,7 +836,7 @@ def main():
                 demo_instants={day+'T16:00:00' for day,*_ in EXECUTIONS}
                 manifest['frames']=[frame for frame in manifest['frames'] if frame['at'][:19] in demo_instants or args.with_gas_quantity_dates and frame['at'][:10] in ('2021-01-01','2021-01-15','2021-01-31')]
 
-        if args.side_calendar_check or args.ppa_bookings_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.side_calendar_check or args.ppa_bookings_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_bookings_fixture import prepare as prepare_ppa_bookings
             reference,market,security,manifest=prepare_ppa_bookings(reference,market,security,manifest)
             if args.close_risk_check:
@@ -906,7 +954,7 @@ def main():
             from check_power_import import run_checks as check_power_import
             check_power_import(query,manifest,dotnet,temporary,env)
         from preview_fixture import catalogue_fixture
-        if args.exchange_check or args.with_exchange:
+        if args.exchange_check or args.with_exchange or args.scheduler_check:
             from exchange_fixture import fixture as exchange_fixture
             er,em,es,et,exchange_manifest=exchange_fixture(ROOT)
             query(er)
@@ -916,6 +964,7 @@ def main():
             query(f"SELECT security.initialize_operating_policies('{exchange_manifest['tenantId']}','{exchange_manifest['workspaceId']}');")
             query(catalogue_fixture(exchange_manifest,exchange_manifest['identityIssuer']))
             (temporary/'exchange-manifest.json').write_text(json.dumps(exchange_manifest))
+            (temporary/'exchange-manifest.json').chmod(0o600)
             if args.exchange_check:
                 from check_futures_option_storage import run_checks as check_futures_option_storage
                 check_futures_option_storage(query,exchange_manifest)
@@ -930,7 +979,7 @@ def main():
                               bilateral_products=None if args.check else products))
         curve_sources = [m['revisionId'] for m in manifest['inputMarkets']] if args.swap_risk_holdings_check else []
         query(catalogue_fixture(manifest,'https://preview.invalid',curve_sources=curve_sources,role_revisions=catalogue_roles))
-        if args.side_calendar_check or args.ppa_bookings_check or args.blotter_stream_benchmark:
+        if args.side_calendar_check or args.ppa_bookings_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_bookings_fixture import trading as ppa_benchmark_books
             query(ppa_benchmark_books(manifest['catalogId']))
         if args.ppa_bookings_check:
@@ -1050,11 +1099,7 @@ def main():
             # The fixture's rolling average consumes 12 contracts on 20 sample dates.
             limits=json.loads(limits_file.read_text());limits['previewRecipeSampleReferences']=12*20
             limits_file.write_text(json.dumps(limits))
-        port=args.port
-        if port==0:
-            with socket.socket() as reservation:
-                reservation.bind(('127.0.0.1',0))
-                port=reservation.getsockname()[1]
+        port,reservation=reserve_port(args.port)
         url=f'http://127.0.0.1:{port}'
         # Retained portfolio reads include exact schedules and current authority.
         # Give their SQL commands a bounded 30 s on shared CI runners; connection
@@ -1069,10 +1114,11 @@ def main():
             app_env['PGTZ']='America/Chicago'
         shutil.copytree(dll.parent,temporary/'api')
         if args.with_regional_seed:shutil.copytree(seed_dll.parent,temporary/'seed')
+        if scheduler_enabled:shutil.copytree(worker_dll.parent,temporary/'worker')
         frozen_dll=temporary/'api'/dll.name
         log=(temporary/'app.log').open('w')
         api_env=app_env
-        if args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
+        if args.indexed_crude_check or args.lng_cargo_check or args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
             # Provider tests reach a loopback fake provider through the check endpoint, and every proxy
             # setting names a trap that no request may reach (docs/ai-assistant.md §5.2, §13).
             from fake_model_provider import FakeProvider,Trap
@@ -1091,6 +1137,7 @@ def main():
                                                       apiVersion='2022-11-28',connectSeconds=2,responseSeconds=10,maximumResponseBytes=2097152)))
             tracker_config.chmod(0o600)
             api_env={**api_env,'OPENETRM_ISSUE_TRACKER_CONFIG':str(tracker_config),'OPENETRM_ISSUE_TRACKER_CHECK_ENDPOINT':issue_tracker.url}
+        reservation.close()
         child=subprocess.Popen([str(dotnet),str(frozen_dll),'--local-preview'],cwd=ROOT,env=api_env,stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+20
         while time.monotonic()<deadline:
@@ -1142,7 +1189,7 @@ def main():
         if (args.regional_seed_check or not gas_demo and not args.check or args.jobs_check or args.live_calculation_check or args.unit_check or args.risk_jobs_check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.valuation_status_check or args.desk_fields_check or args.ephemeral_context_check) and args.example=='standard':
             if not args.check and date_plan is not None:
                 from demo_date_plan import verify_instrument_dates
-                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest['contractsOutsideDatePlan'] if args.with_custom_curves else ())
+                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest.get('contractsOutsideDatePlan',()))
                 print(f'Verified {count} demo contracts and rate pillars against source schedule dates.',flush=True)
             from seed_preview_positions import seed_positions
             seed_positions(url,run_id,temporary)
@@ -1183,14 +1230,17 @@ def main():
             reference_demo['replay']=replay_regional
         if gas_demo:
             query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
+        # The operations history checks the totals of the delivery point it books at, which the gas basis demo's trades share,
+        # so it is loaded first, while its own trades are the only ones there.
+        if args.with_gas_operations_demo and not args.check:
+            from check_gas_operations import run_checks as seed_gas_operations
+            operations_demo=seed_gas_operations(url,query,manifest,probe_database=False)
+            (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
+            print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
+        if gas_demo:
             from seed_gas_basis_demo import seed as seed_gas_demo
             gas_demo_fixture=seed_gas_demo(url,run_id,temporary)
             print('Loaded synthetic gas benchmark, basis and history plus three gas trades and a facility allocation plan.',flush=True)
-        if args.with_gas_operations_demo and not args.check:
-            from check_gas_operations import run_checks as seed_gas_operations
-            operations_demo=seed_gas_operations(url,query,manifest)
-            (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
-            print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
         if args.with_exchange and not args.check:
             from seed_exchange_positions import seed_positions as seed_exchange
             seed_exchange(url,run_id,temporary)
@@ -1201,6 +1251,17 @@ def main():
             from seed_demo_instruments import owned_client,seed_ppas
             seed_ppas(owned_client(url,run_id,temporary),manifest)
             print('Loaded five synthetic physical, virtual and generation-linked PPA trades in the mixed book.',flush=True)
+        if scheduler_enabled:
+            from scheduler_fixture import DEMO_POLICIES,environment as scheduler_environment,provision as provision_scheduler,seed_policies,start as start_scheduler,watch as watch_scheduler
+            examples=[('baseline',manifest,temporary/'manifest.json')]+([('exchange',exchange_manifest,temporary/'exchange-manifest.json')] if exchange_manifest else [])
+            for example,selected,manifest_file in examples:
+                logins=provision_scheduler(query,selected,f'preview_{example}')
+                seed_policies(url,example,selected['catalogId'])
+                scheduler_env=scheduler_environment(env,temporary,logins,manifest_file,application=f'preview-{example}-scheduler')
+                scheduler_log=temporary/f'{example}-scheduler.log'
+                scheduler_processes.append(start_scheduler(dotnet,temporary/'worker'/worker_dll.name,scheduler_env,scheduler_log))
+                watch_scheduler(scheduler_processes[-1],scheduler_log,example,schedulers_stopping)
+                print(f'Started the {example} lifecycle scheduler with demo policies: '+', '.join(f'{a} {m}' for a,m in DEMO_POLICIES[example])+'.',flush=True)
         print(f'PREVIEW_URL={url}',flush=True)
         print('Private synthetic database. Ctrl+C stops the app and removes its owned database.',flush=True)
         if args.regional_seed_startup_check:
@@ -1208,7 +1269,14 @@ def main():
             startup_checks(url)
             return
         if args.check:
-            if args.structured_power_check:
+            if args.blotter_stage_benchmark:
+                from benchmark_blotter_stages import run_benchmark as benchmark_stages
+                benchmark_stages(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+            elif args.scheduler_check:
+                from check_preview_scheduler import run_checks as check_scheduler
+                manifests={'baseline':manifest,'exchange':exchange_manifest}
+                check_scheduler(url,query,manifests,lambda example:seed_policies(url,example,manifests[example]['catalogId']))
+            elif args.structured_power_check:
                 from check_structured_power import run_checks as check_structured_power
                 structured=check_structured_power(url,query,manifest,operating_predecessors=operating_predecessors)
                 if args.browser_check:
@@ -1262,7 +1330,7 @@ def main():
                     for role in ['gas_operator','gas_service_admin']:
                         query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
                     target=temporary/'browser-target.json';target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
-                    # Opening a future prices the contracts and revalues the mixed portfolio built above.
+                    # Navigation also loads the mixed portfolio built above.
                     browser_env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'}
                     subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--unified-trading'],cwd=ROOT,env=browser_env,check=True,timeout=240)
             elif args.lng_cargo_check:
@@ -1271,6 +1339,8 @@ def main():
                 check_lng_schema(query)
                 check_lng_resolution(query,manifest)
                 lng_receipt=check_lng(url,query,manifest)
+                from check_lng_certified_upgrade import run_checks as check_lng_cash_upgrade
+                check_lng_cash_upgrade(url,query,manifest,lng_receipt,lng_cash_chain)
                 from check_side_schedule_inspection import check_physical
                 check_physical(url,query,manifest,lng_receipt,'physical_lng',[539000,-490000])
                 lng_admission=temporary/'lng-admission.json'
@@ -1279,10 +1349,15 @@ def main():
                 from check_lng_cargo_schema import run_booking_authority_check
                 run_booking_authority_check(query,manifest,psql,env,lng_receipt)
                 from check_lng_portfolio import run_checks as check_lng_portfolio
-                check_lng_portfolio(url,lng_receipt,run_worker=risk_worker_runner(),query=query,manifest=manifest)
+                lng_risk_worker=risk_worker_runner()
+                check_lng_portfolio(url,lng_receipt,run_worker=lng_risk_worker,query=query,manifest=manifest)
                 if args.browser_check:
                     target=temporary/'browser-target.json';target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
-                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--physical-lng'],cwd=ROOT,env=env,check=True,timeout=180)
+                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--physical-lng'],cwd=ROOT,env=env,check=True,timeout=600)
+                from check_lng_certified_cash import run_checks as check_lng_certified_cash
+                from check_lng_cash_assistant import run_checks as check_lng_cash_assistant
+                check_lng_certified_cash(url,query,manifest,lng_receipt,run_worker=lng_risk_worker,
+                    run_assistant=lambda booking:check_lng_cash_assistant(url,query,manifest,fake_provider,booking))
                 from check_lng_retained import run_checks as check_lng_retained
                 check_lng_retained(url,query,manifest,lng_receipt)
             elif args.physical_crude_check:
@@ -1316,8 +1391,14 @@ def main():
                 check_crude_portfolio(url,crude_receipt,run_worker=crude_risk_worker)
                 if args.indexed_crude_check:
                     from check_indexed_crude import run_checks as check_indexed_crude
-                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker)
-                if args.browser_check:
+                    def indexed_browser(control):
+                        target=temporary/'browser-target.json'
+                        target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'indexedPriceControl':control}))
+                        subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--indexed-crude'],cwd=ROOT,env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'},check=True,timeout=900)
+                    from check_indexed_crude_assistant import run_checks as indexed_assistant
+                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker,run_browser=indexed_browser if args.browser_check else None,
+                        run_assistant=lambda booking:indexed_assistant(url,query,manifest,fake_provider,booking))
+                if args.browser_check and not args.indexed_crude_check:
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     # Full-page recovery scenarios repeatedly reload facts and valuation for the accumulated fixture.
@@ -1467,7 +1548,7 @@ def main():
                     from check_gas_billing import run_checks as check_gas_billing
                     gas_billing_fixture=check_gas_billing(url,query,manifest,dotnet=dotnet,benchmark=args.gas_billing_benchmark,api_pid=child.pid)
                     from check_gas_running_amendment import run_checks as check_gas_running_amendment
-                    check_gas_running_amendment(url,query,manifest)
+                    check_gas_running_amendment(url,query,manifest,dotnet=dotnet)
                 run_gas_worker=risk_worker_runner() if args.gas_composition_check or args.gas_amendments_check or args.gas_indexed_check or args.gas_delivery_quantity_check or args.gas_pricing_check else None
 
                 if args.gas_delivery_quantity_check:
@@ -1644,7 +1725,7 @@ def main():
                 print(json.dumps(run_benchmark(url,query,dotnet,child.pid),indent=2),flush=True)
             elif args.blotter_stream_benchmark:
                 from benchmark_blotter_stream import run_benchmark as run_blotter_stream_benchmark
-                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve(),browser=args.browser)
             elif args.usage_benchmark:
                 from benchmark_usage import run_benchmark as run_usage_benchmark
                 print(json.dumps(run_usage_benchmark(url,query,psql,manifest,app_env,dotnet,child.pid),indent=2),flush=True)
@@ -1656,7 +1737,7 @@ def main():
                 check_close_risk(url,query,manifest,dotnet,temporary,app_env,psql,env)
             elif args.ppa_bookings_check:
                 from check_ppa_portfolio import run_checks as check_ppa_portfolio
-                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env)
+                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env,psql,env)
                 from check_ppa_bookings_http import run_checks as check_ppa_bookings_http
                 check_ppa_bookings_http(url,query,manifest,benchmark=args.ppa_http_benchmark,api_pid=child.pid,dotnet=dotnet)
                 from check_ppa_ui_http import run_checks as check_ppa_ui_http
@@ -2197,8 +2278,9 @@ def main():
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     browser_process=subprocess.Popen(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),*(['--blotter-loading'] if args.blotter_loading_check else ['--markets-desk'] if args.markets_desk_check else [])],cwd=ROOT,env=env,start_new_session=True)
-                    # The desk's and the Blotter workbench's scenarios run in this suite; a CI runner needs about a quarter of an hour for them.
-                    if browser_process.wait(timeout=1500):
+                    # The full standard browser suite takes about 25 minutes on CI.
+                    # Allow runner variation without changing individual check deadlines.
+                    if browser_process.wait(timeout=1800):
                         raise RuntimeError('Owned browser checks failed')
                     if evidence:=os.environ.get('OPENETRM_MARKETS_BROWSER_EVIDENCE'):
                         destination=Path(evidence).resolve();destination.mkdir(parents=True,exist_ok=True)
@@ -2270,11 +2352,16 @@ def main():
             raise
     except Exception:
         print_failure_identifiers(temporary/'app.log')
+        from scheduler_fixture import tail
+        for scheduler_log in sorted(temporary.glob('*-scheduler.log')):
+            print(f'{scheduler_log.name}:\n'+tail(scheduler_log),flush=True)
         raise
     finally:
-        if risk_worker_process is not None:
+        schedulers_stopping.set()
+        for owned_worker in [risk_worker_process,*scheduler_processes]:
+            if owned_worker is None:continue
             try:
-                stop_owned_group(risk_worker_process)
+                stop_owned_group(owned_worker)
             except Exception:
                 browser_cleanup_ok=False
                 print('Worker cleanup unconfirmed; retaining its private directory.',flush=True)

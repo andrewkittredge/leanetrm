@@ -1,15 +1,30 @@
 import {blotterAt,decemberClose} from './gas-ticket.mjs';
-// Shows a Side of a position's schedules by its tab and waits for its rows: those of one delivery window when it names one, reading on
-// through the windows before it.
+// The rows of a position's Side schedules shown in its grid: those whose key starts with a prefix, such as a Side's `<slot>|`.
+export const scheduleRows=(host,prefix)=>`[...document.querySelectorAll(${JSON.stringify(host+' .side-schedule-inspection .inspection-rows .tabulator-tableholder .tabulator-row')})].filter(r=>r.dataset.rowKey?.startsWith(${JSON.stringify(prefix)}))`;
+// The drawn rows of a position's Side schedules as the texts of the cells under the given column titles, row by row; none before the
+// schedules are shown.
+export const scheduleCells=(host,titles)=>`(()=>{const grid=document.querySelector(${JSON.stringify(host+' .side-schedule-inspection .inspection-rows')});if(!grid)return [];
+ const fields=${JSON.stringify(titles)}.map(t=>[...grid.querySelectorAll('.tabulator-col')].find(c=>c.querySelector('.tabulator-col-title')?.textContent===t)?.getAttribute('tabulator-field'));
+ return [...grid.querySelectorAll('.tabulator-tableholder .tabulator-row')].map(r=>fields.map(f=>r.querySelector('.tabulator-cell[tabulator-field="'+f+'"]')?.textContent??null));})()`;
+// Filters a position's Side schedule rows by the grid's own search, as a person would; an empty text clears it.
+export const filterSchedule=(host,text)=>`(()=>{const search=document.querySelector(${JSON.stringify(host+' .side-schedule-inspection .inspection-rows .table-search')});
+ search.value=${JSON.stringify(text)};search.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`;
+// Waits until a position's Side schedules have read every Side, then brings a Side's rows into view on whichever page of the grid holds
+// them: those of one delivery window when it names one, opened from its month row.
 export async function inspectPositionSide({evaluate,wait},slot,{host='#position-details-view',deliveryWindow}={}){
- const root=host+' .side-schedule-inspection',tab=JSON.stringify(`${root} .inspection-sides [role=tab][id$="-${slot}"]`);
- await wait(`!!document.querySelector(${tab})`,30000);
- await evaluate(`(()=>{const tab=document.querySelector(${tab});if(tab.getAttribute('aria-selected')!=='true')tab.click();})()`);
- const rows=JSON.stringify(`${root} .inspection-rows tbody${deliveryWindow===undefined?'':`[data-window="${deliveryWindow}"]`} tr:not(.inspection-window-heading)`);
- await wait(`(()=>{if(document.querySelector(${tab})?.getAttribute('aria-selected')!=='true')return false;if(document.querySelector(${rows}))return true;
-  const box=document.querySelector(${JSON.stringify(root+' .inspection-rows')});box.scrollTop=box.scrollHeight;return false;})()`,30000).catch(async error=>{
-  throw Error(error.message+' · '+await evaluate(`document.querySelector(${JSON.stringify(root+' [role=status]')})?.textContent`),{cause:error});
- });
+ const root=host+' .side-schedule-inspection',status=JSON.stringify(root+' [role=status]'),grid=JSON.stringify(root+' .inspection-rows');
+ const settled=`/^[\\d,]+ (of [\\d,]+ )?(rows|delivery windows)/.test(document.querySelector(${status})?.textContent??'')`;
+ const fail=async error=>{throw Error(error.message+' · '+await evaluate(`document.querySelector(${status})?.textContent`),{cause:error});};
+ // Turns the grid's pages from the first until a row with the key prefix is drawn.
+ const show=prefix=>wait(`(()=>{if(${scheduleRows(host,prefix)}.length)return true;const pages=document.querySelector(${grid})?.querySelector('.tabulator-paginator');
+  const next=pages?.querySelector('[data-page="next"]');if(next&&!next.disabled)next.click();return false;})()`,30000);
+ await wait(settled,60000).catch(fail);
+ await evaluate(`document.querySelector(${grid})?.querySelector('.tabulator-paginator [data-page="first"]')?.click()`);
+ if(deliveryWindow===undefined){await show(`${slot}|`).catch(fail);return;}
+ const month=`${slot}|${deliveryWindow}`;
+ await show(month).catch(fail);
+ await evaluate(`${scheduleRows(host,month)}[0].querySelector('.tabulator-data-tree-control')?.click()`);
+ await wait(`${settled}&&!document.querySelector(${status}).textContent.startsWith('Reading')&&${scheduleRows(host,month+'|')}.length>0`,60000).catch(fail);
 }
 
 export async function run(actions){
@@ -25,7 +40,7 @@ export async function run(actions){
  await click('#position-details-tabs-schedules');
  for(const slot of [0,1]){
   await inspectPositionSide({evaluate,wait,set},slot);
-  await check('each native Side renders quantity, price, DF, signed cash and PV through the shared inspector',"(()=>{const grid=document.querySelector('#position-details-view .inspection-rows');return ['Quantity','Price','DF','Amount','PV','Lifecycle'].every(label=>[...grid.querySelectorAll('th')].some(h=>h.textContent===label))&&grid.querySelector('tbody tr')&&!document.querySelector('#position-details-tabs-curve')&&document.querySelector('#error').hidden;})()","document.querySelector('#position-details-view').innerText");
+  await check('each native Side renders quantity, price, DF, signed cash and PV through the shared inspector',`(()=>{const grid=document.querySelector('#position-details-view .inspection-rows');return ['Side','Quantity','Price','DF','Amount','PV','Delivery'].every(label=>[...grid.querySelectorAll('.tabulator-col-title')].some(h=>h.textContent===label))&&${scheduleRows('#position-details-view',slot+'|')}.length>0&&!document.querySelector('#position-details-tabs-curve')&&document.querySelector('#error').hidden;})()`,"document.querySelector('#position-details-view').innerText");
  }
  await click('#position-details-view .inspection-calculation');await wait("!!document.querySelector('#position-details-view .inspection-steps tbody tr')");
  await check('calculation detail retains averaging weights and native source inputs',"document.querySelector('#position-details-view .inspection-steps').textContent.toLowerCase().includes('weight')&&document.querySelector('#position-details-view .inspection-steps').textContent.includes('Inputs')");

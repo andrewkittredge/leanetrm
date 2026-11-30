@@ -1,8 +1,84 @@
 # Decisions and unresolved choices
 
+## Front-to-back scope and proposed module boundaries — 2026-11-30
+
+The product scope includes power, gas, crude, LNG and NGLs, multi-currency
+operations, settlements and accounting. The
+[coverage map](front-to-back-coverage.md) records current implementation separately.
+Parcel/cargo accounting, ISO charge reconciliation and recognized margin methods
+are intended scope, not permanently excluded because today's consumers are bounded.
+
+Proposed implementation boundaries: [physical parcel/cost consumers](parcel-cargo-accounting.md),
+[market-specific settlement modules](iso-settlement-charges.md) and
+[qualified margin methods](cross-trade-netting-margin-design.md#margin-methodology-adapters)
+around shared native operating facts and controls. These remain proposals;
+no cost method, accounting treatment, first market/method, live terms, data license
+or new runtime framework is selected by this scope record.
+
+## Delivery status update — 2026-11-30
+
+Browser and Python-terminal tools for assistants/agents are in progress as a
+separate execution workstream. This supersedes the deferral stated in the P45
+status and D468's dated delivery notes, without changing their implemented
+reporting behavior or granting a runtime capability. The
+[tools design](assistant-tools-design.md) retains the proposed execution contracts.
+Storage extrinsic, heat-rate/toll extrinsic and Swarm mini-grid refinement are
+also in progress; the [plan](plan.md#active-modeling-and-compute-workstreams)
+distinguishes those workstreams from implemented pricing and worker behavior.
+No financial model or installation activation is selected by this status update.
+
 Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
+
+## D485 — Fixed-price certified LNG cargo cash
+
+Select the bounded [certified LNG cash contract](lng-certified-cash.md) alongside
+unchanged legacy forecast cargoes. Load and discharge certificates have separate
+revision chains; billable stage, explicit due instants, title/risk stage clauses,
+quantity policy and rounding are retained independently. Only conforming gross
+energy can determine cash. Valid other quality measurements remain facts.
+
+Cargo consideration, fixed freight and energy-based handling are independently
+signed Sides. Fixed freight uses an exact rational normalization to the unchanged
+booked forecast. Each certified component replaces its full entitlement and
+contributes the difference between successive rounded totals. Documents,
+conserved external-payment allocations and explicit credit applications reuse
+the documented cash rules established for indexed crude.
+
+Initial payment dates remain on or after the discharge-end UTC date, including
+load-billed sales, under the shared payment-date policy.
+Completion-relative due dates, title-driven inventory, event pricing and in-term
+PV are not selected by this contract. Certificate reads and cash operations use
+an explicit operating date/certified cutoff, immutable original-publication
+facts, first-outcome replay and current authority through ordinary UI/assistant
+operations. A changed certificate or operating head invalidates reviewed work.
+
+## D484 — Indexed crude transfers and reviewed assistant commands
+
+An external payment can allocate its signed amount to several documented open
+obligations of one trade's consideration Side. Each allocation has the payment's
+sign and currency, uses currency minor units, and cannot exceed its obligation.
+The nonzero allocations sum exactly to the external amount. Native admission
+records the parent and children in one publication; immutable relationship and
+conservation guards prevent later attachment. An allocated payment is one bank
+fact, while a credit application remains a separate noncash fact.
+
+Legacy single-target payments and raw command outcomes remain unchanged. New
+typed entry points validate closed fields after first-outcome lookup, so changing
+JSON binding cannot invalidate a previously accepted request.
+
+The assistant exposes the same read, preview and command operations with typed
+contracts. A physical cash question pins an explicit operating date without
+requiring a pricing frame. A working preview uses that exact captured knowledge
+cutoff; historical turns cannot prepare writes. Commands require approval and a
+fresh native comparison with the reviewed preview. Approval preserves the reviewed
+operation identity because it is part of that preview's digest.
+
+After a stale rejection, the screen retains the rejected preview solely to
+explain changed source identities when reviewing again. Any input, account,
+trade or context change clears that comparison. Equal price values with different
+source revisions remain visible changes. No browser calculation allocates money.
 
 Numbering note: two retained records use D271: the Blotter page-report layout in
 the requirements table (see [Blotter workbench](blotter-workbench.md)) and the
@@ -11,6 +87,17 @@ References must include the subject to distinguish them; the two contracts are
 independent. Two later records also share D429. Use the subject when citing
 [curve catalog hydration and read serialization](#d429--separate-curve-catalog-hydration-and-bound-read-serialization)
 or the [registered risk worker service](#d429--manage-a-registered-risk-worker-service-from-jobs).
+
+## Proposed cross trade netting and cross margining
+
+The [design](cross-trade-netting-margin-design.md) and
+[implementation plan](cross-trade-netting-margin-plan.md) cover bilateral and
+cleared portfolios in separate phases. Payment allocations, margin requirements
+and collateral retain distinct ownership; existing gross obligations and native
+futures variation margin remain authoritative. First product scope, agreement
+eligibility, margin method, call terms and collateral conventions require explicit
+selection before implementation. This proposal does not supersede D216's existing
+same-trade netting policy or authorize a live margin model.
 
 ## D369 — One catalogue, independent regional close sessions
 
@@ -328,7 +415,7 @@ remaining bounds are recorded with the executable consumers in the linked contra
 | D273 | Pane arrangement is part of the saved Blotter view (layout version 6) | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). The saved view carries the docked arrangement, sizes and collapsed state of the Blotter's panes; earlier layouts are not migrated, and a narrow window stacks panes in one group. Reset layout restores the default split; with the details open it first asks about their edits, as collapsing them does, and is refused while the page is busy. Refines D251 |
 | D274 | The pop-out Blotter is tied to the main window over the `openetrm-blotter` channel and keeps its edits and requests owned through every hand-back | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). It follows the main window's context and shares the view both ways, but reads under its own session, with the account verified after each action; a context change applies once it is idle. Messages concern one pop-out by `instance`; its page report carries `edits` and `requests` flags. Retained (unconfirmed) trade requests and risk submissions pass to the main window through the opener's sessionStorage under their original request id (D238), never given up: if the opener is gone or cannot be read they stay in the pop-out behind `beforeunload`. A request handed over waits in the main window's storage until its next idle look: a command of the main window's own takes it over first and is refused while it is outstanding, and a pop-out never writes over an occupied slot. The main window asks only before giving up the pop-out's edits. Bring back sends `ended` with reason `brought_back` rather than closing the window, and the main window checks its storage once a second while idle so a handed-over request shows at once. Sign-out, an account change or closing the main window end the pop-out, and Navigate, the sidebar and saved views bring it to the front. Refines D271 |
 | D275 | Close-out drafts are produced by the backend; the browser never derives trade terms | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md)). `POST /api/trading/close-out-draft` returns a pre-filled draft; its price is the current curve price at the market close, labelled "Curve price at <instant> close". A partly settled swap closes its remaining periods. A refusal with code `close_out` shows in the details pane in place of the form. Nothing books without the person's submit |
-| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The Blotter draws no row until the entire valuation completes. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
+| D276 | First load shows valuation progress, not unvalued rows; grouped grids do not stream rows | Decided 2026-10-31, clarified 2026-11-01 ([blotter-workbench.md](blotter-workbench.md)). The financial grid draws no row until the entire valuation completes. D479 later permits a separate bounded, read-only preview of booked facts. The initial trade view consumes `trading/workspace/stream` to show completed-position progress while retaining rows privately until the terminal result and context are validated. The position facts first page supplies the count and validates the final scope. Rows, group subtotals and summaries appear together; refused, truncated or inconsistent streams expose no partial result. Refreshes and pivot views retain the whole-workspace read |
 | D277 | The shared Blotter operations dispatcher refuses an operation while busy | Decided 2026-10-31 ([blotter-workbench.md](blotter-workbench.md), Shared operations). The Blotter's UI entry points (toolbar, keyboard, panes and row menu) dispatch named operations (group, sort, filter, columns, select, details, panes, reset layout, pop out, close-out, amend) through one dispatcher; the assistant does not dispatch them yet. A dispatched operation made while the page is busy is refused with a structured reason, never queued or dropped silently; one whose work fails is said in the banner and rejects with that failure, so its caller hears it. Work the pop-out hands back, and its questions, wait for the page to be idle outside the dispatcher |
 | D278 | One description-driven deal ticket draws every sided product for new, booked, amend and close-out; product editors are removed as products move | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md)). The backend serves each product's versioned description (fields, side kinds with their counts, schedule columns, tabs, levels and modes) and its operations hold every rule; the ticket only draws the description, the model's state and the backend's previews. A product's old editor is removed when it moves, with no second entry screen. Implemented locally for physical gas (`physical_gas` v1); swaps, heat-rate swaps, PPAs and later products still use their editors |
 | D279 | A ticket field is editable, looked up, derived, information or coming soon; coming-soon items are never sent | Decided by the owner (2026-10-31, [deal-ticket.md](deal-ticket.md#field-states)). A lookup proposes a value in the shape the booking takes and says where it came from; editing it makes it the person's. Derived and information fields take no value. A coming-soon field, side kind, side column or tab carries its hover text in the description, is drawn greyed and disabled with a Coming soon tag, holds no value, reads nothing and is never sent; description validation refuses one without hover text or with anything it would read, require or book, and the booking refuses a value for one |
@@ -355,7 +442,7 @@ remaining bounds are recorded with the executable consumers in the linked contra
 | D304 | Fit stored volatility surfaces under an explicit vol model, as risk-queue jobs, for viewing only | Decided by the owner, 2026-11-02 ([vol-surfaces.md](vol-surfaces.md)): rich/cheap is market implied volatility minus the fit, for every solved series; the page shows a heat map, a 3D surface and per-expiry smiles; a vol model is a named, versioned slot (`IVolModel`) with one model now, chosen explicitly by every fit and read, echoed in each response and persisted on each revision with the solver policy `american_futures_option_crr_v1` (an unknown model raises `vol_model_unknown`); surfaces are stored bitemporally; the pilot gets the example data; and fits run as background jobs, because the first synchronous fit took 11.7 s against a 5 s budget. Implementation increment, 2026-11-02, for the rest. The surface is view-only: option valuation, risk and close are unchanged, with no vega, vol shock or surface value. The first model, `smile_quadratic_log_moneyness_v1`, fits σ̂ = a + b·k + c·k² in k = ln(K/F) per expiry by equally weighted least squares in `LatticeDecimal`, from each strike's out-of-the-money solved volatility; fewer than five strikes spanning F, or a smile not positive over the fitted range, is a labelled per-expiry gap. Revisions are immutable and ride the trading publication protocol (`trading.publications`, `trading.knowledge_receipts`, `security.trading_visible`), keyed by exact product version, settlement date and model; a revision's inputs are the frame's valuation instant, stored on the revision, and every observation the calibration consumed, pinned exactly: each series' option and underlying settlements and the discount-curve points behind its discount factor to expiry. D238 recording returns a request's first outcome, keeps the key's latest revision for identical inputs and refuses different content for them as `vol_surface_nondeterministic` (checked against the latest revision only), and records a new revision when the valuation instant or any pinned observation differs; `inputsRevised` covers every pinned observation, discount-curve points included. The stored digest is the worker's SHA-256 of its canonical serialization, compared with the content when a refit is recorded; it is not a digest of the stored `jsonb`. Every listed series is listed, an expired one as `option_expired`; an expiry whose series have all expired is itself `option_expired`, is off the strike axis and is not drawn; a product with no live series is refused with `option_expired`, and one whose live series all fall outside the discount curve with `discount_coverage`. The jobs are kind `vol_surface_fit_v1` on the retained risk-job queue, under its lease, attempt, cancellation and security-generation rules; runtime is recorded, not enforced, and Risk-page job lists exclude fit jobs. Reading needs `ReadMarketData` and `ReadTrades`, since revisions ride trading visibility; submitting needs `PublishMarketData`, `ReadTrades` and `ReadMarketData` in the current workspace, and the submit operation refuses a context not captured from current knowledge with `historical_read_only` and holds a share lock on the knowledge clock until it commits; authority is rechecked by the worker before the fit and at publication; agents cannot fit. The agent option catalog becomes `trades.futures_option_catalog_v2` with required `product` and `expiry` arguments, and v1 is removed, because the example's 141 series no longer fit the unchanged 64 KiB tool-result bound in one result, and one product's series (50,229 bytes for ON) exceeded the check's 75% margin of it. The page's `options/catalog` read is unchanged. |
 | D306 | Let the page assistant set up and run statistical VaR through bounded reads | Owner-directed, 2026-11-03. The Risk page's VaR catalog (695 KB), aligned history (130 KB) and reports (parametric 1.34 MB; historical larger, with its full scenario matrix) for a two-factor synthetic book each exceed the unchanged 64 KiB tool-result bound, so classifying them would only refuse. Four Risk-page reads run the page's own code under the same permissions (`RunScenario`, `ReadTrades`, `ReadMarketData`) and the question's exact context pins. `portfolio/risk/statistical/setup` returns the catalog's history, parametric and historical capabilities and pricing policy for a scope. `portfolio/risk/parametric/summary` runs the same history alignment and delta-normal calculation as the page and returns its exact VaR, ES, deviation and mean per native measure, coverage, each factor's per-session price types, calibration rank and book/factor contributions ranked by size. `portfolio/risk/historical/summary` runs the same full-PV historical simulation and returns, per native measure, base, mean, VaR and ES, tail mass and quantile ties, book and trade allocations, and the scenarios carrying quantile or tail weight with their business dates, largest loss first; an explicitly requested matching parametric comparison adds its exact estimates. `portfolio/risk/historical/sample` returns one scenario of that study: its dates, each factor's from/to price, change and price types, each partition's loss and every holding's base PV, scenario PV and loss. Each amount the page shows becomes `{value, display}` through the tool amount display (D114) at the default money precision; the exact value is kept and the historical report itself carries no display strings. Books are named by id and factors by position, so each label appears once. Every policy stays explicit in the request; a history without a captured manifest is captured first under the same retained pins, and a non-retained context refuses. An unknown scenario refuses with `risk_historical_sample`. The projections are bounded by scope, not by the admission limits: roughly 150 trades in one measure, a 95% tail of 2,048 samples across three measures, or about 150 holdings in one scenario exceed the tool bound, and the assistant then receives the ordinary explicit `result_too_large` refusal after the calculation, never a partial result. The scenario read checks the scenario and the study's availability (`risk_historical_unavailable`) before pricing and does not run a requested comparison. Nothing is written, so none needs approval; queuing a VaR job is unchanged. See [the assistant workspace](assistant-workspace.md). |
 | D318 | Author curves from a rolling date-mapping window with explicit, matching terms | Owner-directed, 2026-11-04 ([curve-definitions.md](curve-definitions.md)). A curve names its commodity, location, quote, delivery profile, contract kind (with an exact futures product for futures), an exact published date-mapping version and how many of its positions it carries, its settlement target, a direct price rule and explicit missing-price and interpolation policies; none is defaulted. Contracts roll because the mapping resolves against the context date; the curve adds no roll rule, and publishers supply each close's marks. Curves are defined on Curves & prices and previewed at the header's selected close, in that close's exact context (current knowledge on its date, or the selected historical context on that date); schedules and date mappings stay on their own Settings page. Terms the contract and the curve both name must be equal: a futures product's and an index target's commodity, location, currency, unit and multiplier, and each futures position matches exactly one series of an executable product by delivery period and known last-trading instant. A preview reads reference terms and resolves its mapping in one exact retained context. Futures settle to their exchange settlement, OTC forwards to one published index. Index spreads, hourly physical settlement (nodal LMP), forwards settling to futures, formula contracts, carry-forward or interpolated prices and linear interpolation are shown as Coming soon and refused. First increment: catalog and read-only preview operations and the Curves step of Schedules & date mappings; durable versions follow in D358; D359 admits published interest-rate definitions into market revisions and prices from them, and D362 admits contract curves |
-| D334 | Close by regional session; the latest close for a session and business day is in force | Owner decisions and implementation recorded in [regional closes](regional-closes.md); design calls await review. Refines D162 and D219: a close names an exact versioned close session (clock, local cutoff, business calendar, curves) and an explicit business day, and its UTC instant is the session cutoff on that day. For each session and business day the close with the highest publication order is in force, evaluated on read; earlier ones are history and are refused for new work (`close_replaced`). A close must carry exactly its session's curves; nothing is carried forward. Recording needs a per-session grant. Every view, historical ones included, reads the close in force; this lifts only the knowledge-time checks on the close and its pins and is a recorded exception to the knowledge-cutoff rule. Saved results keep their exact close; pilot reports disclose replacement, while portfolio-job disclosure and historical worker close-session binding remain documented limitations. Each person's chosen session is remembered; no session is chosen for anyone. Only recorded closes are closes; unrecorded snapshots are working data offered separately, and built-in demo frames are seeded as session closes. Existing closes are retired and deployments reseeded (migration 0202 refuses a non-empty close history). Implemented in the repository; hosted activation requires separate qualification |
+| D334 | Close by regional session; the latest close for a session and business day is in force | Historical close exception superseded by D375. Original owner decisions and implementation recorded in [regional closes](regional-closes.md); design calls await review. Refines D162 and D219: a close names an exact versioned close session (clock, local cutoff, business calendar, curves) and an explicit business day, and its UTC instant is the session cutoff on that day. For each session and business day the close with the highest publication order is in force, evaluated on read; earlier ones are history and are refused for new work (`close_replaced`). A close must carry exactly its session's curves; nothing is carried forward. Recording needs a per-session grant. Every view, historical ones included, reads the close in force; this lifts only the knowledge-time checks on the close and its pins and is a recorded exception to the knowledge-cutoff rule. Saved results keep their exact close; pilot reports disclose replacement, while portfolio-job disclosure and historical worker close-session binding remain documented limitations. Each person's chosen session is remembered; no session is chosen for anyone. Only recorded closes are closes; unrecorded snapshots are working data offered separately, and built-in demo frames are seeded as session closes. Existing closes are retired and deployments reseeded (migration 0202 refuses a non-empty close history). Implemented in the repository; hosted activation requires separate qualification |
 
 | D412 | Keep consumed facility parameters separate from saved operating rights, their independent Sides and evidenced REC ownership | Decided 2026-11-16; [facility contract](operating-facilities.md), [trading and inventory contract](structured-power-trading.md), [details](#d412--operating-facility-versions-and-supplied-plan-previews). Extend exact reference locations with consumed physical/model parameters. Book complete exclusive supplied-plan rights through retained membership-owned schedules; compare separately booked financial hedges under shared scenarios. Standalone REC forwards own delivery/consideration Sides; durable manual inventory uses exact serial evidence, delivery capacity, certified history and idempotent commands. GUI consumers use those same authorized operations. Optimization and external registry submission remain separate. |
 
@@ -432,7 +519,7 @@ through the evidence and acceptance criteria in the plan.
 | P42 | Move operational limits out of code into explicit, versioned configuration | [operational-limits.md](operational-limits.md): each limit keeps a fixed ceiling in code and the database, and its operating value moves to the agent version, installation settings (revisioned, under `ManageAgents` or `ManageAccess`) or hosted configuration, by owner. No value is filled in by code; a missing or out-of-range value is refused. Every operation records the revision or configuration digest it applied. Contract constants, calculation limits and pre-authorization guards stay fixed. Proposed 2026-10-27 after D251; awaiting the owner's review |
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
-| P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python research is deferred to separate work. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
+| P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
 
 ### Local proposal — structured power products
 
@@ -5301,6 +5388,8 @@ catalogue; this page selects existing ones.
 
 ## D400 · A position's Side schedules show as their tab opens
 
+Superseded by D482 for presentation: every Side shows in one grid.
+
 2026-11-14. Decided by the owner. Amends the presentation of D352. The read
 contract, its bounded pages, the certified context and authorization are
 unchanged.
@@ -5642,6 +5731,15 @@ activation, broader Park and Loan terms and other gas services need their own
 qualified consumers. See [Park and Loan contracts](gas-park-loan.md).
 
 ## D412 — Operating-facility versions and supplied-plan previews
+
+Presentation refinement, 2026-11-29: Operating facilities lists all authorized
+known versions in a searchable, sortable table with column filters and 25-row
+pages. Opening a row requests that exact version. A selected facility shows a
+physical relationship schematic, saved operating limits and the inputs needed
+for a supplied plan. These are retained parameters, not live availability,
+measured state or optimized dispatch. No new calculations or persistence are
+introduced. Unsaved edits require an explicit discard before changing facility;
+unconfirmed requests remain recoverable under their original identity.
 
 Status: decided 2026-11-16. The supplied-plan capability was checked in an
 isolated worktree on the current master base. The continuation adds saved trading,
@@ -8206,7 +8304,7 @@ fingerprint. One that changes the dumped schema's text, or the dump's form,
 still stops for operator review. The updater has no other check of the
 database's release: the Compose hash covers the installed file, and the
 database container is the operator's to recreate (see
-[Database patch image](hosted-pilot.md#database-patch-image-postgresql-187)).
+[Historical database patch qualification](hosted-pilot.md#historical-database-patch-qualification-postgresql-186-to-187)).
 Another major release needs another data directory, whose system identifier
 differs from the baseline's; that path was not exercised for this decision.
 
@@ -8624,7 +8722,834 @@ selected behavior and its bounded local implementation. The linked contract
 records native, historical, concurrent, upgrade and browser qualification and
 keeps LNG actuals/cash and in-term valuation as separate milestones.
 
-## D487 — Retain large risk reports in verified, attempt-owned chunks
+## D474 — Price-index names belong to reference presentation
+
+Decided 2026-11-28. Extend D164/D263 with a price-index name, using the same
+scoped write/seal permissions, reviewed commit, immutable cloned reference
+revision and item history. Each edit retains typed source and target index
+foreign keys. Applying it proves unchanged economic fields and reference keys.
+A name does not identify an index and need not be unique.
+
+Index selectors and summaries read names for exact catalog/revision/code keys
+under the request's authority and context. Current presentation can use the
+applied display revision; historical presentation keeps original source
+metadata. Names never replace calculation references or affect valuation inputs.
+Category and global search match the applied name as literal text. UI labels
+omit appended technical codes while links and submitted commands retain them.
+
+Existing index rows acquire a nullable name without inferred backfill. Until an
+explicit name is supplied, presentation formats the existing code readably;
+this fallback is neither stored nor used to resolve a business reference.
+Migration 0425 guards the replaced functions and preserves existing edit receipts. Qualification and
+consumer coverage are recorded in [reference data](reference-data.md#price-index-names-d474).
+
+## D475 — A recorded gas payment names the binding whose schedule it settles
+
+Extends D470. Policies selected by the owner on 2026-11-29: a payment settles
+only the days its binding keeps; a recorded payment does not block amending
+from a later day unless the amendment would cut a paid period; that block may
+be overridden by the Amend behind settlement permission (D442); this increment
+is the database operation, with an API and screen later.
+
+`security.record_gas_cash_payment` takes an optional `bindingId`: the
+instrument of a binding of the head revision. A trade with one binding names
+it by itself; one with several requires it (`gas_payment_binding`). The slot,
+the occurrence numbers and the no-prepayment rule are that binding's, and an
+occurrence wholly outside its coverage is not its (`gas_payment_occurrence`).
+A payment's lineage is keyed by trade, instrument, slot and business key, so a
+later revision stays with its binding and the same key on another binding is
+another payment. Its reference to the trade revision names a binding of that
+revision. Every existing payment already names one.
+
+A payment is a recorded fact and is never apportioned. When a binding keeps
+part of a paid occurrence, the payment settles the share it keeps; cash
+beyond that share shows overpaid on that binding and is never moved to
+another. The person recording a payment states its allocation; a suggested
+split, if offered later, is a review aid that produces explicit allocations.
+
+A running amendment refuses with `gas_amendment_paid`, for everyone, when a
+payment settles an occurrence whose kept days all fall on or after the
+effective day: that cash would settle nothing the trade still holds. It
+refuses with `gas_amendment_payment_period` when a payment's kept days straddle the
+effective day, unless the role holds Amend behind settlement; the payment
+then stays with its binding and settles the days it keeps. Both read the latest
+known revision of each payment, as valuation does, so revising a payment's
+allocation lifts them. The same payment recorded again under a later trade
+revision is the same fact (D238): the trade revision is not part of it.
+
+Unchanged: the whole replacement refuses a payment on a charge, as before;
+an imbalance cash-out settlement records its payment on the head's single
+binding; no API or screen records payments yet.
+
+## D476 — Gas payments are recorded through the API, against one binding at a time
+
+Extends D475. `POST /api/gas/payments/record` records a payment through
+`security.record_gas_cash_payment` under the Amend Trade permission, on working
+data only, and always names the binding: the request carries `bindingId`
+whether or not the trade holds one binding. A retried operation receives its
+first outcome, through `security.gas_payment_status`; another payment under
+the same operation conflicts (`gas_payment_conflict`, 409). `POST
+/api/gas/payments/status` reads that outcome after a lost reply.
+
+`POST /api/gas/payments/read` lists one binding's payment occurrences, from
+its retained schedule, inside its coverage, with the currency and minor units
+a payment uses and what the binding's recorded payments allocate to each, and
+the latest revision of each recorded payment. It reads no market data: what is
+still owed stays the valuation's, so a missing price never stops a payment from
+being recorded. A payment is recorded at the working As of, which must be at or
+after its paid instant (`gas_payment_later`). An imbalance cash-out is paid
+through its settlement and is not offered for recording by hand.
+
+The Cash tab of Physical operations shows a payments panel per binding. The
+person recording a payment states its allocation. "Suggest split by days"
+fills the inputs in proportion to the gas days each chosen occurrence holds of
+the binding, in whole minor units with the remainder on the last; it records
+nothing, and the allocation recorded is the one reviewed. Totals by trade or
+by binding are views of these facts.
+
+## D477 — Lifecycle billing reads the binding that governs each gas day
+
+Extends D471. Policy selected by the owner on 2026-11-29: a scheduled billing
+job created before an amendment keeps running for a gas day its terms still
+govern; a job for a day the amendment moved to other terms is refused by name
+(`gas_billing_binding_moved`), and discovery schedules that day under the
+governing terms. Nothing bills a day under terms that no longer govern it.
+
+The billing worklist and discovery read every binding of the head revision:
+one member for each trade, payment slot and binding, over the gas days the
+binding governs, ordered by the binding's first day. Coverages never share a
+day, so (trade, slot, day) stays unique and the paging cursor keeps its form;
+a member that runs out leaves its own last day as the cursor. `refusedTrades`
+stays in the contract and is empty.
+
+A billing occurrence names its binding: `gas_daily_billing_v2` hashes the
+catalog, trade, binding instrument, slot and day. A new job names the latest
+revision and this identity (`lifecycle_schedule_settings` otherwise); a job
+saved under an earlier revision or the unbound `gas_daily_billing_v1` identity
+keeps it, and its review offer names the identity it was saved with. A job
+runs while its binding is a binding of its revision and governs its day in the
+latest one. Billing is under the trade's latest terms: a job evaluated before
+they were in force cannot bill under them and does not bill under the terms
+they replaced, so it is refused by name (`gas_billing_revised`). The action a
+job sends names the revision its pinned evaluation reads, which is then the
+latest; nothing substitutes current terms for the ones the job read.
+
+A dispatched child names the trade revision its day was assessed under, and a
+later revision's assessment is another occurrence. A child refused because the
+trade was revised therefore does not hold back the next scan, which dispatches
+the day under the latest revision to the binding that governs it. An earlier
+child still pending when that scan runs may run too; the day's determination
+is recorded once and the other is refused. A dispatched action targets the
+binding that governs its day (`gas_billing_conflict` otherwise), and a moved
+day refuses that one target only. An assessment names a binding of its
+revision, uses the quantity that binding holds and reads that binding's
+determinations.
+
+Billing states a day's contract through its own resolver,
+`security.resolve_gas_billing_targets`, derived from the facility target
+resolver: a day of a retained binding resolves against that binding, its
+instrument, the quantity it holds and its coverage, and a trade with one
+binding resolves exactly as before. The facility target resolver, and with it
+facility choices, facility and route allocations and delivery operations, is
+unchanged; delivery operations across bindings is later work.
+
+
+## D478 — Bound initial Blotter streaming by the workbench read limit
+
+The first Blotter valuation uses `POST /api/trading/workspace/stream`; subsequent
+workspace reads can use D404's asynchronous response channel. The stream's
+ordinary request deadline could cancel preparation before its first frame even
+when the same valuation fit the asynchronous read budget.
+
+The stream uses the existing 60-second workbench read limit. That bound includes
+waiting for admission, preparation before `start`, valuation and final authority
+revalidation. Bootstrap publishes `blotterStreamMilliseconds` as this limit plus
+the installation's selected response grace. Both browser windows require and use
+that metadata for the stream; ordinary and extended request budgets are unchanged.
+
+The hosted gateway gives only this route, including the exchange prefix, a read
+timeout of 60 seconds plus the selected response grace. It retains the ordinary
+request body limit, structured size refusal, forwarding headers and unbuffered
+response. An operator must render, validate and install this gateway configuration
+before releasing the API and browser assets together. An image-only or browser-only
+update does not qualify that hosted path.
+
+Client disconnect still cancels the linked request. The stream retains its
+current identity, permission, source and context checks, progressive frame grammar
+and complete-result validation. There is no automatic retry, partial-result
+success or financial fallback. This fixes inconsistent first-load deadlines;
+it does not reduce calculation cost or qualify hosted workload capacity.
+
+## D479 — Show booked position details while initial valuation runs
+
+The initial trade view shows its existing, independently authorized position-facts
+page while valuation is pending. This supersedes D276 only for booked facts;
+streamed financial rows remain private until the complete result is validated.
+
+The preview is a separate read-only table of at most 64 bindings, keyed by trade
+and binding, with its displayed and whole-scope counts stated explicitly. It
+contains booked details without financial placeholders, aggregates, filters,
+selection or row actions. It never fetches every page or feeds export or risk.
+Refreshes keep the prior complete report stale instead of replacing it with facts.
+
+The preview retains its own certified context. A working valuation may capture
+newer knowledge under the existing binding/revision checks; historical reads
+require the identical retained context. The complete financial report replaces
+the preview as a whole after all existing validation and amount formatting.
+
+Denied authority and navigation discard the preview. Account, selection and
+generation guards reject late facts and frames. An ordinary valuation failure
+may retain independently authorized facts, explicitly stating that values are
+unavailable. This improves time to visible booked details without changing
+pricing, deadlines, permissions or the qualified calculation workload.
+
+## D480 — Gas delivery operations act on one binding of an amended trade
+
+Extends D470. Selected by the owner on 2026-11-29: delivery operations work on
+each binding of an amended trade now; letting a trade that already has
+operations be amended is separate work, and `gas_amendment_operational` still
+refuses it.
+
+An operation acts on its obligation's binding: the obligation a service names,
+or the origin obligation of the account a nomination, statement, response,
+application or imbalance agreement names. The binding is never inferred from a
+date. A preview and a read may name the binding (`bindingId`); a named binding
+that is not the obligation's refuses with `gas_operations_binding`, as does a
+day the obligation's binding does not govern and service terms that run outside
+it. A trade with one binding needs no `bindingId` and behaves as before.
+
+The facility target of an obligation-day, shared by services, facility
+allocations, route allocations and nomination batches, is the obligation's
+binding of the head whose coverage holds the day, with the quantity of the
+revision that booked its instrument. A facility or route allocation's
+reference to its trade revision names a binding of that revision, as
+determinations already do (D471). Facility choices label a target from its
+trade revision, the facility ledger counts an allocation line on any binding of
+its revision, and a trade's facility allocations are those of each binding of
+its head on the days it governs. A read naming a binding states the balances of
+that binding's accounts, and the Delivery tab's history shows that binding's
+accounts, nominations, statements, agreements and their responses. A read names
+one of the head's bindings: an unknown binding, or no binding on a trade with
+several, refuses with `gas_operations_binding`. A retried fact that names
+another binding than its own refuses rather than receiving the first outcome.
+A service review refuses terms outside its binding before a hash is offered.
+Authority over the obligation's trade is proved before a day outside its
+binding is refused.
+
+Visible on a trade with one binding: the Delivery tab always names its binding,
+so its balances are those of the trade's own accounts rather than every account
+visible in the state; a read that names no binding is unchanged. A request
+naming an account or obligation of another trade now refuses with
+`gas_quantity_binding`, or `gas_operations_binding`, where it refused with
+`gas_operations_scope` or `gas_operations_service` before.
+
+Not included: an account that a successor binding's obligation would reuse
+under the same pipeline account reference still refuses
+(`gas_operations_pool_continuity`); whether a new binding continues an existing
+service account is a question for amending a trade with operations.
+
+## D481 — Delivery operations carry across a running gas amendment
+
+Extends D470 and D480. Selected by the owner on 2026-11-29 (the recommended
+policies): only delivery operations dated on or after the effective day refuse
+an amendment; the same pipeline account continues, held by the retained binding
+to the day before the effective day and by the successor from it; plans before
+the effective day stay, and a current plan on or after it refuses until it is
+re-planned.
+
+A request, balance statement or imbalance agreement of the trade's accounts for
+a gas day on or after the effective day refuses with `gas_amendment_operations`:
+it would be left on a binding that no longer governs its day, and these facts
+are immutable. A current facility plan, a current facility adoption or a current
+route allocation plan that allocates the trade such a day refuses with
+`gas_amendment_planned`; replacing it with a plan that no longer allocates the
+trade that day lifts the refusal, and once the amendment is made the day is
+planned on the successor's obligation. Facility days, their targets and their
+creating obligations are facility setup, not the trade's operations, and do not
+refuse. Earlier operations and plans stay with the binding that keeps their day.
+The writer reads every recorded fact; a pinned eligibility read reads those its
+knowledge cutoff holds, as payments do (D475).
+
+The amendment carries the trade's service accounts in its own transaction,
+under the catalog write lock, once its revision has its bindings and
+obligations. An account is carried when it has an obligation on a binding of
+the earlier head that reaches the effective day: the one that holds the day, or
+a later one the amendment drops. `trading.gas_service_continuations` records,
+once for each account, the successor's obligation that states the same physical
+side again, under the code that `require_gas_running_terms` already uses, and in
+the same pool: the same reference catalog, pipeline, zone, point, product and
+quantity unit as the account. The successor's unit is the one booking gives its
+schedule, the quote of its curve at the valuation assignment's reference
+version, which is the unit an operation source reads. The account, its service terms and their
+validity are unchanged; no account is created. An account that cannot be
+carried, because the successor does not state its side or states it in another
+pool, stays where it is when its latest terms end before the effective day or
+are inactive; when they are active into it, the amendment refuses with
+`gas_amendment_service_pool`, since the account could act on no obligation for
+those days and a pipeline account is never carried onto another pool.
+
+An account acts, for a gas day, on whichever of its obligations has the binding
+of the head that governs the day. Bindings of one revision do not overlap and
+complementary bindings meet at the effective day, so the retained binding holds
+the account to the day before it and the successor from it, with no gap and no
+overlap. A later amendment from an earlier day, which drops a binding, is read
+the same way. A day none of its obligations governs is its origin obligation's,
+whose binding refuses it with `gas_operations_binding` (D480). Requests,
+statements, imbalance agreements, their responses and applications, service
+anchors, nomination batches and the pipeline outlook use that obligation; a
+read states it for each account as `obligation_id`. A request, statement or
+imbalance agreement also requires the day's source to be the account's own
+pool, and refuses with `gas_operations_scope` otherwise. Only a caller who may
+read the account learns which obligation it acts on, and only in a knowledge
+view that holds the account (`security.gas_service_obligation` returns nothing
+otherwise); every operation writer may. Reads join their obligation-days to
+each account's own obligations first (`security.gas_service_obligations`), so
+only a carried account asks which of them holds a day. Both read an account and
+its continuations as the account's row security does: under the caller's
+authority over the account and within the read's knowledge cutoff, so a view
+from before an amendment sees the account as it then was, never carried.
+
+A service names one of its account's own obligations on the trade
+(`security.gas_service_pool_refusal`), and its validity lies within the days
+their bindings of the head govern together (`security.gas_service_terms_outside`).
+Recording and the service review ask both rules, and the review asks them with
+recording's authority (configuring services), so it refuses exactly what
+recording would and tells nothing about a pool to a caller who may not record: naming any other obligation for an existing pipeline
+account, including another trade's, refuses with
+`gas_operations_pool_continuity` in either, and terms outside the account's
+days with `gas_operations_binding`.
+
+Continuity is recorded only by an amendment, for accounts that already exist
+when it is made. An account opened after an amendment, on the retained
+binding's obligation or the successor's, does not extend to the trade's other
+binding: naming that binding's obligation refuses with
+`gas_operations_pool_continuity`. Selected by the owner on 2026-11-29; it can be
+widened later.
+
+Rejected. Ending each account's validity and opening a new account on the
+successor: a pipeline account is one external pool (`gas_service_pool`), and a
+second account would split its balances and statements. Inferring the account's
+obligation from the latest continuation before a day: an amendment from an
+earlier day drops later bindings, so only the head's bindings say which
+obligation governs a day. Carrying an account onto a side restated at another
+point, pipeline or unit: it would mix two pools' balances and statements.
+
+## D482 — A position's Side schedules show every Side and every row at once
+
+Decided by the owner, 2026-11-29. Supersedes the presentation of D400. The read
+contract's bounded pages, certified context and authorization are unchanged.
+
+People reading a position want every record in front of them, to filter, sort
+and group, rather than one Side, window or page chosen at a time. The shared
+inspector therefore shows all of a position's Sides in one grid, with a Side
+column, and reads them without being asked, one bounded page of at most 128
+rows at a time. The grid shows 100 rows a page, searches and filters every row
+read, sorts on the exact backend values and groups rows by Side on request. A
+ticket's Side tab still shows only its own Side.
+
+Each Side is also a tab beside **All Sides**, showing that Side's rows alone
+from the same reads. The tabs use the shared tab dock: a tab dragged onto a
+pane's edge, or moved from its menu, stands beside or below the others, so two
+Sides can be compared side by side or one above the other. The arrangement is
+kept for the next position of the same instrument type while the page is open;
+it is presentation state and is not stored. Below 560 pixels wide the tabs
+share one pane.
+
+A Side read as one run is read without being asked to its first 4,096 rows, and
+to its last row when the person asks (**Read all rows**), so opening a position
+never reads an unbounded schedule. A Side whose read fails keeps the rows it has
+and says why, the other Sides are still read, and it is read again only when
+asked. A Side whose source declares
+delivery windows (a PPA's months) shows each window as a month row, which reads
+the window's first row and its totals; opening the month reads the rest of its
+rows. One interval Side can hold tens of thousands of rows a year, so its whole
+term stays on one screen as months while each month's rows remain a read away.
+Each page read evaluates its Side again, so reading a long Side costs that
+Side's evaluation once per 128 rows; this is the existing read contract.
+
+Totals come from the backend. A row page asked for them (`totals: true`) also
+carries what every row of its Side, or of its window, adds up to: the present
+value the rows show, summed over all of them, and quantity and amount for each
+row kind. They are the exact sums of the values the rows show, read through the
+same pages; a quantity or amount is totalled only where every row of its kind
+states one in one unit or currency, and otherwise names why it is not
+(`missing_values`, `mixed_units`, `mixed_currencies`, `no_rows`). The browser
+draws these totals and never adds rows itself. Directory and calculation reads
+refuse the flag.
+
+What a row states is drawn in its own column (delivery, payment, cash, accrued,
+paid, outstanding, coverage and the rest) instead of lines stacked in one cell,
+so each can be filtered and sorted. A column no row fills is not shown.
+
+D488 adds pivots of Side schedules, including month by Side with backend totals. A month row of a window with more than one row
+kind shows its row count and present value; its per-kind totals are read but
+not yet drawn. D487 replaces the PPA page's separate native detail month picker.
+Operating Sides do not declare delivery
+windows, so their interval rows are read as one run until a month boundary
+policy for them is chosen. See [side schedules](side-schedules.md).
+
+## D483 — Operating records are a table, and a storage facility shows its state at a glance
+
+Decided by the owner, 2026-11-29. The read contracts, authorization and native
+assessment are unchanged; this adds what the facility reads return and how the
+shared operating consumers present their records.
+
+People choosing a physical facility, transport entitlement, route or delivery
+scope want to see every record and its state, then open one, rather than pick a
+name from a drop-down. The shared operating view (`described-operations-view`)
+therefore lists its records in the shared data grid, which searches, filters,
+sorts and pages them. A row opens its record, and **New … definition** starts a
+new one where the consumer authors definitions. A record that is open and no
+longer listed keeps a row of its own. The table is updated in place as records
+are read again, so the person keeps their page, filters and sort; a refused read
+or a change of account withdraws every row. Opening the row already open reads
+nothing more unless the context changed. A delivery workbench has no
+definitions, so it has no button to return to no scope.
+
+A storage facility's directory row states, from the backend: its pipeline
+points, quantity basis and inventory range; its measured closing level, the
+headroom below its maximum and its fill; its assessment (within limits, the
+number of breached intervals, or unassessed with the assessor's reason). A
+breach is counted by assessed interval, which the assessor splits at each
+activity boundary, so one condition can span several. The range, ratchets and
+quantity basis are those of the rule revision the measured window was judged
+under, never a later definition's; a measured assessment whose rule revision the
+read does not retain is refused. Each row also states whether
+a chosen plan exists or needs reassessment; whether a linked source needs
+reconciliation; and when its measured window ends. Each row is the facility's
+own read and the same measured assessment its inspection shows, so the two
+cannot disagree. A facility whose activity links quantities of a trade the
+account may not read (`gas_quantity_denied`, `gas_quantity_trade`), or that holds
+more than one read supports (`storage_facility_scope`), keeps its row with the
+reason; its read is isolated in a savepoint so it cannot stop the other rows.
+Lapsed authority over the facility catalog still fails the whole directory. The
+directory stays bounded at 200 facilities, each read once per directory read,
+and the page reads the directory before each facility it opens; that cost has
+not been measured at the bound.
+
+The fill is the closing level's place in the inventory range, rounded once, half
+to even, to one decimal of a percent (`storage_fill_percent_half_even_1_v1`). It
+is for display only: no limit, plan or breach is judged from it. Closing level
+and headroom are exact.
+
+An opened facility's read also returns its summary and a drawing: the
+governing ratchet bands and their revision, the measured path the assessor
+computed (each interval's exact opening and closing level, flow per hour and
+breach, in the reader's terms) and the chosen plan's witnessed path, each with
+the range and band edges of the revision it was assessed under. The page shows the summary as
+tiles, the measured and planned inventory paths against the range and band
+edges with breached intervals marked, and the ratchets with the closing level
+marked. It uses the storage contract's chart module, which now draws flows per
+gas day or per hour; numbers are parsed only to place marks.
+
+Paths are drawn one step per assessed interval, so unequal intervals are equally
+wide; each step's tooltip states its exact window. Allocations, the facility
+quantity ledger's own choice of ledger, and the gas day position are not yet
+tables. See [storage facility operations](storage-facility-operations.md).
+
+## D487 — Physical schedule records use paginated tables across months
+
+Gas, crude and LNG delivery grids show 100 rows per page, with sorting and
+filters over the complete authorized rows already returned by their native
+reads. Gas day position's Booked Sides table retains every daily source record
+in the explicitly selected date range when the summary is grouped by month.
+Monthly aggregation changes the summary, not the availability of its sources.
+The source table preserves exact quantities, coverage, request evidence and
+the native trade/revision link.
+
+The PPA workbench displays all original periods in a filterable table. Valuing
+a single retained trade or an unbooked draft also starts reading native rows
+for every binding, Side and server-declared month. There is no detail month
+picker. Inspection retains the workbench's explicit pending-actuals policy,
+market inputs, knowledge cutoff and coverage; it does not substitute the
+shared Side inspector's policy. Whole-trade measures remain separate from rows.
+
+Each request reads at most 128 rows; each table page displays 100. Automatic
+inspection stops at 4,096 rows or 32 requests, whichever comes first. The
+loaded/expected count and filter coverage are stated while loading, paused or
+interrupted. **Read all rows** continues the same frozen selection. Retrying
+an interrupted transport resumes the missing page. A changed input receipt,
+calculation policy, membership or page manifest withholds accumulated rows.
+Changes of actor, context or policy cancel reads and fence late successes and
+failures. The browser never derives delivery calendars or financial totals.
+
+The existing `ppa/inspect` operation also accepts draft inspection with explicit
+`draftSide: {role, ordinal}` and null `bindingId`/`sideId`. Retained inspection
+continues to require the authorized binding and Side IDs and no draft selector.
+Drafts are compiled and valued through the ordinary preview operation; their
+temporary IDs are not stable selectors. Stable economic, source, model and
+schedule evidence must match the initial valuation across pages. No stored
+valuation cache or new authorization path is introduced. Each inspection page
+still evaluates the complete requested trade or draft, so long full-detail
+reads remain expensive; the caps bound automatic work, not per-page complexity.
+
+D488 adds pivot aggregation. A new month-boundary policy for operating Sides
+remains separate work. The amendment binding selector remains an explicit write
+target; it no longer gates reading schedule records.
+
+## D490 — Route allocation choices are the trades their read can see
+
+Extends D481 and corrects the delivery workbench's route allocation choices.
+The choices of a route node were every booked obligation-day at the node's
+point, direction and product whose native interval equals one of the route's
+claim intervals. Each candidate's facility target was resolved under the gas
+quantity trade check, and a trade the read could not see refused the whole
+read with `gas_quantity_trade`: a trade booked after a pinned knowledge view,
+one whose valuation assignment, reference version or setup the reader cannot
+read, or one whose valuation definition is not in effect on the read's date. A
+historical read could therefore change when a later trade was booked.
+
+Whether a candidate trade is offered is now decided once per trade by
+`security.require_gas_quantity_trade`, as facility quantity choices already do;
+the facility target still repeats that check for each day it resolves. A trade
+it refuses with `gas_quantity_trade` is not a choice; the read offers the trades
+it can see and says nothing of the others. A reader without trade or market
+access is still refused, as the route read already requires both. Naming an
+obligation whose trade the writer cannot see in an allocation still refuses
+with `gas_quantity_trade`. An allocation recorded through the service is no
+longer rolled back because the choices read it repeats afterwards met an
+unrelated trade the writer cannot see.
+
+Rejected. Refusing the read while any unseen trade sits at the node: it would
+disclose that such a trade exists and let later bookings change an earlier
+view's answer. Catching every refusal of the trade check or the facility
+target: only `gas_quantity_trade` is caught, and any other refusal still
+refuses the read. A day whose facility target is missing or ambiguous was
+already skipped before this decision and still is.
+
+
+## D488 — Schedule tables offer managed row and column pivots
+
+The Side schedule inspector, PPA native schedule table, physical delivery
+interval tables and Gas day position's Booked Sides table use the Blotter's
+shared draggable Rows/Columns/Measures builder. Each table retains its native
+rows, filters and paging when the person returns from the pivot. Pivot results
+have their own filters and 100-row pages. No browser aggregation is performed.
+
+`schedule_row_totals_v1` sums exact evaluated values over the complete selected
+scope, including pages not loaded in the browser and unopened Side windows.
+Components, exact quantity-reference kind/revision and currency always partition
+the groups. Physical quantities also keep receive/deliver directions separate;
+contractual, selected and individual recording stages are distinct measures.
+Missing or withdrawn values leave that group's affected measure unavailable,
+with a reason. Absent cells are not zero. Prices are not additive measures.
+
+The shared position operation reuses registered Side sources and rechecks current
+authority after evaluation. Native PPA pivots fold existing exact period summaries,
+preserving native row counts, original month definitions, selected actuals policy
+and signed/scaled amounts. They retain the native period quantity convention.
+Physical adapters reuse their existing authorized delivery views. Pipeline pivots
+cover the explicit report date window and selected exact pipeline scope; they
+neither infer whole-trade coverage nor sum capacity rates or stock balances.
+
+Operating-month dimensions use a declared operating date, never an inferred UTC
+month. A source without that date has an explicit Not applicable bucket. PPA
+monthly summaries use the installed clock's month. Client reads are cancelled or
+discarded on disposal, account/context change or a newer pivot. PPA source pins
+and delivery facts are compared with the rows being inspected. Retained read
+coordinates and authenticated references pin the original resolved cutoff;
+changing sources requires a refresh. Historical pipeline pivots must match the
+header's exact admitted context. Working reports can pivot their earlier read
+without changing the header or capturing newer knowledge.
+
+One pivot is bounded at one million source rows and 20,000 groups; exceeding the
+bound refuses the read without publishing partial totals. Matrix presentation
+permits at most 128 columns. Persistent named schedule pivots, pivot charts,
+subtotals and cell drill-through remain future work. Within one generic PPA pivot,
+all Sides and windows reuse one complete native valuation and materialize each
+month from its evaluated graph. This cache is local to the read and retains no
+cross-request authority. Long-term performance is not qualified by the small
+synthetic scenarios.
+## D486 — Bounded PPA pricing workers within one admitted Blotter read
+
+Selected 2026-11-29. Independent PPA calculation work may overlap after its
+authorized inputs have been read at the exact selected context. Database reads,
+product enumeration, quantity preparation and mutable discount providers remain
+sequential. This does not introduce concurrent use of a database connection.
+
+The Blotter uses at most four workers, further limited by the managed runtime's
+available processor count. A prepared instrument with at least 4,096 quantity
+rows may prepare independent Side row inputs concurrently. All sibling quantity
+and schedule inputs exist before those workers start. Each curve/month interval
+index is built once, and results enter the request dictionaries after workers
+join, in original Side order.
+
+Distinct instruments are assigned to bounded valuation sessions, largest admitted
+unit-row workloads first, with stable ties and the least-loaded worker chosen.
+Each instrument and all its bindings stay on one worker, preserving unit-value
+reuse across repeated positions. Sessions own their mutable price resolvers and graph caches;
+they share immutable prepared inputs. The Blotter projects exact measures while
+one instrument's bindings share a session, then releases its unit graphs before
+the worker starts another instrument. The worker retains reusable admitted price
+months. Returned measures contain no session context. Full valuation callers
+retain their session graphs for scenario reuse. Quantity-preparation caches live
+only through receipt construction; the prepared rows retain their required
+quantities and lineage. Discount providers resolve sequentially before workers
+receive their exact payment keys and immutable factors. The
+whole request's two-million-row admission includes every distinct instrument,
+coverage and resolved factor set; splitting work cannot multiply that limit.
+
+All workers join before values or errors return. Results and business failures
+retain original binding order; cancellation returns no financial result. The
+existing final authority requirements and atomic publication of the financial
+grid are unchanged. PPA progress frames now follow completion of their prepared batch;
+the separate authorized booked-facts preview can still arrive during calculation.
+
+The stream and progressive workspace retain the exact book, source, reference,
+calendar and instrument coordinates touched during calculation through the
+existing publication-evidence collector. The collector is sealed and disposed
+before the final session-gate wait. Publication still opens a fresh identity
+transaction, binds the exact completed view and trading context, rechecks the
+retained coordinates, read authority, root reference visibility and session
+generation, and requires the hosted sign-in session. It no longer rebuilds the
+whole position directory merely to authorize the result. An unvalued PPA row
+also retains the exact booked reference version from which its names were read.
+Per-trade frame authorization and whole-result financial-grid publication are
+unchanged.
+
+Benchmark reports identify distinct contracts, repeated bindings, native
+interval work, scenarios, memory and browser completion separately from
+transport timing. Single-request qualification does not establish concurrent-user
+capacity or cold-login latency.
+
+## D491 — A running amendment cuts a retained charge between its rows
+
+Extends D470. Policy selected by the owner on 2026-11-30: a running amendment
+tests each row of a retained charge rather than its whole term, and a charge it
+cuts must be stated again unchanged. The amendment refused
+`gas_amendment_charge` whenever the effective day fell inside a charge's term,
+so a capacity charge over the trade's whole term blocked every effective day.
+
+The refusal now applies only when one of the charge's retained payment rows
+holds the effective day. A capacity charge has a row for each calendar month it
+covers (D450), clipped to its term, so inside the term only the first day of a
+month starts a row. A lump sum's one row covers one gas day,
+so no effective day falls inside it: one before the effective day stays with
+the kept binding, and one on or after it is replaced by the stated terms, like
+every other term.
+
+A charge the effective day cuts between its rows is stated again under its
+code from that day, to the same end, with the same basis, direction, rate,
+daily quantity, payment day and convention, valuation assignment and clock
+side; otherwise the amendment refuses with `gas_amendment_charge_terms`. A cut
+charge clocked on a physical side that has ended by the effective day cannot be
+stated again, because that side is not, and refuses with
+`gas_amendment_charge_clock`; an effective day on or before that side's last
+gas day can still be chosen. The
+valuation assignment holds the quote, currency and clock, and the trade's
+definition revision is already retained (`gas_amendment_binding`). The
+calendar bindings are not compared: a capacity payment is not adjusted for
+holidays, so the restated charge is economically unchanged rather than
+identical. The kept binding keeps the rows before the effective day, valued and
+paid as booked; the successor holds the rows from it, with its own occurrence
+numbers. Together the bindings owe what the uncut charge owed.
+
+The ticket's amendment preview asks the amendment refusal, which knows only the
+retained terms and the effective day: a day inside a row and an ended clock side
+show there. Whether the stated terms carry a cut charge again is checked when
+the amendment is recorded, as whether they carry each running physical side
+again already was (`gas_amendment_term`). That check reads the successor's
+component terms, which exist only once the writer has derived them from the
+staged schedules; the preview neither writes nor repeats that derivation, so it
+can show a valuation of terms that recording then refuses by name.
+
+Rejected. Dividing a row that holds the effective day by days: it would invent a
+proration the charge does not state. Keeping such a row whole on one binding:
+the other binding would hold days the row's amount covers. Letting the stated
+terms drop or change a cut charge: the owner selected restatement only.
+
+
+## D489 — A payment occurrence is shown across the trade's bindings
+
+Extends D476. Policy selected by the owner on 2026-11-30. The payments panel
+showed one binding's occurrences, and the gas days a binding holds of an
+occurrence, the suggested split and the allocated total were worked out in the
+browser.
+
+`POST /api/gas/payments/read` now gives each occurrence of the binding the gas
+days it holds: its retained days inside the binding's coverage, with their
+count. Each occurrence also lists, from every other binding of the trade's head,
+that binding's occurrences of the same payment code whose retained gas days
+overlap the occurrence's. Each listed occurrence shows the gas days its own
+binding holds of it, which is that binding's whole held part of its own
+occurrence rather than its intersection with this occurrence, in its own
+currency and minor units, and what that binding's recorded payments allocate to
+it. Occurrences are paired by payment code and overlapping retained gas days
+because each binding numbers its own occurrences from its own schedule, so the
+pairing is symmetric: an occurrence cut mid-month lists the successor's, and the
+successor's lists it. `security.read_gas_payment_crossing` finds the bindings
+with a paired occurrence from their retained schedule rows, returning none of
+them, and reads only those through the payments read, so its authorization and
+knowledge view are that read's: a binding with a paired occurrence that cannot
+be read refuses the whole read rather than being left out, and a binding with
+none is never read. It reads no market data.
+What is still owed or overpaid stays the valuation's, as D476 states.
+
+`POST /api/gas/payments/split` suggests an allocation of an amount to chosen
+occurrences of one binding, in proportion to the gas days the binding holds of
+each, in whole minor units with the remainder on the last. It refuses with
+`gas_payment_split` an amount that is not exact in the currency, no chosen
+occurrence, an occurrence without held days, or a split that would give an
+occurrence nothing, and with `gas_payment_occurrence` an occurrence the binding
+does not have or one chosen twice. `POST /api/gas/payments/review` totals a
+stated allocation exactly against the amount, refusing with
+`gas_payment_amount` a figure that is not exact in the currency, with
+`gas_payment_input` no allocation, and with `gas_payment_occurrence` an
+occurrence the binding does not have or one stated twice. Both read only the
+named binding and carry the head revision the panel read; another head refuses
+with `gas_payment_conflict`. They compare it with the head of the read's view,
+while recording compares it with the latest head in a write context, so a
+latest revision not yet in effect at the view is accepted by a split or review
+and refused when the payment is recorded: nothing is recorded against it. Neither records anything; a
+payment is still recorded against one binding with the allocation the person
+states, and the panel offers it for recording only when the backend finds the
+allocation equal to the amount. The panel shows these figures and computes none
+of them.
+
+Rejected. Showing what is still owed per binding: it needs prices, so a missing
+price would stop the view, and it would duplicate the valuation. Pairing
+occurrences by payment instant: a successor's terms may pay on another day for
+the same gas days. Leaving out a binding the read cannot see: the view would
+look complete while missing another term's allocation.
+
+## D492 — The interactive preview runs the lifecycle scheduler with explicit demo policies
+
+Owner-directed, 2026-11-29. An interactive standard preview registers one
+disposable scheduler for each loaded catalog: the baseline, and the exchange
+example when it is loaded. Each has a scheduler login, a separate runtime login,
+a service principal and its worker and runtime registration. The preview starts
+the real `OpenEtrm.Worker` process with that catalog's manifest and waits for
+its host to start, so readiness jobs and saved lifecycle tasks are claimed
+instead of waiting. The service holds only `RunJobs`, `ReadMarketData`,
+`ReadTrades`, `AmendTrade`, `BookTrade`, `ReadGasOwnedHoldings` and
+`RecordGasOwnedHoldings`. Each run still intersects them with its owner's and
+delegator's current authority. The service cannot publish closes.
+
+The preview saves explicit synthetic action policies through the ordinary
+policy operation, for each catalog's current consumers, over one stated window
+(2020-01-01 to 2040-01-01 UTC):
+
+| Action | Mode | Catalog |
+| --- | --- | --- |
+| `option.expiry` | automatic | exchange |
+| `futures.margin` | review | baseline and exchange |
+| `swap.determine` | review | baseline |
+| `gas.bill_daily` | review | baseline |
+
+Fixed identities make a repeated seed return its first outcomes (D238). The
+existing configuration paths stay as they are: an option profile, a margin
+adoption or a swap profile, then a one-off task against a recorded close (D401);
+gas billing tasks and their recurring Daily gas processing enrollments (D459)
+need no close. This decision sets no default for any other installation.
+
+Migrations, the hosted compose file and the Swarm template are unchanged. They
+register no scheduler identity, runtime mapping or policy, and the Swarm
+scheduler still has no lifecycle runtime files. `--no-build` requires a built
+worker whose API assemblies match the API build. See
+[jobs and workers](automation.md#local-preview-scheduler-d492).
+
+## D493 — Close-triggered lifecycle sweeps dispatch due occurrences at each recorded close
+
+Owner-directed, 2026-11-29. An enrollment names one close session, an explicit
+business-day window of at most 366 days, 1–64 books, a non-empty subset of
+`futures.margin`, `option.expiry` and `swap.determine`, the futures margin
+policy when futures are swept, whether physically delivered occurrences may be
+dispatched, and a polling interval of 60 to 3,600 seconds. Recording a close
+raises no notification, so the enrollment polls. Holidays need no separate
+calendar: the session's calendar admits closes only on its business days.
+
+Each page works on the oldest close in force for the session that is newer
+than the last close swept. SQL alone lists, assesses and dispatches its
+candidates: adopted margin occurrences after the trade's execution (or at it
+when the policy includes the opening) and at or before the close instant, held
+options whose contract has expired by then, and configured swap periods whose
+end is on or before the close's business day (`swap_period_ended_by_close_business_day_v1`).
+An occurrence with a native outcome is not listed. An option without a profile
+is `configuration_required`; futures and swaps are candidates only once adopted
+or configured. A physically delivered occurrence of an enrollment without
+physical delivery is `physical_delivery_excluded`. A ready occurrence becomes
+one one-off child anchored to that close under the trade's own saved policy
+(futures: the enrollment's), and child admission accepts only that exact
+assessment of the running page. A replaced close is swept again. A child of the
+enrollment that is still waiting, or awaiting a person's manual or review
+action, stands for its occurrence at every later close and is reported as an
+existing job; a failed child does not, so the next close retries the
+occurrence. Dispatch limits and the owner quota defer the rest with
+backpressure. A revision of the same session continues after the closes
+already swept. A revised enrollment replaces its cancelled idle children for the
+close still in progress; already recorded native outcomes remain excluded.
+If the close day changes after admission, an empty retry page admits no children.
+A replacement close starts its own cursor even when the owner quota defers it.
+
+Physical delivery is explicit because a child inherits its scan's capability
+set: enrolling it requires `ReadGasOwnedHoldings` and `RecordGasOwnedHoldings`,
+and without it such occurrences are reported, never dispatched. Per-trade
+configuration stays required; book- or desk-level policies, a missing-close
+report and an end-of-day status view are later work. See
+[jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
+[design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).
+
+## D495 — Ticket catalogs and bounded prepared Blotter pricing
+
+Opening a new futures ticket reads the existing authorized `futures/catalog`
+operation. It does not request a combined portfolio valuation. Ticket choices
+and their current entry authority have a separate lifetime from the held grid;
+they cannot relabel its values, context or rights. Account, selection, generation
+and navigation are checked after both the response and panel transition. A
+current access denial clears protected state; a late denial cannot clear a newer
+read. A fresh loss of booking permission supersedes older entry authority even
+when the failed ticket returns to the instrument chooser.
+Its draft curve read also belongs to the ticket. Entry does not reuse the held
+grid's curve cache; repeated pricing within that ticket reuses its own exact curve.
+
+Within each gas or swap Blotter stage, preparation stays on the admitted
+connection and at most `min(2, Environment.ProcessorCount)` calculations run at
+once. The queue bounds prepared inputs and completed results as well as running
+work. Preparation never continues across a yielded result, so the stream's
+authority check uses an idle connection. Whole-trade output, product ordering,
+position-specific refusals and the first failure's original order remain stable.
+Cancellation, publication failure and enumerator disposal join all workers before
+the read and its evidence collector close. Existing product enumeration and PPA
+worker limits remain unchanged; these worker pools do not run simultaneously.
+
+Swap unit reuse keeps its existing exact definition/economics/binding/instrument
+keys. Repeated positions share one pending or completed evaluation; settlement
+lifecycle remains per binding. The first pricing worker supplies the shared
+evaluation's cancellation token. It must not retain a preparation iterator's
+linked token, which can be disposed before the last worker completes. Prepared
+markets are shared; mutable Side contexts and discount providers belong to their
+individual calculation. Request caches, retained schedule attachment, source
+history and all database access remain on the preparation path.
+
+Gas summary preparation is shared with the full trade valuation. Blotter projects
+PV, Side contributions, lifecycle components, unassessed days and exercise/swing
+results from that same Instrument PV. It does not build delivery-row displays,
+meter labels or inspection schedule tables. Booking, inspection and schedule
+consumers retain their full projections and their own required reads.
+The gas run also reuses the existing ordinary-market preparation scope with a
+two-entry bound. Exact source, context, snapshot and dependency identity remains
+required, and each trade still admits its own active fixings. Eviction removes
+only the cached reference; an active worker keeps its immutable prepared market.
+Knowledge coordinates are resolved lazily once in the same admitted gas read,
+with complete certified coordinates and the frame's correlation and business
+date checked before reuse. Per-trade program/source admission and fresh frame
+and final publication authorization remain unchanged.
+
+PPA frame discovery returns every authorized frame's exact selection metadata,
+including bundle and close identity, without copying its dense observation and
+curve-membership arrays. The complete frame stays server-side and retains the
+same authority checks. Discount receipts keep each exact curve and snapshot once,
+with payment evidence referring to that identity while preserving factor, timing,
+pillars, observations and source. Conflicting inputs under one identity refuse.
+The complete-response byte limit and all numerical policies remain unchanged.
+
+The owned [benchmark tools](hosted-journey-benchmark.md) distinguish preparation,
+observed product-stage arrival intervals, full-grid paint and ticket readiness.
+Performance and memory qualification must name the exact workload, artifacts,
+environment and limits; synthetic measurements do not establish hosted latency
+or concurrent-user capacity.
+
+## D498 — Retain large risk reports in verified, attempt-owned chunks
 
 Selected 2026-11-30; implemented on this branch, not a live application rollout.
 The current consumer is queued full-PV Monte Carlo with complete source,
@@ -8649,5 +9574,5 @@ The client verifies the entire sequence, reconstructs UTF-8, and exposes a resul
 only after complete parsing under an unchanged account/context. Storage bounds
 are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
 unit PV reuse and subsequent declared quantity application remain unchanged.
-See [the retained report contract](risk-engine.md#large-retained-reports-d487)
+See [the retained report contract](risk-engine.md#large-retained-reports-d498)
 and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).

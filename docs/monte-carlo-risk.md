@@ -118,7 +118,7 @@ archive functions without new tables or raw observation grants.
 Bounds are 128 factors, 16,384 paths, two million generated shock values,
 two million covariance sample-products, 4,096 native exposures, 250,000 retained
 base/sample values. Direct reports remain bounded at 30 MB. On this branch,
-queued reports use the [bounded retained chunk contract](risk-engine.md#large-retained-reports-d487)
+queued reports use the [bounded retained chunk contract](risk-engine.md#large-retained-reports-d498)
 up to 256 MiB; source/generation evidence must fit that bound before scenario PV.
 The calculation still retains every source, draw and exact result. The history
 read's own 32 MiB evidence bound and numerical work limits are unchanged.

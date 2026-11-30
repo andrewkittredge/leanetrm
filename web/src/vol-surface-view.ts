@@ -1,6 +1,6 @@
 import {init,type Chart} from './chart-view.js';
 import {workingSnapshot} from './close-sessions.js';
-import {publicText} from './market-view.js';
+import {publicText,friendly,referenceName,distinctChoices,clockLabel as namedClock} from './market-view.js';
 import {plotNumber} from './plot-number.js';
 import {PendingCommand} from './pending-command.js';
 import {valuationReason,type ValuationReason} from './valuation-status.js';
@@ -42,6 +42,8 @@ export type SensitivityOffer={offered:Record<string,unknown>;clocks:ClockRule[];
 type SurfaceRead={definitionRevisionId:string;snapshotId:string;model:string;state:'fitted'|'notFitted';revision:{id:string;knownFrom:string;inputsRevised:boolean}|null;job:Job|null;canFit:boolean;
  surface:VolSurfaceResult|null;sensitivities:SensitivityOffer};
 
+const clockText=(clock:ClockRule)=>namedClock({code:clock.code,kind:clock.kind,iana_zone:clock.ianaZone,fixed_offset_seconds:clock.fixedOffsetSeconds});
+
 // The only vol model: an explicit input of every read and fit, shown read-only.
 const model='smile_quadratic_log_moneyness_v1';
 export {model as volModel};
@@ -75,13 +77,13 @@ const expiryReasons:Record<string,string>={vol_fit_insufficient_strikes:'Too few
 function expiryReason(status:string):string|null{
  if(status==='fitted')return null;
  if(!Object.hasOwn(expiryReasons,status))throw Error('The surface returned an unknown expiry status.');
- return `${expiryReasons[status]} (${status})`;
+ return expiryReasons[status];
 }
 function outcomeReason(outcome:string):string{
  if(outcome==='at_intrinsic')return 'Settles at intrinsic value, so no volatility solves it';
  try{return valuationReason(outcome as ValuationReason,'futures_option');}catch{throw Error('The surface returned an unknown series outcome.');}
 }
-const jobFailures:Record<string,string>={vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
+const jobFailures:Record<string,string>={risk_job_authority_changed:'Access changed after submission. Review current access before trying again.',vol_surface_no_settlements:'No settlements for this date',option_expired:'Every series has expired',
  discount_coverage:'No live expiry is inside the discount curve'};
 
 /** The surface as the views draw it: every expiry whose series have all expired is left out with its series, and returned to be named. */
@@ -140,7 +142,7 @@ function heatMap(host:HTMLElement,surface:VolSurfaceResult,cells:HeatCell[],labe
  const at=(cell:HeatCell)=>`<b>${rightLabel(cell.right)} ${escape(cell.strike)}</b> · ${escape(label(surface.expiries[cell.row]))}`;
  function tip(params:{seriesId:string;dataIndex:number}){
   if(params.seriesId==='values'){const cell=values[params.dataIndex],rc=cell.series!.richCheap!;
-   return `${at(cell)}<br>${richCheapText(rc)} · ${escape(cell.series!.series.code)}`;}
+   return `${at(cell)}<br>${richCheapText(rc)}`;}
   if(params.seriesId==='gaps'){const cell=gaps[params.dataIndex];return `${at(cell)}<br>No rich/cheap: ${cell.reasons.map(escape).join('; ')}`;}
   return `${at(unlisted[params.dataIndex])}<br>Not listed for this expiry`;
  }
@@ -281,7 +283,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  // The close in view, named as large as the page's title, with the explicit vol model beside it.
  const hero=el('header','vol-hero'),hereKind=el('span','vol-eyebrow'),hereTitle=el('h2','vol-here');hereTitle.id='vol-here';
  const heroText=el('div');heroText.append(hereKind,hereTitle);
- const modelChip=el('div','vol-model-chip'),modelValue=el('code','vol-model',model);modelValue.id='vol-model';
+ const modelChip=el('div','vol-model-chip'),modelValue=el('span','vol-model','Quadratic log-moneyness smile · version 1');modelValue.id='vol-model';
  modelChip.append(el('span',undefined,'Vol model'),modelValue);hero.append(heroText,modelChip);
  const error=el('p','vol-error');error.id='vol-surface-error';error.setAttribute('role','alert');error.hidden=true;
 
@@ -299,8 +301,8 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  // The chosen product: its name, its fit action and state, the closes it is calibrated at, and its surface or why there is none.
  const detail=el('section','vol-detail');detail.id='vol-detail';
  const placeholder=el('div','vol-placeholder');placeholder.id='vol-placeholder';
- const productHead=el('header','vol-product-head'),productName=el('h3','vol-product-name'),productCode=el('code','vol-product-code');productName.id='vol-product-name';
- const naming=el('div','vol-product-naming');naming.append(productName,productCode);
+ const productHead=el('header','vol-product-head'),productName=el('h3','vol-product-name');productName.id='vol-product-name';
+ const naming=el('div','vol-product-naming');naming.append(productName);
  const actions=el('div','vol-fit-actions');
  const fit=button('',"Calibrate",'vol-fit');
  const failure=el('span','vol-fit-failure');failure.id='vol-fit-failure';
@@ -392,6 +394,10 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  const scopeOf=()=>JSON.stringify([o.context(),product,requireDefinition()]);
 
  // The shelf: a card per product, in the library's order, the chosen one pressed.
+ function productLabel(code:string){
+  const labels=distinctChoices(libraryEntries(products,library,libraryComplete).map(p=>({value:p.code,label:referenceName(p.name,p.code)})));
+  return labels.find(p=>p.value===code)?.label??'Selected option product';
+ }
  function renderShelf(){
   // A search narrows the cards to the catalog's matches; without one, a product the library lists is shown even off this page.
   const entries=libraryEntries(products,library,libraryComplete).filter(e=>!productQuery||products.some(p=>p.code===e.code));
@@ -401,7 +407,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   cards.replaceChildren(...entries.map(entry=>{
    const card=button('vol-product-card','');card.dataset.product=entry.code;card.dataset.state=entry.state;card.setAttribute('role','listitem');
    card.setAttribute('aria-pressed',String(entry.code===product));
-   const top=el('span','vol-card-top');top.append(el('span','vol-card-name',entry.name),el('code','vol-card-code',entry.code));
+   const top=el('span','vol-card-top');top.append(el('span','vol-card-name',productLabel(entry.code)));
    const pill=el('span','vol-pill');pill.append(el('span','vol-dot'),entry.state==='here'?'Calibrated here':entry.state==='elsewhere'?`Latest · ${surfaceName(entry.latest!,true)}`:entry.state==='none'?'Not calibrated yet':'—');
    const facts=el('span','vol-card-facts',entry.here?`${entry.here.fittedExpiries} of ${entry.here.expiries} expiries fitted · ${entry.here.series} series`:'');
    card.append(top,pill,facts);
@@ -480,12 +486,12 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
  function renderRecovery(){
   const offer=axisOffer;if(!offer?.requiresRefit)return;
   root.dataset.state='requiresRefit';views.hidden=true;actions.hidden=false;missing.hidden=true;
-  error.hidden=false;error.textContent='This revision lacks retained axis inputs (vol_axis_inputs_missing). Recalibrate explicitly to record them.';
+  error.hidden=false;error.textContent='This revision lacks retained axis inputs. Recalibrate explicitly to record them.';
   status.textContent=active(offer.job)?'Calibrating retained axis inputs…':'Retained axis inputs unavailable';
   fit.hidden=!offer.canFit||o.historical()||active(offer.job)||submitting||!!pending.command;fit.textContent='Recalibrate with axis inputs';
   retry.hidden=!pending.command||submitting;failure.textContent=publicText(fitMessage);note.textContent=submitting?'Submitting the calibration…':'';
   clockLabel.hidden=!offer.sensitivities.clockRequired||!offer.canFit||o.historical()||active(offer.job);
-  const chosen=clock.value;clock.replaceChildren(new Option('Choose a clock',''),...offer.sensitivities.clocks.map(r=>new Option(r.code,r.code)));
+  const chosen=clock.value;clock.replaceChildren(new Option('Choose a clock',''),...offer.sensitivities.clocks.map(r=>new Option(clockText(r),r.code)));
   clock.value=offer.sensitivities.clocks.some(r=>r.code===chosen)?chosen:'';
  }
  function fillPreset(){
@@ -604,7 +610,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   placeholder.hidden=!!product;productHead.hidden=status.hidden=!product;
   placeholder.replaceChildren(el('span','vol-placeholder-mark'),el('h3',undefined,'Choose an option product'),
    el('p',undefined,'Products calibrated at this close come first. Each surface belongs to the close it was fitted at.'));
-  productName.textContent=chosen?publicText(chosen.name):publicText(product);productCode.textContent=product;
+  productName.textContent=chosen?productLabel(product):'Selected option product';
   if(!shown){status.replaceChildren(product?'Reading the surface…':'');actions.hidden=true;views.hidden=true;missing.hidden=true;closes.hidden=!timeline?.length;clearViews();return;}
   render();
  }
@@ -612,7 +618,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   const read=shown!;
   const job=read.job,running=active(job),revision=read.revision;
   status.replaceChildren();
-  if(running)status.append(el('span','vol-spinner'),`Calibrating at ${hereName(true)} · ${job!.state==='cancellation_requested'?'cancelling':job!.state} · checking again every few seconds`);
+  if(running)status.append(el('span','vol-spinner'),`Calibrating at ${hereName(true)} · ${job!.state==='cancellation_requested'?'cancelling':friendly(job!.state)} · checking again every few seconds`);
   else if(read.state==='fitted'&&revision){
    status.append(el('span','vol-dot vol-dot-here'),`Calibrated at ${hereName(true)} · known from ${instant(revision.knownFrom)}`);
    if(revision.inputsRevised)status.append(' ',el('span','vol-chip vol-chip-warn','Inputs revised after this fit'));
@@ -623,12 +629,12 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   fit.hidden=!read.canFit||historical||running||!!pending.command||read.state!=='fitted';fit.textContent='Recalibrate';fit.classList.toggle('secondary',true);
   note.textContent=submitting?'Submitting the calibration…':read.state==='fitted'&&!read.canFit?'Calibrating needs Publish market data and Read trades.':read.state==='fitted'&&historical&&!running?'Calibrate in the current workspace':'';
   const ended=!running&&job&&(job.state==='failed'||job.state==='cancelled');
-  failure.textContent=fitMessage||(ended?`Last calibration ${job!.state==='failed'?'failed':'was cancelled'}${job!.errorCode?` · ${jobFailures[job!.errorCode]?jobFailures[job!.errorCode]+' ':''}${job!.errorCode}`:''}`:'');
+  failure.textContent=fitMessage||(ended?`Last calibration ${job!.state==='failed'?'failed':'was cancelled'}${job!.errorCode?` · ${jobFailures[job!.errorCode]??friendly(job!.errorCode)}`:''}`:'');
   retry.hidden=!pending.command||submitting;
   // The clocks come from the read; nothing is chosen for the person.
   clockLabel.hidden=!read.canFit||historical||running||!read.sensitivities.clockRequired;
   const chosen=clock.value;
-  clock.replaceChildren(new Option('Choose a clock',''),...read.sensitivities.clocks.map(rule=>new Option(rule.code,rule.code)));
+  clock.replaceChildren(new Option('Choose a clock',''),...read.sensitivities.clocks.map(rule=>new Option(clockText(rule),rule.code)));
   clock.value=read.sensitivities.clocks.some(rule=>rule.code===chosen)?chosen:'';
   actions.hidden=false;
   root.dataset.state=read.state;error.hidden=true;views.hidden=read.state!=='fitted';
@@ -674,7 +680,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   if(largest){const end=points(largest.richCheap!.replace(/^-/,''));scale.append(el('span',undefined,'Cheap'),el('span','vol-scale-end','-'+end),el('span','vol-scale-bar'),el('span','vol-scale-end','+'+end),el('span',undefined,'Rich'));}
   drawn.push(heatMap(heatChart,surface,cells,expiryLabel,extent,link));
   axisGaps.replaceChildren(...surface.expiries.flatMap(e=>e.nodes.filter(n=>!n.covered).map(n=>{
-   const reason=`${expiryLabel(e)} · ${n.label}: ${n.reason!.message} (${n.reason!.code})`,gap=button('secondary vol-axis-gap',`${expiryLabel(e)} · ${n.label}`);
+   const reason=`${expiryLabel(e)} · ${n.label}: ${n.reason!.message}`,gap=button('secondary vol-axis-gap',`${expiryLabel(e)} · ${n.label}`);
    gap.title=reason;gap.setAttribute('aria-label',reason);gap.onfocus=()=>{gap.textContent=reason;};gap.onblur=()=>{gap.textContent=`${expiryLabel(e)} · ${n.label}`;};
    return gap;
   })));
@@ -702,7 +708,7 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   }));
   for(const expiry of surface.expiries){
    const members=surface.series.filter(s=>s.series.expiryAt===expiry.expiryAt),card=el('article','vol-card vol-smile');card.dataset.expiry=expiry.expiryAt;
-   const head=el('header','vol-smile-head'),title=el('h4',undefined,expiryLabel(expiry)),sub=el('p','vol-smile-sub',`${expiry.underlyingCode}${expiry.futures===null?' · no futures settlement':` · futures ${trimmed(expiry.futures)}`}`);
+   const head=el('header','vol-smile-head'),title=el('h4',undefined,expiryLabel(expiry)),sub=el('p','vol-smile-sub',expiry.futures===null?'No futures settlement':`Futures settlement ${trimmed(expiry.futures)}`);
    head.append(title,sub);card.append(head);
    if(expiry.status==='fitted'){
     head.append(el('p','vol-smile-stats',`RMS ${points(expiry.rmsResidual!)} · Max ${points(expiry.maxAbsResidual!)} vol pts · ${expiry.points} fit points`));
@@ -720,8 +726,8 @@ export function setupVolSurfaces(o:{api:Api;context:()=>FuturesReadRequest;histo
   readout.replaceChildren(el('h3',undefined,'Selected series'));
   if(!s){readout.append(el('p','vol-readout-empty','Hover or focus a cell or point to compare one series across the views.'));return;}
   const list=el('dl'),row=(term:string,value:string)=>list.append(el('dt',undefined,term),el('dd',undefined,value));
-  row('Series',s.series.code);row('Right',rightLabel(s.series.right));row('Strike',s.series.strike);
-  row('k',s.logMoneyness===null?'—':decimalText(s.logMoneyness,{places:4}));
+  row('Expiry',instant(s.series.expiryAt));row('Right',rightLabel(s.series.right));row('Strike',s.series.strike);
+  row('Log-moneyness',s.logMoneyness===null?'—':decimalText(s.logMoneyness,{places:4}));
   row('Market',s.series.marketVolatility===null?'—':`${points(s.series.marketVolatility)} vol pts`);
   row('Fitted',s.fitted===null?'—':`${points(s.fitted)} vol pts`);
   row('Rich / cheap',s.richCheap===null?'—':`${points(s.richCheap,true)} vol pts`);

@@ -2,15 +2,17 @@ import {isRetiredSwapRequest} from './retired-swap-request.js';
 export const crudeOperationPaths=['crude/operations/allocation','crude/operations/receipt','crude/operations/dispatch','crude/operations/invoice/issue','crude/operations/payment','crude/operations/payment/reverse','crude/operations/invoice/void',
  'crude/indexed/receipt','crude/indexed/determination','crude/indexed/document','crude/indexed/payment','crude/indexed/credit_application','crude/indexed/fee_invoice','crude/indexed/fee_payment'] as const;
 export const isCrudeOperation=(path:string):boolean=>(crudeOperationPaths as readonly string[]).includes(path);
-export const isLifecycleCommand=(path:string):boolean=>path==='gas/billing/determine'||path==='gas/bills/issue'||path==='gas/operations/record'||path==='gas/operations/configure'||path==='gas/quantities/record'||path.startsWith('swaps/settlement/')||isCrudeOperation(path);
-export const tradeStatusPath=(path:string)=>path.startsWith('gas/operations/')?'gas/operations/status':path==='gas/quantities/record'?'gas/quantities/status':path==='gas/billing/determine'?'gas/billing/status':path==='gas/bills/issue'?'gas/bills/status':isCrudeOperation(path)?'crude/operations/status':path.startsWith('swaps/settlement/')?'swaps/settlement/status':path.startsWith('swaps/')?'swaps/status':'futures/status';
+export const lngCashPaths=['lng/cash/certificate','lng/cash/determination','lng/cash/document','lng/cash/payment','lng/cash/credit_application'] as const;
+export const isLngCash=(path:string):boolean=>(lngCashPaths as readonly string[]).includes(path);
+export const isLifecycleCommand=(path:string):boolean=>path==='gas/billing/determine'||path==='gas/bills/issue'||path==='gas/payments/record'||path==='gas/operations/record'||path==='gas/operations/configure'||path==='gas/quantities/record'||path.startsWith('swaps/settlement/')||isCrudeOperation(path)||isLngCash(path);
+export const tradeStatusPath=(path:string)=>path.startsWith('gas/operations/')?'gas/operations/status':path==='gas/quantities/record'?'gas/quantities/status':path==='gas/billing/determine'?'gas/billing/status':path==='gas/bills/issue'?'gas/bills/status':path==='gas/payments/record'?'gas/payments/status':isCrudeOperation(path)?'crude/operations/status':isLngCash(path)?'lng/cash/status':path.startsWith('swaps/settlement/')?'swaps/settlement/status':path.startsWith('swaps/')?'swaps/status':'futures/status';
 
 // Refusals that prove a first booking or amendment wrote nothing, so its retained request can be released. Every swap
 // code is one, except an outcome the API could not confirm.
 const knownRejections=new Set(['trade_operation_conflict','futures_revision_conflict','futures_amendment','futures_no_change','futures_trade','futures_conflict','futures_input','futures_lots','futures_execution','futures_convention','futures_book','futures_definition','futures_execution_policy','futures_limit','historical_read_only','access_denied','request_format','request_too_large','request_token','numeric_format','price_domain','quote_specification']);
 
 export function knownTradeRejection(code:string|undefined):boolean{
-  return !!code&&((code.startsWith('swap_')||code.startsWith('scheduled_')||code.startsWith('quantity_factor')||code==='quantity_mapping'||code==='quantity_conversion'||code==='cross_commodity_swap'||code.startsWith('settlement_')||code.startsWith('gas_billing_')||code.startsWith('gas_bill_')||code.startsWith('gas_operations_')||code.startsWith('gas_quantity_')||code.startsWith('crude_'))&&!code.endsWith('outcome_unknown')||knownRejections.has(code));
+  return !!code&&((code.startsWith('swap_')||code.startsWith('scheduled_')||code.startsWith('quantity_factor')||code==='quantity_mapping'||code==='quantity_conversion'||code==='cross_commodity_swap'||code.startsWith('settlement_')||code.startsWith('gas_billing_')||code.startsWith('gas_bill_')||code.startsWith('gas_payment_')||code==='gas_settlement_conflict'||code.startsWith('gas_operations_')||code.startsWith('gas_quantity_')||code.startsWith('crude_')||code.startsWith('lng_'))&&!code.endsWith('outcome_unknown')||knownRejections.has(code));
 }
 
 // Refusals that say nothing of a retried original: of the caller rather than of the request (its access, its request token, or a
@@ -56,8 +58,9 @@ export function requirePhysicalReceipt(command:{path:string;operationId:string;b
  if(!source||typeof source.tradeId!=='string'||!source.tradeId||receipt.operationId!==command.operationId||receipt.tradeId!==source.tradeId)throw refused();
  if(command.path==='gas/billing/determine'){if(!named('determinationId'))throw refused();}
  else if(command.path==='gas/bills/issue'){if(!named('billId'))throw refused();}
+ else if(command.path==='gas/payments/record'){if(!named('paymentId')||receipt.bindingId!==source.bindingId||!Number.isSafeInteger(receipt.revision)||Number(receipt.revision)<1)throw refused();}
  else if(command.path==='gas/quantities/record'){if(!named('revisionId')||receipt.obligationId!==source.obligationId||!Number.isSafeInteger(receipt.revision)||Number(receipt.revision)<1)throw refused();}
  else if(command.path==='gas/operations/configure'||command.path==='gas/operations/record'){if(!named('id')||receipt.kind!==source.kind)throw refused();}
- else if(isCrudeOperation(command.path)){if(!named('eventId')||!Number.isSafeInteger(receipt.version)||Number(receipt.version)<1)throw refused();}
+ else if(isCrudeOperation(command.path)||isLngCash(command.path)){if(!named('eventId')||!Number.isSafeInteger(receipt.version)||Number(receipt.version)<1)throw refused();}
  else throw refused();
 }

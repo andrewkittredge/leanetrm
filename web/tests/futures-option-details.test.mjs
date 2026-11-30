@@ -29,3 +29,18 @@ test('the held option opens its exact product definition',async()=>{
  read.view('UTC').actions.find(action=>action.id==='option-trade-vol-surface').run();
  assert.deepEqual(opened,[[h.product,definitionRevisionId]]);
 });
+
+for(const [mode,calibration,policy,method] of [
+ ['solved','Solved','american_futures_option_crr_v1','Cox–Ross–Rubinstein tree · Version 1'],
+ ['option_settlement_at_intrinsic_v1','Settlement at intrinsic value · Version 1','american_futures_option_leisen_reimer_v1','Leisen–Reimer tree · Version 1'],
+ ['option_settlement_at_discounted_intrinsic_v1','Settlement at discounted intrinsic value · Version 1','european_futures_option_black76_v1','Black 76 · Version 1'],
+])test('option details show readable calibration and pricing method: '+mode,async()=>{
+ const source={...h,book:'Northern_book',productName:'Northern_gas_options',calibrationMode:mode,numericalPolicy:policy,lifecycleState:'partially_exercised'};
+ const before=structuredClone(source);
+ const read=await readOptionView(async()=>holding,{snapshotId:'synthetic-close'},source,{actor:()=>'trader',recorded(){},surface:null});
+ const rows=read.view('UTC').terms.flatMap(t=>t.rows),value=label=>rows.find(([name])=>name===label)?.[1];
+ assert.equal(value('Book'),'Northern Book');assert.equal(value('Product'),'Northern Gas Options');
+ assert.equal(value('Calibration mode'),calibration);assert.equal(value('Pricing method'),method);
+ assert.equal(value('Lifecycle'),'Partially Exercised');assert.equal(value('Call / put'),'Call');
+ assert.deepEqual(source,before,'display changes keep the exact source policies and identities');
+});

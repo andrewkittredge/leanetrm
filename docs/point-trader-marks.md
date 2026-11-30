@@ -2,7 +2,9 @@
 
 Status: locally qualified native, populated-upgrade, managed and actual
 HTTP/browser consumers on the combined facility, certificate and financial Transport
-baseline. Subsequent Side alignment and release gates remain open.
+baseline. D417 completed the subsequent Side alignment; see
+[instrument contracts](instrument-contracts.md) and the dated
+[release baseline](hosted-pilot.md#verified-release-baseline) for deployment evidence.
 Publishing a market value does not adopt it into a trade.
 
 The current consumer records a genuine final TraderMark for one exact source,

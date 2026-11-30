@@ -624,7 +624,6 @@ dialog label{margin-top:16px}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group span{color:var(--text-2)}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group .tabulator-arrow{border-left-color:var(--text-3)}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group.tabulator-group-visible .tabulator-arrow{border-left-color:transparent;border-top-color:var(--text-3)}
-.standard-data-grid.tabulator .tabulator-tableholder .tabulator-table .tabulator-row.tabulator-calcs{background:var(--surface-2)!important;border-color:var(--border-strong)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-branch{border-color:var(--border-strong)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-control{background:var(--surface-3);border-color:var(--border-hover)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-control:hover{background:var(--accent-soft);border-color:var(--accent)}
@@ -1868,9 +1867,10 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 .details-pane .side-panel-tab{scroll-margin-top:42px}
 .draft-error{color:var(--danger);margin:10px 0}
 /* Maximizing is temporary presentation state: the saved dock arrangement and the editor stay in place. */
-.tab-dock[data-maximized] :is(.dock-split,.dock-group):not([data-maximized-path]),
-.tab-dock[data-maximized] :is(.dock-divider,.dock-grip){display:none}
-.tab-dock[data-maximized] :is(.dock-split,.dock-group)[data-maximized-path]{flex:1 1 0!important;min-height:0!important;min-width:0}
+/* A maximized dock shapes only its own groups, not those of a dock inside one of its panes. */
+.tab-dock[data-maximized] :is(.dock-split,.dock-group):not([data-maximized-path]):not(.tab-dock .tab-dock *),
+.tab-dock[data-maximized] :is(.dock-divider,.dock-grip):not(.tab-dock .tab-dock *){display:none}
+.tab-dock[data-maximized] :is(.dock-split,.dock-group)[data-maximized-path]:not(.tab-dock .tab-dock *){flex:1 1 0!important;min-height:0!important;min-width:0}
 /* New trade's page (D421; futures-view.ts, `present`): the Blotter's section showing its entry pane alone. The dock is maximized on the
    Details pane, and the Blotter's own controls, the dock's and the pane's are not drawn: the pane is the page, resting on the instrument
    chooser. Its form part is `.entry-form`, which has the page's width; the one-column rules of `.details-form` are the Details pane's. */
@@ -1961,15 +1961,14 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 /* A PPA's side schedules: a status line, the side totals, the side and month to inspect, then the month's and its intervals' rows. */
 .position-schedules .schedule-note{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--accent-border);background:var(--surface-2);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:12.5px;color:var(--text-2)}
 .position-schedules .schedule-block:not(:empty){margin-top:12px}
-/* A Side's schedule: its tab, then one table of every delivery window. Headings stay in view while their rows scroll either way. */
-.inspection-sides{display:flex;gap:20px;border-bottom:1px solid var(--border);overflow-x:auto}.inspection-sides .side-panel-tab{padding:6px 0;white-space:nowrap}
+/* A position's Side schedules: a status line, every Side's rows in one paged grid, then the calculation inputs a row was asked for. */
 .inspection-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .side-schedule-inspection p{color:var(--text-2);font-size:12px;line-height:1.5}.side-schedule-inspection .table-wrap{overflow:auto;max-height:30rem}
-.inspection-sheet{width:max-content;min-width:100%}
 .side-schedule-inspection th{position:sticky;top:0;z-index:2;background:var(--surface-2);white-space:nowrap}.side-schedule-inspection td{white-space:nowrap;font-size:12px;padding:8px 10px}
-.side-schedule-inspection .inspection-window-heading th{top:var(--inspection-head,0);z-index:1;padding:6px 10px;background:var(--surface);border-top:1px solid var(--border-strong);color:var(--text);font-weight:650;text-align:left}
-.inspection-window-heading span,.inspection-window-more button,.inspection-more{position:sticky;left:10px}.inspection-window-heading small{margin-left:8px;color:var(--text-3);font-weight:400}
 .inspection-more{margin:8px 0}
+.inspection-panes.tab-dock{height:max(640px,calc(100vh - 160px))}
+.inspection-panes .dock-panels>[role=tabpanel]{display:flex;flex-direction:column;height:100%;min-height:0}
+.inspection-panes .inspection-rows{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .inspection-evidence:not(:empty){margin-top:16px;border-top:1px solid var(--border);padding-top:8px}
 .position-schedules .schedule-block:first-of-type{margin-top:0}
 .position-schedules h4{margin:0 0 6px;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)}
@@ -2081,6 +2080,11 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 @media(prefers-reduced-motion:reduce){.blotter-progress::after{animation:none;width:100%;opacity:.5}}
 .blotter-load-status{display:flex;align-items:center;gap:10px;margin:0;padding:6px 12px;font-size:12.5px;color:var(--text-2)}
 .blotter-load-status button{padding:3px 10px;font-size:12px}
+#blotter-facts-preview{flex:1 1 0;min-height:0;overflow:auto;padding:0 12px 12px}
+#blotter-facts-preview table{width:100%;border-collapse:collapse;font-size:12px}
+#blotter-facts-preview caption{text-align:left;padding:8px 0;color:var(--text-2)}
+#blotter-facts-preview th,#blotter-facts-preview td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+#blotter-facts-preview th{position:sticky;top:0;background:var(--surface-2)}
 /* Rows kept stale from the previous read are not offered: opening one only says why. */
 .table-workspace #desk-positions [role=grid][aria-disabled=true] .tabulator-row.openable-row{cursor:default}
 .desk-book-bars{display:grid;gap:5px}.desk-book-bars+.desk-book-bars{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
@@ -2771,6 +2775,8 @@ body.assistant-open.assistant-overlay main .floating-context{display:none}
 .risk-view-off{display:none!important}
 #risk-page details[data-risk-view]>summary{display:none}
 .risk-scope-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.risk-scope-bar>label{min-width:0;max-width:100%}
+#risk-workspace-pricing-policy{min-width:0;max-width:100%}
 .risk-scope-label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
 #risk-scope-summary{font-size:13.5px;font-weight:500}
 .risk-scope-bar .actions{margin-left:auto}
@@ -3386,3 +3392,70 @@ header>div:first-child{flex:1 1 160px}
 .infra-workload-node .card-heading{align-items:center;gap:.6rem}
 .infra-workload-body{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0;padding:.8rem 1rem;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
 .infra-workload-body span{font-size:.85rem;color:var(--text-2)}
+
+/* Operating facilities show retained limits separately from hypothetical plans. */
+.operating-facility-directory{min-width:0;margin-block:1rem}
+.operating-facility-insight header>p:first-child{font-size:.75rem;letter-spacing:.1em;color:var(--text-2)}
+.operating-insight-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.5rem;align-items:center}
+.operating-insight-layout figure{margin:0;min-width:0}
+.operating-insight-layout svg{width:100%;height:auto;display:block}
+.operating-insight-layout figcaption{color:var(--text-2);font-size:.85rem}
+.operating-flow-node{fill:var(--surface-2);stroke:var(--accent);stroke-width:1.5}
+.operating-flow-label{fill:var(--text);font-size:14px;font-weight:600}
+.operating-flow-value{fill:var(--text-2);font-size:12px}
+.operating-flow-arrow{fill:none;stroke:var(--accent);stroke-width:2}
+.operating-limit-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0}
+.operating-limit-tiles>div{padding:1rem;border:1px solid var(--border);border-radius:10px}
+.operating-limit-tiles dt{font-size:.8rem;color:var(--text-2)}
+.operating-limit-tiles dd{margin:.4rem 0 0;font-size:1.4rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.operating-parameter-table{width:100%;margin-top:1rem}.operating-parameter-table th{text-align:left}
+@media(max-width:900px){.operating-insight-layout{grid-template-columns:1fr}}
+
+/* Facts as labelled pairs, such as a reviewed document's totals or a run's work counts. */
+.bill-review{margin:12px 0;padding:14px 16px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:var(--radius-sm);min-width:0}
+.bill-review>h4{margin:0 0 8px}
+.fact-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px 16px;margin:0 0 10px}
+.fact-pairs dt{font-size:12px;color:var(--text-2)}
+.fact-pairs dd{margin:2px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ppa-refusal{margin:12px 0;padding:14px 16px;background:var(--danger-soft);border:1px solid var(--danger-border);border-radius:var(--radius-sm);min-width:0;overflow-wrap:anywhere}
+.ppa-refusal>p{margin:0 0 8px}.ppa-refusal>h4{margin:8px 0}
+.bill-month{display:grid;gap:4px;align-content:start}.bill-month>span{font-size:12px;color:var(--text-2)}
+
+/* An operating consumer's records as a table (D483): rows open a record; states read as chips with words, not colour alone. */
+.directory-toolbar{display:flex;gap:8px;margin:8px 0}
+.directory-toolbar:empty{display:none}
+.operation-directory{min-width:0;margin-bottom:8px}
+.directory-state{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;line-height:18px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);white-space:nowrap}
+.directory-state[data-state=gain]{background:var(--gain-soft);color:var(--gain-ink);border-color:transparent}
+.directory-state[data-state=warn]{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-border)}
+.directory-state[data-state=danger]{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-border)}
+.directory-fill{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.directory-fill-bar{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.directory-fill-bar>i{display:block;height:100%;background:var(--accent)}
+.facility-insight{display:grid;gap:12px;margin:12px 0}
+.facility-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.facility-tile{display:grid;gap:2px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);min-width:0}
+.facility-tile-label{font-size:12px;color:var(--text-2)}
+.facility-tile-value{font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.facility-tile-unit{display:block;font-size:11px;font-weight:400;color:var(--text-2);overflow-wrap:anywhere}
+.facility-tile[data-state=gain]{background:var(--gain-soft)}
+.facility-tile[data-state=warn]{background:var(--warn-soft);border-color:var(--warn-border)}
+.facility-tile[data-state=danger]{background:var(--danger-soft);border-color:var(--danger-border)}
+.facility-tile[data-state=danger] .facility-tile-value{color:var(--danger)}
+.facility-chart{margin:0;min-width:0}
+.facility-chart>figcaption{font-weight:600;margin:0 0 6px}
+@media (min-width:1100px){.facility-insight{grid-template-columns:repeat(2,minmax(0,1fr))}.facility-insight>.facility-tiles,.facility-insight>p{grid-column:1/-1}}
+
+/* Schedule pivots share the Blotter's field builder, within each movable Side pane. */
+.schedule-pivot{container-type:inline-size;flex:none;min-height:0;margin-bottom:8px}
+.schedule-pivot.active{display:flex;flex-direction:column;flex:1;min-height:260px}
+.schedule-pivot-menu{align-self:flex-start;position:relative}
+.schedule-pivot-menu .table-menu-panel{max-width:min(720px,calc(100vw - 48px))}
+.schedule-pivot-table{min-height:0;flex:1}
+.schedule-pivot-back{align-self:flex-start;margin-top:6px}
+.schedule-pivot-status{font-size:.85rem;color:var(--text-2);margin:8px 0}
+
+.schedule-pivot .pivot-builder{grid-template-columns:repeat(3,minmax(0,1fr))}
+.schedule-pivot .pivot-builder .table-field-choices{grid-template-columns:1fr;gap:7px}
+.schedule-pivot-menu[open]>.table-menu-panel{order:0;flex:0 0 auto}
+@container(max-width:560px){.schedule-pivot .pivot-builder{grid-template-columns:1fr}.schedule-pivot .pivot-builder-heading{align-items:flex-start;flex-direction:column}}

@@ -21,13 +21,15 @@ const entry=(changes={})=>({currency:{catalogId:'c1',revisionId:'r1',code:'usd'}
   rates:{uncachedInput:{value:'1.234',notOffered:false},cacheRead:{value:'0.0123',notOffered:false},cacheWrite:{value:'',notOffered:true},output:{value:'9.87',notOffered:false}},
   tier:'none',threshold:'',tierRates:{uncachedInput:'',cacheRead:'',cacheWrite:'',output:''},...changes});
 
-test('currency choices are labelled from their rows and name the revision only when a label repeats',()=>{
+test('currency choices keep duplicate reference versions distinct without exposing catalog identifiers',()=>{
   const repeated={...usd,revisionId:'r2',revisionKey:'display_2'},eur={...usd,code:'eur',displayCode:'EUR',name:'Euro'};
   const labels=currencyLabels([usd,repeated,eur]);
   assert.equal(labels.get(currencyKey(eur)),'EUR · Euro');
-  assert.equal(labels.get(currencyKey(usd)),'USD · US Dollar (synthetic_reference initial_v1 usd)');
-  assert.equal(labels.get(currencyKey(repeated)),'USD · US Dollar (synthetic_reference display_2 usd)');
+  assert.equal(labels.get(currencyKey(usd)),'Choice 1 · USD · US Dollar');
+  assert.equal(labels.get(currencyKey(repeated)),'Choice 2 · USD · US Dollar');
   assert.equal(new Set(labels.values()).size,3);
+  assert.deepEqual(currencyLabels([eur,repeated,usd]),labels);
+  assert.deepEqual([...labels.keys()].sort(),[currencyKey(usd),currencyKey(repeated),currencyKey(eur)].sort());
 });
 
 test('a price request names every rate and choice, with null only where it was chosen',()=>{

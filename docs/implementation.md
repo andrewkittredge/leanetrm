@@ -1,5 +1,29 @@
 # Current implementation record
 
+## Current capability index
+
+The [README inventory](../README.md#feature-inventory) groups implemented product,
+market, risk, operating and assistant capabilities. Current amendments and cash
+extensions are specified in [physical gas](physical-gas-side.md),
+[gas billing](gas-cash-billing.md), [indexed crude](indexed-crude-cash.md) and
+[certified LNG cash](lng-certified-cash.md). Side inspection is described in
+[Side schedules](side-schedules.md).
+
+The [pending-merge inventory](../README.md#pending-merge) records open PR scope
+as of 2026-11-30; it does not claim those branches are installed. Cross-trade
+netting/margin remains a [proposed design](cross-trade-netting-margin-design.md).
+Historical milestone sections below retain their original evidence and bounds;
+use the owning current contracts for subsequent extensions. New PRs must update
+both their feature guides and affected overview/status documents under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+
+The sections below retain implementation checkpoints and their original test
+counts. Current feature contracts are linked from [architecture](architecture.md)
+and [the plan](plan.md); installed release evidence is recorded in the
+[hosted baseline](hosted-pilot.md#verified-release-baseline). In particular, D435
+replaces the saved-context storage described by early checkpoints with
+[operation-owned runtime contexts](ephemeral-context-cutover.md).
+
 ## Daily gas quantity rights (D457)
 
 Migrations 0403–0405 install retained rights, whole-right election revisions and
@@ -1006,8 +1030,9 @@ view, which the backend says is live and not historical, and an account without 
 permission are told why in a line under the toolbar that the button points assistive technology at,
 never in a tooltip, and no field opens there; a new swap's catalog read is held to the same answer
 (`bookingAllowed`). Choosing a product reads what its form needs and opens it in one action: a
-future's form needs the priced futures catalog, which is a new read of the whole Blotter and closes
-what the panel held, and a swap's needs its catalog and observation choices. A question about
+future's form reads `futures/catalog` without repricing the held Blotter (D495),
+and a swap's needs its catalog and observation choices. Ticket choices and current
+entry authority remain separate from the grid's retained context and values. A question about
 unsaved edits is asked first, before the page is busy, and the panel keeps what it held until the
 form that replaces it is ready. A product whose read fails, whichever product it is and whichever
 read it was, leaves the panel asking for a product with the failure said, never a product with
@@ -1450,13 +1475,15 @@ reference closure follows their exact sealed version links. Point prices retain
 their observation instants and explicit correction chains; no artificial
 carry-forward validity interval is invented for a sampled price.
 
-`use_market_context` binds one retained context to the authenticated database
+`use_market_context` originally bound one retained context to the authenticated database
 transaction exactly once. Restrictive RLS hides later observations, unavailable
 bundles and unrelated reference versions even from raw runtime SQL. Historical
 INSERT/UPDATE operations are blocked by restrictive policies and permission
 admission; definer publication/sealing operations cannot bypass that boundary.
 Imports and sealing recheck current permission after waiting for their commit
-gate. Certificate and context stores remain private-write, immutable and scoped.
+gate. Certificate journals remain private-write, immutable and scoped. Migration
+0376 removes generic context stores; current bindings are transaction-local and
+durable consumers retain their own input evidence.
 A concurrent uncommitted import is excluded from a cutoff before its actual
 commit, even if its receipt timestamp predates the cutoff. Restoring current
 access permits exact old replay; old context IDs never restore revoked rights.
@@ -1516,9 +1543,11 @@ These counts qualify the synthetic preview, not production or performance.
 
 ## Bitemporal schedule contexts and current authorization
 
-The first certified time-based context path now covers published schedules and
-contract-date binding. It adds a shared half-open `BitemporalRange` and retained
-server contexts with an effective business date and exact UTC `known_at`. The
+This historical checkpoint introduced the certified time-based path for published
+schedules and contract-date binding, a shared half-open `BitemporalRange`, and
+retained server contexts with an effective business date and exact UTC `known_at`.
+Migration 0376 later replaced those stores with runtime context construction;
+the following controls and counts describe the original increment. The
 browser's **Known on · UTC** control replaces publication-number authoring;
 **Use current knowledge** explicitly captures a new context. Minute display keeps
 the exact retained timestamp underneath. Editing either coordinate discards the
@@ -1551,7 +1580,8 @@ Existing explicit `knownThrough` API requests remain logical-prefix replay; they
 do not claim timestamp certification and are not used by the normal context UI.
 
 RLS and current permission checks apply to schedule history, commit certificates,
-context receipts and temporal fact queries. Readers can capture/replay contexts;
+operation-owned input evidence and temporal fact queries. Readers can resolve
+certified historical coordinates;
 editors can write drafts; approvers can publish. New context identifiers confer no
 authority. Runtime cannot write or alter certificates or mint its own proof rows.
 Permission is checked after admission waits and again after certification work.
@@ -1560,7 +1590,8 @@ replay only after current access is restored. Scope checks also protect direct
 SQL, not only browser routes.
 
 Migration [0008](../db/migrations/0008_temporal_knowledge.sql) adds three bookkeeping
-stores consumed by this workflow; it adds no generic business-table framework.
+stores consumed by the original workflow; migration 0376 later drops its context
+store while retaining certified fact history. It adds no generic business-table framework.
 It requires tracking enabled before publications and rejects installations with
 pre-existing unqualified publications instead of inventing a backfill. The preview
 uses fresh owned databases. Failover/restore migration and tracking-history repair
@@ -1938,7 +1969,8 @@ describes the current suites.
 
 The TypeScript client in `web/` and ASP.NET host in `src/OpenEtrm.Api/` are an
 explicit **local synthetic preview**, not production authentication. Install the
-SDK pinned in `global.json`, Node with npm, and stock PostgreSQL 16+ binaries.
+SDK pinned in `global.json`, Node from `.node-version` with its bundled npm,
+Python 3.12+ and stock PostgreSQL 19 binaries.
 
 The browser build typechecks with TypeScript and uses the pinned build-only
 esbuild 0.28.2 dependency to bundle the application entry. This reduces module
@@ -2106,7 +2138,10 @@ context controls while a request is pending and never retries mutations.
 Ctrl+C stops only the owned child process and cluster and removes their directory.
 Uncertain database startup/cleanup retains its private directory instead of deleting
 potentially live files. Build output stays in ignored directories. `--no-build`
-reuses existing managed/client output. No native builds, container images, existing
+reuses existing managed/client output. Interactive standard previews,
+`--regional-seed-startup-check` and `--scheduler-check` also need a built
+`src/OpenEtrm.Worker` matching the API build, because they run the lifecycle
+scheduler (D492). No native builds, container images, existing
 applications, production resources or external DNS are involved.
 
 ### Verification
@@ -3589,6 +3624,7 @@ The operations grid consumes a managed interval/track/capability contract from
 native gas, crude and LNG reads. Gas's day projection shares the retained literal
 quantity extractor with whole-window crude and LNG. Rows preserve exact booked
 scope, direction, unit/reference versions and schedule source addresses. Crude's
-existing operations remain separate; LNG actuals stay TBD. See
+existing operations remain separate; LNG's certified profile adds custody and cash
+operations alongside forecast inspection. See [certified cargo cash](lng-certified-cash.md),
 [the adapter contract](physical-delivery-view.md) for extension responsibilities
 and the boundary around dynamic inputs and additional commodities.

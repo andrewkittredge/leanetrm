@@ -2,7 +2,8 @@ import {isCashStatus,cashStatusLabels} from './cash-status.js';
 import type {Holding} from './desk-model.js';
 import {trackEdits} from './edit-tracking.js';
 import {catalogForSeries,keepOffered,noOptionPick,optionChoices,optionExerciseLabel,optionLevels,optionTermFacts,optionTicketStatus,pickOption,pickSeries,underlyingLabel,type OptionCatalog,type OptionLevel,type OptionPick} from './futures-option-model.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,displayName,friendly,distinctChoices} from './market-view.js';
+import {optionSeriesLabel} from './option-directory.js';
 import {bookingAllowed} from './new-trade.js';
 import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} from './pending-command.js';
 import type {DetailRead,TermSection} from './position-panel.js';
@@ -37,7 +38,7 @@ function soon(label:string,later:string){
 }
 function soonButton(label:string,later:string){const button=el('button','ticket-soon',label);button.type='button';button.disabled=true;button.title=later;button.append(el('span','ticket-soon-tag','Coming soon'));return button;}
 function options(select:HTMLSelectElement,choices:readonly {value:string;label:string}[],value:string){
- select.replaceChildren(new Option('Choose…',''),...choices.map(c=>new Option(publicText(c.label),c.value)));select.value=value;select.disabled=!choices.length;
+ select.replaceChildren(new Option('Choose…',''),...distinctChoices(choices.map(c=>({...c,label:displayName(c.label)}))).map(c=>new Option(c.label,c.value)));select.value=value;select.disabled=!choices.length;
 }
 
 const levelLabels:Record<OptionLevel,string>={exchange:'Exchange',commodity:'Commodity',underlying:'Underlying future',right:'Call / put',strike:'Strike'};
@@ -64,7 +65,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
  execution.append(row('option-side','Buy / sell',side),row('option-lots','Lots',lots),row('option-premium','Premium',premium),row('option-premium-date','Premium payment date',paid),
   row('option-premium-style','Premium style',style));
  const executed=el('div');execution.append(executed,soon('Executing broker','Executing brokers are coming soon.'));
- const backend=section('From the backend'),settlement=fact('Settlement at this close'),multiplier=fact('Multiplier'),tick=fact('Premium tick'),range=fact('Premium range'),
+ const backend=section('Market terms'),settlement=fact('Settlement at this close'),multiplier=fact('Multiplier'),tick=fact('Premium tick'),range=fact('Premium range'),
   lot=fact('Delivery per lot'),lotPremium=fact('One-lot premium at settlement'),instructions=fact('Contrary instructions');
  backend.append(settlement.line,lot.line,lotPremium.line,multiplier.line,tick.line,range.line,instructions.line);
  const more=section('More'),later=el('div','option-soon-actions');
@@ -90,7 +91,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
   if(!catalog)return;
   const shown=optionChoices(catalog,pick),s=shown.series;
   for(const level of optionLevels)options(selects[level],shown[level],pick[level]);
-  refreshDisplay();code.value.textContent=s?publicText(`${s.name} · ${s.product}`):'—';series.value.textContent=s?publicText(s.series):'—';
+  refreshDisplay();code.value.textContent=s?displayName(s.name):'—';series.value.textContent=s?optionSeriesLabel(s):'—';
   const priceUnit=s?.priceUnit??s?.currency;
   settlement.value.textContent=s?`${s.settlementPrice} ${priceUnit}`:'—';multiplier.value.textContent=s?s.multiplier:'—';tick.value.textContent=s?s.premiumTick:'—';
   lot.line.hidden=!s?.deliveryLot;lot.value.textContent=s?.deliveryLot?`${s.deliveryLot} ${s.quoteUnit}`:'—';
@@ -164,7 +165,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
     catch(error){said.textContent=reason(error);}
    }
    const books=document.getElementById('option-book') as HTMLSelectElement;
-   books.replaceChildren(new Option('Choose…',''),...read.books.map(b=>new Option(publicText(`${b.portfolio} · ${b.name}`),b.id)));
+   books.replaceChildren(new Option('Choose…',''),...read.books.map(b=>new Option(publicText(`${displayName(b.portfolio)} · ${displayName(b.name)}`),b.id)));
    annotations.populate(read.bookingActor,read);
    status.textContent=optionTicketStatus(read);
    // A booking whose outcome is unknown is shown as it was sent, to be checked or retried, never edited.
@@ -202,18 +203,18 @@ export async function readOptionView(api:Api,context:Record<string,unknown>&{sna
  const option=h.component==='option';
  let widget:ReturnType<typeof lifecycle>|undefined;
  return {amend:{allowed:false,reason:'Option trades are not amended; exercise, assignment and expiry are recorded as their own events.'},updatesBlocked:()=>!!widget?.blocked(),view:zone=>{
-  const terms:TermSection[]=[{title:'Futures option trade',rows:[['Trade',h.tradeReference],['Instrument',h.instrumentReference],['Book',h.book],['Exchange',h.exchange?.name??''],
-    ['Product',h.productName??''],['Call / put',h.right??''],['Strike',h.strike??''],['Expiry',h.expiryAt?displayInstant(h.expiryAt,zone):''],
+  const terms:TermSection[]=[{title:'Futures option trade',rows:[['Trade',h.tradeReference],['Instrument',h.instrumentReference],['Book',displayName(h.book)],['Exchange',displayName(h.exchange?.name??'')],
+    ['Product',displayName(h.productName??'')],['Call / put',friendly(h.right??'')],['Strike',h.strike??''],['Expiry',h.expiryAt?displayInstant(h.expiryAt,zone):''],
     ['Exercise',h.exerciseStyle?optionExerciseLabel(h.exerciseStyle):''],
-    ['Underlying future',h.underlyingName&&h.deliveryFrom&&h.deliveryTo?underlyingLabel(h.deliveryFrom,h.deliveryTo,h.underlyingName):'']]},
-   {title:'Lots and lifecycle',rows:[['Booked lots',held.lots],['Open lots',held.openLots],['Lifecycle',publicText(h.lifecycleState??'')],
+    ['Underlying future',h.underlyingName&&h.deliveryFrom&&h.deliveryTo?underlyingLabel(h.deliveryFrom,h.deliveryTo,displayName(h.underlyingName)):'']]},
+   {title:'Lots and lifecycle',rows:[['Booked lots',held.lots],['Open lots',held.openLots],['Lifecycle',friendly(h.lifecycleState??'')],
     ['Linked futures trades',h.linkedFuturesTrades?.length?h.linkedFuturesTrades.join(', '):'None']]},
-   option?{title:'From the backend',rows:[['Settlement price',h.settlement??'None'],['Value per contract',h.unitPresentValue?`${h.unitPresentValue} ${h.currency}`:'None'],
-    ['Implied volatility',h.impliedVolatility??'None'],['Calibration mode',h.calibrationMode??'None'],['Numerical policy',h.numericalPolicy??'None'],['Value measure','Option value excluding settled premium cash']]}
+   option?{title:'Valuation details',rows:[['Settlement price',h.settlement??'None'],['Value per contract',h.unitPresentValue?`${h.unitPresentValue} ${h.currency}`:'None'],
+    ['Implied volatility',h.impliedVolatility??'None'],['Calibration mode',friendly(h.calibrationMode??'None')],['Pricing method',friendly(h.numericalPolicy??'None')],['Value measure','Option value excluding settled premium cash']]}
     :{title:'Premium paid up front',rows:[['Premium',h.premium??''],['Premium cash',`${h.premiumAmount} ${h.currency}`],['Payment date',h.premiumPaymentDate??''],['Cash state',isCashStatus(h.cashState)?cashStatusLabels[h.cashState]:h.cashState??'']]}];
   const history:TermSection[]=[{title:`Revision ${h.revision}`,rows:[['Booked',displayInstant(h.executedAt,zone)],['Booker',h.trader??''],['Trade date',h.booking.tradeDate??'Unavailable']]},
-   ...held.events.map(e=>({title:eventNames[e.kind]??publicText(e.kind),rows:[['Recorded for',displayInstant(e.businessAt,zone)],['Lots',e.lots??'Open lots at expiry'],['Open lots after',e.remainingLots],
-    ['Linked future',e.futuresTradeReference??'None'],...(e.outcome?[['Outcome',publicText(e.outcome)] as const]:[])] as const}))];
+   ...held.events.map(e=>({title:eventNames[e.kind]??friendly(e.kind),rows:[['Recorded for',displayInstant(e.businessAt,zone)],['Lots',e.lots??'Open lots at expiry'],['Open lots after',e.remainingLots],
+    ['Linked future',e.futuresTradeReference??'None'],...(e.outcome?[['Outcome',friendly(e.outcome)] as const]:[])] as const}))];
   const {surface,chain}=host,{product,expiryAt,series,definitionRevisionId}=h;
   const actions=[];
   if(chain&&product&&expiryAt&&series&&definitionRevisionId)actions.push({id:'option-trade-chain',label:'View option chain',run:()=>chain(product,expiryAt,series,definitionRevisionId)});

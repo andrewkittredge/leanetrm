@@ -17,6 +17,10 @@ def run_checks(client, manifest, query, run_worker, frame, parent, signed, terms
                    'aggregation': 'normalized_weighted_mean_v1', 'alignment': 'exact_delivery_intervals_v1',
                    'inputs': [{'source': reference(parent), 'weight': '7'}, {'source': reference(second), 'weight': '3'}]}
     prepared = client.call('custom-curves/compose', {'snapshotId': frame['id'], 'composition': composition})
+    details=prepared['descriptionParts']
+    assert details['lead']=='Weighted average of '
+    assert details['inputs']==[{'weight':i['weight'],'name':v['definition']['name'],'source':i['source']} for i,v in zip(composition['inputs'],[parent,second])]
+    assert prepared['description']==details['lead']+'; '.join(f"{i['weight']} × {i['name']} (v{i['source']['version']})" for i in details['inputs'])+details['tail']
     definition = prepared['definition']
     preview = client.call('custom-curves/preview', {'snapshotId': frame['id'], 'definition': definition})
     expected = (7 * parent_price + 3 * signed_price) / 10

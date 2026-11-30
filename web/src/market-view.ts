@@ -39,11 +39,49 @@ export type HistoryPoint = {at:string; value:string|null; snapshotId:string;obse
 export const val = (row:Row,key:string) => String(row[key] ?? '—');
 const UUID=/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 export const publicText = (value:unknown) => String(value).replace(UUID,'internal record');
-export const friendly = (code:unknown) => publicText(code).replace(/^test_/,'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+const businessLabels:Readonly<Record<string,string>>={
+ cancellation_requested:'Cancellation requested',cancel_requested:'Cancellation requested',outcome_unknown:'Outcome not confirmed',
+ not_configured:'Not configured',no_op:'No change',retry_wait:'Waiting to retry',in_progress:'In progress',
+ HoldingValue:'Holding value',OverdueBalance:'Overdue balance',OverdueEstimate:'Estimated overdue balance',
+ DeliveredValue:'Delivered value',UnpaidCashPresentValue:'Unpaid cash present value',
+ due_cash_policy_required:'Complete PV is unavailable with overdue cash',
+ option_settlement_at_intrinsic_v1:'Settlement at intrinsic value · Version 1',
+ option_settlement_at_discounted_intrinsic_v1:'Settlement at discounted intrinsic value · Version 1',
+ american_futures_option_crr_v1:'Cox–Ross–Rubinstein tree · Version 1',
+ american_futures_option_leisen_reimer_v1:'Leisen–Reimer tree · Version 1',
+ european_futures_option_black76_v1:'Black 76 · Version 1',
+};
+const abbreviations:Readonly<Record<string,string>>={openai:'OpenAI',xai:'xAI',ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
+// Format identifier-valued labels only. Exact symbols, formulas, URLs, free text
+// and command values use their own display contracts, never this formatter.
+export function friendly(code:unknown):string{
+ const value=publicText(code);if(Object.hasOwn(businessLabels,value))return businessLabels[value];
+ if(Object.hasOwn(abbreviations,value.toLowerCase()))return abbreviations[value.toLowerCase()];
+ if(/^[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)+$/.test(value))return value;
+ return value.replace(/^test_/,'').replace(/_v(\d+)$/,' · Version $1').replace(/([A-Za-z_])\.([A-Za-z_])/g,'$1 · $2').split('_')
+  .map(word=>abbreviations[word.toLowerCase()]??word.replace(/([a-z\d])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')).join(' ')
+  .replace(/\b[A-Za-z]+/g,word=>abbreviations[word.toLowerCase()]??word[0].toUpperCase()+word.slice(1));
+}
+export const displayName=(name:string)=>publicText(name).split(/(\s+)/).map(word=>/^[A-Za-z][A-Za-z\d]*_(?:[A-Za-z\d]+_)*[A-Za-z\d]+$/.test(word)?friendly(word):word).join('');
+// Older responses/catalogs may have only an identifier. Its readable fallback is
+// presentation only; links, option values and commands always retain the exact code.
+export const referenceName=(name:string|null|undefined,code:string)=>name&&name!==code?displayName(name):friendly(code);
+// Equal names are allowed. A choice number distinguishes only the offered choices and
+// is never persisted or used as an identity. Reordering preserves each number.
+export function distinctChoices<T extends {value:string;label:string}>(rows:readonly T[]):T[]{
+ const groups=new Map<string,Set<string>>(),reserved=new Set(rows.map(row=>row.label)),assigned=new Map<string,Map<string,string>>();
+ for(const row of rows)groups.set(row.label,(groups.get(row.label)??new Set()).add(row.value));
+ for(const label of [...groups.keys()].sort()){
+  const keys=[...groups.get(label)!].sort(),labels=new Map<string,string>();let number=1;
+  for(const key of keys){let shown=label;if(keys.length>1){do{shown='Choice '+number+++' · '+label;}while(reserved.has(shown));reserved.add(shown);}labels.set(key,shown);}
+  assigned.set(label,labels);
+ }
+ return rows.map(row=>({...row,label:assigned.get(row.label)!.get(row.value)!}));
+}
 // A clock as people read it: its time zone, or its fixed offset from UTC; its code is never shown.
 export type ClockRow={code:string;kind?:string;iana_zone?:string|null;fixed_offset_seconds?:number|string|null};
 export function clockLabel(clock:ClockRow):string{
-  if(clock.iana_zone)return clock.iana_zone;
+  if(clock.iana_zone)return clock.iana_zone.replaceAll('_',' ');
   if(clock.kind!=='fixed_offset'||clock.fixed_offset_seconds==null)return friendly(clock.code);
   const seconds=Number(clock.fixed_offset_seconds);if(seconds===0)return 'UTC';
   const minutes=Math.abs(seconds)/60,pad=(n:number)=>String(n).padStart(2,'0');
@@ -74,7 +112,7 @@ export function indexedRow(rows:readonly Row[],key:string,value:string):Row {
   return found;
 }
 // The name a reference row is shown by: its name, else its symbol or display code, else its code made readable.
-export function referenceLabel(row:Row){if(typeof row.name==='string')return row.name.replace(/^Synthetic /,'');if(typeof row.symbol==='string')return row.symbol;if(typeof row.display_code==='string')return row.display_code;return friendly(row.code);}
+export function referenceLabel(row:Row){if(typeof row.name==='string')return referenceName(row.name.replace(/^Synthetic /,''),String(row.code));if(typeof row.symbol==='string')return row.symbol;if(typeof row.display_code==='string')return row.display_code;return friendly(row.code);}
 // Overlay rows are for presentation only; callers retain the original financial rows.
 export function displayReferenceRows(table:string,rows:Row[],display:ReferenceDisplay|null|undefined,source:ReferenceRevision):Row[]{
   if(!display)return rows;
@@ -89,7 +127,7 @@ export function presentedReferences(workspace:Workspace){
   const revision=workspace.definitions.revisions[0],source={catalogId:val(revision,'reference_catalog_id'),revisionId:val(revision,'reference_revision_id')};
   return Object.fromEntries(Object.entries(workspace.references).map(([table,rows])=>[table,displayReferenceRows(table,rows,workspace.referenceDisplay,source)]));
 }
-export function commodityName(code:string,workspace:Workspace){const row=exactRow(presentedReferences(workspace).commodities,'code',code);const name=publicText(val(row,'name').replace(/^Synthetic /,''));return name.charAt(0).toUpperCase()+name.slice(1);}
+export function commodityName(code:string,workspace:Workspace){const row=exactRow(presentedReferences(workspace).commodities,'code',code);const name=displayName(val(row,'name').replace(/^Synthetic /,''));return name.charAt(0).toUpperCase()+name.slice(1);}
 export type MarketType='futures'|'forwards'|'mixed'|'rates';
 export const allCurves=(workspace:Workspace)=>[...workspace.definitions.curves,...(workspace.definitions.rate_curves??[])];
 // Display names are stored with each curve definition and served as a directory for
@@ -99,7 +137,7 @@ export function setCurveNames(rows:{code:string;name:string}[]){
   curveNames.clear();
   for(const row of rows)curveNames.set(row.code,curveNames.has(row.code)&&curveNames.get(row.code)!==row.name?null:row.name);
 }
-export function curveName(code:unknown){const name=curveNames.get(String(code));if(typeof name!=='string'||!name)throw Error('Some market details are missing or inconsistent. Refresh and try again.');return publicText(name);}
+export function curveName(code:unknown){const name=curveNames.get(String(code));if(typeof name!=='string'||!name)throw Error('Some market details are missing or inconsistent. Refresh and try again.');return displayName(name);}
 export function displayDate(value:string){return formatter({year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));}
 export function pointDate(point:Point){const date=point.maturity??point.deliveryFrom;if(!date)throw Error('This sample has no date.');return date;}
 export function pointIdentity(point:Point){const id=point.seriesId??point.contractId;if(!id)throw Error('This sample is unavailable.');return id;}
@@ -117,7 +155,7 @@ export function displayInstant(value:string,zone:string,seconds=false){return fo
 // including sub-millisecond text, and its UTC offset. Business/operating dates stay dates.
 export function displayExactInstant(value:string,zone:string){
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)||!Number.isFinite(Date.parse(value)))throw Error('The instant is invalid.');
- if(/T\d{2}:\d{2}:00(?:Z|[+-]\d{2}:\d{2})$/.test(value))
+ if(/T\d{2}:\d{2}:00(?:\.0{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(value))
   return formatter({year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:zone,timeZoneName:'short'}).format(new Date(value));
  const parts=formatter({year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:zone,timeZoneName:'longOffset'}).formatToParts(new Date(value));
  const part=(type:string)=>parts.find(p=>p.type===type)!.value;
@@ -167,8 +205,15 @@ export function quoteUnit(quoteCode:string,workspace:Workspace){
   const currency=exactRow(refs.currencies,'code',val(quote,'currency_code')),unit=exactRow(refs.units,'code',val(quantity,'unit_code'));
   return `${val(currency,'display_code')} / ${val(unit,'symbol')}${quote.multiplier==='1'?'':` × ${val(quote,'multiplier')}`}`;
 }
-export const fieldNames:Record<string,string>={eligible_from:'Trading eligibility from',qualification_source_code:'Qualification source',source_series_code:'Source contract code',usage_policy:'Usage policy',execution_venue:'Execution venue',eligibility_rule:'Eligibility rule',eligibility_offset_seconds:'Eligibility offset (seconds)',eligibility_tzdb_version:'Eligibility time-zone release',latitude:'Latitude (°)',longitude:'Longitude (°)',day_count:'Day count',compounding:'Compounding',display_code:'Code',display_minor_units:'Decimal places',code:'Name',name:'Description',symbol:'Symbol',dimension_code:'Measurement',commodity_code:'Commodity',basis_code:'Measurement basis',unit_code:'Unit',quantity_code:'Quantity',currency_code:'Currency',multiplier:'Price multiplier',trading_tick:'Trading tick',clearing_increment:'Settlement increment',minimum:'Minimum',maximum:'Maximum',kind:'Type',numerator_quantity_code:'Input quantity',denominator_quantity_code:'Output quantity',location_code:'Location',profile_code:'Delivery pattern',clock_code:'Market clock',calendar_code:'Calendar',type_code:'Location type',delivery_from:'Delivery starts',delivery_to:'Delivery ends',event_at:'Date and time',event_date:'Date',milestone:'Event',value_state:'Availability',definition_state:'Status',product_code:'Product',series_code:'Contract',series_label:'Contract month',exchange_code:'Exchange',source_code:'Source',lot_unit_code:'Contract unit',contract_size:'Contract size',lot_basis:'Quantity basis',quote_currency_code:'Price currency',quote_unit_code:'Price unit',quote_multiplier:'Price multiplier',outright_tick_size:'Trading tick',market_clock_code:'Market clock',trading_calendar_code:'Trading calendar',delivery_calendar_code:'Delivery calendar',settlement_calendar_code:'Settlement calendar',settlement_method:'Settlement method',clearing_house_code:'Clearing house',numerator:'Numerator',denominator:'Denominator',increment:'Rounding increment',tie_rule:'Rounding method',stage:'Applies to',retrieved_at:'Retrieved',locator:'Source',evidence:'Evidence',index_a_code:'First index',index_b_code:'Second index',quantity_basis:'Quantity basis',interval_minutes:'Interval (minutes)',utc_offset_minutes:'UTC offset (minutes)',zone_name:'Time zone',iana_zone:'Time zone',tzdb_version:'tzdb release',fixed_offset_seconds:'Fixed offset (seconds)',weekend_mask:'Weekend mask (bit 0 = Monday)',coverage_from:'Covers from',coverage_to:'Covers until (excluded)',peak_start_hour:'Peak starts (hour beginning)',peak_end_hour:'Peak ends (hour beginning, excluded)',peak_saturday:'Saturday peak',business_date:'Date',date:'Date',is_business_day:'Business day'};
-export function publicColumns(rows:Row[]){return rows.length?Object.keys(rows[0]).filter(k=>!k.endsWith('_id')&&k!=='id'&&k!=='implementation'&&!rows.some(r=>typeof r[k]==='string'&&String(r[k]).match(UUID)!==null)).map(key=>({key,name:fieldNames[key]??friendly(key)})):[];}
+// The stored Monday-first calendar flags, rendered as day names without changing the mask.
+export function weekendDays(value:unknown):string{
+ const mask=Number(value);
+ if((typeof value!=='number'&&typeof value!=='string')||value===''||!Number.isInteger(mask)||mask<0||mask>127)throw Error('The calendar weekend days are unavailable.');
+ const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].filter((_,i)=>(mask&(1<<i))!==0);
+ return days.length?days.join(', '):'None';
+}
+export const fieldNames:Record<string,string>={eligible_from:'Trading eligibility from',qualification_source_code:'Qualification source',source_series_code:'Source contract code',usage_policy:'Usage policy',execution_venue:'Execution venue',eligibility_rule:'Eligibility rule',eligibility_offset_seconds:'Eligibility offset (seconds)',eligibility_tzdb_version:'Eligibility time-zone release',latitude:'Latitude (°)',longitude:'Longitude (°)',day_count:'Day count',compounding:'Compounding',display_code:'Code',display_minor_units:'Decimal places',code:'Name',name:'Description',symbol:'Symbol',dimension_code:'Measurement',commodity_code:'Commodity',basis_code:'Measurement basis',unit_code:'Unit',quantity_code:'Quantity',currency_code:'Currency',multiplier:'Price multiplier',trading_tick:'Trading tick',clearing_increment:'Settlement increment',minimum:'Minimum',maximum:'Maximum',kind:'Type',numerator_quantity_code:'Input quantity',denominator_quantity_code:'Output quantity',location_code:'Location',profile_code:'Delivery pattern',clock_code:'Market clock',calendar_code:'Calendar',type_code:'Location type',delivery_from:'Delivery starts',delivery_to:'Delivery ends',event_at:'Date and time',event_date:'Date',milestone:'Event',value_state:'Availability',definition_state:'Status',product_code:'Product',series_code:'Contract',series_label:'Contract month',exchange_code:'Exchange',source_code:'Source',lot_unit_code:'Contract unit',contract_size:'Contract size',lot_basis:'Quantity basis',quote_currency_code:'Price currency',quote_unit_code:'Price unit',quote_multiplier:'Price multiplier',outright_tick_size:'Trading tick',market_clock_code:'Market clock',trading_calendar_code:'Trading calendar',delivery_calendar_code:'Delivery calendar',settlement_calendar_code:'Settlement calendar',settlement_method:'Settlement method',clearing_house_code:'Clearing house',numerator:'Numerator',denominator:'Denominator',increment:'Rounding increment',tie_rule:'Rounding method',stage:'Applies to',retrieved_at:'Retrieved',locator:'Source',evidence:'Evidence',index_a_code:'First index',index_b_code:'Second index',quantity_basis:'Quantity basis',interval_minutes:'Interval (minutes)',utc_offset_minutes:'UTC offset (minutes)',zone_name:'Time zone',iana_zone:'Time zone',tzdb_version:'tzdb release',fixed_offset_seconds:'Fixed offset (seconds)',weekend_mask:'Weekend days',quantity_dimension_code:'Quantity measurement',icon_code:'Icon',coverage_from:'Covers from',coverage_to:'Covers until (excluded)',peak_start_hour:'Peak starts (hour beginning)',peak_end_hour:'Peak ends (hour beginning, excluded)',peak_saturday:'Saturday peak',business_date:'Date',date:'Date',is_business_day:'Business day'};
+export function publicColumns(rows:Row[]){return rows.length?Object.keys(rows[0]).filter(k=>!k.endsWith('_id')&&k!=='id'&&k!=='implementation'&&k!=='icon_code'&&!rows.some(r=>typeof r[k]==='string'&&String(r[k]).match(UUID)!==null)).map(key=>({key,name:fieldNames[key]??friendly(key)})):[];}
 
 const summaryOf=(result:Pick<CurveResult,'summary'>)=>result.summary??(()=>{throw Error('This curve has no summary. Refresh and try again.');})();
 /** The summary tiles of a selected curve, from the backend's summary; the browser neither counts points nor reads the first one. */

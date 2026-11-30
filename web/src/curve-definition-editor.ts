@@ -1,4 +1,4 @@
-import {displayDate,displayInstant,publicText} from './market-view.js';
+import {displayDate,displayInstant,publicText,referenceName,friendly,displayName,distinctChoices} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 
 type Choice={field:string;code:string;label:string;supported:boolean;targetKind:string|null};
@@ -8,7 +8,7 @@ type Target={kind:string;index:string|null;secondIndex:string|null};
 type Product={commodity:string|null;location:string|null;currency:string|null;unit:string|null;multiplier:string|null};
 type References={commodityLocations:{commodity:string;location:string}[];quotes:Record<string,Quote>;profiles:Record<string,Profile>;
   targets:Record<string,Target>;futuresProducts:Record<string,Product>;sources:string[];currencies:string[]};
-type Catalog={choices:Choice[];maximumContracts:number;references:References};
+type Catalog={indexNames?:Record<string,string>;choices:Choice[];maximumContracts:number;references:References};
 type Row=Record<string,string>;
 type Mapping={id:string;version:number;generation:number;state:'draft'|'published';definition:{code:string;name:string;contracts:Row[]|null;dates?:Row[]|null}};
 type Window={mappingId:string;mappingVersion:number;count:number};
@@ -60,7 +60,7 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
   function options(id:string,items:{value:string;label:string;disabled?:boolean;group?:string}[]){
     const control=fields.get(id) as HTMLSelectElement,previous=control.value,groups=new Map<string,HTMLOptGroupElement>();
     control.replaceChildren(Object.assign(el('option','Choose…'),{value:''}));
-    for(const item of items){
+    for(const item of distinctChoices(items)){
       const option=Object.assign(el('option',item.label),{value:item.value,disabled:!!item.disabled});
       if(!item.group){control.append(option);continue;}
       let group=groups.get(item.group);if(!group){group=Object.assign(el('optgroup'),{label:item.group});groups.set(item.group,group);control.append(group);}
@@ -108,7 +108,7 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     for(const section of form.querySelectorAll<HTMLFieldSetElement>('.curve-definition-section'))
       section.hidden=[...section.querySelectorAll(':scope>div')].every(div=>(div as HTMLElement).hidden);
     options('mapping',mappings.filter(m=>!!m.definition.dates===rate).map(m=>({value:m.id+'|'+m.version,
-      label:`${m.definition.name} (${m.definition.code}) v${m.version} · ${m.state} · ${(m.definition.dates??m.definition.contracts??[]).length} ${rate?'dates':'contracts'}`})));
+      label:`${referenceName(m.definition.name,m.definition.code)} · Version ${m.version} · ${friendly(m.state)} · ${(m.definition.dates??m.definition.contracts??[]).length} ${rate?'dates':'contracts'}`})));
     showRows(selectedMapping());
   }
   // The mapping's rows, editable in place; edited rows are saved as that mapping's draft with the curve.
@@ -136,34 +136,35 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     newer.hidden=!latest;if(!latest)return;
     const use=el('button',`Use version ${latest.version}`);use.type='button';use.className='secondary';
     use.onclick=()=>{set('mapping',latest.id+'|'+latest.version);showRows(latest);newer.hidden=true;clear();};
-    newer.replaceChildren(el('p',`Version ${latest.version} of ${latest.definition.code} is published. This curve uses version ${pinned!.mappingVersion}.`),use);
+    newer.replaceChildren(el('p',`Version ${latest.version} of ${referenceName(latest.definition.name,latest.definition.code)} is published. This curve uses version ${pinned!.mappingVersion}.`),use);
   }
 
   function render(){
     if(!catalog)return;const r=catalog.references;
     options('kind',choices('contractKind'));
-    options('location',r.commodityLocations.map(p=>({value:p.commodity+'|'+p.location,label:`${p.commodity} at ${p.location}`})));
-    options('product',Object.entries(r.futuresProducts).map(([code,p])=>({value:code,label:`${code} · ${p.commodity??'no commodity'} at ${p.location??'no location'}`})));
-    options('currency',r.currencies.map(code=>({value:code,label:code})));options('unit',choices('rate.markUnit'));options('daycount',choices('rate.dayCount'));
+    options('location',r.commodityLocations.map(p=>({value:p.commodity+'|'+p.location,label:`${friendly(p.commodity)} at ${friendly(p.location)}`})));
+    options('product',Object.entries(r.futuresProducts).map(([code,p])=>({value:code,label:`${friendly(code)} · ${p.commodity?friendly(p.commodity):'no commodity'} at ${p.location?friendly(p.location):'no location'}`})));
+    options('currency',r.currencies.map(code=>({value:code,label:friendly(code)})));options('unit',choices('rate.markUnit'));options('daycount',choices('rate.dayCount'));
     options('compounding',choices('rate.compounding'));options('rate-interpolation',choices('rate.interpolation'));options('extrapolation',choices('rate.extrapolation'));
-    options('quote',Object.entries(r.quotes).map(([code,q])=>({value:code,label:`${code} · ${q.currency} per ${q.multiplier==='1'?'':q.multiplier+' '}${q.unit}`})));
-    options('profile',Object.entries(r.profiles).map(([code,p])=>({value:code,label:`${code} · ${p.timeZone}, ${p.intervalMinutes} min`})));
+    options('quote',Object.entries(r.quotes).map(([code,q])=>({value:code,label:`${friendly(code)} · ${q.currency.toUpperCase()} per ${q.multiplier==='1'?'':q.multiplier+' '}${friendly(q.unit)}`})));
+    options('profile',Object.entries(r.profiles).map(([code,p])=>({value:code,label:`${friendly(code)} · ${p.timeZone}, ${p.intervalMinutes} min`})));
     // Targets are grouped by the served settlement case their kind selects; a case no target kind expresses is shown, disabled, so it stays visible.
     const settlements=catalog.choices.filter(c=>c.field==='settlement');
     options('target',[...Object.entries(r.targets).map(([code,t])=>{const kind=settlements.find(c=>c.targetKind===t.kind);
-      return {value:code,label:code+(t.index?` · ${t.index}${t.secondIndex?' minus '+t.secondIndex:''}`:'')+(kind?.supported===false?comingSoon:''),disabled:kind?.supported===false,group:kind?.label??t.kind};}),
+      return {value:code,label:(t.index?referenceName(catalog?.indexNames?.[t.index],t.index)+(t.secondIndex?' minus '+referenceName(catalog?.indexNames?.[t.secondIndex],t.secondIndex):''):friendly(code))+(kind?.supported===false?comingSoon:''),disabled:kind?.supported===false,group:referenceName(kind?.label,t.kind)};}),
       ...settlements.filter(c=>!c.targetKind).map(c=>({value:'',label:c.label+comingSoon,disabled:true,group:'Coming soon'}))]);
     fields.get('count')!.setAttribute('max',String(catalog.maximumContracts));
-    options('rule',choices('priceRule'));options('role',choices('markRole'));options('source',r.sources.map(s=>({value:s,label:s})));
+    options('rule',choices('priceRule'));options('role',choices('markRole'));options('source',r.sources.map(s=>({value:s,label:friendly(s)})));
     options('missing',choices('missingPrice'));options('interpolation',choices('interpolation'));kindChanged();
     renderList();
   }
   function renderList(){
     const latest=library.definitions.filter(d=>!library.definitions.some(other=>other.id===d.id&&other.version>d.version));
+    const labels=new Map(distinctChoices(latest.map(v=>({value:v.id,label:referenceName(v.definition.name,v.definition.code)}))).map(v=>[v.value,v.label]));
     list.replaceChildren();if(!latest.length)list.textContent=library.canEdit?'No curve definitions saved yet.':'No curve definitions have been published yet.';
     for(const version of latest.sort((a,b)=>a.definition.code.localeCompare(b.definition.code))){
       const row=el('div'),label=el('div'),openButton=el('button','Open');row.className='shortcut-saved-row';openButton.type='button';openButton.className='secondary';
-      label.append(el('strong',`${version.definition.name} · ${version.definition.code}`),el('span',`Version ${version.version} · ${version.state} · ${version.definition.contractKind==='interest_rate'?'interest rate':version.definition.contractKind}`));
+      label.append(el('strong',labels.get(version.id)!),el('span',`Version ${version.version} · ${friendly(version.state)} · ${friendly(version.definition.contractKind)}`));
       openButton.onclick=()=>{if(!isBusy())open(version);};row.append(label,openButton);list.append(row);
     }
     save.hidden=!library.canEdit||!!authoringUnavailable();publish.hidden=!library.canPublish||!!authoringUnavailable()||opened?.state!=='draft';
@@ -184,7 +185,7 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     stale.hidden=!(opened&&pinned&&current?.id===pinned.mappingId&&current.version===pinned.mappingVersion&&current.generation!==opened.mappingGeneration);
     if(stale.hidden)return;
     const use=el('button','Use the changed rows');use.type='button';use.className='secondary';use.onclick=()=>{stale.hidden=true;clear();};
-    stale.replaceChildren(el('p',`The rows of ${current!.definition.code} v${current!.version} changed in Date rules after this curve was saved. Review them before saving the curve.`),use);
+    stale.replaceChildren(el('p',`The rows of ${referenceName(current!.definition.name,current!.definition.code)} · Version ${current!.version} changed in Date rules after this curve was saved. Review them before saving the curve.`),use);
   }
   function startNew(){opened=undefined;stale.hidden=true;form.reset();(fields.get('code') as HTMLInputElement).readOnly=false;status.textContent='';clear();kindChanged();renderList();}
   fresh.onclick=()=>{if(!isBusy())startNew();};
@@ -212,13 +213,13 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
   function show(p:Preview){
     shown=p;
     if(p.maturities){
-      title.textContent=publicText(`${p.name} · ${p.maturities.length} tenors from ${p.mapping}`);
+      title.textContent=publicText(`${displayName(p.name)} · ${p.maturities.length} tenors from ${p.mapping}`);
       summary.textContent=publicText(`${p.terms.currency} · spot zero rates · valued ${displayDate(p.valuationDate!)} · context ${displayDate(p.context.effectiveOn)}`);
       renderRegularTable(table,'curve-definition-tenors',JSON.stringify(p),['Position','Tenor','Maturity','Days','Reference'],
         p.maturities.map(m=>[String(m.position),m.label,displayDate(m.maturity),String(m.days),m.reference.expression]),[0,3],isBusy);
     }else{
-      const t=p.terms,contracts=p.contracts??[];title.textContent=publicText(`${p.name} · ${contracts.length} contracts from ${p.mapping}`);
-      summary.textContent=publicText(`${t.currency} per ${t.multiplier==='1'?'':t.multiplier+' '}${t.unit} · ${t.timeZone} · settles to ${t.settlementIndex??'exchange settlement'} · context ${displayDate(p.context.effectiveOn)} · end dates excluded`);
+      const t=p.terms,contracts=p.contracts??[];title.textContent=publicText(`${displayName(p.name)} · ${contracts.length} contracts from ${p.mapping}`);
+      summary.textContent=publicText(`${t.currency} per ${t.multiplier==='1'?'':t.multiplier+' '}${t.unit} · ${t.timeZone} · settles to ${t.settlementIndex?referenceName(catalog?.indexNames?.[t.settlementIndex],t.settlementIndex):'exchange settlement'} · context ${displayDate(p.context.effectiveOn)} · end dates excluded`);
       renderRegularTable(table,'curve-definition-contracts',JSON.stringify(p),['Position','Contract','Delivery start','Delivery end',`Last trading · ${zone()}`,'Futures series','Start reference'],
         contracts.map(c=>[String(c.position),c.label,displayDate(c.start),displayDate(c.end),displayInstant(c.lastTradingAt,zone()),c.futuresSeries??'—',c.startReference.expression]),[0],isBusy);
     }

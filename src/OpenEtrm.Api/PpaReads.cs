@@ -44,16 +44,16 @@ internal sealed class PpaReads
              HolidayTreatment=v.OptionalText("holiday_treatment")})];
     }
     internal async Task<PpaPrepared> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<PpaBinding> bindings,
-        DateTimeOffset known,MarketKnowledge resolvedKnowledge,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,ImmutableHashSet<DateOnly> detail,CancellationToken ct,bool closeRiskInputs=false)
-        =>await PrepareCore(connection,data,frame,bindings,known,resolvedKnowledge,knowledgePolicy,pending,detail,ct,closeRiskInputs,null,null)
+        DateTimeOffset known,MarketKnowledge resolvedKnowledge,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,ImmutableHashSet<DateOnly> detail,CancellationToken ct,bool closeRiskInputs=false,int concurrency=1)
+        =>await PrepareCore(connection,data,frame,bindings,known,resolvedKnowledge,knowledgePolicy,pending,detail,ct,closeRiskInputs,null,null,concurrency)
             ??throw PpaCompiler.Error("ppa_admission","A strict PPA read cannot omit its requested scope.");
     internal Task<PpaPrepared?> PrepareAvailable(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<PpaBinding> bindings,
         DateTimeOffset known,MarketKnowledge resolvedKnowledge,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,
-        ImmutableHashSet<DateOnly> detail,CancellationToken ct,PpaBlotterAdmission admission,Action<ImmutableArray<PpaBinding>> requireWork)
-        =>PrepareCore(connection,data,frame,bindings,known,resolvedKnowledge,knowledgePolicy,pending,detail,ct,true,admission,requireWork);
+        ImmutableHashSet<DateOnly> detail,CancellationToken ct,PpaBlotterAdmission admission,Action<ImmutableArray<PpaBinding>> requireWork,int concurrency=1)
+        =>PrepareCore(connection,data,frame,bindings,known,resolvedKnowledge,knowledgePolicy,pending,detail,ct,true,admission,requireWork,concurrency);
     private async Task<PpaPrepared?> PrepareCore(NpgsqlConnection connection,PreviewData data,InputFrame frame,ImmutableArray<PpaBinding> bindings,
         DateTimeOffset known,MarketKnowledge resolvedKnowledge,IntervalKnowledgePolicy knowledgePolicy,PendingActualsPolicy pending,
-        ImmutableHashSet<DateOnly> detail,CancellationToken ct,bool closeRiskInputs,PpaBlotterAdmission? admission,Action<ImmutableArray<PpaBinding>>? requireWork)
+        ImmutableHashSet<DateOnly> detail,CancellationToken ct,bool closeRiskInputs,PpaBlotterAdmission? admission,Action<ImmutableArray<PpaBinding>>? requireWork,int concurrency)
     {
         if(resolvedKnowledge is null)throw PpaCompiler.Error("ppa_context","Supply the exact certified knowledge context.");
         var knowledgeContext=resolvedKnowledge.ContextId;
@@ -236,7 +236,7 @@ internal sealed class PpaReads
             }
         }
         contexts.Add(knowledgeContext);
-        var inputs=IntervalValuationInputs.Prepare(reference,new(series.ToImmutable(),curves.ToImmutable()),instruments,market,known,knowledgeContext,knowledgePolicy,pending,"ppa_coverage_v1",detail,coverage);
+        var inputs=IntervalValuationInputs.Prepare(reference,new(series.ToImmutable(),curves.ToImmutable()),instruments,market,known,knowledgeContext,knowledgePolicy,pending,"ppa_coverage_v1",detail,coverage,concurrency,ct);
         var discounts=ImmutableDictionary.CreateBuilder<Guid,ISideDiscounting>();
         foreach(var instrument in instruments)
         {

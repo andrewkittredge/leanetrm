@@ -5,7 +5,7 @@ from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 
 
-def run_checks(url, receipt, *, run_worker, query, manifest):
+def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
     context={'snapshotId':frame['id'],'convention':'trading_workspace_v1','knowledgeMode':'current'}
@@ -20,9 +20,20 @@ def run_checks(url, receipt, *, run_worker, query, manifest):
     view=dict(mode='trades',bookIds=[book],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
     blotter=c.call('trading/blotter',dict(context=context,view=view))
     row=next(p for p in blotter['holdings'] if p['tradeId']==receipt['tradeId'])
-    assert row['measure']=='lng_contractual_present_value' and Fraction(row['presentValue'])==49000
+    assert row['measure']=='lng_contractual_present_value' and Fraction(row['presentValue'])==expected_base
     assert Fraction(row['quantity'])==49000 and row['quantityPolicy']=='gross_discharge_energy_total'
     retained={**context,'knowledgeMode':'retained','contextId':blotter['context']['contextId']}
+    request=dict(context=retained,view=view,bookingCatalog='directory',summaries=[])
+    workspace=c.call('trading/workspace',request)
+    cargo_row=next(p for p in workspace['blotter']['holdings'] if p['tradeId']==receipt['tradeId'])
+    assert Fraction(cargo_row['presentValue'])==expected_base
+    assert c.call('trading/workspace',{**request,'progressive':True})==workspace
+    from check_blotter_stream import grammar,rows,equals_workspace
+    frames=list(c.stream('trading/workspace/stream',request))
+    grammar(frames)
+    assert rows(frames)==workspace['blotter']['holdings']
+    equals_workspace(frames,workspace)
+    print('PASS retained LNG transport parity: ordinary, progressive and streamed workspaces preserve every contractual Side and exact PV',flush=True)
     c.call('profile',{'profile':'risk'})
     c.select_inputs(blotter['context'])
     catalog=c.call('portfolio/risk/catalog',dict(context=retained,bookIds=[book],portfolioIds=[]))
@@ -32,13 +43,13 @@ def run_checks(url, receipt, *, run_worker, query, manifest):
     request=dict(context=retained,bookIds=[book],portfolioIds=[],bumps=[dict(factor=factor['factor'],size='1',convention=catalog['bumpConvention'])],convention=catalog['convention'],numericalPolicy=catalog['numericalPolicy'],pricingPolicy=catalog['pricingPolicy'],stress=[])
     report=c.call('portfolio/risk',request)
     risk=next(p for p in report['factors'][0]['positions'] if p['tradeId']==receipt['tradeId'])
-    assert {k:Fraction(risk['values'][k]) for k in ('base','up','down','delta','gamma')}==dict(base=49000,up=98000,down=0,delta=49000,gamma=0)
+    assert {k:Fraction(risk['values'][k]) for k in ('base','up','down','delta','gamma')}==dict(base=expected_base,up=expected_base+49000,down=expected_base-49000,delta=49000,gamma=0)
     untouched=next(p for p in report['factors'][0]['positions'] if p['tradeId']==future['tradeId'])
     assert Fraction(untouched['values']['upPnl'])==Fraction(untouched['values']['downPnl'])==0
     from check_trade_risk import selected_scope
     selected_scope(c,request,receipt['tradeId'],report,run_worker=run_worker)
     stress=c.call('portfolio/risk',{**request,'stress':[dict(factor=factor['factor'],size='2',convention=catalog['stressConvention'])]})
-    assert Fraction(next(p for p in stress['factors'][0]['positions'] if p['tradeId']==receipt['tradeId'])['values']['base'])==147000
+    assert Fraction(next(p for p in stress['factors'][0]['positions'] if p['tradeId']==receipt['tradeId'])['values']['base'])==expected_base+98000
     assert c.call('portfolio/risk',request)['factors']==report['factors']
     job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request));run_worker()
     completed=c.call('portfolio/risk/jobs/'+job['id'])

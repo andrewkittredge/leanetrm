@@ -62,7 +62,7 @@ browser('an axis edit while fit admission waits preserves the fit status read in
  const before=calls.filter(c=>c.path==='vol-surfaces/read').length;
  release();await tick();await tick();await tick();
  const result={refreshed:calls.filter(c=>c.path==='vol-surfaces/read').length>before,axis:calls.filter(c=>c.path==='vol-surfaces/read').at(-1).body.axis,
-  active:/queued/.test($('#vol-fit-status').textContent),errors};view.leave();return result;
+  active:/Queued/.test($('#vol-fit-status').textContent),errors};view.leave();return result;
 `,{refreshed:true,axis:'server_second',active:true,errors:[]});
 
 browser('a fit completing after the surface cutoff gets one fresh read before its final result is shown',`
@@ -138,4 +138,9 @@ test('a covered singleton is visible without any market stalk', {skip:!browserAv
    const drawing=drawSurface3d(canvas,surface,{current:()=>null,subscribe:()=>()=>{},set:()=>{}});
    drawing.dispose();return dots>0;
   })()`),true);
+ }));
+
+ test('volatility model and product labels do not show implementation identifiers',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+ const result=await evaluate(`(async()=>{${fixture}await view.open('p');const text=document.querySelector('#vol-surfaces-page').innerText;view.leave();return text;})()`);
+ assert.match(result,/Quadratic log-moneyness smile/);assert.doesNotMatch(result,/smile_quadratic_log_moneyness_v1/);
  }));

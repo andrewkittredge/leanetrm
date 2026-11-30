@@ -1,5 +1,15 @@
 # Workspace assistant operations and page guidance
 
+## Browser and Python tools in progress
+
+As of 2026-11-30, assistant/agent browser and Python-terminal access is an active
+workstream in the [tools design](assistant-tools-design.md). It is separate from
+implemented workspace discovery, native reads, typed presentation actions and
+human-approved business proposals. Current workspace tools do not establish a
+general browser or terminal runtime. Execution contracts, admission and local/
+installation qualification must be recorded before that scope is advertised as
+available.
+
 ## Page identity and observation (D468)
 
 The rendered `data-assistant-*` attributes locate presentation targets, review
@@ -125,13 +135,15 @@ D338–D340 add gas billing, manual gas operations and Physical operations page
 admission under `turns_v18`–`turns_v20`.
 
 D284 extends the assistant with discovery, reads, previews and human-approved
-commands over the application's existing operations. The current runtime `turns_v20`
-requires the workspace operations in 0162–0164, operating settings in 0181–0183,
-the digest/navigation/physical-context migrations 0194–0196/0198–0199/0203 and
-gas/physical-workspace migrations 0205–0207 with matching API/browser assets.
+commands over the application's existing operations. The current runtime is
+`turns_v23`: lifecycle workspace actions, explicit acquisition of financial context,
+installation-owned guidance and opt-in personal history search extend the earlier
+`turns_v20` physical operations baseline. Deploy the complete ordered migration
+sequence with matching API/browser assets, not just the original 0162–0207 slices.
 New turns retain the admitted operating policy;
 older binaries cannot admit new work they cannot enforce. This local
-implementation does not qualify a hosted schema or deployment.
+implementation record is separate from the dated
+[hosted release evidence](hosted-pilot.md#verified-release-baseline).
 
 ## Configuration
 
@@ -151,15 +163,16 @@ the selected frame; they never substitute current inputs. Facility quantities
 instead require the explicit operating date and the certified knowledge cutoff;
 no pricing frame is synthesized.
 
-**Administration → AI → Page prompts** configures guidance for every recognized page,
+**Administration → AI → Prompts** configures application, page and tool guidance,
 including Blotter entry/risk views. `ManageAssistantPrompts` is held by the access
 administrator and the separately assignable **Assistant prompt editor** role.
 That role alone does not administer agents, providers, accounts or business data.
 Guidance has immutable workspace/page versions, expected-head checks and
 idempotent request receipts. Identical guidance returns the current version.
 Empty guidance explicitly uses application/agent instructions alone. Each
-question pins its guidance at admission; later edits cannot change it. The fixed
-application instructions and backend permission/input/approval rules prevail.
+question pins its guidance, including absence, at admission; later edits cannot
+change it. No production guidance is bundled or seeded. Backend permission,
+input and approval rules remain enforced independently of prompt text.
 
 ## Operation boundary
 

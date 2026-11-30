@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import type {FacilityProfile} from './facility-profile.js';
 // The gas storage ticket's state: what it offers from the backend's choices for what is entered so far, the ratchet bands its
 // rows describe, and the exact booking terms a complete entry becomes. Every listed value is the backend's; nothing is chosen for
@@ -18,7 +19,7 @@ export type StorageEntry={fields:Partial<Record<StorageField,string>>;ratchets:r
 
 /** What the ticket offers for the entry so far, and the units its amounts and prices are in once the injection curve is chosen. */
 export function storageChoices(catalog:StorageCatalog,entry:StorageEntry){
- const curveChoice=(c:StorageCurve):Choice=>({value:c.code,label:`${c.name} · ${c.priceUnit}`});
+ const curveChoice=(c:StorageCurve):Choice=>({value:c.code,label:`${displayName(c.name)} · ${c.priceUnit}`});
  const injection=catalog.curves.find(c=>c.code===entry.fields.injectionCurve);
  return {injectionCurves:catalog.curves.map(curveChoice),withdrawalCurves:injection?catalog.curves.filter(c=>c.quote===injection.quote).map(curveChoice):[],
   unit:injection?.quantityUnit??null,priceUnit:injection?.priceUnit??null};
@@ -32,7 +33,7 @@ export function keepOfferedStorage(catalog:StorageCatalog,entry:StorageEntry):St
 export function ratchetBands(entry:StorageEntry):RatchetBand[]{
  const text=(value:string|undefined)=>(value??'').trim(),rows=entry.ratchets;
  return rows.map((row,i)=>({lower:i===0?text(entry.fields.minimumInventory):text(rows[i-1].upTo),upper:i===rows.length-1?text(entry.fields.maximumInventory):text(row.upTo),
-  maximumDailyInjection:text(row.injection),maximumDailyWithdrawal:text(row.withdrawal)}));
+  injection:text(row.injection),withdrawal:text(row.withdrawal)}));
 }
 
 type Body={bookId:string;legalEntityId:string;legalEntityRevision:number;counterpartyId:string;counterpartyRevision:number;reason:string;terms:Record<string,unknown>};

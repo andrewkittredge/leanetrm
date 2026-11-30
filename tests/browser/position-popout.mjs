@@ -1,6 +1,6 @@
 import {closeOwnedPageFromControl} from './owned-browser.mjs';
 import {setupWorkspaceProbe} from './workspace-probe.mjs';
-import {inspectPositionSide} from './position-schedules.mjs';
+import {inspectPositionSide,scheduleRows} from './position-schedules.mjs';
 // Native double-clicks open independent windows. All values and schedules remain backend reads.
 import {mkdtemp,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -54,8 +54,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   if(type==='ppa'){
    await popup.click('#position-window-tabs-schedules');
    await inspectPositionSide(popup,0,{host:'#position-window-view',deliveryWindow:'2031-11-01'});
-   const bounded=await popup.evaluate(`(()=>{const read=window.popupReads.find(r=>r.path.endsWith('/trading/side-schedules')&&r.body.sideSlot===0&&r.body.window==='2031-11-01'),rows=document.querySelectorAll('#position-window-view .inspection-rows tbody[data-window="2031-11-01"] tr:not(.inspection-window-heading):not(.inspection-window-more)');return read?.status===200&&read.body.position.tradeId===${JSON.stringify(selected.tradeId)}&&read.body.position.bindingId===${JSON.stringify(selected.bindingId)}&&read.body.position.context.knowledgeMode==='retained'&&read.value.contextId===${JSON.stringify(report.context.contextId)}&&read.value.window==='2031-11-01'&&read.value.page.rows.length>0&&rows.length===read.value.page.rows.length&&rows.length<=32;})()`);
-   await evaluate(`window.__popupCheck=${bounded}`);await check('the PPA window uses bounded backend schedule pages',"window.__popupCheck");last={popup,id:target.targetId};
+   const bounded=await popup.evaluate(`(()=>{const reads=window.popupReads.filter(r=>r.path.endsWith('/trading/side-schedules')&&r.body.sideSlot===0&&r.body.window==='2031-11-01'&&r.body.contribution===null);return reads.length>1&&reads[0].body.limit===1&&reads[0].body.totals&&reads.every(read=>read.status===200&&read.body.limit<=128&&read.body.position.tradeId===${JSON.stringify(selected.tradeId)}&&read.body.position.bindingId===${JSON.stringify(selected.bindingId)}&&read.body.position.context.knowledgeMode==='retained'&&read.value.contextId===${JSON.stringify(report.context.contextId)}&&read.value.window==='2031-11-01')&&reads.reduce((n,read)=>n+read.value.page.rows.length,0)===reads[0].value.page.total&&${scheduleRows('#position-window-view','0|2031-11-01|')}.length>0;})()`);
+   await evaluate(`window.__popupCheck=${bounded}`);await check('the PPA window totals a month with one row and reads the rest in bounded backend pages when it is opened',"window.__popupCheck");last={popup,id:target.targetId};
   }
   const picture=await popup.command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(join(artifacts,'position-'+type+'.png'),Buffer.from(picture.data,'base64'));
   if(type!=='ppa'){await close(popup,target.targetId);await check('closing the '+type+' trade window leaves the parent Blotter open',"!!document.querySelector('#futures-page:not([hidden])')");}

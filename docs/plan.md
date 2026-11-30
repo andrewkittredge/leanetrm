@@ -1,31 +1,198 @@
 # Delivery plan and acceptance criteria
 
+## Front-to-back coverage work
+
+The intended product is an open source, multi-currency ETRM across power, gas,
+crude, LNG and NGLs, including physical operations, settlements and accounting.
+The [practitioner coverage map](front-to-back-coverage.md) makes incomplete scope
+explicit. Planned delivery areas include:
+
+- [Parcel/cargo accounting](parcel-cargo-accounting.md): shared physical identity
+  and allocations, custody/title, inventory cost, landed-cost true-ups and realised
+  margin; commodity-specific LNG balance and NGL processing consumers.
+- [ISO settlement modules](iso-settlement-charges.md): one selected market's
+  statements/determinants, bounded charge estimates, corrections, disputes and
+  cash reconciliation before broader charge coverage.
+- [Margin method integration](cross-trade-netting-margin-plan.md): qualified SPAN,
+  SPAN 2, ICE or bilateral method consumers, with independent calls, collateral,
+  account statement reconciliation and cross-margin eligibility.
+- [Financial accounting](accounting-policy-boundary.md) and
+  [currency workflows](currency-and-price-units.md#front-to-back-currency-workflows):
+  selected recognition/cost policies, journals, periods, FX, AP/AR and GL reconciliation.
+
+These are requirements and proposed delivery boundaries, not implemented modules
+or committed completion dates. First contracts, markets, methods and accounting
+policies must be selected with independent synthetic acceptance cases.
+
+## Active modeling and compute workstreams
+
+As of 2026-11-30, storage extrinsic and heat-rate/toll extrinsic modeling,
+assistant/agent browser and Python-terminal tools, and further Swarm mini-grid
+performance/refinement are in progress. See the [README workstreams](../README.md#in-progress)
+and their linked contracts. These statuses are separate from merged capabilities
+and the open PR inventory; no new algorithm, deployment or performance result is
+selected by this roadmap update.
+
+Gas quantity accounting, selected-quantity valuation/accruals, final billing and
+payment records are implemented within their product contracts. WACOG (weighted
+average cost of gas), cost pools, withdrawal/COGS allocation, inventory-inclusive
+gas P&L and a retained shadow P&L matched to physical statements with monetary
+variance reconciliation remain open. Financial accounting books, journals,
+posting periods and qualified US GAAP/FASB or hedge-accounting policies remain
+design work; operational accruals and MTM do not supply them. See
+[accounting coverage](accounting-policy-boundary.md#current-gas-accounting-coverage).
+
+Power already has distinct overdue/delivered valuation measures and fixed/indexed
+physical PPA cash previews, but no accepted PPA cash/payment or ISO statement
+reconciliation workflow. Crude and certified LNG already have commercial
+documents, payment allocation and correction balances. Inventory costing/COGS,
+in-term crude/LNG valuation, full shadow P&L-to-statement reconciliation and
+financial-accounting postings remain open. The
+[commodity coverage matrix](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage)
+records their different quantity, cash and valuation boundaries.
+
+Currency-specific yield curves and discounted USD/GBP/EUR/CAD synthetic examples
+are implemented. FX translation, cross-currency settlement, quanto/compo products
+and an AECO consumer remain open. Volatility smiles, option calibration/Greeks,
+monthly vol/correlation marking, historical covariance and PCA are implemented
+within their separate contracts. Surface-driven booked valuation, automatic smile
+resampling under curve shocks and full skew/volatility/rate/correlation P&L explain
+are not. See [currency scope](currency-and-price-units.md),
+[volatility scope](vol-surfaces.md) and [P&L scope](trading-pnl.md).
+
+## Documentation and current delivery inventory
+
+The [README feature inventory](../README.md#feature-inventory) groups current
+products and workflows; its [pending section](../README.md#pending-merge) records
+the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
+gas amendment/payment extensions, close sweeps and preview startup fixes are now
+merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
+commissions (#415) and remaining profile-timezone instant fields/evidence (#416)
+are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
+Their owning guides identify the PRs and remaining limits. Integrating a PR must
+reconcile those status statements
+under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+
+FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
+products remain outside the implemented power product scope. Current LMP and
+curve support does not establish those contracts or a performance-only blocker.
+See [power scope](power-curve-composition.md#iso-product-boundary).
+Cross-trade netting and cross-margining remain proposed in the linked design
+and implementation plan below.
+
+Proposed extension: [cross-trade netting and cross-margining](cross-trade-netting-margin-plan.md)
+delivers payment netting, bilateral margin and cleared-account margin in separate
+phases. Its [design](cross-trade-netting-margin-design.md) records the policy choices
+and acceptance examples; no agreement, margin model or runtime capability is
+activated by the proposal.
+
+Operating facilities presentation (D412): the exact-version table and selected
+facility schematics expose saved limits. Live operating telemetry, optimized
+dispatch and plan comparison remain separate capabilities.
+D489 shows a gas payment occurrence across the trade's bindings: the days each
+binding holds of its own occurrence and what its payments allocate, in
+its currency, with the suggested split and the allocated total worked out in the
+backend. What is still owed stays in the valuation.
+
+D491 amends a running gas trade with a retained charge from the first day of a
+charge row: a capacity charge is cut between its calendar months and stated
+again unchanged from the effective day. The ticket's preview does not yet check
+the stated terms against a cut charge or a running physical side; recording
+refuses them by name. Remaining, in order: an imbalance cash-out across an
+amendment, then exercise and swing rights.
+
+D493 implements the close-triggered lifecycle sweep: an enrolled close session's
+recorded closes dispatch due futures margin, option expiry and swap determination
+children in explicit books, with a Jobs form, a swept-close report and native, real
+worker and browser qualification. Book- or desk-level policies, a missing-close report
+and an end-of-day status view across sessions are the next steps.
+
+D492 turns on the lifecycle scheduler in the interactive preview: the real
+worker claims saved lifecycle tasks for the baseline and exchange catalogs under
+explicit demo policies, and a native check runs a scheduled automatic option
+expiry through the worker binary. D493 adds the close-triggered sweep; an
+end-of-day status view and hosted scheduler enablement remain later steps.
+
+D484 closes the indexed crude payment, stale-review and assistant entry gaps.
+One external transfer can explicitly allocate to several open obligations.
+After a stale rejection the operator can compare the rejected review's exact
+source identities with the replacement, including unchanged price values.
+The native browser path covers final adjustment, allocated payment, lost-response
+retry, correction and refund.
+
+Indexed crude entry now reports missing published clock captures before loading
+dates and offers only captured publication clocks. Installations whose selected
+sealed reference revisions lack captures still require a separately qualified
+successor publication; the UI fix does not enable those dates by itself.
+
+D485 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
+including separate custody certificates, fixed freight and energy handling,
+Delivery/Billing entry and the N06 correction. Initial payment dates cannot
+precede the discharge-end UTC date, even for load-billed sales. Event pricing, elected tolerances,
+off-spec acceptance, in-term PV and logistics remain subsequent milestones.
+
+D483 lists the operating consumers' records (physical facilities, transport
+capacity, route plans and delivery scopes) in a searchable, sortable table in
+place of a drop-down, and gives each storage facility a backend summary of its
+measured state and an overview of tiles, inventory paths and ratchets. The
+facility quantity ledger's own ledger choice, the gas day position and trade
+delivery day history are still pickers, and the directory's cost at its
+200-facility bound is not yet measured.
+
+D480 records gas delivery operations on each binding of an amended trade,
+through the operation's obligation, and counts facility allocations on each
+binding in the facility ledger. D481 amends a trade that already has
+operations: only operations and current plans dated on or after the effective
+day refuse, and its service accounts continue on the successor binding in the
+same pool. Statements, facility adoptions, route allocation plans, route
+allocations on a kept binding and nomination batches for a carried account are
+exercised across an amendment. Extending an account opened after an amendment
+to the trade's other binding remains. D490 offers a route's allocation choices
+only for trades its read can see, so a later booking no longer refuses an
+earlier view's read.
+
+D477 bills an amended gas trade through the billing worklist, discovery and
+scheduled jobs, each day under the binding that governs it; a job saved before
+an amendment keeps billing the days its terms still govern, and one evaluated
+before the amendment's terms were in force is refused by name and rescheduled
+by the next scan.
+
+D476 records gas payments through the API and a payments panel in the Cash
+tab, one binding at a time, with a suggested split by held gas days for review.
+
+D475 records a gas payment against the binding whose schedule it settles, and
+lets a paid trade be amended from a later day.
+
+D474 adds editable [price-index names](reference-data.md#price-index-names-d474)
+and uses them in reference, publication, contract-price, futures, swap and gas
+presentation. Local checks cover the PostgreSQL 19 schema upgrade, authorization,
+retained identities and browser choices. Existing unnamed indexes retain a
+presentation-only readable fallback until names are explicitly authored.
+
 D473 implements [indexed crude through receipt cash](indexed-crude-cash.md)
 first: monthly assessment pricing, explicit provisional/final terms, exact
 receipt coverage and cumulative rounding, separate documents/payments and
 reviewed same-component credit applications. The bounded local implementation
 qualifies native admission, historical reads, queued risk, UI and populated upgrades.
-Fixed-price LNG receipts/cash follows that gate; in-term valuation precedes
-richer logistics. Neither later milestone is implemented by the crude changes.
+D485 separately implements fixed-price certified LNG receipts/cash, described
+above. In-term valuation and richer logistics remain open; the crude changes do
+not implement those later milestones.
 
 D472 states the effective gas day in the deal ticket's amendment of a running
 gas trade, shows the days each binding keeps, draws a binding's schedule over
 the days it governs and reads each binding's days in Physical operations.
 
 D471 bills an amended gas trade's days under the binding that governs each day,
-and one monthly bill holds the determinations of every binding. Scheduled and
-dispatched lifecycle billing and the billing worklist still read one binding per
-trade and refuse an amended trade by name.
+and one monthly bill holds the determinations of every binding. D477 subsequently
+extends scheduled/dispatched lifecycle billing and the billing worklist to the
+binding governing each day.
 
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: recorded payments,
-lifecycle billing and the billing worklist across bindings; a schedule view of
-a payment that crosses a binding's edge; delivery operations of an amended
-trade; and
-carrying delivery operations, facility and transport links, rights and cash-out
-across an amendment.
+position valued over its own days. Remaining, in order: a schedule view of
+a payment that crosses a binding's edge; and carrying rights and cash-out
+across an amendment. D491 carries a charge cut between its rows.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
@@ -38,7 +205,8 @@ D468 corrects [assistant page reports](assistant-workspace.md#page-identity-and-
 and refresh notifications, with explicit digest coverage and question-time
 provenance. Physical page reader composition, typed delivery controls with
 completion receipts and installed-release application help remain the active
-P45 work. Browser and Python execution research is deferred.
+P45 work. Browser and Python-terminal execution is now a separate in-progress
+workstream (status updated 2026-11-30); its proposed contracts are not runtime qualification.
 
 D467 adds [issue reports](issue-reports.md): a signed-in person sends a reviewed
 report to the installation's one configured tracker and receives the issue's
@@ -62,8 +230,9 @@ quantity and the final published fixing plus the booked spread, with the fixing
 retained by foreign key and a corrected fixing billed under its own cause. The
 fixing is selected by knowledge cutoff, without a market close. Qualification is
 recorded in [verification](verification.md#indexed-gas-billing-d464).
-A monthly bill or invoice, automatic indexed billing, right-dependent payments,
-a list of billed days whose fixing was later corrected and reconciliation with
+Monthly bills are implemented under D465. Commercial invoices, automatic indexed
+billing, right-dependent payments, a list of billed days whose fixing was later
+corrected and reconciliation with
 accrued value remain separate.
 
 D462 adds a desk-specific **Planned workflows** panel and the
@@ -92,7 +261,8 @@ enrollment, pause and retained results. Each cycle reassesses the complete fixed
 window, including late old-day evidence. It does not maintain an incremental
 change feed or move the window implicitly. Qualification is recorded in
 [verification](verification.md#daily-gas-billing-and-processing-d459).
-Indexed/monthly/multisource billing, invoices, accounting, receipt/fuel billing,
+Reviewed indexed billing and monthly bills are implemented under D464–D465.
+Multisource billing, invoices, accounting, receipt/fuel billing,
 exercise/swing-dependent final cash and automatic corrections remain separate.
 
 D458 raises the hosted API's memory limit above the measured peak of a demo
@@ -150,14 +320,18 @@ independently owned gas, including a date that holds no trades. Over books that
 hold gas such a run was refused as an empty scope or, with the known cash of a
 later trade, returned a report; it is now refused for the missing gas policy.
 The two other limits D451 listed were explored and no run reaches them today.
-The database and HTTP checks pass; the real-browser checks have not been run.
+The original checkpoint passed database and HTTP checks without running the
+real-browser suites. Later aggregate CI is recorded in
+[the verification guide](verification.md#reading-the-evidence); it does not add
+unimplemented coverage.
 See [trading P&L](trading-pnl.md#run-and-save) and
 [verification](verification.md#whole-book-pl-dates-without-trades-d452).
 
 D451 corrects P&L runs over whole books, which were refused at commit. Each
 date's exact source is required before its temporary view is restored, and its
-original read deadline stays a commit check. The database and HTTP checks pass;
-the real-browser checks have not been run. See
+original read deadline stays a commit check. The original checkpoint passed
+database and HTTP checks without running the real-browser suites; later aggregate
+CI is recorded in [the verification guide](verification.md#reading-the-evidence). See
 [trading P&L](trading-pnl.md#run-and-save) and
 [verification](verification.md#whole-book-pl-date-sources-d451).
 
@@ -177,7 +351,8 @@ and presentation. See
 D449 admits European exercise on a listed futures option: a product row states
 the style, its series are valued by a Black-76 formula named in the option
 valuation policy, and exercise before expiry is refused. The managed, Python, web,
-database and HTTP checks pass; the real-browser checks have not been run. See
+database and HTTP checks pass. Later full CI passes the registered browser suites,
+but no dedicated European browser fixture is implemented. See
 [futures options](futures-options.md#european-exercise) and
 [verification](verification.md#european-futures-options-d449). An expiry on the
 underlying's last trading day and a margined premium remain designed, not built.
@@ -245,10 +420,12 @@ FX conversion or regional gas product. Full CI and activation remain release gat
 
 D435 requires the [runtime context cutover](ephemeral-context-cutover.md), including
 removal of all four generic stores and their saved-context APIs, owner-specific
-input evidence, fresh construction by every job attempt and an explicit clean
-installation/reseed. The prior D434 partial read migration does not complete this
-contract. Focused local qualification is recorded in the cutover contract. Full
-CI and the fresh hosted installation remain release gates.
+input evidence and fresh construction by every job attempt. The pre-0376
+saved-context transition requires an explicit clean installation/reseed; later
+releases do not repeat it. The prior D434 partial read migration does not complete
+this contract. Focused qualification is recorded in the cutover contract, and the
+[verified hosted baseline](hosted-pilot.md#verified-release-baseline) has crossed
+this boundary with its full CI gate passed.
 
 D432 adds the commercial [gas storage contract](gas-storage-contract.md) at the
 managed level: its own entitlement with daily ratchets, exact feasibility of a
@@ -650,8 +827,9 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. LNG operational
-actuals and other unsupported commodity workflows remain explicitly TBD.
+physical outline with commodity-specific saved conventions. D485 adds LNG
+certificates and billing for the explicitly selected certified cash profile;
+other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;
 financial contracts, permissions and persistence remain their existing owners.
 
@@ -697,6 +875,13 @@ terms and par policy need source-bound typed adapters before assisted filling;
 no financial defaults or generic DOM automation are admitted. Numerical overview
 digests can still refuse oversized results and take the underlying pricing time;
 controls mode is not numerical evidence. Model round trips remain part of latency.
+
+D487 makes physical delivery records and Gas outlook Booked Sides paginated
+tables, retaining the daily sources under monthly summaries. PPA workbench
+periods and native detail show all server-declared months and Sides with bounded
+automatic reads, explicit continuation and the selected pending-actuals policy.
+The browser performs no schedule or financial aggregation. See
+[physical schedule tables](physical-workspace.md#physical-schedule-tables-d487).
 
 D353 consolidates position schedule reads behind the required managed Side
 inspection contract and a registered native source. PPA and ordinary, monthly,
@@ -1247,7 +1432,10 @@ base/up/down cash, delta and gamma, including nonterminating daily-average
 sensitivities. The UI formats those results through backend amount formatting,
 clears them when terms/context change, and never books a trade as a side effect.
 Swap drafts report PV; futures drafts report execution P&L and open exposure.
-Variation-margin processing and full futures settlement PV remain unimplemented.
+That original draft-price milestone did not implement variation margin. The later
+[native futures lifecycle](lifecycle-delivery.md) implements supported VM,
+settlement corrections and surviving cash; portfolio IM and collateral methods
+remain under the proposed margin plan above.
 
 Simple futures contracts are leaf instruments keyed by the exact futures-series
 primary key, independent of the curve recipe. Explicit pricing bindings retain
@@ -1642,6 +1830,12 @@ The next observation-price integration starts with the
 [commodity and forward/settlement acceptance matrix](observation-price-scenarios.md).
 Qualify explicit source combinations before adding booking/pricing behavior;
 existing component tests do not establish end-to-end support.
+
+Schedule tables now offer managed row/column pivots (D488), sharing the Blotter
+field builder. They cover the Side inspector, native PPA details, physical
+intervals and Booked Sides in Gas day position. Saved schedule pivot views,
+charts, subtotals and cell drill-through remain follow-ups; long-term generic
+windowed Side pivot performance needs separate qualification.
 
 ## Milestone 0 — Record and review the design
 
@@ -2048,8 +2242,9 @@ P45 focuses on [responsive page assistance and application knowledge](assistant-
 D468 fixes incorrect identity, selection and refresh reporting. Next compose
 physical-delivery reads under the existing question context, add observed typed
 actions with completion receipts, and supply release-bound application help.
-The proposed browser/Python execution boundary is deferred to later work; no
-external tool is implemented or enabled.
+Browser/Python-terminal execution is in progress as a separate workstream as of
+2026-11-30. The design records proposed boundaries; no merged or enabled external
+tool is established by this status update.
 
 The bounded model-administration extension D213 adds explicit fixed/alias policy
 on immutable capability versions. Alias support keeps exact served-identifier
@@ -2603,8 +2798,8 @@ No production rollout or complete prior-image service recovery is qualified here
 
 The remaining P42 inventory includes collection/reference-command transport
 settings, polling/heartbeat intervals, additional operation-specific presentation
-metadata and consolidation of the retained-context ceiling. These remain planned
-until their named consumers and independent checks are implemented. Financial
+metadata. These remain planned until their named consumers and independent checks
+are implemented. D435 retired the saved-context ceiling target. Financial
 contract bounds, numerical policies and parser safety ceilings stay explicit
 versioned contracts; a configuration table is not a reason to relax them.
 
@@ -2656,7 +2851,42 @@ checks remain necessary to reproduce supported database upgrades. Neither
 migration history nor distinct current operations are duplicate pricing engines.
 
 
-D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping rows private until the complete result is validated. Refreshes and pivot views retain the `progressive` whole-workspace read.
+D268 adds a streamed Blotter valuation (`POST /api/trading/workspace/stream`: start count, complete rows per trade as they finish, totals once at the end). Under D276 the initial trade view uses those frames to show completion progress, keeping valued rows private until the complete result is validated. D479 adds an independently authorized, bounded preview of booked facts during this wait. Refreshes and pivot views retain the `progressive` whole-workspace read.
+
+D478 aligns the initial stream's deadline with the 60-second asynchronous
+workbench read limit and supplies its browser deadline through bootstrap.
+Preparation, valuation and the final authority recheck share that bound.
+This removes the shorter first-navigation cutoff; reducing whole-portfolio
+read latency and hosted release qualification remain separate work.
+
+D479 uses the existing first page of at most 64 booked positions without another
+read or automatic page traversal. Full financial results still publish together.
+Further latency work must measure preparation, database reads, pure valuation,
+wire bytes and rendering separately. Current product runs share a connection
+and mutable request caches, so concurrent enumeration is not supported. D486
+implements bounded Side-row preparation and independent PPA pricing sessions
+after sequential admission. Workers release completed unit graphs while retaining
+reusable admitted prices. Exact serial/parallel parity covers shared retained
+Sides, DST, frozen prices, duplicate unit/measure reuse, ordered failures and
+cancellation. Publication rechecks the exact inputs used in a fresh authorized
+transaction without reconstructing the position directory; controlled revocation
+checks cover stream and progressive reads.
+The [local comparison](verification.md#bounded-ppa-pricing-parallelism-2026-11-29-local)
+measured a 19.5% shorter fully populated browser-grid wait for the combined
+long/multiple-contract workload (11.68 to 9.40 seconds). A separate two-CPU run
+with the 3 GiB API limit completed every workload at a 2.444 GiB charged-memory
+peak, with no memory-limit or OOM events. The unchanged stream-overhead guard
+and corrected historical timezone check pass. This single-request qualification
+does not establish concurrent-user capacity, hosted timings or cold-login latency.
+Compression or another wire format requires a measured transfer bottleneck.
+
+D495 adds catalog-only futures entry and bounded prepared gas/swap pricing.
+Gas summary reads omit inspection-only schedule projections. Shared exact swap
+units retain one evaluation, and sequential hydration/publication surrounds at
+most two pricing workers. PPA frame choices and discount evidence use compact
+identity-preserving projections. The owned mixed-stage benchmark and fresh-login
+browser runner provide repeatable measurements; release qualification must still
+establish the actual hosted timing and the deployment's memory limit.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity
@@ -3038,7 +3268,7 @@ The branch's broader local check completed two concurrent 1,024-path full-PV
 Monte Carlo jobs (24 holdings, five exact valuation scopes, 66 factors) and a
 complete 66-factor book ladder in five numbered parts, with exact direct/worker
 parity and independent tail checks. Node placement was simulated. Longer
-history/scenario evidence originally hit the 30 MB bound. D487 now implements
+history/scenario evidence originally hit the 30 MB bound. D498 now implements
 bounded chunk storage and exact client reconstruction for queued reports up to
 256 MiB, with renewable publication and idempotent completion acknowledgement.
 The previously refused 1,024-path long-history report passed at 36.4 MB with

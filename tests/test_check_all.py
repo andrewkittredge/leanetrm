@@ -65,6 +65,17 @@ class CheckAllTests(unittest.TestCase):
                 with self.subTest(group=group,flag=flag):
                     self.assertEqual(sum(flag in command for command in commands),int(group in ('all',suite)))
 
+    def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
+        helpers = ('tools/check_index_display.py', 'tools/check_index_display_upgrade.py')
+        for group in ('all', 'database', 'reference'):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock postgres/bin'), Path('/managed sdk/dotnet'), Path('/browser executable'),
+                           group=group, run=lambda command, **options: commands.append(command))
+            for helper in helpers:
+                expected = [sys.executable, helper, '--pg-bin', '/stock postgres/bin']
+                self.assertEqual(commands.count(expected), 1 if group in ('all', 'database') else 0, (group, helper))
+
     def test_charge_preview_rejects_other_fixture_suites_before_startup(self):
         for flag in ('--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-indexed-check'):
             with self.subTest(flag=flag):
@@ -583,6 +594,19 @@ class CheckAllTests(unittest.TestCase):
                 self.assertIn('--browser-check',selected[0])
                 self.assertEqual(selected[0][selected[0].index('--browser')+1],'/browser')
 
+    def test_hosted_diagnostic_guards_run_once_with_the_selected_browser(self):
+        for group in ('all', *ALL_GROUPS):
+            calls=[]
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'),Path('/sdk'),Path('/selected browser'),group=group,
+                           run=lambda command,**options:calls.append((command,options)))
+            guards=[(command,options) for command,options in calls if 'tests/browser/hosted-fence.test.mjs' in command]
+            self.assertEqual(len(guards),1 if group in ('all','repository') else 0)
+            if guards:
+                command,options=guards[0]
+                self.assertIn('tests/browser/hosted-benchmark.test.mjs',command)
+                self.assertEqual(options['env']['CHROME_BIN'],'/selected browser')
+
     def test_exercise_right_checks_run_once_in_managed_and_all(self):
         sdk = Path('/selected sdk/dotnet')
         market = 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj'
@@ -595,6 +619,21 @@ class CheckAllTests(unittest.TestCase):
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
 
+    def test_schedule_pivot_business_and_adapter_checks_run_once_in_managed(self):
+        expected = {
+            '--schedule-pivot': 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj',
+            '--schedule-pivots': 'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj',
+        }
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+            for flag, project in expected.items():
+                selected = [command for command in commands if flag in command]
+                self.assertEqual(selected, [['/sdk', 'run', '--no-restore', '--project', project, '--', flag]]
+                                 if group in ('all', 'managed') else [], (group, flag))
+
     def test_futures_option_checks_run_in_the_gate(self):
         commands = []
         run_checks(Path('/stock postgres/bin'), Path('/managed sdk/dotnet'), Path('/browser executable'),
@@ -604,7 +643,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
                           ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
-                          ['--', '--hybrid-monte-carlo-risk'],
+                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
         restores = [c for c in commands if 'restore' in c and c[c.index('restore') + 1] == market]
@@ -709,7 +748,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',

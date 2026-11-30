@@ -1,5 +1,14 @@
 # Heat-rate call option (D431)
 
+## Extrinsic modeling in progress
+
+Broader heat-rate/toll extrinsic modeling is in progress as of 2026-11-30.
+The current daily European spread-call strip already prices option time value
+using power/fuel volatility and correlation. The separately booked thermal toll
+values a supplied feasible operating plan. Neither establishes a stochastic
+optimized toll with intertemporal dispatch/start constraints. New model scope,
+calibration and qualification remain to be documented with its implementation.
+
 Open **New trade → Structured → Heat-rate call option** to book the daily strip.
 Record spread marks through the API, then open the booked trade in the Blotter
 to inspect its exercises and valuation. Select an exercise delivery day under **Underlying
@@ -226,14 +235,14 @@ runs 21 checks:
 
 The default managed suite passes unchanged at 785 checks.
 
-`python3 tools/check_heat_rate_call_storage.py --pg-bin <PostgreSQL 18 bin>`
+`python3 tools/check_heat_rate_call_storage.py --pg-bin <PostgreSQL 19 bin>`
 applies the whole migration chain to an owned database and runs seven checks on
 the booking: authority and closed tables, malformed commands, unselected
 policies and unknown references, exercise ordering and contract coverage,
 request replay, the same-fact no-op, immutability, and position reads at and
 before the booking instant.
 
-`python3 tools/check_spread_mark_storage.py --pg-bin <PostgreSQL 18 bin>` runs
+`python3 tools/check_spread_mark_storage.py --pg-bin <PostgreSQL 19 bin>` runs
 five checks covering publication authority, bounded values, request replay,
 revision order, immutability, historical reads and mixed batches containing a
 superseded mark.

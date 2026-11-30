@@ -1,6 +1,6 @@
 import {powerChoices} from './power-options.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayDate,friendly,timeLabels} from './market-view.js';
+import {displayDate,friendly,timeLabels,referenceName,displayName,distinctChoices} from './market-view.js';
 import type {ReferenceKey} from './swap-observations.js';
 
 type Contract={id:string;from:string;to:string;holidayCalendar:string};
@@ -14,7 +14,7 @@ type Options={zone:()=>string;api:<T>(path:string,body?:unknown)=>Promise<T>;act
 const node=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
 const choice=(id:string)=>node<HTMLSelectElement>(id);
-function options(id:string,values:{value:string;label:string}[],selected?:string,placeholder?:string){const list=placeholder?[{value:'',label:placeholder},...values]:values;choice(id).replaceChildren(...list.map(v=>{const n=el('option',v.label);n.value=v.value;return n;}));choice(id).value=selected&&values.some(v=>v.value===selected)?selected:list[0]?.value??'';}
+function options(id:string,values:{value:string;label:string}[],selected?:string,placeholder?:string){const list=placeholder?[{value:'',label:placeholder},...values]:values;choice(id).replaceChildren(...distinctChoices(list).map(v=>{const n=el('option',v.label);n.value=v.value;return n;}));choice(id).value=selected&&values.some(v=>v.value===selected)?selected:list[0]?.value??'';}
 
 // Rendering and draft editing only. Membership, dates, prices, units and all
 // arithmetic come from the authorized backend operation.
@@ -49,7 +49,7 @@ export function setupPowerView(o:Options){
   function linkedControls(){
     if(!catalog)return;
     let available=powerChoices(catalog.presets,choice('power-product').value);
-    options('power-block',catalog.blocks.filter(b=>available.blocks.includes(b.code)).map(b=>({value:b.code,label:b.name})),choice('power-block').value,'Choose hours…');
+    options('power-block',catalog.blocks.filter(b=>available.blocks.includes(b.code)).map(b=>({value:b.code,label:displayName(b.name)})),choice('power-block').value,'Choose hours…');
     available=powerChoices(catalog.presets,choice('power-product').value,choice('power-block').value);
     options('power-minutes',catalog.intervals.filter(m=>available.intervals.includes(m)).map(m=>({value:String(m),label:m===60?'Hourly':`${m} minutes`})),choice('power-minutes').value,'Choose an interval…');
     applyPreset();
@@ -59,7 +59,7 @@ export function setupPowerView(o:Options){
   function holidayCalendar(){
     const product=catalog?.products.find(p=>p.code===choice('power-product').value),contract=catalog?.curves.find(c=>c.code===choice('power-curve').value)?.contracts.find(c=>c.id===choice('power-contract').value);
     const note=node('power-holiday-calendar');note.textContent=(product?`${friendly(product.calendar.code)} · fixed by published product v${product.version}. Clock: ${friendly(product.clock)}.`:'Choose a published product to see its delivery calendar.')+(contract?` Source index: ${friendly(contract.holidayCalendar)}.`:'');
-    note.title=product?JSON.stringify(product.calendar):'';
+    note.title=product?friendly(product.calendar.code)+' calendar':'';
   }
   function render(result:Preview){
     current=result;node('power-result').hidden=false;
@@ -92,12 +92,12 @@ export function setupPowerView(o:Options){
     clearResult();const source=o.source();snapshotId=source.snapshotId;
     catalog=await o.api<Catalog>('power/catalog',{snapshotId});
     node<HTMLInputElement>('power-money-precision').value=String(catalog.display.money);node<HTMLDetailsElement>('power-advanced').open=false;
-    node('power-guidance').hidden=true;form.hidden=false;node('power-context').textContent=`Market date: ${source.name}`;
-    options('power-product',catalog.products.filter(p=>powerChoices(catalog!.presets).products.includes(p.code)).map(p=>({value:p.code,label:`${p.name} · ${p.code} v${p.version}`})),undefined,'Choose a product…');
-    node('power-unavailable').textContent=catalog.unavailableProducts.map(p=>`${p.name} (${p.code}) is unavailable: ${p.reason}`).join(' ');node('power-unavailable').hidden=!catalog.unavailableProducts.length;
+    node('power-guidance').hidden=true;form.hidden=false;node('power-context').textContent=`Market date: ${displayName(source.name)}`;
+    options('power-product',catalog.products.filter(p=>powerChoices(catalog!.presets).products.includes(p.code)).map(p=>({value:p.code,label:`${referenceName(p.name,p.code)} · Version ${p.version}`})),undefined,'Choose a product…');
+    node('power-unavailable').textContent=catalog.unavailableProducts.map(p=>`${referenceName(p.name,p.code)} is unavailable: ${friendly(p.reason)}`).join(' ');node('power-unavailable').hidden=!catalog.unavailableProducts.length;
     options('power-block',[],undefined,'Choose hours…');
     options('power-minutes',[],undefined,'Choose an interval…');
-    options('power-labels',catalog.hourLabels.map(h=>({value:h.code,label:h.name})));
+    options('power-labels',catalog.hourLabels.map(h=>({value:h.code,label:displayName(h.name)})));
     for(const [id,list] of [['power-price-types',catalog.classifications.priceTypes],['power-timings',catalog.classifications.timings]] as const)node(id).replaceChildren(...list.map(v=>{const n=el('option');n.value=v;return n;}));
     options('power-curve',catalog.curves.filter(c=>c.contracts.length>0).map(c=>({value:c.code,label:o.name(c.code)})),source.curve,catalog.curves.some(c=>c.code===source.curve)?undefined:'Choose a power curve…');
     contracts();linkedControls();
