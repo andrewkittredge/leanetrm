@@ -19,6 +19,13 @@ owned booked schedules and the existing accounting-policy boundary remain in for
 
 ## Decision and contract record
 
+D495 separates futures ticket choices from portfolio valuation and permits at
+most two prepared gas or swap calculations within one admitted Blotter stage.
+Database reads and publication remain sequential. Gas Blotter uses the same
+Instrument valuation without building inspection-only schedules. PPA choices
+and discount receipts project bounded, exact evidence rather than repeating
+complete market frames. See the [decision](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing).
+
 D493: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
 expiry and swap period occurrences of its books at each recorded close in force for one
 session, under each trade's saved policy. SQL lists, assesses and dispatches every page;
@@ -49,8 +56,8 @@ futures-option executions as the first fee consumer. Clearing and optional
 executing brokers are named on each new revision. Versioned schedule rows select
 basis, due rule and rounding. An uncovered fee is unassessed, never zero. A
 determined fee is ordinary trade cash, outside instrument PV and risk.
-The implementation is pending integration; the contract's status table records
-its implemented consumers and remaining limits.
+The contract's status table records implemented consumers and remaining limits;
+hosted activation has separate qualification evidence.
 
 D486 permits bounded PPA calculation workers within one admitted Blotter read.
 Database hydration and discount-provider evidence remain sequential. Workers

@@ -208,6 +208,12 @@ public sealed partial class SwapStore
         (await ScheduledPriceDetail(connection,data,frame,body,instrument,ct)).Value;
     private async Task<(FinancialSwapValue Value,ScheduledResolution Resolved,FinancialSwapEvaluation UnitValue)> ScheduledPriceDetail(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,Guid? instrument,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null)
     {
+        var prepared=await PrepareScheduledPrice(connection,data,frame,body,instrument,ct,schedules,sourceHistories,preparationScope);
+        var evaluated=prepared.Calculate(ct);
+        return(evaluated.Scale(prepared.Resolved.Quantity),prepared.Resolved,evaluated);
+    }
+    private async Task<(ScheduledResolution Resolved,Func<CancellationToken,FinancialSwapEvaluation> Calculate)> PrepareScheduledPrice(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,Guid? instrument,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null)
+    {
         (data,frame)=await ScheduledMarket(connection,data,frame,body.DefinitionRevisionId,ct);
         if(instrument is {} published)body=await RetainedTerms(connection,frame,body,published,ct,schedules);
         else data=await SideCalendarPolicies.Prepare(connection,data,SideCalendarPolicies.Inputs(body),ct);
@@ -219,11 +225,11 @@ public sealed partial class SwapStore
         var context=(await new KnowledgeResolver(manifest.CatalogId).Read(connection,contextId,ct)).Context;
         snapshot=snapshot.WithKnowledge(contextId,SchedulePreview.ParseAt(context.KnownAt));
         var connected=await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,[resolved.Instrument],resolved.Instrument.DependenciesAt(snapshot),CustomCurves.MarketPreparation.ValuationDependencies,ct,sourceHistories:sourceHistories,preparationScope:preparationScope);
-        var evaluated=resolved.Instrument switch {
-            ScheduledFinancialSwap swap=>FinancialSwapValuation.Evaluate(swap,connected.Valuation,connected.Bindings,connected.Authority,mapping,ct),
-            CrossCommodityScheduledSwap cross=>FinancialSwapValuation.Evaluate(cross,connected.Valuation,connected.Bindings,connected.Authority,mapping,ct),
+        FinancialSwapEvaluation Calculate(CancellationToken cancellation)=>resolved.Instrument switch {
+            ScheduledFinancialSwap swap=>FinancialSwapValuation.Evaluate(swap,connected.Valuation,connected.Bindings,connected.Authority,mapping,cancellation),
+            CrossCommodityScheduledSwap cross=>FinancialSwapValuation.Evaluate(cross,connected.Valuation,connected.Bindings,connected.Authority,mapping,cancellation),
             _=>throw Error("swap_definition","Unsupported swap version.")};
-        return(evaluated.Scale(resolved.Quantity),resolved,evaluated);
+        return(resolved,Calculate);
     }
     // A delivery month has started once, on either side, its delivery has begun or a fixing is due. Its payment day follows both.
     internal static ImmutableArray<QuantityPeriod> StartedPeriods(SidedInstrument instrument,DateTimeOffset at)=>

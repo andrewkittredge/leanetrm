@@ -9,8 +9,9 @@ extensions are specified in [physical gas](physical-gas-side.md),
 [certified LNG cash](lng-certified-cash.md). Side inspection is described in
 [Side schedules](side-schedules.md).
 
-The [pending-merge inventory](../README.md#pending-merge) records open PR scope
-as of 2026-11-30; it does not claim those branches are installed. Cross-trade
+The source inventory includes broker commission reporting, profile-timezone
+instant controls and gas cash-out continuity; installed releases have separate
+qualification and activation evidence. Cross-trade
 netting/margin remains a [proposed design](cross-trade-netting-margin-design.md).
 Historical milestone sections below retain their original evidence and bounds;
 use the owning current contracts for subsequent extensions. New PRs must update
@@ -1030,8 +1031,9 @@ view, which the backend says is live and not historical, and an account without 
 permission are told why in a line under the toolbar that the button points assistive technology at,
 never in a tooltip, and no field opens there; a new swap's catalog read is held to the same answer
 (`bookingAllowed`). Choosing a product reads what its form needs and opens it in one action: a
-future's form needs the priced futures catalog, which is a new read of the whole Blotter and closes
-what the panel held, and a swap's needs its catalog and observation choices. A question about
+future's form reads `futures/catalog` without repricing the held Blotter (D495),
+and a swap's needs its catalog and observation choices. Ticket choices and current
+entry authority remain separate from the grid's retained context and values. A question about
 unsaved edits is asked first, before the page is busy, and the panel keeps what it held until the
 form that replaces it is ready. A product whose read fails, whichever product it is and whichever
 read it was, leaves the panel asking for a product with the failure said, never a product with

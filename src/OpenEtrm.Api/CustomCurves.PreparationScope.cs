@@ -8,7 +8,7 @@ public static partial class CustomCurves
 {
     // Owned by one authorized read. Only ordinary base markets enter this scope;
     // instrument-specific fixing admission still runs on every use.
-    internal sealed class PreparationScope
+    internal sealed class PreparationScope(int capacity=int.MaxValue)
     {
         private sealed record Entry(NpgsqlConnection Connection,PreviewDatabase Database,PreviewData Data,
             MarketSnapshot Snapshot,ScheduleContext Context,ImmutableHashSet<CurveRequest> Dependencies,PreparedMarket Market);
@@ -24,8 +24,12 @@ public static partial class CustomCurves
         }
 
         internal void Add(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,MarketSnapshot snapshot,
-            ScheduleContext context,ImmutableArray<CurveRequest> dependencies,PreparedMarket market)=>
+            ScheduleContext context,ImmutableArray<CurveRequest> dependencies,PreparedMarket market)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+            if(entries.Count==capacity)entries.RemoveAt(0);
             entries.Add(new(connection,database,data,snapshot,context,dependencies.ToImmutableHashSet(),market));
+        }
     }
 
     // The saved custom curve versions one authorized read sees, read once on its connection. What a read sees depends only on

@@ -3,8 +3,8 @@
 Product scope: an open source ETRM spanning power, gas, crude, LNG and NGLs,
 with multiple currencies, from trade capture through physical operations, risk,
 settlements and accounting. This is the intended product scope, not a claim
-that every workflow is implemented. Coverage below was reviewed against master
-and the [pending PR inventory](../README.md#pending-merge) on 2026-11-30.
+that every workflow is implemented. Coverage below was reviewed against this
+source tree and its [feature inventory](../README.md#feature-inventory) on 2026-11-30.
 
 **Implemented** means a bounded executable consumer exists; its owning guide
 defines qualification and deployment limits. **Partial** means some stages work.

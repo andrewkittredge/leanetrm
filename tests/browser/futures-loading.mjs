@@ -24,15 +24,21 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await evaluate(`(()=>{const send=window.fetch;window.__loadingOriginalFetch=send;window.__loadingReads=[];window.fetch=window.__workspaceProbe(send,async(input,init,send)=>{
     if(String(input)==='/api/trading/positions'){if(window.__holdFacts){window.__holdFacts=false;await new Promise(resolve=>{window.__releaseFacts=resolve;});}const response=await send(input,init);window.__loadingFacts=await response.clone().json();return response;}
     if(String(input)==='/api/trading/blotter'&&window.__holdChart){window.__holdChart=false;await new Promise(resolve=>{window.__releaseChart=resolve;});}
+    if(String(input)==='/api/futures/catalog'){
+      if(window.__failFullBooking){window.__failFullBooking=false;return new Response(JSON.stringify({code:'request_failed'}),{status:503,headers:{'Content-Type':'application/json'}});}
+      if(window.__denyFullBooking){window.__denyFullBooking=false;return new Response(JSON.stringify({code:'access_denied'}),{status:403,headers:{'Content-Type':'application/json'}});}
+      const response=await send(input,init),data=await response.clone().json();
+      if(window.__holdFullBooking){window.__holdFullBooking=false;await new Promise(resolve=>{window.__releaseFullBooking=resolve;});}
+      if(window.__mismatchFullBooking){window.__mismatchFullBooking=false;delete data.context.knownAt;}
+      if(window.__revokeBooking){window.__revokeBooking=false;data.canBook=false;data.bookingUnavailableReason='Synthetic booking permission withdrawn.';}
+      window.__loadingCatalog={body:JSON.parse(init.body),data};
+      return new Response(JSON.stringify(data),{status:response.status,headers:{'Content-Type':'application/json'}});
+    }
     if(String(input)!=='/api/trading/workspace')return send(input,init);
     const body=JSON.parse(init.body);window.__loadingReads.push({body});
     if(body.bookingCatalog==='directory'&&window.__holdValuation){window.__holdValuation=false;await new Promise(resolve=>{window.__releaseValuation=resolve;});}
     if(body.bookingCatalog==='directory'&&window.__failValuation){window.__failValuation=false;return new Response(JSON.stringify({code:'request_failed'}),{status:503,headers:{'Content-Type':'application/json'}});}
-    if(body.bookingCatalog==='priced_contracts'&&window.__failFullBooking){window.__failFullBooking=false;return new Response(JSON.stringify({code:'request_failed'}),{status:503,headers:{'Content-Type':'application/json'}});}
-    if(body.bookingCatalog==='priced_contracts'&&window.__denyFullBooking){window.__denyFullBooking=false;return new Response(JSON.stringify({code:'access_denied'}),{status:403,headers:{'Content-Type':'application/json'}});}
     const response=await send(input,init),data=await response.clone().json();
-    if(body.bookingCatalog==='priced_contracts'&&window.__holdFullBooking){window.__holdFullBooking=false;await new Promise(resolve=>{window.__releaseFullBooking=resolve;});}
-    if(body.bookingCatalog==='priced_contracts'&&window.__mismatchFullBooking&&response.ok){window.__mismatchFullBooking=false;data.blotter.context.contextId='00000000-0000-0000-0000-000000000002';return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});}
     window.__loadingReads.at(-1).data=data;return response;
   });})()`);
   try{
@@ -98,11 +104,11 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
     await newTrade({click,wait},'swaps');
     await check('choosing a swap does not load a futures booking catalog',`!document.querySelector('#swap-editing').hidden&&!document.querySelector('#position-details').hidden&&window.__loadingReads.length===${count}`);
     await newTrade({click,wait},'futures');
-    await check('choosing futures reloads catalog and holdings under one fresh matching context',`(()=>{const read=window.__loadingReads.at(-1),c=read.data.catalog,b=read.data.blotter;return window.__loadingReads.length===${count+1}&&read.body.bookingCatalog==='priced_contracts'&&read.body.context.snapshotId===${JSON.stringify(selected)}&&c.kind==='priced_contracts'&&c.contracts.length>0&&c.context.contextId===b.context.contextId&&c.context.knownAt===b.context.knownAt&&c.asOf===b.asOf&&!document.querySelector('#futures-new-trade').hidden&&document.querySelector('#position-details-form').contains(document.querySelector('#futures-new-trade'))&&document.querySelector('#futures-contract').options.length===1&&document.querySelector('#futures-contract-commodity').options.length>1;})()`);
+    await check('choosing futures reads a fresh catalog without revaluing or relabelling holdings',`(()=>{const read=window.__loadingCatalog,c=read.data,b=window.__loadingReads.at(-1).data.blotter;return window.__loadingReads.length===${count}&&read.body.snapshotId===${JSON.stringify(selected)}&&c.kind==='priced_contracts'&&c.contracts.length>0&&!!c.context.contextId&&document.querySelector('#futures-page').dataset.pricingContext===b.context.contextId&&!document.querySelector('#futures-new-trade').hidden&&document.querySelector('#position-details-form').contains(document.querySelector('#futures-new-trade'))&&document.querySelector('#futures-contract').options.length===1&&document.querySelector('#futures-contract-commodity').options.length>1;})()`);
     await closeNewTrade({click,evaluate,wait});await startNewTrade({click,wait});
     await evaluate("window.__holdFullBooking=true;document.querySelector('#new-trade-futures').click()");await wait("typeof window.__releaseFullBooking==='function'");
     await evaluate("(()=>{const snapshot=document.querySelector('#snapshot');snapshot.value=[...snapshot.options].find(option=>option.value&&option.value!==snapshot.value).value;window.__releaseFullBooking();})()");await wait(idle);
-    await check('late full catalog cannot open a form for a different selected snapshot, and leaves New trade\'s page with no product chosen, never on one with nothing in it',`!document.querySelector('#error').hidden&&document.querySelector('#futures-new-trade').hidden&&${unchosen}&&document.querySelector('#desk-positions').children.length===0`,"[document.querySelector('#page-title').textContent,document.querySelector('#position-details').dataset.mode,document.querySelector('#error').textContent,document.querySelector('#position-details-view').textContent]");
+    await check('late ticket catalog cannot open a form for a different selected snapshot, and leaves New trade\'s page with no product chosen, never on one with nothing in it',`!document.querySelector('#error').hidden&&document.querySelector('#futures-new-trade').hidden&&${unchosen}`,"[document.querySelector('#page-title').textContent,document.querySelector('#position-details').dataset.mode,document.querySelector('#error').textContent,document.querySelector('#position-details-view').textContent]");
     await set('#snapshot',selected);await wait(idle);
     // Refresh is the Blotter's: New trade's page is left for it, which closes the form.
     await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');await newTrade({click,wait},'futures');await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');
@@ -114,9 +120,12 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
     await check('and the product can then be chosen again',"document.querySelector('#side-panel-title').textContent==='New future'&&!document.querySelector('#futures-new-trade').hidden&&document.querySelector('#error').hidden");
     await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');
     await evaluate('window.__mismatchFullBooking=true');await startNewTrade({click,wait});await click('#new-trade-futures');
-    await check('mismatched full booking context clears rows, keeps the form closed and leaves the page on the choice of a product',`!document.querySelector('#error').hidden&&document.querySelector('#desk-positions').children.length===0&&document.querySelector('#futures-contract').options.length===1&&${choice}`);
+    await check('an incomplete ticket context keeps the form closed and preserves the held grid',`!document.querySelector('#error').hidden&&document.querySelector('#desk-positions').children.length>0&&document.querySelector('#futures-contract').options.length===1&&${choice}`);
     await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');await evaluate('window.__denyFullBooking=true');await startNewTrade({click,wait});await click('#new-trade-futures');
     await check('revoked full booking read clears both workspace data and the futures form, and leaves the page on the choice of a product, its booking choices read again',`!document.querySelector('#error').hidden&&document.querySelector('#desk-positions').children.length===0&&document.querySelector('#futures-form').hidden&&document.querySelector('#futures-contract').options.length===1&&${choice}`,"[document.querySelector('#error').textContent,document.querySelector('#new-trade-product').hidden,document.querySelector('#new-trade-availability').textContent,document.querySelector('#position-details-view').textContent]");
+    await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');await startNewTrade({click,wait});
+    await evaluate('window.__revokeBooking=true');await click('#new-trade-futures');
+    await check('a fresh loss of booking permission replaces the older entry authority without discarding readable positions',"!document.querySelector('#error').hidden&&!document.querySelector('#new-trade-availability').hidden&&document.querySelector('#new-trade-availability').textContent==='Synthetic booking permission withdrawn.'&&document.querySelector('#futures-new-trade').hidden&&document.querySelector('#desk-positions').children.length>0&&document.querySelector('#futures-new').disabled","({availability:document.querySelector('#new-trade-availability').textContent,hidden:document.querySelector('#new-trade-availability').hidden,form:document.querySelector('#futures-new-trade').hidden,rows:document.querySelector('#desk-positions').children.length,disabled:document.querySelector('#futures-new').disabled})");
     // A pivot's chart is read after its rows: while it is read again, the chart on screen is marked stale too.
     await closeNewTrade({click,evaluate,wait});await click('#futures-refresh');await wait("document.querySelector('#futures-page').dataset.pricingState==='complete'&&"+idle);
     await menu('blotter-pivot');await set('#blotter-mode','pivot');await click('#blotter-dimensions input[value="book"]');await click('#blotter-measures input[value="tradeCount"]');

@@ -584,6 +584,19 @@ class CheckAllTests(unittest.TestCase):
                 self.assertIn('--browser-check',selected[0])
                 self.assertEqual(selected[0][selected[0].index('--browser')+1],'/browser')
 
+    def test_hosted_diagnostic_guards_run_once_with_the_selected_browser(self):
+        for group in ('all', *ALL_GROUPS):
+            calls=[]
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'),Path('/sdk'),Path('/selected browser'),group=group,
+                           run=lambda command,**options:calls.append((command,options)))
+            guards=[(command,options) for command,options in calls if 'tests/browser/hosted-fence.test.mjs' in command]
+            self.assertEqual(len(guards),1 if group in ('all','repository') else 0)
+            if guards:
+                command,options=guards[0]
+                self.assertIn('tests/browser/hosted-benchmark.test.mjs',command)
+                self.assertEqual(options['env']['CHROME_BIN'],'/selected browser')
+
     def test_exercise_right_checks_run_once_in_managed_and_all(self):
         sdk = Path('/selected sdk/dotnet')
         market = 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj'

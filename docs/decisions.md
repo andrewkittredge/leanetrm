@@ -9529,6 +9529,66 @@ instrument PV, risk or margin.
 Schedule rows are maintained under `ManageAgreements`. See
 [execution commissions](execution-commissions.md).
 
+## D495 — Ticket catalogs and bounded prepared Blotter pricing
+
+Opening a new futures ticket reads the existing authorized `futures/catalog`
+operation. It does not request a combined portfolio valuation. Ticket choices
+and their current entry authority have a separate lifetime from the held grid;
+they cannot relabel its values, context or rights. Account, selection, generation
+and navigation are checked after both the response and panel transition. A
+current access denial clears protected state; a late denial cannot clear a newer
+read. A fresh loss of booking permission supersedes older entry authority even
+when the failed ticket returns to the instrument chooser.
+Its draft curve read also belongs to the ticket. Entry does not reuse the held
+grid's curve cache; repeated pricing within that ticket reuses its own exact curve.
+
+Within each gas or swap Blotter stage, preparation stays on the admitted
+connection and at most `min(2, Environment.ProcessorCount)` calculations run at
+once. The queue bounds prepared inputs and completed results as well as running
+work. Preparation never continues across a yielded result, so the stream's
+authority check uses an idle connection. Whole-trade output, product ordering,
+position-specific refusals and the first failure's original order remain stable.
+Cancellation, publication failure and enumerator disposal join all workers before
+the read and its evidence collector close. Existing product enumeration and PPA
+worker limits remain unchanged; these worker pools do not run simultaneously.
+
+Swap unit reuse keeps its existing exact definition/economics/binding/instrument
+keys. Repeated positions share one pending or completed evaluation; settlement
+lifecycle remains per binding. The first pricing worker supplies the shared
+evaluation's cancellation token. It must not retain a preparation iterator's
+linked token, which can be disposed before the last worker completes. Prepared
+markets are shared; mutable Side contexts and discount providers belong to their
+individual calculation. Request caches, retained schedule attachment, source
+history and all database access remain on the preparation path.
+
+Gas summary preparation is shared with the full trade valuation. Blotter projects
+PV, Side contributions, lifecycle components, unassessed days and exercise/swing
+results from that same Instrument PV. It does not build delivery-row displays,
+meter labels or inspection schedule tables. Booking, inspection and schedule
+consumers retain their full projections and their own required reads.
+The gas run also reuses the existing ordinary-market preparation scope with a
+two-entry bound. Exact source, context, snapshot and dependency identity remains
+required, and each trade still admits its own active fixings. Eviction removes
+only the cached reference; an active worker keeps its immutable prepared market.
+Knowledge coordinates are resolved lazily once in the same admitted gas read,
+with complete certified coordinates and the frame's correlation and business
+date checked before reuse. Per-trade program/source admission and fresh frame
+and final publication authorization remain unchanged.
+
+PPA frame discovery returns every authorized frame's exact selection metadata,
+including bundle and close identity, without copying its dense observation and
+curve-membership arrays. The complete frame stays server-side and retains the
+same authority checks. Discount receipts keep each exact curve and snapshot once,
+with payment evidence referring to that identity while preserving factor, timing,
+pillars, observations and source. Conflicting inputs under one identity refuse.
+The complete-response byte limit and all numerical policies remain unchanged.
+
+The owned [benchmark tools](hosted-journey-benchmark.md) distinguish preparation,
+observed product-stage arrival intervals, full-grid paint and ticket readiness.
+Performance and memory qualification must name the exact workload, artifacts,
+environment and limits; synthetic measurements do not establish hosted latency
+or concurrent-user capacity.
+
 ## D496 — A commission line states unpaid and paid commission beside gross P&L
 
 Decided by the owner, 2026-11-30. D494 reports a determined commission as its own

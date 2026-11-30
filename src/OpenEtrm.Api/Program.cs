@@ -1123,7 +1123,7 @@ api.MapGet("/ppa/frames",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
 {
     if(session.MarketContext is not null)throw new MarketDataException("ppa_historical","PPA frames use explicit current-session bundle selection.");
     var frames=await ppaStore.FramesRead(connection,session.Frames.Values.Where(f=>f.ContextId is null).OrderBy(f=>f.At).ThenBy(f=>f.Id),ct);
-    var bytes=PpaStore.Response(frames);
+    var bytes=PpaStore.Response(PpaStore.FrameChoices(frames));
     await ppaStore.Recheck(connection,null,ct);
     foreach(var frame in frames)await ppaStore.Recheck(connection,frame,ct);
     return (IResult)new PpaJsonResult(bytes,200);

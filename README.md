@@ -32,9 +32,9 @@ recorded in [the plan](docs/plan.md).
 
 ## Feature inventory
 
-Inventory checked against master and open PRs on **2026-11-30**. Implemented
-capabilities are grouped below; pending merges follow separately. The hosted
-release may lag both. Each linked guide defines the supported contract and limits.
+Inventory checked against this source tree on **2026-11-30**. Implemented
+capabilities are grouped below. Hosted activation is qualified separately; each
+linked guide defines the supported contract and limits.
 
 [Integration PR #409](https://github.com/zerodrift/leanetrm/pull/409) is merged:
 schedule tables/pivots, facility diagrams, gas amendment/payment extensions,
@@ -62,6 +62,13 @@ are included in the implemented inventory.
   margin, final settlement and qualified physical-delivery handoffs have explicit
   lifecycle policies. See [exchange futures](docs/exchange-futures.md) and
   [delivery and settlement](docs/lifecycle-delivery.md).
+- **Execution commissions:** clearing/executing broker references, versioned fee
+  schedules and determined fee cash for futures and listed futures-option
+  executions. Missing coverage is explicitly unassessed. Holdings and the Blotter
+  state unpaid and paid commissions by exact currency; trading P&L states
+  commission payments separately from economic P&L and still refuses futures
+  holdings. Net P&L, book/pivot commission totals and exercise/assignment fees
+  remain outside scope. See [execution commissions](docs/execution-commissions.md).
 - **Scheduled swaps:** persistent booking, amendments and inspection of up to 120
   monthly periods per side, with explicit quantities, observations, payment rules
   and discounting. Running amendments lock started months and change eligible
@@ -96,7 +103,10 @@ are included in the implemented inventory.
   independent physical and payment forecasts; started trades retain remaining
   value, accrued unsettled cash and payments under the selected policy. Running
   amendments preserve earlier bindings and facts, and eligible service accounts
-  carry forward within their pool. Retained charges can be cut between payment
+  carry forward within their pool. Imbalance cash-out values and settles each
+  binding's own days; an eligible carried account continues month-to-date. Any new
+  account lacking its eligible opening balance leaves the whole mid-month opening
+  month unassessed. Retained charges can be cut between payment
   rows when successor economics are unchanged. Later operations, rights and cuts
   inside charge rows constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
@@ -246,10 +256,10 @@ are included in the implemented inventory.
   Incoterms and fixed consideration. Retained trading views and interactive/queued
   risk support contractual PV before loading starts. A separate certified-cargo
   profile records load/discharge certificates, fixed-price determinations, freight
-  and handling, documents, allocated payments and corrections. Certified energy
-  can exceed the unchanged booked forecast. In-term valuation, cargo inventory
-  costing, boil-off/loss attribution, off-spec acceptance and richer logistics
-  remain open. See
+  and handling, documents, allocated payments and corrections; legacy bookings
+  retain forecast-only terms. Certified energy can exceed the unchanged booked
+  forecast. In-term valuation, cargo inventory costing, boil-off/loss attribution,
+  off-spec acceptance and richer logistics remain open. See
   [the cargo contracts](docs/physical-lng.md) and
   [certified cargo cash](docs/lng-certified-cash.md).
 - **Physical operations:** gas and crude workflows are worked under
@@ -407,7 +417,13 @@ statement reconciliation and financial-accounting work for each.
 ### Workbench, history and access
 
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
-  pricing memory and parallel PPA calculations. Filters, pivots, saved views,
+  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  new future reads its current catalog without repricing the portfolio. PPA frame
+  choices and discount receipts avoid repeating dense market inputs. The
+  [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
+  sign-in, complete grid paint, curve rendering and booking-form readiness;
+  [synthetic results](docs/verification.md#futures-entry-bounded-blotter-pricing-and-ppa-responses-d495)
+  do not establish hosted latency or concurrent-user capacity. Filters, pivots, saved views,
   charts, exports, docked trade details,
   pop-out, maximize/restore for every pane, shared portfolio/book selectors, personal
   sidebar pins and backend-prepared close-out drafts. Side schedule tables show
@@ -469,46 +485,17 @@ statement reconciliation and financial-accounting work for each.
   separate administration permissions, account-owned display preferences, explicit
   process/connection budgets, and server-supplied risk/request limits. Timestamp
   displays and manual instant entry use the profile timezone, including knowledge
-  cutoffs, trade tickets and physical views; contractual dates and market clocks
+  cutoffs, trade tickets and physical views. Repeated local hours require an
+  explicit offset choice, while contractual dates and market clocks
   retain their own meaning. See [time and schedules](docs/time-and-schedules.md).
   Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
-## Pending merge
-
-Open PR scope checked on **2026-11-30**. These features are included in the delivery
-inventory but are not yet claims about master or the hosted release.
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
-#415, #416 and #420, including commission reporting, retry/upgrade compatibility
-fixes and the explicit mixed-account gas opening-month rule.
-
-- **Execution commissions:** clearing/executing broker references, versioned fee
-  schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Holdings and the Blotter state unpaid
-  and paid commissions by exact currency; trading P&L states commission payments
-  separately from economic P&L. Net P&L, book/pivot commission totals and
-  exercise/assignment fees remain follow-up work.
-  [#415](https://github.com/zerodrift/leanetrm/pull/415).
-- **Profile timezone completion:** remaining instant controls and evidence labels
-  use the selected profile timezone while preserving exact API instants. Ambiguous
-  repeated hours require an explicit choice; contractual dates and market clocks
-  keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
-  and [#416](https://github.com/zerodrift/leanetrm/pull/416).
-- **Gas cash-out across running amendments:** an imbalance cash-out no longer
-  refuses a running amendment. Each binding values and settles its own gas days
-  of a cut month; a month-to-date balance continues only through a carried
-  account of our legal entity from a side that ran month-to-date the day before,
-  and a changed statement basis refuses. The whole mid-month opening month stays
-  unassessed if any new account lacks its eligible opening balance. Swing and
-  exercise rights still refuse.
-  See [gas contracts](docs/physical-gas-side.md) and
-  [#420](https://github.com/zerodrift/leanetrm/pull/420).
-
 ## In progress
 
 Development status as of **2026-11-30**; these workstreams are separate from the
-open PRs above and do not establish merged or deployed capabilities.
+implemented inventory above and do not establish deployed capabilities.
 
 - **Assistant/agent browser and Python terminal:** execution tools are in progress,
   separate from the existing page reads, typed navigation and reviewed business

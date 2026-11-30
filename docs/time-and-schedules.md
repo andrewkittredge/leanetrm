@@ -1,19 +1,16 @@
 # Time, delivery calendars and TOU
 
-## Pending profile-timezone completion
+## Profile-timezone instant controls
 
-As of 2026-11-30, [#416](https://github.com/zerodrift/leanetrm/pull/416) extends
-profile-timezone presentation to remaining publication, trade/physical, facility,
+Profile-timezone presentation covers publication, trade/physical, facility,
 exercise and payment instant controls and readable evidence. Managed resolution
 preserves exact UTC instants and requires an explicit offset for a repeated local
 hour. Resolved instants reformat when the profile zone changes while other draft
 terms remain; unresolved local entries require re-entry, and stale resolutions
 cannot submit edited requests. Contractual dates, market clocks and literal
-interchange/authorization evidence retain their own semantics. This is pending
-branch scope, not a claim about master or a deployed release. Integration is
-pending through [#417](https://github.com/zerodrift/leanetrm/pull/417); the exact
-source head passed its required checks, while the expanded integration requires
-its own current-head checks before merge.
+interchange/authorization evidence retain their own semantics. Qualification is
+recorded in [verification](verification.md); implemented source capability does
+not establish hosted activation.
 
 Status: baseline approved for implementation and publication on 2026-10-16.
 These are baseline contracts, not a claim that every combination is implemented.

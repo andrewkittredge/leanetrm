@@ -244,6 +244,11 @@ positions and native booking operations remain in the common Blotter.
   the dock, with the Blotter's read kept behind it; a booked trade is followed
   here, where its position opens. The pop-out Blotter, which has no sidebar,
   keeps new futures and swaps in its details pane.
+- A new future reads the authorized `futures/catalog` operation without rerunning
+  the portfolio valuation (D495). Its catalog cannot relabel held values. On the
+  main New trade page, current entry authority and the draft curve cache are
+  separate from the held Blotter. Stale or incomplete catalog responses cannot
+  open a ticket; current access denial clears protected data.
 - Futures and swap amendment editors keep **Preview changes** and **Save
   amendment** together in a sticky action bar. Saving is enabled only after
   the current terms have been previewed and explicitly confirmed. Editing
@@ -277,6 +282,12 @@ positions and native booking operations remain in the common Blotter.
   valuation retain their independently captured contexts; only a historical read
   requires the identical context. The final report replaces the whole preview.
   Refreshes and pivot views retain the whole-workspace read.
+- Gas and swap stages prepare on the admitted connection and overlap at most two
+  calculations while preserving row order and exact valuation inputs. Cancellation
+  joins all workers before the read closes. Gas summaries omit inspection-only
+  schedule projections; full trade inspection retains them. See
+  [D495](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing)
+  and the [repeatable benchmark](hosted-journey-benchmark.md).
 - A failed valuation keeps the toolbar usable and shows the reason and a
   Retry in the grid area. A failed count of the positions, read beside the
   valuation, is said as the count's own failure, with its reason and Retry. A refresh of an already loaded Blotter keeps the

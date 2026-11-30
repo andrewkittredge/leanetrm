@@ -1,5 +1,67 @@
 # Local verification and continuous integration
 
+## Futures entry, bounded Blotter pricing and PPA responses (D495)
+
+On 30 November 2026, the synthetic mixed-product benchmark compared master
+`7bfd16db` with the performance/PPA changes retained at `01375df5`. This is a
+performance/PPA checkpoint; the later commission/gas integration has separate
+correctness results below. Both API builds used .NET SDK 10.0.402 Release and
+runtime 10.0.13 on Linux 7.0.14 aarch64, with PostgreSQL 19.0 in a separate owned
+container. The API had two CPUs, a 3 GiB memory limit and no swap. Five measured
+workspace/stream pairs followed warm-up; separate stage observations also used
+five samples. No other qualification workload ran during either measurement.
+
+The workload has 63 positions: eight futures sharing one contract, sixteen
+financial swaps over four contracts, eight heat-rate swaps over two contracts,
+five short PPAs over four contracts, and 26 distinct gas contracts. Each gas
+contract has two 31-day physical schedules and one fixed payment. There is one
+retained close and one base scenario. The exposed work counters show one futures
+contract, six swap valuations for 24 swap trades, one supplemental market load
+and five PPA bindings. Every stream equals its complete workspace, all positions
+are valued, and gas totals also match independent cash arithmetic.
+
+| Measurement | Base | Candidate |
+| --- | ---: | ---: |
+| Complete stream, median | 6.148 s | 5.693 s |
+| First rows, median | 1.465 s | 1.415 s |
+| Complete workspace, median | 6.012 s | 5.515 s |
+| Gas stage arrival interval, median | 4.077 s | 3.718 s |
+| Futures catalog, median | 0.177 s | 0.161 s |
+| API process RSS, maximum sampled at 100 ms | 556,191,744 B | 540,504,064 B |
+| API container memory peak observed | 487,661,568 B | 445,186,048 B |
+
+The complete stream improved by 7.4% in this workload. Neither run recorded an
+OOM event or CPU throttling. Gas preparation remains the largest stage. Stage
+arrival intervals include reads, preparation, pricing and transport; they are
+not CPU profiles. These small synthetic samples do not establish hosted latency
+or a percentile distribution. Futures entry now requests the catalog instead of
+the complete workspace; the hosted browser journey must measure the resulting
+user-visible improvement separately.
+
+Focused correctness checks used macOS arm64, .NET SDK 10.0.402, PostgreSQL 19.0
+and Chrome for Testing. The complete Blotter-loading preview passed, including
+360 browser checks and its native HTTP, authority, storage and swap projection
+checks. Futures entry reads one fresh catalog without portfolio repricing,
+preserves held rows, rejects stale/incomplete/denied reads and obtains a fresh
+draft curve before reusing it within that ticket.
+
+Focused native checks cover ordered overlap with at most two prepared items,
+early-disposal/cancellation joins, exact single-flight swap evaluation, market
+cache eviction and unchanged retained graphs, and refusal of altered gas
+knowledge coordinates. PPA response checks retain all frame metadata and exact
+discount evidence while reducing the synthetic frame response from 30,685,927
+to 11,111 bytes and discount evidence from 34,421,524 to 243,392 bytes. The native
+PPA scenario passed 33 PPA, 34 break-even and 38 settlement checks, including an
+independent exact discount-factor/PV/root/sensitivity example.
+
+Thirteen hosted diagnostic guard/paint checks passed, including real-browser
+popup and worker interception. The repository CI group now runs the request
+guards; all 52 gate-runner checks passed. Diagnostic output remains private and
+the runner neither fills nor submits trade bookings. The synthetic gas oracle
+requires every seeded trade exactly once before comparing independent values;
+its regression rejects missing, duplicate, misidentified and incorrect rows.
+Independent adversarial review found no remaining actionable issues.
+
 ## Schedule pivots (D488, local)
 
 Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
@@ -142,7 +204,7 @@ that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)
 
-The pending integration retains broker commissions in migrations 0441–0443 and
+This source retains broker commissions in migrations 0441–0443 and
 adds the reader-only `0445_commission_cash_ledger.sql` after gas migration 0444.
 Isolated checks used stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3
 on macOS. They establish source qualification, not deployment:
@@ -171,6 +233,26 @@ bindings, and predecessor body/configuration/ACL drift refused. The native probe
 uses the exchange fixture's own risk identity, matching its HTTP principal with
 no additional grants. These checks run in the existing required exchange gate;
 the full combined required CI remains a separate merge gate.
+
+### Combined Blotter and financial integration
+
+The local combination of D495 with D494/D496/D497 passed API/check/worker builds
+with no warnings, 232 repository checks, standalone dependency checks and all
+2,653 frontend checks with no failures or skips. Managed checks passed bounded
+pricing overlap, ordered failures, joined cancellation, exact gas context,
+market reuse, PPA response limits, broker compatibility and commission/P&L
+arithmetic.
+
+The combined native API passed the original 67 broker/schedule/determination
+checks plus 18 futures reporting checks. Its paid-option fixture again passed
+seven reporting checks and the populated rollback-only ledger upgrade proof.
+All 108 native gas checks passed, including the independently calculated mixed
+carried/new-account case through the parallel Blotter: each binding appears
+once, retained assessed cash is 1520, and the successor's two days stay
+unassessed. Every owned API/database fixture was removed. Migrations 0001–0440
+remain unchanged; the only new migrations are 0441–0445. Independent merge and
+public-diff review found no remaining blocker. Final current-master required CI
+is still a separate merge gate; these results do not establish hosted activation.
 
 ## Imbalance cash-out across a running amendment (D497)
 

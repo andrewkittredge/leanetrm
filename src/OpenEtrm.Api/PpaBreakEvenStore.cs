@@ -16,6 +16,7 @@ public sealed record PpaBreakEvenRequest([property:JsonRequired]Guid SnapshotId,
 
 internal sealed class PpaBreakEvenStore(PreviewDatabase database,PpaStore trades)
 {
+    internal static object DiscountEvidence(ImmutableArray<PortfolioDiscountEvidence> payments)=>DiscountEvidenceProjection.Create(payments,"ppa_discount_evidence");
     internal static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web){Converters={new ExactDecimalJsonConverter()}};
     internal static object Capabilities=>new{implementation=PpaBreakEvenPlan.Implementation,operation="ppa/break-even",label="Model break-even price",
         scope="unbooked_draft",permission="ReadTrades",compositions=new[]{"fixed_physical","virtual_fixed_for_floating"},selectedRole="strike_payment",priceTerm="flat",
@@ -58,7 +59,7 @@ internal sealed class PpaBreakEvenStore(PreviewDatabase database,PpaStore trades
                 basis=plan.Basis.Select((i,n)=>new{strike=n.ToString(),instrumentId=i.Id,identity=DefinitionIdentity.For(i).Digest,memberships=i.Memberships.Select(m=>new{role=PpaCompiler.Role(m.Slot.Role),m.Slot.Ordinal,sideId=m.Side.Id,identity=DefinitionIdentity.For(m.Side).Digest})}),
                 sideIdentityScope="request_local_basis_variants; not persisted side definitions",
                 inputs=PpaStore.InputReceipt(prepared,context,request.PendingActuals),discountFactors=result.Factors.Select(f=>new{f.Payment,f.DiscountFactor,f.Source,snapshot=f.Snapshot.Id}),
-                discountInputs=PpaReads.DiscountInputs(prepared.Discounting),solver=PpaBreakEvenPlan.Implementation,quotePolicy=plan.QuoteRounding},
+                discountInputs=DiscountEvidence(PpaReads.DiscountInputs(prepared.Discounting)),solver=PpaBreakEvenPlan.Implementation,quotePolicy=plan.QuoteRounding},
             profiles=PpaPricingProfile.Create(plan,result),
             profileDefinition="Operating-month groups per side, quantity state, economic class, coverage and due date. Effective prices are quantity-weighted gross value / quantity / coefficient, including declared adders and multipliers, in currency per quantity unit. Zero quantity has no implied price. Physical value is not cash. No volumes are summed across sides.",
             work=new{session.RowEvaluations,session.UniqueSideCalculations,session.UnitValuations,prepared.Inputs.SeriesValidations,prepared.Inputs.SeriesSelections}},Json);

@@ -62,17 +62,15 @@ are not. See [currency scope](currency-and-price-units.md),
 
 ## Documentation and current delivery inventory
 
-The [README feature inventory](../README.md#feature-inventory) groups current
-products and workflows; its [pending section](../README.md#pending-merge) records
-the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
-gas amendment/payment extensions, close sweeps and preview startup fixes are now
-merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions and their cash/P&L reporting (#415), remaining profile-timezone
-instant fields/evidence (#416), and running-amendment gas cash-out continuity
-with the explicit opening-month policy (#420) are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
-Their owning guides identify the PRs and remaining limits. Integrating a PR must
-reconcile those status statements
-under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+The [README feature inventory](../README.md#feature-inventory) groups this source
+tree's implemented products and workflows. It includes schedule pivots, facility
+diagrams, gas amendment/payment extensions, close sweeps, execution commissions
+and their cash/P&L reporting, profile-timezone instant controls and evidence,
+and running-amendment gas cash-out continuity with the explicit opening-month
+policy. The owning guides state supported consumers and remaining limits;
+hosted activation requires separate exact-artifact qualification. Changes must
+reconcile those status statements under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
 
 FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
@@ -2894,6 +2892,14 @@ peak, with no memory-limit or OOM events. The unchanged stream-overhead guard
 and corrected historical timezone check pass. This single-request qualification
 does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
+
+D495 adds catalog-only futures entry and bounded prepared gas/swap pricing.
+Gas summary reads omit inspection-only schedule projections. Shared exact swap
+units retain one evaluation, and sequential hydration/publication surrounds at
+most two pricing workers. PPA frame choices and discount evidence use compact
+identity-preserving projections. The owned mixed-stage benchmark and fresh-login
+browser runner provide repeatable measurements; release qualification must still
+establish the actual hosted timing and the deployment's memory limit.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity
