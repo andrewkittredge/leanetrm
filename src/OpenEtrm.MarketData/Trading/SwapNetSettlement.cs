@@ -15,9 +15,13 @@ public static class SwapNetSettlement
 {
     public const string Policy="explicit_same_due_swap_net_v1";
     public static SwapNetPlan Calculate(ImmutableArray<SwapNetCandidate> candidates,ImmutableArray<SwapNetAllocation> allocations,ExactMoney cash,string policy)
+        => CalculateAllocations(candidates, allocations, cash, policy, true);
+
+    internal static SwapNetPlan CalculateAllocations(ImmutableArray<SwapNetCandidate> candidates,
+        ImmutableArray<SwapNetAllocation> allocations, ExactMoney cash, string policy, bool sameTrade)
     {
-        static MarketDataException Invalid()=>new("settlement_net_allocation","Select explicit eligible gross balances in one trade, exact currency, parties and due instant, with conserved signed allocations.");
-        if(policy!=Policy||cash is null||candidates.IsDefault||allocations.IsDefault||candidates.Length is <2 or >256||
+        static MarketDataException Invalid()=>new("settlement_net_allocation","Select eligible gross balances with identical exact currency, parties and due instant, and conserved signed allocations.");
+        if(policy!=(sameTrade?Policy:CrossTradeSwapNetting.Policy)||cash is null||candidates.IsDefault||allocations.IsDefault||candidates.Length is <2 or >256||
             candidates.Length!=allocations.Length||allocations.Any(a=>a is null)||candidates.Any(c=>c is null||c.Contribution is null||c.Terms is null)||
             candidates.Select(c=>c.Contribution.Id).Distinct().Count()!=candidates.Length||
             !candidates.Select(c=>c.Contribution.Id).ToHashSet().SetEquals(allocations.Select(a=>a.DeterminationId))||
@@ -33,7 +37,7 @@ public static class SwapNetSettlement
         foreach(var candidate in candidates)
         {
             var c=candidate.Contribution;var amount=allocations.Single(a=>a.DeterminationId==c.Id).Amount;
-            if(candidate.TradeId!=first.TradeId||candidate.Terms!=terms||c.DueAt!=first.Contribution.DueAt||
+            if(candidate.TradeId==Guid.Empty||sameTrade&&candidate.TradeId!=first.TradeId||candidate.Terms!=terms||c.DueAt!=first.Contribution.DueAt||
                 c.Id==Guid.Empty||amount is null||amount.Currency!=cash.Currency||c.Amount.Currency!=cash.Currency||c.Applied.Currency!=cash.Currency||
                 amount!=ExactMoney.FromMoney(amount.ToMoney(terms.Rounding.Format))||Sign(amount)==0||Sign(amount)!=Sign(c.Outstanding)||
                 Sign(c.Outstanding.Subtract(amount))!=0&&Sign(c.Outstanding.Subtract(amount))!=Sign(c.Outstanding))throw Invalid();

@@ -88,6 +88,9 @@ const string malformed="The request is incomplete or malformed.";
 (int Status,string Code,string Message) Failure(Exception e,PathString apiPath,HttpContext context)=>e switch
 {
     MarketDataException m when m.Code=="desk_profile_changed"=>(409,m.Code,m.Message),
+    PostgresException p when p.MessageText.StartsWith("netting_",StringComparison.Ordinal) =>
+        (p.SqlState=="42501"?403:p.MessageText.Contains("conflict",StringComparison.Ordinal)||p.MessageText=="netting_stale_preview"?409:422,p.MessageText,
+        p.MessageText switch { "netting_allocation"=>"Allocations must match eligible gross balances and the exact observed net amount.", "netting_backdated_unsupported"=>"Choose an effective time no earlier than the latest affected settlement activity.", "netting_group_reversal_required"=>"Reverse this payment from Cross-trade netting so all applications remain consistent.", _=>"Refresh the agreement and trade balances, then review the explicit settlement terms again." }),
     PostgresException p when p.MessageText.StartsWith("desk_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "desk_stale" or "desk_request_conflict"?409:422,p.MessageText,BilateralDesk.Error(p.MessageText)),
     PostgresException p when apiPath.StartsWithSegments("/api/desk") && (p.SqlState.StartsWith("22",StringComparison.Ordinal)||p.SqlState.StartsWith("23",StringComparison.Ordinal))
@@ -2439,6 +2442,17 @@ api.MapPost("/gas/billing/determine",(HttpContext c,GasBillingDetermineRequest b
  if(!TradingReadSelection.IsWorking(session,GasCashBillingStore.RequirePreview(body).Context))throw new MarketDataException("historical_read_only","Return to working data before determining billing.");
  return Results.Ok(await gasBilling.Determine(connection,Frame(session,body.Preview.Context.SnapshotId),body,ct));
 },c.RequestAborted)));
+var crossNetting = new CrossTradeNettingStore(database);
+api.MapPost("/swaps/netting/read", (HttpContext c, CrossNetReadRequest body) => TradingRead(c, body.Context ?? throw new MarketDataException("netting_context","Select an explicit swap context."),
+ (connection, view, ct) => tradeReads.ReadBound(connection, view, () => crossNetting.Read(connection, view.CalculationFrame, body, ct), ct), expectedConvention: SwapStore.Convention));
+api.MapPost("/swaps/netting/preview", (HttpContext c, CrossNetPreviewRequest body) => TradingRead(c, body.Context ?? throw new MarketDataException("netting_context","Select an explicit swap context."),
+ (connection, view, ct) => tradeReads.ReadBound(connection, view, () => crossNetting.Preview(connection, view.CalculationFrame, body, ct), ct), expectedConvention: SwapStore.Convention));
+api.MapPost("/swaps/netting/record", (HttpContext c, CrossNetCommand body) => Locked(c, session => database.WithIdentity(Profile(session), "AmendTrade", async (connection, ct) => {
+ if (body.Preview?.Context is not {} selected || !TradingReadSelection.IsWorking(session, selected)) throw new MarketDataException("historical_read_only", "Return to working data before recording netting.");
+ return Results.Ok(await crossNetting.Record(connection, Frame(session, selected.SnapshotId), body, ct));
+}, c.RequestAborted)));
+api.MapPost("/swaps/netting/status", (HttpContext c, FuturesStatusRequest body) => Locked(c, session => database.WithIdentity(Profile(session), "ReadTrades",
+ async (connection, ct) => Results.Ok(await crossNetting.Status(connection, body.OperationId, ct)), c.RequestAborted)));
 var gasBills=new GasBillStore(database);
 api.MapPost("/gas/bills/read",(HttpContext c,GasBillReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_bill_context","Supply the selected bill context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBills.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));

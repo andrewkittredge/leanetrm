@@ -71,9 +71,16 @@ are included in the implemented inventory.
   quantity ratio, including heat-rate swaps. Each Side keeps its own observation
   calendar, projection, spread and payment dates. Units are converted explicitly;
   no cross-currency payment is inferred. See [factor swaps](docs/factor-swaps.md).
-- **Swap settlement:** opt-in immutable determinations, corrections, gross/net
-  allocations, manual cash recording, reversals and a closing-context P&L bridge;
-  see [the bounded lifecycle](docs/swap-settlement.md)
+- **Swap settlement:** opt-in immutable determinations, corrections, same-trade
+  gross/net allocations, manual cash recording, reversals and a closing-context
+  P&L bridge; see [the bounded lifecycle](docs/swap-settlement.md).
+- **Cross-trade swap netting (implemented on this branch):** explicit versioned
+  agreements combine eligible obligations into one observed settlement, including
+  partial and zero-net discharge, allocation repair and group reversal.
+  **Lifecycle → Cross-trade netting** uses shared filterable, sortable tables for
+  agreements, obligations and settlement history, with paging and row details.
+  See the [implemented contract and workflow](docs/cross-trade-swap-netting.md).
+  Merge and deployment remain separate.
 - **Futures margin:** the explicitly selected native-margin profile retains
   determinations, corrections, variation-margin cash, partial payments and remaining
   value; see [the bounded lifecycle](docs/lifecycle-delivery.md)
@@ -554,14 +561,14 @@ separate volatility, correlation and rate effects in P&L explain remain open.
 See [currency scope](docs/currency-and-price-units.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 
-**Cross-trade netting and cross-margining are being specified.** The proposed
-sequence is cross-trade swap payment netting, bilateral margin/collateral, then
-cleared-account portfolio margin. Existing same-trade swap net settlement and
-futures variation margin are implemented; they do not provide cross-trade netting,
-initial margin or clearing-account offsets. See the
-[design](docs/cross-trade-netting-margin-design.md) and
-[implementation plan](docs/cross-trade-netting-margin-plan.md). These are proposed
-contracts, with no committed completion date.
+**Cross-margining remains planned in separate bilateral and cleared phases.**
+Swap payment netting is implemented on this branch; it creates no margin
+assessment, margin call or collateral account. Bilateral work covers complete
+exposure, internal assessments, calls and cash collateral. Cleared work covers
+account/program eligibility, internal assessments and external requirement
+reconciliation. See the [design](docs/cross-trade-netting-margin-design.md) and
+[phased plan](docs/cross-trade-netting-margin-plan.md). Later methods, permitted
+cross-account offsets and collateral extensions have separate qualification gates.
 SPAN, **SPAN 2 (SPAN2)**, ICE IRM methods, bilateral SIMM/standardized schedules,
 broker add-ons, operational margin calls and collateral reconciliation are not
 implemented. Proposed [methodology adapters](docs/cross-trade-netting-margin-design.md#margin-methodology-adapters)
@@ -644,6 +651,11 @@ NYC and UK closes plus working GBP, EUR and CAD swaps with independent discount
 curves. The preset uses explicitly synthetic 2020 history and preserves the
 original USD examples.
 
+For swap payment netting, follow the [workspace walkthrough](docs/cross-trade-swap-netting.md#workspace-walkthrough).
+It requires explicit netting-role grants, an agreement, recorded swap determinations
+and a financial snapshot covering settlement time. Standard sample trades are not
+automatically enrolled or ready to net.
+
 ## Docs
 
 - [Default public page and checks](site/README.md)
@@ -675,6 +687,7 @@ original USD examples.
 - [Description-driven deal ticket (physical gas)](docs/deal-ticket.md)
 - [Scheduled financial swaps](docs/financial-swap-quantities.md)
 - [Financial swap settlement and P&L](docs/swap-settlement.md)
+- [Cross-trade swap payment netting and shared-table workflow](docs/cross-trade-swap-netting.md)
 - [PPA and heat-rate portfolio consumers](docs/demo-instruments.md)
 - [Heat-rate call options](docs/heat-rate-call-option.md) and [commercial gas storage](docs/gas-storage-contract.md)
 - [Structured power operating rights, hedges and REC inventory](docs/structured-power-trading.md)

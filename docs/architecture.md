@@ -1,5 +1,13 @@
 # Architecture and domain contracts
 
+D494 implements [cross-trade swap payment netting](cross-trade-swap-netting.md)
+on this branch under explicit versioned eligibility and signed gross allocations. A single
+observed cash header is attributed to existing trade ledgers; allocation repairs
+have zero external cash change and reversal restores the current applications.
+The Lifecycle workspace uses shared filterable tables with row details for
+agreements, obligations, settlements and their allocation history. Bilateral
+and cleared cross-margining remain separate proposed phases.
+
 ## Front-to-back product scope and proposed extensions
 
 The product requirement spans power, gas, crude, LNG and NGLs, multiple currencies,
