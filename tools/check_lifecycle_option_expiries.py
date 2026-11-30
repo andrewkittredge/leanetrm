@@ -9,7 +9,7 @@ from uuid import uuid4
 from check_reference_editing import main
 from check_lifecycle_option_scheduling import fixture as task_fixture
 from lifecycle_option_client import LifecycleOptionClient
-from preview_fixture import catalogue_fixture
+from preview_fixture import catalogue_fixture, futures_brokers_sql
 
 CASES=(('call_itm','call','2','2','exercised','2'),('call_atm','call','3','2','exercised','2'),
        ('call_otm','call','4','2','abandoned',None),('put_itm','put','4','2','exercised','-2'),
@@ -109,7 +109,7 @@ def checks(query,manifest):
         parties[role+'Id'],parties[role+'Revision']=identifier,int(revision)
     rights=[]
     for code,right,strike,lots,outcome,future in CASES:
-        booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{('synthetic_scheduled_call' if code=='call_atm' else 'synthetic_expiry_call_itm' if code=='short_call' else 'synthetic_expiry_'+code)}',{lots},0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+        booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{('synthetic_scheduled_call' if code=='call_atm' else 'synthetic_expiry_call_itm' if code=='short_call' else 'synthetic_expiry_'+code)}',{lots},0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
         enrolled.enroll(booked['tradeId']);rights.append((booked,outcome,future,strike))
     at=query(f"SELECT to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM ref_data.futures_option_series WHERE(catalog_id,revision_id,code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','synthetic_expiry_call_itm');")
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','{at[:10]}',NULL);")
@@ -137,7 +137,7 @@ def checks(query,manifest):
     assert query(f"SELECT count(*) FROM trading.gas_owned_lots WHERE catalog_id='{catalog}';")=='0'
     print('PASS actual native option expiry rule matrix: call/put ITM ATM OTM, short assignment, exact official source, strike-basis future/adoption, first outcomes and new-command acknowledgements, no inferred title',flush=True)
 
-    unprocessed=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_expiry_call_itm',1,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+    unprocessed=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_expiry_call_itm',1,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'unprocessed-option-expiry.json'
     packet.write_text(json.dumps(dict(manifest=manifest,host=host,tradeId=unprocessed['tradeId'],bookId=book,contextId=capture(),at=at)));packet.chmod(0o600)
     checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-option-expiry-read',str(packet)],
@@ -150,7 +150,7 @@ def checks(query,manifest):
     # The open cutoff is genuinely in the future; the writer's wall-clock fence
     # stays active, and every reference was sealed before any trade was booked.
     def instruction_trade(code,lots=2):
-        booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_instruction_{code}',{lots},0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+        booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_instruction_{code}',{lots},0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
         enrolled.enroll(booked['tradeId']);return booked
     def instruction(booked,action,version=0,at='2026-10-16T16:00:00Z'):
         selected=call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")
@@ -192,7 +192,7 @@ def checks(query,manifest):
     # facts. All native FKs, publication/knowledge and immutable-event seals
     # remain active. This does not qualify filing after a past wall-clock cutoff.
     for code,kind,outcome,future in [('abandon_itm','abandon_instruction','abandoned',False),('exercise_otm','exercise_instruction','exercised',True)]:
-        booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_historical_{code}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+        booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_historical_{code}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
         enrolled.enroll(booked['tradeId']);instruction_id=str(uuid4());operation=str(uuid4())
         query(f"BEGIN;SELECT pg_advisory_xact_lock(730849102);INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
             +"INSERT INTO trading.futures_option_events(catalog_id,id,trade_id,trade_revision,request_id,kind,lots,remaining_lots,business_at,actor_id,request,publication_order,effective_at) "
@@ -217,7 +217,7 @@ def checks(query,manifest):
         assert json.loads(call(f"SELECT lifecycle.execute_option_action('{catalog}',{lit(body)})::text;"))==result
     print('PASS expiry honors accepted historical instruction facts: abandon ITM creates no future; exercise OTM creates its strike-basis future; no backdated filing or reference mutation',flush=True)
 
-    window=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_expiry_call_itm',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+    window=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_expiry_call_itm',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
     enrolled.enroll(window['tradeId'])
     for clock,code in [('2026-10-16T13:00:00Z','lifecycle_option_trade'),('2026-10-17T16:00:00Z','option_calendar'),('2026-10-28T16:00:00Z','option_exercise_window')]:
         selected=call(f"SELECT security.resolve_operation_context('{catalog}','{clock[:10]}',NULL);")

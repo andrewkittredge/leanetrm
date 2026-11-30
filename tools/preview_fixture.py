@@ -502,6 +502,22 @@ def trade_booking():
             'counterpartyId': 'd5000000-0000-0000-0000-000000000001', 'counterpartyRevision': 1}
 
 
+def futures_brokers(parties):
+    """Broker choices for a futures or futures-option booking or amendment (D484): the booking's own counterparty version
+    clears it, with no executing broker and no stated position effect. `parties` holds counterpartyId and
+    counterpartyRevision, as a mapping or its JSON text, so the choice exists in every fixture's own party ids."""
+    import json
+    if isinstance(parties, str): parties = json.loads(parties)
+    return {'clearingBrokerId': parties['counterpartyId'], 'clearingBrokerRevision': int(parties['counterpartyRevision']),
+            'executingBrokerId': None, 'executingBrokerRevision': None, 'positionEffect': None}
+
+
+def futures_brokers_sql(parties):
+    """The same broker choices as a SQL string literal body, for direct native booking calls."""
+    import json
+    return json.dumps(futures_brokers(parties)).replace("'", "''")
+
+
 def gas_purchase(context, catalog, point='synthetic_gas_point_a', fee='0.1'):
     """One gas side received at a synthetic point through January 2021, paid at 3 with a manual usage fee on its delivered quantity.
 

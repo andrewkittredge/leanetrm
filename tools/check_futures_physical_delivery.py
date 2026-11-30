@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from check_reference_editing import main
 from check_lifecycle_actions import fixture as action_fixture, upgrade_checks
-from preview_fixture import catalogue_fixture
+from preview_fixture import catalogue_fixture, futures_brokers_sql
 
 
 def fixture(root):
@@ -95,8 +95,8 @@ def checks(query, manifest, *, configuration_checks=None, carrying='currency_cur
     print('PASS exact physical delivery configuration: sealed versions, first outcomes, historical acknowledgement and no inferred title',flush=True)
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
-    booked=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}',"
-        f"'nymex_ng','{source['contract']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}',"
+        f"'nymex_ng','{source['contract']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     adoption=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,
         policyId=margin['id'],policyRevision=1,contextId=capture(),asOf=request['asOf'],adoption='native_execution_inception_v1')
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")

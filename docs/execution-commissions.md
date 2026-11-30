@@ -33,12 +33,22 @@ An optional explicit **position effect** (`open` or `close`) states whether the
 execution opens or closes lots. The application never infers it from
 positions.
 
+Brokers are recorded in `trading.execution_brokers`, one row per revision with an
+exact key to that revision. The booking and amendment operations that record
+them wrap the existing operations in the same transaction; the operations without
+brokers are no longer executable by the runtime. A retry returns its first
+outcome and a retry with different brokers conflicts (`futures_conflict`). An
+amendment that changes only brokers or the position effect is a change.
+A close-out draft repeats the position's recorded brokers and leaves the
+position effect for the person to state.
+
 Revisions written before this contract keep no brokers and are not backfilled.
 Their commissions are unassessed with reason `no_broker_recorded` until the
 trade is amended or rebooked with brokers. A future booked by an option event
 (exercise, assignment, expiry) is not an execution: its commission is
 unassessed with reason `event_booked_future`, because exercise and assignment
-fees are out of scope.
+fees are out of scope. It stays unassessed for every later revision, including
+one that names brokers.
 
 ## Commission schedule
 
@@ -88,6 +98,13 @@ or an explicitly selected open end.
 - A withdrawn head covers nothing. Withdrawing a row is a new revision.
 - A changed rate is a new revision. Fees already determined keep the revision
   they cite.
+- Saving terms identical to a current head records nothing and returns that
+  head (D238). A retried request returns its first outcome; the same request
+  identity with other terms conflicts (`commission_request_conflict`), and a
+  revision against a superseded head is stale (`commission_stale`).
+- A row has no business start of its own: its trade-date range is its
+  validity, so a read sees the revisions its knowledge cutoff knows. Rows are
+  edited only over working data.
 
 ## Determination
 
@@ -103,8 +120,17 @@ covers the trade date.
   - the payment date.
 - No covering row gives an **unassessed** fee with a structured reason. The
   booking still succeeds and the fee is never shown or valued as zero.
-- A later explicit **Determine commissions** operation retries unassessed fees
-  against the heads current at its own knowledge time.
+- A later explicit **Determine commissions** operation determines the current
+  revision's fees that are not yet determined, or that no row covered, against
+  the heads current at its own knowledge time. It also reverses any earlier
+  revision's fee that is still live, so one set of fees is live whichever path
+  wrote the revision.
+- A revision that recorded brokers but was never determined reads as **not yet
+  determined**, never as an empty list.
+- What the operation is follows from the revision, not from the caller:
+  revision one is a booking (`BookTrade`), a later one an amendment
+  (`AmendTrade`). The inputs and the writer are available only to a request
+  over working data with that authority.
 
 All writes are idempotent by request id (D238). A retry returns the first
 outcome.
@@ -119,13 +145,17 @@ outcome.
 the broker's charge. A determined zero (a round-turn closing execution) is a
 fact with no cash obligation.
 
-**Amendment and cancellation.** An amendment that changes lots, price, trade
-date, brokers or position effect reverses the prior determined fee and
-determines a revised one. The revised fee uses the row in force on the
-revision's trade date. A cancellation only reverses. The reversal is a new
-fact with the opposite amount and the original payment date. If the original
-was paid, the reversal leaves a receivable; it never records a refund. History
-keeps every determination.
+**Amendment and cancellation.** Every amendment reverses each earlier revision's
+determined fee that is not yet reversed, then determines the new revision's fees
+from the row in force on that revision's trade date. That includes an amendment
+that changes only the book, so the fee follows the trade's book; when nothing
+that prices the fee changed, the reversal and the revised fee cancel.
+
+A reversal is a new fact with the opposite amount and the original payment date,
+in the book that carried the fee.
+If the original was paid, the reversal leaves a receivable; it never records a
+refund. History keeps every determination. Futures and futures options have no
+cancellation operation today; one added later must reverse the same way.
 
 ## Cash, value and P&L
 
@@ -153,7 +183,7 @@ own line beside gross execution P&L, which stays gross.
 |---|---|
 | Owner-selected policies (D484) | Decided 2026-11-29 |
 | Commission calculation (bases, due rules, rounding, unassessed reasons) | Implemented: `src/OpenEtrm.MarketData/Trading/ExecutionCommissions.cs`; `tests/OpenEtrm.MarketData.Checks/ExecutionCommissionChecks.cs` (`--execution-commissions`) |
-| Broker and position-effect fields on futures and option revisions | Planned |
+| Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0431_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the entry points without brokers are closed to the runtime), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`--execution-brokers-check`) |
 | Commission schedule rows, save/withdraw and reads | Planned |
 | Determination at booking and amendment; Determine commissions | Planned |
 | Cash obligation, value and P&L line | Planned |

@@ -11,6 +11,7 @@ from check_physical_option_value import fixture,checks
 from close_session_fixture import sql_session
 from owned_lifecycle_browser import run as run_browser,build_assets,ROOT
 from owned_process import stop_owned_groups
+from preview_fixture import futures_brokers_sql
 
 
 def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
@@ -64,8 +65,8 @@ def browser_checks(query,manifest,packet,frozen,setup,*,dotnet,browser,children)
     call=runtime(query,manifest)
     # The application receives an actual held future and both independently
     # booked option rights. Existing negative scope tests run before this hook.
-    future=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{saved['bookId']}','{primary}',"
-        f"'nymex_ng','{saved['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])})::text;"))
+    future=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{saved['bookId']}','{primary}',"
+        f"'nymex_ng','{saved['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
     context=call(f"SELECT security.resolve_operation_context('{catalog}','{saved['at'][:10]}',NULL);")
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=future['tradeId'],bindingId=future['bindingId'],
         expectedRevision=1,policyId=setup['marginId'],policyRevision=1,contextId=context,asOf=saved['at'],adoption='native_execution_inception_v1'))});")

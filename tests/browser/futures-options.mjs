@@ -13,7 +13,8 @@ const q=value=>JSON.stringify(value);
 // A term the Details or the trade's window list, by its label.
 const term=label=>`[...document.querySelectorAll('.side-term')].find(t=>t.querySelector('dt').textContent===${JSON.stringify(label)})?.querySelector('dd').textContent`;
 // The request members a futures option booking states; a coming-soon control adds none.
-const bookingMembers=['operationId','snapshotId','convention','knowledgeMode','bookId','definitionRevisionId','series','side','lots','premium','premiumPaymentDate','premiumStyle','memo','legalEntityId','legalEntityRevision','counterpartyId','counterpartyRevision'];
+const bookingMembers=['operationId','snapshotId','convention','knowledgeMode','bookId','definitionRevisionId','series','side','lots','premium','premiumPaymentDate','premiumStyle','memo','legalEntityId','legalEntityRevision','counterpartyId','counterpartyRevision',
+ 'clearingBrokerId','clearingBrokerRevision','executingBrokerId','executingBrokerRevision','positionEffect'];
 
 export async function run({command,evaluate,wait,click,set,persona,check,idle,url,tab}){
  const artifacts=await mkdtemp(join(tmpdir(),'openetrm-futures-options-'));console.log('FUTURES_OPTION_VISUAL_ARTIFACTS='+artifacts);
@@ -97,7 +98,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  }
  async function execution(series,lots){
   await pick(series);
-  for(const id of ['book','legal-entity','counterparty'])await evaluate(`(()=>{const s=document.querySelector(${q('#option-'+id)});s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  for(const id of ['book','legal-entity','counterparty','clearing-broker'])await evaluate(`(()=>{const s=document.querySelector(${q('#option-'+id)});s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await set('#option-book',catalog.books.at(-1).id);
   await set('#option-side','buy');await set('#option-lots',lots);await set('#option-premium',series.settlementPrice);await set('#option-premium-date','2026-10-19');await set('#option-premium-style','premium_paid_up_front');
  }
@@ -105,8 +106,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  await check('the coming-soon items are drawn disabled and tagged, and margined premium is offered only as coming soon',
   `(()=>{const soon=[...document.querySelectorAll('#option-page .ticket-soon')],labels=soon.map(s=>s.textContent);
    const margined=[...document.querySelector('#option-premium-style').options].find(o=>o.value==='futures_style_margin');
-   return soon.length===10&&soon.every(s=>(s.matches('button')?s:s.querySelector('input')).disabled&&s.querySelector('.ticket-soon-tag')?.textContent==='Coming soon')&&
-    ['Custom trade fields','Executing broker','Comments','Broker fees','Settlement instructions','Credit check','Risk-limit check','Compare versions','Import / export','Print'].every(l=>labels.some(t=>t.startsWith(l)))&&
+   return soon.length===9&&soon.every(s=>(s.matches('button')?s:s.querySelector('input')).disabled&&s.querySelector('.ticket-soon-tag')?.textContent==='Coming soon')&&
+    ['Custom trade fields','Comments','Broker fees','Settlement instructions','Credit check','Risk-limit check','Compare versions','Import / export','Print'].every(l=>labels.some(t=>t.startsWith(l)))&&
     margined.disabled&&margined.textContent==='Margined daily — Coming soon'&&[...document.querySelector('#option-premium-style').options].find(o=>o.value==='premium_paid_up_front').textContent==='Paid up front';})()`);
  await picture({command},'option-ticket');
 

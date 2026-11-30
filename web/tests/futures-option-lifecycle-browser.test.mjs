@@ -20,7 +20,7 @@ test('an open option ticket refreshes its clock without changing edits or an unc
    for(const [id,value] of [['exchange','synthetic_exchange'],['commodity','gas'],['underlying','synthetic_future'],['right','call'],['strike','3']]){
     const control=document.getElementById('option-'+id);control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));
    }
-   for(const id of ['book','legal-entity','counterparty'])document.getElementById('option-'+id).selectedIndex=1;
+   for(const id of ['book','legal-entity','counterparty','clearing-broker'])document.getElementById('option-'+id).selectedIndex=1;
    for(const [id,value] of [['side','buy'],['lots','2'],['premium','0.2'],['premium-date','2026-11-02'],['premium-style','premium_paid_up_front'],['memo','Synthetic clock check']])
     document.getElementById('option-'+id).value=value;
    window.optionExpiry=()=>[...document.querySelectorAll('#option-page .option-fact')].find(row=>row.querySelector('.option-fact-label').textContent==='Expiry').querySelector('.option-fact-value').textContent;
@@ -42,6 +42,8 @@ test('an open option ticket refreshes its clock without changing edits or an unc
   assert.equal(command.body.snapshotId,'synthetic-close');
   assert.equal(command.body.lots,'2');
   assert.equal(command.body.premiumPaymentDate,'2026-11-02');
+  assert.deepEqual([command.body.clearingBrokerId,command.body.clearingBrokerRevision,command.body.executingBrokerId,command.body.positionEffect],
+   ['synthetic-party',1,null,null]);
   await evaluate("optionZone='UTC';ticket.sync()");
   assert.equal(await evaluate('optionExpiry()'),'Dec 1, 2026, 8:30 PM');
   assert.equal(await evaluate("document.querySelector('label[for=option-executed]').textContent"),'Execution time · UTC');

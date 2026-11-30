@@ -5,6 +5,7 @@ from decimal import Decimal
 from datetime import datetime
 from uuid import uuid4
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers_sql, futures_brokers
 
 
 def prepare(reference,market,manifest):
@@ -46,6 +47,7 @@ def run_checks(url,query,manifest):
           'lots':'2','executionPrice':str(Decimal(future['mark'])-Decimal(future['tick'])),'memo':'Synthetic behavior check',
           'legalEntityId':catalog['legalEntities'][0]['id'],'legalEntityRevision':catalog['legalEntities'][0]['revision'],
           'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision']}
+    body.update(futures_brokers(body))
     saved=c.call('futures/book',body);assert c.call('futures/book',body)==saved
     holdings=c.call('futures/holdings',context)['holdings'];assert len(holdings)==1
     assert Decimal(holdings[0]['executionPnl'])==2*Decimal(future['contractSize'])*Decimal(future['tick'])
@@ -90,7 +92,7 @@ def run_checks(url,query,manifest):
     # Authorization must precede reading even malformed economics, rather than
     # leaking a different convention error to a caller whose scope was revoked.
     parties=json.dumps({k:body[k] for k in ('legalEntityId','legalEntityRevision','counterpartyId','counterpartyRevision')})
-    invoke=f"security.book_futures_with_parties('{market}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}','{future['curve']}','{future['id']}','{frame['at']}',NULL,1,{body['executionPrice']},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{parties}'::jsonb)"
+    invoke=f"security.book_futures_with_brokers('{market}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}','{future['curve']}','{future['id']}','{frame['at']}',NULL,1,{body['executionPrice']},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{parties}'::jsonb,'{futures_brokers_sql(parties)}'::jsonb)"
     query(f"""BEGIN;DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{r}';
       ALTER TABLE ref_data.futures_products DISABLE TRIGGER guard_definition;
       UPDATE ref_data.futures_products SET definition_state='placeholder' WHERE catalog_id='{r}' AND revision_id='{rev}' AND code='test_gas_future';

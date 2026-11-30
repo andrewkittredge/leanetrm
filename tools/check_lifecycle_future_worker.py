@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from check_reference_editing import main
 from close_session_fixture import sql_session
-from preview_fixture import fixture as baseline,catalogue_fixture,trading_fixture,trade_booking
+from preview_fixture import fixture as baseline, catalogue_fixture, trading_fixture, trade_booking, futures_brokers_sql
 from check_risk_jobs_db import provision_worker
 from check_lifecycle_economic_worker import ROOT
 
@@ -33,7 +33,7 @@ def checks(query,manifest,*,execution_price='3',daily_at='2020-12-21T16:00:00Z',
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','2020-12-18',NULL);")
     book='d1000000-0000-0000-0000-000000000001';contract='50000000-0000-0000-0000-000000000001'
-    booked=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,{execution_price},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,{execution_price},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     final=query(f"SELECT to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM market_data.contracts WHERE(catalog_id,revision_id,id)=('{catalog}','{manifest['revisionId']}','{contract}');")
     policy=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='future',referenceCatalogId=manifest['referenceCatalogId'],
         referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2020-01-01T00:00:00Z',untilAt='2021-01-01T00:00:00Z',opening='include_opening_instant',
