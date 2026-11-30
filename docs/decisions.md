@@ -9373,3 +9373,80 @@ price would stop the view, and it would duplicate the valuation. Pairing
 occurrences by payment instant: a successor's terms may pay on another day for
 the same gas days. Leaving out a binding the read cannot see: the view would
 look complete while missing another term's allocation.
+
+## D492 — The interactive preview runs the lifecycle scheduler with explicit demo policies
+
+Owner-directed, 2026-11-29. An interactive standard preview registers one
+disposable scheduler for each loaded catalog: the baseline, and the exchange
+example when it is loaded. Each has a scheduler login, a separate runtime login,
+a service principal and its worker and runtime registration. The preview starts
+the real `OpenEtrm.Worker` process with that catalog's manifest and waits for
+its host to start, so readiness jobs and saved lifecycle tasks are claimed
+instead of waiting. The service holds only `RunJobs`, `ReadMarketData`,
+`ReadTrades`, `AmendTrade`, `BookTrade`, `ReadGasOwnedHoldings` and
+`RecordGasOwnedHoldings`. Each run still intersects them with its owner's and
+delegator's current authority. The service cannot publish closes.
+
+The preview saves explicit synthetic action policies through the ordinary
+policy operation, for each catalog's current consumers, over one stated window
+(2020-01-01 to 2040-01-01 UTC):
+
+| Action | Mode | Catalog |
+| --- | --- | --- |
+| `option.expiry` | automatic | exchange |
+| `futures.margin` | review | baseline and exchange |
+| `swap.determine` | review | baseline |
+| `gas.bill_daily` | review | baseline |
+
+Fixed identities make a repeated seed return its first outcomes (D238). The
+existing configuration paths stay as they are: an option profile, a margin
+adoption or a swap profile, then a one-off task against a recorded close (D401);
+gas billing tasks and their recurring Daily gas processing enrollments (D459)
+need no close. This decision sets no default for any other installation.
+
+Migrations, the hosted compose file and the Swarm template are unchanged. They
+register no scheduler identity, runtime mapping or policy, and the Swarm
+scheduler still has no lifecycle runtime files. `--no-build` requires a built
+worker whose API assemblies match the API build. See
+[jobs and workers](automation.md#local-preview-scheduler-d492).
+
+## D493 — Close-triggered lifecycle sweeps dispatch due occurrences at each recorded close
+
+Owner-directed, 2026-11-29. An enrollment names one close session, an explicit
+business-day window of at most 366 days, 1–64 books, a non-empty subset of
+`futures.margin`, `option.expiry` and `swap.determine`, the futures margin
+policy when futures are swept, whether physically delivered occurrences may be
+dispatched, and a polling interval of 60 to 3,600 seconds. Recording a close
+raises no notification, so the enrollment polls. Holidays need no separate
+calendar: the session's calendar admits closes only on its business days.
+
+Each page works on the oldest close in force for the session that is newer
+than the last close swept. SQL alone lists, assesses and dispatches its
+candidates: adopted margin occurrences after the trade's execution (or at it
+when the policy includes the opening) and at or before the close instant, held
+options whose contract has expired by then, and configured swap periods whose
+end is on or before the close's business day (`swap_period_ended_by_close_business_day_v1`).
+An occurrence with a native outcome is not listed. An option without a profile
+is `configuration_required`; futures and swaps are candidates only once adopted
+or configured. A physically delivered occurrence of an enrollment without
+physical delivery is `physical_delivery_excluded`. A ready occurrence becomes
+one one-off child anchored to that close under the trade's own saved policy
+(futures: the enrollment's), and child admission accepts only that exact
+assessment of the running page. A replaced close is swept again. A child of the
+enrollment that is still waiting, or awaiting a person's manual or review
+action, stands for its occurrence at every later close and is reported as an
+existing job; a failed child does not, so the next close retries the
+occurrence. Dispatch limits and the owner quota defer the rest with
+backpressure. A revision of the same session continues after the closes
+already swept. A revised enrollment replaces its cancelled idle children for the
+close still in progress; already recorded native outcomes remain excluded.
+If the close day changes after admission, an empty retry page admits no children.
+A replacement close starts its own cursor even when the owner quota defers it.
+
+Physical delivery is explicit because a child inherits its scan's capability
+set: enrolling it requires `ReadGasOwnedHoldings` and `RecordGasOwnedHoldings`,
+and without it such occurrences are reported, never dispatched. Per-trade
+configuration stays required; book- or desk-level policies, a missing-close
+report and an end-of-day status view are later work. See
+[jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
+[design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).

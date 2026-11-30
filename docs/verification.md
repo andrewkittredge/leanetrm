@@ -62,6 +62,71 @@ evaluates the whole selected trade or draft. Automatic reading is bounded to
 PPA books retain summary-only valuation. No pivot aggregation is added. The
 full `tools/check_all.py` was not run.
 
+## Close-triggered lifecycle sweeps (D493)
+
+Local runs on 2026-11-29 on base `ecf827e2` with D492, macOS arm64, PostgreSQL 18
+(Homebrew), .NET 10.0.402 Debug, Node 24, Chrome for Testing, each database check in its
+own disposable cluster with synthetic data, one at a time. Final results follow the
+independent review fixes listed below.
+
+| Run | Result |
+| --- | --- |
+| `tools/check_close_sweeps.py` before migration 0440 | exit 1: `save_close_sweep_enrollment` does not exist |
+| `tools/check_close_sweeps.py` | exit 0, 37 PASS: refused enrollment shapes and idempotent request; choices; a first page dispatching one expiry, deferring one by the dispatch limit and reporting one unconfigured; retry after execution with the executed expiry no longer listed; idle page; replaced close swept again; a child submitted outside the page refused; exercise-created futures dispatched at a later close under the enrollment policy; waiting children standing for their occurrences at a following close; physical delivery excluded when not enrolled; the built worker binary sweeping, dispatching and exercising; migration guards refusing 14 altered helpers and a changed profile shape |
+| `tools/check_lifecycle_swaps.py` | exit 0, 131 PASS, including a swap period not due mid-period, dispatched and determined once at the first close after its end, and not listed at a later close |
+| `check_lifecycle_scheduling`, `check_lifecycle_actions` after the fixes; `check_lifecycle_option_scheduling`, `check_lifecycle_scheduled_bookings`, `check_lifecycle_option_expiries`, `check_european_option`, `check_futures_physical_delivery` before them | exit 0: 116, 79, 25, 37, 32, 30 and 79 PASS |
+| `run_preview.py --check --gas-billing-check` | exit 0, 139 PASS (it first exposed a variable that shadowed the gas branch's `scan` alias, since fixed) |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 221 OK |
+| `node --test` web suite | 2,535 pass; the 10 failures are the typed day quantity checks that fail on unchanged master in this browser; the sweep form, Jobs, report and gas scope tests pass (13/13 after the last edits) |
+| Interactive preview with `--with-exchange` | a sweep enrolled from the Jobs form as the trader; the preview scheduler swept the demo closes through business day 2020-12-18 and the job's outcome listed its session, actions and last close |
+
+The independent review found, and this increment fixes: determined swap periods
+matched by the wrong identity; margin occurrences before execution listed although the
+journal never determines them; waiting or review-pending occurrences dispatched again at
+every later close; the full history re-listed at every close; unclassified sweep errors
+and an admission race ending in a blocked job; a revision restarting the close cursor; gas
+holdings writes allowed during a physical-delivery scan; a replaced close in progress
+still swept; an uncertain enrollment lost on reload; and an unvalidated report payload.
+Hosted and Swarm deployments were not changed or exercised. The demo dataset has no
+adopted margin policies or swap profiles, so the interactive sweep dispatched no child.
+
+On 30 November 2026, combined-branch qualification on macOS arm64 with stock
+PostgreSQL 19.0 and .NET SDK 10.0.402 reproduced three additional retry defects:
+a changed admitted close day could not record its empty retry page; a replacement
+close deferred by the owner quota retained its predecessor's cursor; and an
+enrollment revision mistook its cancelled predecessor child for executable work.
+The fixes passed independent adversarial review. The ordinary close-sweep suite,
+including the real worker and migration guards, and three fresh-fixture native
+regressions all passed. The required lifecycle check now runs those regressions
+as well as the ordinary suite. Repository checks passed (228 tests), as did the
+managed schedule-pivot business and adapter checks, now both explicitly included
+in the managed CI partition. The complete frontend suite passed 2,607 tests with
+none skipped. Matching API and worker builds, the preview scheduler check, the gas
+charge API/browser workflow (15 browser checks), and gas billing with retained
+charge rows and crossing payments (31 billing and 20 physical browser checks)
+also passed on this combined tree. This is local qualification, not deployment evidence.
+
+## Preview lifecycle scheduler (D492)
+
+Local runs on 2026-11-29 on base `ecf827e2`, macOS arm64, PostgreSQL 18 (Homebrew),
+.NET 10.0.402 Debug, each in its own disposable cluster with synthetic data, one at a time.
+
+| Run | Result |
+| --- | --- |
+| `run_preview.py --check --scheduler-check` before the change | exit 1: `baseline demo lifecycle policies: {}` |
+| `run_preview.py --check --scheduler-check` | exit 0; both catalogs: exactly the stated policies and window, a repeated seed that records no policy or command, exactly one scheduler with a lifecycle runtime, and a readiness job whose run that scheduler's login completed |
+| `run_preview.py --scheduler-check --jobs-check` | exit 2: `--scheduler-check runs alone` |
+| `tools/check_lifecycle_option_scheduling.py` | exit 0; the built worker binary claims and completes a scheduled automatic option expiry under its own service login, exercising into the strike-basis future |
+| Same check with `BookTrade` removed from the service role (on the earlier base `5db0fcdb`) | exit 1: the scheduler claims no run |
+| `tools/check_lifecycle_scheduled_bookings.py` | exit 0, 37 PASS |
+| `tools/check_lifecycle_swaps.py` (shared fixture) | exit 0, 129 PASS |
+| `run_preview.py --check --pilot-close-check` (shared worker environment) | exit 0, 110 PASS |
+| `tests/test_scheduler_fixture.py` | 3 OK: a startup exit raises with its log; a later stop is reported with its log; a requested stop is not |
+| Interactive preview with `--with-exchange` (on the earlier base `5db0fcdb`) | both schedulers started; a readiness job created on the Jobs page completed on attempt 1; stopping the preview removed the schedulers and the database |
+
+A review-mode task and a task saved over HTTP have not been run by the preview
+scheduler. Hosted and Swarm deployments were not changed or exercised.
+
 ## Reading the evidence
 
 The sections below record checks at their stated commits, dates and environments.

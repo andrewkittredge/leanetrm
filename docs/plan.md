@@ -15,6 +15,18 @@ the stated terms against a cut charge or a running physical side; recording
 refuses them by name. Remaining, in order: an imbalance cash-out across an
 amendment, then exercise and swing rights.
 
+D493 implements the close-triggered lifecycle sweep: an enrolled close session's
+recorded closes dispatch due futures margin, option expiry and swap determination
+children in explicit books, with a Jobs form, a swept-close report and native, real
+worker and browser qualification. Book- or desk-level policies, a missing-close report
+and an end-of-day status view across sessions are the next steps.
+
+D492 turns on the lifecycle scheduler in the interactive preview: the real
+worker claims saved lifecycle tasks for the baseline and exchange catalogs under
+explicit demo policies, and a native check runs a scheduled automatic option
+expiry through the worker binary. D493 adds the close-triggered sweep; an
+end-of-day status view and hosted scheduler enablement remain later steps.
+
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
 After a stale rejection the operator can compare the rejected review's exact

@@ -2423,6 +2423,13 @@ api.MapPost("/gas/billing/enroll",(HttpContext c,GasBillingEnrollmentRequest bod
  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll gas processing in the current workspace.");
  return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await GasBillingEnrollmentJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
 }));
+api.MapGet("/lifecycle/sweeps/choices",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await CloseSweepJobs.Choices(connection,database,ct)),c.RequestAborted))));
+api.MapPost("/lifecycle/sweeps/enroll",(HttpContext c,CloseSweepEnrollmentRequest body)=>Locked(c,session=>
+{
+ if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a close sweep in the current workspace.");
+ return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await CloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
+}));
 api.MapPost("/gas/billing/read",(HttpContext c,GasBillingReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBilling.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/billing/preview",(HttpContext c,GasBillingPreviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
