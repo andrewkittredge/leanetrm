@@ -1,5 +1,6 @@
 """Independent synthetic cash-out booking, historical statements and authority checks."""
 from copy import deepcopy
+from fractions import Fraction
 import json
 from uuid import uuid4
 
@@ -567,6 +568,14 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert {row['day'] for row in rows} == {'2021-01-03', '2021-01-04'}, rows
             assert all(row['quantity'] is None for row in rows), rows
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
+            # The Blotter must preserve the same policy when preparing multiple started bindings together.
+            # Kept cash is 300 x 3 + 200 x 3.10 = 1520; neither successor day has an assessed cash amount.
+            holdings = [row for row in c.call('trading/blotter', dict(context={**after, 'convention': 'trading_workspace_v1'}, view=VIEW))['holdings']
+                        if row['tradeId'] == trade_id]
+            assert len(holdings) == 2 and held['instrumentId'] != amended['instrumentId'], holdings
+            assert all(row['unavailableReason'] is None and row['measure'] == 'gas_lifecycle_value_v1' for row in holdings), holdings
+            assert {row['bindingId']: (Fraction(row['presentValue']), row['unassessedDays'], row['incomplete']) for row in holdings} == {
+                held['instrumentId']: (1520, 0, False), amended['instrumentId']: (0, 2, True)}, holdings
         edge('a carried account plus a new account leaves every opening-month day unassessed', mixed_opening_accounts)
         # A side or cash-out that starts on the effective day starts the month there, whatever account is carried onto it.
         def started_cashout():
