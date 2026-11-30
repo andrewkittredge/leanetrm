@@ -38,8 +38,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
 
   await persona(pricer);await click('#nav-ai');await manage(anthropic);
   const choices=await evaluate("[...document.querySelector('#ai-price-currency').options].map(o=>({value:o.value,label:o.textContent}))");
-  const usd=choices.filter(c=>c.label.startsWith('USD'));
-  await check('currency choices start unchosen and tell repeated currencies apart by catalog and revision',JSON.stringify(choices[0].value===''&&usd.length>=2&&new Set(usd.map(c=>c.label)).size===usd.length&&usd.every(c=>/model_price_alternate|\(/.test(c.label))));
+  const usd=choices.filter(c=>c.value&&JSON.parse(c.value)[2]==='usd');
+  await check('currency choices start unchosen and distinguish exact references with readable labels',JSON.stringify(choices[0].value===''&&usd.length>=2&&new Set(usd.map(c=>c.value)).size===usd.length&&new Set(usd.map(c=>c.label)).size===usd.length&&usd.every(c=>/^Choice [1-9]\d* · USD · US Dollar$/.test(c.label))));
   await check('cache read may be not offered on a protocol that caches only on request',"!document.querySelector('#ai-none-cacheRead').closest('label').hidden");
   await set('#ai-price-currency',usd[0].value);await set('#ai-rate-uncachedInput','1.234');await set('#ai-rate-cacheWrite','2.5');await set('#ai-rate-output','9.87');
   await evaluate("document.querySelector('#ai-price-open').checked=true");await set('#ai-price-from','2026-01-01T00:00:00');
@@ -53,8 +53,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await check('a tier offers exactly the rates the base set offers',"document.querySelector('#ai-tier-cacheRead').disabled&&!document.querySelector('#ai-tier-cacheWrite').disabled&&!document.querySelector('#ai-tier-threshold').disabled");
   await set('#ai-tier-threshold','123456');await set('#ai-tier-uncachedInput','2.468');await set('#ai-tier-cacheWrite','5');await set('#ai-tier-output','19.74');
   await submit('#ai-price-form');
-  await check('Add price sends every member, null only where chosen',`(()=>{const b=${sent('models/price')}.at(-1)?.body;return b&&b.currency.code==='usd'&&JSON.stringify(b.rates)===JSON.stringify({uncachedInput:'1.234',cacheRead:null,cacheWrite:'2.5',output:'9.87'})&&JSON.stringify(b.tier)===JSON.stringify({threshold:123456,rates:{uncachedInput:'2.468',cacheRead:null,cacheWrite:'5',output:'19.74'}})&&b.effectiveTo===null&&Date.parse(b.effectiveFrom)===Date.parse('2026-01-01T00:00:00Z')&&b.expectedSequence===0;})()&&document.querySelector('#error').hidden`);
-  await check('the model shows the revision in force with its rates and tier',`(()=>{const r=${row('ai-model-table',anthropic)};return r[4].startsWith('Revision 1 · USD')&&r.slice(5,10).join('|')==='1.234|Not offered|2.5|9.87|Above 123,456 tokens'&&r[10]==='None scheduled';})()`);
+  await check('Add price sends every member, null only where chosen',`(()=>{const b=${sent('models/price')}.at(-1)?.body;return b&&JSON.stringify([b.currency.catalogId,b.currency.revisionId,b.currency.code])===${JSON.stringify(usd[0].value)}&&JSON.stringify(b.rates)===JSON.stringify({uncachedInput:'1.234',cacheRead:null,cacheWrite:'2.5',output:'9.87'})&&JSON.stringify(b.tier)===JSON.stringify({threshold:123456,rates:{uncachedInput:'2.468',cacheRead:null,cacheWrite:'5',output:'19.74'}})&&b.effectiveTo===null&&Date.parse(b.effectiveFrom)===Date.parse('2026-01-01T00:00:00Z')&&b.expectedSequence===0;})()&&document.querySelector('#error').hidden`);
+  await check('the model shows the revision in force with its rates and tier',`(()=>{const r=${row('ai-model-table',anthropic)};return r[4]===${JSON.stringify('Revision 1 · '+usd[0].label)}&&r.slice(5,10).join('|')==='1.234|Not offered|2.5|9.87|Above 123,456 tokens'&&r[10]==='None scheduled';})()`);
   await check('the price history shows the tier as its own rate row',`(()=>{const r=${rows('ai-price-history')};return r.length===2&&r[0][1]==='Prompts up to 123,456 tokens'&&r[1][1]==='Prompts over 123,456 tokens'&&r[1].slice(3,7).join('|')==='2.468|Not offered|5|19.74'&&r[0][8]==='Open-ended';})()&&${row('ai-model-audit',anthropic)}[3]==='Price added'`);
 
   await set('#ai-withdraw-from','2099-01-01T00:00:00');await submit('#ai-withdraw-form');
@@ -211,7 +211,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await check('a test sends only its identity, model and effort, and the card shows its outcome, usage and exact cost, unmarked under the attested key and terms',
     `(()=>{const b=${sent('providers/test')}.at(-1)?.body;return JSON.stringify(Object.keys(b).sort())==='["modelId","operationId","reasoning"]'&&b.modelId===${JSON.stringify(modelId)}&&b.reasoning==='low';})()`
     +`&&${fact('Outcome')}==='Succeeded'&&${fact('Model')}===${JSON.stringify(anthropic)}&&${fact('Served as')}===${JSON.stringify(anthropic)}&&${fact('Reasoning effort')}==='low'`
-    +`&&${fact('Uncached input')}==='21 tokens'&&${fact('Output')}==='9 tokens'&&/^0\\.000114744 USD/.test(${fact('Cost')})&&document.querySelector('#error').hidden`
+    +`&&${fact('Uncached input')}==='21 tokens'&&${fact('Output')}==='9 tokens'&&${fact('Cost')}===${JSON.stringify('0.000114744 '+usd[0].label)}&&document.querySelector('#error').hidden`
     +`&&(r=>r.startsWith('Succeeded · ')&&!r.endsWith('earlier key or terms'))(${row('ai-provider-table','Anthropic')}[10])&&document.querySelector('#ai-test-summary').textContent===''`);
   // A lost response retains the test's request; Retry reads its outcome under the same identity and never tests again.
   await evaluate("(()=>{window.__dropTest=true;const send=window.fetch;window.fetch=async(...args)=>{const r=await send(...args);if(window.__dropTest&&String(args[0])==='/api/settings/ai/providers/test'){window.__dropTest=false;throw new TypeError('Synthetic lost test response');}return r;};})()");

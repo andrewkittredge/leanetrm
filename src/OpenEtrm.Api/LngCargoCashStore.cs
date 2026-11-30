@@ -85,13 +85,16 @@ public sealed class LngCargoCashStore(PreviewDatabase database)
             string? Energy(LngCargoStage stage)=>input.Certificates.LastOrDefault(r=>r.Stage==stage)?.Quantity.Energy.Amount.ToString();
             var quantities=await PreviewDatabase.Rows(c,"""
                 SELECT row_to_json(x)::text FROM(
-                 SELECT q.code,q.unit_code,q.basis_code,q.dimension_code,u.symbol,NULL::text conversion_code,NULL::text energy_per_mass
-                 FROM ref_data.quantity_specifications q JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
+                 SELECT q.code,co.name commodity_name,q.unit_code,q.basis_code,q.dimension_code,u.symbol,NULL::text conversion_code,NULL::text energy_per_mass
+                 FROM ref_data.quantity_specifications q
+                 JOIN ref_data.commodities co ON(co.catalog_id,co.revision_id,co.code)=(q.catalog_id,q.revision_id,q.commodity_code)
+                 JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
                  WHERE(q.catalog_id,q.revision_id,q.code)=($1,$2,$3)
                  UNION ALL
-                 SELECT q.code,q.unit_code,q.basis_code,q.dimension_code,u.symbol,f.code,trim_scale(f.energy_per_mass)::text
+                 SELECT q.code,co.name commodity_name,q.unit_code,q.basis_code,q.dimension_code,u.symbol,f.code,trim_scale(f.energy_per_mass)::text
                  FROM ref_data.lng_mass_energy_conversions f JOIN ref_data.quantity_specifications q
                  ON(q.catalog_id,q.revision_id,q.code)=(f.catalog_id,f.revision_id,f.mass_quantity_code)
+                 JOIN ref_data.commodities co ON(co.catalog_id,co.revision_id,co.code)=(q.catalog_id,q.revision_id,q.commodity_code)
                  JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
                  WHERE(f.catalog_id,f.revision_id,f.energy_quantity_code,f.product_code)=($1,$2,$3,$4))x
                 """,[h.Id("reference_catalog_id"),h.Id("reference_revision_id"),h.Text("energy_quantity_code"),h.Text("product_code")],ct);

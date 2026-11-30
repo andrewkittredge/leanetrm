@@ -26,7 +26,7 @@ export function quantityLabel(reference:Reference,catalog:Pick<Catalog,'referenc
  if(!spec||!unit||!unit.symbol)throw Error('The exact quantity unit is unavailable in this catalog.');
  return String(unit.symbol);
 }
-export type InspectionRow={interval:{start:string;end:string};quantity:Exact;quantitySpecification?:Reference;currency?:{code:string};amount:Exact;presentValue?:Exact|null;kind:string;quantityState:string;economicClass:string;coverage:string;valueAt:string;priceComponents?:{price:Exact&{unit?:{currency:{code:string};quantity:Reference;multiplier:string}};state:string}[]};
+export type InspectionRow={sideId?:string;interval:{start:string;end:string};quantity:Exact;quantitySpecification?:Reference;currency?:{code:string};amount:Exact;presentValue?:Exact|null;kind:string;quantityState:string;economicClass:string;coverage:string;valueAt:string;priceComponents?:{price:Exact&{unit?:{currency:{code:string};quantity:Reference;multiplier:string}};state:string}[]};
 export function scheduleValueDate(row:{kind:string;valueAt:string},zone:string){return row.kind==='Payment'?displayPaymentDate(row.valueAt):displayInstant(row.valueAt,zone);}
 export function inspectionRows(rows:InspectionRow[],zone:string,label:(reference:Reference)=>string=r=>r.code):string[][]{
  const labels=timeLabels(rows.flatMap(r=>[r.interval.start,r.interval.end]),zone);

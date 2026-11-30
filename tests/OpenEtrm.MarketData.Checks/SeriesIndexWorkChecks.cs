@@ -55,6 +55,31 @@ internal static class SeriesIndexWorkChecks
         var narrow=first.Dependencies(instruments[0],new(from,from.AddHours(1)));
         if(!narrow.SequenceEqual(firstMonth)||first.PriceDependencyResolutions!=3)
             throw new Exception("A narrower call must independently retain only its month and exact dependency order.");
+        // A complete pivot's month projections share the prepared valuation, yet match independent native month reads.
+        var session=first.Session(market);var instrument=instruments[0];var coverage=new DeliveryCoverage(from,to);
+        var discount=new ExplicitDiscounting(D("1"),DiscountFactorSource.Undiscounted);
+        var cached=session.Value(instrument,coverage,discount);
+        for(var m=0;m<2;m++)
+        {
+            var month=shaped.First.AddMonths(m);
+            var oracleInputs=IntervalValuationInputs.Prepare(reference,reads,instruments,market,shaped.At,context,IntervalKnowledgePolicy.ResolvedCutoff,PendingActualsPolicy.RequireActuals,
+                "ppa_coverage_v1",[month],instruments.ToImmutableDictionary(i=>i.Id,i=>ImmutableArray.Create(coverage)));
+            var oracle=oracleInputs.Session(market).Value(instrument,coverage,discount);
+            foreach(var pair in cached.Sides.Zip(oracle.Sides))
+            {
+                var side=(IntervalSideValuation)pair.First.Value;
+                var manifest=ScheduleDefinitionCompiler.Generate(instrument.Memberships.Single(member=>member.Side.Id==side.SideId).Side).Manifest;
+                var sign=new OpenEtrm.Shared.Numerics.SignedRatio(pair.First.Coefficient.ScaledValue,ExactDecimal.WorkingScale)*new OpenEtrm.Shared.Numerics.SignedRatio(3,2);
+                DateTimeOffset Boundary(DateOnly day)=>new(day.ToDateTime(TimeOnly.MinValue),TimeSpan.Zero);
+                var actual=side.InspectMonth(manifest,D("2"),sign,month,Boundary);
+                var expected=pair.Second.Value.InspectSchedule(manifest,D("2"),sign,Boundary);
+                var total=expected.Read(0,1).Total;if(total==0)throw new Exception("The independent monthly oracle needs native rows.");
+                for(var offset=0;offset<total;offset+=128)
+                    if(System.Text.Json.JsonSerializer.Serialize(actual.Read(offset,128))!=System.Text.Json.JsonSerializer.Serialize(expected.Read(offset,128)))
+                        throw new Exception("A reused month must preserve every independently read signed/scaled row.");
+            }
+        }
+        if(session.UnitValuations!=1)throw new Exception("Projecting two months of both Sides must value the trade only once.");
         var second=Prepare();
         if(second.PriceIntervalInspections!=first.PriceIntervalInspections)
             throw new Exception("An independent request must perform its own exact price cadence admission.");

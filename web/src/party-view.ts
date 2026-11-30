@@ -1,7 +1,7 @@
 import {setupBilateralDesk} from './bilateral-desk.js';
 import {setupBrokerCommissions} from './broker-commissions.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,displayName} from './market-view.js';
+import {displayInstant,displayName,distinctChoices} from './market-view.js';
 import {zonedInput} from './user-time.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {trackEdits} from './edit-tracking.js';
@@ -18,26 +18,28 @@ export function setupPartyEditors(o:{api:Api;act:(work:()=>Promise<void>)=>Promi
  const field=(id:string)=>get<HTMLInputElement|HTMLSelectElement>(id);
  const effective=zonedInput(get<HTMLInputElement>('party-effective'),o.zone,o.api);
  const pending=new PendingCommand(knownPartyRejection),edits=trackEdits(get('party-form'));let directory:Directory|undefined,selected:Party|undefined,generation=0;
+ let partyLabels=new Map<string,string>();
  const storageKey=()=>`openetrm.parties.request.${o.profile()}`;
  function store(){try{if(pending.command)sessionStorage.setItem(storageKey(),JSON.stringify(pending.command));else sessionStorage.removeItem(storageKey());}catch{/* The command remains available in memory for this visit. */}}
  function sync(){get<HTMLFieldSetElement>('party-fields').disabled=o.busy()||!directory?.canEdit||!!pending.command;field('party-code').disabled=!!selected;get<HTMLButtonElement>('party-new').disabled=o.busy()||!directory?.canEdit||!!pending.command;field('party-kind').disabled=o.busy()||!!pending.command;get('party-pending').hidden=!directory||!pending.command;}
  function fill(party?:Party){
   selected=party;edits.clear();field('party-code').value=party?.code??'';field('party-code').disabled=!!party;
   field('party-name').value=party?.name??'';effective.clear();
-  get('party-edit-title').textContent=party?`Edit ${displayName(party.name)} · revision ${party.revision}`:'New party';
+  get('party-edit-title').textContent=party?`Edit ${partyLabels.get(party.id)??displayName(party.name)} · revision ${party.revision}`:'New party';
   renderRegularTable(get('party-history'),'party-history',JSON.stringify([o.source(),field('party-kind').value,party?.id]),
-   ['Revision','Code','Name',`Effective · ${o.zone()}`,`Known · ${o.zone()}`],
-   (party?directory?.versions.filter(p=>p.id===party.id)??[]:[]).map(p=>[String(p.revision),p.code,p.name,displayInstant(p.effectiveAt,o.zone()),p.knownAt?displayInstant(p.knownAt,o.zone()):'']),[0],o.busy);
+   ['Revision','Name',`Effective · ${o.zone()}`,`Known · ${o.zone()}`],
+   (party?directory?.versions.filter(p=>p.id===party.id)??[]:[]).map(p=>[String(p.revision),displayName(p.name),displayInstant(p.effectiveAt,o.zone()),p.knownAt?displayInstant(p.knownAt,o.zone()):'']),[0],o.busy);
   sync();
  }
  function render(){
   if(!directory)return;
   const latest=[...new Map([...directory.versions].reverse().map(p=>[p.id,p])).values()];
+  partyLabels=new Map(distinctChoices(latest.map(p=>({value:p.id,label:displayName(p.name)}))).map(c=>[c.value,c.label]));
   renderRegularTable(get('party-list'),'party-list',JSON.stringify([o.source(),field('party-kind').value]),
-   ['Code','Name','Revision',`Effective · ${o.zone()}`,''],latest.map(p=>{
+   ['Name','Revision',`Effective · ${o.zone()}`,''],latest.map(p=>{
     const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.partyCode=p.code;button.textContent=directory?.canEdit?'Edit / history':'History';button.onclick=()=>{if(!o.busy()&&!pending.command)fill(p);};
-    return[p.code,p.name,String(p.revision),displayInstant(p.effectiveAt,o.zone()),button];
-   }),[2],o.busy);
+    return[partyLabels.get(p.id)!,String(p.revision),displayInstant(p.effectiveAt,o.zone()),button];
+   }),[1],o.busy);
   get('party-read-only').hidden=directory.canEdit;
   get<HTMLButtonElement>('party-new').disabled=!directory.canEdit||!!pending.command;
   fill(selected&&latest.find(p=>p.id===selected?.id));

@@ -1,5 +1,18 @@
 # Manual gas delivery operations
 
+## Running amendments and route choices
+
+D480–D481 support operations on the exact obligation/binding of an amended gas
+trade and continuation of eligible service accounts within their original pool.
+Earlier operations remain with retained terms. Operations dated on or after the
+cut, and current plans allocating those days, prevent the amendment until their
+stated constraints are resolved. An account opened after an amendment remains
+on its own binding. See [the current contract](physical-gas-side.md#running-amendments-d470).
+
+Merged through [#409](https://github.com/zerodrift/leanetrm/pull/409): [#402](https://github.com/zerodrift/leanetrm/pull/402)
+qualifies further operation paths; [#404](https://github.com/zerodrift/leanetrm/pull/404)
+filters route choices by the selected knowledge view and current read authority.
+
 ## Statement evidence in valuation (D454)
 
 A gas trade with an explicit cash-out pair reads only the legal-entity-held

@@ -14,6 +14,13 @@ async function fixture(work,{single=false,windows=[]}={}){
    const usd={code:'synthetic_usd'},mmbtu={code:'synthetic_mmbtu'};
    window.api=async(path,body)=>{
     reads.push({path,body});if(deny)throw Object.assign(new Error('Access revoked'),{code:deny===true?'access_denied':deny});
+    if(path==='trading/side-schedules/pivot'){
+     const slots=body.sideSlot===null?[0,1]:[body.sideSlot];return {...identity,sideSlot:body.sideSlot,pivot:{spec:body.pivot,rows:total*slots.length,groups:slots.map(slot=>({
+      dimensions:Object.fromEntries(body.pivot.groupBy.map(d=>[d,{key:d==='side'?String(slot):'2041-01',label:d==='side'?'Side '+(slot+1):'Jan 2041'}])),
+      kind:'Payment',quantitySpecification:mmbtu,quantityReferenceKind:'quantity_specification',currency:usd,quantityLabel:'MMBtu',currencyLabel:'USD',rows:total,
+      values:Object.fromEntries(body.pivot.measures.map(m=>[m,{value:m==='quantity'?'123456':m==='rowCount'?String(total):'654321',reason:null}]))
+     }))}};
+    }
     if(body.sideSlot===null)return {...identity,sides:[{slot:0,sideId:'delivery',family:'gas',manifest:'m0',windows:window.windows},{slot:1,sideId:'payment',family:'floating',manifest:'m1',windows:window.windows}]};
     const selected={...identity,window:body.window,sideSlot:body.sideSlot,sideId:body.sideSlot===0?'delivery':'payment',manifest:body.sideSlot===0?'m0':'m1'};
     if(body.contribution&&holdCalculation)await new Promise(resolve=>held.push(resolve));
@@ -52,7 +59,7 @@ async function fixture(work,{single=false,windows=[]}={}){
 test('every Side shows its rows at once in one table, read without being asked and pinned to the certified context',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{
   await evaluate('(async()=>{total=3;mount();await until(done);})()');
-  assert.equal(await evaluate("document.querySelectorAll('details,summary').length"),0,'nothing is expanded first');
+  assert.equal(await evaluate("document.querySelectorAll('.schedule-pivot-menu[open]').length"),0,'native rows appear before opening any pivot control');
   assert.equal(await evaluate("tab('All Sides').getAttribute('aria-selected')"),'true','every Side shows first, in the All Sides tab');
   assert.deepEqual(await evaluate('rowKeys()'),['0|10:0','0|10:1','0|10:2','1|10:0','1|10:1','1|10:2']);
   assert.deepEqual(await evaluate("[cellText('0|10:0','side'),cellText('1|10:0','side')]"),['Gas · Side 1','Floating · Side 2']);
@@ -324,5 +331,21 @@ for(const zone of ['America/Chicago','Asia/Kathmandu'])test('calculation payment
   assert.equal(await evaluate("find('.inspection-steps tbody tr').children[11].textContent"),await evaluate("displayInstant('2041-01-01T12:00:00Z')"));
   await evaluate("(async()=>{document.querySelectorAll('.inspection-calculation')[0].click();await until(()=>reads.at(-1).body.sideSlot===0&&!find('.inspection-evidence').inert);})()");
   assert.equal(await evaluate("find('.inspection-steps tbody tr').children[8].textContent"),await evaluate("displayInstant('2041-02-10T00:00:00Z')"));
+ });
+});
+
+test('Side pivots read complete scope separately from the loaded pages and preserve native rows when returning',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate('(async()=>{total=3;mount();await until(done);document.querySelector(".schedule-pivot-menu").open=true;document.querySelector(".schedule-pivot-apply").click();await until(()=>document.querySelector(".schedule-pivot-status").textContent.includes("Complete schedule"));})()');
+  const pivot=await evaluate("reads.find(r=>r.path==='trading/side-schedules/pivot').body");
+  assert.equal(pivot.sideSlot,null);assert.equal(pivot.position.context.contextId,'retained');
+  assert.deepEqual(pivot.pivot.groupBy,['side','operatingMonth']);
+  await evaluate('until(()=>document.querySelector(".schedule-pivot-table").textContent.includes("123,456"))');
+  assert.equal(await evaluate('document.querySelector(".inspection-rows").hidden'),true);
+  await evaluate('document.querySelector(".schedule-pivot-back").click()');
+  assert.equal(await evaluate('document.querySelector(".inspection-rows").hidden'),false);
+  assert.equal(await evaluate('rowKeys().length'),6);
+  await evaluate("(async()=>{tab('Floating · Side 2').click();await until(()=>rowKeys().length===3);const pane=document.getElementById(tab('Floating · Side 2').getAttribute('aria-controls'));pane.querySelector('.schedule-pivot-apply').click();await until(()=>reads.filter(r=>r.path==='trading/side-schedules/pivot').length===2);})()");
+  assert.equal(await evaluate("reads.filter(r=>r.path==='trading/side-schedules/pivot')[1].body.sideSlot"),1);
  });
 });

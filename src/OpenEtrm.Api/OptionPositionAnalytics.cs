@@ -65,6 +65,8 @@ internal static class OptionPositionAnalytics
             ["groups"]=new JsonArray([..groups.Select(group=>new JsonObject
             {
                 ["underlyingSeries"]=group.Key.Underlying,["expiryAt"]=group.Key.Item1.ToString("O",CultureInfo.InvariantCulture),["product"]=group.Key.Product,
+                ["underlyingName"]=group.First().Position.Series.Text("underlying_product_name"),
+                ["deliveryFrom"]=group.First().Position.Series.Text("delivery_from"),["deliveryTo"]=group.First().Position.Series.Text("delivery_to"),
                 ["productName"]=group.First().Position.Series.Text("product_name"),["definitionRevisionId"]=group.Key.Definition,["currency"]=group.First().Position.Series.Text("currency"),["currencyReference"]=Reference(group.Key.Currency),
                 ["quantityUnit"]=group.Key.Unit,["priceUnit"]=PreviewData.PriceUnitLabel(group.First().Position.Series.Text("currency"),group.Key.Unit,group.First().Position.QuoteUnit.Multiplier.ToString()),
                 ["priceUnitReference"]=JsonSerializer.SerializeToNode(new{group.First().Position.QuoteUnit.Currency,group.First().Position.QuoteUnit.Quantity,multiplier=group.First().Position.QuoteUnit.Multiplier.ToString()},PpaStore.Json),

@@ -12,6 +12,7 @@ import signal
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from urllib.request import urlopen
 from uuid import uuid4
@@ -175,6 +176,7 @@ def main():
     parser.add_argument('--hosted-check',action='store_true',help='Qualify local credential persistence in an owned database')
     parser.add_argument('--historical-pool-check',action='store_true',help='Farm out synthetic historical settlement scenarios across two actual managed workers')
     parser.add_argument('--jobs-check',action='store_true',help='Qualify owned jobs and the shared infrastructure screen')
+    parser.add_argument('--scheduler-check',action='store_true',help='Qualify the running lifecycle scheduler and its explicit demo policies in both examples')
     parser.add_argument('--issue-report-check',action='store_true',help='Qualify issue report submission against a loopback synthetic tracker')
     parser.add_argument('--with-issue-tracker',action='store_true',help='Connect this preview to a loopback synthetic issue tracker, so issue reports can be tried by hand')
     parser.add_argument('--reference-import-check',action='store_true',help='Qualify private inactive reference intake in an owned database')
@@ -233,6 +235,11 @@ def main():
         parser.error('Use --with-regional-seed for the interactive standard preset or --regional-seed-check --check for qualification')
     if args.ephemeral_context_check or args.curve_marks_check: args.check=True
     if args.historical_pool_check: args.jobs_check=True
+    if args.scheduler_check:
+        if any(value for name,value in vars(args).items() if name.endswith(('_check','_benchmark')) and name!='scheduler_check'):
+            parser.error('--scheduler-check runs alone; omit other named checks and benchmarks')
+        args.check=True
+        if args.example!='standard':parser.error('--scheduler-check requires the standard fixture')
     if args.market_dates_benchmark_only:args.market_dates_reads_check=True
     if args.market_dates_reads_check:args.market_dates_check=True
     if args.structured_power_check:
@@ -339,6 +346,8 @@ def main():
     for binary in [dotnet,*bins.values()]:
         if not binary.is_file():
             parser.error(f'Missing installed binary: {binary}')
+    # Interactive standard previews and their dedicated check run the real lifecycle scheduler (D492).
+    scheduler_enabled=args.example=='standard' and (not args.check or args.scheduler_check)
     env = {k:v for k,v in os.environ.items() if not k.startswith(('PG','OPENETRM_PREVIEW_','ASPNETCORE_','DOTNET_'))}
     env.update({'PGTZ':'UTC','DOTNET_CLI_TELEMETRY_OPTOUT':'1','DOTNET_NOLOGO':'1'})
     if not args.no_build:
@@ -346,6 +355,9 @@ def main():
         subprocess.run(['npm','run','build','--prefix','web'],cwd=ROOT,env=env,check=True,timeout=60)
         subprocess.run([str(dotnet),'restore','src/OpenEtrm.Api','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
         subprocess.run([str(dotnet),'build','src/OpenEtrm.Api','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
+        if scheduler_enabled:
+            subprocess.run([str(dotnet),'restore','src/OpenEtrm.Worker','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
+            subprocess.run([str(dotnet),'build','src/OpenEtrm.Worker','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
         if args.gas_swing_check or args.gas_billing_check:
             subprocess.run([str(dotnet),'restore','tests/OpenEtrm.Api.Checks','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
             subprocess.run([str(dotnet),'build','tests/OpenEtrm.Api.Checks','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
@@ -355,6 +367,9 @@ def main():
     dll=ROOT/'src/OpenEtrm.Api/bin/Debug/net10.0/OpenEtrm.Api.dll'
     if not dll.is_file() or not (ROOT/'web/dist/index.html').is_file():
         parser.error('Build the API and web assets before using --no-build')
+    from scheduler_fixture import WORKER_DLL as worker_dll,stale_worker_assemblies
+    if scheduler_enabled and (stale:=stale_worker_assemblies()):
+        parser.error('Build src/OpenEtrm.Worker before using --no-build; the preview runs the lifecycle scheduler with the API build: '+', '.join(stale))
     seed_dll=ROOT/'tools/OpenEtrm.Seed/bin/Debug/net10.0/OpenEtrm.Seed.dll'
     if args.with_regional_seed and not seed_dll.is_file():
         parser.error('Build tools/OpenEtrm.Seed before using --no-build with the regional preset')
@@ -370,6 +385,9 @@ def main():
     child=None
     browser_process=None
     risk_worker_process=None
+    scheduler_processes=[]
+    schedulers_stopping=threading.Event()
+    exchange_manifest=None
     browser_cleanup_ok=True
     log=None
     def run(command,**kwargs):
@@ -927,7 +945,7 @@ def main():
             from check_power_import import run_checks as check_power_import
             check_power_import(query,manifest,dotnet,temporary,env)
         from preview_fixture import catalogue_fixture
-        if args.exchange_check or args.with_exchange:
+        if args.exchange_check or args.with_exchange or args.scheduler_check:
             from exchange_fixture import fixture as exchange_fixture
             er,em,es,et,exchange_manifest=exchange_fixture(ROOT)
             query(er)
@@ -937,6 +955,7 @@ def main():
             query(f"SELECT security.initialize_operating_policies('{exchange_manifest['tenantId']}','{exchange_manifest['workspaceId']}');")
             query(catalogue_fixture(exchange_manifest,exchange_manifest['identityIssuer']))
             (temporary/'exchange-manifest.json').write_text(json.dumps(exchange_manifest))
+            (temporary/'exchange-manifest.json').chmod(0o600)
             if args.exchange_check:
                 from check_futures_option_storage import run_checks as check_futures_option_storage
                 check_futures_option_storage(query,exchange_manifest)
@@ -1086,6 +1105,7 @@ def main():
             app_env['PGTZ']='America/Chicago'
         shutil.copytree(dll.parent,temporary/'api')
         if args.with_regional_seed:shutil.copytree(seed_dll.parent,temporary/'seed')
+        if scheduler_enabled:shutil.copytree(worker_dll.parent,temporary/'worker')
         frozen_dll=temporary/'api'/dll.name
         log=(temporary/'app.log').open('w')
         api_env=app_env
@@ -1160,7 +1180,7 @@ def main():
         if (args.regional_seed_check or not gas_demo and not args.check or args.jobs_check or args.live_calculation_check or args.unit_check or args.risk_jobs_check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.valuation_status_check or args.desk_fields_check or args.ephemeral_context_check) and args.example=='standard':
             if not args.check and date_plan is not None:
                 from demo_date_plan import verify_instrument_dates
-                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest['contractsOutsideDatePlan'] if args.with_custom_curves else ())
+                count=verify_instrument_dates(query,date_plan,manifest['catalogId'],manifest['revisionId'],manifest.get('contractsOutsideDatePlan',()))
                 print(f'Verified {count} demo contracts and rate pillars against source schedule dates.',flush=True)
             from seed_preview_positions import seed_positions
             seed_positions(url,run_id,temporary)
@@ -1201,14 +1221,17 @@ def main():
             reference_demo['replay']=replay_regional
         if gas_demo:
             query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
+        # The operations history checks the totals of the delivery point it books at, which the gas basis demo's trades share,
+        # so it is loaded first, while its own trades are the only ones there.
+        if args.with_gas_operations_demo and not args.check:
+            from check_gas_operations import run_checks as seed_gas_operations
+            operations_demo=seed_gas_operations(url,query,manifest,probe_database=False)
+            (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
+            print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
+        if gas_demo:
             from seed_gas_basis_demo import seed as seed_gas_demo
             gas_demo_fixture=seed_gas_demo(url,run_id,temporary)
             print('Loaded synthetic gas benchmark, basis and history plus three gas trades and a facility allocation plan.',flush=True)
-        if args.with_gas_operations_demo and not args.check:
-            from check_gas_operations import run_checks as seed_gas_operations
-            operations_demo=seed_gas_operations(url,query,manifest)
-            (temporary/'gas-operations-target.json').write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'facility':operations_demo}))
-            print('Loaded synthetic manual service, nomination and imbalance history: '+operations_demo['tradeId'],flush=True)
         if args.with_exchange and not args.check:
             from seed_exchange_positions import seed_positions as seed_exchange
             seed_exchange(url,run_id,temporary)
@@ -1219,6 +1242,17 @@ def main():
             from seed_demo_instruments import owned_client,seed_ppas
             seed_ppas(owned_client(url,run_id,temporary),manifest)
             print('Loaded five synthetic physical, virtual and generation-linked PPA trades in the mixed book.',flush=True)
+        if scheduler_enabled:
+            from scheduler_fixture import DEMO_POLICIES,environment as scheduler_environment,provision as provision_scheduler,seed_policies,start as start_scheduler,watch as watch_scheduler
+            examples=[('baseline',manifest,temporary/'manifest.json')]+([('exchange',exchange_manifest,temporary/'exchange-manifest.json')] if exchange_manifest else [])
+            for example,selected,manifest_file in examples:
+                logins=provision_scheduler(query,selected,f'preview_{example}')
+                seed_policies(url,example,selected['catalogId'])
+                scheduler_env=scheduler_environment(env,temporary,logins,manifest_file,application=f'preview-{example}-scheduler')
+                scheduler_log=temporary/f'{example}-scheduler.log'
+                scheduler_processes.append(start_scheduler(dotnet,temporary/'worker'/worker_dll.name,scheduler_env,scheduler_log))
+                watch_scheduler(scheduler_processes[-1],scheduler_log,example,schedulers_stopping)
+                print(f'Started the {example} lifecycle scheduler with demo policies: '+', '.join(f'{a} {m}' for a,m in DEMO_POLICIES[example])+'.',flush=True)
         print(f'PREVIEW_URL={url}',flush=True)
         print('Private synthetic database. Ctrl+C stops the app and removes its owned database.',flush=True)
         if args.regional_seed_startup_check:
@@ -1226,7 +1260,11 @@ def main():
             startup_checks(url)
             return
         if args.check:
-            if args.structured_power_check:
+            if args.scheduler_check:
+                from check_preview_scheduler import run_checks as check_scheduler
+                manifests={'baseline':manifest,'exchange':exchange_manifest}
+                check_scheduler(url,query,manifests,lambda example:seed_policies(url,example,manifests[example]['catalogId']))
+            elif args.structured_power_check:
                 from check_structured_power import run_checks as check_structured_power
                 structured=check_structured_power(url,query,manifest,operating_predecessors=operating_predecessors)
                 if args.browser_check:
@@ -2304,11 +2342,16 @@ def main():
             raise
     except Exception:
         print_failure_identifiers(temporary/'app.log')
+        from scheduler_fixture import tail
+        for scheduler_log in sorted(temporary.glob('*-scheduler.log')):
+            print(f'{scheduler_log.name}:\n'+tail(scheduler_log),flush=True)
         raise
     finally:
-        if risk_worker_process is not None:
+        schedulers_stopping.set()
+        for owned_worker in [risk_worker_process,*scheduler_processes]:
+            if owned_worker is None:continue
             try:
-                stop_owned_group(risk_worker_process)
+                stop_owned_group(owned_worker)
             except Exception:
                 browser_cleanup_ok=False
                 print('Worker cleanup unconfirmed; retaining its private directory.',flush=True)

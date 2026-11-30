@@ -47,6 +47,24 @@ establish contractual settlement finality. Meter deadlines are evaluated for eac
 interval: at equality a missing eligible reading refuses under either pending
 policy. Later-known corrections do not become known at an earlier cutoff.
 
+## Valuation measures and accounting boundary
+
+The implemented measures include `ValueExcludingOverdue`, `OverdueKnownBalance`,
+`OverdueEstimated` and `RealisedDeliveryValue`. The last is a delivered-value
+classification, not recognised accounting revenue, collected cash or realised
+profit. An estimated delivered quantity stays estimated; passing its value date
+does not make it realised. Known and estimated overdue amounts remain separate
+from the primary valuation, and any overdue row makes `CompletePv` unavailable,
+even when its amount offsets another row.
+
+These measures support inspecting expected physical economics. They do not
+implement a retained shadow P&L reconciled against anticipated/received physical
+or ISO statements. Fixed/indexed [monthly cash previews](settlement-preview.md)
+are a separate consumer of certified final meter evidence and explicitly selected
+price inputs; neither those previews nor these measures create accepted
+obligations, invoices, payments or journals.
+See [power accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 ## Storage, authority and recovery
 
 Migrations 0090–0095 add interval source relationships, PPA reference bindings,

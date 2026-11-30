@@ -59,6 +59,16 @@ internal static class BookedScheduleReaderChecks
   await Refused(request with{SideSlot=7,Window="not-retained"},"side_schedule_inspection");
   await Refused(request with{SideSlot=8},"side_schedule_inspection");
   source.WrongContext=true;await Refused(request with{SideSlot=7,Window="opaque-period"},"side_schedule_inspection");source.WrongContext=false;
+  var spec=new SchedulePivotSpec(SchedulePivot.Convention,["side","window"],["rowCount","quantity","presentValue"]);
+  var pivotRequest=new SideSchedulePivotRequest(position,null,spec);
+  var before=source.Evaluations;
+  var pivot=Json(await reader.Pivot(connection,view,selected,pivotRequest,default)).GetProperty("pivot");
+  if(source.Evaluations!=before+1||pivot.GetProperty("rows").GetInt32()!=2||pivot.GetProperty("groups")[0].GetProperty("values").GetProperty("rowCount").GetProperty("value").GetString()!="2")
+   throw new Exception("A pivot reads every row of every declared window once, including unopened windows.");
+  async Task BadPivot(SideSchedulePivotRequest bad,string code){try{await reader.Pivot(connection,view,selected,bad,default);}catch(MarketDataException e)when(e.Code==code){return;}throw new Exception("Invalid pivot scope must fail.");}
+  await BadPivot(pivotRequest with{SideSlot=8},"side_schedule_inspection");
+  source.WrongContext=true;await BadPivot(pivotRequest,"side_schedule_inspection");source.WrongContext=false;
+  source.Revoked=true;try{await reader.Pivot(connection,view,selected,pivotRequest,default);throw new Exception("Pivot publication must recheck authority.");}catch(PreviewDeniedException){}source.Revoked=false;
   source.Revoked=true;try{await reader.Read(connection,view,selected,request with{SideSlot=7,Window="opaque-period"},default);throw new Exception("Publication must recheck current authority.");}catch(PreviewDeniedException){}
   // A Blotter row says whether its position has Side schedules to read, from the same registration that reads them.
   System.Text.Json.Nodes.JsonObject Listed(string type){var row=new System.Text.Json.Nodes.JsonObject{["instrumentType"]=type};TradingBlotter.Listed(row,null,reader.Covers);return row;}

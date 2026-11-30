@@ -17,7 +17,7 @@ entries still depend on the account's existing permissions.
 | Gas | Gas day position; per-trade delivery and billing; nominations, route plans and capacity; shared facility quantities and explicit allocations to booked gas deliveries | Pipeline connections; storage statements |
 | Power | REC inventory | Schedules and dispatch; transmission scheduling |
 | Crude | Per-trade delivery, receipts, inventory disposition, dispatch and the supported cash lifecycle | Cargo parcels and liftings; pipeline movements; tank inventory and blending across trades; voyages and freight; time charters; laytime and demurrage; rail and truck movements |
-| LNG | Booked cargo terms and retained delivery schedules can be inspected | Cargo actuals and reconciliation; terminal operations; voyages and freight; time charters; laytime and demurrage |
+| LNG | Retained cargo schedules; certified load/discharge evidence and fixed-price cash, freight/handling components, documents and payments | Broader cargo reconciliation; terminal operations; voyage operations; time charters; laytime and demurrage |
 
 **TBD is a missing implementation, not an unconfigured or unlicensed feature.**
 No installation setting enables it. The installation's choice of enabled desks
@@ -26,6 +26,10 @@ under Trading. The panel is a focused contribution map, not a complete product
 capability or production-readiness declaration.
 
 ## Crude and shipping: separate scopes
+
+For parcel ownership, landed cost, inventory/COGS and LNG/NGL component accounting,
+see the [practitioner requirements](parcel-cargo-accounting.md). Receipt lots and
+certified cash are implemented foundations, not the complete parcel/cargo workflow.
 
 A cargo parcel identifies a quantity of a grade being lifted or transported.
 It may be part of a vessel's cargo, and an explicit allocation may connect it
@@ -60,6 +64,12 @@ pipeline movements without implementing marine workflows.
 
 ## Other desk contributions
 
+ISO charge-code/statement reconciliation is a separate planned
+[power settlement module](iso-settlement-charges.md), not supplied by scheduling
+or LMP collection. NGLs have no operating desk consumer yet; the proposed
+[component/processing scope](parcel-cargo-accounting.md#ngls-component-and-processing-accounting)
+requires qualified product and transformation contracts before UI enablement.
+
 - **Gas pipeline connections — TBD:** external submissions and acknowledgements
   around the existing native nomination stages. Start with one synthetic
   operator protocol, including rejection, duplicate acknowledgement and retry.
@@ -71,9 +81,12 @@ pipeline movements without implementing marine workflows.
   or reconciliation. REC inventory does not implement energy scheduling.
 - **Power transmission scheduling — TBD:** choose an explicit reservation,
   interchange and curtailment contract. This does not implement FTR trading.
-- **LNG cargo actuals and reconciliation — TBD:** retain loading/discharge
-  measurements, quality and losses with explicit mass, volume or energy bases.
-  Booked cargo inspection does not supply those operational facts.
+- **Broader LNG cargo reconciliation — TBD:** the implemented
+  [certified cargo cash profile](lng-certified-cash.md) records load/discharge
+  certificates, quality disposition and supported energy conversion, then derives
+  explicitly selected fixed-price cash. Voyage losses, off-spec acceptance,
+  elected tolerances and in-term valuation still require separate contracts.
+  A fixed freight charge does not implement voyage operations.
 - **LNG terminal operations — TBD:** berth windows, terminal nominations,
   inventory and regasification need a selected terminal contract and qualified
   measurement/conversion policies.
@@ -106,7 +119,10 @@ pipeline movements without implementing marine workflows.
    only when an authorized, tested operating workflow exists. A form, seed row
    or documentation draft alone is not an implemented capability.
 
-The display descriptions live in `web/src/scheduling-roadmap.ts`. Keep this
-guide and the display aligned when a scope changes. No new commodity framework,
+The display descriptions live in `web/src/scheduling-roadmap.ts`. Its broad
+"Cargo actuals & reconciliation" label predates the certified LNG slice; it is
+not evidence that the certificate/cash operations above are absent. Narrowing
+that informational label to the remaining reconciliation work is a presentation
+follow-up. Keep this guide and the display aligned when a scope changes. No new commodity framework,
 table, permission, page identifier or assistant operation is created by adding
 an informational roadmap item.

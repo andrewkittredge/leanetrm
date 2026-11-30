@@ -17,7 +17,7 @@ internal interface IBookedScheduleSource
 internal sealed record BookedSchedulePosition(TradePositionSelection Position,Guid InstrumentId,ImmutableArray<BookedScheduleSide> Sides,
  Func<int,string?,CancellationToken,Task<SideScheduleSnapshot>> Evaluate,Func<CancellationToken,Task> Recheck);
 
-internal sealed class BookedScheduleReader
+internal sealed partial class BookedScheduleReader
 {
  readonly ImmutableDictionary<string,IBookedScheduleSource> sources;
  internal BookedScheduleReader(IEnumerable<IBookedScheduleSource> sources)
@@ -34,11 +34,7 @@ internal sealed class BookedScheduleReader
   SideScheduleInspection.RequirePage(request.Offset,request.Limit);
   if(request.SideSlot is null&&(request.Contribution is not null||request.Offset!=0)||request.SideSlot<0)throw Error("Select an exact Side for a contribution or row page.");
   if(request.Totals&&(request.SideSlot is null||request.Contribution is not null))throw Error("Totals belong to a Side's row page.");
-  if(!sources.TryGetValue(selected.InstrumentType,out var source))throw new MarketDataException("side_schedule_capability","This instrument has no registered Side schedule capability.");
-  var position=await source.Open(connection,view,selected,ct);ct.ThrowIfCancellationRequested();
-  if(position.Position!=selected||position.InstrumentId==Guid.Empty||position.Sides.IsDefault||position.Sides.Select(s=>s.Slot).Distinct().Count()!=position.Sides.Length||
-   position.Sides.Any(s=>s.Slot<0||s.SideId==Guid.Empty||string.IsNullOrWhiteSpace(s.Manifest)||string.IsNullOrWhiteSpace(s.Family)||s.Windows.IsDefault||s.Windows.Any(w=>string.IsNullOrWhiteSpace(w.Id)||string.IsNullOrWhiteSpace(w.Label))||s.Windows.Select(w=>w.Id).Distinct().Count()!=s.Windows.Length))
-   throw Error("The native position must retain its exact binding and unambiguous Side membership directory.");
+  var position=await Open(connection,view,selected,ct);
   object result;
   if(request.SideSlot is null)
   {
@@ -50,9 +46,7 @@ internal sealed class BookedScheduleReader
    var side=position.Sides.SingleOrDefault(s=>s.Slot==request.SideSlot)??throw Error("The selected native Side is unavailable.");
    if(side.Windows.IsEmpty?request.Window is not null:!side.Windows.Any(w=>w.Id==request.Window))throw Error("Select an explicit supported delivery window for this Side.");
    var values=await position.Evaluate(side.Slot,request.Window,ct);ct.ThrowIfCancellationRequested();
-   if(values.SideId!=side.SideId||values.Manifest!=side.Manifest||values.SnapshotId!=view.CalculationFrame.Id||values.ContextId!=view.Context.ContextId||
-    values.ValuationAt!=view.CalculationFrame.At||values.KnownAt!=SchedulePreview.ParseAt(view.Context.KnownAt))
-    throw Error("The evaluated Side belongs to another exact membership, manifest, snapshot or resolved context.");
+   RequireValues(values,side,view);
    object page=request.Contribution is null?values.Read(request.Offset,request.Limit,ct):values.Calculation(request.Contribution,request.Offset,request.Limit,ct);
    if(page is ScheduleInspectionPage inspected)
    {
@@ -78,6 +72,15 @@ internal sealed class BookedScheduleReader
    result=new{selected.TradeId,selected.BindingId,selected.Revision,contextId=view.Context.ContextId,snapshotId=view.CalculationFrame.Id,request.SideSlot,request.Window,side.SideId,side.Manifest,page};
   }
   await position.Recheck(ct);ct.ThrowIfCancellationRequested();return result;
+ }
+ async Task<BookedSchedulePosition> Open(NpgsqlConnection connection,TradingView view,TradePositionSelection selected,CancellationToken ct)
+ {
+  if(!sources.TryGetValue(selected.InstrumentType,out var source))throw new MarketDataException("side_schedule_capability","This instrument has no registered Side schedule capability.");
+  var position=await source.Open(connection,view,selected,ct);ct.ThrowIfCancellationRequested();
+  if(position.Position!=selected||position.InstrumentId==Guid.Empty||position.Sides.IsDefault||position.Sides.Select(s=>s.Slot).Distinct().Count()!=position.Sides.Length||
+   position.Sides.Any(s=>s.Slot<0||s.SideId==Guid.Empty||string.IsNullOrWhiteSpace(s.Manifest)||string.IsNullOrWhiteSpace(s.Family)||s.Windows.IsDefault||s.Windows.Any(w=>string.IsNullOrWhiteSpace(w.Id)||string.IsNullOrWhiteSpace(w.Label))||s.Windows.Select(w=>w.Id).Distinct().Count()!=s.Windows.Length))
+   throw Error("The native position must retain its exact binding and unambiguous Side membership directory.");
+  return position;
  }
  static MarketDataException Error(string message)=>new("side_schedule_inspection",message);
 }

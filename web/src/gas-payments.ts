@@ -1,38 +1,23 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,friendly,distinctChoices} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type Occurrence={slot:number;code:string;role:string;occurrence:number;deliveryFrom:string;deliveryTo:string;paymentAt:string;currency:string;minorUnits:number;recorded:string|null};
+type Held={heldFrom:string;heldTo:string;heldDays:number};
+type Crossing=Held&{bindingId:string;coverageFrom:string|null;coverageTo:string|null;slot:number;occurrence:number;deliveryFrom:string;deliveryTo:string;currency:string;minorUnits:number;recorded:string|null};
+type Occurrence=Held&{slot:number;code:string;role:string;occurrence:number;deliveryFrom:string;deliveryTo:string;paymentAt:string;currency:string;minorUnits:number;recorded:string|null;crossing:Crossing[]};
+type Review={currency:string;amount:string;allocated:string;balanced:boolean};
 type Recorded={paymentId:string;slot:number;businessKey:string;revision:number;paidAt:string;currency:string;amount:string;allocations:{occurrence:number;amount:string}[]};
 type View={expectedRevision:number;bindings:number;coverageFrom:string|null;coverageTo:string|null;canWrite:boolean;occurrences:Occurrence[];payments:Recorded[]};
 
-const days=(from:string,to:string)=>Math.round((Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000);
-const exact=(text:string)=>/^-?[0-9]{1,24}([.][0-9]{1,18})?$/.test(text);
-/** Minor units of a decimal string, or undefined when it has more places than the currency allows. */
-function minor(text:string,places:number):bigint|undefined{
- if(!exact(text))return;const negative=text.startsWith('-'),[whole,fraction='']=text.replace('-','').split('.');
- if(fraction.length>places)return;const units=BigInt(whole!+fraction.padEnd(places,'0'));return negative?-units:units;
-}
-function decimal(units:bigint,places:number){
- const negative=units<0n,digits=(negative?-units:units).toString().padStart(places+1,'0');
- const text=places?digits.slice(0,-places)+'.'+digits.slice(-places):digits;return (negative?'-':'')+text.replace(/\.?0+$/,m=>m.includes('.')?'':m);
-}
-/**
- * A suggested allocation of an amount to the chosen occurrences, in proportion to the gas days each holds of this binding,
- * in whole minor units, the remainder on the last. It only fills the inputs for review: the allocation recorded is the one stated.
- */
-export function splitByDays(amount:string,places:number,occurrences:{days:number}[]):string[]|undefined{
- const total=minor(amount,places),weight=occurrences.reduce((sum,o)=>sum+o.days,0);
- if(total===undefined||!occurrences.length||weight<=0||occurrences.some(o=>o.days<=0))return;
- let left=total;
- const shares=occurrences.map((o,i)=>{const share=i===occurrences.length-1?left:total*BigInt(o.days)/BigInt(weight);left-=share;return share;});
- // An occurrence may receive no part of a payment: a zero allocation cannot be recorded, so no split is suggested.
- return shares.some(share=>share===0n)?undefined:shares.map(share=>decimal(share,places));
-}
+// The gas days a binding governs, as its coverage reads.
+const coverage=(from:string|null,to:string|null)=>from?`gas days from ${from}${to?' before '+to:''}`:to?`gas days before ${to}`:'all gas days';
 
-/** Recorded payments of one binding of a gas trade: the cash paid, and the occurrences the person recording it allocates it to. */
+/**
+ * Recorded payments of one binding of a gas trade: the cash paid, and the occurrences the person recording it allocates it to.
+ * Held days, the suggested split and the allocated total are the backend's (D489); the panel shows them.
+ */
 export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<string,unknown>;tradeId:string;bindingId:string;actor:()=>string;zone:()=>string;workflow?:GasBillingWorkflow}){
  const root=document.createElement('section');root.className='gas-payments';root.dataset.ownControls='true';
  root.innerHTML=`<header class="operations-section-heading"><div><h3>Recorded payments</h3><p>Record cash paid or received against this binding's payment occurrences. A payment is recorded as stated and never moved between terms.</p></div><button class="secondary" type="button" data-payments="refresh">Refresh payments</button></header>
@@ -43,16 +28,18 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  <label>Paid at (UTC)<input data-payments="paid" required placeholder="2021-01-14T12:00:00Z" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"><small>When the cash moved, in UTC.</small></label>
  <label>Amount<input data-payments="amount" required inputmode="decimal"><small>Signed as the payment's direction: negative for cash we pay.</small></label></div></fieldset>
  <fieldset><legend>Allocation</legend><p>State the amount each occurrence receives. Their sum is the payment.</p><div data-payments="allocations"></div>
- <div class="operations-form-actions"><button type="button" class="secondary" data-payments="split">Suggest split by days</button><p data-payments="sum"></p></div></fieldset>
+ <div class="operations-form-actions"><button type="button" class="secondary" data-payments="split">Suggest split by days</button><p data-payments="sum" role="status"></p></div></fieldset>
  <div class="operations-form-actions"><button data-payments="review">Review payment</button><p>Review the allocation before recording.</p></div></form>
  <p data-payments="message" role="status"></p><pre class="operation-review" data-payments="reviewed" hidden></pre><button type="button" data-payments="confirm" hidden></button>
  <section class="operations-activity"><header><h3>Payment occurrences</h3><p>This binding's occurrences and what its recorded payments allocate to each. What is still owed is in the trade's valuation.</p></header><div data-payments="occurrences"></div></section>
+ <section class="operations-activity"><header><h3>Occurrences shared with other terms</h3><p>For each occurrence, the same payment's occurrences over overlapping gas days in the trade's other terms: the gas days those terms hold of their own occurrence, and what their payments allocate, in their currency.</p></header><div data-payments="crossing"></div></section>
  <section class="operations-activity"><header><h3>Payments</h3><p>The latest revision of each recorded payment.</p></header><div data-payments="payments"></div></section>`;
  host.append(root);
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
  const form=root.querySelector('form')!,message=get('message'),confirm=get<HTMLButtonElement>('confirm');
  const owner=o.actor(),workflow=o.workflow;
- let view:View|undefined,reviewed:Record<string,unknown>|undefined,busy=false,generation=0,disposed=false;
+ let paymentLabels=new Map<string,string>();
+ let view:View|undefined,reviewed:Record<string,unknown>|undefined,busy=false,generation=0,asked=0,disposed=false;
  const edits=trackEdits(form,[tableFilterControls],()=>workflow?.changed());
  function writable(){return !disposed&&o.actor()===owner&&!!view?.canWrite&&!!workflow&&!workflow.pending();}
  function sync(){
@@ -63,8 +50,6 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   confirm.hidden=!reviewed;confirm.disabled=blocked||!writable();
  }
  const slotOccurrences=()=>view?.occurrences.filter(x=>String(x.slot)===get<HTMLSelectElement>('slot').value)??[];
- // The days of an occurrence this binding governs: an amended trade's binding keeps part of an occurrence.
- const held=(x:Occurrence)=>days(view?.coverageFrom&&view.coverageFrom>x.deliveryFrom?view.coverageFrom:x.deliveryFrom,view?.coverageTo&&view.coverageTo<x.deliveryTo?view.coverageTo:x.deliveryTo);
  const inputs=()=>[...get('allocations').querySelectorAll<HTMLInputElement>('input[data-occurrence]')];
  // A redraw keeps what was typed for an occurrence the payment still has.
  function drawAllocations(){
@@ -73,12 +58,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    const label=document.createElement('label'),input=document.createElement('input'),choose=document.createElement('input');
    choose.type='checkbox';choose.dataset.choose=String(x.occurrence);choose.checked=chosen.get(String(x.occurrence))??true;choose.title='Include in a suggested split';
    input.dataset.occurrence=String(x.occurrence);input.inputMode='decimal';input.value=typed.get(String(x.occurrence))??'';
-   label.append(choose,`Occurrence ${x.occurrence} · gas days ${x.deliveryFrom} to ${x.deliveryTo} · ${held(x)} held`,input);return label;}));
-  total();
- }
- function total(){
-  const places=slotOccurrences()[0]?.minorUnits??0,parts=inputs().map(i=>i.value.trim()).filter(Boolean).map(v=>minor(v,places));
-  get('sum').textContent=parts.some(p=>p===undefined)?'An allocation is not an exact amount in this currency.':`Allocated ${decimal(parts.reduce<bigint>((a,b)=>a+b!,0n),places)} of ${get<HTMLInputElement>('amount').value||'0'}`;
+   label.append(choose,`Occurrence ${x.occurrence} · gas days ${x.deliveryFrom} to ${x.deliveryTo} · ${x.heldDays} held`,input);return label;}));
  }
  async function read(){
   if(disposed||o.actor()!==owner)return;
@@ -88,34 +68,53 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    view=data;
    get('scope').textContent=data.bindings>1?`This trade holds terms for ${data.bindings} periods; this binding governs ${data.coverageFrom?'gas days from '+data.coverageFrom:'its first gas days'}${data.coverageTo?' before '+data.coverageTo:' onward'}.`:'';
    const select=get<HTMLSelectElement>('slot'),previous=select.value,slots=[...new Map(data.occurrences.map(x=>[x.slot,x.code])).entries()];
-   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot,code])=>new Option(code,String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
+   paymentLabels=new Map(distinctChoices(slots.map(([slot,code])=>({value:String(slot),label:friendly(code)}))).map(c=>[c.value,c.label]));
+   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot])=>new Option(paymentLabels.get(String(slot)),String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
    drawAllocations();
-   renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Payment due','Currency','Recorded'],
-    data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,6],()=>busy);
-   const code=(slot:number)=>data.occurrences.find(x=>x.slot===slot)?.code??String(slot);
+   renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Held days','Payment due','Currency','Recorded'],
+    data.occurrences.map(x=>[paymentLabels.get(String(x.slot))!,String(x.occurrence),x.deliveryFrom,x.deliveryTo,String(x.heldDays),displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,4,7],()=>busy);
+   renderRegularTable(get('crossing'),'gas-payment-crossing:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Other terms','Their occurrence','Gas days from','Gas days to','Their held days','Currency','Recorded'],
+    data.occurrences.flatMap(x=>x.crossing.map(y=>[paymentLabels.get(String(x.slot))!,String(x.occurrence),coverage(y.coverageFrom,y.coverageTo),String(y.occurrence),y.deliveryFrom,y.deliveryTo,String(y.heldDays),y.currency,y.recorded??''])),[1,3,6,8],()=>busy);
+   const label=(slot:number)=>paymentLabels.get(String(slot))??`Payment ${slot}`;
    renderRegularTable(get('payments'),'gas-payments:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Reference','Revision','Paid at','Amount','Currency','Allocation'],
-    data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
+    data.payments.map(p=>[label(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite?'Choose a payment, state the cash and its allocation, then review.':'Payments are read only in this context.';
   }catch(error){if(!disposed&&epoch===generation){view=undefined;message.textContent=String(error);}}
   finally{busy=false;if(!disposed)sync();}
  }
- function changed(){reviewed=undefined;get('reviewed').hidden=true;total();sync();}
+ // Any edit withdraws a review and the total it showed, and outdates an answer still on its way.
+ function changed(){reviewed=undefined;asked++;get('reviewed').hidden=true;get('sum').textContent='';sync();}
+ // A split or a total is asked under the head revision the panel read, as recording is.
+ const scope=()=>({context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view?.expectedRevision,slot:slotOccurrences()[0]?.slot});
  form.addEventListener('input',changed);form.addEventListener('change',event=>{if(event.target===get('slot')){for(const i of inputs())i.value='';drawAllocations();}changed();});
- get('split').onclick=()=>{
+ get('split').onclick=async()=>{
   const chosen=slotOccurrences().filter(x=>root.querySelector<HTMLInputElement>(`[data-choose="${x.occurrence}"]`)?.checked);
-  const split=splitByDays(get<HTMLInputElement>('amount').value.trim(),chosen[0]?.minorUnits??0,chosen.map(x=>({days:held(x)})));
-  if(!split){message.textContent='State an exact amount and choose occurrences with held gas days to suggest a split.';return;}
-  for(const input of inputs())input.value='';chosen.forEach((x,i)=>{get('allocations').querySelector<HTMLInputElement>(`input[data-occurrence="${x.occurrence}"]`)!.value=split[i]!;});
-  changed();message.textContent='A suggested split by gas days. Review each amount; the allocation recorded is the one stated.';
+  if(!view||busy||!chosen.length){message.textContent='Choose a payment and the occurrences to divide it among.';return;}
+  changed();const question=asked;
+  try{
+   const {allocations}=await o.api<{allocations:{occurrence:number;amount:string}[]}>('gas/payments/split',{...scope(),amount:get<HTMLInputElement>('amount').value.trim(),occurrences:chosen.map(x=>x.occurrence)});
+   if(disposed||question!==asked)return;
+   for(const input of inputs())input.value='';
+   for(const a of allocations)get('allocations').querySelector<HTMLInputElement>(`input[data-occurrence="${a.occurrence}"]`)!.value=a.amount;
+   changed();message.textContent='A suggested split by gas days. Review each amount; the allocation recorded is the one stated.';
+  }catch(error){if(!disposed&&question===asked)message.textContent=String(error);}
  };
- form.onsubmit=event=>{
+ // The backend totals the stated allocation; only an allocation it finds equal to the amount is offered for recording.
+ form.onsubmit=async event=>{
   event.preventDefault();if(!view||!writable()||busy)return;changed();
   const slot=slotOccurrences()[0],allocations=inputs().filter(i=>i.value.trim()).map(i=>({occurrence:Number(i.dataset.occurrence),amount:i.value.trim()}));
   if(!slot||!allocations.length){message.textContent='Allocate the payment to at least one occurrence.';return;}
   const body={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view.expectedRevision,slot:slot.slot,
    businessKey:get<HTMLInputElement>('key').value.trim(),paidAt:get<HTMLInputElement>('paid').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
+  const question=asked;
+  try{
+   const total=await o.api<Review>('gas/payments/review',{...scope(),amount:body.amount,allocations});
+   if(disposed||question!==asked)return;
+   get('sum').textContent=`Allocated ${total.allocated} of ${total.amount} ${total.currency}`;
+   if(!total.balanced){message.textContent='The allocation must add up to the amount before it can be recorded.';return;}
+  }catch(error){if(!disposed&&question===asked)message.textContent=String(error);return;}
   reviewed=body;const review=get('reviewed');review.hidden=false;
-  review.textContent=`${slot.code} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
+  review.textContent=`${paymentLabels.get(String(slot.slot))} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
   confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';sync();
  };
  confirm.onclick=()=>{

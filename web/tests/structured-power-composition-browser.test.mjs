@@ -40,7 +40,7 @@ test('operating Side cards start empty and preserve repeated sources, independen
   const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
   const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title)?.querySelector('input,select,textarea');
   const set=(parent,title,value)=>{const n=field(parent,title);if(!n)throw Error('Missing '+title);n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));};
-  set(host,'Saved operating facility version','facility/1');await last;set(host,'Valuation','fixed');
+  while(!host.querySelector('.operating-facility-directory .tabulator-row'))await new Promise(r=>setTimeout(r,10));host.querySelector('.operating-facility-directory .tabulator-row').click();await last;set(host,'Valuation','fixed');
   const click=async(parent,title)=>{const n=[...parent.querySelectorAll('button')].find(n=>n.textContent===title);if(!n)throw Error('Missing '+title);n.click();await last;};
   const add=[...host.querySelectorAll('button')].find(n=>n.textContent==='Add Side');if(!add)return {addPresent:false};
   const cards=()=>[...host.querySelectorAll('[data-operating-side]')];const initiallyEmpty=cards().length===0;await click(host,'Add Side');
@@ -49,7 +49,7 @@ test('operating Side cards start empty and preserve repeated sources, independen
   await click(first,'Duplicate Side');const second=cards()[1],differentKeys=field(first,'Side key').value!==field(second,'Side key').value;
   set(second,'Side key','fee_b');set(second,'Side name','Other throughput fee');set(second,'Payment days after delivery month','7');set(second,'Pricing','selected_contract_flat_v1');set(second,'Market contract',JSON.stringify(['synthetic_curve','january']));
   await click(second,'Move Side up');await click(host,'Add Side');await click(cards()[2],'Remove Side');
-  for(const [title,value]of Object.entries({'First operating date':'2031-01-01','First native interval (one-based)':'1','One complete resource-right quantity for valuation':'right','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted','Supplied interval plan':'0,0,1'}))set(host,title,value);
+  for(const [title,value]of Object.entries({'First operating date':'2031-01-01','First delivery interval (starting at 1)':'1','One complete resource-right quantity for valuation':'right','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted','Supplied interval plan':'0,0,1'}))set(host,title,value);
   for(const [key,value]of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'})){const n=host.querySelector('[data-field='+key+']');n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));}
   const request=widget.plan();return {addPresent:true,initiallyEmpty,blank,differentKeys,request,groups:[...host.querySelectorAll('[data-field-layout-group]')].map(group=>group.dataset.fieldLayoutGroup),grouped:cards().every(card=>card.closest('[data-field-layout-group]')?.dataset.fieldLayoutGroup==='sides')};
  })()`);

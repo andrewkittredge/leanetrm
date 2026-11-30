@@ -57,7 +57,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  await check('the option ticket puts contract selection before ownership, with one field per row',
   `(()=>{const titles=[...document.querySelectorAll('#option-page .option-section-title')].map(t=>t.textContent);
    const rows=[...document.querySelectorAll('#option-page .option-fields label, #option-page .option-fields .option-fact-label')].filter(n=>n.getClientRects().length).map(n=>Math.round(n.getBoundingClientRect().top));
-   return titles.join()==='Contract,Execution,Trade,From the backend,More'&&rows.length>15&&new Set(rows).size===rows.length;})()`,
+   return titles.join()==='Contract,Execution,Trade,Market terms,More'&&rows.length>15&&new Set(rows).size===rows.length;})()`,
   "[...document.querySelectorAll('#option-page .option-fields label, #option-page .option-fields .option-fact-label')].filter(n=>n.getClientRects().length).map(n=>n.textContent+'@'+Math.round(n.getBoundingClientRect().top)+'/'+Math.round(n.getBoundingClientRect().left))");
  const labelsIn=title=>`[...[...document.querySelectorAll('#option-page .option-section')].find(s=>s.querySelector('.option-section-title').textContent===${q(title)}).querySelectorAll('label,.option-fact-label')].map(l=>l.textContent)`;
  await check('Trade holds the book, entity and trader; Execution holds the counterparty, trade date, execution time and memo',
@@ -84,7 +84,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  const ticketFacts=`Object.fromEntries([...document.querySelectorAll('#option-page .option-fact:not([hidden])')].map(f=>[f.querySelector('.option-fact-label').textContent,f.querySelector('.option-fact-value').textContent]))`;
  await check('the picked series shows its quoted settlement and one-lot cash premium as read-only facts',
   `(()=>{const facts=${ticketFacts};
-   return facts.Series===${q(chosen.series)}&&facts['Exchange contract'].endsWith(${q(chosen.product)})&&facts.Expiry&&facts.Expiry!=='—'&&
+   return facts.Series===${q('Call '+chosen.strike)}&&facts['Exchange contract']===${q(chosen.name)}&&facts.Expiry&&facts.Expiry!=='—'&&
     facts['Settlement at this close']===${q(chosen.settlementPrice+' '+chosen.priceUnit)}&&
     facts['One-lot premium at settlement']===${q(chosen.settlementPremiumPerLot+' '+chosen.currency)}&&
     facts.Exercise==='American · on any business day'&&facts.Settlement==='Exercises into the future at the strike'&&!('Exercise style' in facts)&&
@@ -177,7 +177,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
  await find(deep.tradeId);
  await details(deepRow);await terms();
  await check('the fallback position is labelled with its calibration mode and states no implied volatility',
-  `${term('Calibration mode')}==='option_settlement_at_intrinsic_v1'&&${term('Implied volatility')}==='None'`,`[${term('Calibration mode')},${term('Implied volatility')}]`);
+  `window.blotterRows.find(r=>r.tradeId===${q(deep.tradeId)}&&r.component==='option').calibrationMode==='option_settlement_at_intrinsic_v1'&&${term('Calibration mode')}==='Settlement at intrinsic value · Version 1'&&${term('Implied volatility')}==='None'`,`[${term('Calibration mode')},${term('Implied volatility')}]`);
 
  // A separate position window keeps its retained option facts and directs
  // new financial actions back to the shared policy workspace.

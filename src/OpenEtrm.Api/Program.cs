@@ -176,7 +176,7 @@ const string malformed="The request is incomplete or malformed.";
     // A missing or ended session is session_ended on the assistant's routes, which offer a reload; pages keep access_denied (§8).
     PreviewSessionEnded when apiPath.StartsWithSegments("/api/assistant") => (403,"session_ended",TurnStream.Refusal("session_ended")),
     PreviewDeniedException or PreviewSessionEnded => (403,"access_denied","The selected test identity cannot perform this operation."),
-    MarketDataException m when m.Code is "gas_location_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "gas_location_conflict" or "gas_payment_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "cash_payment_conflict" or "cash_payment_revision"
         => (409,p.MessageText,"The payment revision or request changed. Reload the current allocation or retry the unchanged original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="cash_payment_input"
@@ -1130,6 +1130,7 @@ api.MapGet("/ppa/frames",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
 },c.RequestAborted))));
 api.MapPost("/ppa/catalog",(HttpContext c,IntervalCurveCatalogRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.CatalogRead(connection,frame!,ct)));
 api.MapPost("/ppa/directory",(HttpContext c,PpaDirectoryRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Directory(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.KnownAt,"books",body.BookIds,ppaStore.ReferenceFor(frame!),ct)));
+api.MapPost("/ppa/schedules/pivot",(HttpContext c,PpaSchedulePivotRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Pivot(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/inspect",(HttpContext c,PpaInspectRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Inspect(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/break-even",(HttpContext c,PpaBreakEvenRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>new PpaBreakEvenStore(database,ppaStore).Solve(connection,frame!,body,ct)));
 api.MapPost("/ppa/validate",(HttpContext c,PpaValidateRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Validate(connection,frame!,body,ct)));
@@ -2426,6 +2427,13 @@ api.MapPost("/gas/billing/enroll",(HttpContext c,GasBillingEnrollmentRequest bod
  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll gas processing in the current workspace.");
  return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await GasBillingEnrollmentJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
 }));
+api.MapGet("/lifecycle/sweeps/choices",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
+ database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await CloseSweepJobs.Choices(connection,database,ct)),c.RequestAborted))));
+api.MapPost("/lifecycle/sweeps/enroll",(HttpContext c,CloseSweepEnrollmentRequest body)=>Locked(c,session=>
+{
+ if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Enroll a close sweep in the current workspace.");
+ return database.WithIdentity(Profile(session),"RunJobs",async(connection,ct)=>Results.Ok((await CloseSweepJobs.Save(connection,database,body,ct)).Outcome),c.RequestAborted);
+}));
 api.MapPost("/gas/billing/read",(HttpContext c,GasBillingReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBilling.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/billing/preview",(HttpContext c,GasBillingPreviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_billing_context","Supply the selected billing context."),
@@ -2584,6 +2592,10 @@ api.MapPost("/gas/quantities/record",(HttpContext c,GasDailyWriteRequest body)=>
 var gasPayments=new GasPaymentStore(database);
 api.MapPost("/gas/payments/read",(HttpContext c,GasPaymentReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Read(connection,view.CalculationFrame,body,view.Working,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/split",(HttpContext c,GasPaymentSplitRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Split(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/review",(HttpContext c,GasPaymentReviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Review(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/payments/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await gasPayments.Status(connection,body.OperationId,ct)),c.RequestAborted)));
 api.MapPost("/gas/payments/record",(HttpContext c,GasPaymentRecordRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
  if(body.Context is null)throw new MarketDataException("gas_payment_context","Supply the selected payment context.");
@@ -2861,6 +2873,10 @@ api.MapPost("/trading/changes",async Task<IResult>(HttpContext c,BlotterChangesR
 });
 api.MapPost("/trading/gas",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,
     (connection,view,ct)=>tradeReads.GasTrade(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/physical/schedules/pivot",(HttpContext c,PhysicalSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("position_request","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.PhysicalSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/trading/side-schedules/pivot",(HttpContext c,SideSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.SideSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/side-schedules",(HttpContext c,SideScheduleReadRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
     (connection,view,ct)=>tradeReads.SideSchedule(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/crude",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,

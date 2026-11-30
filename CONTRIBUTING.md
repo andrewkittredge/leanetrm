@@ -32,6 +32,27 @@ another person's certification on their behalf.
 Casual contributors do not need to sign a separate CLA. Reporting a bug, asking
 a question or joining a discussion does not require a DCO sign-off.
 
+## Documentation is part of every PR
+
+Review documentation impact for every change. Update the relevant Markdown files
+in the same PR; documentation is part of completion, not a follow-up task.
+
+- Update [README.md](README.md) for changed capabilities or user-visible scope.
+- Update the owning feature contracts and user/operations guides in `docs/`,
+  including examples, navigation, supported behavior and limitations.
+- Update [the plan](docs/plan.md) when work completes or remaining scope changes,
+  and [decisions](docs/decisions.md) when a decision changes. Record only checks
+  actually performed in the relevant verification record.
+- Check related documents for stale or contradictory claims. Keep dated
+  verification as historical evidence; distinguish branch implementation,
+  merged capability, deployed releases and proposed work. Reconcile pending-PR
+  descriptions when their work is integrated.
+
+List the updated documents and material limitations in the PR description. If the
+change has no documentation impact, explain why; an unrelated Markdown edit is
+not a substitute. Reviewers verify this with the code before merge. The
+[PR template](.github/pull_request_template.md) includes the required review.
+
 ## Core contributors
 
 The Maintainer designates core contributors in writing before granting commit

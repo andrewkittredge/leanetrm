@@ -1,5 +1,19 @@
 # Managed risk workers
 
+## Mini-grid scope and ongoing refinement
+
+The implemented mini-grid uses a registered Docker Swarm service with one or two
+risk-worker replicas. Workers claim independent complete retained runs; the pool
+does not distribute one run's scenarios across nodes. Scaling, drain, heartbeats,
+diagnostics and recovery/replay have the bounded qualification below.
+
+Further performance and operating refinement is in progress as of 2026-11-30.
+The disposable multi-node check proves functional behavior, not linear speedup,
+production throughput or target-host capacity. Future performance claims need
+measured workloads, unique contracts, scenarios, evaluated/reused work, memory,
+concurrency and environment. The risk pool does not by itself enable arbitrary
+assistant browser or Python execution.
+
 Open **Jobs & Infrastructure → Risk worker pool**. A workspace member can see requested replicas, the last count observed in the Docker service specification, worker state, node, engine version and last heartbeat. The panel refreshes every five seconds while open. Swarm service replica count expresses desired placement. An idle or busy heartbeat comes from an actual worker process.
 
 **Run 1 worker** and **Run 2 workers** set the desired count, up to the installed maximum. **Stop after current jobs** immediately closes new claims by this pool. For a downscale the controller waits for active tasks to return from their financial calculation before updating the service replica count. Queued jobs remain in PostgreSQL. Independently registered legacy workers continue to serve their own compatible claims.
