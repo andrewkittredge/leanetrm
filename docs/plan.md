@@ -3288,7 +3288,7 @@ The broader local check completed two concurrent 1,024-path full-PV
 Monte Carlo jobs (24 holdings, five exact valuation scopes, 66 factors) and a
 complete 66-factor book ladder in five numbered parts, with exact direct/worker
 parity and independent tail checks. Node placement was simulated. Longer
-history/scenario evidence originally hit the 30 MB bound. D498 now implements
+history/scenario evidence originally hit the 30 MB bound. D499 now implements
 bounded chunk storage and exact client reconstruction for queued reports up to
 256 MiB, with renewable publication and idempotent completion acknowledgement.
 The previously refused 1,024-path long-history report passed at 36.4 MB with

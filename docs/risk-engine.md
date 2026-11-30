@@ -401,9 +401,9 @@ An oversized result becomes an explicit failed job, so lease recovery cannot
 repeatedly compute it forever. This storage ceiling is not a peak-memory or
 browser-capacity guarantee.
 
-### Large retained reports (D498)
+### Large retained reports (D499)
 
-Migration 0447 stores `risk_report_utf8_chunks_v1` as ordered byte chunks of at
+Migration 0449 stores `risk_report_utf8_chunks_v1` as ordered byte chunks of at
 most 1 MiB, with at most 256 chunks. Stock PostgreSQL TOAST handles compression;
 there is no external object store, filesystem spool or lossy financial summary.
 The worker serializes the complete report once without another full JSON string
@@ -436,8 +436,8 @@ it carries individual chunk reads, never the reassembled report.
 
 ### Deployment of the retained-report format
 
-Apply migrations 0446 and 0447 after the complete predecessor chain through
-0445. Existing inline reports retain their rows and representation; these
+Apply migrations 0448 and 0449 after the complete predecessor chain through
+0447. Existing inline reports retain their rows and representation; these
 migrations add private chunk storage and wrap the guarded existing helpers.
 Public helper identities, owners and grants stay fixed so existing parsed
 callers reach the new behavior. Private copies retain the guarded implementation

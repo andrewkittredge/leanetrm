@@ -9706,7 +9706,7 @@ a continued balance from a successor's start alone: an account opened on the
 successor has no earlier balance to continue. Ignoring a transfer on the other
 binding's days: the account's month-to-date balance includes it.
 
-## D498 — Retain large risk reports in verified, attempt-owned chunks
+## D499 — Retain large risk reports in verified, attempt-owned chunks
 
 Selected 2026-11-30. The implemented format requires the coordinated schema
 and worker rollout described in the retained-report contract.
@@ -9732,5 +9732,5 @@ The client verifies the entire sequence, reconstructs UTF-8, and exposes a resul
 only after complete parsing under an unchanged account/context. Storage bounds
 are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
 unit PV reuse and subsequent declared quantity application remain unchanged.
-See [the retained report contract](risk-engine.md#large-retained-reports-d498)
+See [the retained report contract](risk-engine.md#large-retained-reports-d499)
 and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).

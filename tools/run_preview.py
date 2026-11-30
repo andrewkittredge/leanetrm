@@ -519,13 +519,13 @@ def main():
                 from check_fact_anchor_upgrade import run_checks as check_pool_upgrade
                 check_pool_upgrade(query,migration,number='0366',guard='managed_pool_upgrade',signatures=(
                     'risk.claim(integer,text)','risk.heartbeat(uuid,uuid,integer)','automation.observe_nodes(text,jsonb)'))
-            if args.risk_pool_workload_check and migration.name=='0446_pool_workload_scope.sql':
+            if args.risk_pool_workload_check and migration.name=='0448_pool_workload_scope.sql':
                 from check_fact_anchor_upgrade import run_checks as check_workload_upgrade
-                check_workload_upgrade(query,migration,number='0446',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',),preserve_identity=True,
+                check_workload_upgrade(query,migration,number='0448',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',),preserve_identity=True,
                     private_copies={'automation.pool_directory()':'automation.pool_directory_without_workloads()'})
-            if args.risk_report_check and migration.name=='0447_risk_report_chunks.sql':
+            if args.risk_report_check and migration.name=='0449_risk_report_chunks.sql':
                 from check_fact_anchor_upgrade import run_checks as check_report_upgrade
-                check_report_upgrade(query,migration,number='0447',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'),preserve_identity=True,
+                check_report_upgrade(query,migration,number='0449',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'),preserve_identity=True,
                     private_copies={'risk.finish(uuid,uuid,jsonb,text)':'risk.finish_inline_report(uuid,uuid,jsonb,text)',
                                     'risk.summary(risk.jobs)':'risk.summary_inline_report(risk.jobs)'})
                 from check_risk_report import check_summary_dependency

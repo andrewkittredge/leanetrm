@@ -19,7 +19,7 @@ owned booked schedules and the existing accounting-policy boundary remain in for
 
 ## Decision and contract record
 
-D498 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d498).
+D499 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d499).
 Queued calculations publish immutable, owner-authorized chunks under the same
 attempt and lease, with exact hashes and atomic completion. Clients reconstruct
 the complete report before displaying financial results. Direct-result and

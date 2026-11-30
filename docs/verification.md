@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Large retained risk reports and infrastructure views (D498)
+## Large retained risk reports and infrastructure views (D499)
 
 Checked on 30 November 2026 using isolated test installations. These checks
 preceded the coordinated application and production-schema rollout; they do not
@@ -26,7 +26,8 @@ grid workload definitions and measurements are recorded in the
 The standard runner includes the encoder in its managed group and the large
 report custody, complete application graphics/export and active-workload authority
 suites in its risk group.
-The complete migration chain through 0447 also passed the 55 runner/inventory
+Before reconciliation with the published prefix, the branch chain through 0447
+also passed the 55 runner/inventory
 checks, the large-report custody suite and the active-workload authority suite
 with the exact 0441–0445 predecessor source integrated. All 36 Jobs checks through
 the actual API and headless browser passed, including owner/admin separation,

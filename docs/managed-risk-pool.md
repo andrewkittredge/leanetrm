@@ -27,7 +27,7 @@ eligible holdings in the admitted books.
 
 Scope uses the existing exact actor/tenant/workspace `risk.owner` authority.
 Infrastructure administration and diagnostic permissions do not grant access
-to another owner's financial job. Migration 0446 adds no new permissions or tables.
+to another owner's financial job. Migration 0448 adds no new permissions or tables.
 The public directory function keeps its identity and grants; its private copy
 is not executable by application or risk-worker roles.
 Its private projector requires the current task, attempt, worker registration,
@@ -186,7 +186,7 @@ paths exceeded the 30 MB retained source/generation bound before pricing.
 The qualified run used the explicitly shorter December 1–18 history instead.
 An earlier 8,192-path run over only December 15–18 generated flat draws and
 reused all unit values; it was excluded from repricing performance evidence.
-The retained-size limitation is superseded by D498's verified
+The retained-size limitation is superseded by D499's verified
 chunk storage; the initial timings above remain measurements of their original
 shorter-history workload. A subsequent local check completed the formerly
 refused January–December, 1,024-path request as a 36,430,126-byte report in 35
