@@ -213,7 +213,9 @@ Blotter report's `commissions` adds trades' lines per currency (`unpaid`,
 `paid`, `trades`) and counts `incompleteTrades`. The summary strip shows them as
 **Commissions unpaid** and **Commissions paid**. The Blotter has an optional
 **Commissions** column, and a position's summary lists its line beside its
-value. An option holding's Details list its commissions as the futures editor
+value. Saved trade views retain this column and its filter, width, order and
+sort as presentation settings; commissions remain unavailable as pivot or chart
+measures. An option holding's Details list its commissions as the futures editor
 does.
 
 The trading P&L report states commission payments apart. Its ledger marks a
