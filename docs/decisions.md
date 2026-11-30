@@ -9043,8 +9043,7 @@ What a row states is drawn in its own column (delivery, payment, cash, accrued,
 paid, outstanding, coverage and the rest) instead of lines stacked in one cell,
 so each can be filtered and sorted. A column no row fills is not shown.
 
-A pivot of Side schedules (for example month by Side with backend totals) is the
-next step and is not implemented. A month row of a window with more than one row
+D488 adds pivots of Side schedules, including month by Side with backend totals. A month row of a window with more than one row
 kind shows its row count and present value; its per-kind totals are read but
 not yet drawn. D487 replaces the PPA page's separate native detail month picker.
 Operating Sides do not declare delivery
@@ -9146,7 +9145,7 @@ valuation cache or new authorization path is introduced. Each inspection page
 still evaluates the complete requested trade or draft, so long full-detail
 reads remain expensive; the caps bound automatic work, not per-page complexity.
 
-D484 adds pivot aggregation. A new month-boundary policy for operating Sides
+D488 adds pivot aggregation. A new month-boundary policy for operating Sides
 remains separate work. The amendment binding selector remains an explicit write
 target; it no longer gates reading schedule records.
 
