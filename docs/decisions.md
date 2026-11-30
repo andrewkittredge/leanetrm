@@ -9288,8 +9288,12 @@ cash-out pair or a recorded cash settlement; `gas_amendment_cashout` is retired.
 Each binding values its own gas days. `security.read_gas_valuation_balances`
 accepts any binding of the head revision and reads the service accounts of that
 binding's obligations, including an account a running amendment carried onto
-one of them (D481), under the read's knowledge cutoff. Days outside a
-binding's coverage remain the other binding's.
+one of them (D481), under the read's knowledge cutoff. Each cash-out
+occurrence is one gas day, so a binding values the days its coverage holds and
+the lifecycle leaves the others to the other binding. Valuation no longer
+refuses a partly governed instrument with a cash-out pair
+(`physical_lifecycle_coverage`); it still refuses one with a quantity or
+exercise right.
 
 A daily-imbalance statement splits by day. A month-to-date balance continues
 across the effective day: a binding whose physical source starts where its
