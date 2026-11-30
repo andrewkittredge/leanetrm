@@ -98,7 +98,7 @@ export async function run({command,evaluate,wait,click,set:setValue,submit,perso
  await check('wide swap cards keep each side’s delivery and payment terms aligned above the shared quantity',"(()=>{const fixed=document.querySelector('#swap-fixed-editor .instrument-side'),floating=document.querySelector('#swap-floating-editor .instrument-side'),a=fixed.getBoundingClientRect(),b=floating.getBoundingClientRect(),q=document.querySelector('#swap-quantity-terms').getBoundingClientRect(),form=document.querySelector('#position-details-form');return fixed.contains(document.querySelector('#swap-fixed-from'))&&fixed.contains(document.querySelector('#swap-fixed-payment-number'))&&floating.contains(document.querySelector('#swap-floating-from-calendar'))&&floating.contains(document.querySelector('#swap-floating-payment-number'))&&q.top>=a.bottom&&Math.abs(a.top-b.top)<2&&a.right<=b.left&&form.scrollWidth<=form.clientWidth;})()");
  await check('independent entered dates and currency remain visible without a copy control',"document.querySelector('#swap-fixed-from').value==='2021-01-01'&&document.querySelector('#swap-fixed-to').value==='2021-02-01'&&document.querySelector('#swap-fixed-currency').value===document.querySelector('#swap-floating-currency').value&&![...document.querySelectorAll('#swap-editing button')].some(b=>/copy/i.test(b.textContent))");
  await set('#swap-floating-from','2021-01-02');await check('later side edits leave populated peer values independent',"document.querySelector('#swap-fixed-from').value==='2021-01-01'");await set('#swap-floating-from','2021-01-01');await set('#swap-floating-to','2021-02-01');await fill('3');await set('#swap-memo','Synthetic swap memo <plain text>');
- // Price before booking draws the curve of the swap's market: the desk's own read of it when the desk holds it, and otherwise one read, whatever the number of prices.
+ // A new trade has its own catalog context: read its exact curve once and reuse it across draft prices.
  const shapeReads="window.__swaps.filter(r=>r.path==='/api/market/input-curve-shapes').length",shapesBefore=await evaluate(shapeReads);
  const priceCalls=await evaluate("window.__swaps.filter(r=>r.path==='/api/swaps/price').length");
  await set('#swap-fixed-day-basis','business_days');await set('#swap-fixed-holiday-calendar-payment','');await click('#swaps-draft-price');
@@ -113,13 +113,12 @@ export async function run({command,evaluate,wait,click,set:setValue,submit,perso
  await set('#swap-legal-entity','');await set('#swap-counterparty','');
  await click('#swaps-draft-price');await check('temporary deal prices without booking parties',"document.querySelector('#swaps-draft-value').textContent==='PV: 16.000 USD'&&!document.querySelector('#swaps-draft-risk').disabled");
  const priced=await evaluate("window.__swaps.filter(r=>r.path==='/api/swaps/price').at(-1).body");
- const heldByDesk=await evaluate(`window.__tradingReports(window.__swaps).at(-1).data.holdings.some(h=>h.curve===${JSON.stringify(priced.floating.curve)}&&h.definitionRevisionId===${JSON.stringify(priced.definitionRevisionId)})`);
- const curveReads=heldByDesk?0:1;
+ const curveReads=1;
  await check('Price before booking states the missing curve view without failing the exact swap price',
   "document.querySelector('#swaps-draft-curves').textContent==='Curve shape unavailable · no curve view at this close'&&!document.querySelector('#swaps-draft-curves .chart')&&document.querySelector('#swaps-draft-value').textContent.startsWith('PV')",
   "document.querySelector('#swaps-draft-curves').innerText");
- await check('the draft reuses its exact held curve or requests that exact definition once',
-  `${shapeReads}===${shapesBefore+curveReads}&&(${heldByDesk}||window.__swaps.filter(r=>r.path==='/api/market/input-curve-shapes').at(-1).body.curves.some(c=>c.curve===${JSON.stringify(priced.floating.curve)}&&c.definitionRevisionId===${JSON.stringify(priced.definitionRevisionId)}))`);
+ await check('the new draft requests its exact curve definition once at its explicit current source',
+  `(()=>{const read=window.__swaps.filter(r=>r.path==='/api/market/input-curve-shapes').at(-1),context=${JSON.stringify(priced.context)};return ${shapeReads}===${shapesBefore+curveReads}&&context.knowledgeMode==='current'&&!('contextId' in context)&&read.body.snapshotId===context.snapshotId&&read.data.context===undefined&&read.body.curves.length===1&&read.body.curves[0].curve===${JSON.stringify(priced.floating.curve)}&&read.body.curves[0].definitionRevisionId===${JSON.stringify(priced.definitionRevisionId)};})()`);
  await click('#swaps-draft-price');
  await check('pricing the same draft again reuses the exact curve read',`${shapeReads}===${shapesBefore+curveReads}`);
  await check('temporary pricing writes no user-authored fixing instant or clock resolution',"!('firstFixingAt' in window.__swaps.filter(r=>r.path==='/api/swaps/price').at(-1).body.floating)&&!window.__swaps.some(r=>r.path==='/api/time/inspect')");

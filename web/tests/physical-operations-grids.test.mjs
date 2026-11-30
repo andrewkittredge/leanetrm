@@ -2,6 +2,11 @@ import {gasDeliveryFixture} from './physical-delivery-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+test('an LNG directory row does not promise cash operations without the booked profile',async()=>{
+ const {physicalProduct}=await import('../dist/physical-operations-grid.js');
+ assert.equal(physicalProduct('physical_lng').workflow,'Cargo delivery');
+});
+
 test('the trade grid exposes booked facts without substituting a price or an aggregate gas volume',async()=>{
  const {physicalTradeGrid}=await import('../dist/physical-operations-grid.js');
  const trade={tradeId:'trade',bindingId:'instrument',revision:1,tradeReference:'TR-000042',bookId:'book',book:'Synthetic book',instrumentType:'physical_gas',marketLabel:'Synthetic basis',deliveryFrom:'2021-01-01',deliveryTo:'2021-02-01',bookedQuantity:null,bookedUnit:null};

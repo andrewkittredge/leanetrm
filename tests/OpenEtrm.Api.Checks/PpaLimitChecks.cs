@@ -4,6 +4,8 @@ using OpenEtrm.Shared.Temporal;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Trading;
+using OpenEtrm.Rates;
+using System.Text.Json;
 
 internal static class PpaLimitChecks
 {
@@ -67,5 +69,105 @@ internal static class PpaLimitChecks
         if(exact.Length!=size)throw new Exception("Expected exact UTF-8 response boundary");
         Refuse(()=>PpaStore.Response(new{value=new string('x',size-11)}),"one serialized byte above response limit");
         Refuse(()=>PpaStore.Response(new{value=new string('\u00e9',size/6)}),"escaped non-ASCII bytes counted in response bound");
+        FrameChoices();
+        DiscountEvidence();
+    }
+
+    private static void FrameChoices()
+    {
+        // A selection list must not repeat a dense market's input pins for every
+        // close. Equal timestamps can still identify distinct retained bundles.
+        var pins=Enumerable.Range(0,8192).Select(_=>Guid.NewGuid()).ToImmutableArray();
+        var at=new DateTimeOffset(2030,1,1,0,0,0,TimeSpan.Zero);
+        var frames=Enumerable.Range(0,32).Select(n=>new InputFrame(Guid.NewGuid(),"Synthetic frame "+n,at,new(2030,1,1),pins,
+            ImmutableDictionary<string,ImmutableArray<Guid>>.Empty.Add("synthetic_curve",pins),n%2==0?null:Guid.NewGuid())
+        {
+            OriginCloseId=n%2==0?Guid.NewGuid():null,
+            Close=n%2==0?new("synthetic_session",1,new(2030,1,1),null):null,
+            PpaBundle=n%2==0?null:new(Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid()),
+            SwapMarketSelections=ImmutableDictionary<Guid,ImmutableArray<Guid>>.Empty.Add(Guid.NewGuid(),pins)
+        }).ToArray();
+        var originalBytes=JsonSerializer.SerializeToUtf8Bytes(frames,PpaStore.Json).Length;
+        if(originalBytes<=PpaCompiler.MaximumResponseBytes)throw new Exception("Dense frame choices must reproduce the original response limit.");
+        var bytes=PpaStore.Response(PpaStore.FrameChoices(frames));
+        using var document=JsonDocument.Parse(bytes);
+        var choices=document.RootElement.EnumerateArray().ToArray();
+        if(choices.Length!=frames.Length||bytes.Length>32*1024)throw new Exception("Frame choices lost entries or retained dense inputs.");
+        string[] metadata=["id","name","at","businessDate","contextId","originCloseId","close","ppaBundle"];
+        for(var n=0;n<frames.Length;n++)
+        {
+            var original=JsonSerializer.SerializeToElement(frames[n],PpaStore.Json);
+            foreach(var field in metadata)
+            {
+                var before=original.TryGetProperty(field,out var value);var after=choices[n].TryGetProperty(field,out var selected);
+                if(before!=after||before&&!JsonElement.DeepEquals(value,selected))throw new Exception("Frame choice changed metadata or ordering: "+field);
+            }
+            if(choices[n].EnumerateObject().Any(p=>!metadata.Contains(p.Name))||
+                frames[n].ObservationIds!=pins||frames[n].CurveContracts["synthetic_curve"]!=pins||frames[n].SwapMarketSelections!.Single().Value!=pins)
+                throw new Exception("Frame choices expose dense inputs or change the retained frame.");
+        }
+        Console.WriteLine($"PASS PPA frame choices: all 32 exact selections shrink from {originalBytes} to {bytes.Length} bytes without changing pins");
+    }
+
+    private static void DiscountEvidence()
+    {
+        // Two cash Sides, sixty monthly payments each, against a market
+        // containing unrelated observations. Whole market snapshots must not be
+        // repeated per payment merely to explain their discount factors.
+        var definitions=new DefinitionRevision(Guid.NewGuid(),Guid.NewGuid());
+        var reference=new ReferenceRevision(Guid.NewGuid(),Guid.NewGuid());
+        var usd=new ReferenceKey(reference,"usd");var source=new ReferenceKey(reference,"synthetic_rates");
+        var at=new DateTimeOffset(2030,1,1,0,0,0,TimeSpan.Zero);var date=new DateOnly(2030,1,1);
+        var series=Enumerable.Range(0,400).Select(_=>new SeriesKey(definitions,Guid.NewGuid())).ToArray();
+        var selected=series.Select(s=>new SelectedObservation(new(s,InputUse.Variable),new(new(definitions.CatalogId,Guid.NewGuid()),s,source,
+            ObservationRole.Parameter,PublicationState.Final,at,ExactDecimal.Parse("0.04")))).ToImmutableArray();
+        var snapshot=new MarketSnapshot(Guid.NewGuid(),definitions,at,at,InputSelectionPolicy.ExactPinnedFinalObservationsNoAgeFiltering,selected)
+            .WithKnowledge(Guid.NewGuid(),at);
+        var curve=new CurrencyDiscountCurve(Guid.NewGuid(),usd,new(new(definitions,"synthetic_usd"),usd,source,
+            RateConventionSet.Parse("actual_365_fixed","simple","log_linear_discount","none","decimal_per_year"),
+            [new("1M",series[0],date.AddMonths(1)),new("60M",series[1],date.AddMonths(60))],Guid.NewGuid(),1));
+        var instrument=Guid.NewGuid();
+        var payments=Enumerable.Range(0,2).SelectMany(_=>{
+            var side=Guid.NewGuid();
+            return Enumerable.Range(1,60).Select(month=>new PortfolioDiscountEvidence(instrument,new(side,month,at.AddMonths(month),usd),
+                PaymentDiscount.Resolve(true,usd,date.AddMonths(month),snapshot,curve)){Ppa=true});
+        }).ToImmutableArray();
+        var repeatedBytes=JsonSerializer.SerializeToUtf8Bytes(new{receipt=new{discountInputs=payments}},PpaBreakEvenStore.Json).Length;
+        if(repeatedBytes<=PpaCompiler.MaximumResponseBytes)throw new Exception("The synthetic response no longer reproduces the original byte-limit failure.");
+        var bytes=PpaStore.Response(new{receipt=new{discountInputs=PpaBreakEvenStore.DiscountEvidence(payments)}},PpaBreakEvenStore.Json);
+        if(bytes.Length>=PpaCompiler.MaximumResponseBytes)throw new Exception("Compact discount evidence exceeded the unchanged response budget.");
+        using var document=JsonDocument.Parse(bytes);
+        var evidence=document.RootElement.GetProperty("receipt").GetProperty("discountInputs");
+        var contexts=evidence.GetProperty("snapshots");var curves=evidence.GetProperty("curves");
+        if(contexts.GetArrayLength()!=1||curves.GetArrayLength()!=1||contexts[0].GetProperty("id").GetGuid()!=snapshot.Id||
+            contexts[0].GetProperty("marketCutoff").GetDateTimeOffset()!=at||contexts[0].GetProperty("knowledge").GetProperty("contextId").GetGuid()!=snapshot.Knowledge!.ContextId||
+            curves[0].GetProperty("definition").GetProperty("tenors").GetArrayLength()!=2)
+            throw new Exception("Discount contexts and complete rate definitions must be retained once.");
+        var projected=evidence.GetProperty("payments").EnumerateArray().ToArray();
+        if(projected.Length!=payments.Length)throw new Exception("Every payment must retain its exact discount evidence.");
+        for(var n=0;n<payments.Length;n++)
+        {
+            var input=projected[n].GetProperty("input");var original=payments[n];
+            if(projected[n].GetProperty("instrumentId").GetGuid()!=original.InstrumentId||
+                input.GetProperty("factor").GetString()!=original.Input.Factor.ToString()||
+                input.GetProperty("snapshotId").GetGuid()!=snapshot.Id||input.GetProperty("mappingId").GetGuid()!=curve.Id||
+                !JsonElement.DeepEquals(input.GetProperty("pillars"),JsonSerializer.SerializeToElement(original.Input.Pillars,PpaBreakEvenStore.Json))||
+                !JsonElement.DeepEquals(input.GetProperty("timing"),JsonSerializer.SerializeToElement(original.Input.Timing,PpaBreakEvenStore.Json))||
+                !JsonElement.DeepEquals(input.GetProperty("source"),JsonSerializer.SerializeToElement(original.Input.Source,PpaBreakEvenStore.Json))||
+                input.TryGetProperty("snapshot",out _)||input.TryGetProperty("definition",out _))
+                throw new Exception("Compact discount evidence changed a payment factor, input or timing.");
+        }
+        var changedSnapshot=snapshot.WithKnowledge(Guid.NewGuid(),at.AddSeconds(1));
+        var conflicting=payments[0] with{Input=PaymentDiscount.Resolve(true,usd,date.AddMonths(1),changedSnapshot,curve)};
+        try{PpaBreakEvenStore.DiscountEvidence([payments[0],conflicting]);throw new Exception("Conflicting knowledge was collapsed into one snapshot.");}
+        catch(MarketDataException e)when(e.Code=="ppa_discount_evidence"){}
+        var equalCurve=curve with{Definition=curve.Definition with{Tenors=[..curve.Definition.Tenors]}};
+        var same=payments[0] with{Input=PaymentDiscount.Resolve(true,usd,date.AddMonths(1),snapshot,equalCurve)};
+        PpaBreakEvenStore.DiscountEvidence([payments[0],same]);
+        var differentCurve=curve with{Definition=curve.Definition with{Tenors=[curve.Definition.Tenors[0] with{Label="different_label"},curve.Definition.Tenors[1]]}};
+        var different=payments[0] with{Input=PaymentDiscount.Resolve(true,usd,date.AddMonths(1),snapshot,differentCurve)};
+        try{PpaBreakEvenStore.DiscountEvidence([payments[0],different]);throw new Exception("Conflicting curve contents were collapsed into one definition.");}
+        catch(MarketDataException e)when(e.Code=="ppa_discount_evidence"){}
+        Console.WriteLine($"PASS PPA limits: 120 monthly discount inputs with 400 market observations shrink from {repeatedBytes} to {bytes.Length} bytes");
     }
 }

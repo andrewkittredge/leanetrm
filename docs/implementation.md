@@ -1030,8 +1030,9 @@ view, which the backend says is live and not historical, and an account without 
 permission are told why in a line under the toolbar that the button points assistive technology at,
 never in a tooltip, and no field opens there; a new swap's catalog read is held to the same answer
 (`bookingAllowed`). Choosing a product reads what its form needs and opens it in one action: a
-future's form needs the priced futures catalog, which is a new read of the whole Blotter and closes
-what the panel held, and a swap's needs its catalog and observation choices. A question about
+future's form reads `futures/catalog` without repricing the held Blotter (D495),
+and a swap's needs its catalog and observation choices. Ticket choices and current
+entry authority remain separate from the grid's retained context and values. A question about
 unsaved edits is asked first, before the page is busy, and the panel keeps what it held until the
 form that replaces it is ready. A product whose read fails, whichever product it is and whichever
 read it was, leaves the panel asking for a product with the failure said, never a product with

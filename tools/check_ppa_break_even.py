@@ -1,8 +1,9 @@
 """Independent synthetic draft break-even checks through the authorized API."""
 from copy import deepcopy
+from datetime import date
 from fractions import Fraction as F
 from uuid import uuid4
-from exact_values import fraction
+from exact_values import fraction, rounded
 from preview_client import PreviewClient, initial_frame
 from check_ppa_bookings_http import profile_terms
 from synthetic_side_calendars import side_calendar_policy
@@ -46,6 +47,28 @@ def run_checks(url, query, manifest):
     virtual['memberships'][0]['side']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=True,payment=True)
     virtual['memberships'][1]['side']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=False,payment=True)
     v=solve(terms=virtual);check('virtual fixed-for-floating independent root',fraction(v['price'])==41 and fraction(v['inputValue'])==2000)
+    # Independent one-hour marked-price and exact discount-pillar control.
+    # December15 12:00 local is ordinal85 in the synthetic hourly curve:
+    # mark40 + 85/4 =61.25. January18 is the selected 2.47% ACT/365F
+    # simple pillar at the December15 close, with no interpolation.
+    discounted=deepcopy(virtual);discounted['discounting']=True
+    discounted['delivery'].update(**{'from':'2020-12-01','to':'2021-01-01'})
+    discounted['memberships'][0]['side']['indexPrice'].update(curve=manifest['intervalCurves']['marked'],adder='0')
+    for member in discounted['memberships']:member['side']['paymentRule']['dayOfMonth']=18
+    dv=solve(terms=discounted,coverageFrom='2020-12-15T17:00:00Z',coverageTo='2020-12-15T18:00:00Z')
+    factor=F(rounded(1/(1+F('0.0247')*F((date(2021,1,18)-date(2020,12,15)).days,365)),18))
+    check('enabled discount preserves independent root, input PV and signed sensitivity',
+          fraction(dv['price'])==F('61.25') and fraction(dv['inputValue'])==80*(F('61.25')-40)*factor and fraction(dv['sensitivity'])==-80*factor)
+    evidence=dv['receipt']['discountInputs'];payments=evidence['payments']
+    # The two bases retain the same Side/payment keys; the second evaluation
+    # reuses the first evaluation's frozen factors, so evidence has two payments.
+    check('enabled HTTP receipt retains one snapshot and curve with exact factors and pillars',
+          len(evidence['snapshots'])==len(evidence['curves'])==1 and len(payments)==2 and
+          all(p['input']['enabled'] and F(p['input']['factor'])==factor and p['input']['paymentDate']=='2021-01-18' and
+              p['input']['snapshotId']==evidence['snapshots'][0]['id'] and p['input']['mappingId']==evidence['curves'][0]['mappingId'] and
+              len(p['input']['pillars'])==len(p['input']['observations'])==1 and F(p['input']['pillars'][0]['decimalRate'])==F('0.0247') and
+              p['input']['pillars'][0]['maturity']=='2021-01-18' and p['input']['observations'][0]==p['input']['pillars'][0]['observation'] and
+              'snapshot' not in p['input'] and 'definition' not in p['input'] for p in payments))
     inverse=deepcopy(virtual)
     for m in inverse['memberships']:m['coefficient']=str(-int(m['coefficient']))
     iv=solve(terms=inverse);check('reversed direction preserves root and reverses sensitivity',fraction(iv['price'])==41 and fraction(iv['sensitivity'])==2000)
