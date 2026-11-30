@@ -165,7 +165,7 @@ END$access$;
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
   -- A swing period cut by the effective day no longer refuses: the amendment states the split (D500).
-  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','45f7a0a056aa4a26a90fd209f89f304dce7e0c5a2abf853ac5f92c66d9eeb193',jsonb_build_array(
+  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','daa16b2fa40124b46c3e33f1f7c4fb03bff31e206a55ec96c5845ba86a07a2b2',jsonb_build_array(
     jsonb_build_array($b$ -- Rights carry across the effective day, each binding keeping the days it governs (D499). One exercise decision, and one
  -- swing total or changed-day count, binds every day of its period, so a period with days on both sides cannot be divided.$b$,
      $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D499). One exercise decision binds

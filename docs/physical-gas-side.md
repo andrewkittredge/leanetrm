@@ -506,7 +506,10 @@ period and suggests the totals pro rata by gas days, the kept share rounded
 half-even to 18 places and the remainder on the successor: here
 14,032.258064516129032258 and 15,483.870967741935483871 kept. It records
 nothing and suggests no changed-day count. The ticket shows the period, a field
-for each statement and a button that fills the suggested totals for review.
+for each statement and a button that fills the suggested totals for review. A
+booked successor reopens in the ticket without its stated first period, which a
+later amendment states afresh; its swing action shows each period's applied
+limits.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
