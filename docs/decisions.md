@@ -9579,11 +9579,12 @@ The amendment refuses with `gas_amendment_rights` when a delivery-month
 exercise group, or a swing period coupled by a total or a changed-day count
 (the delivery month or the whole term), holds days on both sides of the
 effective day: one decision or one budget binds all of those days. It refuses
-with `gas_amendment_elected` when an election on an instrument the trade still
-holds, for a swing day on or after the effective day or for an exercise group
-holding such a day, is in force at the amendment's instant: its revision in
-force then states a quantity or an outcome. A withdrawal lifts the refusal once
-it is in force; earlier elections stay with the kept binding. The writer reads
+with `gas_amendment_elected` when an election is recorded on an instrument the
+trade still holds, for a swing day on or after the effective day or for an
+exercise group holding such a day, unless its latest revision is a withdrawal
+in force at the amendment's instant. An election that takes effect later, or a
+withdrawal not yet in force, would act on a day the binding no longer governs,
+so it refuses too. Earlier elections stay with the kept binding. The writer reads
 every recorded election; a pinned eligibility read reads those its knowledge
 cutoff holds, as for payments (D475).
 

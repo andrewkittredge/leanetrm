@@ -1,7 +1,7 @@
 -- D495: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
 -- days its coverage holds and records elections only for them. The amendment refuses an exercise group, or a swing period
 -- coupled by a total or a changed-day count, that holds days on both sides of the effective day, and an election that is
--- in force and not withdrawn for a day or group the new terms would take over.
+-- not withdrawn, with the withdrawal in force at the amendment's instant, for a day or group the new terms would take over.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -45,20 +45,21 @@ $b$,
    GROUP BY b.instrument_id,r.ordinal,CASE WHEN r.limit_period='delivery_month' THEN date_trunc('month',d.day) END
    HAVING min(d.day)<effective AND effective<=max(d.day))
  THEN RETURN 'gas_amendment_rights';END IF;
- -- An election stays with the binding that keeps its day. One in force at the amendment's instant, on an instrument the
- -- trade still holds, for a day or group the new terms would take over must be withdrawn first, with the withdrawal in
- -- force. The writer reads every recorded fact; a pinned read its cutoff.
- IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.day) e.quantity FROM trading.gas_swing_elections e
+ -- An election stays with the binding that keeps its day. One on an instrument the trade still holds, for a day or group
+ -- the new terms would take over, refuses unless its latest revision is a withdrawal in force at the amendment's instant:
+ -- an election or a withdrawal that takes effect later would act on a day the binding no longer governs. The writer reads
+ -- every recorded fact; a pinned read its cutoff.
+ IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.day) e.quantity,e.effective_at FROM trading.gas_swing_elections e
     JOIN trading.gas_bindings(catalog,trade,h.revision) b ON b.instrument_id=e.instrument_id
-    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND e.day>=effective AND e.effective_at<=valuation
+    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND e.day>=effective
      AND(security.current_write_context() OR security.trading_visible(catalog,e.publication_order,timestamptz '0001-01-01 UTC'))
-    ORDER BY e.instrument_id,e.ordinal,e.day,e.revision DESC)e WHERE e.quantity IS NOT NULL)
-  OR EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.period_from) e.outcome FROM trading.gas_exercise_elections e
+    ORDER BY e.instrument_id,e.ordinal,e.day,e.revision DESC)e WHERE e.quantity IS NOT NULL OR e.effective_at>valuation)
+  OR EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.period_from) e.outcome,e.effective_at FROM trading.gas_exercise_elections e
     JOIN trading.gas_bindings(catalog,trade,h.revision) b ON b.instrument_id=e.instrument_id
     JOIN trading.gas_exercise_groups g ON(g.catalog_id,g.instrument_id,g.ordinal,g.period_from)=(e.catalog_id,e.instrument_id,e.ordinal,e.period_from)
-    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND g.period_to>effective AND e.effective_at<=valuation
+    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND g.period_to>effective
      AND(security.current_write_context() OR security.trading_visible(catalog,e.publication_order,timestamptz '0001-01-01 UTC'))
-    ORDER BY e.instrument_id,e.ordinal,e.period_from,e.revision DESC)e WHERE e.outcome IS NOT NULL)
+    ORDER BY e.instrument_id,e.ordinal,e.period_from,e.revision DESC)e WHERE e.outcome IS NOT NULL OR e.effective_at>valuation)
  THEN RETURN 'gas_amendment_elected';END IF;
 $a$))),
   -- A binding of the head revision records swing elections for the days its coverage holds.

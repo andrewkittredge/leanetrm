@@ -2619,7 +2619,7 @@ api.MapPost("/gas/swing/prepare",(HttpContext c,JsonElement request)=>
   var held=await new GasCompositionStore(database).Load(connection,data,frame,position,ct);
   if(held.SwingRights.IsEmpty)throw new MarketDataException("swing_election_conflict","Refresh the selected swing trade revision.");
   var action=await GasSwingAction.Read(connection,database,held,frame,body.ExpectedRevision,null,authority,ct)??
-   throw new MarketDataException("swing_election_conflict","This binding governs none of the swing right's days.");
+   throw new MarketDataException("swing_election","This binding governs none of the swing right's days.");
   return new{command=action.Build(body)};
  },ct),expectedConvention:PhysicalGasStore.Convention,publicationCheck:(connection,_,ct)=>
   GasSwingAction.RequireAuthority(connection,authority!,body.TradeId,body.InstrumentId,ct),initialAdmission:async(connection,_,ct)=>{

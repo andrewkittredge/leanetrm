@@ -480,10 +480,10 @@ elections, and records new elections only for them; the successor's restated
 right takes the days its own schedule derives from the effective day. A
 delivery-month exercise group, or a swing month or term coupled by a total or a
 changed-day count, that holds days on both sides of the effective day refuses
-the amendment (`gas_amendment_rights`). So does an election in force at the
-amendment's instant for a swing day on or after the effective day or for an
-exercise group holding such a day (`gas_amendment_elected`); a withdrawal lifts
-it once in force. A kept binding that governs none of a swing right's days holds
+the amendment (`gas_amendment_rights`). So does an election recorded for a
+swing day on or after the effective day or for an exercise group holding such a
+day (`gas_amendment_elected`), until a withdrawal of it is in force at the
+amendment's instant. A kept binding that governs none of a swing right's days holds
 nothing of it.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by

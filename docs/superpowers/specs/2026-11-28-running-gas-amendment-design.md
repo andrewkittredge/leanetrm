@@ -124,7 +124,7 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_billed` | A cash determination exists for a gas day on or after the effective day (D471; the first increment refused any determination or bill) |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | An exercise group, or a swing period coupled by a total or a changed-day count, holds days on both sides of the effective day (D495; the first increment refused any right) |
-| `gas_amendment_elected` | An election on an instrument the trade still holds is in force at the amendment's instant for a swing day on or after the effective day, or for an exercise group holding one (D495) |
+| `gas_amendment_elected` | An election is recorded on an instrument the trade still holds for a swing day on or after the effective day, or for an exercise group holding one, and no withdrawal of it is in force at the amendment's instant (D495) |
 | `gas_amendment_cashout_basis` | The stated terms carry a cash-out on a side still running at the effective day with another statement basis (D494) |
 | `gas_amendment_charge` | The effective day falls inside a row of a retained charge (D491; the first increment refused a day inside the charge's whole period) |
 | `gas_amendment_charge_clock` | A retained charge the effective day cuts is clocked on a physical side that has ended by that day (D491) |

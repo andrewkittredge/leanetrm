@@ -83,6 +83,10 @@ def swing_checks(url, context, base, run_worker):
     elect(ids(pending), 1, ('2021-01-20', '1050'))
     elect(ids(pending), 1, ('2021-01-20', None), effective='2020-12-19T00:00:00Z')
     t.refused(t.amendment(pending, '2021-01-16'), 'gas_amendment_elected')
+    # So does an election recorded now that takes effect only after the amendment's instant.
+    future = t.book(body('2021-01-01', '2021-02-01'))
+    elect(ids(future), 1, ('2021-01-20', '1050'), effective='2020-12-19T00:00:00Z')
+    t.refused(t.amendment(future, '2021-01-16'), 'gas_amendment_elected')
 
     saved = t.book(body('2021-01-01', '2021-02-01'))
     elect(ids(saved), 1, ('2021-01-02', '1050'), ('2021-01-20', '1050'))
@@ -205,16 +209,25 @@ def exercise_checks(c, context, fixed, cash, cross):
         return dict(tradeId=saved['tradeId'], instrumentId=binding or saved['instrumentId'])
     def read(ids):
         return c.call('gas/exercise/read', dict(context=context, **ids))
-    def elect(ids, revision, *groups, expected=200):
+    def elect(ids, revision, *groups, expected=200, effective='2020-12-18T16:00:00Z'):
         heads = {e['fromDate']: e['revisionId'] for e in read(ids)['elections']}
         return c.call('gas/exercise/record', dict(context=context, **ids, expectedRevision=revision, operationId=str(uuid4()),
-            elections=[dict(right=0, fromDate=day, outcome=outcome, expectedPreviousId=heads.get(day), effectiveAt='2020-12-18T16:00:00Z',
+            elections=[dict(right=0, fromDate=day, outcome=outcome, expectedPreviousId=heads.get(day), effectiveAt=effective,
                 evidence='Synthetic exercise instruction') for day, outcome in groups]), expected=expected)
 
     # One delivery-month group holds 14 January: it cannot be cut. At 1 February each month's group stays whole.
     t.refused(t.amendment(cash, '2021-01-14'), 'gas_amendment_rights')
     crossed = t.amend(t.amendment(cross, '2021-02-01'))
     assert crossed['revision'] == 2, crossed
+
+    # An instruction that takes effect only after the amendment's instant, and a withdrawal not yet in force, both refuse.
+    future = t.book(body('2021-01-13', '2021-01-16'))
+    elect(ids(future), 1, ('2021-01-15', 'exercised'), effective='2020-12-19T00:00:00Z')
+    t.refused(t.amendment(future, '2021-01-14'), 'gas_amendment_elected')
+    pending = t.book(body('2021-01-13', '2021-01-16'))
+    elect(ids(pending), 1, ('2021-01-15', 'exercised'))
+    elect(ids(pending), 1, ('2021-01-15', None), effective='2020-12-19T00:00:00Z')
+    t.refused(t.amendment(pending, '2021-01-14'), 'gas_amendment_elected')
 
     saved = t.book(body('2021-01-13', '2021-01-16'))
     elect(ids(saved), 1, ('2021-01-15', 'exercised'))
