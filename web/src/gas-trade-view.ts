@@ -13,7 +13,7 @@ const convention='physical_gas_fixed_quantity_v4';
 // Read retained terms independently of pre-delivery PV. Operational quantities
 // remain available after delivery starts, without changing the booked contract.
 // Every gas trade opens read-only in the deal ticket; a single-point trade opens as the composition of one physical side it is.
-export async function readGasView(api:Api,context:Record<string,unknown>,h:Holding,o:{actor:()=>string;onDenied:()=>void;readOnly?:boolean;allowExercise?:boolean;amend?:()=>void}):Promise<DetailRead>{
+export async function readGasView(api:Api,context:Record<string,unknown>,h:Holding,o:{zone:()=>string;actor:()=>string;onDenied:()=>void;readOnly?:boolean;allowExercise?:boolean;amend?:()=>void}):Promise<DetailRead>{
  const detail=await api<GasInstrumentFacts&{amend:AmendState;history?:Record<string,string|number|null>[];sideGroups:InstrumentSideGroup[];hasExerciseRights?:boolean;hasSwingRights?:boolean}>('trading/gas',{context:{...context,convention:'trading_workspace_v1'},tradeId:h.tradeId,bindingId:h.bindingId,revision:Number(h.revision),instrumentType:'physical_gas'});
  if(String(detail.head.revision)!==h.revision||detail.head.instrument_id!==h.bindingId)throw Error('The gas position changed. Refresh the Blotter.');
  const composition=requireBoundInstrumentSides(detail.sideGroups,h.bindingId);
@@ -28,10 +28,10 @@ export async function readGasView(api:Api,context:Record<string,unknown>,h:Holdi
     if(h.unavailableReason!==null&&!detail.hasExerciseRights&&!detail.hasSwingRights){
      return mountSideScheduleInspection(host,{api,onDenied:o.onDenied,position,instant:at=>displayInstant(at,zone)});
     }
-    ticket=setupTicket(host,{api,context:()=>({...context,convention}),product:'physical_gas',instant:at=>displayInstant(at,zone),zone:()=>zone,actor:o.actor,readOnly:true,presentation:'schedules',
+    ticket=setupTicket(host,{api,context:()=>({...context,convention}),product:'physical_gas',instant:at=>displayInstant(at,o.zone()),zone:o.zone,actor:o.actor,readOnly:true,presentation:'schedules',
      exerciseWritable:o.allowExercise===true&&!o.readOnly&&context.knowledgeMode==='current',
      opened:{tradeId:h.tradeId,bindingId:h.bindingId,revision:Number(h.revision)},
-     sideSchedule:(target,_side,slot,_view,certified)=>mountSideScheduleInspection(target,{api,onDenied:o.onDenied,position:{...position,context:{...certified,convention:'trading_workspace_v1'}},side:{slot},instant:at=>displayInstant(at,zone)})});
+     sideSchedule:(target,_side,slot,_view,certified)=>mountSideScheduleInspection(target,{api,onDenied:o.onDenied,position:{...position,context:{...certified,convention:'trading_workspace_v1'}},side:{slot},instant:at=>displayInstant(at,o.zone())})});
     return ()=>{ticket?.destroy();ticket=undefined;};
    }};
  }};

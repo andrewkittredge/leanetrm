@@ -60,7 +60,7 @@ export function setupFacilityQuantities(o:{api:Api;act:(work:()=>Promise<void>)=
   input('facility-limit-quantity').required=!input('facility-limit-remove').checked;
   input('facility-limit-quantity').disabled=blocked||!view?.canConfigure||input('facility-limit-remove').checked;
   get('facility-pending').hidden=!pending.command;
-  set('facility-pending-description',pending.command?(pendingStatus||`${pending.command.label??'Facility request'} · ${String(pending.command.body.effectiveAt)}. Keep its original identity until its outcome is known.`):'');
+  set('facility-pending-description',pending.command?(pendingStatus||`${pending.command.label??'Facility request'} · ${displayInstant(String(pending.command.body.effectiveAt),o.zone())}. Keep its original identity until its outcome is known.`):'');
   for(const id of ['facility-status','facility-retry','facility-discard'])get<HTMLButtonElement>(id).disabled=o.busy()||!pending.command;
   if(pending.command){let working=false;try{working=o.context().knowledgeMode==='current';}catch{/* Unapplied context. */}if(!working)get<HTMLButtonElement>('facility-retry').disabled=true;}
   targetPicker.sync();o.changed();

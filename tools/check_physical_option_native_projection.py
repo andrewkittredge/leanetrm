@@ -10,6 +10,7 @@ from check_reference_editing import main
 from check_gas_physical_foreign_projection import fixture as native_sources,configured
 from check_physical_option_value import unique_reference
 from check_physical_futures_value import checks as configure_value
+from preview_fixture import futures_brokers_sql
 
 
 def fixture(root):
@@ -45,8 +46,8 @@ def option_child(query,manifest,call,capture,delivery,margin,book,booking,contra
         "ON(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code)=(s.catalog_id,s.revision_id,s.underlying_series_code) "
         f"WHERE(c.catalog_id,c.revision_id,c.id,s.code,s.option_right)=('{catalog}','{definition}','{contract}','synthetic_past_option','call');").split('|')
     assert series,'The independent native continuation oracle requires its exact physical option.'
-    option=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{definition}','{series}',2,0.1,"
-        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;"))
+    option=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{definition}','{series}',2,0.1,"
+        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.exercise',mode='manual',
         fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")

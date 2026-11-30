@@ -106,7 +106,7 @@ test('PPA inspection and evidence keep contractual payment dates across display 
     assert.match(text,/Payment Date: "?Dec 10, 2031/);
     assert.doesNotMatch(text,/paymentAt|valueAt|Value At:/);
    }
-   assert.match(result.receiptText,/Published At: 2031-12-09T12:00:00Z/);
+   assert.ok(result.receiptText.includes('Published At: '+(zone==='America/New_York'?'Dec 9, 2031, 7:00 AM EST':'Dec 9, 2031, 5:45 PM GMT+5:45')));
    assert.match(result.row,/Dec 10, 2031$/);
   }
  });

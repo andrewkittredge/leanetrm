@@ -1,6 +1,6 @@
 """Direct RLS, temporal and immutable-booking checks in a disposable cluster."""
 import json
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers_sql
 import subprocess
 import time
 from uuid import UUID, uuid4
@@ -60,7 +60,7 @@ def run_checks(query, manifest, psql, environment):
     expiry = query(f"SELECT expiry_at::text FROM market_data.contracts WHERE catalog_id='{catalog}' AND id='{contract}';")
     def booking(valuation='2020-12-18T16:00:00Z', executed=None, lots='1', price='3', operation=None):
         operation = operation or uuid4()
-        return f"PERFORM security.book_futures_with_parties('{catalog}','{operation}','d1000000-0000-0000-0000-000000000001','{manifest['revisionId']}','future','{contract}','{valuation}',{('NULL' if executed is None else chr(39)+executed+chr(39))},{lots},{price},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{json.dumps(trade_booking())}'::jsonb);"
+        return f"PERFORM security.book_futures_with_brokers('{catalog}','{operation}','d1000000-0000-0000-0000-000000000001','{manifest['revisionId']}','future','{contract}','{valuation}',{('NULL' if executed is None else chr(39)+executed+chr(39))},{lots},{price},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{json.dumps(trade_booking())}'::jsonb,'{futures_brokers_sql(json.dumps(trade_booking()))}'::jsonb);"
     query(runtime(reject(booking().replace('contract_lot_execution_pnl_v2','fixed_total_cash_execution_pnl_v1'), 'P0001', 'futures_input')))
     check('obsolete futures execution convention cannot create a current booking')
     query(f"""BEGIN;

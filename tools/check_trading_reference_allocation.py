@@ -4,6 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 from uuid import UUID, uuid4
+from preview_fixture import futures_brokers
 
 
 def run_checks(query, manifest, psql, environment):
@@ -159,7 +160,7 @@ def run_http_checks(url, query, client=None):
     frame = next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2020-12-18'))
     context = {'snapshotId': frame['id'], 'convention': 'contract_lot_execution_pnl_v2', 'knowledgeMode': 'current'}
     catalog = c.call('futures/catalog', context); contract = catalog['contracts'][0]
-    body = {**context, **trade_booking(), 'operationId': str(uuid4()), 'bookId': catalog['books'][0]['id'],
+    body = {**context, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()), 'bookId': catalog['books'][0]['id'],
             'curve': contract['curve'], 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '2', 'executionPrice': '3'}
     first = c.call('futures/book', body)
     reference = query(f"SELECT reference_number FROM trading.trade_references WHERE trade_id='{UUID(first['tradeId'])}';")

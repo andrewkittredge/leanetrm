@@ -1,4 +1,5 @@
 import {displayName,distinctChoices} from './market-view.js';
+import {zonedField} from './user-time.js';
 import {userTime} from './user-time-display.js';
 import type {CatalogueSource,FrameSummary} from './market-navigation.js';
 import {actorTransport,PendingCommand,type RequestCommand} from './pending-command.js';
@@ -55,7 +56,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
    <form data-mark="clock-form" class="mark-clock-form">
     <label>Exact source<select name="markSource" required></select></label>
     <label>Business date<input name="markDate" type="date" required></label>
-    <label>Effective instant (UTC)<input name="markAsOf" type="text" required placeholder="2026-01-01T00:00:00Z" spellcheck="false"></label>
+    <label>Effective instant<input name="markAsOf" type="datetime-local" step="1" required></label>
     <button data-mark="frame" type="button" class="secondary">Use selected frame</button>
     <button type="submit">Read curves</button>
    </form>
@@ -132,6 +133,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
  const button=(name:string)=>el<HTMLButtonElement>(name);
  const sourceField=root.querySelector<HTMLSelectElement>('select[name="markSource"]')!;
  const dateField=input('markDate'),instantField=input('markAsOf'),searchField=input('markSearch'),fromField=input('markFrom'),toField=input('markTo');
+ const effectiveTime=zonedField(instantField,o.zone,o.api);
  const reasonField=root.querySelector<HTMLTextAreaElement>('textarea[name="markReason"]')!;
  const guard=el<HTMLDialogElement>('guard'),reviewDialog=el<HTMLDialogElement>('review-dialog');
  const draftEdits=new Map<string,{key:CellKey;value:string}>();
@@ -215,7 +217,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   if(reviewDialog.open)reviewDialog.close();if(guard.open)guard.close('keep');clearReview();
   source=undefined;context=undefined;installSetup();catalogue=undefined;selection=undefined;chosen.clear();seenChoices.clear();
   mode='grid';query='';offset=0;searchField.value='';fromField.value='';toField.value='';historyOffset=0;frameHint=undefined;
-  sourceField.value='';dateField.value='';instantField.value='';
+  sourceField.value='';dateField.value='';effectiveTime.clear();
   el<HTMLDetailsElement>('clock-panel').open=true;el<HTMLDetailsElement>('selector').open=true;
   setDrawer(false);drawChoices();drawChosen();drawDesk();inspector.revisions([],0,false,false);
  }
@@ -403,8 +405,10 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
   catalogue=value;for(const item of value.curves)seenChoices.set(item.code,item);drawChoices();drawChosen();drawClocks();
  }
  async function chooseSource(){
-  const option=sourceOptions.get(sourceField.value),businessDate=dateField.value,asOf=instantField.value.trim();
-  if(!option||!businessDate||!isUtcInstant(asOf))throw Error('Select an exact source, business date and UTC effective instant.');
+  const choice=sourceField.value,option=sourceOptions.get(choice),businessDate=dateField.value,started=fence();
+  if(!option||!businessDate||!instantField.value)throw Error('Select an exact source, business date and effective instant.');
+  const asOf=await effectiveTime.instant();
+  if(!current(started)||choice!==sourceField.value||businessDate!==dateField.value)throw Error('The mark source or context changed while resolving its effective time. Select the current source again.');
   if(!await leave())return;
   const snapshotId=frameHint&&frameHint.businessDate===businessDate&&sameInstant(frameHint.at,asOf)?frameHint.id:null;
   const at=fence(),newMode=o.clock().retained?'historical':'working';
@@ -666,7 +670,7 @@ export function setupCurveMarks(root:HTMLElement,o:Options){
  sourceField.onchange=drawClocks;
  button('frame').onclick=()=>{
   const frame=o.clock().frame;if(!frame)return;
-  dateField.value=frame.businessDate;instantField.value=frame.at;frameHint=frame;
+  dateField.value=frame.businessDate;effectiveTime.set(frame.at);frameHint=frame;
  };
  form('clock-form').onsubmit=event=>{event.preventDefault();action(chooseSource);};
  form('search-form').onsubmit=event=>{event.preventDefault();action(()=>search(searchField.value.trim(),0));};

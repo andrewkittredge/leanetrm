@@ -39,7 +39,7 @@ const setup=`(async()=>{window.calls=[];window.actor='risk';window.failSave=fals
    clocks:[{code:'UTC',kind:'fixed_offset',fixedOffsetSeconds:0,ianaZone:null,tzdbVersion:null}]};
   if(path==='portfolio/pnl/run')return {report,...capture};if(path==='portfolio/pnl/saved')return saved;if(path.startsWith('portfolio/pnl/saved/'))return stored;
   if(path==='amounts/display'&&display)return body.map(display);
-  if(path==='time/inspect')return {candidates:[{instant:body.localTime+'Z',offset:'+00:00'}]};
+  if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
   if(path==='portfolio/pnl/save'){if(failSave)throw typeof failSave==='string'?Object.assign(Error('refused'),{code:failSave}):Error('connection lost');return {report,name:body.name,resultHash:'hash'};}throw Error(path);};
  window.options={api,act:f=>{window.lastWork=f().catch(e=>errors.push(e.message));return lastWork;},busy:()=>false,canRun:()=>true,identity:()=>actor,zone:()=>'UTC',convention:()=>convention,frames:()=>frames,selected:()=>selectedFrame,
   scope:()=>({bookIds:['book'],portfolioIds:[],tradeIds:null}),knownAt:()=>'2026-11-01T00:00:07.1234567Z',instant:x=>x,changed(){}};
@@ -369,6 +369,24 @@ test('ledger cash of a trade held at neither close reads as ledger cash',browser
   "values:{...report.positions[1].values,openingValue:money(0),closingValue:money(0),valueMovement:money(0),cash:money(3),economicPnl:money(3),explained:money(0),residual:money(0),unavailableEstimates:0},contributions:[]})");
  await evaluate('run()');
  assert.deepEqual(await evaluate("rows('.pnl-positions tbody tr').at(-1)"),['Ledger cash','Gas options','—','Cash only','0','0','3','3','0','0']);
+}));
+test('commissions paid are stated beside P&L, never in it, in a column of their own only where one was paid, and its row is listed',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ // D496: the backend states commission payments apart; the page shows them and adds nothing.
+ await evaluate("report.totals[0].values.commissions=money(-1);for(const p of report.positions)p.values.commissions=money(0);"+
+  "report.positions.push({position:{tradeId:'charged',bindingId:'fee',bookId:'book'},tradeReference:null,instrumentReference:null,state:'cash_only',"+
+  "values:{...report.positions[1].values,openingValue:money(0),closingValue:money(0),valueMovement:money(0),cash:money(0),commissions:money(-1),economicPnl:money(0),explained:money(0),residual:money(0),unavailableEstimates:0},contributions:[]})");
+ await evaluate('run()');
+ assert.equal(await evaluate("texts('.pnl-metrics > div').find(t=>t.startsWith('Commission payments'))"),'Commission payments, not in P&L-1');
+ assert.deepEqual(await evaluate("texts('.pnl-positions thead th')"),['Holding','Book','Priced on','Status','Opening PV','Closing PV','Cash','Commissions','P&L','Price Greeks','Residual']);
+ assert.deepEqual(await evaluate("rows('.pnl-positions tbody tr').at(-1)"),['Ledger cash','Gas options','—','Cash only','0','0','0','-1','0','0','0']);
+}));
+test('a report whose commissions are all zero shows their total and no column for them',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ await evaluate("report.totals[0].values.commissions=money(0);for(const p of report.positions)p.values.commissions=money(0);");
+ await evaluate('run()');
+ assert.equal(await evaluate("texts('.pnl-metrics > div').find(t=>t.startsWith('Commission payments'))"),'Commission payments, not in P&L0');
+ assert.deepEqual(await evaluate("texts('.pnl-positions thead th')"),['Holding','Book','Priced on','Status','Opening PV','Closing PV','Cash','P&L','Price Greeks','Residual']);
 }));
 test('more than a hundred holdings page a hundred at a time, a paging control never leaves the list, and sorting returns to the first page',browser,()=>page(async evaluate=>{
  await evaluate(setup);

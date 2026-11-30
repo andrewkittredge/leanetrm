@@ -20,7 +20,7 @@ test('an open option ticket refreshes its clock without changing edits or an unc
    for(const [id,value] of [['exchange','synthetic_exchange'],['commodity','gas'],['underlying','synthetic_future'],['right','call'],['strike','3']]){
     const control=document.getElementById('option-'+id);control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));
    }
-   for(const id of ['book','legal-entity','counterparty'])document.getElementById('option-'+id).selectedIndex=1;
+   for(const id of ['book','legal-entity','counterparty','clearing-broker'])document.getElementById('option-'+id).selectedIndex=1;
    for(const [id,value] of [['side','buy'],['lots','2'],['premium','0.2'],['premium-date','2026-11-02'],['premium-style','premium_paid_up_front'],['memo','Synthetic clock check']])
     document.getElementById('option-'+id).value=value;
    window.optionExpiry=()=>[...document.querySelectorAll('#option-page .option-fact')].find(row=>row.querySelector('.option-fact-label').textContent==='Expiry').querySelector('.option-fact-value').textContent;
@@ -47,6 +47,8 @@ test('an open option ticket refreshes its clock without changing edits or an unc
   assert.equal(command.body.definitionRevisionId,'definition-a');
   assert.equal(command.body.lots,'2');
   assert.equal(command.body.premiumPaymentDate,'2026-11-02');
+  assert.deepEqual([command.body.clearingBrokerId,command.body.clearingBrokerRevision,command.body.executingBrokerId,command.body.positionEffect],
+   ['synthetic-party',1,null,null]);
   await evaluate("optionZone='UTC';ticket.sync()");
   assert.equal(await evaluate('optionExpiry()'),'Dec 1, 2026, 8:30 PM');
   assert.equal(await evaluate("document.querySelector('label[for=option-executed]').textContent"),'Execution time · UTC');
@@ -62,7 +64,7 @@ test('an earlier option event status failure retains its request and cannot star
   const {readOptionView}=await import('/futures-option-view.js');window.sent=[];window.asked=0;
   window.retained={operationId:'earlier-operation',path:'options/exercise',body:{tradeId:'t1',lots:'1'},uncertain:true};
   sessionStorage.setItem('option-lifecycle-request:trader:t1',JSON.stringify(retained));
-  const api=async(path,body)=>{sent.push(path);if(path==='options/holding')return {tradeId:'t1',lots:'2',openLots:'2',events:[]};asked++;return new Promise((_,reject)=>{window.refuse=()=>reject(Error('Your permissions could not be read.'));});};
+  const api=async(path,body)=>{sent.push(path);if(path==='options/holding')return {tradeId:'t1',lots:'2',openLots:'2',events:[],commissions:[]};asked++;return new Promise((_,reject)=>{window.refuse=()=>reject(Error('Your permissions could not be read.'));});};
   const h={tradeId:'t1',component:'option',tradeReference:'T-1',instrumentReference:'I-1',book:'Synthetic book',revision:'1',executedAt:'2026-10-16T18:00:00Z',booking:{tradeDate:'2026-10-16'},currency:'USD'};
   const read=await readOptionView(api,{snapshotId:'s1'},h,{writes(){throw Error('No legacy write authority is needed for a status read.');},actor:()=>'trader',recorded(){}});
   read.view('America/Chicago').termsContent(document.querySelector('#host'));

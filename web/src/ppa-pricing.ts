@@ -1,5 +1,5 @@
 import {evidenceText} from './evidence-display.js';
-import {friendly,displayName} from './market-view.js';
+import {friendly,displayName,displayExactInstant} from './market-view.js';
 import {contractDateEvidence} from './payment-date.js';
 import {exactText,scheduleValueDate,type Exact,type Reference} from './ppa-view.js';
 import {palette} from './chart-view.js';
@@ -46,7 +46,7 @@ function table(host:HTMLElement,headers:string[],rows:string[][]){const wrap=doc
 export function renderPricing(host:HTMLElement,p:PricingResult,quantityLabel:(r:Reference)=>string,zone:string){
  host.replaceChildren();const title=document.createElement('h3');title.textContent=displayName(p.label);host.append(title);
  const currency=p.price.unit.currency.code.toUpperCase(),quoteUnit=`${currency} / ${quantityLabel(p.price.unit.quantity)} × ${p.price.unit.multiplier}`;
- const note=document.createElement('p');note.textContent=`Unbooked draft · ${p.quantity} MW · ${p.coverage.from} to ${p.coverage.to} exclusive. ${friendly(p.measure)}: ${p.measureDefinition} All other terms and inputs held fixed. No commercial risk premium. No trade is changed.`;host.append(note);
+ const note=document.createElement('p');note.textContent=`Unbooked draft · ${p.quantity} MW · ${displayExactInstant(p.coverage.from,zone)} to ${displayExactInstant(p.coverage.to,zone)} exclusive. ${friendly(p.measure)}: ${p.measureDefinition} All other terms and inputs held fixed. No commercial risk premium. No trade is changed.`;host.append(note);
  table(host,['Result','Exact server value'],[['Model break-even price',exactText(p.price)+' '+quoteUnit],['Sensitivity per +1 quote unit',exactText(p.sensitivity)+' '+currency],['Entered-strike contract value',exactText(p.inputValue)+' '+currency],['Explicit rounded quote',p.quote+' '+quoteUnit],['Rounded-quote residual',exactText(p.quoteResidual)+' '+currency],['Exact root enterable at 18 decimals',p.exactPriceEnterable?'Yes':'No'],['Quote equals exact root',p.quoteIsExact?'Yes':'No']]);
  host.querySelector('.table-wrap')!.classList.add('ppa-pricing-summary');
  const help=document.createElement('p');help.textContent=p.profileDefinition+' Quantity states distinguish Forecast, Metered, Contractual and Estimated. Quantity and economic classifications do not classify price source finality. Market profiles are model values; native preview detail retains actual, estimated and projected price evidence. Positive contractual cash is received; negative cash is paid.';host.append(help);
@@ -66,5 +66,5 @@ export function renderPricing(host:HTMLElement,p:PricingResult,quantityLabel:(r:
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Exact monthly values and classifications';details.append(summary);host.append(details);
  table(details,['Month','Side','Quantity state','Class / coverage','Quantity','Effective price','Gross amount','PV','Payment date / value instant'],periods.map(r=>[r.month,`${friendly(r.sideRole??r.kind)} ${r.slot.ordinal}`,friendly(r.quantityState),friendly(r.economicClass)+' / '+friendly(r.coverage),exactText(r.quantity)+' '+quantityLabel(r.quantity.specification),exactText(r.effectivePrice),exactText(r.amount),exactText(r.presentValue),scheduleValueDate(r,zone)]));
  table(details,['Strike point','Exact strike','Selected value'],curve.map(c=>[c.label,exactText(c.strike),exactText(c.value)]));
- const receipt=document.createElement('details'),summary2=document.createElement('summary'),pre=document.createElement('pre');summary2.textContent='Complete input receipt, assumptions and exclusions';pre.className='ppa-evidence';pre.textContent=evidenceText(contractDateEvidence({receipt:p.receipt,assumptions:p.assumptions,exclusions:p.exclusions}));receipt.append(summary2,pre);host.append(receipt);
+ const receipt=document.createElement('details'),summary2=document.createElement('summary'),pre=document.createElement('pre');summary2.textContent='Complete input receipt, assumptions and exclusions';pre.className='ppa-evidence';pre.textContent=evidenceText(contractDateEvidence({receipt:p.receipt,assumptions:p.assumptions,exclusions:p.exclusions}),{timeZone:zone});receipt.append(summary2,pre);host.append(receipt);
 }

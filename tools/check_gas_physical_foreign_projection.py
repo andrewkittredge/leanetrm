@@ -14,6 +14,7 @@ from check_gas_principal_carrying import fixture as principal_fixture
 from close_session_fixture import sql_session
 from economic_worker_fixture import provision,run_saved
 from gas_physical_completion_fixture import execute
+from preview_fixture import futures_brokers_sql
 
 
 def fixture(root):
@@ -38,8 +39,8 @@ def configured(query,manifest,state):
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
     def capture(day):return call(f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
     policy=state['margin'];final=policy['occurrences'][0];book=state['bookId'];long=state['booked']
-    short=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}',"
-        f"'nymex_ng','{policy['contractId']}','2026-10-16T14:00:00Z',NULL,-2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(state['booking'])})::text;"))
+    short=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}',"
+        f"'nymex_ng','{policy['contractId']}','2026-10-16T14:00:00Z',NULL,-2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(state['booking'])},'{futures_brokers_sql(state['booking'])}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=short['tradeId'],bindingId=short['bindingId'],
         expectedRevision=1,policyId=policy['id'],policyRevision=1,contextId=capture('2026-10-16'),asOf='2026-10-16T16:00:00Z',adoption='native_execution_inception_v1'))});")
     observation=str(uuid4())

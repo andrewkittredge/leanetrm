@@ -61,7 +61,7 @@ export function mountPpaScheduleRows(host:HTMLElement,o:{api:Api;preview:Preview
   const rows=entries.map((e,i)=>{const r=e.row,d=shown[i];return [e.part.label,ppaSideName(e.part.side.role,e.part.side.ordinal),e.part.month,r.interval.start,r.interval.end,d[2],exactText(r.quantity),r.quantitySpecification?o.quantityLabel(r.quantitySpecification):'',d[4],d[5],exactText(r.amount),r.presentValue?exactText(r.presentValue):'',r.currency?.code.toUpperCase()??'',d[8],d[9],d[10]];});
   const options={keys,rowKeys:entries.map(e=>e.part.key+'|'+e.offset),pageSize:shownRows,searchText:rows.map((r,i)=>[...shown[i],deliveryMonth(r[2])].join(' ')),layout,onLayout:(value:typeof layout)=>layout=value,
    displayRows:rows.map((r,i)=>r.map((v,c)=>c===2?deliveryMonth(v):c===3?shown[i][0]:c===4?shown[i][1]:c===11&&!v?'Unavailable':v)),
-   onRowOpen:(i:number)=>{const e=entries[i];evidence.textContent=evidenceText(contractDateEvidence({binding:e.part.label,side:ppaSideName(e.part.side.role,e.part.side.ordinal),month:e.part.month,row:e.row}),{exactValues:true});evidence.hidden=false;return true;}};
+   onRowOpen:(i:number)=>{const e=entries[i];evidence.textContent=evidenceText(contractDateEvidence({binding:e.part.label,side:ppaSideName(e.part.side.role,e.part.side.ordinal),month:e.part.month,row:e.row}),{timeZone:o.zone()});evidence.hidden=false;return true;}};
   if(grid)void grid.reconfigure(rows,options);else grid=renderDataGrid(target,'ppa-native-schedules',owner,headers,rows,[6,10,11],o.busy,options);
  }
  const redraw=()=>{if(!grid)draw();else timer??=setTimeout(()=>{timer=undefined;draw();},600);};

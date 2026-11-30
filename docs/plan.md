@@ -62,16 +62,15 @@ are not. See [currency scope](currency-and-price-units.md),
 
 ## Documentation and current delivery inventory
 
-The [README feature inventory](../README.md#feature-inventory) groups current
-products and workflows; its [pending section](../README.md#pending-merge) records
-the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
-gas amendment/payment extensions, close sweeps and preview startup fixes are now
-merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions (#415) and remaining profile-timezone instant fields/evidence (#416)
-are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
-Their owning guides identify the PRs and remaining limits. Integrating a PR must
-reconcile those status statements
-under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+The [README feature inventory](../README.md#feature-inventory) groups this source
+tree's implemented products and workflows. It includes schedule pivots, facility
+diagrams, gas amendment/payment extensions, close sweeps, execution commissions
+and their cash/P&L reporting, profile-timezone instant controls and evidence,
+and running-amendment gas cash-out continuity with the explicit opening-month
+policy. The owning guides state supported consumers and remaining limits;
+hosted activation requires separate exact-artifact qualification. Changes must
+reconcile those status statements under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
 
 FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
@@ -86,6 +85,19 @@ phases. Its [design](cross-trade-netting-margin-design.md) records the policy ch
 and acceptance examples; no agreement, margin model or runtime capability is
 activated by the proposal.
 
+D497 carries an imbalance cash-out across a running amendment. Each binding
+values and settles its own gas days of a month the effective day cuts, from the
+accounts of its own obligation and those carried onto it. A mid-month successor
+continues a month-to-date balance from the day before its first only through
+a carried account of our legal entity whose terms span that day, from a side
+that delivered the day before with a month-to-date cash-out; otherwise its
+opening month is unassessed, as for a term that starts mid-month.
+A mixed carried/new-account successor that starts mid-month keeps its whole opening month unassessed
+when any account lacks its eligible opening balance. Later consecutive balances
+do not supply that opening basis; an eligible carried account's missing statement
+remains a separate first-day gap.
+Remaining, in order: exercise and swing rights.
+
 Operating facilities presentation (D412): the exact-version table and selected
 facility schematics expose saved limits. Live operating telemetry, optimized
 dispatch and plan comparison remain separate capabilities.
@@ -98,8 +110,8 @@ D491 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
 again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
-refuses them by name. Remaining, in order: an imbalance cash-out across an
-amendment, then exercise and swing rights.
+refuses them by name. D497 carries the imbalance cash-out across the amendment. Remaining: exercise
+and swing rights.
 
 D493 implements the close-triggered lifecycle sweep: an enrolled close session's
 recorded closes dispatch due futures margin, option expiry and swap determination
@@ -190,9 +202,9 @@ binding governing each day.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: a schedule view of
-a payment that crosses a binding's edge; and carrying rights and cash-out
-across an amendment. D491 carries a charge cut between its rows.
+position valued over its own days. D491 carries a charge cut between its
+rows, D489 shows a payment across a binding's edge and D497 carries an
+imbalance cash-out. Remaining: carrying rights across an amendment.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
@@ -1576,12 +1588,15 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-Fee implementation is deferred: individual-execution and grouped-position fees
-need explicit calculation scope, periods, netting, tiers and allocation. Expected
-charges, statement evidence, adjustments and payments remain distinct; missing fee
-coverage is unknown. No unsupported fee controls or assumed rates are exposed.
+D494 selects broker commissions on futures and futures-option executions as the
+first fee consumer ([execution commissions](execution-commissions.md)); its
+status table records what is built. Other fees remain deferred: grouped-position
+fees need explicit calculation scope, periods, netting, tiers and allocation.
+Expected charges, statement evidence, adjustments and payments remain distinct;
+missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D496 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile
@@ -2092,7 +2107,12 @@ Deliver:
   revision tables stay behind the scenes. Typed locations support exact supplied
   GPS points; pipeline routes, region boundaries and topology are later scope.
 - User profiles for time zone and extensible remembered presentation preferences;
-  compact minute-level context labels preserve exact selected versions. D302
+  compact minute-level context labels preserve exact selected versions. Manual
+  publication, certificate, operating-state, exercise and payment instants use the
+  managed resolver in the profile zone; open trade forms and readable receipt
+  instants refresh with profile changes. Contractual dates, source interchange
+  and declared market clocks retain their own conventions. See
+  [time and schedules](time-and-schedules.md). D302
   implements the bounded authenticated presentation contract; broader profile
   fields and live cross-window preference synchronization remain work.
 - A historical environment selector that propagates one resolved context through

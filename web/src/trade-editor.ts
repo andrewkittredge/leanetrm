@@ -1,5 +1,7 @@
 import {dealFormatEditor} from './deal-format-editor.js';
 import {tradeAnnotations,bookingRows,historyBooking,type PartyCatalog,type Trader,type Annotation} from './trade-annotations.js';
+import {executionBrokers,brokerFields,brokerRows,type ExecutionBrokers} from './execution-brokers.js';
+import {commissionRows,determinable,type Commission} from './execution-commissions.js';
 import {futuresInstrumentEditor,futuresTermRows} from './futures-instrument-editor.js';
 import {publicText,displayInstant,timeLabels,displayName} from './market-view.js';
 import {futuresContractKey,futuresSelectionKey,type FuturesContract} from './futures-contract.js';
@@ -8,7 +10,7 @@ import {trackEdits} from './edit-tracking.js';
 import {minus,priceUnit,type Holding,type HoldingFormats} from './desk-model.js';
 import type {AmendState,DetailRead,DetailView,TermSection} from './position-panel.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type TradeState=Annotation&{definitionRevisionId:string;tradeReference:string;instrumentReference:string;tradeId:string;revision:number;bookId:string;bindingId:string;instrumentId:string;curve:string;contractId:string;lots:string;executionPrice:string;executedAt:string;effectiveAt:string;recordedAt:string;kind:string;reason:string;settlement:string};
+type TradeState=Annotation&{brokers:ExecutionBrokers;commissions?:Commission[];definitionRevisionId:string;tradeReference:string;instrumentReference:string;tradeId:string;revision:number;bookId:string;bindingId:string;instrumentId:string;curve:string;contractId:string;lots:string;executionPrice:string;executedAt:string;effectiveAt:string;recordedAt:string;kind:string;reason:string;settlement:string};
 type Detail={state:TradeState;history:TradeState[];catalog:PartyCatalog&{bookingActor:Trader;books:{id:string;name:string;portfolio:string}[];contracts:FuturesContract[]};asOf:string;canAmend:boolean;amendUnavailableReason:string|null;amendmentConvention:string};
 export type TradeDetail=Detail;
 type Preview={before:{quantity:string;unit:string;currency:string;executionPnl:string};after:{quantity:string;unit:string;currency:string;executionPnl:string};change:string};
@@ -39,9 +41,10 @@ export function tradeHistory(detail:Detail,zone:string,formats:HoldingFormats,po
 export function tradeTerms(detail:Detail,zone:string,formats:HoldingFormats,unit:string):TermSection[]{
  const s=detail.state,book=detail.catalog.books.find(b=>b.id===s.bookId),key=futuresSelectionKey(s),contract=detail.catalog.contracts.find(c=>futuresContractKey(c)===key);
  return [
-  {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${s.kind==='booked'?'Booked':'Amended'}`],['Book',book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Unavailable book'],...bookingRows(s,zone)]},
+  {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${s.kind==='booked'?'Booked':'Amended'}`],['Book',book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Unavailable book'],...bookingRows(s,zone),...brokerRows(s.brokers)]},
   {title:'Position',rows:[['Lots',minus(s.lots)],['Execution price',`${minus(formats.price(s.executionPrice))} ${unit}`]]},
   {title:'Contract',rows:contract?futuresTermRows(contract,zone,value=>formats.mark(value)):[['Contract terms','Retained contract terms are unavailable in this selectable catalog.']]},
+  ...(s.commissions?[{title:'Commissions',rows:commissionRows(s.commissions)}]:[]),
  ];
 }
 /** What the position panel's Terms and History tabs show of a trade revision: the same read the editor makes. */
@@ -81,13 +84,14 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
  const root=get('trade-editing'),shelf=root.parentElement!,amendEdits=trackEdits(get('trade-amend-form'),[],options.unsavedChanged);
  const mounted=()=>root.parentElement!==shelf;
  const annotations=tradeAnnotations('trade',options.zone);
+ const brokers=executionBrokers('trade',get('trade-trade-terms'));
  const instrument=futuresInstrumentEditor(get('trade-instrument'),{contract:'trade-contract',lots:'trade-lots',price:'trade-price',terms:'trade-side-fields'},{edited:()=>amendEdits.mark()});
  const display=dealFormatEditor(get('trade-amount-format'),{api:options.api,act:options.act,busy:options.busy,changed:async()=>{if(detail)await display.prepare(detail,'trade',detail.catalog.contracts.find(c=>c.id===detail!.state.contractId)?.clearingIncrement);terms();}});
  let detail:Detail|undefined,prepared:RequestCommand|undefined,selection:{position:Position;revision:number|null}|undefined;
  let generation=0,previewGeneration=0;
  const contextKey=()=>JSON.stringify(options.context());
  function invalidate(){previewGeneration++;prepared=undefined;get('trade-preview-result').hidden=true;get<HTMLInputElement>('trade-confirm').checked=false;sync();}
- function reset(){instrument.clear();display.reset();annotations.reset();generation++;shelf.append(root);root.hidden=true;detail=undefined;selection=undefined;amendEdits.clear();invalidate();field('trade-revision').value='';for(const id of ['trade-book','trade-contract'])field(id).replaceChildren();for(const id of ['trade-preview-values','trade-effective'])text(id,'');get<HTMLFormElement>('trade-amend-form').reset();text('trade-editor-reference','');text('trade-editor-terms','');get('trade-side-fields').replaceChildren();text('trade-editor-mode','');text('trade-error','');get('trade-error').hidden=true;}
+ function reset(){instrument.clear();display.reset();annotations.reset();brokers.reset();generation++;shelf.append(root);root.hidden=true;detail=undefined;selection=undefined;amendEdits.clear();invalidate();field('trade-revision').value='';for(const id of ['trade-book','trade-contract'])field(id).replaceChildren();for(const id of ['trade-preview-values','trade-effective'])text(id,'');get<HTMLFormElement>('trade-amend-form').reset();text('trade-editor-reference','');text('trade-editor-terms','');get('trade-side-fields').replaceChildren();text('trade-editor-mode','');text('trade-error','');get('trade-error').hidden=true;}
  async function safe(work:()=>Promise<void>){const started=generation;try{get('trade-error').hidden=true;await work();}catch(error){if(started!==generation)return;text('trade-error',error instanceof Error?error.message:'The trade operation failed.');get('trade-error').hidden=false;get('trade-error').scrollIntoView({block:'nearest'});if((error as {code?:string}).code==='access_denied'){reset();options.onDenied();}throw error;}}
  function sync(){instrument.sync(options.busy()||!detail?.canAmend||!!options.pending());display.sync();
   const confirmed=get<HTMLInputElement>('trade-confirm').checked;
@@ -107,7 +111,7 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
  }
  function render(){
   if(!detail)return;
-  const state=detail.state,books=detail.catalog.books;annotations.populate(detail.catalog.bookingActor,detail.catalog,state);
+  const state=detail.state,books=detail.catalog.books;annotations.populate(detail.catalog.bookingActor,detail.catalog,state);brokers.populate(detail.catalog.counterparties,brokerFields(state.brokers));
   text('trade-editor-reference',`${state.tradeReference} · ${state.instrumentReference} · Revision ${state.revision}`);
   field('trade-revision').value=String(state.revision);
   field('trade-book').replaceChildren(...books.map(b=>new Option(publicText(`${displayName(b.portfolio)} · ${displayName(b.name)}`),b.id)));field('trade-book').value=state.bookId;
@@ -116,6 +120,7 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   field('trade-lots').value=state.lots;field('trade-price').value=state.executionPrice;field('trade-reason').value='';amendEdits.clear();
   text('trade-editor-mode',detail.canAmend?`Current revision ${state.revision} · unprocessed futures`:detail.amendUnavailableReason??'Read-only trade revision');
   text('trade-effective',`Amendment effective time: ${displayInstant(detail.asOf,options.zone())} · ${options.zone()}. Earlier revisions remain unchanged.`);
+  get('trade-determine-commissions').hidden=!detail.canAmend||!determinable(state.commissions);
   terms();invalidate();
  }
  /** Opens a position's trade at one of its revisions, the latest for none, in the host. The read must hold the position's binding. */
@@ -136,6 +141,16 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   void (async()=>{if(await options.leave())await options.act(()=>open(at,revision()));else field('trade-revision').value=String(detail?.state.revision??'');})();
  }
  get('trade-reload').onclick=()=>replacing(()=>null);
+ // Determine commissions retries a fee no row covered when the revision was booked. One operation identity per trade and revision,
+ // so a retried click returns the first outcome.
+ let determining:{key:string;operationId:string}|undefined;
+ get('trade-determine-commissions').onclick=()=>void options.act(()=>safe(async()=>{
+  if(!detail||!selection)return;
+  const at=selection.position,key=`${detail.state.tradeId}:${detail.state.revision}`;
+  if(determining?.key!==key)determining={key,operationId:crypto.randomUUID()};
+  await options.api('futures/commissions/determine',{context:options.context(),tradeId:detail.state.tradeId,operationId:determining.operationId});
+  determining=undefined;await open(at,null);
+ }));
 
  get<HTMLFormElement>('trade-amend-form').addEventListener('input',invalidate);
  field('trade-contract').onchange=()=>{invalidate();terms();};
@@ -144,7 +159,7 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   const c=detail.catalog.contracts.find(c=>futuresContractKey(c)===field('trade-contract').value);if(!c)throw Error('Choose an available dated contract.');
   const context=options.context(),key=contextKey(),started=generation,previewStarted=previewGeneration;
   if(started!==generation||previewStarted!==previewGeneration||key!==contextKey())return;
-  const command:RequestCommand={path:'futures/amend',operationId:crypto.randomUUID(),label:`Futures amendment of ${detail.state.tradeReference}`,body:{...annotations.read(),snapshotId:context.snapshotId,tradeId:detail.state.tradeId,expectedRevision:detail.state.revision,bookId:field('trade-book').value,definitionRevisionId:c.definitionRevisionId,curve:c.curve,contractId:c.id,lots:field('trade-lots').value,executionPrice:field('trade-price').value,effectiveAt:detail.asOf,reason:field('trade-reason').value,convention:context.convention,amendmentConvention:detail.amendmentConvention,knowledgeMode:'current'}};
+  const command:RequestCommand={path:'futures/amend',operationId:crypto.randomUUID(),label:`Futures amendment of ${detail.state.tradeReference}`,body:{...annotations.read(),...brokers.read(),snapshotId:context.snapshotId,tradeId:detail.state.tradeId,expectedRevision:detail.state.revision,bookId:field('trade-book').value,definitionRevisionId:c.definitionRevisionId,curve:c.curve,contractId:c.id,lots:field('trade-lots').value,executionPrice:field('trade-price').value,effectiveAt:detail.asOf,reason:field('trade-reason').value,convention:context.convention,amendmentConvention:detail.amendmentConvention,knowledgeMode:'current'}};
   const result=await options.api<Preview>('futures/amend-preview',{...command.body,operationId:command.operationId});
   if(started!==generation||previewStarted!==previewGeneration||key!==contextKey())return;
   prepared=command;text('trade-preview-values',`Quantity before: ${result.before.quantity} ${result.before.unit}; after: ${result.after.quantity} ${result.after.unit}. Execution P&L: ${result.before.executionPnl} → ${result.after.executionPnl} ${result.after.currency}; change ${result.change} ${result.after.currency}.`);get('trade-preview-result').hidden=false;get<HTMLInputElement>('trade-confirm').checked=false;sync();get('trade-preview-result').scrollIntoView({block:'nearest'});

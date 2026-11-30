@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from check_reference_editing import main
 from check_cash_option_value import fixture as american_fixture
-from preview_fixture import catalogue_fixture
+from preview_fixture import catalogue_fixture, futures_brokers_sql
 
 PRODUCT='synthetic_european_option'
 SERIES=(('synthetic_european_call','call'),('synthetic_european_put','put'))
@@ -100,8 +100,8 @@ def checks(query,manifest):
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
     def book_option(series,lots,profile='trader'):
-        return json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{definition}','{series}',{lots},0.1,'2026-10-30',"
-            f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;",profile))
+        return json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{definition}','{series}',{lots},0.1,'2026-10-30',"
+            f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;",profile))
     long_call,long_put,short_call=book_option('synthetic_european_call',3),book_option('synthetic_european_put',2),book_option('synthetic_european_call',-1)
     american=book_option(AMERICAN,1)
     for profile in ('editor','supervisor'):refused(lambda:book_option('synthetic_european_call',1,profile),*denied)

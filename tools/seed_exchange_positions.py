@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import UUID,uuid5
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers
 
 def seed_positions(url,run_id,owned_root):
     root=Path(owned_root).resolve()
@@ -31,5 +32,6 @@ def seed_positions(url,run_id,owned_root):
             'executionPrice':str(Decimal(contract['mark'])-Decimal(contract['tick'])),
             'legalEntityId':catalog['legalEntities'][0]['id'],'legalEntityRevision':catalog['legalEntities'][0]['revision'],
             'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision']}
+        body.update(futures_brokers(body))
         results.append(c.call('futures/book',body))
     return results

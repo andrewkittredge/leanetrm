@@ -46,10 +46,10 @@ export function setupPhysicalLng(o:{api:Api;act:(work:()=>Promise<void>)=>Promis
  alignSideCard(get('cash-side'),{direction:row('considerationDirection'),price:row('fixedPrice'),payment:row('paymentAt')});
  deck.parentElement!.after(input('book').closest('fieldset')!);
  let catalog:Catalog|undefined,reviewed:Record<string,unknown>|undefined,epoch=0,referenceEpoch=0,dirty=false,owner=o.actor(),zone=o.zone(),shown:{value:Value;title:string;terms:Record<string,unknown>}|undefined,rows:DirectoryRow[]|undefined;
- const calendarControls=['cargo-side','cash-side'].map((key,index)=>{const calendar=sideCalendar({id:index?'lng-consideration-calendar':'lng-delivery-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:index===1}),changed:invalidate});get(key).append(calendar.element);return calendar;});
+ const calendarControls=['cargo-side','cash-side'].map((key,index)=>{const calendar=sideCalendar({zone:o.zone,id:index?'lng-consideration-calendar':'lng-delivery-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:index===1}),changed:invalidate});get(key).append(calendar.element);return calendar;});
  const feeRoles=['freight','handling'] as const;
  const feeDates=Object.fromEntries(feeRoles.map(role=>[role,paymentDateInput(get<HTMLInputElement>(role+'At'))])) as Record<typeof feeRoles[number],ReturnType<typeof paymentDateInput>>;
- const feeCalendars=feeRoles.map(role=>{const calendar=sideCalendar({id:'lng-'+role+'-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:true}),changed:invalidate});get(role+'-side').append(calendar.element);return calendar;});
+ const feeCalendars=feeRoles.map(role=>{const calendar=sideCalendar({zone:o.zone,id:'lng-'+role+'-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:true}),changed:invalidate});get(role+'-side').append(calendar.element);return calendar;});
  const certified=()=>val('profile')===certifiedLngProfile;
  const feeEnabled=(role:string)=>certified()&&[role,'both'].includes(val('feeChoice'));
  const pending=new PendingCommand(code=>isCalendarAuthoringRefusal(code)||!!code&&(code.startsWith('lng_')||['access_denied','request_format','trade_party'].includes(code)));

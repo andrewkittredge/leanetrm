@@ -13,7 +13,7 @@ public sealed record DeleteTableView(string Name, Guid ExpectedVersion);
 
 public static class TableViews
 {
-    private static readonly string[] Columns=["tradeDate","legalEntity","counterparty","traderCode","trader","memo","instrumentType","fixedPrice","presentValue","portfolio","book","market","contract","commodity","executed","tradeCount","lots","quantity","unit","priceUnit","executionPrice","mark","executionPnl","currency","settlement","tradeReference","instrumentReference","revision",..TradingBlotter.PriceMeasures.Keys];
+    private static readonly string[] Columns=["tradeDate","legalEntity","counterparty","traderCode","trader","memo","instrumentType","fixedPrice","presentValue","portfolio","book","market","contract","commodity","executed","tradeCount","lots","quantity","unit","priceUnit","executionPrice","mark","executionPnl","commissions","currency","settlement","tradeReference","instrumentReference","revision",..TradingBlotter.PriceMeasures.Keys];
     private static readonly string[] Dimensions=["instrumentType","portfolio","book","market","contract","commodity"];
     private static readonly string[] Measures=["presentValue","tradeCount","lots","quantity","executionPnl",..TradingBlotter.PriceMeasures.Keys];
     // How the desk groups trade rows; null is a flat list.

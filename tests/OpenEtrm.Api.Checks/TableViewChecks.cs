@@ -47,6 +47,14 @@ static class TableViewChecks
         };
         TableViews.Validate(Element(layout));
         Console.WriteLine("PASS account layout accepts explicit presentation choices");
+        var commissionLayout=With(layout,("columns",new[]{"book","commissions","unit"}),
+            ("columnFilters",new Dictionary<string,string>{{"commissions","Unpaid"}}),
+            ("grid",new {order=new[]{"book","commissions","unit"},widths=new Dictionary<string,int>{{"commissions",220}},sort=new[]{new {key="commissions",direction="asc"}}}));
+        TableViews.Validate(Element(commissionLayout));
+        Console.WriteLine("PASS trade layouts retain commission columns, filters, order, width and sort");
+        Refuses(With(commissionLayout,("chart",new {visible=true,measure="commissions",kind="bar"})),"commissions as a chart measure");
+        Refuses(With(commissionLayout,("mode","pivot"),("groupBy",new[]{"book"}),("measures",new[]{"commissions"}),("columns",new[]{"book","commissions","unit","currency"})),"commissions as a pivot measure");
+        Console.WriteLine("PASS commission presentation does not enable financial aggregation");
         foreach(var rowGroup in new object?[]{"book","market","instrumentType",null})TableViews.Validate(Element(With(layout,("rowGroup",rowGroup))));
         Console.WriteLine("PASS account layout records the desk grouping, or none for a flat list");
         foreach(var rowGroup in new object?[]{"portfolio","contract","commodity","","Book",5,true,new[]{"book"}})

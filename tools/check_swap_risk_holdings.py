@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 
 def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
@@ -42,7 +42,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     future=client.call('futures/catalog',future_context)['contracts'][0]
     future_terms={'curve':future['curve'],'contractId':future['id'],'definitionRevisionId':future['definitionRevisionId'],'lots':'2','executionPrice':'2.9'}
     future_price=client.call('futures/price',{'context':future_context,**future_terms})['executionPnl']
-    future_trade=client.call('futures/book',{**future_context,**trade_booking(),**future_terms,'operationId':str(uuid4()),'bookId':book})
+    future_trade=client.call('futures/book',{**future_context,**trade_booking(),**futures_brokers(trade_booking()),**future_terms,'operationId':str(uuid4()),'bookId':book})
     expected=[]
     for label,trade in [('amended',first),('shared',second),('undiscounted',undiscounted)]:
         editor=client.call('swaps/editor',{'context':context,'tradeId':trade['tradeId'],'revision':None})

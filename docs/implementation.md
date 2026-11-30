@@ -9,8 +9,9 @@ extensions are specified in [physical gas](physical-gas-side.md),
 [certified LNG cash](lng-certified-cash.md). Side inspection is described in
 [Side schedules](side-schedules.md).
 
-The [pending-merge inventory](../README.md#pending-merge) records open PR scope
-as of 2026-11-30; it does not claim those branches are installed. Cross-trade
+The source inventory includes broker commission reporting, profile-timezone
+instant controls and gas cash-out continuity; installed releases have separate
+qualification and activation evidence. Cross-trade
 netting/margin remains a [proposed design](cross-trade-netting-margin-design.md).
 Historical milestone sections below retain their original evidence and bounds;
 use the owning current contracts for subsequent extensions. New PRs must update

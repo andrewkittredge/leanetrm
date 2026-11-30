@@ -9489,6 +9489,46 @@ report and an end-of-day status view are later work. See
 [jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
 [design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).
 
+## D494 — Broker commissions are the first execution fee consumer
+
+Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
+broker commissions on exchange-traded futures and futures-option executions.
+Everything else D92 deferred stays deferred: exchange, clearing-house and
+regulatory fees; exercise, assignment, expiry and delivery fees; tiers; minimum
+and maximum charges; grouped-position fees; and overrides.
+
+Each new futures or futures-option booking or amendment names its clearing
+broker. An executing broker is optional. An open or close position effect is
+optional and stated explicitly, never inferred. Earlier revisions are not
+backfilled.
+
+A versioned commission schedule row is keyed by:
+- kind (execution or clearing commission);
+- broker;
+- product.
+
+Each row covers a half-open range of trade dates, and the current heads for one
+key may not overlap. A row selects:
+- its basis: per lot per side, flat per execution, per round turn charged on
+  opening lots, or per notional (futures only, in the product's price currency);
+- its due rule: on the trade date, day N of the next month, or N calendar days
+  after the trade date;
+- its rounding: per execution, to stated minor units, ties to even.
+
+The schedule row in force on the trade date is selected at the operation's
+knowledge time. Missing coverage, a missing broker, a missing position effect
+for a round-turn row, or no positive notional in the row's currency for a
+per-notional row leaves the fee unassessed with a structured reason. The booking
+proceeds, and an unassessed fee is never zero.
+
+Amendments reverse the prior fee and determine a revised one. Cancellation
+reverses. A determined fee is an ordinary trade-bound cash obligation. It is
+reported as its own line beside gross execution P&L and never enters
+instrument PV, risk or margin.
+
+Schedule rows are maintained under `ManageAgreements`. See
+[execution commissions](execution-commissions.md).
+
 ## D495 — Ticket catalogs and bounded prepared Blotter pricing
 
 Opening a new futures ticket reads the existing authorized `futures/catalog`
@@ -9548,6 +9588,123 @@ observed product-stage arrival intervals, full-grid paint and ticket readiness.
 Performance and memory qualification must name the exact workload, artifacts,
 environment and limits; synthetic measurements do not establish hosted latency
 or concurrent-user capacity.
+
+## D496 — A commission line states unpaid and paid commission beside gross P&L
+
+Decided by the owner, 2026-11-30. D494 reports a determined commission as its own
+line beside gross execution P&L. This selects what that line states and when an
+amount enters it.
+
+- A trade's commission line states, per currency, what of its commission cash is
+  unpaid and what is paid. Unpaid is the determined amount less recorded
+  payments, so a payment moves an amount from unpaid to paid and leaves their sum
+  unchanged. The two are never added to execution P&L, option value, instrument
+  PV, risk or margin, and no net P&L figure that includes commissions is
+  selected.
+- A determined fee, and a reversal an amendment records, counts from the
+  effective time of the revision that recorded it. A recorded payment counts
+  from its paid time. Each counts only once the read's knowledge cutoff knows
+  it. A due date alone neither adds nor removes an amount.
+- An amendment shows the net live fee: the line nets each reversal with the fee
+  it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
+- A line is incomplete while any applicable commission of the trade's head
+  revision is unassessed or not yet determined. It says which and why, and never
+  shows them as zero. A known fee or reversal with an unreadable required cash
+  membership or definition refuses the read; it cannot disappear into a complete
+  zero line.
+- The Blotter adds trades' lines per currency, never across currencies, and
+  counts the trades whose line is incomplete. Futures and futures-option trades
+  both contribute; an option's line is on its option row, and its premium row
+  has none.
+
+The trading P&L report states commission payments apart, as the owner selected
+the same day: a payment on a commission's cash binding is never period cash,
+prior-cash correction or economic P&L. Each holding and currency total states
+the change in commission payments recognized between the two dates. Whether a
+payment is a commission follows from its binding, which is fixed when the
+binding becomes known, so both dates of a report agree on it.
+
+See [execution commissions](execution-commissions.md#cash-value-and-pl).
+
+## D497 — An imbalance cash-out carries across a running amendment
+
+Extends D454, D470, D475 and D481. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an imbalance
+cash-out pair or a recorded cash settlement; `gas_amendment_cashout` is retired.
+
+Each binding values its own gas days. `security.read_gas_valuation_balances`
+accepts any binding of the head revision and reads the service accounts of that
+binding's obligations, including an account a running amendment carried onto
+one of them (D481), under the read's knowledge cutoff. Each cash-out
+occurrence is one gas day, so a binding values the days its coverage holds and
+the lifecycle leaves the others to the other binding. Valuation no longer
+refuses a partly governed instrument with a cash-out pair
+(`physical_lifecycle_coverage`); it still refuses one with a quantity or
+exercise right. A cash-out side with no gas day in the binding's coverage
+reports nothing on that binding. A started Side's schedule shows the binding's
+own lifecycle rows: every occurrence whose days meet the binding's coverage has
+its row, matched to its contribution in order, and an occurrence outside the
+coverage has none. A missing row for an occurrence inside the coverage still
+refuses the schedule.
+
+Further policy selected by the owner on 2026-11-30:
+
+- A daily-imbalance statement splits by day. A month-to-date balance continues
+  across the effective day only when all of these hold: the amendment carried
+  an account onto the successor's obligation from that day (D481); the account
+  is held by the trade's legal entity, as every account the cash-out reads is;
+  its current terms hold both that day and the day before; and the obligation
+  it was carried from delivered the day before with a month-to-date cash-out.
+  The successor then reads the carried accounts' statements for the day before
+  its first day and takes its first day's difference against them. A missing
+  statement for that earlier day leaves the first day unassessed with
+  `preceding_day_unavailable`, as a gap does inside a term. Otherwise the
+  successor keeps D454's unassessed opening month (`partial_first_month`): a
+  cash-out, or a side, that starts on the effective day starts there, as a term
+  that starts mid-month does, and a counterparty's carried account does not
+  continue our balance.
+  If a mid-month successor combines carried and new accounts, any account in its
+  opening month without that eligible preceding-day account scope leaves the
+  whole opening month unassessed (`partial_first_month`), even when later
+  consecutive balances are available. This policy was selected by the owner
+  on 2026-11-30. A qualified carried account whose preceding statement is missing
+  instead retains the first-day `preceding_day_unavailable` gap described above.
+  The following month's ordinary month-to-date reset is unchanged.
+- An accepted transfer on an account on any day of a month-to-date month refuses
+  that month's assessment on every binding the account reports for
+  (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each
+  binding reads its accounts' movements for every day of the months it assesses,
+  under the read's knowledge cutoff.
+- A cash-out on a physical side still running at the effective day keeps its
+  statement basis when the stated terms carry one on that side again. Changing
+  it refuses the amendment with `gas_amendment_cashout_basis`. Like the other
+  stated-terms checks it is applied when the amendment is recorded, not in the
+  ticket's preview.
+
+A cash-out month the effective day cuts is settled once by each binding, for its
+own days. `security.record_gas_cash_settlement` takes an optional `bindingId`:
+a trade with one binding may omit it, and one with several must name the
+binding (`gas_settlement_binding`). The month must hold some of that binding's
+days, and each allocated occurrence must be the binding's (`gas_payment_occurrence`,
+D475). A settlement row now references the trade revision's binding rather
+than its head instrument. A settlement retried under the same operation id
+after an amendment returns its first outcome; the same settlement under a new
+operation id against the amended revision must name its binding and refuses
+without one (`gas_settlement_binding`).
+
+Cash already settled keeps D475's payment rules, because a settlement records
+ordinary gas cash payments: one allocated only to days on or after the
+effective day refuses with `gas_amendment_paid`, and one that keeps days before
+it stays with its binding. A balance statement on or after the effective day
+still refuses with `gas_amendment_operations` (D481).
+
+Rejected. One settlement of a cut month on the head binding: it would settle
+the kept binding's days on the successor's terms. Treating a successor whose
+account was carried as a new term with an unassessed opening month: the account
+and its pool continue (D481), so its real imbalance would be dropped. Inferring
+a continued balance from a successor's start alone: an account opened on the
+successor has no earlier balance to continue. Ignoring a transfer on the other
+binding's days: the account's month-to-date balance includes it.
 
 ## D498 — Retain large risk reports in verified, attempt-owned chunks
 

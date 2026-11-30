@@ -138,6 +138,8 @@ public sealed partial class FuturesStore
         if(unvalued.TryGetValue(side.Market,out var reason))throw CloseOutTerms.NoMark(reason);
         var holding=FuturesHoldings.Price([new Trade(trade.Id,trade.BookId,[position],trade.Booking)],snapshot,build!,manifest.FuturesConvention).Single();
         var parties=TradeParties.Read(manifest.CatalogId,row)??throw CloseOutTerms.Refused("The position's revision names no legal entity and counterparty to repeat.");
+        // The position's brokers are repeated when its revision records them; the person states the position effect.
+        var brokers=ExecutionBrokers.Recorded(row);
         var mark=holding.Mark.Value.ToString();
         // The close-out sells what is held, or buys back what is short. An adjustment trades its stated lots on the position's
         // own side to increase it, and on the other side to reduce it.
@@ -146,7 +148,10 @@ public sealed partial class FuturesStore
         return new FutureDraft("future",CloseOutTerms.Draft(new FuturesBookRequest(Guid.Empty,context.SnapshotId,trade.BookId,side.Market.Curve.Code,side.Contract.Key.Id,
                 lots.ToString(),mark,null,row.Text("implementation"),context.KnowledgeMode,
                 LegalEntityId:parties.LegalEntity.Key.Id,LegalEntityRevision:parties.LegalEntity.Key.Revision,
-                CounterpartyId:parties.Counterparty.Key.Id,CounterpartyRevision:parties.Counterparty.Key.Revision,DefinitionRevisionId:side.Market.Curve.Revision.RevisionId)),
+                CounterpartyId:parties.Counterparty.Key.Id,CounterpartyRevision:parties.Counterparty.Key.Revision,
+                ClearingBrokerId:brokers?.ClearingBrokerId,ClearingBrokerRevision:brokers?.ClearingBrokerRevision,
+                ExecutingBrokerId:brokers?.ExecutingBrokerId,ExecutingBrokerRevision:brokers?.ExecutingBrokerRevision,
+                DefinitionRevisionId:side.Market.Curve.Revision.RevisionId)),
             new{value=mark,unit=data.PriceUnit(side.Market.Curve.Code),source=CloseOutTerms.PriceSource,closeAt=frame.At,closeLabel=CloseOutTerms.Label(frame.At)},adjustment?.Echo);
     }
 }
