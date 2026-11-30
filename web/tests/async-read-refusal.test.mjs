@@ -1,3 +1,4 @@
+import {hydrateRiskReport} from '../dist/risk-report-artifact.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -24,7 +25,7 @@ function harness(hosted=false){
    if(path.endsWith('/cancel'))return {...body,state:'cancellation_requested'};
    request=body;return {channelId,requestId:body.requestId,state:'accepted'};
   },createEventSource:()=>stream=new Source()});
- const context={asyncReadsEnabled:true,asyncIdentityLost:false,page:'market',pageRead:undefined,readClient:client,asyncReadRequest,AsyncReadError,...refusals,
+ const context={hydrateRiskReport,apiRoot:'/api/',administrationScope:'desk',exampleId:'sample',currentProfile:'synthetic-reader',navigation:{context:null},sessionEnded:false,asyncReadsEnabled:true,asyncIdentityLost:false,page:'market',pageRead:undefined,readClient:client,asyncReadRequest,AsyncReadError,...refusals,
   hostedPilot:hosted,invalidateReadIdentity(){invalidations++;},shownAmounts(){throw Error('A refused read must not format a result.');}};
  vm.createContext(context);vm.runInContext(script,context);
  return {client,api:context.api,invalidations:()=>invalidations,async ready(){await flush();stream.emit('ready',{protocol,channelId});await flush();},
