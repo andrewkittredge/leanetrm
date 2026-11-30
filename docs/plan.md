@@ -2717,9 +2717,21 @@ D479 uses the existing first page of at most 64 booked positions without another
 read or automatic page traversal. Full financial results still publish together.
 Further latency work must measure preparation, database reads, pure valuation,
 wire bytes and rendering separately. Current product runs share a connection
-and mutable request caches, so concurrent enumeration is not supported. Qualify
-immutable preparation and bounded pricing workers with deterministic parity,
-cancellation, authority and memory checks before enabling parallel pricing.
+and mutable request caches, so concurrent enumeration is not supported. D486
+implements bounded Side-row preparation and independent PPA pricing sessions
+after sequential admission. Workers release completed unit graphs while retaining
+reusable admitted prices. Exact serial/parallel parity covers shared retained
+Sides, DST, frozen prices, duplicate unit/measure reuse, ordered failures and
+cancellation. Publication rechecks the exact inputs used in a fresh authorized
+transaction without reconstructing the position directory; controlled revocation
+checks cover stream and progressive reads.
+The [local comparison](verification.md#bounded-ppa-pricing-parallelism-2026-11-29-local)
+measured a 19.5% shorter fully populated browser-grid wait for the combined
+long/multiple-contract workload (11.68 to 9.40 seconds). A separate two-CPU run
+with the 3 GiB API limit completed every workload at a 2.444 GiB charged-memory
+peak, with no memory-limit or OOM events. The unchanged stream-overhead guard
+and corrected historical timezone check pass. This single-request qualification
+does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
