@@ -1,3 +1,5 @@
+import {mountSchedulePivot} from './schedule-pivot-view.js';
+import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle} from './data-grid.js';
 import {exactText,inspectionRows,type InspectionRow,type Reference} from './ppa-view.js';
 import {ppaSideName} from './ppa-side-label.js';
@@ -27,7 +29,7 @@ export function mountPpaScheduleRows(host:HTMLElement,o:{api:Api;preview:Preview
  const owner=o.actor(),preview=cloneRead(o.preview),request=cloneRead(o.request),draft=request.scope==='draft';
  const status=el('p'),all=el('button','Read all rows'),retry=el('button','Retry rows'),target=el('div'),evidence=el('pre');
  status.setAttribute('role','status');all.type=retry.type='button';all.className='secondary ppa-schedule-all';retry.className='secondary ppa-schedule-retry';
- evidence.className='ppa-evidence ppa-schedule-evidence';evidence.hidden=true;target.className='ppa-schedule-table';host.replaceChildren(status,all,retry,target,evidence);
+ evidence.className='ppa-evidence ppa-schedule-evidence';evidence.hidden=true;target.className='ppa-schedule-table';const native=el('div');native.append(status,all,retry,target,evidence);host.replaceChildren(native);
  let disposed=false,reading:AbortController|undefined,grid:GridHandle|undefined,error='',invalid=false,unlimited=false,requests=0,timer:ReturnType<typeof setTimeout>|undefined;
  let entries:Entry[]=[],layout=emptyGridLayout(),parts:Part[]=[];
  const current=()=>!disposed&&owner===o.actor();
@@ -92,6 +94,17 @@ export function mountPpaScheduleRows(host:HTMLElement,o:{api:Api;preview:Preview
   }finally{if(current()&&reading===controller){reading=undefined;if(timer){clearTimeout(timer);timer=undefined;}draw();sync();}}
  }
  all.onclick=()=>{unlimited=true;void pump();};retry.onclick=()=>{error='';requests=0;void pump();};
- function dispose(){disposed=true;reading?.abort();reading=undefined;if(timer)clearTimeout(timer);grid?.destroy();grid=undefined;host.replaceChildren();}
+ function dispose(){disposed=true;pivot.dispose();reading?.abort();reading=undefined;if(timer)clearTimeout(timer);grid?.destroy();grid=undefined;host.replaceChildren();}
+ const pivot=mountSchedulePivot(host,{key:'ppa-schedule-pivot-'+crypto.randomUUID(),rows:native,busy:o.busy,current,
+  dimensions:[['binding','Binding'],['side','Side'],['month','Delivery month'],['quantityState','Quantity state'],['economicClass','Economic class'],['coverage','Coverage']],
+  measures:[['quantity','Quantity'],['amount','Gross amount'],['presentValue','PV'],['rowCount','Records']],initial:{groupBy:['side','month'],splitBy:['month'],measures:['quantity','presentValue']},
+  read:async(spec,signal)=>{const p=await o.api<Preview&{pivot:SchedulePivotResult}>('ppa/schedules/pivot',{preview:{...request,detailMonths:[]},pivot:spec},signal);
+   if(!current())throw Error('This schedule selection has changed.');
+   if(!p.receipt||!same(p.scope,preview.scope)||fields.some(k=>!same(p.receipt[k],preview.receipt[k]))||!same(schedules(p),schedules(preview))||p.bindings.length!==preview.bindings.length)throw mismatch();
+   for(let i=0;i<preview.bindings.length;i++){const old=preview.bindings[i],b=draft?p.bindings[i]:p.bindings.find(b=>b.bindingId===old.bindingId);
+    if(!b||!same([b.identity,b.quantity,b.coverage],[old.identity,old.quantity,old.coverage])||!draft&&(b.tradeId!==old.tradeId||b.revision!==old.revision)||b.sides.length!==old.sides.length)throw mismatch();
+    for(const oldSide of old.sides){const side=b.sides.find(s=>draft?s.role===oldSide.role&&s.ordinal===oldSide.ordinal:s.sideId===oldSide.sideId);if(!side||side.coefficient!==oldSide.coefficient||!same(sideProof(side),sideProof(oldSide)))throw mismatch();}}
+   const labels=new Map(p.bindings.flatMap((b,i)=>b.sides.map(s=>['value:'+b.bindingId+':'+s.sideId,(p.bindings.length>1?'Binding '+(i+1)+' · ':'')+ppaSideName(s.role,s.ordinal)])));
+   return {...p.pivot,groups:p.pivot.groups.map(g=>({...g,dimensions:{...g.dimensions,...g.dimensions.side?{side:{...g.dimensions.side,label:labels.get(g.dimensions.side.key)??g.dimensions.side.label}}:{}}}))};},onDenied:()=>{dispose();o.onDenied();}});
  sync();if(!error)void pump();return {dispose};
 }

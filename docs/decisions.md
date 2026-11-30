@@ -9146,8 +9146,8 @@ valuation cache or new authorization path is introduced. Each inspection page
 still evaluates the complete requested trade or draft, so long full-detail
 reads remain expensive; the caps bound automatic work, not per-page complexity.
 
-Grouping/pivot aggregation and a new month-boundary policy for operating Sides
-are separate work. The amendment binding selector remains an explicit write
+D484 adds pivot aggregation. A new month-boundary policy for operating Sides
+remains separate work. The amendment binding selector remains an explicit write
 target; it no longer gates reading schedule records.
 
 ## D486 — Route allocation choices are the trades their read can see
@@ -9179,3 +9179,47 @@ view's answer. Catching every refusal of the trade check or the facility
 target: only `gas_quantity_trade` is caught, and any other refusal still
 refuses the read. A day whose facility target is missing or ambiguous was
 already skipped before this decision and still is.
+
+
+## D488 — Schedule tables offer managed row and column pivots
+
+The Side schedule inspector, PPA native schedule table, physical delivery
+interval tables and Gas day position's Booked Sides table use the Blotter's
+shared draggable Rows/Columns/Measures builder. Each table retains its native
+rows, filters and paging when the person returns from the pivot. Pivot results
+have their own filters and 100-row pages. No browser aggregation is performed.
+
+`schedule_row_totals_v1` sums exact evaluated values over the complete selected
+scope, including pages not loaded in the browser and unopened Side windows.
+Components, exact quantity-reference kind/revision and currency always partition
+the groups. Physical quantities also keep receive/deliver directions separate;
+contractual, selected and individual recording stages are distinct measures.
+Missing or withdrawn values leave that group's affected measure unavailable,
+with a reason. Absent cells are not zero. Prices are not additive measures.
+
+The shared position operation reuses registered Side sources and rechecks current
+authority after evaluation. Native PPA pivots fold existing exact period summaries,
+preserving native row counts, original month definitions, selected actuals policy
+and signed/scaled amounts. They retain the native period quantity convention.
+Physical adapters reuse their existing authorized delivery views. Pipeline pivots
+cover the explicit report date window and selected exact pipeline scope; they
+neither infer whole-trade coverage nor sum capacity rates or stock balances.
+
+Operating-month dimensions use a declared operating date, never an inferred UTC
+month. A source without that date has an explicit Not applicable bucket. PPA
+monthly summaries use the installed clock's month. Client reads are cancelled or
+discarded on disposal, account/context change or a newer pivot. PPA source pins
+and delivery facts are compared with the rows being inspected. Retained read
+coordinates and authenticated references pin the original resolved cutoff;
+changing sources requires a refresh. Historical pipeline pivots must match the
+header's exact admitted context. Working reports can pivot their earlier read
+without changing the header or capturing newer knowledge.
+
+One pivot is bounded at one million source rows and 20,000 groups; exceeding the
+bound refuses the read without publishing partial totals. Matrix presentation
+permits at most 128 columns. Persistent named schedule pivots, pivot charts,
+subtotals and cell drill-through remain future work. Within one generic PPA pivot,
+all Sides and windows reuse one complete native valuation and materialize each
+month from its evaluated graph. This cache is local to the read and retains no
+cross-request authority. Long-term performance is not qualified by the small
+synthetic scenarios.

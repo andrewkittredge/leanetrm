@@ -439,3 +439,31 @@ binding or Side ID. Every read uses the original terms, coverage and valuation
 context and validates its receipt before appending rows. Retained trades use
 their exact binding and Side IDs, including multiple bindings within one month.
 The existing API still values the complete selection for each detail page.
+
+### Schedule pivots (D488)
+
+Open **Pivot** above a schedule table, arrange dimensions in Rows and Columns,
+choose measures and apply. Fields can be dragged between axes or moved with the
+arrow controls; axes can be swapped. At least one row dimension and measure are
+required. **Show schedule rows** returns to the existing native table and filters.
+Each movable Side pane has its own pivot. Result filters hide groups and do not
+change their totals; all unread native pages are included in the managed read.
+
+`POST /trading/side-schedules/pivot` takes an exact position, a required nullable
+Side slot (null explicitly selects all Sides) and a `SchedulePivotSpec`.
+`POST /ppa/schedules/pivot` takes the existing single-trade or draft preview
+request, with no detail-month restriction, and that same spec. It preserves the
+preview's pending-actuals policy and folds exact native period summaries.
+`POST /physical/schedules/pivot` takes an exact gas/crude/LNG position, its explicit
+selection policy and spec. Gas day position accepts an optional spec and exact
+pipeline scope through its existing `gas/pipeline-outlook` read, together with
+`pivotContext`: the displayed report's complete resolved context and read proof.
+Historical pivots must match the context selected in the header.
+
+The convention is `schedule_row_totals_v1`. Each consumer declares its supported
+dimensions and measures. Row count is metadata; quantities, amounts and PV are
+exact managed sums in mandatory component/unit/currency partitions. Physical
+tracks remain separate measures, with direction retained. A missing value or
+withdrawn record cannot become a zero or an apparently complete partial sum.
+No price averaging, unit conversion, net-flow policy or stock/rate aggregation
+is introduced. Full-scope reads have explicit row/group limits and cancellation.

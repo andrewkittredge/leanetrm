@@ -12,6 +12,7 @@ let request={snapshotId:'snapshot',knownAt:receipt.knownAt,pendingActuals:receip
 let preview={scope:{product:'ppa',scope:'trades',selectedIds:['trade'],explicitSubset:true},receipt,bindings:[binding('a'),binding('b')]};
 const row=(side,month,i)=>({sideId:side,interval:{start:month==='2031-01-01'?'2031-11-02T05:00:00Z':'2031-11-02T06:00:00Z',end:'2031-11-02T07:00:00Z'},kind:'Payment',quantity:amount(i),amount:amount('9007199254740993000001'),presentValue:null,quantityState:'Projected',economicClass:'Unrealised',coverage:'Discounted',valueAt:'2031-12-10T00:00:00Z',priceComponents:[]});
 const api=async(path,body,signal)=>{calls.push(structuredClone(body));if(calls.length===failsAt)throw Object.assign(Error('Synthetic interrupted read'),{code:failCode});const p=structuredClone(preview);let b=p.bindings.find(b=>b.bindingId===body.bindingId)??p.bindings[0],s=b.sides[0];if(body.draftSide){b.bindingId='transient-'+calls.length;s.sideId='transient-side-'+calls.length;}
+ if(path==='ppa/schedules/pivot'){p.pivot={spec:body.pivot,rows:520,groups:[{dimensions:{side:{key:'s',label:'Energy'},month:{key:'Jan',label:'January'}},kind:'Delivery',quantitySpecification:{code:'mwh'},quantityReferenceKind:'quantity_specification',currency:{code:'usd'},quantityLabel:'MWh',currencyLabel:'USD',rows:520,values:{quantity:{value:'12345',reason:null},presentValue:{value:'67890',reason:null}}}]};if(changedProof)p.receipt.implementations=['changed'];return p;}
  const total=s.measures.periods.find(m=>m.month===body.preview.detailMonths[0]).rows;
  const rows=Array.from({length:Math.min(body.limit,total-body.offset)},(_,i)=>row(s.sideId,body.preview.detailMonths[0],i+body.offset));
  p.detail={bindingId:b.bindingId,sideId:s.sideId,draftSide:body.draftSide??null,month:body.preview.detailMonths[0],total:bad?total+1:total,offset:body.offset,limit:body.limit,hasMore:body.offset+rows.length<total,rows};
@@ -68,4 +69,11 @@ test('changed calculation versions withhold records from the original valuation'
 test('a malformed later receipt withholds the previously loaded page',browser,()=>withBrowserPage('<main></main>',async evaluate=>{
  const result=await evaluate(`(async()=>{${setup}malformedAt=2;const widget=start();await until(settled);await new Promise(r=>setTimeout(r,30));const status=host.textContent,rows=host.querySelectorAll('.tabulator-row').length;widget.dispose();return {status,rows,calls:calls.length};})()`);
  assert.match(result.status,/does not match/);assert.equal(result.rows,0);assert.equal(result.calls,2);
+}));
+
+test('PPA pivots keep the selected valuation policy and reject changed source pins',browser,()=>withBrowserPage('<link rel="stylesheet" href="/app.css"><main></main>',async evaluate=>{
+ const result=await evaluate(`(async()=>{${setup}const widget=start();await until(settled);host.querySelector('.schedule-pivot-apply').click();await until(()=>host.querySelector('.schedule-pivot-status').textContent.includes('Complete schedule'));
+ const pivotRequest=calls.find(c=>c.pivot),text=host.querySelector('.schedule-pivot-status').textContent;host.querySelector('.schedule-pivot-back').click();changedProof=true;host.querySelector('.schedule-pivot-apply').click();await until(()=>host.querySelector('.schedule-pivot-status').textContent.includes('Refresh and value'));
+ return {request:pivotRequest,text,rows:host.querySelectorAll('.schedule-pivot-table .tabulator-row').length};})()`);
+ assert.equal(result.request.preview.pendingActuals,'require_actuals_v1');assert.deepEqual(result.request.preview.detailMonths,[]);assert.match(result.text,/520 source records/);assert.equal(result.rows,0);
 }));

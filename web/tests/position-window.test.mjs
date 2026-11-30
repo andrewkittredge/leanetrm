@@ -76,3 +76,12 @@ test('a window states whether its opener was working data that may record option
   const url=new URL(base);change(url);assert.throws(()=>readPositionWindowUrl(url.href),/exact position and retained market context/);
  }
 });
+
+test('detached schedule views admit pivot reads while continuing to refuse writes',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/position-window.ts',import.meta.url),'utf8');
+ const expression=source.match(/const operations=(new Set\(\[.*?\]\));/s)[1];
+ const operations=Function('return '+expression)();
+ for(const path of ['trading/side-schedules/pivot','ppa/schedules/pivot'])assert.ok(operations.has(path),path+' is a read needed by the schedule view');
+ for(const path of ['ppa/book','gas/operations/record','trading/amend'])assert.equal(operations.has(path),false);
+});

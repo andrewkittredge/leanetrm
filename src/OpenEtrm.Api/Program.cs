@@ -1126,6 +1126,7 @@ api.MapGet("/ppa/frames",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>
 },c.RequestAborted))));
 api.MapPost("/ppa/catalog",(HttpContext c,IntervalCurveCatalogRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.CatalogRead(connection,frame!,ct)));
 api.MapPost("/ppa/directory",(HttpContext c,PpaDirectoryRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Directory(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.KnownAt,"books",body.BookIds,ppaStore.ReferenceFor(frame!),ct)));
+api.MapPost("/ppa/schedules/pivot",(HttpContext c,PpaSchedulePivotRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Pivot(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/inspect",(HttpContext c,PpaInspectRequest body)=>PpaOperation(c,body.Preview?.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Inspect(connection,frame!,body,ct),(connection,frame,ct)=>ppaStore.RecheckScope(connection,frame!,body.Preview!.KnownAt,body.Preview.Scope,body.Preview.SelectedIds,body.Preview.ReferenceCatalogId,ct)));
 api.MapPost("/ppa/break-even",(HttpContext c,PpaBreakEvenRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>new PpaBreakEvenStore(database,ppaStore).Solve(connection,frame!,body,ct)));
 api.MapPost("/ppa/validate",(HttpContext c,PpaValidateRequest body)=>PpaOperation(c,body.SnapshotId,"ReadTrades",(connection,frame,ct)=>ppaStore.Validate(connection,frame!,body,ct)));
@@ -2849,6 +2850,10 @@ api.MapPost("/trading/changes",async Task<IResult>(HttpContext c,BlotterChangesR
 });
 api.MapPost("/trading/gas",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,
     (connection,view,ct)=>tradeReads.GasTrade(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/physical/schedules/pivot",(HttpContext c,PhysicalSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("position_request","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.PhysicalSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
+api.MapPost("/trading/side-schedules/pivot",(HttpContext c,SideSchedulePivotRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
+    (connection,view,ct)=>tradeReads.SideSchedulePivot(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/side-schedules",(HttpContext c,SideScheduleReadRequest body)=>TradingRead(c,body.Position?.Context??throw new MarketDataException("side_schedule_inspection","Select the exact position context."),
     (connection,view,ct)=>tradeReads.SideSchedule(connection,view,body,ct),expectedConvention:TradingBlotter.Convention));
 api.MapPost("/trading/crude",(HttpContext c,TradePositionReadRequest body)=>TradingRead(c,body.Context,

@@ -12,7 +12,7 @@ using OpenEtrm.Shared.Numerics;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GasPipelineOutlookRequest(FacilityQuantityContext Context,string From,string To,string Period,Guid? EntitlementId=null,string? CapacityFrom=null,string? CapacityTo=null);
+public sealed record GasPipelineOutlookRequest(FacilityQuantityContext Context,string From,string To,string Period,Guid? EntitlementId=null,string? CapacityFrom=null,string? CapacityTo=null,SchedulePivotSpec? Pivot=null,GasOutlookPivotScope? PivotScope=null,ScheduleContext? PivotContext=null);
 
 internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
 {
@@ -32,7 +32,28 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             throw new MarketDataException("gas_outlook_window","Choose daily or monthly totals and a forward window of one to 366 gas days.");
         await new GasTransportCapacityStore(database).Capture(c,null,ct);
         var business=new OperationalBusinessContext(database);
-        var scope=await business.Resolve(c,request.Context,selected,"gas_outlook_context",ct);
+        (ScheduleContext Context,DateTimeOffset At,bool Working) scope;
+        if(request.Pivot is not null)
+        {
+            var selection=OperationalBusinessContext.Select(request.Context,selected,"gas_outlook_context");
+            if(request.PivotContext is not {} pinned||pinned.EffectiveOn!=request.Context.EffectiveOn)
+                throw new MarketDataException("temporal_context","A pivot requires the displayed report's exact operating context.");
+            // Admission uses the same original coordinates/read proof as any retained knowledge read;
+            // this read-only pivot does not change the header's selected operating context.
+            var resolved=await new KnowledgeResolver(database.Manifest.CatalogId).Retained(c,pinned,ct);
+            if(!selection.Working)
+            {
+                var historical=await business.Resolve(c,request.Context,selected,"gas_outlook_context",ct);
+                if(!resolved.HasSameCoordinates(historical.Context))
+                    throw new MarketDataException("temporal_context","A historical pivot must use the exact cutoff selected in the header.");
+            }
+            scope=(resolved,selection.At,false);
+        }
+        else
+        {
+            if(request.PivotContext is not null||request.PivotScope is not null)throw new MarketDataException("schedule_pivot","A retained pivot scope requires a pivot specification.");
+            scope=await business.Resolve(c,request.Context,selected,"gas_outlook_context",ct);
+        }
         await business.BindResolved(c,scope,ct);
         bool InWindow(JsonElement member)=>DateWorkspace.Date(member.Text("delivery_from"))<to&&DateWorkspace.Date(member.Text("delivery_to"))>from;
         var positions=(await GasPositions.Read(c,database.Manifest,[],[],ct))
@@ -60,6 +81,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             """,[database.Manifest.CatalogId,obligationsByBinding.Values.SelectMany(items=>items).Select(o=>o.Id("id")).ToArray(),from,to],ct):[];
         var submittedHeads=submissions.ToDictionary(h=>(h.Id("obligation_id"),DateWorkspace.Date(h.Text("day"))));
         var schedules=new RetainedScheduleStore(database);var quantities=new GasDailyQuantities(database);
+        var pivot=request.Pivot is null?null:new SchedulePivot(request.Pivot,GasOutlookPivot.Dimensions,GasOutlookPivot.Measures);
         var rows=new List<GasOutlookOccurrence>();var sources=new List<object>();var operatingDays=new HashSet<(Guid Obligation,DateOnly Day)>();
         foreach(var position in positions)
         {
@@ -93,6 +115,8 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                     GasOutlookEvidence? submitted=submission.ValueKind==System.Text.Json.JsonValueKind.Object?new("submitted",submission.Text("quantity")):null;
                     rows.Add(new GasOutlookOccurrence(path,day.Day,trade,revision,code,day.Quantity.Numerator,day.Quantity.Denominator,
                         Stage("nominated"),Stage("confirmed"),Stage("scheduled"),Stage("allocated")){Submitted=submitted});
+                    if(pivot is not null&&(request.PivotScope is null||request.PivotScope==new GasOutlookPivotScope(path.ReferenceCatalogId,path.ReferenceRevisionId,path.Pipeline)))
+                        GasOutlookPivot.Add(pivot,rows[^1],instrument,TradingReference.Trade(position.Head),ct);
                     sources.Add(new{path,day.Day,day.Start,day.End,tradeId=trade,revision,instrumentId=instrument,side=code,
                         reference=TradingReference.Trade(position.Head),contracted=day.Quantity.ToExactString(),
                         submitted,requests=submitted is null?null:(System.Text.Json.JsonElement?)submission.GetProperty("requests"),nominated=Stage("nominated"),confirmed=Stage("confirmed"),scheduled=Stage("scheduled"),allocated=Stage("allocated")});
@@ -125,7 +149,8 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             referenceCatalogId=m.Id("reference_catalog_id"),referenceRevisionId=m.Id("reference_revision_id"),
             pipeline=m.Text("pipeline_code"),zone=m.Text("zone_code"),point=m.Text("point_code"),product=m.Text("product_code"),
             pipelineName=m.Text("pipeline_name"),zoneName=m.Text("zone_name"),pointName=m.Text("point_name"),productName=m.Text("product_name")}).Distinct().ToArray();
-        return new{context=scope.Context,scope.At,balances,pathLabels,entitlements,capacity,pipelines=GasPipelineOutlook.Summarize(rows,request.Period,byPipeline:true),rows=GasPipelineOutlook.Summarize(rows,request.Period),sources};
+        var pivotResult=pivot is null?null:await SchedulePivotLabels.Read(c,pivot.Finish(),ct);
+        return new{pivot=pivotResult,context=scope.Context,scope.At,balances,pathLabels,entitlements,capacity,pipelines=GasPipelineOutlook.Summarize(rows,request.Period,byPipeline:true),rows=GasPipelineOutlook.Summarize(rows,request.Period),sources};
     }
     async Task<List<object>> Balances(NpgsqlConnection c,DateOnly from,DateOnly to,DateTimeOffset at,HashSet<(Guid Obligation,DateOnly Day)> operatingDays,CancellationToken ct)
     {

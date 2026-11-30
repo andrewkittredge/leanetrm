@@ -1,3 +1,4 @@
+from fractions import Fraction
 from check_physical_operations import january_delivery_frame
 """Synthetic manual gas scheduling and independent statement imbalance lifecycle."""
 from contextlib import contextmanager
@@ -205,6 +206,13 @@ def run_checks(url, query, manifest, probe_database=True):
     assert original['pathLabels']
     assert all(label['pipelineName'] and label['pointName'] and label['productName'] for label in original['pathLabels'])
     assert all(balance['pipelineName'] for balance in original['balances'])
+
+    pivot_spec=dict(convention='schedule_row_totals_v1',groupBy=['side','month'],measures=['contracted','scheduled','rowCount'])
+    pivot=c.call('gas/pipeline-outlook',dict(context=operating,**{'from':day,'to':'2021-01-02','period':'month'},pivot=pivot_spec,pivotContext=original['context']))['pivot']
+    assert pivot['rows']==len(original['sources'])
+    assert sum(Fraction(g['values']['contracted']['value']) for g in pivot['groups'])==sum(Fraction(s['contracted']) for s in original['sources'])
+    assert any(g['values']['scheduled']['value'] is None for g in pivot['groups']), 'Missing schedules cannot become zero'
+    print('PASS pipeline schedule pivot covers every booked source and preserves missing stages')
     before_renomination=original['context']['knownAt']
     waiting=next(b for b in original['balances'] if b['accountId']==accounts[0]['id'])
     assert waiting['amount'] is None and 'Awaiting' in waiting['reason']
@@ -230,6 +238,16 @@ def run_checks(url, query, manifest, probe_database=True):
     frozen_row=next(r for r in report(frozen_client,{**operating,'knowledgeMode':'retained','retained':frozen})['rows']
                     if r['path']==row['path'])
     assert frozen_row['submitted']['reportedQuantity']=='100' and frozen_row['nominated']['reportedQuantity']=='100' and frozen_row['scheduled']['reportedQuantity']=='90'
+    # Two individually certified same-day reads do not authorize switching the selected historical cutoff.
+    newer=report()['context']
+    other_cut=frozen_client.call('market/context',{'effectiveOn':operating['effectiveOn'],'knownAt':newer['knownAt'],'mode':'at','selection':'latest_correction'})['context']
+    frozen=frozen_client.call('market/context',{'effectiveOn':operating['effectiveOn'],'knownAt':before_renomination,'mode':'at','selection':'latest_correction'})['context']
+    pinned_request=dict(context={**operating,'knowledgeMode':'retained','retained':frozen},**{'from':day,'to':'2021-01-02','period':'month'},pivot=pivot_spec,pivotContext=frozen)
+    admitted=frozen_client.call('gas/pipeline-outlook',pinned_request)
+    assert admitted['context']['contextId']==frozen['contextId']
+    frozen_client.call('gas/pipeline-outlook',{**pinned_request,'pivotContext':other_cut},expected=422)
+    frozen_client.call('gas/pipeline-outlook',{**pinned_request,'context':{**pinned_request['context'],'retained':{**frozen,'knownThrough':frozen['knownThrough']+1}}},expected=422)
+    print('PASS historical pipeline pivots refuse another certified same-day cutoff and altered header coordinates')
     before_booking=report(context={**operating,'effectiveOn':'2020-12-01'})
     assert not any(s['tradeId'] in trades for s in before_booking['sources'])
     statements=[]
@@ -300,6 +318,15 @@ def run_checks(url, query, manifest, probe_database=True):
     c.call('profile',{'profile':'risk'})
     public_context={**after,'snapshotId':january_delivery_frame(c.call('workspace'))}
     public=c.call('gas/quantities/read',dict(context=public_context,tradeId=trades[0],selectionPolicy='operational_projection_v1'))
+    delivery=public['delivery']
+    physical_pivot=dict(position=dict(context={**public_context,'convention':'trading_workspace_v1','knowledgeMode':'retained','contextId':public['context']['contextId']},tradeId=delivery['tradeId'],bindingId=delivery['bindingId'],revision=delivery['revision'],instrumentType='physical_gas'),selectionPolicy='operational_projection_v1',pivot=dict(convention='schedule_row_totals_v1',groupBy=['side','month'],measures=['contractual','selected','allocated','rowCount']))
+    pivot=c.call('physical/schedules/pivot',physical_pivot)
+    assert pivot['context']['contextId']==public['context']['contextId'] and pivot['delivery']==delivery and pivot['pivot']['rows']==len(delivery['rows'])
+    for field in ['contractual','selected']:
+        assert sum(Fraction(g['values'][field]['value']) for g in pivot['pivot']['groups'])==sum(Fraction(r[field]) for r in delivery['rows'])
+    c.call('physical/schedules/pivot',{**physical_pivot,'selectionPolicy':'invented'},expected=422)
+    c.call('profile',{'profile':'viewer'});c.call('physical/schedules/pivot',physical_pivot,expected=403);c.call('profile',{'profile':'risk'})
+    print('PASS physical schedule pivot preserves complete delivery facts, exact native totals and current reader authority')
     assert all('synthetic-service' not in h['evidence'] and 'Synthetic pipeline response' not in h['evidence'] for row in public['rows'] for h in row['heads'])
     refused=c.call('gas/operations/read',dict(context=public_context,tradeId=trades[0],day=day),expected=403)
     assert refused['code']=='access_denied' and 'gas operations' in refused['message'] and 'service terms' not in refused['message'],refused
