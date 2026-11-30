@@ -47,11 +47,14 @@ $b$,
  SELECT * INTO STRICT bound FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(catalog,trade,head.revision,binding);
 $a$),
     -- A source continues the trade's earlier binding when a running amendment carried an account onto it from its first
-    -- day (D481): only then does a month-to-date balance continue from the day before.
+    -- day (D481) whose terms hold both that day and the day before: only then does a month-to-date balance continue.
     jsonb_build_array($b$  SELECT DISTINCT o.slot,o.id obligation_id,m.delivery_from,m.delivery_to
 $b$,
      $a$  SELECT DISTINCT o.slot,o.id obligation_id,m.delivery_from,m.delivery_to,EXISTS(SELECT 1 FROM trading.gas_service_continuations k
-   WHERE(k.catalog_id,k.obligation_id,k.effective_day)=(catalog,o.id,m.delivery_from) AND security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)) continued
+   JOIN LATERAL(SELECT v.* FROM trading.gas_service_versions v WHERE(v.catalog_id,v.account_id)=(k.catalog_id,k.account_id)
+    AND security.trading_visible(v.catalog_id,v.publication_order,v.effective_at) ORDER BY v.revision DESC LIMIT 1)v ON true
+   WHERE(k.catalog_id,k.obligation_id,k.effective_day)=(catalog,o.id,m.delivery_from) AND security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)
+    AND v.active AND v.valid_from<m.delivery_from AND m.delivery_from<v.valid_to) continued
 $a$),
     jsonb_build_array($b$  SELECT a.*,v.id service_version_id,v.valid_from,v.valid_to,v.active,v.evidence service_evidence
   FROM sources o JOIN trading.gas_service_accounts a ON(a.catalog_id,a.origin_obligation_id,a.trade_id)=(catalog,o.obligation_id,trade)

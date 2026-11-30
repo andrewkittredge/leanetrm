@@ -9307,8 +9307,9 @@ Further policy selected by the owner on 2026-11-30:
 
 - A daily-imbalance statement splits by day. A month-to-date balance continues
   across the effective day only for an account the amendment carried onto the
-  successor's obligation from that day (D481). The successor then reads that
-  account's statement for the day before its first day and takes its first
+  successor's obligation from that day (D481) whose terms hold both that day
+  and the day before. The successor then reads the carried accounts'
+  statements for the day before its first day and takes its first
   day's difference against it. A missing statement for that earlier day leaves
   the first day unassessed with `preceding_day_unavailable`, as a gap does inside
   a term. A successor with no carried account keeps D454's unassessed opening
