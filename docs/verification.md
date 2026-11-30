@@ -26,12 +26,19 @@ booking, before delivery starts, the trade owes 155 on 5 February, 140 on
 5 March and 40 on 1 February. An amendment from 10 February, inside February's
 row, refuses with `gas_amendment_charge`. From 1 February, terms that drop the
 charge, change its rate or end it on 15 February refuse with
-`gas_amendment_charge_terms`. Terms that state it again unchanged from
+`gas_amendment_charge_terms`, as do terms that change its direction, daily
+quantity or payment day or end it on 15 March. Terms that state it again unchanged from
 1 February are made: the kept binding owes January's 155 and the lump sum, the
 successor February's 140, and together they owe what the uncut trade owed. Each
-binding's payment read lists only its own rows. Without migration 0433 the
-first of the 1 February refusals is `gas_amendment_charge`, and 145 checks pass
-before it fails.
+binding's payment read lists only its own rows. A charge from 15 January has a
+short first row: an amendment from 20 January refuses with
+`gas_amendment_charge`, and amendments from 1 February and from 15 January are
+made. A charge clocked on a second side that ends with January refuses an
+amendment from 1 February with `gas_amendment_charge_clock`. Without migration
+0433 the first of the 1 February refusals is `gas_amendment_charge`, and 145
+checks pass before it fails. With the first version of 0433, which inferred a
+charge's rows from its basis and did not name an ended clock side, every check
+passed except the last, which received `gas_amendment_charge_terms`.
 
 | Check | Result |
 | --- | --- |
@@ -44,8 +51,10 @@ before it fails.
 | `tools/check_all.py --group managed` | Passed, 2,968 printed checks |
 
 Not exercised: a capacity charge restated with another clock side or valuation
-assignment, and the ticket's preview, which, as for `gas_amendment_term`, does
-not run the check on the stated terms; recording the amendment does.
+assignment; a payment recorded on a kept charge row after the amendment, at a
+frame after delivery has started; and the ticket's preview, which, as for
+`gas_amendment_term`, does not run the check on the stated terms; recording the
+amendment does.
 
 ## Route allocation choices and knowledge (D484)
 
