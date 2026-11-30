@@ -9,7 +9,7 @@ const posts=new Set([
  '/api/futures/catalog','/api/futures/editor','/api/futures/price',
  '/api/swaps/catalog','/api/swaps/editor','/api/swaps/price','/api/swaps/observation-options',
  '/api/options/catalog','/api/options/listings','/api/options/strategy/setup','/api/options/strategy/analyze',
- '/api/ppa/catalog','/api/ppa/directory','/api/ppa/editor','/api/ppa/validate','/api/ppa/preview','/api/ppa/break-even',
+ '/api/ppa/catalog','/api/ppa/directory','/api/ppa/editor','/api/ppa/validate','/api/ppa/preview','/api/ppa/inspect','/api/ppa/break-even',
  '/api/gas/catalog','/api/gas/composition/editor','/api/crude/catalog','/api/crude/references','/api/crude/directory','/api/lng/catalog','/api/lng/references','/api/lng/directory',
  '/api/rec/trades/catalog','/api/heat-rate-calls/catalog','/api/gas-storage/catalog',
  '/api/tickets/catalog','/api/tickets/description','/api/tickets/choices','/api/tickets/lookup','/api/tickets/preview',

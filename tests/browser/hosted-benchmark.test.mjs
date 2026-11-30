@@ -20,6 +20,12 @@ test('diagnostics reject another origin, credentials in URLs and encoded route a
   assert.equal(admitRequest(origin,{url,method:'POST'}),false,url);
 });
 
+test('a hosted PPA preview may load its schedule detail without allowing a booking',()=>{
+ assert.equal(admitRequest(origin,request('/api/ppa/inspect','POST')),true);
+ for(const path of ['/api/ppa/book','/api/ppa/amend','/api/ppa/terminate'])
+  assert.equal(admitRequest(origin,request(path,'POST')),false,path);
+});
+
 test('fresh-login timing retains startup and navigation and refuses incomplete grids',()=>{
  const marks={loginSubmitted:100,workspaceReady:400,blotterClicked:420,firstFacts:500,streamComplete:1300,gridPainted:1500,expectedRows:7,installedRows:7};
  assert.deepEqual(journeyTimings(marks),{loginToWorkspaceMs:300,workspaceToBlotterClickMs:20,blotterToFactsMs:80,blotterToStreamCompleteMs:880,streamCompleteToPaintMs:200,blotterToPaintMs:1080,loginToBlotterPaintMs:1400});
