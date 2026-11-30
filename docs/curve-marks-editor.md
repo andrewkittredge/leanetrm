@@ -1,5 +1,15 @@
 # Curve Marks Editor
 
+## Mark publication versus model fitting
+
+This editor publishes explicit monthly volatility and correlation inputs; it does
+not estimate them from history or fit a pricing covariance model. Separate
+implemented consumers provide [listed-option smile fits](vol-surfaces.md),
+[historical sample covariance/correlation](parametric-risk.md) and
+[PCA diagnostics](pca-hybrid-risk.md). Heat-rate-call spread marks have their own
+contract. Those capabilities must not be presented as automatic calibration or
+positive-semidefinite repair of this editor's marks.
+
 **Markets → Volatility & correlation** reads and publishes monthly market marks under
 `curve_marks_log_return_held_v1`. Choose the exact definition and reference
 source, business instant, curves and months. The context bar displays the

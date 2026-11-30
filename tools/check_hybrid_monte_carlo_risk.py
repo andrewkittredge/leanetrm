@@ -7,6 +7,7 @@ import platform
 import statistics
 import time
 from native_read_transport import select_owned_inputs
+from preview_fixture import futures_brokers
 
 
 def upgrade_checks(query,migration):
@@ -138,7 +139,8 @@ def option_checks(url,manifest,run_worker):
         'convention':'futures_option_premium_v1','bookId':book,'series':option['series'],'definitionRevisionId':option['definitionRevisionId'],**side_lots('1'),'premium':'0.125',
         'premiumPaymentDate':'2026-10-19','premiumStyle':'premium_paid_up_front',
         'legalEntityId':catalog['legalEntities'][0]['id'],'legalEntityRevision':catalog['legalEntities'][0]['revision'],
-        'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision']})
+        'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision'],
+        **futures_brokers({'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision']})})
     c.call('profile',{'profile':'risk'})
     blotter=c.call('trading/blotter',{'context':{**current,'convention':'trading_workspace_v1'},'view':{'mode':'trades','bookIds':[book],'portfolioIds':[],'groupBy':[],'measures':[],'pivotConvention':None}})
     scope={'context':{**current,'convention':'trading_workspace_v1','knowledgeMode':'retained','contextId':blotter['context']['contextId']},'bookIds':[book],'portfolioIds':[],'tradeIds':[trade['tradeId']]}

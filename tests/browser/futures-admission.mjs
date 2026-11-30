@@ -10,9 +10,9 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     if(path==='/api/trading/workspace'&&window.__denyAdmission)return new Response(JSON.stringify({code:'futures_execution_policy'}),{status:422,headers:{'Content-Type':'application/json'}});
     if(path==='/api/futures/book'&&window.__rejectAdmissionBooking){(window.__admissionBookCommands??=[]).push(JSON.parse(args[1].body));return window.__unknownBookingOutcome?new Response('Synthetic unconfirmed response',{status:502}):new Response(JSON.stringify({code:'futures_execution_policy'}),{status:422,headers:{'Content-Type':'application/json'}});}
     const response=await window.__admissionSend(...args);
-    if(path!=='/api/trading/workspace'||!response.ok)return response;
-    const data=await response.json();if(data.catalog.kind!=='priced_contracts')return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});window.__sourceFirstTrading=data.catalog.contracts[0].firstTrading;
-    if(window.__unknownFirstTrading)for(const contract of data.catalog.contracts){contract.firstTrading=null;contract.firstTradingDate=null;contract.eligibleFrom='2020-12-15T11:00:00Z';contract.eligibilityNote='Sourced contract terms; explicit sample trading eligibility and generated closing marks.';}
+    if(!['/api/trading/workspace','/api/futures/catalog'].includes(path)||!response.ok)return response;
+    const data=await response.json(),catalog=path==='/api/futures/catalog'?data:data.catalog;if(catalog.kind!=='priced_contracts')return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});window.__sourceFirstTrading=catalog.contracts[0].firstTrading;
+    if(window.__unknownFirstTrading)for(const contract of catalog.contracts){contract.firstTrading=null;contract.firstTradingDate=null;contract.eligibleFrom='2020-12-15T11:00:00Z';contract.eligibilityNote='Sourced contract terms; explicit sample trading eligibility and generated closing marks.';}
     return new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
   };`);
   await persona('trader');
@@ -25,7 +25,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   const source=await evaluate('window.__sourceFirstTrading');
   await check('a supplied actual first-trading instant is displayed as its own source fact',`(()=>{const rows=[...document.querySelectorAll('#futures-contract-terms .side-term')];return rows.find(row=>row.querySelector('dt').textContent.startsWith('Actual first trading'))?.querySelector('dd').textContent===${JSON.stringify(displayInstant(source,'UTC'))}&&rows.some(row=>row.querySelector('dt').textContent.startsWith('Trading eligibility from'));})()`);
   await set('#futures-lots','1');await set('#futures-execution','2.9');
-  await evaluate("for(const id of ['futures-book','futures-legal-entity','futures-counterparty']){const choice=document.getElementById(id);choice.selectedIndex=1;choice.dispatchEvent(new Event('input',{bubbles:true}));}window.__rejectAdmissionBooking=true");
+  await evaluate("for(const id of ['futures-book','futures-legal-entity','futures-counterparty','futures-clearing-broker']){const choice=document.getElementById(id);choice.selectedIndex=1;choice.dispatchEvent(new Event('input',{bubbles:true}));}window.__rejectAdmissionBooking=true");
   await submit('#futures-form');
   await check('a definitive admission rejection does not create an uncertain booking retry',"window.__admissionBookCommands.length===1&&!document.querySelector('#error').hidden&&document.querySelector('#error').textContent.includes('Trading eligibility')&&document.querySelector('#futures-pending').hidden");
   await evaluate('window.__unknownBookingOutcome=true');await submit('#futures-form');

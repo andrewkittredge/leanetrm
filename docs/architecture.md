@@ -1,5 +1,46 @@
 # Architecture and domain contracts
 
+## Front-to-back product scope and proposed extensions
+
+The product requirement spans power, gas, crude, LNG and NGLs, multiple currencies,
+and front-to-back trade, physical, risk, settlement and accounting workflows.
+The [practitioner coverage map](front-to-back-coverage.md) separates that intended
+scope from implemented consumers. It does not qualify NGL operations or a full
+accounting engine by association with shared infrastructure.
+
+The proposed extension boundaries are [parcel/cargo accounting](parcel-cargo-accounting.md),
+[ISO settlement modules](iso-settlement-charges.md) and
+[margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+Shared authorized facts, temporal evidence, quantities and cash remain native;
+market-, contract- and method-specific behavior requires explicit supported
+consumers. These proposals select no plugin framework, table catalog, live
+financial policy or external deployment. Instrument/Side pricing, independently
+owned booked schedules and the existing accounting-policy boundary remain in force.
+
+## Decision and contract record
+
+D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
+states: per currency, unpaid and paid commission beside gross execution P&L or
+option value, never added to them. A fee or its reversal counts from its
+revision's effective time and a payment from its paid time, under the read's
+knowledge cutoff. An amendment shows the net live fee, and a fee that is not
+determined leaves the line incomplete, never zero. The trading P&L report states
+commission payments apart from economic P&L.
+
+D495 separates futures ticket choices from portfolio valuation and permits at
+most two prepared gas or swap calculations within one admitted Blotter stage.
+Database reads and publication remain sequential. Gas Blotter uses the same
+Instrument valuation without building inspection-only schedules. PPA choices
+and discount receipts project bounded, exact evidence rather than repeating
+complete market frames. See the [decision](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing).
+
+D494 selects [broker commissions](execution-commissions.md) on futures and
+futures-option executions as the first fee consumer. Clearing and optional
+executing brokers are named on each new revision. Versioned schedule rows select
+basis, due rule and rounding. An uncovered fee is unassessed, never zero. A
+determined fee is ordinary trade cash, outside instrument PV and risk.
+The contract's status table records what is built.
+
 D493: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
 expiry and swap period occurrences of its books at each recorded close in force for one
 session, under each trade's saved policy. SQL lists, assesses and dispatches every page;

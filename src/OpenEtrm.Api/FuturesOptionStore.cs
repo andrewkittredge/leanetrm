@@ -12,6 +12,7 @@ namespace OpenEtrm.Api;
 public sealed record FuturesOptionBookRequest(Guid OperationId,Guid SnapshotId,Guid BookId,string? Series,string? Side,string? Lots,string? Premium,
     string? PremiumPaymentDate,string? PremiumStyle,string? ExecutedAt,string? Convention,string? KnowledgeMode,Guid? TraderId=null,int? TraderRevision=null,
     string? Memo=null,string? TradeDate=null,Guid? LegalEntityId=null,int? LegalEntityRevision=null,Guid? CounterpartyId=null,int? CounterpartyRevision=null,
+    Guid? ClearingBrokerId=null,int? ClearingBrokerRevision=null,Guid? ExecutingBrokerId=null,int? ExecutingBrokerRevision=null,string? PositionEffect=null,
     [property:System.Text.Json.Serialization.JsonRequired] Guid DefinitionRevisionId=default);
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record FuturesOptionStatusRequest(Guid OperationId);
@@ -143,12 +144,15 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
         if(!DateOnly.TryParseExact(body.PremiumPaymentDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var paymentDate))
             throw Input("Supply the premium payment date explicitly as a date.");
         TradeAnnotations.ValidateShape(null,null,body.Memo);
+        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect).Json();
         await using var command=ScheduleStore.Command(connection,
-            "SELECT security.book_futures_option($1,$2,$3,$4,$5,$6::numeric,$7::numeric,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb)::text",
+            "SELECT security.book_futures_option_with_brokers($1,$2,$3,$4,$5,$6::numeric,$7::numeric,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.BookId,(await MarketInputSelection.ReadTerms(database,connection,body.DefinitionRevisionId,ct)).DefinitionRevision.RevisionId,body.Series,lots.ToString(),ExactDecimal.Parse(body.Premium).ToString(),
             paymentDate,body.PremiumStyle,frame.At,DBNull.Value,Convention,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,
-            TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+            TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        return outcome;
     }
 
     public async Task<JsonElement> Status(NpgsqlConnection connection,Guid operation,CancellationToken ct)
@@ -172,18 +176,19 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
     public Task<JsonElement> Expire(NpgsqlConnection connection,InputFrame frame,FuturesOptionExpiryRequest body,CancellationToken ct)=>throw LifecycleRequired();
     private static MarketDataException LifecycleRequired()=>new("lifecycle_configuration_required","Configure and review the option action in Lifecycle before recording its event.");
 
-    // One option holding at the read's knowledge: its booked and open lots and the events known by then.
+    // One option holding at the read's knowledge: its booked and open lots, the events known by then and its revision's
+    // commissions (D494).
     public async Task<object> Holding(NpgsqlConnection connection,Guid trade,CancellationToken ct)
     {
         await using var command=ScheduleStore.Command(connection,
-            "SELECT jsonb_build_object('tradeId',r.trade_id,'lots',trim_scale(r.lots)::text,'openLots',trim_scale(abs(r.lots)-coalesce(sum(e.lots),0))::text,"+
+            "SELECT jsonb_build_object('tradeId',r.trade_id,'revision',r.revision,'lots',trim_scale(r.lots)::text,'openLots',trim_scale(abs(r.lots)-coalesce(sum(e.lots),0))::text,"+
             "'events',coalesce(jsonb_agg(security.futures_option_event_outcome(e) ORDER BY e.publication_order) FILTER(WHERE e.id IS NOT NULL),'[]'))::text "+
             "FROM trading.futures_option_trade_revisions r LEFT JOIN trading.futures_option_events e ON(e.catalog_id,e.trade_id)=(r.catalog_id,r.trade_id) "+
-            "WHERE(r.catalog_id,r.trade_id)=($1,$2) GROUP BY r.trade_id,r.lots",manifest.CatalogId,trade);
+            "WHERE(r.catalog_id,r.trade_id)=($1,$2) GROUP BY r.trade_id,r.revision,r.lots",manifest.CatalogId,trade);
         if(await command.ExecuteScalarAsync(ct) is not string held)throw new MarketDataException("option_trade","Select an available option trade.");
         var holding=JsonNode.Parse(held)!.AsObject();
         foreach(var e in holding["events"]!.AsArray())await NameLinkedFuture(connection,e!.AsObject(),ct);
-        return holding;
+        return await CommissionDeterminations.WithState(connection,manifest.CatalogId,trade,holding["revision"]!.GetValue<int>(),holding,ct);
     }
 
     // A European option is exercised only at expiry, so exercise and assignment are never offered on its holding. The

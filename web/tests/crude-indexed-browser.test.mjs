@@ -2,6 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,withBrowserPage,browserTestTimeout} from './browser-page.mjs';
 
+test('assessment entry explains missing published clocks and recovers only with an explicit selection',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await withBrowserPage('<main id="host"></main>',async evaluate=>{
+  const result=await evaluate(`(async()=>{
+   const {crudeAssessmentFields}=await import('/crude-assessment-fields.js');let calls=0;
+   const ui=crudeAssessmentFields({api:async()=>{calls++;},act:async f=>f(),changed:()=>{},context:()=>({}),assignment:()=>undefined,calendar:()=>({})});
+   document.querySelector('#host').append(ui.element);ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);
+   const button=document.querySelector('[data-action=dates]'),clock=document.querySelector('[name=clock]'),state=document.querySelector('[data-state]');
+   button.click();const empty={disabled:button.disabled,message:state.textContent,calls};
+   document.querySelector('[name=pricingMonth]').dispatchEvent(new Event('change',{bubbles:true}));const afterEdit=state.textContent;
+   ui.setCatalog({sources:[],clocks:[{reference:{revision:{catalogId:'catalog',revisionId:'revision'},code:'captured'},name:'Captured clock'}]});ui.sync(true,false);
+   const available={disabled:button.disabled,selected:clock.value,message:state.textContent};ui.sync(true,true);const locked=button.disabled;
+   ui.setCatalog({sources:[],clocks:[]});ui.sync(true,false);return{empty,afterEdit,available,locked,disabledAgain:button.disabled};
+  })()`);
+  assert.equal(result.empty.disabled,true);assert.equal(result.empty.calls,0);
+  assert.match(result.empty.message,/published clock rules/);assert.match(result.empty.message,/reference revision/);
+  assert.equal(result.afterEdit,result.empty.message);assert.equal(result.available.disabled,false);assert.equal(result.available.selected,'');
+  assert.doesNotMatch(result.available.message,/unavailable/);assert.equal(result.locked,true);assert.equal(result.disabledAgain,true);
+ });
+});
+
 for(const staleCode of ['crude_indexed_preview_changed','crude_indexed_context'])test('stale first-final '+staleCode+' compares rejected source identities and allocated cash stays one command',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await withBrowserPage('<div id="editor-shelf"></div><main id="host"></main>',async evaluate=>{
   const result=await evaluate(`(async()=>{

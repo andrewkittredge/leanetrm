@@ -10,6 +10,7 @@ from check_reference_editing import main
 from check_futures_physical_delivery import fixture,checks as physical_checks
 from check_futures_margin_adoption import successor_grants
 from check_lifecycle_actions import upgrade_checks
+from preview_fixture import futures_brokers_sql
 
 
 def configured(query,manifest,setup):
@@ -37,7 +38,7 @@ def configured(query,manifest,setup):
         'occurrences':[dict(id=str(uuid4()),at=selected['final'],dueAt=selected['final'],phase='final')]}
     margin_request=dict(operationId=str(uuid4()),expectedRevision=0,contextId=captured(),asOf=setup['at'],policy=margin)
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(margin_request)});",'editor')
-    booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-29','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(setup['booking'])})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-29','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
     policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.exercise',mode='review',
         fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")

@@ -61,6 +61,7 @@ import {blotterRiskScope,outsideRunScope,scopeChangeNotice,tradeScopeNote} from 
 import {guardedCsv,downloadCsv} from './csv-export.js';
 import {friendly,publicText,displayInstant,deliveryLabel,curveName} from './market-view.js';
 import {valuationReason,valuationNote,excludedPositions,valuationMeasure} from './valuation-status.js';
+import {commissionCell,commissionStripItems,type CommissionTotals} from './execution-commissions.js';
 import {commodityColors,deskGroups,rowKey,deskSummaryViews,holdingFormats,positionChartPanels,positionRows,positionsTile,priceUnit,projectsFromSeveralCurves,pvChartPanels,severalCurvesShape,signOf,signedText,staleStripItems,summaryStripItems,waitingStripItems,summaryTiles,valueFields,type CurveShape,type DeskRow,type Holding,type StripItem,type StripRisk,type Summary} from './desk-model.js';
 import {askInPanel,liveRefreshPlan,modeLabel,riskRefreshPlan,sameMode,type PanelMode,type RiskRefresh} from './side-panel.js';
 import {amendRefusal,setupPositionPanel,type PositionInput,type PositionRisk} from './position-panel.js';
@@ -73,7 +74,7 @@ type Context={contextId:string;effectiveOn:string;knownAt:string};
 type ReadRequest={snapshotId:string;convention:string;knowledgeMode:'current'|'retained';contextId?:string};
 type BookingCatalog='directory'|'priced_contracts';
 type Catalog=PartyCatalog&{bookingActor:Trader;books:{id:string;name:string;portfolio:string;portfolio_id:string}[];context:Context;asOf:string;canBook:boolean;canAmendTrades:boolean;canConfigureGasServices?:boolean;canRecordGasOperations?:boolean;bookingUnavailableReason:string|null}&({kind:'directory'}|{kind:'priced_contracts';contracts:Contract[]});
-type Holdings={convention:string;pivotNumericalPolicy:string;groups:PivotGroup[];context:Context;asOf:string;evaluatedContracts:number;hasSwaps:boolean;holdings:Holding[];totals:{book:string;currency:string;executionPnl:string|null;unvaluedPositions:number}[];unvaluedPositions:number};
+type Holdings={convention:string;pivotNumericalPolicy:string;groups:PivotGroup[];context:Context;asOf:string;evaluatedContracts:number;hasSwaps:boolean;holdings:Holding[];totals:{book:string;currency:string;executionPnl:string|null;unvaluedPositions:number}[];unvaluedPositions:number;commissions:CommissionTotals};
 type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 // A stored view an earlier release saved is listed with this label. It cannot be applied, and choosing it says why.
 const earlierFormatLabel='Earlier format · save again';
@@ -159,6 +160,10 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Group headers wrap at the grid's visible width, which the stylesheet reads from here.
   {const positions=get('desk-positions');new ResizeObserver(()=>positions.style.setProperty('--desk-visible-width',`${positions.querySelector('.tabulator-tableholder')?.clientWidth??positions.clientWidth}px`)).observe(positions);}
   let catalog:Catalog|undefined,holdings:Holdings|undefined,summaries:Summary[]|undefined,owner='',snapshot='',uncertain=false,generation=0;
+  // Ticket choices have their own fresh read. They never replace the context or
+  // authority attached to the retained Blotter rows.
+  let futuresCatalog:Catalog|undefined;
+  let entryAuthority:Pick<Catalog,'canBook'|'bookingUnavailableReason'>|undefined;
   // The independently authorized first page gives an initial view of booked facts while values are pending. The priced read must
   // still hold its bindings; facts never become provisional financial rows or enter totals, selection, risk or export.
   let facts:PositionFacts|undefined,factsRequest:Record<string,unknown>|undefined,pricingRead:Promise<void>=Promise.resolve(),pricingController:AbortController|undefined;
@@ -206,7 +211,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Price before booking draws the curve of each market the draft is for: from the desk's own read when it holds the curve, and otherwise
   // from one read of that curve, kept until the desk reads again.
   const drafts=draftShapes({
-    desk:async()=>{await shapesRead;return shapes&&'curves' in shapes?new Map([...shapes.curves].filter(([key])=>!pendingShapes.has(key))):undefined;},
+    desk:async()=>{if(presentation==='entry')return undefined;await shapesRead;return shapes&&'curves' in shapes?new Map([...shapes.curves].filter(([key])=>!pendingShapes.has(key))):undefined;},
     read:async market=>{
       let source;try{source=options.source();}catch{return 'Curve shape unavailable · the market selection changed';}
       return (await readInputCurveShapes(api,source,[market])).get(curveSelectionKey(market))??'Curve shape unavailable';
@@ -355,7 +360,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     ask:question=>detailsPane.ask(question),
     queue:async command=>{takeHanded();if(pending.command)throw Error('Reconcile the retained request first.');pending.command=cloneRead(command);uncertain=false;store();sync();await send(command);}});
   // The form of a new future, which the panel hosts as it hosts the forms of the amendments. What it books is kept as the request it was first sent as.
-  const booking=setupFuturesBooking({api,act,busy,zone:options.zone,context:readContext,catalog:()=>catalog,pending:()=>pending.command,onDenied:clear,host:()=>panel.element('form'),unsavedChanged:options.unsavedChanged,shape:market=>drafts.shape(market),
+  const booking=setupFuturesBooking({api,act,busy,zone:options.zone,context:readContext,catalog:()=>futuresCatalog??catalog,pending:()=>pending.command,onDenied:clear,host:()=>panel.element('form'),unsavedChanged:options.unsavedChanged,shape:market=>drafts.shape(market),
     book:async body=>{takeHanded();const command=pending.begin('futures/book',body,undefined,'New futures trade');store();sync();await send(command);}});
   // The details below the positions: a position's curve, terms, risk and history, and the form of its amendment, a new trade or the risk
   // report. Opening a row opens it; Amend puts the amendment's form in the Terms tab, and a new trade has the whole pane, its form beneath a
@@ -468,7 +473,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Gives the forms the panel hosts up, without asking, and updates the panel's controls for what it then shows.
   // The leave guard must read the final state after every editor has reset.
   // A product ticket closed with a request whose outcome is not known leaves it to be reconciled from the page at once.
-  function resetForms(){options.tickets.detach();editor.reset();swapEditor.reset();booking.reset();risk.dropEdits();panel.place();syncProductPending();syncNewTrade();queueMicrotask(options.unsavedChanged);}
+  function resetForms(){options.tickets.detach();editor.reset();swapEditor.reset();booking.reset();futuresCatalog=undefined;risk.dropEdits();panel.place();syncProductPending();syncNewTrade();queueMicrotask(options.unsavedChanged);}
   // Gives the panel's forms up without asking, for a page that is left on the person's word, so that no form stays held that they cannot return to.
   // A new trade has nothing but its form, so the panel it was in is closed with it.
   function dropForms(){resetForms();closeNew();options.reported();}
@@ -484,7 +489,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const guarded=(work:()=>Promise<void>,kept?:()=>void)=>guard({busy,leave,act},work,kept);
   const asked=(work:()=>Promise<void>,kept?:()=>void)=>void guarded(work,kept).catch(error=>{if((error as {shown?:boolean}).shown!==true)options.failed(error);});
   // Forms and pending reads are released; completed values remain hidden until current authority is checked again.
-  function leavePage(){present('desk');const keep=panel.current()?.kind==='position'&&position.retainable();get('futures-page').classList.add('checking-cache');pauseFullReport();cancelRead();clearFactsPreview();dropForms();if(!keep)deskPanel.reset();}
+  function leavePage(){entryAuthority=undefined;present('desk');const keep=panel.current()?.kind==='position'&&position.retainable();get('futures-page').classList.add('checking-cache');pauseFullReport();cancelRead();clearFactsPreview();dropForms();if(!keep)deskPanel.reset();}
   // A trade request whose outcome is not confirmed is owned by the window that sent it, which keeps its Check status and Retry.
   // A main window's unconfirmed requests stay with it; a pop-out's go back with the Blotter (handOver).
   const retainedStays=(move:string)=>{
@@ -678,7 +683,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // On New trade's page a booking directory that could not be read is said as that, with the way to read it again.
   let directoryFailed=false;
   const directoryUnread='The booking choices could not be read. Choose New trade again to read them.';
-  const bookingControl=()=>newTradeControl({catalog,retained:!!pending.command||options.tickets.pending().length>0,fallback:presentation==='entry'&&directoryFailed?directoryUnread:options.bookingUnavailableReason()});
+  const bookingControl=()=>newTradeControl({catalog:presentation==='entry'?entryAuthority??futuresCatalog??catalog:catalog,retained:!!pending.command||options.tickets.pending().length>0,fallback:presentation==='entry'&&directoryFailed?directoryUnread:options.bookingUnavailableReason()});
   async function openNewTrade(){
     if(busy()||!bookingControl().enabled)return;
     if(options.window.kind==='main'){asked(()=>enterEntry());return;}
@@ -716,6 +721,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     signal?.throwIfAborted();if(scope!==whereAmI())throw Error('The account or financial context changed.');
     if(directory.kind!=='directory'||Object.hasOwn(directory,'contracts')||!directory.context?.contextId||!Array.isArray(directory.books)||source.context&&directory.context.contextId!==source.context.contextId)throw Error('The trading directory returned an inconsistent context.');
     directoryFailed=false;
+    entryAuthority={canBook:directory.canBook,bookingUnavailableReason:directory.bookingUnavailableReason};
     if(catalog&&!stale)return;
     catalog=directory;viewControls();
   }
@@ -732,7 +738,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     if(catalog)options.onReadContext(catalog.asOf,catalog.context.knownAt);
   }
   /** Shows the Blotter itself again: every route that opens the Blotter ends New trade's page. */
-  function showDesk(){present('desk');}
+  function showDesk(){entryAuthority=undefined;present('desk');}
   // A product ticket's retained request is reconciled in its ticket, which New trade's page holds: from the Blotter that is one step.
   function reconcileProduct(product:TicketProduct){
     if(options.window.kind==='main'&&presentation==='desk')asked(async()=>{await enterEntry();await chooseProduct(product,true,true);});
@@ -745,15 +751,34 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   const whereAmI=()=>{try{return JSON.stringify([options.profile(),options.source()]);}catch{return undefined;}};
   // Each product opens its form once what it needs has been read, and says whether it did: a swap's reset, or a change of selection while it was read, leaves it closed.
   async function openFuture(next:PanelMode,signal?:AbortSignal){
-    // The priced contracts come with a new read of the whole Blotter, which closes the panel and the forms it held. On New trade's page
-    // the chooser stays, saying what is being read.
-    // A ticket open there gives the chooser its place first, so that what is being read is on screen and not behind a form.
+    // A ticket needs current contract choices, not a new portfolio valuation.
     if(presentation==='entry'){resetForms();await panel.show(newTrade,signal);signal?.throwIfAborted();}
     if(panel.current()?.kind==='new')entry.loading('futures');
-    await load('priced_contracts');signal?.throwIfAborted();
-    const control=bookingControl();
+    futuresCatalog=undefined;
+    const started=generation,scope=whereAmI(),opening=productOpening,request=readContext();
+    const requireEntry=()=>{
+      signal?.throwIfAborted();
+      if(started!==generation||scope!==whereAmI()||opening!==productOpening||get('futures-page').hidden)throw Error('The account, financial context or page changed.');
+    };
+    let choices:Catalog;
+    try{choices=await api<Catalog>('futures/catalog',request,signal);}
+    catch(error){
+      if(started===generation&&scope===whereAmI()&&!signal?.aborted&&(error as {code?:string}).code==='access_denied')clear();
+      throw error;
+    }
+    requireEntry();
+    if(choices.kind!=='priced_contracts'||!Array.isArray(choices.contracts)||!Array.isArray(choices.books)||
+      !choices.context||['contextId','effectiveOn','knownAt'].some(key=>typeof choices.context[key as keyof Context]!=='string'||!choices.context[key as keyof Context])||
+      request.contextId&&choices.context.contextId!==request.contextId)throw Error('The futures catalog returned an inconsistent context.');
+    // Fresh refusal is authoritative for entry too; an older directory must not
+    // continue advertising permission that this read has just lost.
+    futuresCatalog=choices;
+    entryAuthority={canBook:choices.canBook,bookingUnavailableReason:choices.bookingUnavailableReason};
+    const control=newTradeControl({catalog:choices,retained:!!pending.command||options.tickets.pending().length>0,fallback:options.bookingUnavailableReason()});
     if(!control.enabled)throw Error(control.reason);
-    await panel.show(next,signal);signal?.throwIfAborted();booking.populate();booking.open();
+    if(!await panel.show(next,signal))throw Error('The futures ticket was not opened.');
+    requireEntry();futuresCatalog=choices;drafts.reset();booking.populate();booking.open();
+    options.onReadContext(choices.asOf,choices.context.knownAt);
     return true;
   }
   async function openSwap(next:PanelMode,signal?:AbortSignal){
@@ -942,7 +967,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // while a first read's values are pending or failed, the positions read and why the totals are not shown.
   function drawStrip(){
     const host=get('blotter-strip');
-    if(holdings&&summaries){strip=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money);renderSummaryStrip(host,strip);return;}
+    if(holdings&&summaries){strip=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money,commissionStripItems(holdings.commissions,money));renderSummaryStrip(host,strip);return;}
     if(kept?.strip){renderSummaryStrip(host,staleStripItems(kept.strip,loading?.state==='failed'?failedStale[loading.read]:staleReason));return;}
     if(!facts){host.replaceChildren();return;}
     renderSummaryStrip(host,waitingStripItems(loading?.state==='failed'?{state:'unavailable',reason:loading.read==='count'?'Retry to read again':'Retry to value again'}:{state:'pending',reason:'Complete selected scope is being valued'},facts.total,money));
@@ -1129,6 +1154,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // Forgets the read on screen. A new read for the same account keeps what the page draws, its rows marked stale, so the read arriving
   // changes the grid in place and the person keeps their place in it; the panel closes as it does for any new read.
   function clearRead(keepGrid:boolean){
+    futuresCatalog=undefined;entryAuthority=undefined;
     clearFactsPreview();
     resetFullReport();fullReportPanel.open=false;fullReportPanel.hidden=true;
     cachedRead=undefined;pendingRiskNotice=undefined;pendingShapes.clear();
@@ -1158,7 +1184,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   // A trade row's fields as the trade columns and exports state them: exact amounts, readable names.
   function tradeFields(h:Holding):Record<string,string|null>{
     const {unassessedDays,incomplete,priceUnitReference,booking,amountFormat,fixedAmountFormat,commodity,quantitySpecification,currencyReference,projectionCurves,coverage,exchange,linkedFuturesTradeIds,linkedFuturesTrades,actions,sideSchedules,priceNavigation,...fields}=h;
-    return {...fields,unassessedDays:unassessedDays?.toString()??null,incomplete:incomplete?.toString()??null,...financialReferenceFields(h),exchange:exchange?.name??null,linkedFuturesTradeIds:linkedFuturesTradeIds?.join(', ')??null,linkedFuturesTrades:linkedFuturesTrades?.join(', ')??null,priceUnit:h.priceNavigation===false||h.instrumentType==='ppa'||h.instrumentType==='futures_option'&&h.component==='premium'||![h.executionPrice,h.fixedPrice,h.mark,h.instrumentType==='futures_option'?h.premium:null].some(v=>v!==null&&v!==undefined)?null:priceUnit(h),tradeDate:booking.tradeDate,legalEntity:booking.legalEntity??null,counterparty:booking.counterparty??null,instrumentType:friendly(h.instrumentType),commodity:commodity.name,market:h.marketLabel??curveName(h.curve),contract:deliveryLabel(h.deliveryFrom,h.deliveryTo,options.zone()),executed:displayInstant(h.executedAt,options.zone()),settlement:publicText(h.settlement==='unprocessed'?'Unprocessed':h.settlement)};
+    return {...fields,unassessedDays:unassessedDays?.toString()??null,incomplete:incomplete?.toString()??null,...financialReferenceFields(h),exchange:exchange?.name??null,linkedFuturesTradeIds:linkedFuturesTradeIds?.join(', ')??null,linkedFuturesTrades:linkedFuturesTrades?.join(', ')??null,priceUnit:h.priceNavigation===false||h.instrumentType==='ppa'||h.instrumentType==='futures_option'&&h.component==='premium'||![h.executionPrice,h.fixedPrice,h.mark,h.instrumentType==='futures_option'?h.premium:null].some(v=>v!==null&&v!==undefined)?null:priceUnit(h),tradeDate:booking.tradeDate,legalEntity:booking.legalEntity??null,counterparty:booking.counterparty??null,commissions:h.commissions?commissionCell(h.commissions,holdingFormats(h).money):null,instrumentType:friendly(h.instrumentType),commodity:commodity.name,market:h.marketLabel??curveName(h.curve),contract:deliveryLabel(h.deliveryFrom,h.deliveryTo,options.zone()),executed:displayInstant(h.executedAt,options.zone()),settlement:publicText(h.settlement==='unprocessed'?'Unprocessed':h.settlement)};
   }
   // What a trade row's value cell says when the close cannot value it, on screen and in exports (D220).
   function notValued(h:Holding,key:string){return h.unavailableReason&&valueFields(h.instrumentType).includes(key)?`Not valued · ${valuationReason(h.unavailableReason,h.instrumentType)}`:undefined;}
@@ -1174,7 +1200,7 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     // Everything the desk shows is selected from the read before anything is drawn, so a read the desk refuses leaves the
     // desk on screen whole, and never a new strip and rows beside the old charts. The strip, the totals by book and the position mix
     // summarize the read in both display modes; the two market charts and grouped positions are the trade-row desk.
-    const items=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money);
+    const items=summaryStripItems(summaries,{count:holdings.holdings.length,unvalued:holdings.unvaluedPositions},stripRisk(),money,commissionStripItems(holdings.commissions,money));
     const tiles=summaryTiles(summaries),mix=positionsTile(summaries,holdings.holdings.length,holdings.unvaluedPositions);
     const plan=pivot?undefined:planDesk(colors);
     clearFactsPreview();

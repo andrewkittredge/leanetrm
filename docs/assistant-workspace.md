@@ -1,5 +1,15 @@
 # Workspace assistant operations and page guidance
 
+## Browser and Python tools in progress
+
+As of 2026-11-30, assistant/agent browser and Python-terminal access is an active
+workstream in the [tools design](assistant-tools-design.md). It is separate from
+implemented workspace discovery, native reads, typed presentation actions and
+human-approved business proposals. Current workspace tools do not establish a
+general browser or terminal runtime. Execution contracts, admission and local/
+installation qualification must be recorded before that scope is advertised as
+available.
+
 ## Page identity and observation (D468)
 
 The rendered `data-assistant-*` attributes locate presentation targets, review

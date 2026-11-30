@@ -3,7 +3,7 @@ from synthetic_side_calendars import all_dates_policy
 import json
 from uuid import uuid4
 from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers, futures_brokers_sql
 
 
 def run_checks(url, query, manifest, client=None):
@@ -17,7 +17,7 @@ def run_checks(url, query, manifest, client=None):
     market=c.call('evaluate',{'snapshotId':frame['id'],'curve':member['curve']})
     assert next(p for p in market['points'] if p['contractId']==member['id'])['instrumentId']==member['instrumentId']
     c.call('profile',{'profile':'trader'})
-    future_body = {**future_context, **trade_booking(), 'operationId': str(uuid4()), 'bookId': futures['books'][0]['id'],
+    future_body = {**future_context, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()), 'bookId': futures['books'][0]['id'],
                    'curve': member['curve'], 'contractId': member['id'], 'definitionRevisionId': member['definitionRevisionId'],
                    'lots': '2', 'executionPrice': '3'}
     previous = int(query("SELECT count(*) FROM trading.futures_revision_markets;"))
@@ -57,8 +57,8 @@ def run_checks(url, query, manifest, client=None):
      INSERT INTO trading.instruments SELECT '{manifest['catalogId']}','{collision['instrumentId']}',min(publication_order),'2020-01-01T00:00:00Z' FROM trading.publications;
      SET SESSION AUTHORIZATION preview_runtime; SELECT security.use_context('{token}');
      DO $$ BEGIN
-      PERFORM security.book_futures_with_parties('{manifest['catalogId']}','{uuid4()}','{future_body['bookId']}','{manifest['revisionId']}',
-       '{collision['curve']}','{collision['id']}','2020-12-18T16:00:00Z',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{booking_json}'::jsonb);
+      PERFORM security.book_futures_with_brokers('{manifest['catalogId']}','{uuid4()}','{future_body['bookId']}','{manifest['revisionId']}',
+       '{collision['curve']}','{collision['id']}','2020-12-18T16:00:00Z',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{booking_json}'::jsonb,'{futures_brokers_sql(booking_json)}'::jsonb);
       RAISE EXCEPTION 'Expected canonical identity collision rejection';
      EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'futures_identity' THEN RAISE; END IF; END $$;
      ROLLBACK;""")

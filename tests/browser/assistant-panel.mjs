@@ -192,7 +192,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await click('#nav-futures');await newTrade({click,wait},'futures');
   await chooseFutures({evaluate,set,click});await evaluate("document.querySelector('#futures-book').selectedIndex=1;");
   await set('#futures-lots','4');await set('#futures-execution','2.9');
-  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
+  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty','futures-clearing-broker']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
   // The booked trade opens in the details, which on this page narrowed by the assistant take the panes' one group in place of the rows.
   await evaluate(`${q('#futures-form')}.requestSubmit()`);await wait("document.querySelector('#position-details')?.dataset.mode==='position'&&"+idle);
   await wait("document.querySelector('#position-details')?.hidden===false");

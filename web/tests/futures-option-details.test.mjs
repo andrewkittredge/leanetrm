@@ -9,7 +9,10 @@ const h={tradeId:'5d4c1a2e-0000-4000-8000-000000000001',component:'option',trade
  underlyingSeries:'r_synthetic0opaque0series0code',underlyingName:'Synthetic gas futures · SG',deliveryFrom:'2027-01-01',deliveryTo:'2027-02-01',
  lifecycleState:'open',linkedFuturesTradeIds:['5d4c1a2e-0000-4000-8000-000000000002'],linkedFuturesTrades:['TR-000097'],actions:null};
 const holding={tradeId:h.tradeId,lots:'5',openLots:'4',events:[{kind:'exercise',businessAt:'2026-11-02T20:00:00Z',lots:'1',remainingLots:'4',
- futuresTradeId:'5d4c1a2e-0000-4000-8000-000000000002',futuresTradeReference:'TR-000097'}]};
+ futuresTradeId:'5d4c1a2e-0000-4000-8000-000000000002',futuresTradeReference:'TR-000097'}],
+ commissions:[{kind:'clearing_commission',status:'determined',reason:null,exactAmount:'-2.5',amount:'-2.5',currency:'usd',currencyDisplay:'USD',paymentDate:'2026-10-16',
+  row:{id:'5d4c1a2e-0000-4000-8000-000000000004',revision:1,basis:'per_lot_per_side_v1',rate:'0.5'},cash:'5d4c1a2e-0000-4000-8000-000000000005',recordedAt:'2026-10-16T18:00:00Z'},
+  {kind:'execution_commission',status:'unassessed',reason:'no_schedule_row',exactAmount:null,amount:null,currency:null,currencyDisplay:null,paymentDate:null,row:null,cash:null,recordedAt:null}]};
 test('option details name the product, the underlying future and linked futures trades, and show no keys or codes',async()=>{
  const read=await readOptionView(async()=>holding,{snapshotId:'synthetic-close'},h,{writes:async()=>({enabled:false,reason:'Read only.'}),actor:()=>'trader',recorded:()=>{}});
  const view=read.view('UTC'),rows=[...view.terms,...view.history].flatMap(t=>t.rows),value=label=>rows.find(([name])=>name===label)?.[1];
@@ -20,6 +23,12 @@ test('option details name the product, the underlying future and linked futures 
  assert.equal(value('Series'),undefined);
  const shown=rows.map(([,v])=>String(v)).join(' ');
  for(const hidden of [h.tradeId,h.linkedFuturesTradeIds[0],h.underlyingSeries,h.series,h.product])assert.ok(!shown.includes(hidden),hidden);
+});
+
+test('option details list the trade\'s commissions as the futures editor does: an amount with its due date, or why it is unassessed',async()=>{
+ const read=await readOptionView(async()=>holding,{snapshotId:'synthetic-close'},h,{writes:async()=>({enabled:false,reason:'Read only.'}),actor:()=>'trader',recorded:()=>{}});
+ const section=read.view('UTC').terms.find(t=>t.title==='Commissions');
+ assert.deepEqual(section.rows,[['Clearing commission','−2.5 USD · due 2026-10-16'],['Execution commission','Unassessed · no commission row covers its trade date']]);
 });
 
 test('the held option opens its exact product definition',async()=>{

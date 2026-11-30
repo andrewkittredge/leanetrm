@@ -4,6 +4,7 @@ import json
 from uuid import uuid4
 from check_reference_editing import main
 from check_lifecycle_option_scheduling import fixture,checks as option_checks
+from preview_fixture import futures_brokers_sql
 
 SIGNATURES=('security.stamp_trade_booking(uuid)','security.record_trade_booking()',
  'lifecycle.execute_option_action(uuid,jsonb)','lifecycle.execute_option_action_pre_schedule_scope(uuid,jsonb)')
@@ -54,7 +55,7 @@ def checks(query,manifest):
     for operation in (str(uuid4()),query(f"SELECT security.futures_option_event_operation('{claim['id']}');")):
         service=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_lifecycle_context('{claim['id']}',{claim['fence']},'{worker}');")
         result=query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{service}');SELECT automation.capture_lifecycle_source() IS NOT NULL;SELECT security.has_permission('BookTrade');DO $probe$BEGIN BEGIN "
-            f"PERFORM security.book_futures_with_parties('{catalog}','{operation}','{source['book']}','{source['definition']}','{source['curve']}','{source['contract']}','{source['at']}',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(source['parties'])});RAISE EXCEPTION 'Unexpected ordinary service booking';"
+            f"PERFORM security.book_futures_with_brokers('{catalog}','{operation}','{source['book']}','{source['definition']}','{source['curve']}','{source['contract']}','{source['at']}',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(source['parties'])},'{futures_brokers_sql(source['parties'])}'::jsonb);RAISE EXCEPTION 'Unexpected ordinary service booking';"
             "EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'booking_human_required' THEN RAISE;END IF;END;END$probe$;COMMIT;")
         assert result.splitlines()==['t','t'],result
     assert query(f"SELECT count(*)||'|'||(SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}') FROM trading.trades WHERE catalog_id='{catalog}';")==before

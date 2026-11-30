@@ -1,5 +1,32 @@
 # Decisions and unresolved choices
 
+## Front-to-back scope and proposed module boundaries — 2026-11-30
+
+The product scope includes power, gas, crude, LNG and NGLs, multi-currency
+operations, settlements and accounting. The
+[coverage map](front-to-back-coverage.md) records current implementation separately.
+Parcel/cargo accounting, ISO charge reconciliation and recognized margin methods
+are intended scope, not permanently excluded because today's consumers are bounded.
+
+Proposed implementation boundaries: [physical parcel/cost consumers](parcel-cargo-accounting.md),
+[market-specific settlement modules](iso-settlement-charges.md) and
+[qualified margin methods](cross-trade-netting-margin-design.md#margin-methodology-adapters)
+around shared native operating facts and controls. These remain proposals;
+no cost method, accounting treatment, first market/method, live terms, data license
+or new runtime framework is selected by this scope record.
+
+## Delivery status update — 2026-11-30
+
+Browser and Python-terminal tools for assistants/agents are in progress as a
+separate execution workstream. This supersedes the deferral stated in the P45
+status and D468's dated delivery notes, without changing their implemented
+reporting behavior or granting a runtime capability. The
+[tools design](assistant-tools-design.md) retains the proposed execution contracts.
+Storage extrinsic, heat-rate/toll extrinsic and Swarm mini-grid refinement are
+also in progress; the [plan](plan.md#active-modeling-and-compute-workstreams)
+distinguishes those workstreams from implemented pricing and worker behavior.
+No financial model or installation activation is selected by this status update.
+
 Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
@@ -60,6 +87,17 @@ References must include the subject to distinguish them; the two contracts are
 independent. Two later records also share D429. Use the subject when citing
 [curve catalog hydration and read serialization](#d429--separate-curve-catalog-hydration-and-bound-read-serialization)
 or the [registered risk worker service](#d429--manage-a-registered-risk-worker-service-from-jobs).
+
+## Proposed cross trade netting and cross margining
+
+The [design](cross-trade-netting-margin-design.md) and
+[implementation plan](cross-trade-netting-margin-plan.md) cover bilateral and
+cleared portfolios in separate phases. Payment allocations, margin requirements
+and collateral retain distinct ownership; existing gross obligations and native
+futures variation margin remain authoritative. First product scope, agreement
+eligibility, margin method, call terms and collateral conventions require explicit
+selection before implementation. This proposal does not supersede D216's existing
+same-trade netting policy or authorize a live margin model.
 
 ## D369 — One catalogue, independent regional close sessions
 
@@ -481,7 +519,7 @@ through the evidence and acceptance criteria in the plan.
 | P42 | Move operational limits out of code into explicit, versioned configuration | [operational-limits.md](operational-limits.md): each limit keeps a fixed ceiling in code and the database, and its operating value moves to the agent version, installation settings (revisioned, under `ManageAgents` or `ManageAccess`) or hosted configuration, by owner. No value is filled in by code; a missing or out-of-range value is refused. Every operation records the revision or configuration digest it applied. Contract constants, calculation limits and pre-authorization guards stay fixed. Proposed 2026-10-27 after D251; awaiting the owner's review |
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
-| P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python research is deferred to separate work. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
+| P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
 
 ### Local proposal — structured power products
 
@@ -9450,3 +9488,138 @@ configuration stays required; book- or desk-level policies, a missing-close
 report and an end-of-day status view are later work. See
 [jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
 [design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).
+
+## D494 — Broker commissions are the first execution fee consumer
+
+Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
+broker commissions on exchange-traded futures and futures-option executions.
+Everything else D92 deferred stays deferred: exchange, clearing-house and
+regulatory fees; exercise, assignment, expiry and delivery fees; tiers; minimum
+and maximum charges; grouped-position fees; and overrides.
+
+Each new futures or futures-option booking or amendment names its clearing
+broker. An executing broker is optional. An open or close position effect is
+optional and stated explicitly, never inferred. Earlier revisions are not
+backfilled.
+
+A versioned commission schedule row is keyed by:
+- kind (execution or clearing commission);
+- broker;
+- product.
+
+Each row covers a half-open range of trade dates, and the current heads for one
+key may not overlap. A row selects:
+- its basis: per lot per side, flat per execution, per round turn charged on
+  opening lots, or per notional (futures only, in the product's price currency);
+- its due rule: on the trade date, day N of the next month, or N calendar days
+  after the trade date;
+- its rounding: per execution, to stated minor units, ties to even.
+
+The schedule row in force on the trade date is selected at the operation's
+knowledge time. Missing coverage, a missing broker, a missing position effect
+for a round-turn row, or no positive notional in the row's currency for a
+per-notional row leaves the fee unassessed with a structured reason. The booking
+proceeds, and an unassessed fee is never zero.
+
+Amendments reverse the prior fee and determine a revised one. Cancellation
+reverses. A determined fee is an ordinary trade-bound cash obligation. It is
+reported as its own line beside gross execution P&L and never enters
+instrument PV, risk or margin.
+
+Schedule rows are maintained under `ManageAgreements`. See
+[execution commissions](execution-commissions.md).
+
+## D495 — Ticket catalogs and bounded prepared Blotter pricing
+
+Opening a new futures ticket reads the existing authorized `futures/catalog`
+operation. It does not request a combined portfolio valuation. Ticket choices
+and their current entry authority have a separate lifetime from the held grid;
+they cannot relabel its values, context or rights. Account, selection, generation
+and navigation are checked after both the response and panel transition. A
+current access denial clears protected state; a late denial cannot clear a newer
+read. A fresh loss of booking permission supersedes older entry authority even
+when the failed ticket returns to the instrument chooser.
+Its draft curve read also belongs to the ticket. Entry does not reuse the held
+grid's curve cache; repeated pricing within that ticket reuses its own exact curve.
+
+Within each gas or swap Blotter stage, preparation stays on the admitted
+connection and at most `min(2, Environment.ProcessorCount)` calculations run at
+once. The queue bounds prepared inputs and completed results as well as running
+work. Preparation never continues across a yielded result, so the stream's
+authority check uses an idle connection. Whole-trade output, product ordering,
+position-specific refusals and the first failure's original order remain stable.
+Cancellation, publication failure and enumerator disposal join all workers before
+the read and its evidence collector close. Existing product enumeration and PPA
+worker limits remain unchanged; these worker pools do not run simultaneously.
+
+Swap unit reuse keeps its existing exact definition/economics/binding/instrument
+keys. Repeated positions share one pending or completed evaluation; settlement
+lifecycle remains per binding. The first pricing worker supplies the shared
+evaluation's cancellation token. It must not retain a preparation iterator's
+linked token, which can be disposed before the last worker completes. Prepared
+markets are shared; mutable Side contexts and discount providers belong to their
+individual calculation. Request caches, retained schedule attachment, source
+history and all database access remain on the preparation path.
+
+Gas summary preparation is shared with the full trade valuation. Blotter projects
+PV, Side contributions, lifecycle components, unassessed days and exercise/swing
+results from that same Instrument PV. It does not build delivery-row displays,
+meter labels or inspection schedule tables. Booking, inspection and schedule
+consumers retain their full projections and their own required reads.
+The gas run also reuses the existing ordinary-market preparation scope with a
+two-entry bound. Exact source, context, snapshot and dependency identity remains
+required, and each trade still admits its own active fixings. Eviction removes
+only the cached reference; an active worker keeps its immutable prepared market.
+Knowledge coordinates are resolved lazily once in the same admitted gas read,
+with complete certified coordinates and the frame's correlation and business
+date checked before reuse. Per-trade program/source admission and fresh frame
+and final publication authorization remain unchanged.
+
+PPA frame discovery returns every authorized frame's exact selection metadata,
+including bundle and close identity, without copying its dense observation and
+curve-membership arrays. The complete frame stays server-side and retains the
+same authority checks. Discount receipts keep each exact curve and snapshot once,
+with payment evidence referring to that identity while preserving factor, timing,
+pillars, observations and source. Conflicting inputs under one identity refuse.
+The complete-response byte limit and all numerical policies remain unchanged.
+
+The owned [benchmark tools](hosted-journey-benchmark.md) distinguish preparation,
+observed product-stage arrival intervals, full-grid paint and ticket readiness.
+Performance and memory qualification must name the exact workload, artifacts,
+environment and limits; synthetic measurements do not establish hosted latency
+or concurrent-user capacity.
+
+## D496 — A commission line states unpaid and paid commission beside gross P&L
+
+Decided by the owner, 2026-11-30. D494 reports a determined commission as its own
+line beside gross execution P&L. This selects what that line states and when an
+amount enters it.
+
+- A trade's commission line states, per currency, what of its commission cash is
+  unpaid and what is paid. Unpaid is the determined amount less recorded
+  payments, so a payment moves an amount from unpaid to paid and leaves their sum
+  unchanged. The two are never added to execution P&L, option value, instrument
+  PV, risk or margin, and no net P&L figure that includes commissions is
+  selected.
+- A determined fee, and a reversal an amendment records, counts from the
+  effective time of the revision that recorded it. A recorded payment counts
+  from its paid time. Each counts only once the read's knowledge cutoff knows
+  it. A due date alone neither adds nor removes an amount.
+- An amendment shows the net live fee: the line nets each reversal with the fee
+  it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
+- A line is incomplete while any applicable commission of the trade's head
+  revision is unassessed or not yet determined. It says which and why, and never
+  shows them as zero.
+- The Blotter adds trades' lines per currency, never across currencies, and
+  counts the trades whose line is incomplete. Futures and futures-option trades
+  both contribute; an option's line is on its option row, and its premium row
+  has none.
+
+The trading P&L report states commission payments apart, as the owner selected
+the same day: a payment on a commission's cash binding is never period cash,
+prior-cash correction or economic P&L. Each holding and currency total states
+the change in commission payments recognized between the two dates. Whether a
+payment is a commission follows from its binding, which is fixed when the
+binding becomes known, so both dates of a report agree on it.
+
+See [execution commissions](execution-commissions.md#cash-value-and-pl).
