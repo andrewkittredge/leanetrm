@@ -11,8 +11,9 @@ namespace OpenEtrm.Api;
 internal sealed record LngPortfolioInput(PreviewData Data, InputFrame Frame, MarketSnapshot Snapshot,
     ValuationPortfolio Portfolio, ImmutableArray<PortfolioPositionEvidence> Evidence)
 {
-    internal ImmutableArray<SchedulePriceTerm> ActivePrices => [..Portfolio.Instruments.Cast<RetainedLngInstrument>()
-        .SelectMany(i => i.ActivePrices).Distinct()];
+    internal ImmutableArray<SchedulePriceTerm> ActivePrices => [..Portfolio.Instruments.SelectMany(i=>i switch{
+        RetainedLngInstrument legacy=>legacy.ActivePrices,RetainedCertifiedLngInstrument certified=>certified.ActivePrices,
+        _=>throw new MarketDataException("lng_membership","Retain an admitted LNG instrument.")}).Distinct()];
 }
 
 // Authorized retained programs enter the same portfolio/scenario engine as financial holdings.
@@ -40,7 +41,7 @@ internal static class LngPortfolio
                 group.Any(p => p.Reference != source.Data.ReferenceRevision))
                 throw Invalid("LNG holdings require their exact source/reference revisions, valuation instant and certified context.");
             var snapshot = MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame), contextId, SchedulePreview.ParseAt(context.KnownAt));
-            var instruments = new Dictionary<Guid, RetainedLngInstrument>();
+            var instruments = new Dictionary<Guid, SidedInstrument>();
             var trades = ImmutableArray.CreateBuilder<Trade>();
             var evidence = ImmutableArray.CreateBuilder<PortfolioPositionEvidence>();
             foreach (var position in group)
@@ -51,16 +52,12 @@ internal static class LngPortfolio
                     var assignment = await store.Metadata(connection, source.Data, terms.Physical, position.Head.Text("assignment_code"),
                         TradingInstant.Parse(terms.DischargeFrom!, "lng_input"), TradingInstant.Parse(terms.DischargeTo!, "lng_input"), ct);
                     var programs = await retained.LoadPrograms(connection, position.Binding, contextId, frame.At, ct);
-                    if (programs.Length != 2 ||
-                        !programs.Select(p => p.Slot).Order().SequenceEqual(Enumerable.Range(0, programs.Length)))
-                        throw Invalid("Every held LNG instrument requires its complete retained delivery and cash programs.");
-                    var members = programs.OrderBy(p => p.Slot).Select(p => new RetainedLngMember(p.SideId,
-                        ExactDecimal.Parse(position.Head.Text(p.Slot == 0 ? "direction" : "cash_direction")), p.Program)).ToImmutableArray();
-                    instrument = new(position.Binding, assignment, await PhysicalLngStore.ResolveIncoterms(connection, source.Data, terms.Incoterms, ct), members);
+                    instrument=PhysicalLngStore.Retain(position.Binding,terms,assignment,
+                        await PhysicalLngStore.ResolveIncoterms(connection,source.Data,terms.Incoterms,ct),new(position.TotalQuantity,position.Quantity),programs);
                     instruments.Add(position.Binding, instrument);
                 }
                 var signs = new[] { "direction", "cash_direction" };
-                if (instrument.Members.Where((member, slot) => member.Coefficient != ExactDecimal.Parse(position.Head.Text(signs[slot]))).Any())
+                if (instrument.Sides.Take(2).Where((member, slot) => member.Coefficient != ExactDecimal.Parse(position.Head.Text(signs[slot]))).Any())
                     throw Invalid("A retained instrument identity cannot be reused with different membership directions.");
                 if (instrument.Currency != position.Currency || instrument.UnitQuantity.Specification != position.Quantity)
                     throw Invalid("The held quantity and currency must match the exact retained assignment.");

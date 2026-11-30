@@ -4,7 +4,7 @@ import type {GasQuantityRow} from './gas-daily-quantities.js';
 const products={
  physical_gas:{label:'Natural gas',tone:'gas',workflow:'Manual operations'},
  physical_crude:{label:'Crude oil',tone:'crude',workflow:'Delivery & cash'},
- physical_lng:{label:'LNG',tone:'lng',workflow:'Delivery view · operations TBD'}
+ physical_lng:{label:'LNG',tone:'lng',workflow:'Certificates & cash · selected profile'}
 } as const;
 export function physicalProduct(type:PositionFact['instrumentType']){
  if(!(type in products))throw Error('The directory returned an unsupported physical instrument.');
@@ -13,7 +13,7 @@ export function physicalProduct(type:PositionFact['instrumentType']){
 // An instrument's tabs, by id and label.
 export function physicalTabs(instrumentType:string|undefined):[string,string][]{
  return [['overview','Overview'],...(instrumentType==='physical_gas'?[['delivery','Delivery'],['cash','Billing & corrections']]
-  :instrumentType==='physical_crude'?[['delivery','Delivery & cash']]:instrumentType==='physical_lng'?[['delivery','Delivery']]:[]) as [string,string][]];
+  :instrumentType==='physical_crude'?[['delivery','Delivery & cash']]:instrumentType==='physical_lng'?[['delivery','Delivery'],['cash','Billing & corrections']]:[]) as [string,string][]];
 }
 // A gas delivery's stages, in order.
 export const gasStages=['Before flow','Scheduling','After flow','Reconciliation'];
