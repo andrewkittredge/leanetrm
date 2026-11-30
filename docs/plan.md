@@ -1,10 +1,16 @@
 # Delivery plan and acceptance criteria
 
+D486 implements the close-triggered lifecycle sweep: an enrolled close session's
+recorded closes dispatch due futures margin, option expiry and swap determination
+children in explicit books, with a Jobs form, a swept-close report and native, real
+worker and browser qualification. Book- or desk-level policies, a missing-close report
+and an end-of-day status view across sessions are the next steps.
+
 D485 turns on the lifecycle scheduler in the interactive preview: the real
 worker claims saved lifecycle tasks for the baseline and exchange catalogs under
 explicit demo policies, and a native check runs a scheduled automatic option
-expiry through the worker binary. A close-triggered sweep of due occurrences,
-an end-of-day status view and hosted scheduler enablement remain later steps.
+expiry through the worker binary. D486 adds the close-triggered sweep; an
+end-of-day status view and hosted scheduler enablement remain later steps.
 
 D483 lists the operating consumers' records (physical facilities, transport
 capacity, route plans and delivery scopes) in a searchable, sortable table in

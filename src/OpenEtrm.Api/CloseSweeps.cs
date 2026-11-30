@@ -30,6 +30,7 @@ public sealed record CloseSweepSource(string Session, string From, string To, Im
             futures != (FuturesPolicyId is { } policy && policy != Guid.Empty && FuturesPolicyRevision is >= 1) ||
             !futures && (FuturesPolicyId is not null || FuturesPolicyRevision is not null) ||
             swaps != (SwapDuePolicy == SwapDue) || !swaps && SwapDuePolicy is not null ||
+            PhysicalDelivery && !futures && !Actions.Contains("option.expiry") ||
             DiscoveryPolicy != Discovery || KnowledgePolicy != LifecycleScheduleDefinition.CurrentKnowledge ||
             PageLimit is < 1 or > 8 || DispatchLimit < 1 || DispatchLimit > PageLimit || ChildTimeoutSeconds is < 1 or > 30 || ChildMaximumAttempts is < 1 or > 3)
             throw CloseSweepJobs.Invalid();

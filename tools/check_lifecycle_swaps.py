@@ -262,7 +262,7 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     print('PASS actual scheduled swap determination: exact saved period, retained close, independent 3.5 x100 oracle, one native contribution and atomic terminal receipt',flush=True)
     from check_close_sweeps import swap_checks
     swap_checks(query,manifest,call,close=close,profile=profile,policy_id=automatic['policyId'],
-        period_end=lambda:record_close('Synthetic swap period end close','2021-01-31T08:00:00Z','2021-02-01'),
+        record_close=lambda day:record_close(f'Synthetic swap sweep close {day}','2021-01-31T08:00:00Z',day),
         book_swap=lambda book:managed(dict(snapshotId=snapshot,booking={**booking,'bookId':book,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED'])
 
     # The source's explicit primary is independent of the swap's declared price

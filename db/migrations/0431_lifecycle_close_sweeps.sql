@@ -20,6 +20,7 @@ DO $guard$ DECLARE f record;p pg_proc;BEGIN
  ('automation.publish_lifecycle_result(text,jsonb,jsonb)','5c6bc3ea24800167cf9f16478879cf3434f326b2fa98e9f24f9c2efaf7f37ab8','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner}','v'),
  ('automation.finish_lifecycle_result()','23acff5b9fb5badcc164bcd30e699664c446c60f07772ae6481f1f31eda1db9b','{openetrm_security_owner=X/openetrm_security_owner}','v'),
  ('automation.create_lifecycle_job_scoped(uuid,jsonb,uuid)','0045433031ef15bbfdc0e35d7ac1139af2665e715cd4afc984f7e2db46e1699f','{openetrm_security_owner=X/openetrm_security_owner}','v'),
+ ('security.trading_access(uuid,text)','20a95fcf56bc9470f579ae1ff19a7088695082ea3e557f40c9c505ee7b3a6d63','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner,openetrm_risk_worker=X/openetrm_security_owner}','v'),
  ('automation.lifecycle_job_result(uuid)','2d121caca467cd32a895d7111f82d5328f71b29543a5858ead71457e350643d2','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner}','v'))v(signature,digest,acl,volatility) LOOP
   SELECT * INTO STRICT p FROM pg_proc WHERE oid=f.signature::regprocedure;
   IF encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')<>f.digest OR p.proowner<>'openetrm_security_owner'::regrole
@@ -65,7 +66,7 @@ CREATE TABLE automation.close_sweep_assessments(
  run_id uuid NOT NULL REFERENCES automation.runs(id),profile_id uuid NOT NULL,catalog_id uuid NOT NULL,close_id uuid NOT NULL,
  action text NOT NULL CHECK(action IN('futures.margin','option.expiry','swap.determine')),
  trade_id uuid NOT NULL,binding_id uuid NOT NULL,occurrence_id uuid NOT NULL,
- state text NOT NULL CHECK(state IN('ready','already_processed','configuration_required','physical_delivery_excluded')),definition jsonb,
+ state text NOT NULL CHECK(state IN('ready','configuration_required','physical_delivery_excluded')),definition jsonb,
  CHECK((state='ready')=(jsonb_typeof(definition)='object')),
  PRIMARY KEY(run_id,action,trade_id,binding_id,occurrence_id),
  FOREIGN KEY(profile_id,catalog_id) REFERENCES automation.close_sweep_enrollments(profile_id,catalog_id),
@@ -122,34 +123,31 @@ DECLARE e automation.close_sweep_enrollments;BEGIN
  IF e.profile_id IS NULL OR e.revision IS DISTINCT FROM(SELECT max(revision) FROM automation.close_sweep_enrollments old WHERE old.id=e.id)
   OR e.futures AND(e.futures_policy_revision IS DISTINCT FROM(SELECT max(revision) FROM lifecycle.action_policies a WHERE(a.catalog_id,a.id)=(p.catalog_id,e.futures_policy_id))
    OR NOT EXISTS(SELECT 1 FROM lifecycle.action_policies a WHERE(a.catalog_id,a.id,a.revision,a.action)=(p.catalog_id,e.futures_policy_id,e.futures_policy_revision,'futures.margin')))
- THEN RAISE EXCEPTION 'close_sweep_enrollment_changed';END IF;
+ THEN RAISE EXCEPTION 'lifecycle_schedule_settings';END IF;
 END$$;
 
--- The close a page works on: the one in progress, else the oldest close in force for the session and
--- window recorded after the last close fully swept. A replaced close is skipped; its replacement is later.
+-- The close a page works on: the one in progress while it is still in force, else the oldest close in force for
+-- the session and window recorded after the last close fully swept. A replaced close is left; its replacement is later.
 CREATE FUNCTION automation.close_sweep_close(profile uuid) RETURNS market_data.market_closes
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT c.* FROM automation.close_sweep_progress g JOIN automation.close_sweep_enrollments e ON e.profile_id=g.profile_id
  JOIN market_data.market_closes c ON c.catalog_id=e.catalog_id
  WHERE g.profile_id=profile AND security.market_close_visible(c.catalog_id,c.id)
-  AND(c.id=g.close_id OR g.close_id IS NULL AND c.session_code=e.session_code AND c.business_date>=e.from_day AND c.business_date<e.to_day
-   AND c.publication_order>g.swept_order AND c.id=security.close_in_force(c.catalog_id,c.session_code,c.business_date))
- ORDER BY c.publication_order LIMIT 1
+  AND c.id=security.close_in_force(c.catalog_id,c.session_code,c.business_date)
+  AND(c.id=g.close_id OR c.session_code=e.session_code AND c.business_date>=e.from_day AND c.business_date<e.to_day AND c.publication_order>g.swept_order)
+ ORDER BY c.id=g.close_id DESC,c.publication_order LIMIT 1
 $$;
 
--- Due occurrences of the enrolled books at a close, in one fixed order, after an optional cursor. Trades are
--- read at the run's admitted context and the close instant. A ready candidate carries the exact child
--- definition; the child's own admission and execution recheck it.
+-- Due occurrences of the enrolled books at a close that have no native outcome yet, in one fixed order, after an
+-- optional cursor. Trades are read at the run's admitted context and the close instant. A ready candidate carries
+-- the exact child definition; the child's own admission and execution recheck it.
 CREATE FUNCTION automation.close_sweep_candidates(e automation.close_sweep_enrollments,books uuid[],anchor market_data.market_closes,context uuid,
  after_action text,after_trade uuid,after_binding uuid,after_occurrence uuid)
  RETURNS TABLE(action text,trade_id uuid,binding_id uuid,occurrence_id uuid,state text,definition jsonb)
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WITH due AS(
   SELECT 'futures.margin'::text action,a.trade_id,a.binding_id,o.id occurrence_id,
-   CASE WHEN EXISTS(SELECT 1 FROM settlement_data.futures_margin_determinations d
-    WHERE(d.catalog_id,d.trade_id,d.binding_id,d.occurrence_id)=(a.catalog_id,a.trade_id,a.binding_id,o.id)) THEN 'already_processed'
-    WHEN NOT e.physical_delivery AND EXISTS(SELECT 1 FROM settlement_data.futures_margin_policies m WHERE(m.catalog_id,m.id,m.revision)=(a.catalog_id,a.policy_id,a.policy_revision)
-     AND m.delivery_profile_id IS NOT NULL) THEN 'physical_delivery_excluded' ELSE 'ready' END state,
+   CASE WHEN NOT e.physical_delivery AND m.delivery_profile_id IS NOT NULL THEN 'physical_delivery_excluded' ELSE 'ready' END state,
    jsonb_build_object('target',jsonb_build_object('handler','futures','scopeId',a.trade_id,'bindingId',a.binding_id),'action','futures.margin',
     'occurrenceId',o.id,'policyId',e.futures_policy_id,'policyRevision',e.futures_policy_revision,
     'settings',jsonb_build_object('tradeRevision',head.revision,'optionProfileRevision',NULL,'swapProfileId',NULL,'swapProfileRevision',NULL,
@@ -157,14 +155,17 @@ CREATE FUNCTION automation.close_sweep_candidates(e automation.close_sweep_enrol
   FROM settlement_data.futures_margin_adoptions a
   JOIN LATERAL(SELECT r.* FROM trading.trade_revisions r WHERE(r.catalog_id,r.trade_id)=(a.catalog_id,a.trade_id)
    AND security.ppa_visible_at(r.catalog_id,r.publication_order,r.effective_at,context,anchor.at) ORDER BY r.revision DESC LIMIT 1) head ON head.binding_id=a.binding_id
+  JOIN settlement_data.futures_margin_policies m ON(m.catalog_id,m.id,m.revision)=(a.catalog_id,a.policy_id,a.policy_revision)
+  JOIN trading.trade_revisions origin ON(origin.catalog_id,origin.trade_id,origin.revision)=(a.catalog_id,a.trade_id,a.origin_revision)
+  -- The margin journal determines only occurrences after execution, or at it when the policy includes the opening.
   JOIN settlement_data.futures_margin_policy_occurrences o ON(o.catalog_id,o.policy_id,o.policy_revision)=(a.catalog_id,a.policy_id,a.policy_revision) AND o.at<=anchor.at
+   AND(o.at>origin.execution_at OR o.at=origin.execution_at AND m.opening='include_opening_instant')
   WHERE e.futures AND a.catalog_id=e.catalog_id AND head.book_id=ANY(books)
+   AND NOT EXISTS(SELECT 1 FROM settlement_data.futures_margin_determinations d
+    WHERE(d.catalog_id,d.trade_id,d.binding_id,d.occurrence_id)=(a.catalog_id,a.trade_id,a.binding_id,o.id))
  UNION ALL
   SELECT 'option.expiry',r.trade_id,r.option_instrument_id,r.trade_id,
-   CASE WHEN EXISTS(SELECT 1 FROM trading.futures_option_events x WHERE(x.catalog_id,x.trade_id,x.kind)=(r.catalog_id,r.trade_id,'expiry'))
-     OR(SELECT x.remaining_lots FROM trading.futures_option_events x WHERE(x.catalog_id,x.trade_id)=(r.catalog_id,r.trade_id) AND x.lots IS NOT NULL
-      ORDER BY x.publication_order DESC,x.id DESC LIMIT 1)=0 THEN 'already_processed'
-    WHEN profile.revision IS NULL THEN 'configuration_required'
+   CASE WHEN profile.revision IS NULL THEN 'configuration_required'
     WHEN NOT e.physical_delivery AND EXISTS(SELECT 1 FROM settlement_data.futures_margin_policies m
      WHERE(m.catalog_id,m.id,m.revision)=(profile.catalog_id,profile.margin_policy_id,profile.margin_policy_revision) AND m.delivery_profile_id IS NOT NULL)
      THEN 'physical_delivery_excluded' ELSE 'ready' END,
@@ -172,16 +173,19 @@ CREATE FUNCTION automation.close_sweep_candidates(e automation.close_sweep_enrol
     'action','option.expiry','occurrenceId',r.trade_id,'policyId',profile.policy_id,'policyRevision',profile.policy_revision,
     'settings',jsonb_build_object('tradeRevision',profile.option_revision,'optionProfileRevision',profile.revision,'swapProfileId',NULL,'swapProfileRevision',NULL,
      'marginPolicyId',profile.margin_policy_id,'marginPolicyRevision',profile.margin_policy_revision)) END
-  FROM trading.futures_option_trade_revisions r
+  FROM(SELECT DISTINCT ON(x.trade_id) x.* FROM trading.futures_option_trade_revisions x WHERE x.catalog_id=e.catalog_id
+   AND security.ppa_visible_at(x.catalog_id,x.publication_order,x.effective_at,context,anchor.at) ORDER BY x.trade_id,x.revision DESC) r
   JOIN market_data.contracts c ON(c.catalog_id,c.revision_id,c.id)=(r.catalog_id,r.definition_revision_id,r.contract_id)
   LEFT JOIN LATERAL(SELECT s.* FROM lifecycle.option_profiles s WHERE(s.catalog_id,s.trade_id,s.action)=(r.catalog_id,r.trade_id,'option.expiry')
    ORDER BY s.revision DESC LIMIT 1) profile ON true
-  WHERE e.options AND r.catalog_id=e.catalog_id AND r.book_id=ANY(books) AND c.expiry_at<=anchor.at
-   AND security.ppa_visible_at(r.catalog_id,r.publication_order,r.effective_at,context,anchor.at)
-   AND r.revision=(SELECT max(latest.revision) FROM trading.futures_option_trade_revisions latest WHERE(latest.catalog_id,latest.trade_id)=(r.catalog_id,r.trade_id))
+  WHERE e.options AND r.book_id=ANY(books) AND c.expiry_at<=anchor.at
+   -- An expiry is recorded once; a holding whose lots are all exercised or assigned has none to expire.
+   AND NOT EXISTS(SELECT 1 FROM trading.futures_option_events x WHERE(x.catalog_id,x.trade_id,x.kind)=(r.catalog_id,r.trade_id,'expiry'))
+   AND(SELECT x.remaining_lots FROM trading.futures_option_events x WHERE(x.catalog_id,x.trade_id)=(r.catalog_id,r.trade_id) AND x.lots IS NOT NULL
+    ORDER BY x.publication_order DESC,x.id DESC LIMIT 1) IS DISTINCT FROM 0
  UNION ALL
   SELECT 'swap.determine',s.trade_id,origin.binding_id,terms.child,
-   CASE WHEN EXISTS(SELECT 1 FROM settlement_data.swap_determinations d WHERE(d.catalog_id,d.occurrence_id)=(s.catalog_id,terms.child)) THEN 'already_processed' ELSE 'ready' END,
+   'ready',
    jsonb_build_object('target',jsonb_build_object('handler','financial_swap','scopeId',s.trade_id,'bindingId',origin.binding_id),'action','swap.determine',
     'occurrenceId',terms.child,'policyId',s.policy_id,'policyRevision',s.policy_revision,
     'settings',jsonb_build_object('tradeRevision',s.origin_revision,'optionProfileRevision',NULL,'swapProfileId',s.id,'swapProfileRevision',s.revision,
@@ -193,7 +197,10 @@ CREATE FUNCTION automation.close_sweep_candidates(e automation.close_sweep_enrol
   CROSS JOIN LATERAL settlement_data.swap_payment_terms(s.catalog_id,origin.instrument_id,origin.quantity,s.membership_ordinal,s.delivery_from,s.delivery_to) terms
   WHERE e.swaps AND e.swap_due_policy='swap_period_ended_by_close_business_day_v1' AND s.catalog_id=e.catalog_id AND s.action='swap.determine'
    AND s.delivery_to<=anchor.business_date AND head.book_id=ANY(books) AND terms.child IS NOT NULL
-   AND s.revision=(SELECT max(latest.revision) FROM lifecycle.swap_profiles latest WHERE(latest.catalog_id,latest.id)=(s.catalog_id,s.id)))
+   AND s.revision=(SELECT max(latest.revision) FROM lifecycle.swap_profiles latest WHERE(latest.catalog_id,latest.id)=(s.catalog_id,s.id))
+   -- A determined period's native occurrence is keyed by trade, membership and period.
+   AND NOT EXISTS(SELECT 1 FROM settlement_data.swap_occurrences so JOIN settlement_data.swap_determinations d ON(d.catalog_id,d.occurrence_id,d.trade_id)=(so.catalog_id,so.id,so.trade_id)
+    WHERE(so.catalog_id,so.trade_id,so.membership_ordinal,so.delivery_from,so.delivery_to)=(s.catalog_id,s.trade_id,s.membership_ordinal,s.delivery_from,s.delivery_to)))
  SELECT due.action,due.trade_id,due.binding_id,due.occurrence_id,due.state,CASE WHEN due.state='ready' THEN due.definition END FROM due
  WHERE after_action IS NULL OR(due.action,due.trade_id::text,due.binding_id::text,due.occurrence_id::text)>(after_action,after_trade::text,after_binding::text,after_occurrence::text)
  ORDER BY due.action,due.trade_id::text,due.binding_id::text,due.occurrence_id::text
@@ -212,7 +219,7 @@ CREATE FUNCTION automation.require_close_sweep_scan_result(run uuid,outcome json
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE result automation.close_sweep_scan_results;BEGIN
  SELECT * INTO result FROM automation.close_sweep_scan_results WHERE run_id=run;
- IF result.run_id IS NULL OR outcome IS DISTINCT FROM automation.close_sweep_scan_outcome(result) THEN RAISE EXCEPTION 'close_sweep_scan';END IF;
+ IF result.run_id IS NULL OR outcome IS DISTINCT FROM automation.close_sweep_scan_outcome(result) THEN RAISE EXCEPTION 'lifecycle_schedule_result';END IF;
 END$$;
 
 -- A child admitted under a sweep run must be the exact ready assessment of that run's close.
@@ -222,7 +229,7 @@ DECLARE parent automation.jobs;r automation.runs;p automation.lifecycle_profiles
 BEGIN
  r=automation.lock_lifecycle_run();SELECT * INTO parent FROM automation.jobs WHERE id=r.job_id;
  SELECT * INTO p FROM automation.lifecycle_profiles WHERE id=parent.lifecycle_profile_id;
- IF p.handler IS DISTINCT FROM 'lifecycle_close_sweep' OR parent.state<>'active' THEN RAISE EXCEPTION 'close_sweep_dispatch_scope' USING ERRCODE='42501';END IF;
+ IF p.handler IS DISTINCT FROM 'lifecycle_close_sweep' OR parent.state<>'active' THEN RAISE EXCEPTION 'lifecycle_close_sweep_dispatch' USING ERRCODE='42501';END IF;
  PERFORM automation.require_lifecycle_settings(p);
  SELECT * INTO e FROM automation.close_sweep_enrollments WHERE profile_id=p.id;
  SELECT * INTO a FROM automation.close_sweep_assessments x WHERE x.run_id=r.id AND x.state='ready'
@@ -232,7 +239,7 @@ BEGIN
   OR(schedule->>'timeoutSeconds')::integer IS DISTINCT FROM e.child_timeout_seconds OR(schedule->>'maximumAttempts')::integer IS DISTINCT FROM e.child_maximum_attempts
   OR(schedule->>'expiresAt')::timestamptz IS DISTINCT FROM parent.expires_at OR(schedule->>'dueAt')::timestamptz>clock_timestamp()
   OR(SELECT count(*) FROM automation.close_sweep_children c WHERE c.run_id=r.id)>=e.dispatch_limit
- THEN RAISE EXCEPTION 'close_sweep_dispatch_scope' USING ERRCODE='42501';END IF;
+ THEN RAISE EXCEPTION 'lifecycle_close_sweep_dispatch' USING ERRCODE='42501';END IF;
  RETURN parent;
 END$$;
 
@@ -245,19 +252,24 @@ BEGIN
  PERFORM automation.lock_gas_billing_owner();
  r=automation.lock_lifecycle_run();SELECT * INTO j FROM automation.jobs WHERE id=r.job_id FOR UPDATE;
  SELECT * INTO p FROM automation.lifecycle_profiles WHERE id=j.lifecycle_profile_id;
- IF p.handler IS DISTINCT FROM 'lifecycle_close_sweep' OR j.state<>'active' THEN RAISE EXCEPTION 'close_sweep_scope' USING ERRCODE='42501';END IF;
+ IF p.handler IS DISTINCT FROM 'lifecycle_close_sweep' OR j.state<>'active' THEN RAISE EXCEPTION 'lifecycle_schedule_scope' USING ERRCODE='42501';END IF;
  PERFORM automation.require_lifecycle_settings(p);
  SELECT * INTO e FROM automation.close_sweep_enrollments WHERE profile_id=p.id;
  SELECT * INTO g FROM automation.close_sweep_progress WHERE profile_id=p.id FOR UPDATE;
- SELECT * INTO result FROM automation.close_sweep_scan_results WHERE run_id=r.id;
- IF FOUND THEN RETURN automation.close_sweep_scan_outcome(result);END IF;
  anchor=automation.close_sweep_close(p.id);
  result.run_id=r.id;result.profile_id=p.id;result.catalog_id=p.catalog_id;result.close_id=anchor.id;result.recorded_at=clock_timestamp();
  IF anchor.id IS NULL THEN
   result.items=0;result.dispatched=0;result.backpressure=false;result.more=false;
   INSERT INTO automation.close_sweep_scan_results SELECT(result).*;RETURN automation.close_sweep_scan_outcome(result);
  END IF;
- IF anchor.business_date IS DISTINCT FROM r.input_business_on THEN RAISE EXCEPTION 'occurrence_inputs_conflict';END IF;
+ -- Another close became the next one after this run's inputs were admitted for its day: record an empty page
+ -- and let the next run admit that close's day.
+ IF anchor.business_date IS DISTINCT FROM r.input_business_on THEN
+  result.close_id=NULL;result.items=0;result.dispatched=0;result.backpressure=false;result.more=true;
+  INSERT INTO automation.close_sweep_scan_results SELECT(result).*;RETURN automation.close_sweep_scan_outcome(result);
+ END IF;
+ -- The page cursor belongs to the close in progress; a replaced close in progress starts its replacement afresh.
+ IF g.close_id IS DISTINCT FROM anchor.id THEN g.after_action=NULL;g.after_trade_id=NULL;g.after_binding_id=NULL;g.after_occurrence_id=NULL;END IF;
  SELECT array_agg(book_id ORDER BY book_id) INTO books FROM automation.close_sweep_books WHERE profile_id=p.id;
  PERFORM 1 FROM security.principals WHERE id=j.owner_id FOR UPDATE;
  SELECT greatest(0,64-count(*)) INTO available FROM automation.jobs task WHERE task.owner_id=j.owner_id AND(task.state IN('active','paused','blocked')
@@ -269,8 +281,15 @@ BEGIN
   a.occurrence_id=c.occurrence_id;a.state=c.state;a.definition=c.definition;
   INSERT INTO automation.close_sweep_assessments SELECT(a).*;
   IF a.state<>'ready' THEN CONTINUE;END IF;
-  SELECT x.job_id INTO existing FROM automation.close_sweep_children x
-   WHERE(x.profile_id,x.close_id,x.action,x.trade_id,x.binding_id,x.occurrence_id)=(p.id,anchor.id,a.action,a.trade_id,a.binding_id,a.occurrence_id);
+  -- One child per close; across closes, a child still waiting or awaiting a person's action stands for the
+  -- occurrence. A failed child does not, so the next close retries the occurrence.
+  existing=NULL;
+  SELECT x.job_id INTO existing FROM automation.close_sweep_children x JOIN automation.close_sweep_enrollments owner ON owner.profile_id=x.profile_id
+   JOIN automation.jobs child ON child.id=x.job_id
+   WHERE owner.id=e.id AND(x.action,x.trade_id,x.binding_id,x.occurrence_id)=(a.action,a.trade_id,a.binding_id,a.occurrence_id)
+    AND(x.close_id=anchor.id OR child.state IN('active','paused') OR child.state='completed' AND EXISTS(SELECT 1 FROM automation.lifecycle_results done
+     JOIN automation.runs run ON run.id=done.run_id WHERE run.job_id=child.id AND done.mode IN('manual','review')))
+   ORDER BY x.close_id=anchor.id DESC,child.created_at DESC LIMIT 1;
   IF existing IS NOT NULL THEN
    INSERT INTO automation.close_sweep_dispatch_results VALUES(r.id,a.action,a.trade_id,a.binding_id,a.occurrence_id,'existing_job',NULL,existing);CONTINUE;
   END IF;
@@ -327,7 +346,7 @@ $$;
 CREATE FUNCTION automation.seal_close_sweep_scan() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM automation.lifecycle_results x WHERE x.run_id=NEW.run_id AND x.mode='discovery') THEN RAISE EXCEPTION 'close_sweep_scan';END IF;
+ IF NOT EXISTS(SELECT 1 FROM automation.lifecycle_results x WHERE x.run_id=NEW.run_id AND x.mode='discovery') THEN RAISE EXCEPTION 'lifecycle_schedule_result';END IF;
  RETURN NEW;
 END$$;
 CREATE CONSTRAINT TRIGGER close_sweep_scan_sealed AFTER INSERT ON automation.close_sweep_scan_results
@@ -335,7 +354,7 @@ CREATE CONSTRAINT TRIGGER close_sweep_scan_sealed AFTER INSERT ON automation.clo
 CREATE FUNCTION automation.seal_close_sweep_child() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
- IF NOT EXISTS(SELECT 1 FROM automation.close_sweep_scan_results x WHERE x.run_id=NEW.run_id) THEN RAISE EXCEPTION 'close_sweep_scan';END IF;
+ IF NOT EXISTS(SELECT 1 FROM automation.close_sweep_scan_results x WHERE x.run_id=NEW.run_id) THEN RAISE EXCEPTION 'lifecycle_schedule_result';END IF;
  RETURN NEW;
 END$$;
 CREATE CONSTRAINT TRIGGER close_sweep_child_sealed AFTER INSERT ON automation.close_sweep_children
@@ -410,6 +429,7 @@ BEGIN
   OR NOT('futures.margin'=ANY(actions)) AND(source->'futuresPolicyId' IS DISTINCT FROM 'null'::jsonb OR source->'futuresPolicyRevision' IS DISTINCT FROM 'null'::jsonb)
   OR('swap.determine'=ANY(actions))<>(source->>'swapDuePolicy' IS NOT DISTINCT FROM 'swap_period_ended_by_close_business_day_v1')
   OR NOT('swap.determine'=ANY(actions)) AND source->'swapDuePolicy' IS DISTINCT FROM 'null'::jsonb
+  OR(source->>'physicalDelivery')::boolean AND NOT actions&&ARRAY['futures.margin','option.expiry']
  THEN RAISE EXCEPTION 'close_sweep_enrollment';END IF;
  IF 'option.expiry'=ANY(actions) AND NOT security.has_permission('BookTrade')
   OR(source->>'physicalDelivery')::boolean AND NOT(security.has_permission('ReadGasOwnedHoldings') AND security.has_permission('RecordGasOwnedHoldings'))
@@ -464,7 +484,9 @@ BEGIN
  INSERT INTO automation.lifecycle_profiles SELECT(p).*;
  INSERT INTO automation.close_sweep_enrollments SELECT(e).*;
  INSERT INTO automation.close_sweep_books SELECT p.id,catalog,b FROM unnest(books)b;
- INSERT INTO automation.close_sweep_progress(profile_id,catalog_id) VALUES(p.id,catalog);
+ -- A revision of the same session continues after the closes already swept; outstanding occurrences stay due.
+ INSERT INTO automation.close_sweep_progress(profile_id,catalog_id,swept_order) VALUES(p.id,catalog,
+  coalesce((SELECT g.swept_order FROM automation.close_sweep_progress g WHERE g.profile_id=old.profile_id AND old.session_code=e.session_code),0));
  j.lifecycle_profile_id=p.id;
  IF NOT automation.authorized(j) THEN RAISE EXCEPTION 'job_denied' USING ERRCODE='42501';END IF;
  IF old.id IS NULL THEN INSERT INTO automation.jobs SELECT(j).*;
@@ -1004,6 +1026,15 @@ BEGIN
  INSERT INTO automation.lifecycle_commands VALUES(c.tenant_id,c.workspace_id,c.actor_id,operation,until_at);
  RETURN jsonb_build_object('outcome',response,'authorityUntil',until_at);
 END$function$;
+
+CREATE OR REPLACE FUNCTION security.trading_access(catalog uuid, permission text)
+ RETURNS boolean
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ SELECT security.has_permission(permission) AND security.market_access(catalog,'ReadMarketData') AND (permission NOT IN('AmendTrade','BookTrade','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings') OR NOT automation.gas_billing_discovery_context());
+$function$;
 
 CREATE OR REPLACE FUNCTION automation.lifecycle_job_result(job uuid)
  RETURNS jsonb

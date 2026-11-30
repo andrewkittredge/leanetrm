@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D486: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
+expiry and swap period occurrences of its books at each recorded close in force for one
+session, under each trade's saved policy. SQL lists, assesses and dispatches every page;
+unconfigured options and excluded physical occurrences are reported, never defaulted.
+See [close-triggered sweeps](automation.md#close-triggered-lifecycle-sweeps-d486).
+
 D485: an interactive standard preview runs the real lifecycle scheduler per
 catalog with a least-privilege service identity and explicit synthetic demo
 policies (option expiry automatic; margin, swap determination and gas billing on

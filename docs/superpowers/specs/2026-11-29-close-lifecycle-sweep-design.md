@@ -1,6 +1,7 @@
 # Close-triggered lifecycle sweep (D486)
 
-Status: design for owner review, 2026-11-29; migration 0431 and its native checks implemented. Synthetic examples only. Nothing
+Status: implemented locally as D486 (migration 0431, worker route, Jobs form); qualification
+is recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d486). Synthetic examples only. Nothing
 here is implemented until the verification section records it.
 
 ## Intent
@@ -21,9 +22,9 @@ reported, never defaulted.
    calendar: the session's calendar already admits closes only on its business
    days, and the next close covers anything that fell due before it.
 3. **Replaced closes.** When a newer close replaces the one in force for a session
-   and day, the new close is swept again. Occurrences already dispatched for an
-   earlier close are reported; native idempotency acknowledges identical facts
-   and refuses conflicting ones visibly.
+   and day, the new close is swept again. A child still waiting or awaiting a
+   person's action stands for its occurrence at later closes; a failed one is
+   retried at the next close.
 4. **Actions.** `futures.margin`, `option.expiry` and `swap.determine`; an
    enrollment selects any non-empty subset.
 5. **Cadence.** An explicit polling interval of 60 to 3,600 seconds per enrollment.
@@ -81,12 +82,15 @@ submits nothing it derived itself.
    - futures: adopted margin occurrences with `at <= close.at` in enrolled books;
    - options: held option trades whose contract `expiry_at <= close.at`;
    - swaps: configured swap periods with `delivery_to <= close.business_date`.
-3. **Assessment** of each candidate, recorded before any dispatch:
-   `already_processed` (a native outcome exists: an expiry event or no remaining lots,
-   a margin determination, a swap determination), `configuration_required` (no option
-   profile), `physical_delivery_excluded`, or `ready` with the exact child definition.
+3. **Assessment** of each candidate, recorded before any dispatch. Occurrences with a
+   native outcome (an expiry event or no remaining lots, a margin determination, a swap
+   determination) are not listed, and margin occurrences count only after the trade's
+   execution, as the margin journal does. The rest are `configuration_required` (no
+   option profile), `physical_delivery_excluded`, or `ready` with the exact child
+   definition.
 4. **Dispatch.** A ready candidate without a child for (enrollment, close, action,
-   trade, binding, occurrence) becomes a one-off child anchored to that close, under the
+   trade, binding, occurrence), and without a waiting or review-pending child from an
+   earlier close, becomes a one-off child anchored to that close, under the
    trade's own policy (futures: the enrollment's). Child admission accepts only that
    exact assessment of the running page. The dispatch limit and owner quota defer the
    rest with backpressure; a product refusal of one child is recorded and the page
@@ -121,20 +125,20 @@ for the `lifecycle_close_sweep` handler, each guarded by the digest it replaces.
 ## Reads and UI
 
 Jobs gains **Close lifecycle sweep** beside Daily gas processing: books, session,
-window, actions, futures policy, limits and interval, with Preview before Enroll.
+window, actions, futures policy, physical delivery, limits and interval, every one
+chosen explicitly. A preview of the first page is not built.
 The job's details list each swept close with its assessments and dispatched
 children. An EOD status view across sessions is the next step, not this one.
 
 ## Verification
 
-- Native: enrollment admission and idempotency; authority (owner, service,
-  missing `BookTrade`); cursor across closes; a replaced close swept again;
-  child uniqueness; dispatch limit and quota backpressure; refused page
-  tampering; guarded helper digests.
-- Real worker: a recorded close dispatches an automatic option expiry and a
-  review futures margin child, both completed by the scheduler.
-- Preview HTTP: enroll over HTTP, record a close, observe the children complete.
-- Browser: the Jobs form, preview and enrollment.
+Recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d486):
+enrollment shapes and idempotency, choices, paging and backpressure, retry, idle pages,
+replacement, pending children across closes, futures, swaps, physical delivery, guarded
+helpers and the real worker binary for an option expiry, plus the Jobs form in a browser
+test and the interactive preview. Not yet tested: owner-quota backpressure, a missing
+`BookTrade` or gas holdings refusal, a review futures margin child completed by the real
+worker, and an HTTP check of a sweep dispatching children in the preview.
 
 ## Known limits
 

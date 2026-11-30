@@ -500,7 +500,8 @@ consumer. Its processing instant/business date replace the recorded-close input
 only for that product. Exact source policies and retained booking terms drive
 the shared billing/reconciliation operation. Recurring scopes use existing
 jobs/runs, first-admitted inputs, owner quotas and one-off children; they do not
-generalize the close-based tasks below into recurring financial calendars.
+generalize the close-based tasks below into recurring financial calendars;
+D486 sweeps add recurring close-triggered dispatch of those tasks.
 See [gas processing](gas-cash-billing.md#reconciliation-and-scheduled-processing-d459)
 for fixed-window reassessment, backpressure, updates and partial result semantics.
 
@@ -611,3 +612,55 @@ Remaining work:
   lifecycle runtime files. Enabling either is a separately reviewed release step.
 - The lifecycle runtime is still configured through variables named for pilot
   closes (`OPENETRM_PILOT_RUNTIME_CONNECTION_FILE`, `OPENETRM_PILOT_MANIFEST_FILE`).
+
+## Close-triggered lifecycle sweeps (D486)
+
+**Jobs → Close lifecycle sweep** enrolls one close session, a business-day window
+of at most 366 days, explicit books and actions (futures margin, listed-option
+expiry, swap period determination), the futures margin policy when futures are
+swept, whether physically delivered occurrences are dispatched, page and dispatch
+limits, child timeout and attempts, and a polling interval of 60 to 3,600
+seconds. `GET /api/lifecycle/sweeps/choices` lists the sessions, the books visible
+now, the latest futures margin policies and the caller's permissions;
+`POST /api/lifecycle/sweeps/enroll` saves through
+`automation.save_close_sweep_enrollment`, idempotently by request id.
+
+The scheduler claims a due enrollment like any lifecycle task. For a sweep, the
+worker calls `automation.run_close_sweep_page()` and publishes its outcome as the
+run's discovery result in the same transaction; SQL alone lists, assesses and
+dispatches the page:
+
+- The page works on the close in progress, else the oldest close in force for the
+  session whose business day is in the window and whose publication order is above
+  the last close swept. A replaced close is left, including one in progress; its
+  replacement is swept in turn.
+- Trades are read at the run's admitted context and the close instant. Candidates
+  are adopted margin occurrences after the trade's execution (or at it when the
+  policy includes the opening) and at or before the close instant, held options
+  whose contract expired by then, and configured swap periods ended by the close's
+  business day. Occurrences with a native outcome are not listed.
+- Each candidate is recorded as `ready`, `configuration_required` (an option without
+  a profile) or `physical_delivery_excluded` before any dispatch.
+  A ready one becomes a one-off child anchored to that close, under the trade's
+  own policy (futures: the enrollment's); `automation.create_lifecycle_job_scoped`
+  admits a sweep child only as that exact assessment of the running page.
+- One child exists per enrollment, close and occurrence, and a child still waiting or
+  awaiting a person's action stands for its occurrence at later closes; a failed
+  child does not, so the next close retries it. A product refusal of one
+  child is recorded and the page continues; authority and fence failures abort the
+  page and keep its cursor. The dispatch limit and owner quota defer the rest and
+  retry in 60 seconds; a full page continues in a second; a finished close
+  advances the enrollment and the next close follows in a second, otherwise the
+  enrollment waits for its interval.
+
+Scan runs have trade and gas holdings writes denied and cannot execute native
+actions. A revision of the same session continues after the closes already swept. Children run under the ordinary owner, delegator and service
+intersection. A sweep carries `BookTrade` when it sweeps options and the gas
+holdings permissions when it dispatches physical delivery; a child inherits that
+capability set. The job's lifecycle outcome states the session, window, actions
+and close swept through, and lists every assessed occurrence in a table.
+
+Remaining work: book- or desk-level policies in place of per-trade configuration,
+a report of business days whose cutoff passed without a recorded close, an
+end-of-day status view across sessions, and the unclaimed-task starvation recorded
+under D485, which applies to sweep children too.

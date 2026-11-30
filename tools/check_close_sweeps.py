@@ -13,7 +13,7 @@ GUARDED=('automation.lifecycle_permissions(uuid)','automation.require_gas_billin
     'automation.lock_gas_billing_owner()','automation.require_lifecycle_settings(automation.lifecycle_profiles)',
     'automation.lifecycle_definition(automation.lifecycle_profiles)','automation.admit_occurrence_inputs()','automation.capture_lifecycle_source()',
     'automation.require_lifecycle_action_scope(uuid,text,jsonb,boolean)','automation.publish_lifecycle_result(text,jsonb,jsonb)',
-    'automation.finish_lifecycle_result()','automation.create_lifecycle_job_scoped(uuid,jsonb,uuid)','automation.lifecycle_job_result(uuid)')
+    'automation.finish_lifecycle_result()','automation.create_lifecycle_job_scoped(uuid,jsonb,uuid)','security.trading_access(uuid,text)','automation.lifecycle_job_result(uuid)')
 
 
 def upgrade_checks(query,migration):
@@ -79,27 +79,27 @@ def enrollment(source,**schedule):
 def save(call,catalog,body):return json.loads(call(f"SELECT automation.save_close_sweep_enrollment('{catalog}',{literal(body)})::text;"))['outcome']
 
 
-def swap_checks(query,manifest,call,*,close,book_swap,profile,policy_id,period_end):
+def swap_checks(query,manifest,call,*,close,book_swap,profile,policy_id,record_close):
     """A swap-only sweep of its own book: a January period is not due at a mid-January close; at the first close on or
-    after its end it is dispatched and determined."""
+    after its end it is dispatched and determined; a later close does not list it again."""
     catalog=manifest['catalogId'];book=str(uuid4())
     query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic close sweep swaps',publication_order,effective_at FROM trading.books "
           f"WHERE(catalog_id,id)=('{catalog}',(SELECT book_id FROM trading.swap_trade_revisions WHERE catalog_id='{catalog}' ORDER BY publication_order LIMIT 1));")
     booked=book_swap(book)
     call(f"SELECT lifecycle.save_swap_profile('{catalog}',{literal({**profile,'operationId':str(uuid4()),'profileId':str(uuid4()),'tradeId':booked['tradeId'],'expectedRevision':0,'policyId':policy_id})});")
     job=save(call,catalog,enrollment(dict(session='synthetic_swap_lifecycle_close',bookIds=[book],actions=['swap.determine'],futuresPolicyId=None,futuresPolicyRevision=None,
-        swapDuePolicy='swap_period_ended_by_close_business_day_v1',physicalDelivery=False,pageLimit=8,dispatchLimit=8,**{'from':'2021-01-15','to':'2021-02-02'})))['id']
+        swapDuePolicy='swap_period_ended_by_close_business_day_v1',physicalDelivery=False,pageLimit=8,dispatchLimit=8,**{'from':'2021-01-15','to':'2021-02-03'})))['id']
     _,early=page(query,manifest,job)
     assert (early['closeId'],early['items'],early['more'])==(close,0,False),early
-    ended=period_end();due_now(query,job)
+    ended=record_close('2021-02-01');due_now(query,job)
     _,swept=page(query,manifest,job)
     assert swept['closeId']==ended and [(d['tradeId'],d['assessment'],d['state']) for d in swept['dispatch']]==[(booked['tradeId'],'ready','queued')],swept
     process(query,manifest,call,swept['dispatch'][0]['jobId'])
     assert query(f"SELECT count(*) FROM settlement_data.swap_determinations WHERE(catalog_id,trade_id)=('{catalog}','{booked['tradeId']}');")=='1'
-    due_now(query,job)
+    later=record_close('2021-02-02');due_now(query,job)
     _,after=page(query,manifest,job)
-    assert after['closeId'] is None and after['items']==0,after
-    print('PASS close sweep swaps: a period is not due before its end; at the first close after it it is dispatched and determined once',flush=True)
+    assert (after['closeId'],after['items'],after['dispatched'])==(later,0,0),after
+    print('PASS close sweep swaps: a period is not due before its end, is dispatched and determined at the first close after it, and is not listed again',flush=True)
 
 
 def checks(query,manifest):
@@ -122,7 +122,7 @@ def checks(query,manifest):
     def option_enrollment(**changes):
         source=dict(session='synthetic_option_task_close',bookIds=[prepared['book']],actions=['futures.margin','option.expiry'],
             futuresPolicyId=futures_policy['policyId'],futuresPolicyRevision=1,swapDuePolicy=None,physicalDelivery=True,pageLimit=8,dispatchLimit=1,
-            **{'from':day.isoformat(),'to':(final_day+timedelta(days=1)).isoformat()})
+            **{'from':day.isoformat(),'to':(final_day+timedelta(days=3)).isoformat()})
         body=enrollment({k:changes.get(k,v) for k,v in source.items()},**{k:v for k,v in changes.items() if k not in source})
         return body
     enroll=lambda body:save(call,catalog,body)
@@ -168,12 +168,12 @@ def checks(query,manifest):
     due_now(query,job)
     _,second=page(query,manifest,job)
     by_trade={d['tradeId']:(d['assessment'],d['state']) for d in second['dispatch']}
-    assert by_trade=={queued[0]['tradeId']:('already_processed',None),deferred[0]['tradeId']:('ready','queued'),unconfigured['tradeId']:('configuration_required',None)},second
+    assert by_trade=={deferred[0]['tradeId']:('ready','queued'),unconfigured['tradeId']:('configuration_required',None)},second
     assert (second['dispatched'],second['backpressure'],second['more'])==(1,False,False),second
     order=query(f"SELECT publication_order FROM market_data.market_closes WHERE id='{close}';")
     assert query(f"SELECT coalesce(close_id::text,'none')||'|'||swept_order FROM automation.close_sweep_progress WHERE profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{job}');")=='none|'+order
     process(query,manifest,call,next(d['jobId'] for d in second['dispatch'] if d['state']=='queued'))
-    print('PASS close sweep retry: an executed expiry is already processed, the deferred one is dispatched and the close is swept through',flush=True)
+    print('PASS close sweep retry: an executed expiry is no longer listed, the deferred one is dispatched and the close is swept through',flush=True)
 
     due_now(query,job)
     _,idle=page(query,manifest,job)
@@ -194,7 +194,7 @@ def checks(query,manifest):
     due_now(query,job)
     _,replaced=page(query,manifest,job,forge=forged)
     assert replaced['closeId']==replacement and replaced['dispatched']==0 and not replaced['backpressure'],replaced
-    assert sorted(d['assessment'] for d in replaced['dispatch'])==['already_processed','already_processed','configuration_required'],replaced
+    assert [(d['tradeId'],d['assessment']) for d in replaced['dispatch']]==[(unconfigured['tradeId'],'configuration_required')],replaced
     print('PASS close sweep replacement: a corrected close in force is swept again without repeating processed expiries; a child submitted outside the page is refused',flush=True)
 
     later=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic final margin close','synthetic_option_task_close',"
@@ -208,6 +208,19 @@ def checks(query,manifest):
         f"JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id WHERE j.id='{next(d['jobId'] for d in margins if d['state']=='queued')}';"))
     assert margin_child==dict(handler='futures',policy=futures_policy['policyId'],close=later,margin=margin['id']),margin_child
     print('PASS close sweep futures margin: exercise-created futures come due at a later close and are dispatched under the enrollment futures policy',flush=True)
+
+    # A child awaiting its run stands for its occurrence at every later close; nothing is dispatched twice.
+    pause=lambda jobs:query("UPDATE automation.jobs SET state='paused' WHERE id IN("+','.join(f"'{j}'" for j in jobs)+");")
+    pause([d['jobId'] for d in margins if d['state']=='queued']);due_now(query,job)
+    _,rest=page(query,manifest,job)
+    assert sorted(d['state'] for d in rest['dispatch'] if d['action']=='futures.margin')==['existing_job','queued'] and not rest['backpressure'],rest
+    pause([d['jobId'] for d in rest['dispatch'] if d['state']=='queued'])
+    following=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic following close','synthetic_option_task_close',"
+        f"'{(final_day+timedelta(days=1)).isoformat()}','{(final_day+timedelta(days=1)).isoformat()}T{prepared['option_at'][11:]}',{lit(prepared['pins'])},{lit(prepared['members'])});")
+    due_now(query,job)
+    _,pending=page(query,manifest,job)
+    assert pending['closeId']==following and pending['dispatched']==0 and sorted(d['state'] for d in pending['dispatch'] if d['action']=='futures.margin')==['existing_job','existing_job'],pending
+    print('PASS close sweep pending work: children still waiting stand for their occurrences at a later close; none is dispatched again',flush=True)
 
     # A sweep enrolled without physical delivery reports physically delivered occurrences and dispatches none of them.
     query(f"UPDATE automation.jobs SET state='paused' WHERE id='{job}' OR id IN(SELECT job_id FROM automation.close_sweep_children WHERE profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{job}'));")
@@ -245,7 +258,7 @@ def checks(query,manifest):
     run_once()
     later_scan=json.loads(query(f"SELECT automation.close_sweep_scan_outcome(s)::text FROM automation.close_sweep_scan_results s JOIN automation.runs r ON r.id=s.run_id "
         f"WHERE r.job_id='{worker}' ORDER BY s.recorded_at DESC LIMIT 1;"))
-    assert later_scan['closeId']==later and later_scan['dispatched']==0 and {d['tradeId']:d['assessment'] for d in later_scan['dispatch']}[held['tradeId']]=='already_processed',later_scan
+    assert later_scan['closeId']==later and later_scan['dispatched']==0 and held['tradeId'] not in [d['tradeId'] for d in later_scan['dispatch']],later_scan
     print('PASS close sweep worker: the real scheduler sweeps a recorded close, dispatches the expiry and exercises it into its future, then reports it processed',flush=True)
 
 

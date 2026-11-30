@@ -1,5 +1,33 @@
 # Local verification and continuous integration
 
+## Close-triggered lifecycle sweeps (D486)
+
+Local runs on 2026-11-29 on base `ecf827e2` with D485, macOS arm64, PostgreSQL 18
+(Homebrew), .NET 10.0.402 Debug, Node 24, Chrome for Testing, each database check in its
+own disposable cluster with synthetic data, one at a time. Final results follow the
+independent review fixes listed below.
+
+| Run | Result |
+| --- | --- |
+| `tools/check_close_sweeps.py` before migration 0431 | exit 1: `save_close_sweep_enrollment` does not exist |
+| `tools/check_close_sweeps.py` | exit 0, 37 PASS: refused enrollment shapes and idempotent request; choices; a first page dispatching one expiry, deferring one by the dispatch limit and reporting one unconfigured; retry after execution with the executed expiry no longer listed; idle page; replaced close swept again; a child submitted outside the page refused; exercise-created futures dispatched at a later close under the enrollment policy; waiting children standing for their occurrences at a following close; physical delivery excluded when not enrolled; the built worker binary sweeping, dispatching and exercising; migration guards refusing 14 altered helpers and a changed profile shape |
+| `tools/check_lifecycle_swaps.py` | exit 0, 131 PASS, including a swap period not due mid-period, dispatched and determined once at the first close after its end, and not listed at a later close |
+| `check_lifecycle_scheduling`, `check_lifecycle_actions` after the fixes; `check_lifecycle_option_scheduling`, `check_lifecycle_scheduled_bookings`, `check_lifecycle_option_expiries`, `check_european_option`, `check_futures_physical_delivery` before them | exit 0: 116, 79, 25, 37, 32, 30 and 79 PASS |
+| `run_preview.py --check --gas-billing-check` | exit 0, 139 PASS (it first exposed a variable that shadowed the gas branch's `scan` alias, since fixed) |
+| `python3 -m unittest discover -s tests -p 'test_*.py'` | 221 OK |
+| `node --test` web suite | 2,535 pass; the 10 failures are the typed day quantity checks that fail on unchanged master in this browser; the sweep form, Jobs, report and gas scope tests pass (13/13 after the last edits) |
+| Interactive preview with `--with-exchange` | a sweep enrolled from the Jobs form as the trader; the preview scheduler swept the demo closes through business day 2020-12-18 and the job's outcome listed its session, actions and last close |
+
+The independent review found, and this increment fixes: determined swap periods
+matched by the wrong identity; margin occurrences before execution listed although the
+journal never determines them; waiting or review-pending occurrences dispatched again at
+every later close; the full history re-listed at every close; unclassified sweep errors
+and an admission race ending in a blocked job; a revision restarting the close cursor; gas
+holdings writes allowed during a physical-delivery scan; a replaced close in progress
+still swept; an uncertain enrollment lost on reload; and an unvalidated report payload.
+Hosted and Swarm deployments were not changed or exercised. The demo dataset has no
+adopted margin policies or swap profiles, so the interactive sweep dispatched no child.
+
 ## Preview lifecycle scheduler (D485)
 
 Local runs on 2026-11-29 on base `ecf827e2`, macOS arm64, PostgreSQL 18 (Homebrew),
