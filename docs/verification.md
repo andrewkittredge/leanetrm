@@ -10,8 +10,69 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 to D490 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 to D490 and D495 checks below qualify committed capability
 that was not yet deployed there.
+
+## Rights across a running amendment (D495)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migration 0442
+applied after 0440. All data is synthetic. These are local results, not
+production activation.
+
+The gas swing check books a January trade of 1 000 a day with a daily-only
+right between 900 and 1 100 and a payment at 3, elects 1 050 for 2 and
+20 January, and amends it at the 18 December frame from 16 January at 3.05.
+The ticket offers the amendment from a gas day despite the election. The
+unwithdrawn 20 January election refuses with `gas_amendment_elected`; once it
+is withdrawn the amendment is made, the withdrawal staying with the kept
+binding. The kept binding then accepts an election for 3 January and refuses
+one for 20 January on `day`; the successor accepts one for 21 January. Each
+binding is worth exactly a separately booked twin with the same terms and
+elections over only its days: 1 645 for 1 to 15 January and 870 for 16 to
+31 January. A risk job values both bindings at the same amounts. A trade
+whose right has a monthly total refuses the same day with
+`gas_amendment_rights`.
+
+The gas exercise check books a daily physical right over 13 to 15 January.
+An exercised 15 January instruction refuses an amendment from 14 January until
+it is withdrawn. Afterwards the kept binding instructs 13 January and refuses
+14 January, the successor instructs 14 and 15 January, the ticket lists only
+the kept binding's group, and each binding is worth its twin: 2 000 and 1 000.
+A delivery-month group over 13 to 15 January refuses an amendment from
+14 January with `gas_amendment_rights`; a trade with monthly groups on each
+side of 1 February is amended from that day.
+
+Managed checks value complementary coverages of one instrument: for daily-only
+and monthly changed-day-count swing rights cut between their periods, and for
+daily exercise groups with exercised, abandoned and undecided days, the parts
+add up exactly to the uncut value, measure by measure. A coverage that cuts a
+monthly group, a monthly count or a term total refuses with
+`physical_lifecycle_coverage`, and so does one holding none of the right's
+days. Narrowing the valuation refusal alone, without restricting the rights to
+the binding's days, double counts the swing right and fails to find the
+exercise payment rows outside the coverage. Without the change, the new
+checks fail where the amendment refuses every trade with a right
+(`gas_amendment_rights`): the exercise check on the month-boundary amendment and
+the swing check on the withdrawn-election amendment.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 182 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,988 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+
+Not exercised: an undecided exercise group on an amended trade through the API
+(the managed check values one); a second amendment of a trade with rights; a
+swing source that starts after the effective day, whose kept binding governs
+none of its days and refuses valuation; and the ticket's swing action for a
+kept binding, which still lists the days it no longer governs and is refused
+for them when recorded.
 
 ## Imbalance cash-out across a running amendment (D490)
 
