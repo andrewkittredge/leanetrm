@@ -1,15 +1,16 @@
 import type {setupFacilityQuantities} from './facility-quantities-view.js';
 import {setupTabs} from './side-panel.js';
 import {renderRegularTable} from './regular-table.js';
-import {displayExactInstant} from './market-view.js';
+import {displayExactInstant,referenceName,displayName,distinctChoices} from './market-view.js';
 
 type Path={pipeline:string;zone:string;point:string;product:string;unit:string;quantityCode:string;direction:string;referenceCatalogId:string;referenceRevisionId:string};
 type Stage={reported:number;provisional:number;withdrawn:number;quantity:string|null;reportedQuantity:string|null};
 type Row={path:Path;period:string;occurrences:number;contracted:string;nominated:Stage;submitted:Stage;confirmed:Stage;scheduled:Stage;allocated:Stage;submittedLessScheduled:string|null};
 type Fact={quantity:string|null;status:string}|null;
 type Source={path:Path;day:string;start:string;end:string;reference:string;side:string;tradeId:string;revision:number;contracted:string;nominated:Fact;submitted:Fact;requests:{externalReference:string;submittedAt:string}[]|null;confirmed:Fact;scheduled:Fact;allocated:Fact};
-type Balance={pipeline:string;account:string;unit:string;day:string;amount:string|null;reason:string|null;referenceRevisionId:string;referenceCatalogId:string};
-type Report={context:{knownAt:string};at:string;pipelines:Row[];rows:Row[];sources:Source[];balances:Balance[];entitlements:{id:string;label:string}[];capacity:{ready:boolean;unit:string;tables:{columns:string[];rows:string[][];instantColumns:number[]}[]}|null};
+type PathLabel=Pick<Path,'pipeline'|'zone'|'point'|'product'|'referenceCatalogId'|'referenceRevisionId'>&{pipelineName:string;zoneName:string;pointName:string;productName:string};
+type Balance={pipeline:string;pipelineName:string;account:string;unit:string;day:string;amount:string|null;reason:string|null;referenceRevisionId:string;referenceCatalogId:string};
+type Report={context:{knownAt:string};at:string;pathLabels:PathLabel[];pipelines:Row[];rows:Row[];sources:Source[];balances:Balance[];entitlements:{id:string;label:string}[];capacity:{ready:boolean;unit:string;tables:{columns:string[];rows:string[][];instantColumns:number[]}[]}|null};
 type Options=Parameters<typeof setupFacilityQuantities>[0];
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string){const n=document.createElement(tag);if(text)n.textContent=text;return n;}
 function button(label:string,action:()=>void){const b=el('button',label);b.type='button';b.className='secondary';b.onclick=action;return b;}
@@ -33,12 +34,12 @@ const views=[['volumes','Volumes'],['sources','Booked Sides'],['capacity','Capac
 type Lens=typeof views[number][0];
 
 export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'transport'|'gas-delivery')=>void){
- let generation=0,from='',to='',level='day',selected='',entitlementId='',capFrom='',capTo='',contextDay='',scope='',lens:Lens='volumes';
- const reset=()=>{generation++;from=to=selected=entitlementId=capFrom=capTo=contextDay=scope='';level='day';lens='volumes';root.replaceChildren();};
+ let generation=0,from='',to='',level='day',selected='',entitlementId='',capFrom='',capTo='',contextDay='',scope='',selectedLabel='',lens:Lens='volumes';
+ const reset=()=>{generation++;from=to=selected=entitlementId=capFrom=capTo=contextDay=scope=selectedLabel='';level='day';lens='volumes';root.replaceChildren();};
  async function load(){
   const g=++generation,context=o.context(),identity=o.identity();
   const selectionScope=JSON.stringify([identity,context]);
-  if(scope!==selectionScope){selected=entitlementId=capFrom=capTo='';scope=selectionScope;}
+  if(scope!==selectionScope){selected=entitlementId=capFrom=capTo=selectedLabel='';scope=selectionScope;}
   const current=()=>g===generation&&selectionScope===JSON.stringify([o.identity(),o.context()]);
   if(contextDay!==context.effectiveOn){from=monthStart(context.effectiveOn);to=monthStart(context.effectiveOn,1);contextDay=context.effectiveOn;}
   root.classList.add('pipeline-outlook');
@@ -74,6 +75,10 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
    const month=button(r.period.slice(0,7),()=>{first.value=from>r.period?from:r.period;const after=monthStart(r.period,1);end.value=to<after?to:after;period.value='day';bar.requestSubmit();});
    month.className='outlook-drill';month.title='Open gas days in '+r.period.slice(0,7);return month;
   }
+  function pathName(path:Path,field:'pipeline'|'zone'|'point'|'product'){
+   const label=result?.pathLabels?.find(l=>l.referenceCatalogId===path.referenceCatalogId&&l.referenceRevisionId===path.referenceRevisionId&&l[field]===path[field]);
+   return referenceName(label?.[`${field}Name`],path[field]);
+  }
   function draw(){
    if(!current())return;
    capacityControls.hidden=lens!=='capacity';tables.replaceChildren();if(!result)return;
@@ -83,18 +88,18 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
     const gross=result.pipelines.filter(r=>match(r.path));
     if(!gross.length){tables.append(el('p','No booked gas Sides in this window.'));return;}
     table(tables,'Gross pipeline volumes',['Period','Pipeline / product','Flow / unit','Contracted','Nominated','Submitted','Confirmed','Scheduled','Allocated'],
-     gross.map(r=>[periodCell(r),valueCell(r.path.pipeline,r.path.product),valueCell(r.path.direction==='receive'?'Receipts':'Deliveries',r.path.unit,r.path.direction),
+     gross.map(r=>[periodCell(r),valueCell(pathName(r.path,'pipeline'),pathName(r.path,'product')),valueCell(r.path.direction==='receive'?'Receipts':'Deliveries',r.path.unit,r.path.direction),
       r.contracted,stage(r.nominated,r.occurrences),stage(r.submitted,r.occurrences),stage(r.confirmed,r.occurrences),stage(r.scheduled,r.occurrences),stage(r.allocated,r.occurrences)]),[3,4,5,6,7,8]);
     const points=el('details');points.className='outlook-points';points.append(el('summary','Volumes by point'));tables.append(points);
     table(points,'Contract and operating quantities',['Period','Pipeline','Zone','Point','Product','Side','Unit','Contracted','Nominated','Submitted','Confirmed','Scheduled','Allocated','Submitted less scheduled'],
-     rows.map(r=>{const p=r.path;return [periodCell(r),p.pipeline,p.zone,p.point,p.product,p.direction==='receive'?'Receipt':'Delivery',p.unit,
+     rows.map(r=>{const p=r.path;return [periodCell(r),pathName(p,'pipeline'),pathName(p,'zone'),pathName(p,'point'),pathName(p,'product'),p.direction==='receive'?'Receipt':'Delivery',p.unit,
       r.contracted,stage(r.nominated,r.occurrences),stage(r.submitted,r.occurrences),stage(r.confirmed,r.occurrences),stage(r.scheduled,r.occurrences),stage(r.allocated,r.occurrences),r.submittedLessScheduled??'Awaiting complete evidence'];}),[7,8,9,10,11,12,13]);
    }else if(lens==='sources'){
     const sources=result.sources.filter(s=>match(s.path));
     if(!sources.length){tables.append(el('p',level==='month'?'Select a month in Volumes or group by gas day to see booked Sides.':'No booked Sides in this window.'));return;}
     table(tables,'Booked Side detail',['Gas day','Trade','Side','Point','Native start','Native end','Unit','Contracted','Nominated','Submitted','Confirmed','Scheduled','Allocated'],sources.map(s=>{
      const trade=button(s.reference,()=>{const reason=o.tradeInspection();if(reason)void o.act(async()=>{throw Error(reason);});else void o.openTrade(s.tradeId,s.revision);});trade.className='outlook-drill';
-     return [s.day,trade,s.side,s.path.point,displayExactInstant(s.start,o.zone()),displayExactInstant(s.end,o.zone()),s.path.unit,s.contracted,fact(s.nominated),
+     return [s.day,trade,displayName(s.side),pathName(s.path,'point'),displayExactInstant(s.start,o.zone()),displayExactInstant(s.end,o.zone()),s.path.unit,s.contracted,fact(s.nominated),
       s.submitted?valueCell(s.submitted.quantity!,s.requests!.map(r=>r.externalReference+' · '+displayExactInstant(r.submittedAt,o.zone())).join(', ')):fact(null),fact(s.confirmed),fact(s.scheduled),fact(s.allocated)];}),[7,8,9,10,11,12]);
    }else if(lens==='capacity'){
     const cap=result.capacity;
@@ -105,7 +110,7 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
    }else{
     const balances=result.balances.filter(match);
     if(!balances.length)tables.append(el('p','No eligible service accounts or statements in this window.'));
-    else table(tables,'Service account balances',['Gas day','Pipeline','Service account','Unit','Statement and accepted movements'],balances.map(b=>[b.day,b.pipeline,b.account,b.unit,b.amount??b.reason??'Awaiting statement']),[4]);
+    else table(tables,'Service account balances',['Gas day','Pipeline','Service account','Unit','Statement and accepted movements'],balances.map(b=>[b.day,referenceName(b.pipelineName,b.pipeline),b.account,b.unit,b.amount??b.reason??'Awaiting statement']),[4]);
    }
   }
   async function report(){
@@ -113,17 +118,19 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
    const data=await o.api<Report>('gas/pipeline-outlook',{context,from,to,period:level,entitlementId:entitlementId||null,capacityFrom:entitlementId?capFrom:null,capacityTo:entitlementId?capTo:null});
    if(!current()||serial!==request)return;
    result=data;entitlement.replaceChildren(new Option('Choose an agreement',''));for(const e of data.entitlements)entitlement.add(new Option(e.label,e.id));entitlement.value=entitlementId;
-   const pipelines=new Map<string,string>();for(const p of [...data.rows.map(r=>r.path),...data.balances])pipelines.set(pipelineKey(p),p.pipeline);
+   const pipelines=new Map<string,string>();
+   for(const r of data.rows)pipelines.set(pipelineKey(r.path),pathName(r.path,'pipeline'));
+   for(const b of data.balances)pipelines.set(pipelineKey(b),referenceName(b.pipelineName,b.pipeline));
    pipeline.replaceChildren(new Option('All visible pipelines',''));
-   for(const [id,name]of pipelines){const duplicate=[...pipelines.values()].filter(n=>n===name).length>1;pipeline.add(new Option(duplicate?name+' · '+JSON.parse(id)[1]:name,id));}
-   if(selected&&!pipelines.has(selected)){const [,revision,name]=JSON.parse(selected);pipeline.add(new Option(name+' · '+revision,selected));}
-   pipeline.value=selected;
+   for(const c of distinctChoices([...pipelines].map(([value,label])=>({value,label}))))pipeline.add(new Option(c.label,c.value));
+   if(selected&&!pipelines.has(selected))pipeline.add(new Option(selectedLabel,selected));
+   pipeline.value=selected;if(selected)selectedLabel=pipeline.selectedOptions[0].textContent??selectedLabel;
    status.textContent='Business time '+displayExactInstant(data.at,o.zone())+' · Known at '+displayExactInstant(data.context.knownAt,o.zone());
    draw();
   }
   entitlement.onchange=()=>{entitlementId=entitlement.value;capacityWindow.hidden=!entitlementId;
    if(entitlementId){capacityFirst.value=capFrom||first.value;capacityEnd.value=capTo||end.value;}bar.requestSubmit();};
-  pipeline.onchange=()=>{selected=pipeline.value;draw();};
+  pipeline.onchange=()=>{selected=pipeline.value;selectedLabel=pipeline.selectedOptions[0].textContent??'';draw();};
   bar.onsubmit=e=>{e.preventDefault();void o.act(report);};await report();
  }
  return {load,reset,sync:()=>{},refresh:()=>{},edited:()=>false,unconfirmed:()=>false,leave:()=>true};

@@ -191,6 +191,9 @@ def run_checks(url, query, manifest):
     def outlook():
         return report()['rows']
     original=report()
+    assert original['pathLabels']
+    assert all(label['pipelineName'] and label['pointName'] and label['productName'] for label in original['pathLabels'])
+    assert all(balance['pipelineName'] for balance in original['balances'])
     before_renomination=original['context']['knownAt']
     waiting=next(b for b in original['balances'] if b['accountId']==accounts[0]['id'])
     assert waiting['amount'] is None and 'Awaiting' in waiting['reason']

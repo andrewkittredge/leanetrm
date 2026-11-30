@@ -1,5 +1,5 @@
-import {deliveryLabel,publicText,friendly,displayName} from './market-view.js';
-import {action as button,element as el,listedChain,optionProductPicker,readOptionProducts,type ListedSeries,type OptionListings} from './option-directory.js';
+import {deliveryLabel,publicText,friendly,displayName,distinctChoices} from './market-view.js';
+import {action as button,element as el,optionSeriesLabel,listedChain,optionProductPicker,readOptionProducts,type ListedSeries,type OptionListings} from './option-directory.js';
 import {chainRows,measureReason,type Cell,type ChainSide} from './options-chain.js';
 import {positionTable,type OptionPositionsRead} from './options-positions.js';
 import {analysisLines,analysisRequest,choiceProblem,legFigures,offeredChoice,sensitivityTiles,strategyChart,strategyReason,templateLegs,
@@ -103,13 +103,13 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   const td=el('td',className,figure.text);if(figure.missing){td.title=measureReason(figure.missing);td.classList.add('options-missing-figure');}return td;
  };
  // One side's cells, call side mirrored so that each side's settlement sits beside the strike.
- function sideCells(side:ChainSide|null,right:'call'|'put'):HTMLTableCellElement[]{
+ function sideCells(side:ChainSide|null,right:'call'|'put',strike:string):HTMLTableCellElement[]{
   if(!side)return Array.from({length:7},(_,i)=>{const td=el('td','options-unlisted');td.hidden=!allGreeks.checked&&(right==='call'?[1,2,3]:[3,4,5]).includes(i);return td;});
   const heldCell=el('td','numeric options-held');if(side.heldLots!==null)heldCell.append(el('span','options-held-lots',side.heldLots));
   const cells=[el('td','numeric options-settle',side.settlement===null?'—':trimmed(side.settlement)),cell(side.impliedVolatility),cell(side.delta),cell(side.gamma),cell(side.vega),cell(side.theta),heldCell];
   for(const index of [3,4,5])cells[index].hidden=!allGreeks.checked;
   const pick=button('options-quote',cells[0].textContent??'—');pick.dataset.series=side.code;
-  pick.setAttribute('aria-label',`Select ${friendly(side.code)} ${friendly(right)}`);pick.setAttribute('aria-pressed',String(side.code===selected));
+  pick.setAttribute('aria-label',`Select ${optionSeriesLabel({right,strike})}`);pick.setAttribute('aria-pressed',String(side.code===selected));
   cells[0].replaceChildren(pick);
   for(const td of cells){
    td.dataset.series=side.code;td.dataset.right=right;td.classList.toggle('options-itm',side.inTheMoney===true);td.classList.toggle('options-selected',side.code===selected);
@@ -127,12 +127,13 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   const fact=(term:string,value:string|HTMLElement,id?:string)=>{
    const pair=el('div'),dd=el('dd');if(id)dd.id=id;dd.append(value);pair.append(el('dt',undefined,term),dd);facts.append(pair);
   };
+  const contractLabel=`${displayName(u.name)} · ${deliveryLabel(u.deliveryFrom,u.deliveryTo)}`;
   const links=el('span','options-underlying-links'),contractId=u.contractId;
-  if(!contractId||u.curves.length!==1)links.append(el('strong',undefined,friendly(u.underlyingCode)));
+  if(!contractId||u.curves.length!==1)links.append(el('strong',undefined,contractLabel));
   if(contractId)for(const curve of u.curves){
-   const link=button('options-contract-link',friendly(u.curves.length===1?u.underlyingCode:curve));
+   const link=button('options-contract-link',u.curves.length===1?contractLabel:`Curve ${[...u.curves].sort().indexOf(curve)+1} · ${contractLabel}`);
    if(u.curves.length===1)link.id='options-underlying-open';
-   link.title=`View ${displayName(u.name)} · ${friendly(u.underlyingCode)} on ${friendly(curve)}`;
+   link.title=`View ${contractLabel}`;
    link.onclick=()=>o.openContract(curve,contractId,definition!);links.append(link);
   }
   fact('Underlying future',links);fact('Contract',displayName(u.name));fact('Delivery',deliveryLabel(u.deliveryFrom,u.deliveryTo));
@@ -154,7 +155,7 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
  }
  function renderReadout(series:SurfaceSeries|undefined,listed:ListedSeries|undefined){
   readout.dataset.empty=String(!listed);
-  readout.replaceChildren(el('h3',undefined,listed?`${trimmed(listed.strike)} ${friendly(listed.right)} · ${friendly(listed.code)}`:'Selected series'));
+  readout.replaceChildren(el('h3',undefined,listed?optionSeriesLabel(listed):'Selected series'));
   if(!listed){readout.append(el('p','vol-readout-empty','Choose a call or put to inspect its terms.'));return;}
   if(!series){
    const details=el('p','options-position-note',`${displayName(listings!.underlying!.name)} · expires ${instant(expiryAt)}${listed.lastTradingAt?' · last trade '+instant(listed.lastTradingAt):''}`);
@@ -163,7 +164,7 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   const analytics=series.analytics,list=el('dl');
   const row=(term:string,value:string)=>list.append(el('dt',undefined,term),el('dd',undefined,value));
   const stated=(measure:{value:string|null;missing:string|null}|undefined)=>measure?.value??(`— ${measureReason(measure?.missing??series.series.outcome)}`);
-  row('Series',friendly(series.series.code));row('Settlement',series.series.settlement===null?'—':trimmed(series.series.settlement));
+  row('Series',optionSeriesLabel(series.series));row('Settlement',series.series.settlement===null?'—':trimmed(series.series.settlement));
   row('Value',analytics?trimmed(analytics.value):`— ${measureReason(series.series.outcome)}`);
   row('Delta',stated(analytics?.delta));row('Gamma',stated(analytics?.gamma));row('Vega',stated(analytics?.vega));row('Theta',stated(analytics?.theta));
   if(analytics?.priceBump)row('Futures bump',trimmed(analytics.priceBump));
@@ -184,10 +185,10 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
  }
  function renderExpiries(){
   const expiries=listings?.expiries??[],expiry=fittedExpiry();productHeading.textContent=displayName(productNames.get(product)??product);
+  const expiryLabels=new Map(distinctChoices(expiries.map(e=>({value:JSON.stringify([e.expiryAt,e.underlyingCode]),label:expiryLabel(e.expiryAt)}))).map(e=>[e.value,e.label]));
   expiryBar.replaceChildren(...expiries.map(entry=>{
-   const sameDate=expiries.some(e=>e!==entry&&e.expiryAt===entry.expiryAt);
-   const chip=button('options-expiry',expiryLabel(entry.expiryAt)+(sameDate?' · '+friendly(entry.underlyingCode):''));
-   chip.dataset.expiry=entry.expiryAt;chip.title=instant(entry.expiryAt)+' · '+friendly(entry.underlyingCode);
+   const chip=button('options-expiry',expiryLabels.get(JSON.stringify([entry.expiryAt,entry.underlyingCode]))!);
+   chip.dataset.expiry=entry.expiryAt;chip.title=instant(entry.expiryAt);
    if(entry.underlyingCode===underlyingCode&&Date.parse(entry.expiryAt)===Date.parse(expiryAt))chip.setAttribute('aria-current','true');
    else chip.onclick=()=>{expiryAt=entry.expiryAt;underlyingCode=entry.underlyingCode;selected='';void readProduct({reuseSurface:true});};
    return chip;
@@ -213,12 +214,12 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
   for(const row of rows){
    const tr=el('tr');tr.dataset.strike=row.strike;tr.classList.toggle('options-atm',row.atTheMoney);
    const strike=el('th','options-strike',trimmed(row.strike));strike.scope='row';if(row.atTheMoney)strike.title='At the money: the listed strike nearest the underlying settlement';
-   tr.append(...sideCells(row.call,'call'),strike,...sideCells(row.put,'put'));body.append(tr);
+   tr.append(...sideCells(row.call,'call',row.strike),strike,...sideCells(row.put,'put',row.strike));body.append(tr);
   }
   table.append(head,body);tableHost.replaceChildren(table);
   renderReadout(surface.series.find(s=>s.series.code===selected),listed);
   const stated=surface.sensitivities;
-  basis.textContent=stated?`Per unit of quote. Delta per (${shown!.priceUnit}), gamma per (${shown!.priceUnit})², vega per volatility point, theta for one day${stated.dayTo?` to ${instant(stated.dayTo)}`:''}. Held: open lots across your books. Sensitivities are the option model’s own (${friendly(stated.policy)}); Risk reports keep theirs.`:'';
+  basis.textContent=stated?`Per unit of quote. Delta per (${shown!.priceUnit}), gamma per (${shown!.priceUnit})², vega per volatility point, theta for one day${stated.dayTo?` to ${instant(stated.dayTo)}`:''}. Held: open lots across your books. Sensitivities use the option model; Risk reports keep their own calculations.`:'';
  }
  // The booked positions by underlying future. A position whose product has no surface here shows its lots and where to calibrate.
  function renderPositions(){
@@ -228,10 +229,12 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
    const th=el('th',numeric?'numeric':undefined,name);th.scope='col';head.append(th);}
   const top=el('thead');top.append(head);grid.append(top);
   const figure=(cell:Cell,unit:string)=>{const td=el('td','numeric',cell.text);td.title=cell.missing?measureReason(cell.missing):unit;if(cell.missing)td.classList.add('options-missing-figure');return td;};
+  const groupKey=(group:typeof table.groups[number])=>JSON.stringify([group.definitionRevisionId,group.product,group.expiryAt,group.underlyingSeries,group.currencyReference]);
+  const groupLabels=new Map(distinctChoices(table.groups.map(group=>({value:groupKey(group),label:group.underlyingName?`${displayName(group.underlyingName)} · ${deliveryLabel(group.deliveryFrom,group.deliveryTo)}`:displayName(group.productName)+' · '+expiryLabel(group.expiryAt)}))).map(c=>[c.value,c.label]));
   for(const group of table.groups){
    const body=el('tbody');body.dataset.underlying=group.underlyingSeries;
    const title=el('tr','options-position-group'),name=el('th');name.colSpan=9;name.scope='colgroup';
-   name.append(el('span','options-position-future',friendly(group.underlyingSeries)),el('span','options-position-note',`${displayName(group.productName)} · expires ${instant(group.expiryAt)} · money in ${group.currency}, delta and gamma in ${group.quantityUnit}${group.sensitivities?.dayTo?` · theta for the day to ${instant(group.sensitivities.dayTo)}`:''}`));
+   name.append(el('span','options-position-future',groupLabels.get(groupKey(group))),el('span','options-position-note',`${displayName(group.productName)} · expires ${instant(group.expiryAt)} · money in ${group.currency}, delta and gamma in ${group.quantityUnit}${group.sensitivities?.dayTo?` · theta for the day to ${instant(group.sensitivities.dayTo)}`:''}`));
    title.append(name);body.append(title);
    const figures=(cells:{value:Cell;delta:Cell;gamma:Cell;vega:Cell;theta:Cell})=>[figure(cells.value,group.currency),figure(cells.delta,group.quantityUnit),
     figure(cells.gamma,`${group.quantityUnit} per (${group.priceUnit})`),figure(cells.vega,`${group.currency} per volatility point`),figure(cells.theta,`${group.currency} for one day`)];
@@ -239,14 +242,14 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
     const tr=el('tr');tr.dataset.series=row.series;tr.dataset.state=row.state;
     const series=el('td');
     if(Date.parse(group.expiryAt)>at){
-     const contract=button('options-leg-contract',friendly(row.series));contract.title='View this series in its chain';
+     const contract=button('options-leg-contract',optionSeriesLabel(row));contract.title='View this series in its chain';
      contract.onclick=()=>void open(group.product,group.expiryAt,row.series,group.definitionRevisionId);series.append(contract);
-    }else series.textContent=friendly(row.series);
+    }else series.textContent=optionSeriesLabel(row);
     if(row.state==='notCalibrated'){const go=button('secondary options-position-calibrate','Calibrate →');go.onclick=()=>o.openSurface(group.product,group.definitionRevisionId);series.append(' ',go);}
     else if(row.state==='unavailable'&&row.reason)series.append(' ',el('span','options-position-note',measureReason(row.reason)));
     tr.append(el('td',undefined,row.tradeReference),el('td',undefined,displayName(row.book)),series,el('td','numeric',row.openLots),...figures(row));body.append(tr);
    }
-   const subtotal=el('tr','options-position-subtotal'),label=el('th',undefined,`Subtotal · ${friendly(group.underlyingSeries)}`);label.colSpan=4;label.scope='row';
+   const subtotal=el('tr','options-position-subtotal'),label=el('th',undefined,`Subtotal · ${groupLabels.get(groupKey(group))}`);label.colSpan=4;label.scope='row';
    subtotal.append(label,...figures(group.subtotal));body.append(subtotal);grid.append(body);
   }
   const foot=el('tfoot');
@@ -361,12 +364,12 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
    flip.onclick=()=>{changed(()=>leg.side=leg.side==='buy'?'sell':'buy');renderStrategy();};
    const lots=input('options-leg-lots-'+n,'numeric'),entry=input('options-leg-entry-'+n,'decimal');
    lots.dataset.focus=`lots:${leg.series}`;entry.dataset.focus=`entry:${leg.series}`;
-   lots.className='options-leg-lots';lots.value=leg.lots;lots.setAttribute('aria-label',`Lots of ${leg.series}`);lots.onchange=()=>{changed(()=>leg.lots=lots.value.trim());renderStatus();};
-   entry.className='options-leg-entry';entry.value=leg.entryPrice;entry.setAttribute('aria-label',`Entry price of ${leg.series}`);entry.onchange=()=>{changed(()=>leg.entryPrice=entry.value.trim());renderStatus();};
-   const name=el('td'),contract=button('options-leg-contract',leg.series);contract.title='View this leg in the chain';
+   lots.className='options-leg-lots';lots.value=leg.lots;lots.setAttribute('aria-label',`Lots of ${optionSeriesLabel(leg)}`);lots.onchange=()=>{changed(()=>leg.lots=lots.value.trim());renderStatus();};
+   entry.className='options-leg-entry';entry.value=leg.entryPrice;entry.setAttribute('aria-label',`Entry price of ${optionSeriesLabel(leg)}`);entry.onchange=()=>{changed(()=>leg.entryPrice=entry.value.trim());renderStatus();};
+   const name=el('td'),contract=button('options-leg-contract',optionSeriesLabel(leg));contract.title='View this leg in the chain';
    contract.onclick=()=>{view='chain';selected=leg.series;render();tableHost.querySelector<HTMLElement>(`button[data-series="${CSS.escape(leg.series)}"]`)?.focus();};
-   name.append(el('span','options-leg-name',`${trimmed(leg.strike)} ${leg.right}`),' ',contract);
-   const remove=button('secondary options-leg-remove','Remove');remove.dataset.focus=`remove:${leg.series}`;remove.setAttribute('aria-label',`Remove ${leg.series}`);remove.onclick=()=>{changed(c=>c.choice.legs.splice(n,1));renderStrategy();};
+   name.append(contract);
+   const remove=button('secondary options-leg-remove','Remove');remove.dataset.focus=`remove:${leg.series}`;remove.setAttribute('aria-label',`Remove ${optionSeriesLabel(leg)}`);remove.onclick=()=>{changed(c=>c.choice.legs.splice(n,1));renderStrategy();};
    const figure=(measure:string)=>{const td=el('td','numeric options-leg-figure');td.dataset.figure=measure;return td;};
    const cells=[el('td'),el('td','numeric'),name,el('td','numeric'),figure('impliedVolatility'),figure('delta'),el('td')];
    cells[0].append(flip);cells[1].append(lots);cells[3].append(entry);cells[6].append(remove);tr.append(...cells);body.append(tr);
@@ -396,9 +399,9 @@ export function setupOptions(o:{api:Api;context:()=>FuturesReadRequest;zone:()=>
    node.append(el('span','options-tile-term',tile.term),el('strong','options-tile-value',tile.value),el('span','options-tile-unit',tile.unit));return node;
   }));
   const clock=s.setup?.clock;
-  strategyBasis.textContent=publicText(`At expiry an option in the money is exercised and worth its intrinsic value (${friendly(analysis.expiry.rule)}); the payoff is stated over futures prices from zero upward. `+
+  strategyBasis.textContent=publicText(`At expiry an option in the money is exercised and worth its intrinsic value; the payoff is stated over futures prices from zero upward. `+
    `Dated curves and sensitivities value the legs with the option model at each futures price, instant and volatility shift${analysis.strategy.dayTo?`; theta is for the day to ${instant(analysis.strategy.dayTo)}`:''}`+
-   `${clock?`, with days counted on the ${clock.zone} clock`:''}. Sensitivities are the option model’s own (${friendly(analysis.policies.sensitivities.policy)}); Risk reports keep theirs. `+
+   `${clock?`, with days counted on the ${clock.zone} clock`:''}. Sensitivities use the option model; Risk reports keep their own calculations. `+
    `This analysis priced ${analysis.work.treePrices} trees. It books and stores nothing.`);
  }
  function renderStrategy(){keepingFocus(drawStrategy);}

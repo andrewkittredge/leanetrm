@@ -1,4 +1,4 @@
-import {friendly,publicText,displayName} from './market-view.js';
+import {friendly,publicText,displayName,distinctChoices} from './market-view.js';
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string,text?:string){
  const node=document.createElement(tag);
@@ -61,13 +61,14 @@ export function optionProductPicker(choose:(code:string)=>void,browseCurrent:()=
   for(const p of matches){const group=byMarket.get(p.commodity)??[];group.push(p);byMarket.set(p.commodity,group);}
   count.textContent=matches.length+' '+(matches.length===1?'product':'products');
   groups.replaceChildren();
+  const labels=new Map(distinctChoices(products.map(p=>({value:p.code,label:displayName(p.name)}))).map(p=>[p.value,p.label]));
   for(const entries of byMarket.values()){
    const section=element('section','options-market'),grid=element('div','options-product-grid');
    section.append(element('h4',undefined,entries[0].market),grid);groups.append(section);
    for(const p of entries){
     const chip=action('options-product','');chip.dataset.product=p.code;chip.setAttribute('aria-pressed',String(p.code===selected));
-    chip.append(element('span','options-product-name',displayName(p.name)),element('span','options-product-meta',[displayName(p.exchange),friendly(p.code)].filter(Boolean).join(' · ')));
-    chip.title=[displayName(p.name),displayName(p.underlying),displayName(p.exchange),friendly(p.code)].filter(Boolean).join(' · ');
+    chip.append(element('span','options-product-name',labels.get(p.code)!),element('span','options-product-meta',displayName(p.exchange)));
+    chip.title=[displayName(p.name),displayName(p.underlying),displayName(p.exchange)].filter(Boolean).join(' · ');
     chip.onclick=()=>choose(p.code);grid.append(chip);
    }
   }
@@ -91,6 +92,9 @@ export type ListedSeries={code:string;right:'call'|'put';strike:string;openForBo
 export type UnderlyingContract=ListedExpiry&{name:string;deliveryFrom:string;deliveryTo:string;contractId:string|null;curves:string[];settlementMethod:string|null;openForBooking:boolean};
 export type OptionListings={snapshotId:string;definitionRevisionId:string;product:string;expiries:ListedExpiry[];underlying:UnderlyingContract|null;series:ListedSeries[];canBook:boolean};
 
+/** A listed series named by its declared terms, within its product and expiry. */
+export const optionSeriesLabel=(series:{right:'call'|'put';strike:string})=>`${series.right==='call'?'Call':'Put'} ${series.strike}`;
+
 export function listedChain(series:ListedSeries[],selected:string,choose:(code:string)=>void){
  const table=element('table','options-listed-chain');table.id='options-listed-chain';
  const head=table.createTHead().insertRow();
@@ -104,9 +108,9 @@ export function listedChain(series:ListedSeries[],selected:string,choose:(code:s
    if(side==='strike'){const th=element('th','options-strike',strike);th.scope='row';row.append(th);continue;}
    const td=row.insertCell(),option=sides[side];
    if(!option){td.textContent='—';td.setAttribute('aria-label','Unlisted');continue;}
-   const button=action('options-series-link','');button.dataset.series=option.code;button.title=friendly(option.code);
-   button.append(element('span','options-series-code',option.code),element('span','options-series-short',strike+' '+side));
-   button.setAttribute('aria-label',strike+' '+side+' · '+option.code);button.setAttribute('aria-pressed',String(selected===option.code));
+   const button=action('options-series-link','');button.dataset.series=option.code;button.title=optionSeriesLabel(option);
+   button.append(element('span','options-series-code',optionSeriesLabel(option)),element('span','options-series-short',strike+' '+side));
+   button.setAttribute('aria-label','Select '+optionSeriesLabel(option));button.setAttribute('aria-pressed',String(selected===option.code));
    button.onclick=()=>choose(option.code);td.append(button);
   }
  }
