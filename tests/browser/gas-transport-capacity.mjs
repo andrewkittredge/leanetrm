@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {withOwnedBrowser} from './owned-browser.mjs';
+import {openRecord,recordsReady} from './operation-records.mjs';
 
 const q=JSON.stringify,F='[data-transport-capacity=editor]',I='[data-transport-capacity=inspection]';
 async function run(a){
@@ -99,8 +100,8 @@ async function run(a){
  await plan('synthetic_browser_plan_b',[await claim('synthetic_path_d','40','30')],{lost:true});
  await check('alternate paths share the exact parent boundary while retaining unequal independent stage quantities',"capacitySource.facts.plans.length===2&&capacitySource.facts.claims.length===2&&capacitySource.tables.some(table=>table.rows.some(row=>row[0]==='Agreement'&&row[4]==='100'&&row[5]==='100'))");
  await check('capacity inspection names each exact path and its independent contributing plans',"(()=>{const table=capacitySource.tables.find(table=>table.label==='Gross capacity by interval'),paths=table.rows.filter(row=>row[0]==='Path'),text=document.querySelector('[data-transport-capacity=inspection]').textContent;return table.columns[7]==='Chosen plans'&&JSON.stringify([...new Set(paths.map(row=>row[1]))].sort())===JSON.stringify(['synthetic_path_a','synthetic_path_d'])&&table.rows.some(row=>row[0]==='Agreement'&&row[4]==='100'&&row[7]==='synthetic_browser_plan_a, synthetic_browser_plan_b')&&paths.some(row=>row[1]==='synthetic_path_a'&&row[4]==='60'&&row[7]==='synthetic_browser_plan_a')&&paths.some(row=>row[1]==='synthetic_path_d'&&row[4]==='40'&&row[7]==='synthetic_browser_plan_b')&&['synthetic_path_a','synthetic_path_d','synthetic_browser_plan_a','synthetic_browser_plan_b'].every(label=>text.includes(label))&&!text.includes('internal record')&&capacitySource.facts.paths.every(path=>/^[0-9a-f-]{36}$/.test(path.id))&&capacitySource.facts.claims.every(claim=>/^[0-9a-f-]{36}$/.test(claim.id));})()");await shot('transport-capacity-plan');
- const beforeAcknowledgement=await source();await set('[data-transport-capacity=entitlement]','');
- await wait(`!capacitySource?.entitlementId&&!document.querySelector('[data-transport-capacity=entitlement]').disabled&&${idle}`,60000);
+ const beforeAcknowledgement=await source();await openRecord({wait,click},'transport-capacity','');
+ await wait(`!capacitySource?.entitlementId&&${recordsReady('transport-capacity')}&&${idle}`,60000);
  const duplicate=await review('define',definition);assert.notEqual(duplicate.body.operationId,first.body.operationId);assert.deepEqual(duplicate.body.command,first.body.command);assert.equal(new Date(duplicate.body.effectiveAt).toISOString(),new Date(first.body.effectiveAt).toISOString());
  await check('a fresh duplicate definition reviews its existing acknowledgement without inventing zero chosen capacity',"(()=>{const text=document.querySelector('[data-transport-capacity=review]').textContent.toLowerCase(),preview=capacityCalls.filter(call=>call.path==='/api/gas/transport/capacity/preview').at(-1).result;return preview.acknowledgement===true&&text.includes('already recorded')&&text.includes('acknowledg')&&!text.includes('within the saved limits')&&preview.tables.length===0;})()","(()=>{const preview=capacityCalls.filter(call=>call.path==='/api/gas/transport/capacity/preview').at(-1).result;return{acknowledgement:preview.acknowledgement,overview:preview.overviewSections,tables:preview.tables};})()");
  await evaluate("document.querySelector('[data-transport-capacity=review]').scrollIntoView({block:'start'})");await shot('transport-capacity-acknowledgement');
@@ -130,13 +131,13 @@ async function run(a){
  await revise('35',f.effectiveAt);
  await check('a lower capacity revision retains accepted claims and visibly reports their breach',"capacitySource.facts.claims.length===1&&capacitySource.facts.claims[0].receipt_quantity==='40'&&document.querySelector('[data-transport-capacity=inspection]').textContent.includes('Capacity exceeded')");await shot('transport-capacity-breach');
  await plan('synthetic_browser_plan_b',[await claim('synthetic_path_d','30','20')]);
- await operatingDate(f.catchupDay);await set('[data-transport-capacity=entitlement]',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);await revise('60',f.futureEffectiveAt);
- await operatingDate(f.day);await set('[data-transport-capacity=entitlement]',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
+ await operatingDate(f.catchupDay);await openRecord({wait,click},'transport-capacity',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);await revise('60',f.futureEffectiveAt);
+ await operatingDate(f.day);await openRecord({wait,click},'transport-capacity',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
  await check('a source-known future head has no earlier-version fallback and withholds all new admission',"capacitySource.facts.hasFutureHeads===true&&capacitySource.facts.version===null&&capacitySource.canRecord===false&&capacitySource.canConfigure===false&&document.querySelector('[data-transport-capacity=inspection]').textContent.includes('future-effective')&&document.querySelectorAll('[data-transport-command]').length===0");await shot('transport-capacity-future');
- await operatingDate(f.catchupDay);await set('[data-transport-capacity=entitlement]',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
+ await operatingDate(f.catchupDay);await openRecord({wait,click},'transport-capacity',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
  await plan('synthetic_browser_plan_c',[await claim('synthetic_path_d','10','5')],{effectiveAt:f.futureEffectiveAt});
  await check('the explicit later business context admits a new plan against the complete surviving claims',"capacitySource.facts.hasFutureHeads===false&&capacitySource.facts.plans.length===3&&capacitySource.facts.claims.length===2&&capacitySource.tables.some(table=>table.rows.some(row=>row[0]==='Agreement'&&row[4]==='40'&&row[5]==='60'))");
- await operatingDate(f.day);await set('[data-transport-capacity=entitlement]','');
+ await operatingDate(f.day);await openRecord({wait,click},'transport-capacity','');
  const releasing=structuredClone(f.definition);releasing.businessKey='synthetic_browser_transport_release';releasing.agreement=releasing.agreement.map(row=>({...row,maximumPerHour:'120'}));
  await review('define',releasing);await record();
  await plan('synthetic_browser_release_a',[await claim('synthetic_path_a','60','60')]);await plan('synthetic_browser_release_b',[await claim('synthetic_path_d','60','40')]);
@@ -151,7 +152,7 @@ async function run(a){
  await release('synthetic_browser_release_a');
  await check('explicit release clears only A while B sixty remains a truthful breach against fifty',"(()=>{const b=capacitySource.facts.plans.find(plan=>plan.business_key==='synthetic_browser_release_b');return capacitySource.facts.claims.length===1&&capacitySource.facts.claims[0].plan_id===b.id&&capacitySource.facts.claims[0].receipt_quantity==='60'&&document.querySelector('[data-transport-capacity=inspection]').textContent.includes('Capacity exceeded');})()");
  await release('synthetic_browser_release_b');await check('explicit release of B leaves no chosen claims without creating physical performance',"capacitySource.facts.claims.length===0&&capacitySource.facts.plans.every(plan=>plan.revision===2)");
- await operatingDate(f.catchupDay);await set('[data-transport-capacity=entitlement]',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
+ await operatingDate(f.catchupDay);await openRecord({wait,click},'transport-capacity',id);await wait(`capacitySource.entitlementId===${q(id)}&&${idle}`,60000);
  await click('#profile-open');await set('#zone','America/Chicago');await click('#profile-save',60000);
  await check('capacity table instants and the knowledge cut follow the chosen zone while exact UTC evidence is retained',"[...document.querySelectorAll('[data-transport-capacity=inspection] td')].some(cell=>cell.title.startsWith('2020-12-20T00:00:00')&&cell.textContent.includes('2020-12-19'))&&document.querySelector('[data-transport-capacity=context]').title===capacitySource.context.knownAt&&document.querySelector('[data-transport-capacity=context]').textContent.includes('America/Chicago')");
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await click('[data-transport-command=define]',60000);
@@ -159,8 +160,8 @@ async function run(a){
  const phonePath=`document.querySelector(${q(F)}).querySelector('[data-operation-entry=paths]')`;await pick(phonePath,'limits','entries');await evaluate(`(${phonePath}).querySelector('[name=limits]').closest('.operation-field').querySelector(':scope > button').click();(${phonePath}).scrollIntoView({block:'start'})`);
  await check('nested exact path and dated-capacity entry fits the phone viewport without invented values',`${fitsWidth}&&[...document.querySelectorAll(${q(F+' [data-operation-entry=paths] input')})].every(input=>input.value==='')`);await shot('transport-capacity-mobile');
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});await click('#as-of-context>summary');await click('#date-context-latest',60000);await click('#apply-view-context',60000);
- await wait(`capacitySource?.historical===true&&!document.querySelector('[data-transport-capacity=entitlement]').disabled&&${idle}`,60000);
- await set('[data-transport-capacity=entitlement]',id);await wait(`capacitySource?.entitlementId===${q(id)}&&capacitySource.historical===true&&${idle}`,60000);
+ await wait(`capacitySource?.historical===true&&${recordsReady('transport-capacity')}&&${idle}`,60000);
+ await openRecord({wait,click},'transport-capacity',id);await wait(`capacitySource?.entitlementId===${q(id)}&&capacitySource.historical===true&&${idle}`,60000);
  await check('historical capacity inspection remains read only under the exact selected entitlement',`capacitySource.entitlementId===${q(id)}&&capacitySource.historical===true&&[...document.querySelectorAll('[data-transport-command]')].every(button=>button.disabled)&&capacityCalls.filter(call=>call.path==='/api/gas/transport/capacity/read').at(-1).body.context.knowledgeMode==='retained'`);
  await click('[data-facilities-view=outlook]',60000);await wait("document.querySelector('#outlook-read')&&"+idle);
  await set('#outlook-from','2020-12-19');await set('#outlook-to','2020-12-22');await click('#outlook-read');

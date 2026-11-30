@@ -1,5 +1,5 @@
 import {renderRegularTable} from './regular-table.js';
-import {displayInstant,publicText,friendly} from './market-view.js';
+import {displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {PendingCommand as PendingAdministration} from './pending-command.js';
 import {inForceRow,historyRow,type WorkspaceGrants} from './agent-grants.js';
 import type {RequestCommand as AdministrativeCommand} from './pending-command.js';
@@ -64,7 +64,7 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
       const block=el('div'),label=el('label'),box=el('input');box.type='checkbox';box.value=role.code;box.checked=selected?.roles.includes(role.code)??false;
       label.append(box,document.createTextNode(' '+role.name));const details=el('details');details.append(el('summary','Permissions'),el('p',role.permissions.map(friendly).join(' · ')));block.className='admin-role';block.append(label,details);return block;
     }));
-    renderRegularTable(get('admin-members'),'admin-members',profile(),['Name','Kind','Workspace access','Roles',''],directory.members.map(m=>[m.name,kindName(m.kind),m.enabled?'Active':'Suspended',m.roles.map(roleName).join(', ')||'No roles',m.kind==='agent'?'Managed as an agent':button('Edit',()=>fill(m))]),[],busy);
+    renderRegularTable(get('admin-members'),'admin-members',profile(),['Name','Kind','Workspace access','Roles',''],directory.members.map(m=>[displayName(m.name),kindName(m.kind),m.enabled?'Active':'Suspended',m.roles.map(roleName).join(', ')||'No roles',m.kind==='agent'?'Managed as an agent':button('Edit',()=>fill(m))]),[],busy);
     renderRegularTable(get('admin-audit'),'admin-audit',profile(),['Saved','By','Account','Change'],directory.audit.map(a=>[displayInstant(a.at,zone()),a.actor,a.after.name,accessChange(a.before,a.after)]),[],busy);
     renderGrants();
     fill(selected&&directory.members.find(m=>m.id===selected?.id));pendingNote();

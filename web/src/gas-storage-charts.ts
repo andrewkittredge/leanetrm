@@ -1,13 +1,19 @@
-// Drawings of a gas storage contract: its ratchets as daily limits against inventory, and a plan's inventory path with its
-// daily flows. Every figure drawn is one the page was given; numbers are parsed here only to place marks, never to decide anything.
+// Drawings of storage: ratchets as flow limits against inventory, and an inventory path with its flows, by gas day for a
+// storage contract or by assessed interval for a physical facility. Every figure drawn is one the page was given; numbers are
+// parsed here only to place marks, never to decide anything.
 // Injection is the chart palette's blue, drawn solid; withdrawal its orange, drawn dashed, so the pair never rests on colour alone.
-export type RatchetBand={lower:string;upper:string;maximumDailyInjection:string;maximumDailyWithdrawal:string};
-export type RatchetDrawing={bands:readonly RatchetBand[];unit:string;opening:string|null;terminal:readonly [string,string]|null};
-export type PathDay={gasDay:string;injection:string;withdrawal:string;opening:string;closing:string;band:number};
-export type PathDrawing={days:readonly PathDay[];minimum:string;maximum:string;edges:readonly string[];unit:string};
+// A breach is red and also ringed, so it does not rest on colour alone either.
+// per: the period each flow is stated for, a gas day or an hour.
+export type RatchetBand={lower:string;upper:string;injection:string;withdrawal:string};
+export type RatchetDrawing={bands:readonly RatchetBand[];unit:string;per:'day'|'hour';opening:string|null;openingLabel?:string;terminal:readonly [string,string]|null};
+// A step of the path: a gas day, or an assessed interval named by its caller. breach: the constraint it breached, if any.
+export type PathStep={label:string;detail?:string;injection:string;withdrawal:string;opening:string;closing:string;band:number|null;breach?:string|null};
+export type PathDrawing={steps:readonly PathStep[];minimum:string;maximum:string;edges:readonly string[];unit:string;per:'day'|'hour';title:string};
 
-const NS='http://www.w3.org/2000/svg',W=640,left=64,right=92,injection='#5893ee',withdrawal='#e26d28';
-const number=(text:string)=>{const value=Number(text);if(!Number.isFinite(value))throw Error('A storage figure could not be drawn.');return value;};
+const NS='http://www.w3.org/2000/svg',W=640,left=64,right=92,injection='#5893ee',withdrawal='#e26d28',breached='#d64545';
+const period=(per:'day'|'hour')=>per==='day'?'a day':'an hour';
+// An exact figure is a decimal or a reduced fraction "n/d"; either is turned into a number only to place its mark.
+const number=(text:string)=>{const [n,d='1']=text.split('/'),value=Number(n)/Number(d);if(!Number.isFinite(value))throw Error('A storage figure could not be drawn.');return value;};
 const short=(value:number)=>Math.abs(value)>=1e6?`${+(value/1e6).toFixed(2)}M`:Math.abs(value)>=1e4?`${+(value/1e3).toFixed(1)}k`:`${+value.toFixed(2)}`;
 function node<K extends keyof SVGElementTagNameMap>(tag:K,attributes:Record<string,string|number>,text?:string){
   const element=document.createElementNS(NS,tag);for(const [key,value] of Object.entries(attributes))element.setAttribute(key,String(value));
@@ -30,16 +36,16 @@ function legend(svg:SVGSVGElement,y:number){
   }
 }
 
-/** Daily injection and withdrawal limits against inventory: one step per ratchet band, with the opening and terminal inventory marked. */
+/** Injection and withdrawal limits against inventory: one step per ratchet band, with the opening and terminal inventory marked. */
 export function drawRatchets(host:HTMLElement,drawing:RatchetDrawing){
-  const bands=drawing.bands.map(b=>({lower:number(b.lower),upper:number(b.upper),inject:number(b.maximumDailyInjection),withdraw:number(b.maximumDailyWithdrawal)}));
+  const bands=drawing.bands.map(b=>({lower:number(b.lower),upper:number(b.upper),inject:number(b.injection),withdraw:number(b.withdrawal)}));
   if(!bands.length||bands.some(b=>!(b.upper>b.lower))){host.replaceChildren();host.classList.remove('storage-chart-host');return;}
   const H=230,top=34,bottom=H-40,low=bands[0].lower,high=bands[bands.length-1].upper,peak=Math.max(...bands.flatMap(b=>[b.inject,b.withdraw]),1);
   const x=(value:number)=>left+(value-low)/(high-low)*(W-left-right),y=(value:number)=>bottom-value/peak*(bottom-top);
-  const {svg,show,hide}=frame(host,H,`Daily injection and withdrawal limits by inventory, in ${drawing.unit}`);
+  const {svg,show,hide}=frame(host,H,`Injection and withdrawal limits ${period(drawing.per)} by inventory, in ${drawing.unit}`);
   legend(svg,14);
   for(const tick of [0,peak/2,peak])svg.append(node('line',{x1:left,x2:W-right,y1:y(tick),y2:y(tick),stroke:'var(--border)','stroke-width':1}),label(left-8,y(tick)+4,short(tick),'end'));
-  svg.append(label(left,H-6,`Inventory · ${drawing.unit}`),label(4,top-6,`${drawing.unit}/day`));
+  svg.append(label(left,H-6,`Inventory · ${drawing.unit}`),label(4,top-6,`${drawing.unit}/${drawing.per}`));
   for(const edge of [low,...bands.map(b=>b.upper)])svg.append(node('line',{x1:x(edge),x2:x(edge),y1:bottom,y2:bottom+5,stroke:'var(--border-strong)'}),label(x(edge),bottom+18,short(edge),'middle'));
   const steps=(pick:(b:typeof bands[number])=>number)=>bands.map((b,i)=>`${i?'L':'M'}${x(b.lower)},${y(pick(b))} L${x(b.upper)},${y(pick(b))}`).join(' ');
   svg.append(node('path',{d:steps(b=>b.inject),fill:'none',stroke:injection,'stroke-width':2,'stroke-linejoin':'round'}),
@@ -52,27 +58,29 @@ export function drawRatchets(host:HTMLElement,drawing:RatchetDrawing){
   }
   if(drawing.opening!==null){
     const at=number(drawing.opening);
-    if(at>=low&&at<=high)svg.append(node('line',{x1:x(at),x2:x(at),y1:top,y2:bottom,stroke:'var(--text-2)','stroke-width':1,'stroke-dasharray':'2 3'}),label(x(at),top-4,`Opening ${short(at)}`,'middle','var(--text-2)'));
+    if(at>=low&&at<=high)svg.append(node('line',{x1:x(at),x2:x(at),y1:top,y2:bottom,stroke:'var(--text-2)','stroke-width':1,'stroke-dasharray':'2 3'}),label(x(at),top-4,`${drawing.openingLabel??'Opening'} ${short(at)}`,'middle','var(--text-2)'));
   }
   // Each band is one hover target the full height of the plot.
   for(const b of bands){
     const target=node('rect',{x:x(b.lower),y:top,width:x(b.upper)-x(b.lower),height:bottom-top,fill:'transparent'});
-    target.addEventListener('mousemove',event=>show(event,[`Inventory ${short(b.lower)} to ${short(b.upper)} ${drawing.unit}`,`Inject up to ${short(b.inject)} a day`,`Withdraw up to ${short(b.withdraw)} a day`]));
+    target.addEventListener('mousemove',event=>show(event,[`Inventory ${short(b.lower)} to ${short(b.upper)} ${drawing.unit}`,`Inject up to ${short(b.inject)} ${period(drawing.per)}`,`Withdraw up to ${short(b.withdraw)} ${period(drawing.per)}`]));
     target.addEventListener('mouseleave',hide);svg.append(target);
   }
 }
 
-/** A plan's inventory through the term against the contracted range and band edges, and beneath it each gas day's flow. */
+/** An inventory path against the range and band edges, and beneath it each step's flow, with breached steps marked. */
 export function drawPath(host:HTMLElement,drawing:PathDrawing){
-  const days=drawing.days.map(d=>({day:d.gasDay,opening:number(d.opening),closing:number(d.closing),inject:number(d.injection),withdraw:number(d.withdrawal),band:d.band}));
+  const days=drawing.steps.map(d=>({day:d.label,detail:d.detail,opening:number(d.opening),closing:number(d.closing),inject:number(d.injection),withdraw:number(d.withdrawal),band:d.band,breach:d.breach??null}));
   if(!days.length){host.replaceChildren();host.classList.remove('storage-chart-host');return;}
   const low=number(drawing.minimum),high=number(drawing.maximum),levels=[days[0].opening,...days.map(d=>d.closing)];
-  // The inventory panel is scaled to the path with a margin, inside the contracted range, so a small plan in a large contract stays readable.
-  const span=Math.max(Math.max(...levels)-Math.min(...levels),(high-low)*0.02),from=Math.max(low,Math.min(...levels)-span*0.25),to=Math.min(high,Math.max(...levels)+span*0.25);
+  // The inventory panel is scaled to the path with a margin, inside the range, so a small plan in a large contract stays readable.
+  // A measured path that breaches the range widens the panel to show the breach rather than clipping it.
+  const top_=Math.max(...levels),bottom_=Math.min(...levels),span=Math.max(top_-bottom_,(high-low)*0.02);
+  const from=Math.min(Math.max(low,bottom_-span*0.25),bottom_),to=Math.max(Math.min(high,top_+span*0.25),top_);
   const H=330,top=30,middle=190,flowTop=226,flowBottom=H-34,flowZero=(flowTop+flowBottom)/2,peak=Math.max(...days.flatMap(d=>[d.inject,d.withdraw]),1);
   const step=(W-left-right)/days.length,x=(index:number)=>left+index*step,y=(value:number)=>middle-(value-from)/(to-from||1)*(middle-top);
-  const {svg,show,hide}=frame(host,H,`Planned inventory and daily flows, in ${drawing.unit}`);
-  svg.append(label(left,16,`Inventory · ${drawing.unit}`,'start','var(--text-2)'),label(left,flowTop-10,`Daily flow · ${drawing.unit}/day`,'start','var(--text-2)'));
+  const {svg,show,hide}=frame(host,H,`${drawing.title}, in ${drawing.unit}`);
+  svg.append(label(left,16,`Inventory · ${drawing.unit}`,'start','var(--text-2)'),label(left,flowTop-10,`Flow · ${drawing.unit}/${drawing.per}`,'start','var(--text-2)'));
   for(const tick of [from,(from+to)/2,to])svg.append(node('line',{x1:left,x2:W-right,y1:y(tick),y2:y(tick),stroke:'var(--border)'}),label(left-8,y(tick)+4,short(tick),'end'));
   for(const [edge,name] of [[low,'Minimum'],[high,'Capacity'],...drawing.edges.map(number).filter(e=>e>low&&e<high).map(e=>[e,'Ratchet'] as [number,string])] as [number,string][])
     if(edge>=from&&edge<=to)svg.append(node('line',{x1:left,x2:W-right,y1:y(edge),y2:y(edge),stroke:'var(--border-strong)','stroke-dasharray':'4 4'}),label(W-right+8,y(edge)+4,`${name} ${short(edge)}`));
@@ -86,6 +94,7 @@ export function drawPath(host:HTMLElement,drawing:PathDrawing){
     const centre=x(i)+step/2;
     if(d.inject>0)svg.append(node('rect',{x:centre-width/2,y:flowZero-d.inject/peak*reach,width,height:d.inject/peak*reach,rx:Math.min(2,width/2),fill:injection}));
     if(d.withdraw>0)svg.append(node('rect',{x:centre-width/2,y:flowZero,width,height:d.withdraw/peak*reach,rx:Math.min(2,width/2),fill:withdrawal}));
+    if(d.breach)svg.append(node('circle',{cx:x(i+1),cy:y(d.closing),r:5,fill:breached,stroke:'var(--surface)','stroke-width':2,class:'storage-breach'}));
   });
   for(const index of days.length<=2?[0,days.length-1]:[0,Math.floor(days.length/2),days.length-1])svg.append(label(x(index)+step/2,H-10,days[index].day,'middle'));
   svg.append(node('rect',{x:W-right+8,y:flowTop,width:10,height:10,rx:2,fill:injection}),label(W-right+22,flowTop+9,'Injected','start','var(--text-2)'),
@@ -95,7 +104,8 @@ export function drawPath(host:HTMLElement,drawing:PathDrawing){
     const target=node('rect',{x:x(i),y:top,width:step,height:flowBottom-top,fill:'transparent'});
     target.addEventListener('mousemove',event=>{
       guide.setAttribute('x1',String(x(i)+step/2));guide.setAttribute('x2',String(x(i)+step/2));guide.setAttribute('visibility','visible');
-      show(event,[d.day,d.inject>0?`Inject ${short(d.inject)}`:d.withdraw>0?`Withdraw ${short(d.withdraw)}`:'No flow',`Inventory ${short(d.opening)} → ${short(d.closing)} ${drawing.unit}`,`Ratchet band ${d.band+1}`]);
+      show(event,[d.day,...(d.detail?[d.detail]:[]),d.inject>0?`Inject ${short(d.inject)} ${period(drawing.per)}`:d.withdraw>0?`Withdraw ${short(d.withdraw)} ${period(drawing.per)}`:'No flow',
+        `Inventory ${short(d.opening)} → ${short(d.closing)} ${drawing.unit}`,...(d.band===null?[]:[`Ratchet band ${d.band+1}`]),...(d.breach?[d.breach]:[])]);
     });
     target.addEventListener('mouseleave',()=>{guide.setAttribute('visibility','hidden');hide();});svg.append(target);
   });

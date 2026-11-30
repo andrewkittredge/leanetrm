@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import type {FacilityProfile} from './facility-profile.js';
 // The heat-rate call option ticket's state: what it offers from the backend's choices for what is entered so far, and the exact booking
 // terms a complete entry becomes. Every listed value is the backend's; nothing is chosen for the person, and every number but a count is
@@ -21,7 +22,7 @@ const lagRule='days_after_period_end';
 /** What the ticket offers for the entry so far, and the units its heat rate, strike and capacity are in once their curves and quantity are chosen. */
 export function tollChoices(catalog:TollCatalog,entry:TollEntry){
  const curve=(code:string|undefined)=>catalog.curves.find(c=>c.code===code),power=curve(entry.powerCurve);
- const curveChoice=(c:TollCurve):Choice=>({value:c.code,label:`${c.name} · ${c.priceUnit}`});
+ const curveChoice=(c:TollCurve):Choice=>({value:c.code,label:`${displayName(c.name)} · ${c.priceUnit}`});
  const capacities=power?catalog.capacityQuantities.filter(q=>q.commodity===power.commodity):[];
  const fuels=power?catalog.curves.filter(c=>c.commodity!==power.commodity&&c.currency===power.currency):[];
  const fuel=fuels.find(c=>c.code===entry.fuelCurve),capacity=capacities.find(q=>q.code===entry.capacityQuantity);
@@ -29,7 +30,7 @@ export function tollChoices(catalog:TollCatalog,entry:TollEntry){
   powerCurves:catalog.curves.filter(c=>catalog.capacityQuantities.some(q=>q.commodity===c.commodity)).map(curveChoice),
   fuelCurves:fuels.map(curveChoice),
   capacityQuantities:capacities.map(q=>({value:q.code,label:q.unit})),
-  blocks:entry.membership&&entry.membership!=='all'&&entry.clock?catalog.blocks.filter(b=>b.clock===entry.clock).map(b=>({value:blockKey(b),label:`${b.name} · version ${b.version}`})):[],
+  blocks:entry.membership&&entry.membership!=='all'&&entry.clock?catalog.blocks.filter(b=>b.clock===entry.clock).map(b=>({value:blockKey(b),label:`${displayName(b.name)} · version ${b.version}`})):[],
   heatRateUnit:power&&fuel?`${fuel.quantityUnit}/${power.quantityUnit}`:null,strikeUnit:power?.priceUnit??null,capacityUnit:capacity?.unit??null,
  };
 }

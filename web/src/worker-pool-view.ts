@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 type WorkerTask={id:string;node:string;engine:string|null;seen:string|null;state:string};
 export type WorkerPool={clusterId:string;maximum:number;desired:number;observed:number|null;observedAt:string|null;
   generation:number;diagnostic:string|null;canScale:boolean;tasks:WorkerTask[]};
@@ -47,7 +48,7 @@ export function setupWorkerPool(options:Options){
       if(pool.observedAt)append(panel,'p','Last controller observation: '+options.instant(pool.observedAt));
       if(pool.diagnostic)append(panel,'p',pool.diagnostic.replaceAll('_',' '));
       for(const task of pool.tasks){
-        append(panel,'p',`${task.node} · ${task.state} · ${task.seen?'Last heartbeat '+options.instant(task.seen):'Awaiting heartbeat'}`);
+        append(panel,'p',`${task.node} · ${friendly(task.state)} · ${task.seen?'Last heartbeat '+options.instant(task.seen):'Awaiting heartbeat'}`);
         if(task.engine)append(panel,'small','Engine '+task.engine);
       }
       if(pool.canScale){

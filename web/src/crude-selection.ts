@@ -1,6 +1,6 @@
 // Physical reference controls display database masters. Pricing resolution is a
 // managed operation; this module neither selects a mapping nor handles curves.
-import {clockLabel,type ClockRow} from './market-view.js';
+import {clockLabel,type ClockRow,referenceName} from './market-view.js';
 export const crudeReferenceFields=['commodity','grade','facility','custodyPoint','quantityCode','clock'] as const;
 export type CrudeReferenceField=typeof crudeReferenceFields[number];
 export type CrudeSelection=Partial<Record<CrudeReferenceField,string>>;
@@ -11,7 +11,7 @@ export function crudeChoices(references:CrudeReferenceData,clocks:readonly Clock
  const commodities=new Set(references.grades.map(g=>g.commodity_code));
  const facilities=new Set(references.deliveryPoints.map(r=>r.facility_code));
  const custodyPoints=new Set(references.deliveryPoints.map(r=>r.custody_point_code));
- const option=(r:CrudeReferenceRow)=>({value:r.code,label:r.name??r.code});
+ const option=(r:CrudeReferenceRow)=>({value:r.code,label:referenceName(r.name,r.code)});
  return{commodity:references.commodities.filter(r=>commodities.has(r.code)).map(option),grade:references.grades.map(option),
   facility:references.locations.filter(r=>facilities.has(r.code)).map(option),custodyPoint:references.locations.filter(r=>custodyPoints.has(r.code)).map(option),
   quantityCode:references.quantities.filter(r=>commodities.has(r.commodity_code)&&r.dimension_code==='volume').map(r=>({value:r.code,label:references.units.find(u=>u.code===r.unit_code)?.symbol??r.unit_code??r.code})),

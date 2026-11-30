@@ -1,3 +1,4 @@
+import {displayName} from './market-view.js';
 import {displayPaymentDate,paymentDateValue} from './payment-date.js';
 import {incompleteText,exercisePeriodText} from './lifecycle-text.js';
 import {numberText} from './exact-number.js';
@@ -25,7 +26,7 @@ export function resolvedUnit(unit:string|null,quantityUnit:string|null){
 export const sideKind=(d:TicketDescription,kind:string)=>d.sides.find(k=>k.kind===kind)??(()=>{throw Error(`The ${d.product} description has no '${kind}' side kind.`);})();
 
 export function scheduleTabs(d:TicketDescription,sides:ScheduleSide[]):ScheduleTab[]{
- return [{id:'instrument',label:'Instrument',colour:neutral,soon:null},...sides.map(s=>({id:s.code,label:s.name,colour:sideKind(d,s.kind).colour,soon:null})),
+ return [{id:'instrument',label:'Instrument',colour:neutral,soon:null},...sides.map(s=>({id:s.code,label:displayName(s.name),colour:sideKind(d,s.kind).colour,soon:null})),
   ...d.tabs.map(t=>({id:t.id,label:t.label,colour:neutral,soon:t.soon||null}))];
 }
 

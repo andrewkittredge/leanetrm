@@ -1,6 +1,7 @@
+import {evidenceText} from './evidence-display.js';
 import {cloneRead} from './read-references.js';
 import {observationScheduleInput,type ObservationInspection,type ObservationOptions,type ObservationRow,type ObservationSchedule,type SamplingChoice} from './swap-observations.js';
-import {displayInstant,publicText} from './market-view.js';
+import {displayInstant,publicText,friendly,displayName} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
 import {calendarKey} from './side-calendar.js';
 import type {ReferenceKey} from './swap-observations.js';
@@ -10,15 +11,15 @@ export function renderSwapObservationInspection(host:HTMLElement,plan:Observatio
  if(plan.observations.some(row=>typeof row.isGuard!=='boolean'))throw Error('The observation schedule is missing its backend guard classification.');
  const details=document.createElement('details');details.className='swap-observation-plan';
  const summary=document.createElement('summary');summary.textContent=publicText(`Observation schedule · ${plan.deliveryFrom} to ${plan.deliveryTo} · payment ${paymentDate}`);
- const description=document.createElement('p');description.className='field-help';description.textContent=publicText(`${plan.averaging} · Denominator: ${plan.denominator} · Mapping: ${plan.mappingRule}${plan.calendar?` · Calendar: ${plan.calendar.code}`:''}. Values below come from the evaluated side schedule.`);
+ const description=document.createElement('p');description.className='field-help';description.textContent=publicText(`${friendly(plan.averaging)} · Denominator: ${plan.denominator} · Mapping: ${friendly(plan.mappingRule)}${plan.calendar?` · Calendar: ${friendly(plan.calendar.code)}`:''}. Values below come from the evaluated side schedule.`);
  const observations=document.createElement('div'),applications=document.createElement('div');observations.className=applications.className='table-wrap';observations.dataset.observationRows='';applications.dataset.applicationRows='';
  const observationTitle=document.createElement('h4'),applicationTitle=document.createElement('h4');observationTitle.textContent='Price observations';applicationTitle.textContent='Applications to delivery days';
  const publication=(value:string|null)=>value?displayInstant(value,zone):'Not applicable';
  renderRegularTable(observations,key+'-observations',JSON.stringify(plan),['Ordinal','Observation start','Observation end · exclusive','Role',`Averaging quantity · ${units.quantity}`,'Weight',`Price · ${units.price}`,`Cash contribution · ${units.cash}`,'State',`Expected publication · ${zone}`],
-  plan.observations.map(row=>[String(row.ordinal),row.from,row.to,row.isGuard?'Outside delivery · guard':'Delivery observation',row.averagingQuantity?.amount??'',row.weight,row.price,row.cashContribution,row.fixingState,publication(row.expectedPublication)]),[0,4,5,6,7],busy);
+  plan.observations.map(row=>[String(row.ordinal),row.from,row.to,row.isGuard?'Outside delivery · guard':'Delivery observation',row.averagingQuantity?.amount??'',row.weight,row.price,row.cashContribution,friendly(row.fixingState),publication(row.expectedPublication)]),[0,4,5,6,7],busy);
  renderRegularTable(applications,key+'-applications',JSON.stringify(plan),['Payment ordinal','Delivery start','Delivery end · exclusive','Observation ordinal','Weight','Mapping rule',`Price · ${units.price}`,`Cash contribution · ${units.cash}`,'State',`Expected publication · ${zone}`],
-  plan.applications.map(row=>[String(row.paymentOrdinal),row.targetFrom,row.targetTo,String(row.observationOrdinal),row.weight,row.mappingRule,row.price,row.cashContribution,row.fixingState,publication(row.expectedPublication)]),[0,3,4,6,7],busy);
- const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),payload=document.createElement('pre');evidenceLabel.textContent='Exact schedule, price lookups and observation lineage';payload.className='swap-evidence';payload.dataset.observationEvidence='';payload.textContent=JSON.stringify(plan,null,2);evidence.append(evidenceLabel,payload);
+  plan.applications.map(row=>[String(row.paymentOrdinal),row.targetFrom,row.targetTo,String(row.observationOrdinal),row.weight,friendly(row.mappingRule),row.price,row.cashContribution,friendly(row.fixingState),publication(row.expectedPublication)]),[0,3,4,6,7],busy);
+ const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),payload=document.createElement('pre');evidenceLabel.textContent='Exact schedule, price lookups and observation lineage';payload.className='swap-evidence';payload.dataset.observationEvidence='';payload.textContent=evidenceText(plan);evidence.append(evidenceLabel,payload);
  details.append(summary,description,observationTitle,observations,applicationTitle,applications,evidence);host.append(details);
 }
 
@@ -52,7 +53,7 @@ export function setupSwapObservationControls(options:{prefix:string;enabled:()=>
    if(!Array.isArray(result.indices)||!Array.isArray(result.samplings)||result.samplings.some(choice=>typeof choice.requiresObservationCalendar!=='boolean'||typeof choice.requiresQuantityWeights!=='boolean')||!Array.isArray(result.observationCalendars)||!Array.isArray(result.choices)||
     result.observations!==null&&!Array.isArray(result.observations))throw Error('The observation choices are incomplete. Reload the editor.');
    current=result;requestKey=scope;options.apply(result);
-   calendar.replaceChildren(new Option('Choose…',''),...result.observationCalendars.map(choice=>new Option(publicText(`${choice.name} · ${choice.from} to ${choice.to}`),JSON.stringify(choice.reference))));
+   calendar.replaceChildren(new Option('Choose…',''),...result.observationCalendars.map(choice=>new Option(publicText(`${displayName(choice.name)} · ${choice.from} to ${choice.to}`),JSON.stringify(choice.reference))));
    calendar.value=[...calendar.options].some(option=>option.value===selected)?selected:'';
    const previous=new Map((rows??[]).map((row,index)=>[rowKey(row),inputs[index]?.value??'']));
    rows=result.observations;inputs=[];weights.replaceChildren();

@@ -624,7 +624,6 @@ dialog label{margin-top:16px}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group span{color:var(--text-2)}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group .tabulator-arrow{border-left-color:var(--text-3)}
 .standard-data-grid.tabulator .tabulator-row.tabulator-group.tabulator-group-visible .tabulator-arrow{border-left-color:transparent;border-top-color:var(--text-3)}
-.standard-data-grid.tabulator .tabulator-tableholder .tabulator-table .tabulator-row.tabulator-calcs{background:var(--surface-2)!important;border-color:var(--border-strong)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-branch{border-color:var(--border-strong)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-control{background:var(--surface-3);border-color:var(--border-hover)}
 .standard-data-grid.tabulator .tabulator-row .tabulator-cell .tabulator-data-tree-control:hover{background:var(--accent-soft);border-color:var(--accent)}
@@ -1868,9 +1867,10 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 .details-pane .side-panel-tab{scroll-margin-top:42px}
 .draft-error{color:var(--danger);margin:10px 0}
 /* Maximizing is temporary presentation state: the saved dock arrangement and the editor stay in place. */
-.tab-dock[data-maximized] :is(.dock-split,.dock-group):not([data-maximized-path]),
-.tab-dock[data-maximized] :is(.dock-divider,.dock-grip){display:none}
-.tab-dock[data-maximized] :is(.dock-split,.dock-group)[data-maximized-path]{flex:1 1 0!important;min-height:0!important;min-width:0}
+/* A maximized dock shapes only its own groups, not those of a dock inside one of its panes. */
+.tab-dock[data-maximized] :is(.dock-split,.dock-group):not([data-maximized-path]):not(.tab-dock .tab-dock *),
+.tab-dock[data-maximized] :is(.dock-divider,.dock-grip):not(.tab-dock .tab-dock *){display:none}
+.tab-dock[data-maximized] :is(.dock-split,.dock-group)[data-maximized-path]:not(.tab-dock .tab-dock *){flex:1 1 0!important;min-height:0!important;min-width:0}
 /* New trade's page (D421; futures-view.ts, `present`): the Blotter's section showing its entry pane alone. The dock is maximized on the
    Details pane, and the Blotter's own controls, the dock's and the pane's are not drawn: the pane is the page, resting on the instrument
    chooser. Its form part is `.entry-form`, which has the page's width; the one-column rules of `.details-form` are the Details pane's. */
@@ -1961,15 +1961,14 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 /* A PPA's side schedules: a status line, the side totals, the side and month to inspect, then the month's and its intervals' rows. */
 .position-schedules .schedule-note{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--accent-border);background:var(--surface-2);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:12.5px;color:var(--text-2)}
 .position-schedules .schedule-block:not(:empty){margin-top:12px}
-/* A Side's schedule: its tab, then one table of every delivery window. Headings stay in view while their rows scroll either way. */
-.inspection-sides{display:flex;gap:20px;border-bottom:1px solid var(--border);overflow-x:auto}.inspection-sides .side-panel-tab{padding:6px 0;white-space:nowrap}
+/* A position's Side schedules: a status line, every Side's rows in one paged grid, then the calculation inputs a row was asked for. */
 .inspection-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .side-schedule-inspection p{color:var(--text-2);font-size:12px;line-height:1.5}.side-schedule-inspection .table-wrap{overflow:auto;max-height:30rem}
-.inspection-sheet{width:max-content;min-width:100%}
 .side-schedule-inspection th{position:sticky;top:0;z-index:2;background:var(--surface-2);white-space:nowrap}.side-schedule-inspection td{white-space:nowrap;font-size:12px;padding:8px 10px}
-.side-schedule-inspection .inspection-window-heading th{top:var(--inspection-head,0);z-index:1;padding:6px 10px;background:var(--surface);border-top:1px solid var(--border-strong);color:var(--text);font-weight:650;text-align:left}
-.inspection-window-heading span,.inspection-window-more button,.inspection-more{position:sticky;left:10px}.inspection-window-heading small{margin-left:8px;color:var(--text-3);font-weight:400}
 .inspection-more{margin:8px 0}
+.inspection-panes.tab-dock{height:max(640px,calc(100vh - 160px))}
+.inspection-panes .dock-panels>[role=tabpanel]{display:flex;flex-direction:column;height:100%;min-height:0}
+.inspection-panes .inspection-rows{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 .inspection-evidence:not(:empty){margin-top:16px;border-top:1px solid var(--border);padding-top:8px}
 .position-schedules .schedule-block:first-of-type{margin-top:0}
 .position-schedules h4{margin:0 0 6px;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3)}
@@ -3347,3 +3346,28 @@ header>div:first-child{flex:1 1 160px}
 .indexed-crude-table{max-width:100%;overflow:auto;max-height:28rem}
 .indexed-crude-table table{width:100%}
 .indexed-crude-table td{max-width:28rem;overflow-wrap:anywhere}
+
+/* An operating consumer's records as a table (D483): rows open a record; states read as chips with words, not colour alone. */
+.directory-toolbar{display:flex;gap:8px;margin:8px 0}
+.directory-toolbar:empty{display:none}
+.operation-directory{min-width:0;margin-bottom:8px}
+.directory-state{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;line-height:18px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);white-space:nowrap}
+.directory-state[data-state=gain]{background:var(--gain-soft);color:var(--gain-ink);border-color:transparent}
+.directory-state[data-state=warn]{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-border)}
+.directory-state[data-state=danger]{background:var(--danger-soft);color:var(--danger);border-color:var(--danger-border)}
+.directory-fill{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.directory-fill-bar{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.directory-fill-bar>i{display:block;height:100%;background:var(--accent)}
+.facility-insight{display:grid;gap:12px;margin:12px 0}
+.facility-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.facility-tile{display:grid;gap:2px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border);min-width:0}
+.facility-tile-label{font-size:12px;color:var(--text-2)}
+.facility-tile-value{font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.facility-tile-unit{display:block;font-size:11px;font-weight:400;color:var(--text-2);overflow-wrap:anywhere}
+.facility-tile[data-state=gain]{background:var(--gain-soft)}
+.facility-tile[data-state=warn]{background:var(--warn-soft);border-color:var(--warn-border)}
+.facility-tile[data-state=danger]{background:var(--danger-soft);border-color:var(--danger-border)}
+.facility-tile[data-state=danger] .facility-tile-value{color:var(--danger)}
+.facility-chart{margin:0;min-width:0}
+.facility-chart>figcaption{font-weight:600;margin:0 0 6px}
+@media (min-width:1100px){.facility-insight{grid-template-columns:repeat(2,minmax(0,1fr))}.facility-insight>.facility-tiles,.facility-insight>p{grid-column:1/-1}}

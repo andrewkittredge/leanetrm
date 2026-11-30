@@ -24,3 +24,14 @@ test('a curve outside the selected close points to the shared calendar without c
  assert.equal(error.code,'curve_not_selected');
  assert.equal(error.message,'This curve is not covered by the selected close. Choose an available calendar date.');
 });
+
+test('PPA refusal prose omits machine codes without changing definite or uncertain outcomes',async()=>{
+ const details={code:'ppa_definition_revision',message:'Choose market data for the booked terms.',affectedBindings:[{tradeId:'saved-trade',reasons:['ppa_definition_revision']}]};
+ for(const status of [400,500]){
+  const result=await apiRefusal('ppa/preview',new Response(JSON.stringify(details),{status,headers:{'Content-Type':'application/json'}}),true);
+  assert.doesNotMatch(result.message,/ppa_definition_revision|\{"|affectedBindings/);
+  assert.match(result.message,/The selected market data does not match every trade/);
+  assert.doesNotMatch(result.message,/no .*change|nothing .*changed|no .*mutation/i);
+  assert.equal(result.code,status>=500?undefined:details.code);assert.equal(result.status,status);assert.deepEqual(result.details,details);
+ }
+});

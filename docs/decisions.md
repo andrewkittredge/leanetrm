@@ -5301,6 +5301,8 @@ catalogue; this page selects existing ones.
 
 ## D400 · A position's Side schedules show as their tab opens
 
+Superseded by D482 for presentation: every Side shows in one grid.
+
 2026-11-14. Decided by the owner. Amends the presentation of D352. The read
 contract, its bounded pages, the certified context and authorization are
 unchanged.
@@ -8936,3 +8938,116 @@ earlier day drops later bindings, so only the head's bindings say which
 obligation governs a day. Carrying an account onto a side restated at another
 point, pipeline or unit: it would mix two pools' balances and statements.
 
+## D482 — A position's Side schedules show every Side and every row at once
+
+Decided by the owner, 2026-11-29. Supersedes the presentation of D400. The read
+contract's bounded pages, certified context and authorization are unchanged.
+
+People reading a position want every record in front of them, to filter, sort
+and group, rather than one Side, window or page chosen at a time. The shared
+inspector therefore shows all of a position's Sides in one grid, with a Side
+column, and reads them without being asked, one bounded page of at most 128
+rows at a time. The grid shows 100 rows a page, searches and filters every row
+read, sorts on the exact backend values and groups rows by Side on request. A
+ticket's Side tab still shows only its own Side.
+
+Each Side is also a tab beside **All Sides**, showing that Side's rows alone
+from the same reads. The tabs use the shared tab dock: a tab dragged onto a
+pane's edge, or moved from its menu, stands beside or below the others, so two
+Sides can be compared side by side or one above the other. The arrangement is
+kept for the next position of the same instrument type while the page is open;
+it is presentation state and is not stored. Below 560 pixels wide the tabs
+share one pane.
+
+A Side read as one run is read without being asked to its first 4,096 rows, and
+to its last row when the person asks (**Read all rows**), so opening a position
+never reads an unbounded schedule. A Side whose read fails keeps the rows it has
+and says why, the other Sides are still read, and it is read again only when
+asked. A Side whose source declares
+delivery windows (a PPA's months) shows each window as a month row, which reads
+the window's first row and its totals; opening the month reads the rest of its
+rows. One interval Side can hold tens of thousands of rows a year, so its whole
+term stays on one screen as months while each month's rows remain a read away.
+Each page read evaluates its Side again, so reading a long Side costs that
+Side's evaluation once per 128 rows; this is the existing read contract.
+
+Totals come from the backend. A row page asked for them (`totals: true`) also
+carries what every row of its Side, or of its window, adds up to: the present
+value the rows show, summed over all of them, and quantity and amount for each
+row kind. They are the exact sums of the values the rows show, read through the
+same pages; a quantity or amount is totalled only where every row of its kind
+states one in one unit or currency, and otherwise names why it is not
+(`missing_values`, `mixed_units`, `mixed_currencies`, `no_rows`). The browser
+draws these totals and never adds rows itself. Directory and calculation reads
+refuse the flag.
+
+What a row states is drawn in its own column (delivery, payment, cash, accrued,
+paid, outstanding, coverage and the rest) instead of lines stacked in one cell,
+so each can be filtered and sorted. A column no row fills is not shown.
+
+A pivot of Side schedules (for example month by Side with backend totals) is the
+next step and is not implemented. A month row of a window with more than one row
+kind shows its row count and present value; its per-kind totals are read but
+not yet drawn. The PPA page's own native detail panel still reads one month,
+binding and Side at a time. Operating Sides do not declare delivery
+windows, so their interval rows are read as one run until a month boundary
+policy for them is chosen. See [side schedules](side-schedules.md).
+
+## D483 — Operating records are a table, and a storage facility shows its state at a glance
+
+Decided by the owner, 2026-11-29. The read contracts, authorization and native
+assessment are unchanged; this adds what the facility reads return and how the
+shared operating consumers present their records.
+
+People choosing a physical facility, transport entitlement, route or delivery
+scope want to see every record and its state, then open one, rather than pick a
+name from a drop-down. The shared operating view (`described-operations-view`)
+therefore lists its records in the shared data grid, which searches, filters,
+sorts and pages them. A row opens its record, and **New … definition** starts a
+new one where the consumer authors definitions. A record that is open and no
+longer listed keeps a row of its own. The table is updated in place as records
+are read again, so the person keeps their page, filters and sort; a refused read
+or a change of account withdraws every row. Opening the row already open reads
+nothing more unless the context changed. A delivery workbench has no
+definitions, so it has no button to return to no scope.
+
+A storage facility's directory row states, from the backend: its pipeline
+points, quantity basis and inventory range; its measured closing level, the
+headroom below its maximum and its fill; its assessment (within limits, the
+number of breached intervals, or unassessed with the assessor's reason). A
+breach is counted by assessed interval, which the assessor splits at each
+activity boundary, so one condition can span several. The range, ratchets and
+quantity basis are those of the rule revision the measured window was judged
+under, never a later definition's; a measured assessment whose rule revision the
+read does not retain is refused. Each row also states whether
+a chosen plan exists or needs reassessment; whether a linked source needs
+reconciliation; and when its measured window ends. Each row is the facility's
+own read and the same measured assessment its inspection shows, so the two
+cannot disagree. A facility whose activity links quantities of a trade the
+account may not read (`gas_quantity_denied`, `gas_quantity_trade`), or that holds
+more than one read supports (`storage_facility_scope`), keeps its row with the
+reason; its read is isolated in a savepoint so it cannot stop the other rows.
+Lapsed authority over the facility catalog still fails the whole directory. The
+directory stays bounded at 200 facilities, each read once per directory read,
+and the page reads the directory before each facility it opens; that cost has
+not been measured at the bound.
+
+The fill is the closing level's place in the inventory range, rounded once, half
+to even, to one decimal of a percent (`storage_fill_percent_half_even_1_v1`). It
+is for display only: no limit, plan or breach is judged from it. Closing level
+and headroom are exact.
+
+An opened facility's read also returns its summary and a drawing: the
+governing ratchet bands and their revision, the measured path the assessor
+computed (each interval's exact opening and closing level, flow per hour and
+breach, in the reader's terms) and the chosen plan's witnessed path, each with
+the range and band edges of the revision it was assessed under. The page shows the summary as
+tiles, the measured and planned inventory paths against the range and band
+edges with breached intervals marked, and the ratchets with the closing level
+marked. It uses the storage contract's chart module, which now draws flows per
+gas day or per hour; numbers are parsed only to place marks.
+
+Paths are drawn one step per assessed interval, so unequal intervals are equally
+wide; each step's tooltip states its exact window. Allocations, the facility
+quantity ledger's own choice of ledger, and the gas day position are not yet
+tables. See [storage facility operations](storage-facility-operations.md).

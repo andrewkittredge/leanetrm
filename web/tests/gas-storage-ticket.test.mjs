@@ -15,7 +15,7 @@ const fields={book:'book-1',legalEntity:JSON.stringify(['entity-1',3]),counterpa
  termFrom:'2041-02-01',termTo:'2041-03-01',clock:'clock_a',gasDayStart:'09:00',paymentDays:'20'};
 const ratchets=[{upTo:'30000',injection:'2000',withdrawal:'500'},{upTo:'70000',injection:'1500',withdrawal:'1000'},{upTo:'',injection:'1000',withdrawal:'1500'}];
 const complete={fields,ratchets};
-const band=(lower,upper,maximumDailyInjection,maximumDailyWithdrawal)=>({lower,upper,maximumDailyInjection,maximumDailyWithdrawal});
+const band=(lower,upper,injection,withdrawal)=>({lower,upper,injection,withdrawal});
 
 test('nothing is chosen for the person: the withdrawal curve and units wait for the injection curve',()=>{
  const shown=storageChoices(catalog,{fields:{},ratchets:[]});

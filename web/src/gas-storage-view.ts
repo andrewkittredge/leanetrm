@@ -1,5 +1,5 @@
 import type {Holding} from './desk-model.js';
-import {drawPath,drawRatchets,type PathDay,type RatchetBand} from './gas-storage-charts.js';
+import {drawPath,drawRatchets,type PathStep,type RatchetBand} from './gas-storage-charts.js';
 import {displayInstant,publicText} from './market-view.js';
 import type {DetailRead,TermSection} from './position-panel.js';
 import {valuationReason,type ValuationReason} from './valuation-status.js';
@@ -12,7 +12,8 @@ type Terms={unit:string;currency:string;commodity:string;injection_curve_code:st
  injection_fuel:string;withdrawal_fuel:string;ratchet_basis:string;flow_policy:string;fuel_basis:string;opening_inventory:string;terminal_minimum:string;terminal_maximum:string;
  injection_charge:string;withdrawal_charge:string;monthly_capacity_charge:string;term_from:string;term_to:string;clock_code:string;day_start_minute:number|string;payment_rule:{days:number|string}};
 type Band={lower:string;upper:string;maximum_daily_injection:string;maximum_daily_withdrawal:string};
-type Path=(PathDay&{maximumDailyInjection:string;maximumDailyWithdrawal:string;injectionFuel:string;withdrawalFuel:string})[];
+type Day={gasDay:string;injection:string;withdrawal:string;opening:string;closing:string;band:number};
+type Path=(Day&{maximumDailyInjection:string;maximumDailyWithdrawal:string;injectionFuel:string;withdrawalFuel:string})[];
 type Read={position:{tradeId:string;bindingId:string;instrumentType:string;measureLabel:string;unavailableReason:ValuationReason|null};terms:Terms;ratchets:Band[];
  days:{gas_day:string}[];plan:{revision:number|string;source:string;inventory_step:string|null;effective_at:string}|null;path:Path|null;planRefusal:ValuationReason|null};
 type Proposal={implementation:string;inventoryStep:string;objective:string;currency:string;path:Path};
@@ -28,7 +29,8 @@ const reason=(error:unknown)=>error instanceof Error?error.message:String(error)
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string,text?:string){
  const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=publicText(text);return node;
 }
-const bands=(rows:Band[]):RatchetBand[]=>rows.map(b=>({lower:b.lower,upper:b.upper,maximumDailyInjection:b.maximum_daily_injection,maximumDailyWithdrawal:b.maximum_daily_withdrawal}));
+const bands=(rows:Band[]):RatchetBand[]=>rows.map(b=>({lower:b.lower,upper:b.upper,injection:b.maximum_daily_injection,withdrawal:b.maximum_daily_withdrawal}));
+const steps=(days:Path):PathStep[]=>days.map(d=>({label:d.gasDay,injection:d.injection,withdrawal:d.withdrawal,opening:d.opening,closing:d.closing,band:d.band}));
 const start=(minute:number|string)=>{const m=Number(minute);return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
 
 export async function readGasStorageView(api:Api,context:Record<string,unknown>,h:Holding,host:StorageHost):Promise<DetailRead>{
@@ -60,10 +62,10 @@ export async function readGasStorageView(api:Api,context:Record<string,unknown>,
   return {termsLabel:'Contract',terms,history,
    termsContent:(box:HTMLElement)=>{
     const root=el('section','storage-panel');root.dataset.ownControls='';
-    const ratchets=el('div'),path=el('div'),state=el('p','field-help'),drawing={minimum:t.minimum_inventory,maximum:t.maximum_inventory,edges:read.ratchets.map(b=>b.upper),unit:t.unit};
+    const ratchets=el('div'),path=el('div'),state=el('p','field-help'),drawing={minimum:t.minimum_inventory,maximum:t.maximum_inventory,edges:read.ratchets.map(b=>b.upper),unit:t.unit,per:'day' as const};
     root.append(el('h3','option-section-title','Ratchets'),ratchets,el('h3','option-section-title',read.plan?`Plan in force · revision ${read.plan.revision}`:'Plan'),state,path);
-    drawRatchets(ratchets,{bands:bands(read.ratchets),unit:t.unit,opening:t.opening_inventory,terminal:[t.terminal_minimum,t.terminal_maximum]});
-    if(read.path){state.textContent=publicText(named(read.plan!.source));drawPath(path,{...drawing,days:read.path});}
+    drawRatchets(ratchets,{bands:bands(read.ratchets),unit:t.unit,per:'day',opening:t.opening_inventory,terminal:[t.terminal_minimum,t.terminal_maximum]});
+    if(read.path){state.textContent=publicText(named(read.plan!.source));drawPath(path,{...drawing,title:'Planned inventory and daily flows',steps:steps(read.path)});}
     else state.textContent=read.planRefusal?valuationReason(read.planRefusal,product):'No plan in force. Propose one from the forward curve, then record it.';
     const working=host.working;
     if(working===null){root.append(el('p','field-help','Propose and record a plan from the Blotter in the main window.'));box.append(root);return()=>{root.remove();};}
@@ -84,7 +86,7 @@ export async function readGasStorageView(api:Api,context:Record<string,unknown>,
       const result=await api<Proposal>('gas-storage/propose',{...selected,inventoryStep:step.value.trim()});if(!alive)return;
       proposal=result;operation=undefined;adoption.hidden=false;said.textContent='';
       summary.textContent=publicText(`Proposed plan worth ${result.objective} ${result.currency} at the forwards, before the capacity charge, on a step of ${result.inventoryStep} ${t.unit}.`);
-      drawPath(proposed,{...drawing,days:result.path});
+      drawPath(proposed,{...drawing,title:'Proposed inventory and daily flows',steps:steps(result.path)});
      }catch(error){if(alive){adoption.hidden=true;proposal=undefined;said.textContent=`No plan was proposed: ${reason(error)}`;}}
      finally{busy=false;if(alive)sync();}
     })();

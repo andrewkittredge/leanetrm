@@ -107,7 +107,7 @@ export async function run(actions){
    const shown=await evaluate(`document.querySelector(${selector}).getAttribute('aria-selected')==='true'`);
    if(!shown){await evaluate(`document.querySelector(${selector}).click()`);await blotter.wait(idle);}
    if(!await evaluate("!!document.querySelector('#position-details .ticket-grid .side-schedule-inspection')"))continue;
-   await blotter.wait(`(window.facilityScheduleReads??0)>${shown?0:before}&&!!document.querySelector('#position-details .inspection-rows tbody tr')`);
+   await blotter.wait(`(window.facilityScheduleReads??0)>${shown?0:before}&&!!document.querySelector('#position-details .inspection-rows .tabulator-row')`);
    if(await evaluate(`window.facilityScheduleRead.sideSlot===${slot}`))return;
   }
   throw Error('The booked ticket has no tab for the native Side slot '+slot+'.');
@@ -117,7 +117,7 @@ export async function run(actions){
  // and its 1000 MMBtu at 3 USD is accrued, unpaid cash that is not yet due on 2021-02-02.
  const lifecycle="JSON.stringify(facilityScheduleRead.page.rows.map(r=>({day:r.operatingDate,from:r.deliveryFrom,due:r.valueAt,pv:r.presentValue,accrued:r.accrued,paid:r.paid,outstanding:r.outstanding,lifecycle:r.lifecycle})))";
  await check('a historical physical Side retains its dated ended row, with no further value and no settlement',
-  "facilityScheduleRead.page.rows.length===1&&(r=>r.operatingDate==='2021-01-01'&&r.presentValue==='0'&&r.lifecycle.delivery==='Ended'&&r.lifecycle.cash==='NotApplicable'&&r.lifecycle.unavailableReason===null&&r.accrued===null)(facilityScheduleRead.page.rows[0])&&[...document.querySelectorAll('#position-details .inspection-rows tbody tr')].some(r=>r.textContent.includes('2021-01-01'))",lifecycle);
+  "facilityScheduleRead.page.rows.length===1&&(r=>r.operatingDate==='2021-01-01'&&r.presentValue==='0'&&r.lifecycle.delivery==='Ended'&&r.lifecycle.cash==='NotApplicable'&&r.lifecycle.unavailableReason===null&&r.accrued===null)(facilityScheduleRead.page.rows[0])&&[...document.querySelectorAll('#position-details .inspection-rows .tabulator-row')].some(r=>r.textContent.includes('2021-01-01'))",lifecycle);
  await showSide(1);
  await check('its cash Side accrues the ended day as realized unsettled cash before the due date',
   "facilityScheduleRead.page.rows.length===1&&(r=>r.deliveryFrom==='2021-01-01'&&r.valueAt.startsWith('2021-02-02')&&r.presentValue==='-3000'&&r.accrued==='-3000'&&r.paid==='0'&&r.outstanding==='-3000'&&r.lifecycle.delivery==='Ended'&&r.lifecycle.due==='NotDue'&&r.lifecycle.cash==='AccruedUnpaid'&&r.lifecycle.coverage==='RealizedUnsettled'&&r.lifecycle.unavailableReason===null)(facilityScheduleRead.page.rows[0])",lifecycle);

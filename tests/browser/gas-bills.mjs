@@ -7,7 +7,7 @@ export async function run(actions){
  const root='.gas-bills',field=name=>root+' [data-bills="'+name+'"]',node=name=>`document.querySelector(${JSON.stringify(field(name))})`;
  await wait(`${node('month')}?.options.length>1&&`+idle);
  await check('a complete month is offered for its bill and every payment is accounted for',
-  `[...${node('month')}.options].some(o=>o.value==='2021-01-01'&&!o.disabled&&o.textContent.includes('ready for its bill'))&&${node('coverage')}.textContent.includes('payment · covered')&&${node('coverage')}.textContent.includes('fee · covered')`);
+  `[...${node('month')}.options].some(o=>o.value==='2021-01-01'&&!o.disabled&&o.textContent.includes('ready for its bill'))&&${node('coverage')}.textContent.includes('Payment · covered')&&${node('coverage')}.textContent.includes('Fee · covered')`);
  for(const [name,value] of [['month','2021-01-01'],['scope','gas_trade_month_gross_v1'],['evidence','Synthetic browser bill review']])await set(field(name),value);
  await submit(root+' form');await wait(`!${node('confirm')}.hidden`);
  await check('the reviewed bill states the managed pay and receive totals separately',

@@ -2,7 +2,7 @@ import {entryFacts,facilityCurveChoice,structuredFields,type EntryGroup,type Fac
 import {trackEdits} from './edit-tracking.js';
 import {drawRatchets} from './gas-storage-charts.js';
 import {ratchetBands,storageChoices,storageCommand,storageFields,type Choice,type RatchetRow,type StorageCatalog,type StorageEntry,type StorageField} from './gas-storage-ticket-model.js';
-import {publicText} from './market-view.js';
+import {publicText,displayName,referenceName,distinctChoices} from './market-view.js';
 import {bookingAllowed} from './new-trade.js';
 import {structuredTicketBooking} from './structured-ticket-booking.js';
 import type {PartyCatalog,Trader} from './trade-annotations.js';
@@ -82,7 +82,7 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
  add.onclick=()=>{addRow();edits.mark();draw();};
  function fill(field:StorageField,choices:readonly Choice[]){
   const select=controls[field] as HTMLSelectElement,value=select.value;
-  select.replaceChildren(new Option('Choose…',''),...choices.map(c=>new Option(publicText(c.label),c.value)));
+  select.replaceChildren(new Option('Choose…',''),...distinctChoices(choices).map(c=>new Option(publicText(c.label),c.value)));
   select.value=choices.some(c=>c.value===value)?value:'';
  }
  // The lists that depend on what is entered, the units the entry now has, the band labels and the limits the rows now describe.
@@ -100,7 +100,7 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
   });
   ratchetHelp.textContent=(shown.unit?`Inventory in ${shown.unit} and flow in ${shown.unit} per gas day. `:'')+'The last band ends at contracted capacity.';
   add.disabled=rows.length>=catalog.maximumRatchets;
-  try{drawRatchets(chart,{bands:ratchetBands(current),unit:shown.unit??'',opening:current.fields.openingInventory?.trim()||null,
+  try{drawRatchets(chart,{bands:ratchetBands(current),unit:shown.unit??'',per:'day',opening:current.fields.openingInventory?.trim()||null,
    terminal:current.fields.terminalMinimum?.trim()&&current.fields.terminalMaximum?.trim()?[current.fields.terminalMinimum,current.fields.terminalMaximum]:null});}
   catch{chart.replaceChildren();}
   sync();
@@ -161,15 +161,15 @@ export function setupGasStorageTicket(o:{api:Api;source:()=>{snapshotId:string};
    try{read=await o.api<Catalog>('gas-storage/catalog',{snapshotId:view.snapshotId,convention:storageConvention,knowledgeMode:'current'});}catch(error){if(bookingRequest.current(view))throw error;return;}
    if(!bookingRequest.current(view))return;
    catalog=read;
-   const partyChoices=(list:Trader[])=>list.map(p=>({value:JSON.stringify([p.id,p.revision]),label:`${p.name} · ${p.code}`}));
+   const partyChoices=(list:Trader[])=>list.map(p=>({value:JSON.stringify([p.id,p.revision]),label:`${referenceName(p.name,p.code)} · revision ${p.revision}`}));
    fill('clock',read.clocks.map(code=>({value:code,label:code})));
    fill('ratchetBasis',named(read.policies.ratchetBases));fill('flowPolicy',named(read.policies.flowPolicies));fill('fuelBasis',named(read.policies.fuelBases));
-   fill('book',read.books.map(b=>({value:b.id,label:`${b.portfolio} · ${b.name}`})));fill('legalEntity',partyChoices(read.legalEntities));fill('counterparty',partyChoices(read.counterparties));
+   fill('book',read.books.map(b=>({value:b.id,label:`${displayName(b.portfolio)} · ${displayName(b.name)}`})));fill('legalEntity',partyChoices(read.legalEntities));fill('counterparty',partyChoices(read.counterparties));
    trader.lastElementChild!.textContent=publicText(read.bookingActor.name);
    status.textContent=read.curves.length?'':'This close lists no outright curves a storage contract can be priced at.';
    // A ticket opens with one empty band, which reaches capacity: more are added as the contract states them.
    addRow();
-   fill('facilityProfileId',(read.facilityProfiles??[]).filter(p=>p.kind==='storage').map(p=>({value:p.id,label:p.name+' · revision '+p.revision})));
+   fill('facilityProfileId',(read.facilityProfiles??[]).filter(p=>p.kind==='storage').map(p=>({value:p.id,label:displayName(p.name)+' · revision '+p.revision})));
    if(!(read.facilityProfiles??[]).some(p=>p.kind==='storage'))status.textContent='Configure a storage facility and commercial profile in Facilities before booking.';
    if(bookingRequest.pending()){said.textContent='A storage contract booking awaits its outcome. Check its status or retry it as it was sent.';}
    draw();

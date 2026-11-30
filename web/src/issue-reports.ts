@@ -1,3 +1,4 @@
+import {friendly} from './market-view.js';
 import {userTime} from './user-time-display.js';
 import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 
@@ -37,7 +38,7 @@ const reasons:Record<string,string>={tracker_refused:'the tracker refused it',tr
 export function reportStatus(report:Report):string{
  switch(report.state){
   case 'submitted':return `Issue #${report.issueNumber} created`;
-  case 'failed':return `Not created: ${reasons[report.errorCode??'']??report.errorCode}`;
+  case 'failed':return `Not created: ${reasons[report.errorCode??'']??(report.errorCode?friendly(report.errorCode):'The report could not be created')}`;
   case 'uncertain':return 'Not confirmed. The tracker may or may not have created an issue.';
   case 'dispatching':return 'Being sent';
   case 'abandoned':return 'Given up';

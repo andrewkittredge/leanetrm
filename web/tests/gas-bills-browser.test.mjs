@@ -26,7 +26,7 @@ test('monthly bills show each month, what is not covered and the issued document
  assert.deepEqual(result.months,[['2021-01-01','2021-01 · adjustment note ready',false],['2021-02-01','2021-02 · incomplete · 2 payment days without a determination',false],
   ['2021-03-01','2021-03 · unavailable in this view · a document takes effect after the selected business time',true]]);
  assert.deepEqual(result.scope,['','gas_trade_month_gross_v1']);
- assert.match(result.coverage,/payment · covered/);assert.match(result.coverage,/capacity · not covered · charges and cash-outs have no daily determination/);
+ assert.match(result.coverage,/Payment · covered/);assert.match(result.coverage,/Capacity · not covered · charges and cash-outs have no daily determination/);
  for(const shown of ['Bill','-594','20','Synthetic bill'])assert.ok(result.documents.includes(shown),shown);
  assert.doesNotMatch(result.text,/-574|net total/i);
 }));
@@ -102,7 +102,7 @@ test('a review is withdrawn by an edit, by a later review that offers no documen
  })()`);
  assert.deepEqual([result.blank,result.blankPreviews],[false,0]);
  assert.deepEqual([result.first,result.edited,result.again,result.nothing,result.third,result.failed,result.fourth],[true,false,true,false,true,false,true]);
- assert.match(result.nothingText,/already on a document/);assert.match(result.other,/synthetic_state/);
+ assert.match(result.nothingText,/already on a document/);assert.match(result.other,/Synthetic State/);
  assert.deepEqual(result.kept,['2021-01-01','Synthetic review, edited',false]);assert.deepEqual(result.cleared,['','',false]);
  assert.equal(result.sent,0);
 }));
