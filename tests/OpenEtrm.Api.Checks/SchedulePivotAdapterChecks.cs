@@ -21,9 +21,14 @@ internal static class SchedulePivotAdapterChecks
   Check(physical.Groups[1].Values["allocated"].Reason=="withdrawn","Withdrawn evidence never contributes an old value.");
   var outlook=new SchedulePivot(new(SchedulePivot.Convention,["month"],["contracted","scheduled","rowCount"]),GasOutlookPivot.Dimensions,GasOutlookPivot.Measures);
   var path=new GasOutlookPath(rev.CatalogId,rev.RevisionId,"pipeline","zone","point","product","energy","MWh","receive");
-  GasOutlookPivot.Add(outlook,new(path,new(2041,1,1),trade,1,"Side","1","3",null,null,new("provisional","2"),null),binding,"Synthetic trade",default);
-  GasOutlookPivot.Add(outlook,new(path,new(2041,1,2),trade,1,"Side","2","3",null,null,null,null),binding,"Synthetic trade",default);
+  GasOutlookPivot.Add(outlook,new(path,new(2041,1,1),trade,1,"Side","1","3",null,null,new("provisional","2"),null),binding,"Synthetic trade","Synthetic pipeline","Synthetic point",default);
+  GasOutlookPivot.Add(outlook,new(path,new(2041,1,2),trade,1,"Side","2","3",null,null,null,null),binding,"Synthetic trade","Synthetic pipeline","Synthetic point",default);
   var group=outlook.Finish().Groups.Single();Check(group.Values["contracted"].Value=="1"&&group.Values["scheduled"].Value is null,"Pipeline pivots use exact native fractions and preserve stage gaps.");
+  var named=new SchedulePivot(new(SchedulePivot.Convention,["pipeline","point"],["contracted"]),GasOutlookPivot.Dimensions,GasOutlookPivot.Measures);
+  var next=path with{ReferenceRevisionId=Guid.NewGuid()};
+  foreach(var retained in new[]{path,next})GasOutlookPivot.Add(named,new(retained,new(2041,1,1),trade,1,"Side","1","1",null,null,null,null),binding,"Synthetic trade","Shared pipeline name","Shared point name",default);
+  var names=named.Finish();Check(names.Groups.Length==2&&names.Groups.All(g=>g.Values["contracted"].Value=="1"),"Equal reference names never combine distinct retained revisions.");
+  Check(names.Groups.All(g=>g.Dimensions["pipeline"].Label=="Shared pipeline name"&&g.Dimensions["point"].Label=="Shared point name")&&names.Groups.Select(g=>g.Dimensions["pipeline"].Key).Distinct().Count()==2,"Display names accompany the unchanged exact reference grouping keys.");
   Console.WriteLine("PASS physical pivot adapters: exact direction partitions, selected vs contractual quantities, missing and withdrawn stages, fractional gas-day totals");
  }
 }

@@ -1,3 +1,4 @@
+import {lngCashTerms} from './lng-cash-labels.js';
 import {certifiedLngProfile,type LngCertifiedCash} from './physical-lng-model.js';
 import {displayPaymentDate} from './payment-date.js';
 import type {Holding} from './desk-model.js';
@@ -23,7 +24,7 @@ export function lngInstrumentSections(detail:LngInstrumentFacts,zone:string):Ter
   {title:'Loading',rows:[['Terminal',p.load_facility_name],['Custody point',p.load_custody_name],['Window',`${displayExactInstant(t.loadFrom,zone)} to ${displayExactInstant(t.loadTo,zone)} · exclusive`]]},
   {title:'Discharge',rows:[['Terminal',p.discharge_facility_name],['Custody point',p.discharge_custody_name],['Window',`${displayExactInstant(t.dischargeFrom,zone)} to ${displayExactInstant(t.dischargeTo,zone)} · exclusive`],['Physical direction',friendly(t.direction)],['Original quantity',`${t.quantity} ${p.input_unit??friendly(t.quantityUnit)}`],['Input specification',friendly(t.quantityCode)],['Gross discharge energy',`${detail.head.energy_quantity} ${p.unit}`],['Mass-energy conversion',t.conversionCode?friendly(t.conversionCode):'Direct energy'],['Pricing source · derived',p.curve_name]]},
   {title:'Incoterms',rows:[['Edition',p.edition_name],['Rule',p.rule_name],['Named place',p.place_name]]},
-  ...t.profile===certifiedLngProfile&&t.certifiedCash?[{title:'Certified cash contract',rows:[['Billable certificate',t.certifiedCash.billableStage],['Title clause',t.certifiedCash.titleClause],['Risk clause',t.certifiedCash.riskClause],['Quantity policy',t.certifiedCash.quantityPolicy],['Initial due policy',t.certifiedCash.duePolicy],['Correction due policy',t.certifiedCash.correctionDuePolicy],['Rounding',t.certifiedCash.roundingPolicy],...t.certifiedCash.fees.map(f=>[f.role,`${f.direction} ${f.amount} · ${f.basis} · ${f.stage} · due ${displayPaymentDate(f.paymentAt)}`] as const)]} satisfies TermSection]:[],
+  ...t.profile===certifiedLngProfile&&t.certifiedCash?[{title:'Certified cash contract',rows:lngCashTerms(t.certifiedCash)} satisfies TermSection]:[],
   {title:'Fixed consideration',rows:[['Cash direction',friendly(t.considerationDirection)],['Fixed price',t.fixedPrice],['Price unit',`${p.currency} / ${p.unit} · multiplier ${p.multiplier}`],['Payment',displayPaymentDate(t.paymentAt)]]}
 ];
 }
