@@ -119,19 +119,31 @@ separate tabs. Exact backend membership slots select the displayed Side;
 daily quantity entry uses the existing record/status workflow in Physical operations.
 Crude, LNG and unavailable gas plans use the same read-only inspector directly.
 
-The inspector shows its rows as soon as its tab opens: nothing is expanded or
-chosen first. It has a tab for each Side, the first selected, and under it one
-table. A Side with delivery windows lists every window in that table in order,
-each under its own heading with its row count; the next window is read when the
-rows before it are reached, and a window longer than its first rows offers the
-rest in place. A Side without windows reads on the same way until its last row.
-The end of the rows is judged inside their own scrolling box, wherever that box
-sits on the page. Rows already shown stay where they are. A read that fails
-keeps them, says why and is repeated only when asked. A newer read of the same
-position, such as a refresh or a live correction, opens on the Side last shown.
+The inspector shows every Side of a position in one grid as soon as its tab
+opens (D482): nothing is chosen or expanded first. A Side column names each
+row's Side; a ticket's Side tab shows only its own Side, without that column.
+Beside **All Sides** each Side has a tab of its own, which can be dragged, or
+moved from its menu, to stand beside or below the others; the arrangement is
+kept for the next position of the same instrument type while the page is open.
+The grid shows 100 rows a page, searches and filters every row read, sorts on
+the exact backend values and groups the rows by Side on request. Each fact a row
+states has its own column, and a column no row fills is not shown.
 
-Opening a displayed Side reads its authorized directory and 32 contribution rows; each window opens with 32,
-and further rows are read 128 at a time, the API's cap. Calculation inputs load only after selecting **Calculation**, following
+The inspector reads its authorized directory, then each Side without being asked,
+one page of at most 128 rows (the API's cap) at a time. A Side read as one run is
+read to its first 4,096 rows, and to its last when the person asks; its first
+page carries the Side's totals, drawn below the rows. A Side whose source declares delivery windows shows each window as a
+month row: one read of the window's first row with its totals. Opening a month
+row reads the rest of its rows before any other read still waiting. Rows already
+read stay in place while more arrive, redrawn at most every 600 ms, and the status
+is announced once reading settles. A Side whose read fails keeps its rows and says
+why while the other Sides are read; it is read again only when asked.
+
+Totals are the backend's: a row page asked for them carries the exact sums of
+the values every row of its Side or window shows: the present value the rows show,
+summed over all of them, and quantity and amount for each row kind, or the reason a total is absent
+(`missing_values`, `mixed_units`, `mixed_currencies`, `no_rows`). The browser
+never adds rows itself. Calculation inputs load only after selecting **Calculation**, following
 stored typed operand addresses rather than generating another schedule. A
 reduction includes its actual averaging/application inputs. An input-page read
 is bounded to 65,536 discovered cells and supports cancellation.

@@ -20,10 +20,25 @@ def check_ppa(client,frame,trade,binding,native_rows):
     assert [Fraction(r['amount']) for r in inspected]==[Fraction(fraction_text(r['amount'])) for r in native_rows]
     detail=client.call('trading/side-schedules',{**selected,'contribution':inspected[0]['key'],'limit':128})['page']
     assert detail['valueBasis']=='unit_side_v1' and any(r['operation']=='price_component' for r in detail['rows'])
+    totalled=client.call('trading/side-schedules',{**selected,'limit':1,'totals':True})['page']
+    assert len(totalled['rows'])==1 and 'totals' not in pages[0]['page'];check_totals(totalled['totals'],inspected)
+    client.call('trading/side-schedules',{**selected,'contribution':inspected[0]['key'],'totals':True},expected=422)
     client.call('trading/side-schedules',{**selected,'window':None},expected=422)
     client.call('trading/side-schedules',{**selected,'window':'2031-12-01'},expected=422)
     client.call('profile',dict(profile='viewer'));client.call('trading/side-schedules',selected,expected=403);client.call('profile',dict(profile='trader'))
     print('PASS shared PPA inspection: native DST rows, bounded windows, exact retained context, calculation and current authority',flush=True)
+
+
+def check_totals(totals,rows):
+    """A page's totals are the exact sums of every row of its Side or window, by row kind, and present value over all rows."""
+    assert totals['rows']==len(rows)
+    assert Fraction(totals['presentValue'])==sum(Fraction(r['presentValue']) for r in rows) and totals['presentValueReason'] is None and totals['currencyLabel']
+    kinds=list(dict.fromkeys(r['kind'] for r in rows))
+    assert [k['kind'] for k in totals['kinds']]==kinds
+    for total in totals['kinds']:
+        mine=[r for r in rows if r['kind']==total['kind']]
+        assert total['rows']==len(mine) and Fraction(total['amount'])==sum(Fraction(r['amount']) for r in mine) and total['currencyLabel']
+        assert Fraction(total['quantity'])==sum(Fraction(r['quantity']) for r in mine) and total['quantityLabel']
 
 
 def fraction_text(value):
@@ -43,6 +58,8 @@ def check_swap(client,frame,saved,instrument_type='financial_swap'):
         assert read['contextId']==directory['contextId'] and read['page']['rows'] and not side['windows']
         assert all(r['priceUnit'] and r['priceUnitLabel'] for r in read['page']['rows'] if r['price'] is not None)
         assert sum(Fraction(r['presentValue']) for r in read['page']['rows'])==sum(Fraction(p['tradePresentValue']) for p in valued['payments'])
+        assert read['page']['total']==len(read['page']['rows'])
+        check_totals(client.call('trading/side-schedules',{**selected,'totals':True})['page']['totals'],read['page']['rows'])
         detail=client.call('trading/side-schedules',{**selected,'contribution':read['page']['rows'][0]['key']})['page']
         assert detail['valueBasis']=='unit_side_v1' and any(r['operation']=='pv' for r in detail['rows'])
         assert all(r["unit"] and r["quoteMultiplier"] and r["valueUnitLabel"] for r in detail["rows"] if r["kind"]=="price")
@@ -91,6 +108,8 @@ def run_checks(url,query,manifest,saved):
     assert first['lifecycle']['coverage']=='Unrealized' and first['quantityState']=='contractual_quantity_v1' and first['paid']=='0'
     second=c.call('trading/side-schedules',{**body,'offset':4})['page']
     assert second['rows'][0]['deliveryFrom']=='2021-01-05' and second['manifest']==page['manifest']
+    every=c.call('trading/side-schedules',{**body,'limit':128})['page'];assert every['total']==len(every['rows'])==59
+    check_totals(c.call('trading/side-schedules',{**body,'limit':1,'totals':True})['page']['totals'],every['rows'])
     calculation=c.call('trading/side-schedules',{**body,'contribution':first['key'],'limit':128})['page']
     assert calculation['valueBasis']=='unit_side_v1' and calculation['contribution']==first['key']
     steps=calculation['rows'];assert {'price_lookup','weighted_price','amount','discount','pv','output_guard'}<={r['operation'] for r in steps}

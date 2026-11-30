@@ -9,7 +9,9 @@ internal static class BookedScheduleReaderChecks
 {
  sealed class Values(Guid side,TradingView view):SideScheduleSnapshot(side,view.Frame.Id,view.Context.ContextId!.Value,"synthetic-manifest",view.Frame.At,SchedulePreview.ParseAt(view.Context.KnownAt))
  {
-  public override ScheduleInspectionPage Read(int offset,int limit,CancellationToken ct=default)=>new(SideId.ToString(),Manifest,ValuationAt,KnownAt,offset,2,[]);
+  // Two rows without reference units, so that no label is read; a page shows those it covers.
+  public override ScheduleInspectionPage Read(int offset,int limit,CancellationToken ct=default)=>new(SideId.ToString(),Manifest,ValuationAt,KnownAt,offset,2,
+   [..new[]{"1.25","2.5"}.Select((amount,n)=>new ScheduleInspectionRow($"row-{n}","output_guard","Payment",null,null,null,null,null,null,ValuationAt,"1",null,amount,"1",amount,null,[],new("NotApplicable",null,null,null,"Discounted",null))).Skip(offset).Take(limit)]);
   public override ScheduleCalculationPage Calculation(string contribution,int offset,int limit,CancellationToken ct=default)=>new(SideId.ToString(),Manifest,contribution,"unit_side_v1","1","1","1",offset,0,[]);
  }
  sealed class Source:IBookedScheduleSource
@@ -40,6 +42,11 @@ internal static class BookedScheduleReaderChecks
   if(source.Evaluations!=0||source.Rechecks!=1||directory.GetProperty("sides")[0].GetProperty("slot").GetInt32()!=7)throw new Exception("The shared directory must discover a new product lazily through its native registration.");
   var page=Json(await reader.Read(connection,view,selected,request with{SideSlot=7,Window="opaque-period",Offset=1},default));
   if(source.Evaluations!=1||page.GetProperty("page").GetProperty("offset").GetInt32()!=1)throw new Exception("The shared reader must page an unlisted instrument without a product branch.");
+  if(page.GetProperty("page").TryGetProperty("totals",out var unasked)&&unasked.ValueKind!=JsonValueKind.Null)throw new Exception("A page carries its window's totals only when they are asked for.");
+  var totalled=Json(await reader.Read(connection,view,selected,request with{SideSlot=7,Window="opaque-period",Limit=1,Totals=true},default)).GetProperty("page");
+  var totals=totalled.GetProperty("totals");
+  if(source.Evaluations!=2||totalled.GetProperty("rows").GetArrayLength()!=1||totals.GetProperty("rows").GetInt32()!=2||totals.GetProperty("presentValueReason").GetString()!="missing_values"||totals.GetProperty("kinds")[0].GetProperty("rows").GetInt32()!=2)
+   throw new Exception("A page asked for its totals carries every row's totals, read from the same evaluation as the page.");
   await reader.Read(connection,view,selected,request with{SideSlot=7,Window="opaque-period",Contribution="native-key"},default);
   async Task Refused(SideScheduleReadRequest input,string code)
   {
@@ -47,6 +54,8 @@ internal static class BookedScheduleReaderChecks
    throw new Exception("The generic reader must refuse an ambiguous or mismatched exact schedule selection.");
   }
   await Refused(request with{SideSlot=7},"side_schedule_inspection");
+  await Refused(request with{Totals=true},"side_schedule_inspection");
+  await Refused(request with{SideSlot=7,Window="opaque-period",Contribution="native-key",Totals=true},"side_schedule_inspection");
   await Refused(request with{SideSlot=7,Window="not-retained"},"side_schedule_inspection");
   await Refused(request with{SideSlot=8},"side_schedule_inspection");
   source.WrongContext=true;await Refused(request with{SideSlot=7,Window="opaque-period"},"side_schedule_inspection");source.WrongContext=false;

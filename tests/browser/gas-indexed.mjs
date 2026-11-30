@@ -1,3 +1,4 @@
+import {scheduleCells} from './position-schedules.mjs';
 import {chooseCalendars} from './side-calendars.mjs';
 // Ordinary ticket entry for independent physical and indexed payment Sides.
 import {newTrade} from './new-trade.mjs';
@@ -31,19 +32,19 @@ export async function run(actions){
  await wait("!!document.querySelector('#position-details-view .physical-instrument')&&"+idle);
  await check('indexed physical overview renders retained index and monthly payment terms',"document.querySelector('#position-details-tabs-terms').textContent==='Physical overview'&&(()=>{const section=[...document.querySelectorAll('#position-details-view .side-panel-section')].find(s=>s.querySelector('h3')?.textContent==='floating-1'),value=label=>[...section.querySelectorAll('.side-term')].find(r=>r.querySelector('dt').textContent===label)?.querySelector('dd').textContent;return value('Pricing index')==='Synthetic Daily Index'&&value('Spread')==='0'&&value('Payment day')==='10'&&value('Payment convention')==='Day of following month · UTC'&&value('Fixed unit price')===undefined&&value('Payment')===undefined;})()");
  await click('#position-details-tabs-schedules');
- const inspector='#position-details .ticket-grid .side-schedule-inspection';
+ const host='#position-details .ticket-grid',inspector=host+' .side-schedule-inspection';
  await wait(`!!document.querySelector(${q(inspector+' .inspection-calculation')})`);
- await check('the selected Side uses one expanded grid without an extra disclosure or selector',
-  `document.querySelectorAll('#position-details .ticket-grid .inspection-rows').length===1&&document.querySelectorAll('#position-details .ticket-grid .tabulator').length===0&&!document.querySelector(${q(inspector+' :is(summary,select)')})&&document.querySelector(${q(inspector+' .inspection-sides')}).hidden&&__scheduleReads.every(r=>r.position.context.knowledgeMode==='retained'&&r.position.context.contextId===__ticketRead.context.contextId)`);
+ await check('the selected Side uses its one grid without an extra disclosure, Side choice or grouping',
+  `document.querySelectorAll('#position-details .ticket-grid .tabulator').length===1&&!!document.querySelector(${q(inspector+' .inspection-rows .tabulator')})&&!document.querySelector(${q(inspector+' :is(summary,[role=tab],.inspection-group)')})&&__scheduleReads.every(r=>r.position.context.knowledgeMode==='retained'&&r.position.context.contextId===__ticketRead.context.contextId)`);
  await click('#position-details .ticket-tab[data-tab="floating-1"]');await wait(`!!document.querySelector(${q(inspector+' .inspection-calculation')})`);
  // Booked now, the composition compiles the started-delivery lifecycles (D360): before delivery each cash day is remaining and due
  // on the tenth of the following month under its payment convention.
  await check('the native indexed Side shows signed quantity, DF/PV, payment dates and separate cash state',
-  `document.querySelector(${q(inspector+' .inspection-rows')}).textContent.includes('-100')&&document.querySelector(${q(inspector+' .inspection-rows')}).textContent.includes('Cash: Remaining')&&document.querySelector(${q(inspector+' .inspection-rows')}).textContent.includes('Due date: Feb 10, 2021')&&document.querySelector(${q(inspector+' [role=status]')}).textContent.startsWith('32 of 59 rows')`,`({status:document.querySelector(${q(inspector+' [role=status]')}).textContent,rows:[...document.querySelectorAll(${q(inspector+' .inspection-rows tbody tr')})].slice(0,3).map(r=>r.textContent)})`);
+  `${scheduleCells(host,['Quantity','Cash','Payment date / time'])}.some(c=>c[0]==='-100'&&c[1]==='Remaining'&&c[2]==='Feb 10, 2021')`,`({status:document.querySelector(${q(inspector+' [role=status]')}).textContent,rows:${scheduleCells(host,['Quantity','Cash','Payment date / time'])}.slice(0,3)})`);
  await click(inspector+' .inspection-calculation');await wait(`!!document.querySelector(${q(inspector+' .inspection-steps')})`);
  await check('calculation detail exposes the normal stored averaging and source tenor rows',
   `document.querySelector(${q(inspector+' .inspection-steps')}).textContent.includes('Weighted price')&&document.querySelector(${q(inspector+' .inspection-steps')}).textContent.includes('2021-01-01')&&document.querySelector(${q(inspector+' .inspection-evidence')}).textContent.includes('Unit Side')`);
- await wait(`(()=>{const box=document.querySelector(${q(inspector+' .inspection-rows')});box.scrollTop=box.scrollHeight;return document.querySelector(${q(inspector+' [role=status]')}).textContent.startsWith('59 rows');})()`);
- await check('reading on to the last row keeps the selected Side, the rows before and the financial context',`document.querySelector('#position-details .ticket-tab[aria-selected=true]').dataset.tab==='floating-1'&&document.querySelectorAll(${q(inspector+' .inspection-rows tbody tr')}).length===59&&__scheduleReads.every(r=>r.position.context.contextId===__ticketRead.context.contextId)`);
+ await wait(`document.querySelector(${q(inspector+' [role=status]')}).textContent.startsWith('59 rows')`);
+ await check('the selected Side reads to its last row without being asked, in the same financial context',`document.querySelector('#position-details .ticket-tab[aria-selected=true]').dataset.tab==='floating-1'&&document.querySelector(${q(inspector+' .table-row-count')}).textContent==='59 of 59 rows'&&__scheduleReads.every(r=>r.position.context.contextId===__ticketRead.context.contextId)`);
 
 }
