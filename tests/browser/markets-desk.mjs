@@ -300,7 +300,7 @@ export async function deliveryDesk({command,evaluate,wait,click,set,submit,check
   await evaluate('window.scrollTo(0,0)');await shot('markets-delivery-desktop');
   await click('#delivery-price-tabs-collection');
   await check('Collection history lists each attempt the catalog returned, with the jobs',
-   `!document.querySelector('#delivery-price-collection').hidden&&document.querySelector('#delivery-price-prices').hidden&&document.querySelectorAll('#delivery-price-attempts tbody tr').length===${catalog}.attempts.length&&${catalog}.attempts.length>0&&document.querySelector('#delivery-price-jobs').textContent.length>0`);
+   `!document.querySelector('#delivery-price-collection').hidden&&document.querySelector('#delivery-price-prices').hidden&&document.querySelectorAll('#delivery-price-attempts tbody tr').length===${catalog}.attempts.length&&${catalog}.attempts.length>0&&document.querySelectorAll('#delivery-price-jobs tbody tr').length===${catalog}.jobs.length&&[...document.querySelectorAll('#delivery-price-jobs tbody tr')].every(tr=>['Scheduled','Paused'].includes(tr.cells[1].textContent))`);
   await click('#delivery-price-tabs-prices');
   // A person's change: dependent choices wait for them, nothing is read and the shown prices are put away until Show prices.
   const quarter=await evaluate(`${catalog}.sources.find(s=>s.minutes===15)`);
