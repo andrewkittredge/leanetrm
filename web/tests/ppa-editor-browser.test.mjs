@@ -24,6 +24,7 @@ async function fixture(work){
    window.zone='America/New_York';window.calls=[];window.release=null;window.hold=null;window.total=64;window.errors=[];
    const api=async(path,body)=>{
     calls.push({path,body:structuredClone(body)});
+    if(window.refusal&&path==='ppa/preview')throw Object.assign(new Error('Refused'),{code:window.refusal.code,details:window.refusal});
     const result=path==='ppa/frames'?[{id:'frame-a',name:'Synthetic frame',at:catalog.knownAt}]:path==='ppa/catalog'?catalog:path==='ppa/editor'?editor:
      path==='ppa/directory'?{heads:[head],bindings:[binding],total:window.total}:path==='ppa/preview'?preview:
      path==='ppa/inspect'?{detail:{total:1,offset:body.offset,hasMore:false,rows:[{interval:{start:'2031-11-01T00:00:00Z',end:'2031-11-01T01:00:00Z'},kind:'Payment',quantity:amount(1),amount:amount(999),quantityState:'Projected',economicClass:'Unrealised',coverage:'Discounted',valueAt:'2031-12-10T00:00:00Z'}]}}:
@@ -43,6 +44,19 @@ async function fixture(work){
   await work(evaluate);
  });
 }
+
+test('the PPA cards are separate: none is nested inside the market inputs card',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  assert.deepEqual(await evaluate("['ppa-pending','ppa-book-directory'].map(id=>document.getElementById(id).parentElement.id)"),['ppa-page','ppa-page']);
+ });
+});
+
+test('a PPA refusal names each affected trade, by its exact identifier when no reference was sent',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
+ await fixture(async evaluate=>{
+  await evaluate("window.refusal={code:'ppa_definition_revision',message:'No valuation',affectedBindings:[{tradeId:'6abf2a03-43a5-416c-aa17-098fa45830a2',reason:'ppa_definition_revision'},{tradeId:'4045f650-79fe-4970-b8f8-1c705d02d1c0',tradeReference:'TR-000007',reason:'ppa_terms'}]};click('ppa-book-value')");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#ppa-error tbody tr')].map(tr=>tr.cells[0].textContent)"),['6abf2a03-43a5-416c-aa17-098fa45830a2','TR-000007']);
+ });
+});
 
 test('PPA book valuation cannot repaint after its pending-actuals selection changes',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
  await fixture(async evaluate=>{

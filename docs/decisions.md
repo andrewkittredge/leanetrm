@@ -9100,3 +9100,55 @@ Paths are drawn one step per assessed interval, so unequal intervals are equally
 wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
+
+## D486 — Bounded PPA pricing workers within one admitted Blotter read
+
+Selected 2026-11-29. Independent PPA calculation work may overlap after its
+authorized inputs have been read at the exact selected context. Database reads,
+product enumeration, quantity preparation and mutable discount providers remain
+sequential. This does not introduce concurrent use of a database connection.
+
+The Blotter uses at most four workers, further limited by the managed runtime's
+available processor count. A prepared instrument with at least 4,096 quantity
+rows may prepare independent Side row inputs concurrently. All sibling quantity
+and schedule inputs exist before those workers start. Each curve/month interval
+index is built once, and results enter the request dictionaries after workers
+join, in original Side order.
+
+Distinct instruments are assigned to bounded valuation sessions, largest admitted
+unit-row workloads first, with stable ties and the least-loaded worker chosen.
+Each instrument and all its bindings stay on one worker, preserving unit-value
+reuse across repeated positions. Sessions own their mutable price resolvers and graph caches;
+they share immutable prepared inputs. The Blotter projects exact measures while
+one instrument's bindings share a session, then releases its unit graphs before
+the worker starts another instrument. The worker retains reusable admitted price
+months. Returned measures contain no session context. Full valuation callers
+retain their session graphs for scenario reuse. Quantity-preparation caches live
+only through receipt construction; the prepared rows retain their required
+quantities and lineage. Discount providers resolve sequentially before workers
+receive their exact payment keys and immutable factors. The
+whole request's two-million-row admission includes every distinct instrument,
+coverage and resolved factor set; splitting work cannot multiply that limit.
+
+All workers join before values or errors return. Results and business failures
+retain original binding order; cancellation returns no financial result. The
+existing final authority requirements and atomic publication of the financial
+grid are unchanged. PPA progress frames now follow completion of their prepared batch;
+the separate authorized booked-facts preview can still arrive during calculation.
+
+The stream and progressive workspace retain the exact book, source, reference,
+calendar and instrument coordinates touched during calculation through the
+existing publication-evidence collector. The collector is sealed and disposed
+before the final session-gate wait. Publication still opens a fresh identity
+transaction, binds the exact completed view and trading context, rechecks the
+retained coordinates, read authority, root reference visibility and session
+generation, and requires the hosted sign-in session. It no longer rebuilds the
+whole position directory merely to authorize the result. An unvalued PPA row
+also retains the exact booked reference version from which its names were read.
+Per-trade frame authorization and whole-result financial-grid publication are
+unchanged.
+
+Benchmark reports identify distinct contracts, repeated bindings, native
+interval work, scenarios, memory and browser completion separately from
+transport timing. Single-request qualification does not establish concurrent-user
+capacity or cold-login latency.

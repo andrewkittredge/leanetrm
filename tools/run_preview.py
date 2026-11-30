@@ -25,6 +25,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SESSION_MARGIN = 10
 
 
+def reserve_port(requested):
+    """Return the API's loopback port and the socket the caller closes when it launches the API. A port chosen here
+    (requested 0) stays bound until then, so a fixture's listener started in between cannot be given it."""
+    reservation = socket.socket()
+    if requested == 0:
+        reservation.bind(('127.0.0.1', 0))
+        requested = reservation.getsockname()[1]
+    return requested, reservation
+
+
 def measure_worker(command, cwd, env, timeout):
     """Return the first and peak sampled worker RSS in KiB, and reap the owned process."""
     first = None
@@ -55,6 +65,14 @@ def measure_worker(command, cwd, env, timeout):
             # Accept this final zero only when our child has actually exited;
             # a continuing worker must still provide a valid measurement.
             finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            if sample.returncode == 0 and first is not None and rss == 0 and state in ('R', 'D') and not finished:
+                # Pages may disappear just before waitpid can reap the child. Confirm
+                # exit within one second and the workload deadline; never skip a live lost sample.
+                try:
+                    process.wait(timeout=max(0, min(1, deadline-time.monotonic())))
+                    finished = True
+                except subprocess.TimeoutExpired:
+                    pass
             if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')
@@ -135,7 +153,7 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
-    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time the streamed Blotter against trading/workspace in the seeded standard example, then with one twenty-year hourly PPA, and write a JSON report to --output')
+    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
     parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
@@ -1052,11 +1070,7 @@ def main():
             # The fixture's rolling average consumes 12 contracts on 20 sample dates.
             limits=json.loads(limits_file.read_text());limits['previewRecipeSampleReferences']=12*20
             limits_file.write_text(json.dumps(limits))
-        port=args.port
-        if port==0:
-            with socket.socket() as reservation:
-                reservation.bind(('127.0.0.1',0))
-                port=reservation.getsockname()[1]
+        port,reservation=reserve_port(args.port)
         url=f'http://127.0.0.1:{port}'
         # Retained portfolio reads include exact schedules and current authority.
         # Give their SQL commands a bounded 30 s on shared CI runners; connection
@@ -1093,6 +1107,7 @@ def main():
                                                       apiVersion='2022-11-28',connectSeconds=2,responseSeconds=10,maximumResponseBytes=2097152)))
             tracker_config.chmod(0o600)
             api_env={**api_env,'OPENETRM_ISSUE_TRACKER_CONFIG':str(tracker_config),'OPENETRM_ISSUE_TRACKER_CHECK_ENDPOINT':issue_tracker.url}
+        reservation.close()
         child=subprocess.Popen([str(dotnet),str(frozen_dll),'--local-preview'],cwd=ROOT,env=api_env,stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+20
         while time.monotonic()<deadline:
@@ -1659,7 +1674,7 @@ def main():
                 print(json.dumps(run_benchmark(url,query,dotnet,child.pid),indent=2),flush=True)
             elif args.blotter_stream_benchmark:
                 from benchmark_blotter_stream import run_benchmark as run_blotter_stream_benchmark
-                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve(),browser=args.browser)
             elif args.usage_benchmark:
                 from benchmark_usage import run_benchmark as run_usage_benchmark
                 print(json.dumps(run_usage_benchmark(url,query,psql,manifest,app_env,dotnet,child.pid),indent=2),flush=True)
@@ -1671,7 +1686,7 @@ def main():
                 check_close_risk(url,query,manifest,dotnet,temporary,app_env,psql,env)
             elif args.ppa_bookings_check:
                 from check_ppa_portfolio import run_checks as check_ppa_portfolio
-                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env)
+                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env,psql,env)
                 from check_ppa_bookings_http import run_checks as check_ppa_bookings_http
                 check_ppa_bookings_http(url,query,manifest,benchmark=args.ppa_http_benchmark,api_pid=child.pid,dotnet=dotnet)
                 from check_ppa_ui_http import run_checks as check_ppa_ui_http

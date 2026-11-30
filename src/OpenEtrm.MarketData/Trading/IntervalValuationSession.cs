@@ -9,6 +9,9 @@ public sealed class IntervalValuationSession
 {
     public IntervalValuationInputs Inputs { get; }
     public IntervalPriceResolver Resolver { get; }
+    private IntervalPriceResolver? frozenResolver;
+    internal IntervalPriceResolver FrozenResolver=>ReferenceEquals(Scenario,Inputs.BaseMarket)?Resolver:
+        frozenResolver??=new(Inputs.BaseMarket,Inputs.Read.Curves);
     public CurveBuild Scenario { get; }
     public int UniqueSideCalculations { get; private set; }
     public long RowEvaluations { get; private set; }
@@ -21,10 +24,14 @@ public sealed class IntervalValuationSession
     private readonly IntervalValuationSession? basis;
     internal IntervalValuationSession(IntervalValuationInputs inputs,CurveBuild scenario,IntervalValuationSession? basis)
     {
+        RequireContext(inputs,scenario,basis);
+        Inputs=inputs;Scenario=scenario;this.basis=basis;Resolver=new(scenario,inputs.Read.Curves,basis?.Resolver);
+    }
+    internal static void RequireContext(IntervalValuationInputs inputs,CurveBuild scenario,IntervalValuationSession? basis)
+    {
         if(inputs is null || scenario is null || !scenario.Snapshot.HasSameInputs(inputs.Snapshot) || !ReferenceEquals(scenario.Model,inputs.BaseMarket.Model) ||
             basis is not null && (!ReferenceEquals(basis.Inputs,inputs) || basis.Scenario.Shock is not null))
             throw PpaErrors.Error("ppa_context","scenario","Reuse requires the same prepared request and immutable base inputs.");
-        Inputs=inputs;Scenario=scenario;this.basis=basis;Resolver=new(scenario,inputs.Read.Curves,basis?.Resolver);
     }
     public InstrumentValuation Value(PpaInstrument instrument,DeliveryCoverage coverage,ISideDiscounting discounting,CancellationToken cancellation=default)
     {
@@ -36,7 +43,7 @@ public sealed class IntervalValuationSession
         if(!cache.ContainsKey(key))RequireWork(RowEvaluations+work,detail);
         var keys=scope.FutureKeys;
         var resolved=keys.IsEmpty?ImmutableArray<SidePaymentFactor>.Empty:discounting.Resolve(keys,Scenario.Snapshot);
-        ValidateFactors(instrument,keys,resolved);
+        ValidateFactors(instrument,keys,resolved,Scenario.Snapshot);
         var byKey=resolved.ToImmutableDictionary(f=>f.Payment);
         var factors=keys.Select(k=>byKey[k]).ToImmutableArray();
         if(basis is not null && basis.cache.TryGetValue(key,out var baseValues) && !baseValues.Any(v=>SameFactors(v.Factors,factors)))
@@ -49,7 +56,7 @@ public sealed class IntervalValuationSession
         PpaScheduleGraph graph;ScheduleGraphSession values;
         var retained=basis is not null&&basis.cache.TryGetValue(key,out var baseEntries)?baseEntries.FirstOrDefault(entry=>SameFactors(entry.Factors,factors)):null;
         if(retained is not null){graph=retained.Graph;values=graph.SessionFor(Scenario,retained.Values,cancellation);}
-        else{graph=PpaScheduleGraph.Compile(Inputs,instrument,coverage,Scenario,factors,Resolver,cancellation);values=graph.SessionFor(Scenario,cancellation:cancellation);}
+        else{graph=PpaScheduleGraph.Compile(Inputs,instrument,coverage,Scenario,factors,Resolver,FrozenResolver,cancellation);values=graph.SessionFor(Scenario,cancellation:cancellation);}
         var graphBefore=retained is not null&&ReferenceEquals(values,retained.Values)?values.Work:default;
         var context=new SideValuationContext(Scenario,new ResolvedDiscounting(byKey)){Interval=new(this,instrument,coverage,graph,values,factors,cancellation)};
         // The common SidedInstrument path owns delegation, signs and the exact sum.
@@ -58,7 +65,10 @@ public sealed class IntervalValuationSession
         prior.Add(new(factors,result,graph,values));UnitValuations++;
         GraphEvaluatedNodes+=values.Work.EvaluatedNodes-graphBefore.EvaluatedNodes;GraphReusedReads+=values.Work.ReusedReads-graphBefore.ReusedReads;return result;
     }
-    private static bool SameFactors(ImmutableArray<SidePaymentFactor> left,ImmutableArray<SidePaymentFactor> right)=>
+    // Only the measure-only batch calls this, after projecting every binding of
+    // an instrument. Price admission stays reusable; full valuations keep graphs.
+    internal void ReleaseUnitValues()=>cache.Clear();
+    internal static bool SameFactors(ImmutableArray<SidePaymentFactor> left,ImmutableArray<SidePaymentFactor> right)=>
         left.Length==right.Length && left.Zip(right).All(p=>p.First.Payment==p.Second.Payment &&
             p.First.DiscountFactor==p.Second.DiscountFactor && p.First.Source==p.Second.Source);
     public static void RequireWork(long rowEvaluations,long returnedRows)
@@ -66,11 +76,11 @@ public sealed class IntervalValuationSession
         if(rowEvaluations is <0 or >2_000_000 || returnedRows is <0 or >35_136)
             throw PpaErrors.Error("ppa_size","work","Interactive valuations admit at most two million row evaluations and 35,136 detailed rows; select period summaries for larger detail requests.");
     }
-    private void ValidateFactors(PpaInstrument instrument,ImmutableArray<SidePaymentKey> keys,ImmutableArray<SidePaymentFactor> factors)
+    internal static void ValidateFactors(PpaInstrument instrument,ImmutableArray<SidePaymentKey> keys,ImmutableArray<SidePaymentFactor> factors,MarketSnapshot snapshot)
     {
         var expected=keys.ToHashSet();
         if(factors.IsDefault || factors.Length!=keys.Length || factors.Any(f=>f is null || !expected.Contains(f.Payment) ||
-            f.DiscountFactor.CompareTo(default)<=0 || !Enum.IsDefined(f.Source) || !f.HasValidPaymentDayTerms(Scenario.Snapshot.ValuationAt) || (!ReferenceEquals(Scenario.Snapshot,f.Snapshot)&&!Scenario.Snapshot.HasSameInputs(f.Snapshot)) ||
+            f.DiscountFactor.CompareTo(default)<=0 || !Enum.IsDefined(f.Source) || !f.HasValidPaymentDayTerms(snapshot.ValuationAt) || (!ReferenceEquals(snapshot,f.Snapshot)&&!snapshot.HasSameInputs(f.Snapshot)) ||
             instrument.Discounting==(f.Source==DiscountFactorSource.Undiscounted) || f.Source==DiscountFactorSource.Undiscounted && f.DiscountFactor!=PpaErrors.One) ||
             factors.Select(f=>f.Payment).Distinct().Count()!=factors.Length)
             throw PpaErrors.Error("side_payment_factors","discounting","Each future value date requires its exact selected factor and context.");

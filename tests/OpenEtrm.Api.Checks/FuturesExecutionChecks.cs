@@ -74,11 +74,16 @@ internal static class FuturesExecutionChecks
         var explicitSyntheticPolicy=Policy("source_first_trade_instant_v1","2040-03-11T13:00:00Z",null,role:"daily_settlement");
         if(FuturesExecutionPolicies.Resolve(syntheticProduct,syntheticSeries,settledCurve,With(explicitSyntheticPolicy,exact),FuturesMarketBinding.Implementation)
             !=DateTimeOffset.Parse("2040-03-11T13:00:00Z"))throw new Exception("Explicit synthetic source policy rejected.");
-        // Havana repeats midnight at the fall transition; neither offset is a proof.
+        // Historical transitions avoid relying on future civil-time policy.
+        var havanaZone=TimeZoneInfo.FindSystemTimeZoneById("America/Havana");
+        if(!havanaZone.IsAmbiguousTime(new DateTime(2025,11,2,0,0,0,DateTimeKind.Unspecified)) ||
+            !havanaZone.IsInvalidTime(new DateTime(2025,3,9,0,0,0,DateTimeKind.Unspecified)))
+            throw new Exception("The historical Havana fixture requires a repeated and a skipped midnight.");
+        // Neither offset proves an unambiguous next-day midnight.
         var havana=Row(new{code="test_clock",kind="iana",fixed_offset_seconds=(int?)null,iana_zone="America/Havana",tzdb_version=tzdb});
         foreach(var offset in new[]{-14400,-18000})
-            Reject(()=>Resolve(With(Policy(bound:"2026-11-02T12:30:00Z",offset:offset,tzdb:tzdb),First(date:"2026-10-31"),havana)));
-        Reject(()=>Resolve(With(Policy(bound:"2026-03-09T12:30:00Z",offset:-18000,tzdb:tzdb),First(date:"2026-03-07"),havana)));
+            Reject(()=>Resolve(With(Policy(bound:"2025-11-03T12:30:00Z",offset:offset,tzdb:tzdb),First(date:"2025-11-01"),havana)));
+        Reject(()=>Resolve(With(Policy(bound:"2025-03-10T12:30:00Z",offset:-18000,tzdb:tzdb),First(date:"2025-03-08"),havana)));
         // Official marks use the same contract with their own declared price role.
         Resolve(With(Policy(role:"daily_settlement")),Row(new{direct_role="daily_settlement",direct_source_code="chosen_source"}));
         Console.WriteLine("PASS standard futures execution: exact/date-only/unknown source facts, qualified DST boundaries, matching source/role and arbitrary source names; no installation-specific admission");

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {requestRefusal} from '../dist/request-refusal.js';
+import {requestRefusal,refusalParts} from '../dist/request-refusal.js';
 
 const generic='The app could not complete that request. Please refresh and try again.';
 
@@ -42,4 +42,16 @@ test('a refusal retains all mismatches and identifies trades from supplied refer
  const text=requestRefusal({code:'ppa_definition_revision',message:'The complete selected scope requires incompatible exact revision pins; no valuation or mutation was performed.',affectedBindings:[null,{tradeId:'trade-a',tradeReference:'TR-000001',reason:'ppa_definition_revision',reasons:['ppa_definition_revision','ppa_reference_revision']}]});
  assert.match(text,/market-data version.*TR-000001/);assert.match(text,/reference-data version.*TR-000001/);
  assert.equal(text.match(/market-data version/g)?.length,1);assert.doesNotMatch(text,/exact revision pins|ppa_definition_revision/);
+});
+
+test('a screen listing affected trades gets each trade once with every reason in words and no internal names',()=>{
+ assert.deepEqual(refusalParts({code:'ppa_definition_revision',message:'No valuation was performed.',scope:{scope:'books',selectedIds:['book']},affectedBindings:[null,
+  {tradeId:'trade-a',tradeReference:'TR-000001',bindingId:'binding-1',reasons:['ppa_definition_revision','ppa_reference_revision']},
+  {tradeId:'trade-a',tradeReference:'TR-000001',bindingId:'binding-2',reason:'ppa_definition_revision'},
+  {tradeId:'trade-b',bindingId:'binding-3',reason:'ppa_terms'}]}),
+  {message:'The selected market data does not match every trade.',
+   trades:[['TR-000001','Uses a market-data version different from the selected prices; uses a reference-data version different from the selected inputs'],
+    ['trade-b','Has PPA terms incompatible with the selected inputs']],
+   advice:'Review the affected positions in the Blotter before choosing a different scope.'});
+ assert.deepEqual(refusalParts({code:'ppa_scope',message:'Refused'}),{message:'Refused',trades:[],advice:''});
 });
