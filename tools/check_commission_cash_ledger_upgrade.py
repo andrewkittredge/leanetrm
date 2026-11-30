@@ -1,7 +1,6 @@
 """Qualify the reader-only commission upgrade over real paid cash, rolling back every probe."""
 from pathlib import Path
 from assistant_context import migration_body
-from check_booked_side_programs import runtime_query
 from native_read_transport import select_context_inputs
 
 
@@ -47,7 +46,14 @@ def run_checks(query, manifest, context, at, book, trade, fee, premium):
          IF old_rows IS DISTINCT FROM new_rows OR fees<>1 OR premiums<>1
          THEN RAISE EXCEPTION 'Commission ledger upgrade changed old rows or misclassified populated cash';END IF;
         END$rows$;"""
-    runtime_query(query, manifest, statement, profile='risk', prefix=restore + capture, commit=False)
+    # This populated fixture belongs to the exchange workspace. Its HTTP risk profile
+    # and this native probe must use the same issuer; the standard preview issuer
+    # denotes a different principal and has no authority over these market inputs.
+    token = query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
+                  f"'https://exchange-preview.invalid','risk','human_interactive','{manifest['tenantId']}',"
+                  f"'{manifest['workspaceId']}',NULL,'preview_runtime',60);")
+    query(f"BEGIN;{restore}{capture}SET LOCAL SESSION AUTHORIZATION preview_runtime;"
+          f"SELECT security.use_context('{token}');{statement}ROLLBACK;")
     # Each drift probe starts from the canonical predecessor; an unrelated already-upgraded body cannot satisfy it.
     for drift in (f"ALTER FUNCTION {signature} SET work_mem='64kB';",
                   f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;",

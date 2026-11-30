@@ -162,9 +162,15 @@ on macOS. They establish source qualification, not deployment:
   Chrome 158.0.8127.89. All 230 repository checks passed. Independent numerical,
   authorization and public-diff review found no remaining blocker in this slice.
 
-Option reporting and the populated cash-ledger upgrade are wired into the
-existing required exchange check. Their final combined native run remains a
-qualification gate; no result is inferred from the futures checks above.
+The real paid-option fixture passed seven reporting checks, including a charged
+option and an otherwise identical uncharged trade with equal economic P&L and
+period cash. The rollback-only 0445 upgrade proof passed over its paid fee and
+ordinary premium: exact old ledger rows, helper identity/security, financial
+facts and sequences were preserved; commission flags distinguished the two
+bindings, and predecessor body/configuration/ACL drift refused. The native probe
+uses the exchange fixture's own risk identity, matching its HTTP principal with
+no additional grants. These checks run in the existing required exchange gate;
+the full combined required CI remains a separate merge gate.
 
 ## Imbalance cash-out across a running amendment (D497)
 
@@ -296,7 +302,9 @@ The owner selected the mixed-account rule on 2026-11-30: a mid-month successor's
 whole opening month remains unassessed when any new account lacks its eligible
 opening balance. A meaningful managed and API regression first exposed an
 incorrect later-day quantity of 450 (accrued cash 1485). Both pass after the fix,
-with the predecessor's 300/200 quantities unchanged. Managed probes cover both
+with the predecessor's 300/200 quantities unchanged. The native Blotter also
+returns each binding exactly once: retained cash is 300 × 3 + 200 × 3.10 = 1520,
+while the successor has zero assessed value and two unassessed days. Managed probes cover both
 netting policies, accounts added later in the opening month, following-month
 reset to 18, and preservation of a qualified carried account's first-day
 statement gap and later recovery. The populated upgrade check passed again on
