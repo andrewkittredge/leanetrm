@@ -9529,7 +9529,44 @@ instrument PV, risk or margin.
 Schedule rows are maintained under `ManageAgreements`. See
 [execution commissions](execution-commissions.md).
 
-## D495 — An imbalance cash-out carries across a running amendment
+## D496 — A commission line states unpaid and paid commission beside gross P&L
+
+Decided by the owner, 2026-11-30. D494 reports a determined commission as its own
+line beside gross execution P&L. This selects what that line states and when an
+amount enters it.
+
+- A trade's commission line states, per currency, what of its commission cash is
+  unpaid and what is paid. Unpaid is the determined amount less recorded
+  payments, so a payment moves an amount from unpaid to paid and leaves their sum
+  unchanged. The two are never added to execution P&L, option value, instrument
+  PV, risk or margin, and no net P&L figure that includes commissions is
+  selected.
+- A determined fee, and a reversal an amendment records, counts from the
+  effective time of the revision that recorded it. A recorded payment counts
+  from its paid time. Each counts only once the read's knowledge cutoff knows
+  it. A due date alone neither adds nor removes an amount.
+- An amendment shows the net live fee: the line nets each reversal with the fee
+  it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
+- A line is incomplete while any applicable commission of the trade's head
+  revision is unassessed or not yet determined. It says which and why, and never
+  shows them as zero. A known fee or reversal with an unreadable required cash
+  membership or definition refuses the read; it cannot disappear into a complete
+  zero line.
+- The Blotter adds trades' lines per currency, never across currencies, and
+  counts the trades whose line is incomplete. Futures and futures-option trades
+  both contribute; an option's line is on its option row, and its premium row
+  has none.
+
+The trading P&L report states commission payments apart, as the owner selected
+the same day: a payment on a commission's cash binding is never period cash,
+prior-cash correction or economic P&L. Each holding and currency total states
+the change in commission payments recognized between the two dates. Whether a
+payment is a commission follows from its binding, which is fixed when the
+binding becomes known, so both dates of a report agree on it.
+
+See [execution commissions](execution-commissions.md#cash-value-and-pl).
+
+## D497 — An imbalance cash-out carries across a running amendment
 
 Extends D454, D470, D475 and D481. Policy selected by the owner on 2026-11-30.
 A running amendment no longer refuses a trade because it has an imbalance

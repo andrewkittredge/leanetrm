@@ -67,8 +67,9 @@ products and workflows; its [pending section](../README.md#pending-merge) record
 the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
 gas amendment/payment extensions, close sweeps and preview startup fixes are now
 merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions (#415) and remaining profile-timezone instant fields/evidence (#416)
-are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
+commissions and their cash/P&L reporting (#415), remaining profile-timezone
+instant fields/evidence (#416), and running-amendment gas cash-out continuity
+with the explicit opening-month policy (#420) are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
 Their owning guides identify the PRs and remaining limits. Integrating a PR must
 reconcile those status statements
 under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
@@ -86,7 +87,7 @@ phases. Its [design](cross-trade-netting-margin-design.md) records the policy ch
 and acceptance examples; no agreement, margin model or runtime capability is
 activated by the proposal.
 
-D495 carries an imbalance cash-out across a running amendment. Each binding
+D497 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
 accounts of its own obligation and those carried onto it. A mid-month successor
 continues a month-to-date balance from the day before its first only through
@@ -111,7 +112,7 @@ D491 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
 again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
-refuses them by name. D495 carries the imbalance cash-out across the amendment. Remaining: exercise
+refuses them by name. D497 carries the imbalance cash-out across the amendment. Remaining: exercise
 and swing rights.
 
 D493 implements the close-triggered lifecycle sweep: an enrolled close session's
@@ -204,7 +205,7 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
-rows, D489 shows a payment across a binding's edge and D495 carries an
+rows, D489 shows a payment across a binding's edge and D497 carries an
 imbalance cash-out. Remaining: carrying rights across an amendment.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
@@ -1596,7 +1597,8 @@ fees need explicit calculation scope, periods, netting, tiers and allocation.
 Expected charges, statement evidence, adjustments and payments remain distinct;
 missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D496 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile

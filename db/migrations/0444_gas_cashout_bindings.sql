@@ -1,4 +1,4 @@
--- D495: a running amendment carries an imbalance cash-out. Each binding values and settles its own gas days of a month the
+-- D497: a running amendment carries an imbalance cash-out. Each binding values and settles its own gas days of a month the
 -- effective day cuts: its statements come from the service accounts of its own obligations and those carried onto them
 -- (D481), and a successor's month-to-date balance continues from the account's balance on the day before its first day.
 -- A settlement names the binding whose days it settles; cash recorded for a day on or after the effective day refuses the
@@ -31,7 +31,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   WHERE m.role='imbalance_cashout') OR EXISTS(SELECT 1 FROM trading.gas_cash_settlements c WHERE(c.catalog_id,c.trade_id)=(catalog,trade))
  THEN RETURN 'gas_amendment_cashout';END IF;
 $b$,
-     $a$ -- An imbalance cash-out is valued and settled by each binding over its own days (D495); its settled cash is a payment.
+     $a$ -- An imbalance cash-out is valued and settled by each binding over its own days (D497); its settled cash is a payment.
 $a$))),
   -- A binding of the head revision reads its own balance evidence, not only the head's latest instrument.
   ('security.require_gas_cashout_binding(uuid,uuid,uuid)','a583939d101832afcec6a06b5a4175a62c0c633cbecb75fa834c038be5acc138',jsonb_build_array(
@@ -91,7 +91,7 @@ $a$),
   (array_agg(jsonb_build_object('day',day,'accounts',accounts)) FILTER(WHERE preceding))[1] preceding FROM day_accounts GROUP BY slot
  ), transfer_months AS(
   -- A month with an accepted transfer on any of the binding's accounts, on any day of it, whichever binding governs that
-  -- day: an account carried across an amendment reports one month-to-date balance for the whole month (D495).
+  -- day: an account carried across an amendment reports one month-to-date balance for the whole month (D497).
   SELECT o.slot,jsonb_agg(DISTINCT date_trunc('month',m.day)::date) months FROM sources o
   JOIN accounts a ON a.linked_obligation_id=o.obligation_id
   JOIN trading.gas_account_movements m ON(m.catalog_id,m.account_id)=(catalog,a.id)
@@ -107,7 +107,7 @@ $a$),
     jsonb_build_array($b$ THEN RAISE EXCEPTION 'gas_amendment_charge_terms';END IF;$b$,
      $a$ THEN RAISE EXCEPTION 'gas_amendment_charge_terms';END IF;
  -- A cash-out on a physical side still running at the effective day keeps its statement basis when the stated terms carry
- -- one on that side again: the account's month-to-date balance continues across the day (D495).
+ -- one on that side again: the account's month-to-date balance continues across the day (D497).
  IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,head) b
   JOIN trading.gas_component_terms r ON(r.catalog_id,r.instrument_id,r.role)=(b.catalog_id,b.instrument_id,'imbalance_cashout')
   JOIN trading.gas_component_terms rp ON(rp.catalog_id,rp.instrument_id,rp.slot)=(r.catalog_id,r.instrument_id,r.source_slot)

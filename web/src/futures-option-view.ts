@@ -1,3 +1,4 @@
+import {commissionRows,type Commission} from './execution-commissions.js';
 import {isCashStatus,cashStatusLabels} from './cash-status.js';
 import type {Holding} from './desk-model.js';
 import {trackEdits} from './edit-tracking.js';
@@ -189,7 +190,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
 }
 
 type Outcome={eventId:string;kind:string;lots:string|null;remainingLots:string;futuresTradeId:string|null;futuresTradeReference?:string|null;businessAt:string;outcome?:string|null};
-type HoldingRead={tradeId:string;lots:string;openLots:string;events:Outcome[]};
+type HoldingRead={tradeId:string;lots:string;openLots:string;events:Outcome[];commissions:Commission[]};
 const eventNames:Record<string,string>={exercise:'Exercise',assignment:'Assignment',expiry:'Expiry',exercise_instruction:'Exercise at expiry instruction',abandon_instruction:'Abandon instruction'};
 /** What an option view needs of its host: whether lifecycle events may be recorded now, asked again when one is sent; who is recording,
  *  whose unanswered requests it keeps; what hears a recorded event; and what opens a product's volatility surface, null where the
@@ -197,8 +198,9 @@ const eventNames:Record<string,string>={exercise:'Exercise',assignment:'Assignme
 export type OptionHost={actor:()=>string;recorded:(note:string)=>void;surface:((product:string,definitionRevisionId:string)=>void)|null;chain?:(product:string,expiry:string,series:string,definition:string)=>void;lifecycle?:()=>void};
 
 /**
- * An option trade's Details: its series, lots, settlement and value per contract from the Blotter row, its recorded events from
- * options/holding, and its lifecycle actions, each offered as the row's `actions` state, with the backend's reason when it is not.
+ * An option trade's Details: its series, lots, settlement and value per contract from the Blotter row, its recorded events and
+ * its revision's commissions from options/holding, and its lifecycle actions, each offered as the row's `actions` state, with the
+ * backend's reason when it is not.
  */
 export async function readOptionView(api:Api,context:Record<string,unknown>&{snapshotId:string},h:Holding,host:OptionHost):Promise<DetailRead>{
  const held=await api<HoldingRead>('options/holding',{context:{...context,convention:optionConvention},tradeId:h.tradeId});
@@ -214,7 +216,8 @@ export async function readOptionView(api:Api,context:Record<string,unknown>&{sna
     ['Linked futures trades',h.linkedFuturesTrades?.length?h.linkedFuturesTrades.join(', '):'None']]},
    option?{title:'Valuation details',rows:[['Settlement price',h.settlement??'None'],['Value per contract',h.unitPresentValue?`${h.unitPresentValue} ${h.currency}`:'None'],
     ['Implied volatility',h.impliedVolatility??'None'],['Calibration mode',friendly(h.calibrationMode??'None')],['Pricing method',friendly(h.numericalPolicy??'None')],['Value measure','Option value excluding settled premium cash']]}
-    :{title:'Premium paid up front',rows:[['Premium',h.premium??''],['Premium cash',`${h.premiumAmount} ${h.currency}`],['Payment date',h.premiumPaymentDate??''],['Cash state',isCashStatus(h.cashState)?cashStatusLabels[h.cashState]:h.cashState??'']]}];
+    :{title:'Premium paid up front',rows:[['Premium',h.premium??''],['Premium cash',`${h.premiumAmount} ${h.currency}`],['Payment date',h.premiumPaymentDate??''],['Cash state',isCashStatus(h.cashState)?cashStatusLabels[h.cashState]:h.cashState??'']]},
+    {title:'Commissions',rows:commissionRows(held.commissions)}];
   const history:TermSection[]=[{title:`Revision ${h.revision}`,rows:[['Booked',displayInstant(h.executedAt,zone)],['Booker',h.trader??''],['Trade date',h.booking.tradeDate??'Unavailable']]},
    ...held.events.map(e=>({title:eventNames[e.kind]??friendly(e.kind),rows:[['Recorded for',displayInstant(e.businessAt,zone)],['Lots',e.lots??'Open lots at expiry'],['Open lots after',e.remainingLots],
     ['Linked future',e.futuresTradeReference??'None'],...(e.outcome?[['Outcome',friendly(e.outcome)] as const]:[])] as const}))];

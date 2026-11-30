@@ -79,6 +79,77 @@ internal static class ExecutionCommissionChecks
         Reject(() => ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue), Fill("1", "both")));
         Console.WriteLine("PASS execution commissions: four bases, three due rules, ties-to-even rounding, unassessed reasons and refused terms");
         Selection(usd);
+        Lines(usd, eur);
+    }
+
+    // D496: a trade's commission line nets every commission cash obligation the read sees, by currency, into what is unpaid
+    // and what is paid, and says whether every applicable commission of the head revision is determined.
+    static void Lines(ReferenceKey usd, ReferenceKey eur)
+    {
+        ExactMoney M(string value, ReferenceKey currency) => ExactMoney.Parse(value, currency);
+        CommissionCash Cash(string unpaid, string paid, ReferenceKey? currency = null) => new(M(unpaid, currency ?? usd), M(paid, currency ?? usd));
+        CommissionKindState Kind(string kind, string status, string? reason = null, ReferenceKey? currency = null) => new(kind, status, reason, currency);
+        var clearing = Kind(ExecutionCommission.Clearing, ExecutionCommission.Determined, currency: usd);
+        var execution = Kind(ExecutionCommission.Execution, ExecutionCommission.Determined, currency: usd);
+        string Text(TradeCommissions line) => string.Join(";", line.Amounts.Select(a => $"{a.Currency.Code}:{a.Unpaid.ToExactString()}/{a.Paid.ToExactString()}"));
+
+        // A clearing fee of -1.24 not yet paid and an execution fee of -3.3 paid in full.
+        var booked = ExecutionCommission.Line([clearing, execution], [Cash("-1.24", "0"), Cash("0", "-3.3")]);
+        Equal(Text(booked), "usd:-1.24/-3.3");
+        if (!booked.Complete) throw new Exception("Every applicable commission is determined.");
+
+        // An amendment: the paid -1.24 fee is reversed by +1.24, still unpaid, and the revised -0.83 is unpaid. The live fee is
+        // -0.83: 0.41 unpaid (-0.83 + 1.24) and -1.24 paid.
+        Equal(Text(ExecutionCommission.Line([clearing], [Cash("0", "-1.24"), Cash("1.24", "0"), Cash("-0.83", "0")])), "usd:0.41/-1.24");
+
+        // Each currency is its own line, never converted, in currency-code order.
+        Equal(Text(ExecutionCommission.Line([clearing with { Currency = eur }, execution], [Cash("-2.2", "0"), Cash("-7.5", "0", eur)])),
+            "eur:-7.5/0;usd:-2.2/0");
+
+        // A determined zero (a closing round turn) owns no cash but is a fact: its currency reads zero, not nothing.
+        Equal(Text(ExecutionCommission.Line([clearing, execution], [Cash("-1.24", "0")])), "usd:-1.24/0");
+        Equal(Text(ExecutionCommission.Line([execution with { Currency = eur }], [])), "eur:0/0");
+
+        // An unassessed or undetermined commission is never zero: the line is incomplete and states only what is determined.
+        var unassessed = ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus, ExecutionCommission.NoScheduleRow), execution],
+            [Cash("-2.2", "0")]);
+        Equal(Text(unassessed), "usd:-2.2/0");
+        if (unassessed.Complete) throw new Exception("An unassessed commission leaves the line incomplete.");
+        var undetermined = ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.Undetermined)], [Cash("-1.24", "0")]);
+        if (undetermined.Complete || Text(undetermined) != "usd:-1.24/0") throw new Exception("A fee not yet determined leaves the earlier live fee and an incomplete line.");
+        var none = ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus, ExecutionCommission.NoBrokerRecorded)], []);
+        if (none.Complete || !none.Amounts.IsEmpty) throw new Exception("A trade with no broker has no amount and is incomplete.");
+        // An amendment reversed the -1.24 fee and its revision's fee is unassessed: nothing is live, so no zero is stated.
+        var reversed = ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus, ExecutionCommission.NoScheduleRow)],
+            [Cash("-1.24", "0"), Cash("1.24", "0")]);
+        if (reversed.Complete || !reversed.Amounts.IsEmpty) throw new Exception("A reversed fee whose replacement is unassessed leaves no amount, not a zero.");
+        // A paid fee whose replacement is unassessed leaves its receivable: 1.24 unpaid against -1.24 paid.
+        Equal(Text(ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus, ExecutionCommission.NoScheduleRow)],
+            [Cash("0", "-1.24"), Cash("1.24", "0")])), "usd:1.24/-1.24");
+
+        Reject(() => ExecutionCommission.Line([clearing, clearing], []));
+        Reject(() => ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.Determined)], []));
+        Reject(() => ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus)], []));
+        Reject(() => ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.UnassessedStatus, "missing")], []));
+        Reject(() => ExecutionCommission.Line([Kind(ExecutionCommission.Clearing, ExecutionCommission.Undetermined, currency: usd)], []));
+        Reject(() => ExecutionCommission.Line([Kind("exchange_fee", ExecutionCommission.Determined, currency: usd)], []));
+        Reject(() => ExecutionCommission.Line([], []));
+        Reject(() => new CommissionCash(M("-1", usd), M("0", eur)));
+        Console.WriteLine("PASS execution commissions: a trade's line nets its fees and reversals by currency into unpaid and paid, and is incomplete while any fee is not determined");
+
+        // Totals add trades' lines per currency and count the trades whose line is incomplete.
+        (Guid, bool, System.Collections.Immutable.ImmutableArray<CommissionAmounts>) Of(Guid trade, TradeCommissions line) => (trade, line.Complete, line.Amounts);
+        var totals = ExecutionCommission.Totals([
+            Of(Guid.NewGuid(), booked),
+            Of(Guid.NewGuid(), ExecutionCommission.Line([clearing, execution], [Cash("-7.5", "0", eur), Cash("0", "-1.24"), Cash("1.24", "0"), Cash("-0.83", "0")])),
+            Of(Guid.NewGuid(), unassessed)]);
+        // usd unpaid -1.24 + 0.41 - 2.2 = -3.03 and paid -3.3 - 1.24 = -4.54 over three trades.
+        Equal(string.Join(";", totals.Currencies.Select(t => $"{t.Currency.Code}:{t.Unpaid.ToExactString()}/{t.Paid.ToExactString()}/{t.Trades}")),
+            "eur:-7.5/0/1;usd:-3.03/-4.54/3");
+        if (totals.Incomplete != 1) throw new Exception("One trade's commissions are incomplete.");
+        var trade = Guid.NewGuid();
+        Reject(() => ExecutionCommission.Totals([Of(trade, booked), Of(trade, booked)]));
+        Console.WriteLine("PASS execution commissions: totals per currency never add across currencies and count incomplete trades");
     }
 
     // The row in force: the current head of each row, active, of the same kind, broker and product, whose half-open

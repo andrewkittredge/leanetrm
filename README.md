@@ -480,12 +480,15 @@ statement reconciliation and financial-accounting work for each.
 Open PR scope checked on **2026-11-30**. These features are included in the delivery
 inventory but are not yet claims about master or the hosted release.
 [Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
-#415 and #416, including commission retry/upgrade compatibility fixes.
+#415, #416 and #420, including commission reporting, retry/upgrade compatibility
+fixes and the explicit mixed-account gas opening-month rule.
 
 - **Execution commissions:** clearing/executing broker references, versioned fee
   schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
-  the Blotter and P&L, plus exercise/assignment fees, remains follow-up work.
+  Missing coverage is explicitly unassessed. Holdings and the Blotter state unpaid
+  and paid commissions by exact currency; trading P&L states commission payments
+  separately from economic P&L. Net P&L, book/pivot commission totals and
+  exercise/assignment fees remain follow-up work.
   [#415](https://github.com/zerodrift/leanetrm/pull/415).
 - **Profile timezone completion:** remaining instant controls and evidence labels
   use the selected profile timezone while preserving exact API instants. Ambiguous
@@ -496,7 +499,9 @@ inventory but are not yet claims about master or the hosted release.
   refuses a running amendment. Each binding values and settles its own gas days
   of a cut month; a month-to-date balance continues only through a carried
   account of our legal entity from a side that ran month-to-date the day before,
-  and a changed statement basis refuses. Swing and exercise rights still refuse.
+  and a changed statement basis refuses. The whole mid-month opening month stays
+  unassessed if any new account lacks its eligible opening balance. Swing and
+  exercise rights still refuse.
   See [gas contracts](docs/physical-gas-side.md) and
   [#420](https://github.com/zerodrift/leanetrm/pull/420).
 

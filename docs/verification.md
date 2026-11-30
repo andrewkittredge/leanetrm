@@ -137,10 +137,36 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490 and D495 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490 and D497 checks below qualify committed capability
 that was not yet deployed there.
 
-## Imbalance cash-out across a running amendment (D495)
+## Commission reporting integration (D494 and D496)
+
+The pending integration retains broker commissions in migrations 0441–0443 and
+adds the reader-only `0445_commission_cash_ledger.sql` after gas migration 0444.
+Isolated checks used stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3
+on macOS. They establish source qualification, not deployment:
+
+- The managed commission and trading P&L checks passed, including hand-computed
+  unpaid/paid amounts, reversals, exact currency groups, payment corrections and
+  separation from economic cash and P&L.
+- The native broker/schedule/determination suite passed its original 67 checks
+  and 18 futures reporting checks. A payment correction changes unpaid/paid
+  amounts to 1.71/-4.74 while the earlier pinned cutoff retains 0.27/-3.30.
+  Gross execution P&L remains unchanged.
+- A new restrictive-policy regression first reproduced a known nonzero fee
+  incorrectly reported as complete zero. After the fix, the visible determination
+  stays unchanged and the dependent read refuses with `commission_line`; no
+  privilege or RLS scope was expanded.
+- All 2,650 frontend checks passed with no failures or skips using installed
+  Chrome 158.0.8127.89. All 230 repository checks passed. Independent numerical,
+  authorization and public-diff review found no remaining blocker in this slice.
+
+Option reporting and the populated cash-ledger upgrade are wired into the
+existing required exchange check. Their final combined native run remains a
+qualification gate; no result is inferred from the futures checks above.
+
+## Imbalance cash-out across a running amendment (D497)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, after migrations 0436
@@ -243,7 +269,7 @@ API or screen, which records through `security.record_gas_cash_settlement` only.
 
 ### Combined integration qualification
 
-The integrated source uses D495 and `0444_gas_cashout_bindings.sql`. On macOS
+The integrated source uses D497 and `0444_gas_cashout_bindings.sql`. On macOS
 with stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3:
 
 - The full managed runner passed, including 814 managed core checks and its

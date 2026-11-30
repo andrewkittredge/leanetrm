@@ -60,7 +60,7 @@ internal static class GasBalanceStore
             }
             foreach (var row in slot.GetProperty("days").EnumerateArray())
                 accounts.Add(DateWorkspace.Date(row.Text("day")), Day(row, balances, heads));
-            // A transfer on any day of an assessed month, whichever binding governs that day (D495).
+            // A transfer on any day of an assessed month, whichever binding governs that day (D497).
             foreach (var month in slot.GetProperty("transferMonths").EnumerateArray())
                 months.Add(DateWorkspace.Date(month.GetString()!));
             PrecedingDay? preceding = null;

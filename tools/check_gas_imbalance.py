@@ -273,7 +273,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         pnl_checks()
     except (AssertionError, RuntimeError, KeyError) as error:
         failures.append('cash-out P&L: ' + str(error))
-    # A running amendment carries the cash-out (D495): each binding values and settles its own days of the month.
+    # A running amendment carries the cash-out (D497): each binding values and settles its own days of the month.
     def amendment_checks():
         from check_gas_running_amendment import RUNNING
         second = {**before, 'snapshotId': initial_frame(c.call('workspace'), '2021-01-02')['id']}

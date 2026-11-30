@@ -11,7 +11,9 @@ terms remain; unresolved local entries require re-entry, and stale resolutions
 cannot submit edited requests. Contractual dates, market clocks and literal
 interchange/authorization evidence retain their own semantics. This is pending
 branch scope, not a claim about master or a deployed release. Integration is
-pending through [#417](https://github.com/zerodrift/leanetrm/pull/417).
+pending through [#417](https://github.com/zerodrift/leanetrm/pull/417); the exact
+source head passed its required checks, while the expanded integration requires
+its own current-head checks before merge.
 
 Status: baseline approved for implementation and publication on 2026-10-16.
 These are baseline contracts, not a claim that every combination is implemented.

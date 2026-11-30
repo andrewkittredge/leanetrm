@@ -13,7 +13,7 @@ public static partial class SideScheduleInspection
  {
   RequirePage(offset,limit);ct.ThrowIfCancellationRequested();RequireEvaluation(side);
   var evaluation=side.Evaluation;var program=side.Program.Document;
-  // A binding that governs part of its instrument has rows only for the occurrences its coverage touches (D495); every
+  // A binding that governs part of its instrument has rows only for the occurrences its coverage touches (D497); every
   // such occurrence has its row, matched to its contribution in contribution order.
   var matched=boundary is null||lifecycle.IsDefault?null:MatchRows([..evaluation.Contributions.Select(c=>
    (program.Instructions[c.Instruction].Output.PaymentOrdinal,Touches(Geometry(program,program.Instructions[c.Instruction].Output,0,boundary),coverage)))],
