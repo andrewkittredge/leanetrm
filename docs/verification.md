@@ -238,7 +238,9 @@ the full combined required CI remains a separate merge gate.
 
 The local combination of D495 with D494/D496/D497 passed API/check/worker builds
 with no warnings, 232 repository checks, standalone dependency checks and all
-2,653 frontend checks with no failures or skips. Managed checks passed bounded
+2,653 frontend checks with no failures or skips. A subsequent party-view fixture
+update separately passed both readable-empty commission and denied-access cases,
+retaining exact duplicate-name party selection. Managed checks passed bounded
 pricing overlap, ordered failures, joined cancellation, exact gas context,
 market reuse, PPA response limits, broker compatibility and commission/P&L
 arithmetic.
