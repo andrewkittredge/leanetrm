@@ -60,10 +60,12 @@ $b$,
    SELECT 1 FROM trading.gas_service_continuations k WHERE(k.catalog_id,k.account_id,k.obligation_id)=(catalog,a.id,o.obligation_id)
     AND security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)))
 $a$),
-    -- A continued source also reads the day before its first, which a month-to-date balance continues from.
+    -- The binding's own days, as valuation reads them. A continued source also reads the day before its first, which a
+    -- month-to-date balance continues from.
     jsonb_build_array($b$  SELECT o.slot,o.obligation_id,o.delivery_from+n AS day FROM sources o CROSS JOIN LATERAL generate_series(0,o.delivery_to-o.delivery_from-1)n$b$,
      $a$  SELECT o.slot,o.obligation_id,o.delivery_from+n AS day,n<0 preceding FROM sources o
-   CROSS JOIN LATERAL generate_series(CASE WHEN o.continued THEN -1 ELSE 0 END,o.delivery_to-o.delivery_from-1)n$a$),
+   CROSS JOIN LATERAL generate_series(CASE WHEN o.continued THEN -1 ELSE 0 END,o.delivery_to-o.delivery_from-1)n
+  WHERE n<0 OR(bound.coverage_from IS NULL OR o.delivery_from+n>=bound.coverage_from) AND(bound.coverage_to IS NULL OR o.delivery_from+n<bound.coverage_to)$a$),
     jsonb_build_array($b$  SELECT d.slot,d.day,coalesce(jsonb_agg($b$,$a$  SELECT d.slot,d.day,d.preceding,coalesce(jsonb_agg($a$),
     jsonb_build_array($b$LEFT JOIN accounts a ON a.origin_obligation_id=d.obligation_id AND$b$,$a$LEFT JOIN accounts a ON a.linked_obligation_id=d.obligation_id AND$a$),
     jsonb_build_array($b$GROUP BY d.slot,d.day$b$,$a$GROUP BY d.slot,d.day,d.preceding$a$),
