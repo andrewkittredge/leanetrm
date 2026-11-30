@@ -1,5 +1,19 @@
 # Whole-term side schedules
 
+## Current presentation and remaining extensions
+
+D482 shows every Side and its rows together in the position inspector, with
+filters and calculation detail. Older staged reader descriptions below document
+the underlying bounded APIs, not a requirement to choose one Side before seeing
+the position's schedules.
+
+Merged through [#409](https://github.com/zerodrift/leanetrm/pull/409): [#405](https://github.com/zerodrift/leanetrm/pull/405)
+extends cross-month tables to physical delivery, Gas outlook and PPA details;
+[#408](https://github.com/zerodrift/leanetrm/pull/408) adds backend pivots over
+all authorized records, including unread pages. Saved pivot views, charts,
+subtotals, cell drill-through and broad long-term performance qualification
+remain open.
+
 ## Implementer contract (D353)
 
 Every `SideValuation` implements `InspectSchedule(manifest, scale, coefficient,
@@ -417,3 +431,53 @@ PPA booking is available in the common New trade panel. The dedicated PPA page
 remains available for its existing pricing and lifecycle workflows.
 One-time seed and development-release tooling remains private; its execution is
 qualified separately from the public synthetic checks.
+
+## PPA workbench native detail (D487)
+
+The PPA workbench's draft preview and retained single-trade valuation show all
+original periods in a filterable, paginated table. Native detail reads every
+binding, Side and server-declared month progressively through `ppa/inspect`,
+without a month selector. This is separate from the shared Side inspector
+above because the workbench retains its explicitly chosen pending-actuals
+policy and valuation inputs. Complete-book valuation still shows summaries.
+
+The native table displays 100 records per page. Reads request up to 128 records
+and pause automatically at 4,096 rows or 32 requests; **Read all rows** continues.
+The status gives the loaded and expected counts and says whether filters cover
+all records. Filtering never implies that unread records were searched. A
+selected record exposes exact price, quantity and source evidence. Payment dates
+keep their contractual date; native timestamps retain repeated DST hours.
+
+Draft inspection selects the economic Side by role and ordinal, with no stored
+binding or Side ID. Every read uses the original terms, coverage and valuation
+context and validates its receipt before appending rows. Retained trades use
+their exact binding and Side IDs, including multiple bindings within one month.
+The existing API still values the complete selection for each detail page.
+
+### Schedule pivots (D488)
+
+Open **Pivot** above a schedule table, arrange dimensions in Rows and Columns,
+choose measures and apply. Fields can be dragged between axes or moved with the
+arrow controls; axes can be swapped. At least one row dimension and measure are
+required. **Show schedule rows** returns to the existing native table and filters.
+Each movable Side pane has its own pivot. Result filters hide groups and do not
+change their totals; all unread native pages are included in the managed read.
+
+`POST /trading/side-schedules/pivot` takes an exact position, a required nullable
+Side slot (null explicitly selects all Sides) and a `SchedulePivotSpec`.
+`POST /ppa/schedules/pivot` takes the existing single-trade or draft preview
+request, with no detail-month restriction, and that same spec. It preserves the
+preview's pending-actuals policy and folds exact native period summaries.
+`POST /physical/schedules/pivot` takes an exact gas/crude/LNG position, its explicit
+selection policy and spec. Gas day position accepts an optional spec and exact
+pipeline scope through its existing `gas/pipeline-outlook` read, together with
+`pivotContext`: the displayed report's complete resolved context and read proof.
+Historical pivots must match the context selected in the header.
+
+The convention is `schedule_row_totals_v1`. Each consumer declares its supported
+dimensions and measures. Row count is metadata; quantities, amounts and PV are
+exact managed sums in mandatory component/unit/currency partitions. Physical
+tracks remain separate measures, with direction retained. A missing value or
+withdrawn record cannot become a zero or an apparently complete partial sum.
+No price averaging, unit conversion, net-flow policy or stock/rate aggregation
+is introduced. Full-scope reads have explicit row/group limits and cancellation.

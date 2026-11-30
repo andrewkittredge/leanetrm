@@ -1,7 +1,7 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,friendly,distinctChoices} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Held={heldFrom:string;heldTo:string;heldDays:number};
@@ -38,6 +38,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
  const form=root.querySelector('form')!,message=get('message'),confirm=get<HTMLButtonElement>('confirm');
  const owner=o.actor(),workflow=o.workflow;
+ let paymentLabels=new Map<string,string>();
  let view:View|undefined,reviewed:Record<string,unknown>|undefined,busy=false,generation=0,asked=0,disposed=false;
  const edits=trackEdits(form,[tableFilterControls],()=>workflow?.changed());
  function writable(){return !disposed&&o.actor()===owner&&!!view?.canWrite&&!!workflow&&!workflow.pending();}
@@ -67,15 +68,16 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    view=data;
    get('scope').textContent=data.bindings>1?`This trade holds terms for ${data.bindings} periods; this binding governs ${data.coverageFrom?'gas days from '+data.coverageFrom:'its first gas days'}${data.coverageTo?' before '+data.coverageTo:' onward'}.`:'';
    const select=get<HTMLSelectElement>('slot'),previous=select.value,slots=[...new Map(data.occurrences.map(x=>[x.slot,x.code])).entries()];
-   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot,code])=>new Option(code,String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
+   paymentLabels=new Map(distinctChoices(slots.map(([slot,code])=>({value:String(slot),label:friendly(code)}))).map(c=>[c.value,c.label]));
+   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot])=>new Option(paymentLabels.get(String(slot)),String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
    drawAllocations();
    renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Held days','Payment due','Currency','Recorded'],
-    data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,String(x.heldDays),displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,4,7],()=>busy);
+    data.occurrences.map(x=>[paymentLabels.get(String(x.slot))!,String(x.occurrence),x.deliveryFrom,x.deliveryTo,String(x.heldDays),displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,4,7],()=>busy);
    renderRegularTable(get('crossing'),'gas-payment-crossing:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Other terms','Their occurrence','Gas days from','Gas days to','Their held days','Currency','Recorded'],
-    data.occurrences.flatMap(x=>x.crossing.map(y=>[x.code,String(x.occurrence),coverage(y.coverageFrom,y.coverageTo),String(y.occurrence),y.deliveryFrom,y.deliveryTo,String(y.heldDays),y.currency,y.recorded??''])),[1,3,6,8],()=>busy);
-   const code=(slot:number)=>data.occurrences.find(x=>x.slot===slot)?.code??String(slot);
+    data.occurrences.flatMap(x=>x.crossing.map(y=>[paymentLabels.get(String(x.slot))!,String(x.occurrence),coverage(y.coverageFrom,y.coverageTo),String(y.occurrence),y.deliveryFrom,y.deliveryTo,String(y.heldDays),y.currency,y.recorded??''])),[1,3,6,8],()=>busy);
+   const label=(slot:number)=>paymentLabels.get(String(slot))??`Payment ${slot}`;
    renderRegularTable(get('payments'),'gas-payments:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Reference','Revision','Paid at','Amount','Currency','Allocation'],
-    data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
+    data.payments.map(p=>[label(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite?'Choose a payment, state the cash and its allocation, then review.':'Payments are read only in this context.';
   }catch(error){if(!disposed&&epoch===generation){view=undefined;message.textContent=String(error);}}
   finally{busy=false;if(!disposed)sync();}
@@ -112,7 +114,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    if(!total.balanced){message.textContent='The allocation must add up to the amount before it can be recorded.';return;}
   }catch(error){if(!disposed&&question===asked)message.textContent=String(error);return;}
   reviewed=body;const review=get('reviewed');review.hidden=false;
-  review.textContent=`${slot.code} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
+  review.textContent=`${paymentLabels.get(String(slot.slot))} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
   confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';sync();
  };
  confirm.onclick=()=>{

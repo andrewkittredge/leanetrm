@@ -22,7 +22,7 @@ internal static class OptionPositionAnalyticsChecks
                 reference_catalog_id=referenceCatalog??Guid.Parse("00000000-0000-0000-0000-00000000c001"),reference_revision_id=referenceRevision??Guid.Parse("00000000-0000-0000-0000-00000000c002"),series_code=series,
                 lots,closed_lots=closed,expired=false,trade_reference=n}),
             Row(new{id=Guid.Parse("00000000-0000-0000-0000-00000000b001"),name="Synthetic options"}),
-            Row(new{product_code=product,product_name="Synthetic gas options",option_right=right,strike,expiry_at=expiry,underlying_series_code=underlying,multiplier,unit="contract",quote_unit=unit,currency,currency_code=currency.ToLowerInvariant(),quote_quantity_code="synthetic_"+unit,quote_multiplier="1"}));
+            Row(new{product_code=product,product_name="Synthetic gas options",underlying_product_name="Synthetic gas future",delivery_from="2027-01-01",delivery_to="2027-02-01",option_right=right,strike,expiry_at=expiry,underlying_series_code=underlying,multiplier,unit="contract",quote_unit=unit,currency,currency_code=currency.ToLowerInvariant(),quote_quantity_code="synthetic_"+unit,quote_multiplier="1"}));
     }
     private static OptionMeasure Stated(string? value,string? missing=null)=>new(value is null?null:ExactDecimal.Parse(value),missing);
     private static SurfaceSeriesResult Series(string code,string outcome,OptionSeriesSensitivities? analytics)=>
@@ -63,7 +63,10 @@ internal static class OptionPositionAnalyticsChecks
             Amount(Row("on_f27_p3")["theta"]!)==30m&&Row("on_f27_p3")["openLots"]!.GetValue<string>()=="-2","A short position's figures take the sign of its open lots.");
         Console.WriteLine("PASS position figures are the series' unit figures times multiplier and signed open lots");
 
-        var january=Group("synthetic_ng_f27")["subtotal"]!;
+        var retained=Group("synthetic_ng_f27");
+        Expect(retained["underlyingName"]!.GetValue<string>()=="Synthetic gas future"&&retained["deliveryFrom"]!.GetValue<string>()=="2027-01-01"&&retained["deliveryTo"]!.GetValue<string>()=="2027-02-01",
+            "Option position headings use the retained underlying name and delivery dates.");
+        var january=retained["subtotal"]!;
         Expect(Amount(january["value"]!)==1000m&&Amount(january["delta"]!)==20000m&&Amount(january["gamma"]!)==0m&&Amount(january["vega"]!)==0m&&Amount(january["theta"]!)==-10m&&
             Group("synthetic_ng_f27")["quantityUnit"]!.GetValue<string>()=="MMBtu"&&Group("synthetic_ng_f27")["currency"]!.GetValue<string>()=="USD"&&
             Group("synthetic_ng_f27")["rows"]!.AsArray().Count==2,"One underlying future's rows are subtotalled exactly, and a closed position is left out.");

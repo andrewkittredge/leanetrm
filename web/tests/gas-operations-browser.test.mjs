@@ -69,3 +69,12 @@ test('stage navigation reveals only its actions and refuses to hide an unfinishe
  assert.deepEqual(await evaluate("[...document.querySelectorAll('.gas-stage:not([hidden]) [data-operation]')].map(n=>n.dataset.operation)"),['daily_quantity','statement']);
  assert.equal(await evaluate("document.querySelector('[data-ops=editor]').hidden"),true);
 }));
+
+test('a pivot denial clears activity and requests the displayed delivery context', {skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ const result=await evaluate(`(async()=>{const {setupGasOperations}=await import('/gas-operations.js');let pivotBody;
+ const api=async(path,body)=>{if(path==='gas/quantities/read')return {...${JSON.stringify(daily)},context:{contextId:'displayed-context'}};if(path==='physical/schedules/pivot'){pivotBody=body;throw Object.assign(Error('Access revoked'),{code:'access_denied'});}return ${JSON.stringify(view)};};
+ const widget=setupGasOperations(document.querySelector('#host'),{api,context:()=>({snapshotId:'header',knowledgeMode:'current'}),tradeId:'trade',bindingId:'binding',actor:()=> 'operator',zone:()=> 'UTC'});
+ for(let i=0;i<200&&widget.pending();i++)await new Promise(r=>setTimeout(r,10));document.querySelector('.schedule-pivot-apply').click();await new Promise(r=>setTimeout(r,30));
+ return {pivotBody,hidden:document.querySelector('[data-ops=activity]').hidden,history:document.querySelector('[data-ops=history]').textContent,shown:widget.shown()??null};})()`);
+ assert.equal(result.pivotBody.position.context.knowledgeMode,'retained');assert.equal(result.pivotBody.position.context.contextId,'displayed-context');assert.equal(result.hidden,true);assert.equal(result.history,'');assert.equal(result.shown,null);
+}));

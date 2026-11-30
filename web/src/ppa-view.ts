@@ -4,7 +4,6 @@ import type {Catalog} from './ppa-contract.js';
 import {friendly,displayInstant,timeLabels} from './market-view.js';
 import {amountText} from './amount-display.js';
 import {PendingCommand,type RequestCommand} from './pending-command.js';
-import {requestRefusal} from './request-refusal.js';
 export type Exact={numerator:string;denominator:string};
 export const exactText=(value:Exact|null|undefined):string=>value==null?'Unavailable':value.denominator==='1'?value.numerator:`${value.numerator}/${value.denominator}`;
 // An exact amount at the display precision once the read's amounts are prepared; its exact fraction until then.
@@ -27,15 +26,12 @@ export function quantityLabel(reference:Reference,catalog:Pick<Catalog,'referenc
  if(!spec||!unit||!unit.symbol)throw Error('The exact quantity unit is unavailable in this catalog.');
  return String(unit.symbol);
 }
-export type InspectionRow={interval:{start:string;end:string};quantity:Exact;quantitySpecification?:Reference;currency?:{code:string};amount:Exact;presentValue?:Exact|null;kind:string;quantityState:string;economicClass:string;coverage:string;valueAt:string;priceComponents?:{price:Exact&{unit?:{currency:{code:string};quantity:Reference;multiplier:string}};state:string}[]};
+export type InspectionRow={sideId?:string;interval:{start:string;end:string};quantity:Exact;quantitySpecification?:Reference;currency?:{code:string};amount:Exact;presentValue?:Exact|null;kind:string;quantityState:string;economicClass:string;coverage:string;valueAt:string;priceComponents?:{price:Exact&{unit?:{currency:{code:string};quantity:Reference;multiplier:string}};state:string}[]};
 export function scheduleValueDate(row:{kind:string;valueAt:string},zone:string){return row.kind==='Payment'?displayPaymentDate(row.valueAt):displayInstant(row.valueAt,zone);}
 export function inspectionRows(rows:InspectionRow[],zone:string,label:(reference:Reference)=>string=r=>r.code):string[][]{
  const labels=timeLabels(rows.flatMap(r=>[r.interval.start,r.interval.end]),zone);
  const unitOf=(u:{currency:{code:string};quantity:Reference;multiplier:string})=>`${u.multiplier==='1'?'':u.multiplier+' '}${u.currency.code.toUpperCase()} / ${label(u.quantity)}`;
  return rows.map((r,i)=>[labels[i*2],labels[i*2+1],friendly(r.kind),shownExact(r.quantity,'quantity')+(r.quantitySpecification?' '+label(r.quantitySpecification):''),friendly(r.quantityState),(r.priceComponents??[]).map(p=>`${shownExact(p.price,'price')}${p.price.unit?' '+unitOf(p.price.unit):''} · ${friendly(p.state)}`).join('; '),shownExact(r.amount,'money')+(r.currency?' '+r.currency.code.toUpperCase():''),shownExact(r.presentValue,'money')+(r.currency?' '+r.currency.code.toUpperCase():''),friendly(r.economicClass),friendly(r.coverage),scheduleValueDate(r,zone)]);
-}
-export function refusalText(error:{code?:string;message?:string;scope?:unknown;selectedBundle?:unknown;affectedBindings?:unknown}):string{
- return requestRefusal(error);
 }
 // A reviewed body is copied once. An uncertain write cannot be changed or silently replaced.
 type CommandStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>;

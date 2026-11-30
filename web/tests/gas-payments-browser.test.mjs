@@ -64,9 +64,9 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  assert.equal(sent.path,'gas/payments/record');assert.equal(sent.label,'Gas payment');assert.match(sent.operationId,/^[0-9a-f-]{36}$/);
  assert.deepEqual(sent.body,{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,businessKey:'synthetic-remittance',
   paidAt:'2021-02-12T00:00:00Z',currency:'usd',amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-110'}]});
- assert.deepEqual(result.occurrences.map(r=>[r[0],r[1],r[4],r[7]]),[['payment','0','31','-100'],['payment','1','10','']]);
+ assert.deepEqual(result.occurrences.map(r=>[r[0],r[1],r[4],r[7]]),[['Payment','0','31','-100'],['Payment','1','10','']]);
  // Another binding's figures carry their own currency.
- assert.deepEqual(result.crossing.map(r=>[r[0],r[1],r[2],r[3],r[6],r[7],r[8]]),[['payment','1','gas days from 2021-02-11','0','18','eur','-50']]);
+ assert.deepEqual(result.crossing.map(r=>[r[0],r[1],r[2],r[3],r[6],r[7],r[8]]),[['Payment','1','gas days from 2021-02-11','0','18','eur','-50']]);
  assert.deepEqual(result.payments.map(r=>[r[1],r[2],r[4],r[6]]),[['synthetic-earlier','2','-100','0: -100']]);
 }));
 
@@ -91,4 +91,20 @@ test('a read-only context records nothing',{skip:!browserAvailable,timeout:brows
   return {message:root.querySelector('[data-payments=message]').textContent,disabled:[...root.querySelectorAll('form input,form select,form button')].every(c=>c.disabled)};
  })()`);
  assert.equal(result.message,'Payments are read only in this context.');assert.equal(result.disabled,true);
+}));
+
+test('equal readable payment names stay distinct and record the selected slot',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ const result=await evaluate(`(async()=>{${mount}
+ const data=${JSON.stringify(view)};data.occurrences=[{...data.occurrences[0],code:'purchase_payment'},{...data.occurrences[0],slot:2,code:'test_purchase_payment'}];
+ const queued=[],workflow={busy:()=>false,pending:()=>undefined,queue:async command=>queued.push(command),changed(){}};
+ const panel=setupGasPayments(document.querySelector('#host'),{api:async(path,body)=>path==='gas/payments/review'?{currency:'usd',amount:body.amount,allocated:'-10',balanced:true}:data,context:()=>({snapshotId:'frame'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+ const root=document.querySelector('.gas-payments');${set}
+ const choices=[...root.querySelector('[data-payments=slot]').options].slice(1).map(o=>[o.value,o.textContent]);
+ await set('slot','2');await set('key','remittance');await set('paid','2027-01-01T00:00:00Z');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';root.querySelector('form').requestSubmit();await tick();
+ const review=root.querySelector('[data-payments=reviewed]').textContent,rows=root.querySelector('[data-payments=occurrences]').textContent;
+ root.querySelector('[data-payments=confirm]').click();await tick();panel.destroy();return {choices,review,rows,slot:queued[0].body.slot};
+ })()`);
+ assert.deepEqual(result.choices,[['1','Choice 1 · Purchase Payment'],['2','Choice 2 · Purchase Payment']]);
+ assert.match(result.review,/Choice 2 · Purchase Payment/);assert.match(result.rows,/Choice 1 · Purchase Payment/);assert.match(result.rows,/Choice 2 · Purchase Payment/);
+ assert.doesNotMatch(result.review+result.rows,/purchase_payment/);assert.equal(result.slot,2);
 }));

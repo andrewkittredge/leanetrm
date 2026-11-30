@@ -630,7 +630,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    var determinations=rows.Where(r=>r.Settlement is not null).Select(r=>(r.Occurrence,Days:Enumerable.Range(0,r.DeliveryTo.DayNumber-r.DeliveryFrom.DayNumber).Select(r.DeliveryFrom.AddDays).ToArray()))
     .Where(r=>r.Days.All(d=>final.ContainsKey((slot,d))))
     .ToImmutableDictionary(r=>r.Occurrence,r=>r.Days.Select(d=>final[(slot,d)]).Aggregate((a,b)=>a.Add(b)));
-   return SideScheduleSnapshot.FromLifecycle(program.SideId,frame.Id,side??throw new MarketDataException("side_schedule_inspection","The Side produced no evaluated schedule."),rows,determinations,member.Clock.Boundary);
+   return SideScheduleSnapshot.FromLifecycle(program.SideId,frame.Id,side??throw new MarketDataException("side_schedule_inspection","The Side produced no evaluated schedule."),rows,determinations,member.Clock.Boundary,execution.Coverage);
   }
   try
   {

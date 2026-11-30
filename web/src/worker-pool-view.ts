@@ -33,7 +33,7 @@ export function setupWorkerPool(options:Options){
   async function logs(stream:'worker'|'node'){
     const version=++generation;log.replaceChildren();const entries=await options.api<LogEntry[]>('infrastructure/logs/'+stream);
     if(generation!==version)return;
-    append(log,'h4',stream==='worker'?'Worker application log':'Swarm node events');
+    append(log,'h4',stream==='worker'?'Worker application log':'Server events');
     if(!entries.length)append(log,'p','No entries recorded.');
     for(const item of entries)append(log,'p',options.instant(item.at)+' · '+item.source+' · '+item.message);
   }
@@ -44,12 +44,11 @@ export function setupWorkerPool(options:Options){
     if(pool){const version=panelVersion;timer=setTimeout(()=>void refresh(version),5000);}
     if(!pool)append(panel,'p','No managed risk worker pool is registered.');
     else{
-      append(panel,'p',`Requested: ${pool.desired} · Swarm replicas: ${pool.observed??'unknown'} · Idle: ${pool.tasks.filter(t=>t.state==='idle').length} · Busy: ${pool.tasks.filter(t=>t.state==='busy').length}`);
-      if(pool.observedAt)append(panel,'p','Last controller observation: '+options.instant(pool.observedAt));
+      append(panel,'p',`Requested: ${pool.desired} · Active workers: ${pool.observed??'unknown'} · Idle: ${pool.tasks.filter(t=>t.state==='idle').length} · Busy: ${pool.tasks.filter(t=>t.state==='busy').length}`);
+      if(pool.observedAt)append(panel,'p','Status checked: '+options.instant(pool.observedAt));
       if(pool.diagnostic)append(panel,'p',pool.diagnostic.replaceAll('_',' '));
       for(const task of pool.tasks){
-        append(panel,'p',`${task.node} · ${friendly(task.state)} · ${task.seen?'Last heartbeat '+options.instant(task.seen):'Awaiting heartbeat'}`);
-        if(task.engine)append(panel,'small','Engine '+task.engine);
+        append(panel,'p',`${task.node} · ${friendly(task.state)} · ${task.seen?'Last seen '+options.instant(task.seen):'Awaiting status'}`);
       }
       if(pool.canScale){
         for(let count=1;count<=pool.maximum;count++)button('Run '+count+(count===1?' worker':' workers'),()=>options.scale(pool,count));

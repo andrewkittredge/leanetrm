@@ -464,7 +464,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         }
         // A binding values the exercise groups and swing days its coverage holds, and refuses one that cuts a group or a
         // coupled swing period (D495). A balance cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
-        // before it (D490).
+        // before it (D494).
         if (cash.Coverage is {} coverage && (Rights.Any(right => right.Cuts(coverage)) || QuantityRight?.Cuts(coverage) == true))
             throw DeliveryDayCoverage.CutRight();
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);

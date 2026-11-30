@@ -1,3 +1,4 @@
+import {openOperatingFacility,editOperatingFacility} from './operating-facilities.mjs';
 import {copyFile,mkdtemp} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -19,7 +20,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  const enter=async(title,value)=>{await set(await control(title),value);await wait(idle);};
  const press=async title=>{const selector=await evaluate(`(()=>{const host=document.getElementById('physical-power-page'),b=[...host.querySelectorAll('button')].find(n=>n.textContent===${JSON.stringify(title)});if(!b)throw Error('Missing operating action '+${JSON.stringify(title)});b.id='owned-operating-action';return '#owned-operating-action';})()`);await click(selector);};
  const existing=await evaluate("operatingPowerReads.filter(r=>r.path.endsWith('/list')&&r.status===200).at(-1).result.filter(r=>r.terms.facilityCode==='test_facility_a'&&r.terms.kind==='battery').sort((a,b)=>b.version-a.version)[0]??null");
- if(existing)await enter('Saved operating facility version',existing.id+'/'+existing.version);else await press('Add operating parameters');
+ if(existing)await openOperatingFacility({wait,click,idle},existing.id,existing.version);else await press('Add operating parameters');
+ await editOperatingFacility({evaluate});
  await enter('Operating kind','battery');
  for(const [title,value] of Object.entries({'Existing facility location':'test_facility_a','Operating clock':'test_utc','Native interval':'60','Power quantity (MW)':'test_power_megawatt','Energy quantity (MWh)':'test_power_quantity','Effective from (UTC, ending in Z)':'2031-01-01T00:00:00Z','Effective to (UTC, ending in Z)':'2032-01-01T00:00:00Z'}))await enter(title,value);
  const parameters={maximumChargeMw:'10.000000000001',maximumDischargeMw:'10',minimumStoredMwh:'0',maximumStoredMwh:'10',chargeEfficiency:'0.9',dischargeEfficiency:'0.9',meterBoundary:'grid_side_ac',lossPolicy:'zero_auxiliary_and_self_discharge',capacityPolicy:'fixed',simultaneousPolicy:'prohibited',chargingOrigin:'grid',throughputPolicy:'uncapped'};
@@ -29,7 +31,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await submit('#owned-operating-facility-form');
  await wait("operatingPowerReads.some(r=>r.path.endsWith('/save')&&r.status===200)&&"+idle);
  await check('the form saves exact physical parameters on the existing reference location',"(()=>{const r=operatingPowerReads.filter(r=>r.path.endsWith('/save')).at(-1);return r.request.facility.terms.facilityCode==='test_facility_a'&&r.request.facility.terms.battery.maximumChargeMw==='10.000000000001'&&!Object.hasOwn(r.request.facility.terms,'rightQuantityCode')&&r.result.facility.version===r.request.expectedVersion+1;})()",'operatingPowerReads.at(-1)');
- for(const [title,value] of Object.entries({'First operating date':'2031-01-01','First native interval (one-based)':'1','Valuation':'fixed','One complete resource-right quantity for valuation':'test_resource_right_quantity','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted'}))await enter(title,value);
+ for(const [title,value] of Object.entries({'First operating date':'2031-01-01','First delivery interval (starting at 1)':'1','Valuation':'fixed','One complete resource-right quantity for valuation':'test_resource_right_quantity','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted'}))await enter(title,value);
  const sideControl=async(index,title)=>evaluate(`(()=>{const side=document.querySelectorAll('#physical-power-page [data-operating-side]')[${index}],label=[...side.querySelectorAll('label')].find(n=>n.firstChild?.textContent===${JSON.stringify(title)}),field=label?.querySelector('input,select');if(!field)throw Error('Missing Side control');field.setAttribute('data-owned-side-control',${JSON.stringify(index+':'+title)});return '#physical-power-page [data-owned-side-control='+JSON.stringify(${JSON.stringify(index+':'+title)})+']';})()`);
  const enterSide=async(index,title,value)=>{await set(await sideControl(index,title),value);await wait(idle);};
  await check('enabling operating valuation leaves the composition empty until an explicit action',"document.querySelectorAll('#physical-power-page [data-operating-side]').length===0");
@@ -52,12 +54,12 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await check('operating parameter and schedule tables fit a phone',fitsWidth);await capture('operating-power-phone');
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1080,deviceScaleFactor:1,mobile:false});
- await set('#physical-power-page [data-field=maximumChargeMw]','11');await evaluate('window.operatingPowerDropReply=true');await submit('#owned-operating-facility-form');
+ await editOperatingFacility({evaluate});await set('#physical-power-page [data-field=maximumChargeMw]','11');await evaluate('window.operatingPowerDropReply=true');await submit('#owned-operating-facility-form');
  await wait("!!window.operatingPowerUnknown&&"+idle);
  await check('a lost reply after native commit leaves the original save recoverable',"[...document.querySelectorAll('#physical-power-page button')].find(b=>b.textContent==='Save operating parameters').disabled&&![...document.querySelectorAll('#physical-power-page button')].find(b=>b.textContent==='Retry original save').parentElement.hidden");
  await press('Check outstanding save');
  await check('recovery reads the original durable request receipt instead of issuing another save',"(()=>{const r=operatingPowerReads.filter(r=>r.path.endsWith('/status')).at(-1);return r.request.requestId===operatingPowerUnknown.request.requestId&&r.result.facility.id===operatingPowerUnknown.result.facility.id&&r.result.facility.version===operatingPowerUnknown.result.facility.version;})()");
- await set('#physical-power-page [data-field=maximumChargeMw]','12');await click('#nav-futures');
+ await editOperatingFacility({evaluate});await set('#physical-power-page [data-field=maximumChargeMw]','12');await click('#nav-futures');
  await check('leaving a changed operating form asks before discarding it',"!document.querySelector('#physical-power-page-prompt').hidden&&document.querySelector('#physical-power-page [data-field=maximumChargeMw]').value==='12'");
  const keep=await evaluate("(()=>{const b=[...document.querySelectorAll('#physical-power-page-prompt button')].find(b=>b.textContent==='Keep editing');b.id='owned-operating-keep';return '#owned-operating-keep';})()");await click(keep);
  await check('keeping the form preserves its unsaved parameters',"!document.querySelector('#physical-power-page').hidden&&document.querySelector('#physical-power-page [data-field=maximumChargeMw]').value==='12'");

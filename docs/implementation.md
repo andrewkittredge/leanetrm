@@ -1,5 +1,22 @@
 # Current implementation record
 
+## Current capability index
+
+The [README inventory](../README.md#feature-inventory) groups implemented product,
+market, risk, operating and assistant capabilities. Current amendments and cash
+extensions are specified in [physical gas](physical-gas-side.md),
+[gas billing](gas-cash-billing.md), [indexed crude](indexed-crude-cash.md) and
+[certified LNG cash](lng-certified-cash.md). Side inspection is described in
+[Side schedules](side-schedules.md).
+
+The [pending-merge inventory](../README.md#pending-merge) records open PR scope
+as of 2026-11-30; it does not claim those branches are installed. Cross-trade
+netting/margin remains a [proposed design](cross-trade-netting-margin-design.md).
+Historical milestone sections below retain their original evidence and bounds;
+use the owning current contracts for subsequent extensions. New PRs must update
+both their feature guides and affected overview/status documents under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+
 The sections below retain implementation checkpoints and their original test
 counts. Current feature contracts are linked from [architecture](architecture.md)
 and [the plan](plan.md); installed release evidence is recorded in the
@@ -2120,7 +2137,10 @@ context controls while a request is pending and never retries mutations.
 Ctrl+C stops only the owned child process and cluster and removes their directory.
 Uncertain database startup/cleanup retains its private directory instead of deleting
 potentially live files. Build output stays in ignored directories. `--no-build`
-reuses existing managed/client output. No native builds, container images, existing
+reuses existing managed/client output. Interactive standard previews,
+`--regional-seed-startup-check` and `--scheduler-check` also need a built
+`src/OpenEtrm.Worker` matching the API build, because they run the lifecycle
+scheduler (D492). No native builds, container images, existing
 applications, production resources or external DNS are involved.
 
 ### Verification
@@ -3603,6 +3623,7 @@ The operations grid consumes a managed interval/track/capability contract from
 native gas, crude and LNG reads. Gas's day projection shares the retained literal
 quantity extractor with whole-window crude and LNG. Rows preserve exact booked
 scope, direction, unit/reference versions and schedule source addresses. Crude's
-existing operations remain separate; LNG actuals stay TBD. See
+existing operations remain separate; LNG's certified profile adds custody and cash
+operations alongside forecast inspection. See [certified cargo cash](lng-certified-cash.md),
 [the adapter contract](physical-delivery-view.md) for extension responsibilities
 and the boundary around dynamic inputs and additional commodities.

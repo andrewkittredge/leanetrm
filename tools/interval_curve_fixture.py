@@ -5,6 +5,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from preview_fixture import CAT, REV, R, M, TENANT, WORKSPACE, TOU_PRODUCTS, identity
+from demo_date_plan import declare_outside_plan
 
 MARKED = 'test_power_hourly_marked'
 PEAK = 'test_power_peak_monthly'
@@ -240,6 +241,7 @@ def prepare(reference, market, security, manifest):
     market = market.replace('UPDATE ref_data.revisions SET', '\n'.join(refs) + '\nUPDATE ref_data.revisions SET', 1)
     market = market.replace('UPDATE market_data.revisions SET', '\n'.join(definitions) + '\nUPDATE market_data.revisions SET', 1)
     market = market.rsplit('COMMIT;', 1)[0] + '\n' + '\n'.join(observations) + '\nCOMMIT;\n'
+    declare_outside_plan(manifest, '\n'.join(definitions))
     manifest['intervalCurves'] = {'marked': MARKED, 'contracts': contracts, 'observations': ids, 'source': source,
                                   'shaped': SHAPED, 'scaled': SCALED, 'uncovered': UNCOVERED, 'peak': PEAK, 'off': OFF,
                                   'shapeSeries': {'additive': shape, 'multiplicative': factor}, 'balances':balances, 'capacity':capacity, 'capacityFixing':cap_fixing, 'missingCapacityAt':missing_capacity['at'], 'frozenAt':frozen_frame['at'], 'frozenObservations':frozen,

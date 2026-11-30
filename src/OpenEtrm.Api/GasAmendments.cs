@@ -40,6 +40,7 @@ internal static class GasAmendments
   "gas_amendment_planned"=>"A current facility or route plan allocates this trade a gas day on or after the effective day. Withdraw that allocation first, then plan the day on the new terms once the amendment is made.",
   "gas_amendment_rights"=>"An exercise period, or a daily quantity period limited by a total or a changed-day count, holds gas days on both sides of the effective day. Choose an effective day that starts such a period.",
   "gas_amendment_elected"=>"An election is recorded for a gas day or exercise period on or after the effective day. Withdraw it, or choose a later effective day.",
+  "gas_amendment_cashout_basis"=>"A pipeline account's imbalance cash-out continues across the effective day. State the cash-out on that physical side again with the same statement basis, daily imbalance or month-to-date balance.",
   "gas_amendment_charge"=>"The effective day falls inside a row of a retained charge. Choose the first gas day of a calendar month for a capacity charge, so the charge is cut between its rows.",
   "gas_amendment_charge_clock"=>"A retained charge runs past the effective day, but the physical side whose gas day it uses ends before that day, so the new terms cannot state the charge again. Choose an effective day on or before that side's last gas day.",
   "gas_amendment_charge_terms"=>"A retained charge runs past the effective day. State it again from that day with the same terms to the same end; dropping or changing it from a cut is not supported.",

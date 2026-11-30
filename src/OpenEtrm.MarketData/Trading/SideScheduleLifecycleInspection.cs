@@ -9,13 +9,15 @@ public static partial class SideScheduleInspection
  // One row per contribution with its lifecycle row: delivery and settlement states, the quantity basis, the measures
  // it contributes to and its signed held contribution to them. Evaluated cells outside the measure stay null.
  public static ScheduleInspectionPage Lifecycle(SideViewInput side,ImmutableArray<PhysicalLifecycleRow> lifecycle,ImmutableDictionary<int,ExactMoney> determinations,
-  Func<DateOnly,DateTimeOffset> boundary,int offset,int limit,CancellationToken ct=default)
+  Func<DateOnly,DateTimeOffset> boundary,int offset,int limit,CancellationToken ct=default,DeliveryDayCoverage? coverage=null)
  {
   RequirePage(offset,limit);ct.ThrowIfCancellationRequested();RequireEvaluation(side);
   var evaluation=side.Evaluation;var program=side.Program.Document;
-  // A binding that governs part of its instrument has rows only for the occurrences it covers (D490); each row is its
-  // own occurrence's contribution, in contribution order.
-  var matched=lifecycle.IsDefault?null:Matched(program,evaluation,lifecycle);
+  // A binding that governs part of its instrument has rows only for the occurrences its coverage touches (D494); every
+  // such occurrence has its row, matched to its contribution in contribution order.
+  var matched=boundary is null||lifecycle.IsDefault?null:MatchRows([..evaluation.Contributions.Select(c=>
+   (program.Instructions[c.Instruction].Output.PaymentOrdinal,Touches(Geometry(program,program.Instructions[c.Instruction].Output,0,boundary),coverage)))],
+   [..lifecycle.Select(r=>r.Occurrence)]);
   if(boundary is null||matched is null||determinations is null||
    evaluation.Contributions.Any(c=>c.Amount.Values.Length!=1||c.States.Length!=1)||
    determinations.Keys.Any(k=>!lifecycle.Any(r=>r.Occurrence==k&&r.Settlement is not null)))
@@ -65,17 +67,21 @@ public static partial class SideScheduleInspection
   }
   return new(side.Code,program.ScheduleManifest,evaluation.Context.ValuationAt,evaluation.Context.KnownAt,offset,lifecycle.Length,rows.ToImmutable()){SwingRights=side.SwingRights.IsEmpty?default:side.SwingRights,Groups=side.ExerciseGroups.IsEmpty?default:side.ExerciseGroups};
  }
- // The contribution each lifecycle row belongs to: the next one, in contribution order, whose payment ordinal is the row's
- // occurrence. A row with none, or a contribution taken twice, is not the Side's.
- static int[]? Matched(BookedSideProgramDocument program,BookedSideEvaluation evaluation,ImmutableArray<PhysicalLifecycleRow> lifecycle)
+ // Whether a contribution's gas days meet the binding's coverage. Without a coverage the binding governs every day.
+ static bool Touches((DateOnly? From,DateOnly? To,DateTimeOffset? Start,DateTimeOffset? End,DateOnly? OperatingDate) days,DeliveryDayCoverage? coverage)=>
+  coverage is null||(days.OperatingDate is {} day?coverage.Contains(day):
+   days.From is not {} from||days.To is not {} to||from<coverage.To&&coverage.From<to);
+ // The contribution of each lifecycle row, in contribution order: the row's occurrence is the contribution's payment
+ // ordinal. A contribution the coverage touches must have its row; one it does not touch has none. Otherwise the rows
+ // are not the Side's, and there is no match.
+ internal static int[]? MatchRows(ImmutableArray<(int? Ordinal,bool Touches)> contributions,ImmutableArray<int> occurrences)
  {
-  var matched=new int[lifecycle.Length];var next=0;
-  for(var n=0;n<lifecycle.Length;n++)
+  var matched=new int[occurrences.Length];var next=0;
+  for(var c=0;c<contributions.Length;c++)
   {
-   while(next<evaluation.Contributions.Length&&program.Instructions[evaluation.Contributions[next].Instruction].Output.PaymentOrdinal!=lifecycle[n].Occurrence)next++;
-   if(next==evaluation.Contributions.Length)return null;
-   matched[n]=next++;
+   if(next<occurrences.Length&&contributions[c].Touches&&contributions[c].Ordinal==occurrences[next]){matched[next++]=c;continue;}
+   if(contributions[c].Touches)return null;
   }
-  return matched;
+  return next==occurrences.Length?matched:null;
  }
 }

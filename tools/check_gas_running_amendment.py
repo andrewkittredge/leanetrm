@@ -194,6 +194,7 @@ def run_checks(url,query,manifest,dotnet=None):
     billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running)
     lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,stated,before,running)
     payment_api_checks(c,url,trade,old,new,newest,running)
+    crossing_payment_checks(c,book,amendment,amend,before,running)
     operation_checks(c,query,manifest,trade,old,newest,running,rows,path['deliveryPoint'])
     carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running)
     gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,running,before)
@@ -739,6 +740,32 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     print('PASS gas payment across bindings: a crossing occurrence shows the overlapping bindings\' held days and currency, symmetrically, and '
         'the backend suggests the split and totals the allocation under the read head revision',flush=True)
 
+
+
+def crossing_payment_checks(c,book,amendment,amend,before,running):
+    """A payment occurrence cut mid-month: each binding's view lists the other's occurrence with its allocation (D489)."""
+    saved=book();trade,kept=saved['tradeId'],saved['instrumentId']
+    # Amended before delivery from 10 January: the kept binding holds 1 to 10 January of its occurrence over 1 January to
+    # 1 March, and the successor holds its own occurrence over 10 January to 1 March.
+    draft=deepcopy(c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=kept,revision=1))['draft'])
+    next(s for s in draft['sides'] if s['code']=='gas')['values'].update(delivery_from='2021-01-10')
+    next(s for s in draft['sides'] if s['code']=='payment')['values'].update(cash_start='2021-01-10')
+    later=amend({**amendment(saved,draft,'2021-01-10'),'context':before})['instrumentId']
+    def view(binding):return c.call('gas/payments/read',dict(context=running,tradeId=trade,bindingId=binding))
+    # A working read certifies the amended revision's knowledge before a payment is recorded against it.
+    view(kept)
+    def pay(binding,amount):
+        c.call('gas/payments/record',dict(context=running,operationId=str(uuid4()),tradeId=trade,bindingId=binding,expectedRevision=2,slot=1,
+            businessKey='synthetic-crossing-'+amount,paidAt='2021-01-14T12:00:00Z',currency='usd',amount=amount,allocations=[dict(occurrence=0,amount=amount)]))
+    pay(kept,'-100');pay(later,'-200')
+    def listed(binding):
+        o=view(binding)['occurrences'][0]
+        return (o['heldFrom'],o['heldTo'],o['heldDays'],o['recorded']),[(x['bindingId'],x['deliveryFrom'],x['deliveryTo'],x['heldFrom'],x['heldTo'],x['heldDays'],x['currency'],x['recorded'])
+            for x in o['crossing']]
+    assert listed(kept)==(('2021-01-01','2021-01-10',9,'-100'),[(later,'2021-01-10','2021-03-01','2021-01-10','2021-03-01',50,'usd','-200')]),listed(kept)
+    assert listed(later)==(('2021-01-10','2021-03-01',50,'-200'),[(kept,'2021-01-01','2021-03-01','2021-01-01','2021-01-10',9,'usd','-100')]),listed(later)
+    print('PASS gas payment cut mid-month: each binding lists the other binding\'s occurrence of the same payment with its held days, '
+        'currency and allocation',flush=True)
 
 
 def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running):

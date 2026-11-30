@@ -1,9 +1,9 @@
 import type {GridHandle,GridLayout,GridOptions} from './data-grid.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,displayName,distinctChoices,friendly} from './market-view.js';
 
 // What the backend states for a physical facility's directory row (D483). Every value is the native fact or the assessor's
 // exact result: this module only names and draws them.
-export type FacilitySummary={quantity:string;minimum:string;maximum:string;rulesRevision:number;points:string[];assessment:string;breaches:number;closing:string|null;
+export type FacilitySummary={quantity:string;quantityName:string;unit:string;basis:string;pointLabels:{value:string;label:string}[];minimum:string;maximum:string;rulesRevision:number;points:string[];assessment:string;breaches:number;closing:string|null;
  headroom:string|null;fillPercent:string|null;fillPolicy:string;measuredThrough:string|null;plan:string;source:string;reason:string|null};
 export type DirectoryEntry={id:string;label:string;revision:number|null;versionId?:string;summary?:FacilitySummary|null;unavailable?:string|null};
 type Options={key:string;noun:string;data:string;facility:boolean;create?:string;zone:()=>string;busy:()=>boolean;choose:(id:string)=>boolean|Promise<boolean>};
@@ -42,18 +42,21 @@ export function mountOperationDirectory(host:HTMLElement,o:Options){
  let grid:GridHandle|undefined,layout:GridLayout|undefined,filters:{query:string;columns:(string|null)[]}|undefined,entries:DirectoryEntry[]=[],drawing=0;
  const headers=o.facility?facilityHeaders:basicHeaders,keys=o.facility?facilityKeys:basicKeys;
  const revision=(e:DirectoryEntry)=>e.revision===null?'':String(e.revision);
+ let pointNames=new Map<string,string>();
  const row=(e:DirectoryEntry)=>{
   if(!o.facility)return [e.label,revision(e)];
   const s=e.summary;
   if(!s)return [e.label,e.unavailable?'Unavailable':'','','','','','','','','','',revision(e)];
   return [e.label,assessmentText(s),s.closing??'',s.fillPercent??'',s.headroom??'',planText(s.plan),sourceText(s.source),s.measuredThrough?displayInstant(s.measuredThrough,o.zone()):'',
-   `${s.minimum} – ${s.maximum}`,s.quantity,s.points.join(', '),revision(e)];
+   `${s.minimum} – ${s.maximum}`,`${displayName(s.quantityName)} · ${friendly(s.basis)} · ${s.unit}`,s.pointLabels.map(p=>pointNames.get(p.value)!).join(', '),revision(e)];
  };
  return {
   /** Draws the rows in place, keeping the page, filters and sort, with the open one marked. An id no longer listed keeps a row of its own so the open record stays named. */
   async draw(next:DirectoryEntry[],selected:string){
    const version=++drawing;
    entries=selected&&!next.some(e=>e.id===selected)?[...next,{id:selected,label:'Previously selected '+o.noun,revision:null}]:next;
+   entries=distinctChoices(entries.map(e=>({...e,value:e.id,label:displayName(e.label)})));
+   pointNames=new Map(distinctChoices(entries.flatMap(e=>e.summary?.pointLabels??[]).map(p=>({...p,label:displayName(p.label)}))).map(p=>[p.value,p.label]));
    const rows=entries.map(row),{renderDataGrid,gridIdentity,emptyGridLayout}=await import('./data-grid.js');
    if(version!==drawing)return;
    const options:GridOptions={keys,rowKeys:entries.map(e=>e.id),layout:layout??=emptyGridLayout(),onLayout:value=>{layout=value;},initial:filters,pageSize:50,

@@ -77,6 +77,21 @@ def run_checks(url, query, manifest, **_):
     editor_client.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=shape,expectedRevision=shape_head,reason='Synthetic native schedule inspection',segments=[dict(start='2031-11-01T04:00:00Z',values=['0']*721)]))
     preview['knownAt']=cutoff()
     pages=[inspect(offset=offset) for offset in (0,7,14,21)]
+    draft_preview={**preview,'scope':'draft','selectedIds':[],'explicitSubset':False,'terms':terms,
+                   'quantity':body['quantity'],'coverageFrom':body['coverageFrom'],'coverageTo':body['coverageTo']}
+    draft_slot={key:terms['memberships'][0][key] for key in ('role','ordinal')}
+    draft_request=dict(preview=draft_preview,bindingId=None,sideId=None,draftSide=draft_slot,offset=0,limit=7)
+    draft_pages=[client.call('ppa/inspect',{**draft_request,'offset':offset}) for offset in (0,7,14,21)]
+    assert all(p['detail']['draftSide']==draft_slot and p['detail']['month']=='2031-11-01' for p in draft_pages)
+    assert sum(len(p['detail']['rows']) for p in draft_pages)==25
+    assert len({p['bindings'][0]['identity'] for p in draft_pages})==1
+    assert len({p['bindings'][0]['bindingId'] for p in draft_pages})==4, 'Draft pages recompile with transient identities'
+    assert client.call('ppa/inspect',{**draft_request,'bindingId':binding},expected=422)['code']=='ppa_scope'
+    assert client.call('ppa/inspect',{**draft_request,'draftSide':None},expected=422)['code']=='ppa_scope'
+    assert client.call('ppa/inspect',{**draft_request,'draftSide':{**draft_slot,'ordinal':999}},expected=422)['code']=='ppa_scope'
+    assert client.call('ppa/inspect',{**draft_request,'preview':preview,'bindingId':binding,'sideId':side},expected=422)['code']=='ppa_scope'
+    print('PASS PPA UI: draft native pages use the explicit economic Side slot, not transient GUIDs',flush=True)
+
     assert all(page.get('currency',{}).get('code')=='usd' for page in pages), 'stored valuation must label exact currency'
     assert all(page.get('contractQuantitySpecification',{}).get('code')=='test_capacity_quantity' for page in pages), 'stored valuation must label exact contract quantity'
     summary=client.call('ppa/preview',{**preview,'detailMonths':[]})

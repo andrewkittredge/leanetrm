@@ -20,7 +20,7 @@ function tile(label:string,value:string,state?:string,title?:string,unit?:string
 /** Tiles of the facility's state, then its inventory paths and ratchets, drawn above its evidence tables. */
 export function drawFacilityInsight(host:HTMLElement,summary:FacilitySummary,drawing:FacilityDrawing,zone:string){
  const root=node('section','facility-insight');root.setAttribute('aria-label','Facility overview');
- const unit=summary.quantity,tiles=node('div','facility-tiles');
+ const unit=summary.unit,tiles=node('div','facility-tiles');
  tiles.append(
   tile('Closing level',summary.closing??'Unassessed',undefined,summary.reason??undefined,summary.closing===null?undefined:unit),
   tile('Headroom to maximum',summary.headroom??'—',undefined,undefined,summary.headroom===null?undefined:unit),

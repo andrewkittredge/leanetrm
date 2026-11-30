@@ -6,8 +6,8 @@ import {PendingCommand,type RequestCommand} from './pending-command.js';
 import {csvSegments} from './interval-series-csv.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type Series={id:string;code:string;name:string;kind:string;specification:string;clock:string;intervalMinutes:number;head:number};
-type Catalog={knownAt:string;series:Series[];choices:{clocks:string[];resolutions:number[];specifications:Record<string,string[]>};canDefine:boolean;canRevise:boolean};
+type Series={id:string;code:string;name:string;kind:string;specification:string;specificationLabel:string;specificationBasis:string|null;unit:string;clock:string;clockLabel:string;intervalMinutes:number;head:number};
+type Catalog={knownAt:string;series:Series[];choices:{clockLabels:{code:string;label:string}[];specificationLabels:{kind:string;code:string;label:string;unit:string;basis:string|null}[];clocks:string[];resolutions:number[];specifications:Record<string,string[]>};canDefine:boolean;canRevise:boolean};
 type Receipt={requestId:string;seriesId:string;revision:number;intervals:number};
 type Reading={series:{id:string};knownAt:string;head:number;rows:{start:string;end:string;value:string;revision:number}[]};
 type ChangeLog={series:{id:string};revisions:{revision:number;actor:string;reason:string;knownFrom:string;intervals:number;intervalsInWindow:number}[];
@@ -33,6 +33,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
  const holders=[definition,revision];
  const widget=mountIntervalDataWidget({table:get('interval-series-values'),chart:get('interval-series-chart'),key:'interval-series-values',busy:o.busy});
  let catalog:Catalog|undefined,generation=0,latest:{seriesId:string;head:number}|undefined,shown:Shown|undefined,staged:Staged|undefined,chosen:Interval|undefined;
+ const specificationText=(label:string,basis?:string|null)=>label+(basis?' · '+friendly(basis):'');
  const series=()=>catalog?.series.find(s=>s.id===choice('interval-series-select').value);
  const requireSeries=()=>{const selected=series();if(!selected)throw Error('Choose a series.');return selected;};
  // The head of the latest read at the catalog's own Known at; an earlier Known at never supplies the expected revision.
@@ -53,17 +54,23 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
   control.replaceChildren(new Option(placeholder,''),...distinctChoices(options.map(([value,label])=>({value,label}))).map(c=>new Option(c.label,c.value)));
   control.value=options.some(([code])=>code===value)?value:'';
  }
- function specifications(){choose('interval-series-specification','Choose a specification…',(catalog?.choices.specifications[choice('interval-series-kind').value]??[]).map(code=>[code,friendly(code)]));}
+ function specifications(){
+  const kind=choice('interval-series-kind').value;
+  choose('interval-series-specification','Choose a specification…',(catalog?.choices.specifications[kind]??[]).map(code=>{
+   const found=catalog?.choices.specificationLabels.find(l=>l.kind===kind&&l.code===code);
+   return [code,found?specificationText(found.label,found.basis):friendly(code)];
+  }));
+ }
  function describe(){
   const selected=series();
-  get('interval-series-summary').textContent=selected?`${friendly(selected.kind)} · ${friendly(selected.specification)} · ${friendly(selected.clock)} · ${selected.intervalMinutes}-minute intervals · latest revision ${expectedRevision(selected)}`:'';
+  get('interval-series-summary').textContent=selected?`${friendly(selected.kind)} · ${specificationText(selected.specificationLabel,selected.specificationBasis)} · ${selected.clockLabel.replaceAll('_',' ')} · ${selected.intervalMinutes}-minute intervals · latest revision ${expectedRevision(selected)}`:'';
  }
  function fillCatalog(selectedId:string|undefined){
   if(!catalog)return;
   choose('interval-series-select',catalog.series.length?'Choose a series…':'No series defined yet',catalog.series.map(s=>[s.id,referenceName(s.name,s.code)]));
   choice('interval-series-select').value=selectedId&&catalog.series.some(s=>s.id===selectedId)?selectedId:catalog.series.find(s=>s.head>0)?.id??catalog.series[0]?.id??'';
   choose('interval-series-kind','Choose a kind…',Object.keys(catalog.choices.specifications).map(kind=>[kind,friendly(kind)]));
-  choose('interval-series-clock','Choose a clock…',catalog.choices.clocks.map(code=>[code,friendly(code)]));
+  choose('interval-series-clock','Choose a clock…',catalog.choices.clocks.map(code=>{const label=catalog!.choices.clockLabels.find(k=>k.code===code)?.label;return [code,label?label.replaceAll('_',' '):friendly(code)];}));
   choose('interval-series-minutes','Choose a resolution…',catalog.choices.resolutions.map(minutes=>[String(minutes),`${minutes} minutes`]));
   specifications();
   get('interval-series-define').hidden=!catalog.canDefine;get('interval-series-revise-card').hidden=!catalog.canRevise;
@@ -105,7 +112,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
   // Knowledge times show seconds, with an offset where a repeated clock makes two of them alike. A revision has one Known from, shared by its change rows.
   const known=timeLabels([reading.knownAt,...log.revisions.map(r=>r.knownFrom)],zone,true),knownFrom=new Map(log.revisions.map((r,i)=>[r.revision,known[i+1]]));
   get('interval-series-values-note').textContent=`${count===0?'No records available. ':''}${count} ${count===1?'interval has':'intervals have'} a value · latest revision ${reading.head} known at ${known[0]}${catalog?.canRevise&&!current?' · Reload to correct current values.':''}`;
-  const title=displayName(series()?.name??'Interval data'),unit=friendly(series()?.specification??'');
+  const title=displayName(series()?.name??'Interval data'),unit=series()?.unit??'';
   widget.show({scope,title,caption:`${friendly(series()?.kind??'')} · ${unit}`,headers:['Start','End','Value','Revision'],
    rows:reading.rows.map((r,i)=>[labels[i],labels[count+i],r.value,String(r.revision)]),numeric:[2,3],
    chart:{title,axis:'delivery',axisName:'Delivery interval',unit,dense:true,series:[{name:title,points:intervalDataPoints(reading.rows,labels)}]},
@@ -175,7 +182,7 @@ export function setupIntervalSeries(o:{api:Api;act:(work:()=>Promise<void>)=>Pro
  async function defined(receipt:Receipt,command:RequestCommand){
   for(const id of ['interval-series-code','interval-series-name'])field(id).value='';
   for(const id of ['interval-series-kind','interval-series-specification','interval-series-clock','interval-series-minutes'])choice(id).value='';
-  get('interval-series-defined').textContent=`Defined ${friendly(command.body.code)}. Import values to give it its first revision.`;
+  get('interval-series-defined').textContent=`Defined ${displayName(String(command.body.name))}. Import values to give it its first revision.`;
   await fetchCatalog(receipt.seriesId);
  }
  async function revise(selected:Series,segments:{start:string;values:(string|null)[]}[]){
