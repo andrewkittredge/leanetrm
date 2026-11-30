@@ -204,6 +204,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_gas_operator_upgrade','operator source upgrades retain exact predecessor execution metadata and privileges'),
         ('check_gas_operator_native_upgrade','native operator continuation retains exact dependencies, function identities and privileges')):
         check(label,[sys.executable,f'tools/{helper}.py','--pg-bin',str(pg_bin)],suite='gas-native')
+    check('populated cash-out binding upgrade and legacy settlement replay',
+          [sys.executable, 'tools/check_gas_cashout_upgrade.py', '--pg-bin', str(pg_bin), '--dotnet', str(dotnet)], suite='gas-native')
     for helper,label in (
         ('check_gas_operator_physical_value','corrected operator stock and debt through complete economic workers'),
         ('check_gas_operator_ordinary_value','ordinary and zero operator corrections retain exact owners through economic workers'),

@@ -107,7 +107,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn('--browser-check',quantity)
         self.assertNotIn('--gas-composition-check',quantity)
         native = workloads['gas-native']
-        self.assertEqual(len(native), 24)
+        self.assertEqual(len(native), 25)
         self.assertTrue(all(command[1] != 'tools/run_preview.py' and '--browser' not in command
                             for command in native))
         browsers = workloads['gas-browser']
@@ -595,6 +595,23 @@ class CheckAllTests(unittest.TestCase):
                            run=lambda command, **options: commands.append(command))
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
+
+    def test_cashout_upgrade_gates_populated_receipts_with_selected_tools(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock database/bin'), Path('/selected sdk/dotnet'), Path('/browser'),
+                           group=group, run=lambda command, **options: commands.append(command))
+            upgrades = [command for command in commands if 'tools/check_gas_cashout_upgrade.py' in command]
+            self.assertEqual(upgrades, [[sys.executable, 'tools/check_gas_cashout_upgrade.py',
+                '--pg-bin', '/stock database/bin', '--dotnet', '/selected sdk/dotnet']]
+                if group in ('all', 'gas-native') else [], group)
+            if upgrades:
+                target = commands.index(upgrades[0])
+                action = 'build' if group == 'gas-native' else 'run'
+                self.assertTrue(any(command[:2] == ['/selected sdk/dotnet', action] and
+                    'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj' in command for command in commands[:target]), group)
+
 
     def test_execution_commission_checks_gate_business_native_and_upgrade_behaviour(self):
         for group in ('all', *ALL_GROUPS):

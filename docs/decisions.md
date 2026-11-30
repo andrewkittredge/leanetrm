@@ -9528,3 +9528,76 @@ instrument PV, risk or margin.
 
 Schedule rows are maintained under `ManageAgreements`. See
 [execution commissions](execution-commissions.md).
+
+## D495 — An imbalance cash-out carries across a running amendment
+
+Extends D454, D470, D475 and D481. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an imbalance
+cash-out pair or a recorded cash settlement; `gas_amendment_cashout` is retired.
+
+Each binding values its own gas days. `security.read_gas_valuation_balances`
+accepts any binding of the head revision and reads the service accounts of that
+binding's obligations, including an account a running amendment carried onto
+one of them (D481), under the read's knowledge cutoff. Each cash-out
+occurrence is one gas day, so a binding values the days its coverage holds and
+the lifecycle leaves the others to the other binding. Valuation no longer
+refuses a partly governed instrument with a cash-out pair
+(`physical_lifecycle_coverage`); it still refuses one with a quantity or
+exercise right. A cash-out side with no gas day in the binding's coverage
+reports nothing on that binding. A started Side's schedule shows the binding's
+own lifecycle rows: every occurrence whose days meet the binding's coverage has
+its row, matched to its contribution in order, and an occurrence outside the
+coverage has none. A missing row for an occurrence inside the coverage still
+refuses the schedule.
+
+Further policy selected by the owner on 2026-11-30:
+
+- A daily-imbalance statement splits by day. A month-to-date balance continues
+  across the effective day only when all of these hold: the amendment carried
+  an account onto the successor's obligation from that day (D481); the account
+  is held by the trade's legal entity, as every account the cash-out reads is;
+  its current terms hold both that day and the day before; and the obligation
+  it was carried from delivered the day before with a month-to-date cash-out.
+  The successor then reads the carried accounts' statements for the day before
+  its first day and takes its first day's difference against them. A missing
+  statement for that earlier day leaves the first day unassessed with
+  `preceding_day_unavailable`, as a gap does inside a term. Otherwise the
+  successor keeps D454's unassessed opening month (`partial_first_month`): a
+  cash-out, or a side, that starts on the effective day starts there, as a term
+  that starts mid-month does, and a counterparty's carried account does not
+  continue our balance.
+- An accepted transfer on an account on any day of a month-to-date month refuses
+  that month's assessment on every binding the account reports for
+  (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each
+  binding reads its accounts' movements for every day of the months it assesses,
+  under the read's knowledge cutoff.
+- A cash-out on a physical side still running at the effective day keeps its
+  statement basis when the stated terms carry one on that side again. Changing
+  it refuses the amendment with `gas_amendment_cashout_basis`. Like the other
+  stated-terms checks it is applied when the amendment is recorded, not in the
+  ticket's preview.
+
+A cash-out month the effective day cuts is settled once by each binding, for its
+own days. `security.record_gas_cash_settlement` takes an optional `bindingId`:
+a trade with one binding may omit it, and one with several must name the
+binding (`gas_settlement_binding`). The month must hold some of that binding's
+days, and each allocated occurrence must be the binding's (`gas_payment_occurrence`,
+D475). A settlement row now references the trade revision's binding rather
+than its head instrument. A settlement retried under the same operation id
+after an amendment returns its first outcome; the same settlement under a new
+operation id against the amended revision must name its binding and refuses
+without one (`gas_settlement_binding`).
+
+Cash already settled keeps D475's payment rules, because a settlement records
+ordinary gas cash payments: one allocated only to days on or after the
+effective day refuses with `gas_amendment_paid`, and one that keeps days before
+it stays with its binding. A balance statement on or after the effective day
+still refuses with `gas_amendment_operations` (D481).
+
+Rejected. One settlement of a cut month on the head binding: it would settle
+the kept binding's days on the successor's terms. Treating a successor whose
+account was carried as a new term with an unassessed opening month: the account
+and its pool continue (D481), so its real imbalance would be dropped. Inferring
+a continued balance from a successor's start alone: an account opened on the
+successor has no earlier balance to continue. Ignoring a transfer on the other
+binding's days: the account's month-to-date balance includes it.

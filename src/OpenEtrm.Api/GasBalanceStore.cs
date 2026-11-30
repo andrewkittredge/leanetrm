@@ -26,11 +26,11 @@ internal static class GasBalanceStore
             var balances = ImmutableArray.CreateBuilder<AccountDayBalance>();
             var heads = ImmutableArray.CreateBuilder<AccountStatementEvidence>();
             var months = ImmutableHashSet.CreateBuilder<DateOnly>();
-            foreach (var row in slot.GetProperty("days").EnumerateArray())
+            // One gas day's account scope and its eligible balances; the statement heads it read are its evidence when asked.
+            ImmutableArray<Guid> Day(JsonElement row, ImmutableArray<AccountDayBalance>.Builder eligible, ImmutableArray<AccountStatementEvidence>.Builder? evidence)
             {
                 var day = DateWorkspace.Date(row.Text("day"));
                 var scope = row.GetProperty("accounts").EnumerateArray().ToArray();
-                accounts.Add(day, [..scope.Select(account => account.Id("accountId"))]);
                 foreach (var account in scope)
                 {
                     var unit = new ReferenceKey(new(account.Id("referenceCatalogId"), account.Id("referenceRevisionId")), account.Text("quantityCode"));
@@ -45,19 +45,32 @@ internal static class GasBalanceStore
                     var statement = account.GetProperty("statement");
                     if (statement.ValueKind == JsonValueKind.Null)
                     {
-                        heads.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),null,"missing",null,account.Text("serviceEvidence")));
+                        evidence?.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),null,"missing",null,account.Text("serviceEvidence")));
                         continue;
                     }
                     var status = statement.Text("status");
-                    heads.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),statement.Id("id"),status,
+                    evidence?.Add(new(account.Id("accountId"),day,account.Id("serviceVersionId"),statement.Id("id"),status,
                         statement.OptionalText("balance") is {} reported?Quantity(reported):null,statement.Text("evidence")));
                     if (status == "withdrawn" || policy == GasImbalanceTrading.FinalPolicy && status != "final") continue;
                     var current = GasImbalanceTrading.Balance(new(statement.Id("id"), Quantity(statement.Text("balance")), status,
                         statement.OptionalId("includedMovementId")), movements, policy);
-                    balances.Add(new(account.Id("accountId"), day, current, statement.Id("id"), status, statement.Text("evidence")));
+                    eligible.Add(new(account.Id("accountId"), day, current, statement.Id("id"), status, statement.Text("evidence")));
                 }
+                return [..scope.Select(account => account.Id("accountId"))];
             }
-            result.Add(new(number, accounts.ToImmutable(), balances.ToImmutable(), months.ToImmutable()){StatementHeads=heads.ToImmutable()});
+            foreach (var row in slot.GetProperty("days").EnumerateArray())
+                accounts.Add(DateWorkspace.Date(row.Text("day")), Day(row, balances, heads));
+            // A transfer on any day of an assessed month, whichever binding governs that day (D495).
+            foreach (var month in slot.GetProperty("transferMonths").EnumerateArray())
+                months.Add(DateWorkspace.Date(month.GetString()!));
+            PrecedingDay? preceding = null;
+            if (slot.TryGetProperty("preceding", out var before))
+            {
+                var earlier = ImmutableArray.CreateBuilder<AccountDayBalance>();
+                var scope = Day(before, earlier, null);
+                preceding = new(DateWorkspace.Date(before.Text("day")), scope, earlier.ToImmutable());
+            }
+            result.Add(new(number, accounts.ToImmutable(), balances.ToImmutable(), months.ToImmutable()){StatementHeads=heads.ToImmutable(),Preceding=preceding});
         }
         return result.ToImmutable();
     }

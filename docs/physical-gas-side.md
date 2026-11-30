@@ -456,10 +456,23 @@ day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
-the effective day, unsupported exercise/quantity rights, imbalance cash-out and
-cuts inside retained charge rows. Payments and operational links are not blanket refusals:
+the effective day, unsupported exercise/quantity rights and cuts inside retained
+charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
+
+An imbalance cash-out runs on across an amendment (D495). Each binding values
+its own gas days from the statements of its obligation's service accounts,
+including an account the amendment carried onto it (D481). A successor
+continues a month-to-date balance from a carried account's statement for the
+day before its first day; without a carried account its opening month is
+unassessed, as for a mid-month term. A transfer on any day of a month-to-date
+month refuses that month on every binding, and a cash-out stated again on a
+running side keeps its statement basis (`gas_amendment_cashout_basis`). A
+month the effective day cuts is settled once by each binding, for its own days:
+`security.record_gas_cash_settlement` takes the `bindingId` of the binding it
+settles, which a trade with one binding may omit. Settled cash for a day on or
+after the effective day refuses the amendment as any recorded payment does.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves

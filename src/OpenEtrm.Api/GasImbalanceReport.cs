@@ -19,6 +19,8 @@ internal static class GasImbalanceReport
     {
         var balance=member.Balance!;
         var days=value.Lifecycle!.Rows.ToImmutableDictionary(row=>row.DeliveryFrom,row=>row.ReportedQuantity!);
+        // A binding that governs none of the cash-out side's gas days reports none of them (D495).
+        if(days.IsEmpty)return [];
         var source=days.Values.First().SourceSlot;
         var facts=state.Balances.SingleOrDefault(slot=>slot.Slot==source);
         var index=program.Document.Instructions.SelectMany(row=>row.Bindings).Where(binding=>binding.Port=="index").Select(binding=>binding.Reference!.Value.Code).Distinct().Single();
