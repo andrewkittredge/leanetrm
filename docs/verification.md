@@ -1,5 +1,79 @@
 # Local verification and continuous integration
 
+## Futures entry, bounded Blotter pricing and PPA responses (D495)
+
+On 30 November 2026, the synthetic mixed-product benchmark compared master
+`7bfd16db` with this change. Both API builds used .NET SDK 10.0.402 Release and
+runtime 10.0.13 on Linux 7.0.14 aarch64, with PostgreSQL 19.0 in a separate owned
+container. The API had two CPUs, a 3 GiB memory limit and no swap. Five measured
+workspace/stream pairs followed warm-up; separate stage observations also used
+five samples. No other qualification workload ran during either measurement.
+
+The workload has 63 positions: eight futures sharing one contract, sixteen
+financial swaps over four contracts, eight heat-rate swaps over two contracts,
+five short PPAs over four contracts, and 26 distinct gas contracts. Each gas
+contract has two 31-day physical schedules and one fixed payment. There is one
+retained close and one base scenario. The exposed work counters show one futures
+contract, six swap valuations for 24 swap trades, one supplemental market load
+and five PPA bindings. Every stream equals its complete workspace, all positions
+are valued, and gas totals also match independent cash arithmetic.
+
+| Measurement | Base | Candidate |
+| --- | ---: | ---: |
+| Complete stream, median | 6.148 s | 5.693 s |
+| First rows, median | 1.465 s | 1.415 s |
+| Complete workspace, median | 6.012 s | 5.515 s |
+| Gas stage arrival interval, median | 4.077 s | 3.718 s |
+| Futures catalog, median | 0.177 s | 0.161 s |
+| API process RSS, maximum sampled at 100 ms | 556,191,744 B | 540,504,064 B |
+| API container memory peak observed | 487,661,568 B | 445,186,048 B |
+
+The complete stream improved by 7.4% in this workload. Neither run recorded an
+OOM event or CPU throttling. Gas preparation remains the largest stage. Stage
+arrival intervals include reads, preparation, pricing and transport; they are
+not CPU profiles. These small synthetic samples do not establish hosted latency
+or a percentile distribution. Futures entry now requests the catalog instead of
+the complete workspace; the hosted browser journey must measure the resulting
+user-visible improvement separately.
+
+Focused correctness checks used macOS arm64, .NET SDK 10.0.402, PostgreSQL 19.0
+and Chrome for Testing. The complete Blotter-loading preview passed, including
+360 browser checks and its native HTTP, authority, storage and swap projection
+checks. Futures entry reads one fresh catalog without portfolio repricing,
+preserves held rows, rejects stale/incomplete/denied reads and obtains a fresh
+draft curve before reusing it within that ticket.
+
+The exchange-entry browser checks also verify one futures catalog request and
+no workspace reprice when opening a new future. The independent swap preview
+passed 211 browser checks, including one exact-definition curve read at the
+draft's explicitly current source and reuse on repeated pricing.
+All 116 table and Blotter-workbench browser checks passed, including unchanged
+held summaries and context while the independent futures catalog is pending
+and after it completes.
+
+The Risk pricing-policy selector remains visible and usable within a 390-pixel
+viewport, including the longer independent-gas policy label. A regression on
+the actual page markup failed with persistent horizontal overflow before the
+control and its flex label were constrained; all three focused Risk loading and
+layout checks passed afterward, with both policy labels retained in full.
+
+Focused native checks cover ordered overlap with at most two prepared items,
+early-disposal/cancellation joins, exact single-flight swap evaluation, market
+cache eviction and unchanged retained graphs, and refusal of altered gas
+knowledge coordinates. PPA response checks retain all frame metadata and exact
+discount evidence while reducing the synthetic frame response from 30,685,927
+to 11,111 bytes and discount evidence from 34,421,524 to 243,392 bytes. The native
+PPA scenario passed 33 PPA, 34 break-even and 38 settlement checks, including an
+independent exact discount-factor/PV/root/sensitivity example.
+
+Fourteen hosted diagnostic guard/paint checks passed, including real-browser
+popup and worker interception. The repository CI group now runs the request
+guards; all 52 gate-runner checks passed. Diagnostic output remains private and
+the runner neither fills nor submits trade bookings. The synthetic gas oracle
+requires every seeded trade exactly once before comparing independent values;
+its regression rejects missing, duplicate, misidentified and incorrect rows.
+Independent adversarial review found no remaining actionable issues.
+
 ## Schedule pivots (D488, local)
 
 Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
@@ -137,14 +211,14 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D494 and D495 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D494, D496 and D497 checks below qualify committed capability
 that was not yet deployed there.
 
-## Rights across a running amendment (D495)
+## Rights across a running amendment (D497)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0441
-and 0442. All data is synthetic. These are local results, not
+to 0443. All data is synthetic. These are local results, not
 production activation.
 
 The gas swing check books a January trade of 1 000 a day with a daily-only
@@ -314,6 +388,56 @@ suites were run again on the migration as 0441:
 | `tools/check_all.py --group managed` | Passed, 2,988 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
 | `tools/check_all.py --group repository` | Failed only the two migration numbering checks, which require 0440; that migration belongs to another change not yet on this branch |
+
+With the browser check, the gas imbalance suite then failed: after booking a
+cash-out pair, the Blotter at the 5 January close never drew the new trade's
+row. Two defects caused it, both reached only because the new cases above add
+trades to the same database:
+
+- The Blotter grid draws only the rows in view. The new trade's row sorted
+  last, below the fold, though the Blotter had read it. The browser check now
+  finds the row by the trade's reference in the Blotter search, as the other
+  gas browser checks do.
+- A delivery operations read failed whenever any visible account, on any
+  trade, had service terms on the day read that the side of its obligation
+  does not deliver. The last case above opens such an account. The read now
+  states that account's balance unassessed (D496, migration 0442). A new case
+  books a trade delivering 1 to 2 January on one side and 3 to 4 January on the
+  other, opens an account on the later side from 1 January, and reads 1 January
+  for that trade and for another: both state the account unassessed with its
+  reason, and a 3 January read states its missing statement. A statement
+  previewed for 1 January still refuses with `gas_operations_scope`. Called
+  directly, `security.gas_service_day_source` answers no source for 1 January
+  at an instant when the trade is in effect, and refuses with
+  `gas_operations_scope` at an instant before it, so a source missing for
+  another reason still refuses. Before migration 0442 both reads refused with
+  `gas_operations_scope`. A first version of the migration returned no source
+  whenever none resolved; against it the case failed at the instant before
+  the trade was in effect.
+
+The pipeline outlook reads balances the same way, but only for accounts with a
+statement on the day, and recording a statement requires a source for its day,
+so no check reaches the new answer there. A day outside the binding of an
+account's obligation still refuses with `gas_operations_binding`; service terms
+lie within their binding and an amendment carries or refuses every account
+whose terms run into the effective day (D481), so no account reaches it either.
+
+The preview logged SQLSTATE 57014 in Blotter reads, which looked like a
+statement timeout. PostgreSQL's log, with every statement over 300 ms
+recorded, showed six cancellations by the client as the failed browser closed
+its page, no statement timeout, no lock wait, and no statement over 390 ms.
+
+These runs used this branch merged with master at `d91d9427`:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 112 printed checks; before these fixes, 108 printed and the Blotter wait for the new row timed out after 30 seconds |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks; before migration 0442, 105 printed in a run with the browser check, which therefore did not start; the new case failed with `gas_operations_scope` and the closing summary check did not print |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,996 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 
 Not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a

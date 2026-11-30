@@ -287,7 +287,7 @@ internal static partial class GasSwingChecks
         RetainedScenarioCoverage(f, instrument, terms, fact);
     }
 
-    // D495: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
+    // D497: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
     // of the cut, divide exactly, so complementary bindings add up to the uncut right. A cut coupled period refuses, and a
     // binding that governs none of the right's days takes nothing of it.
     private static void RetainedRightCoverage(HeldFixture f, ExerciseMarks marks)

@@ -8,7 +8,7 @@ a carried account of our legal entity whose terms span that day, from a side
 that delivered the day before with a month-to-date cash-out; otherwise its
 opening month is unassessed, as for a term that starts mid-month.
 
-D495 carries exercise and daily quantity rights across a running amendment.
+D497 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
 elections, and is valued over them. An exercise group or a swing period coupled
 by a total or a changed-day count that the effective day would cut still
@@ -136,6 +136,11 @@ source identities with the replacement, including unchanged price values.
 The native browser path covers final adjustment, allocated payment, lost-response
 retry, correction and refund.
 
+Indexed crude entry now reports missing published clock captures before loading
+dates and offers only captured publication clocks. Installations whose selected
+sealed reference revisions lack captures still require a separately qualified
+successor publication; the UI fix does not enable those dates by itself.
+
 D485 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
 including separate custody certificates, fixed freight and energy handling,
 Delivery/Billing entry and the N06 correction. Initial payment dates cannot
@@ -203,7 +208,7 @@ take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D494 carries an
-imbalance cash-out and D495 carries rights whose periods the effective day does
+imbalance cash-out and D497 carries rights whose periods the effective day does
 not cut. Remaining: dividing a coupled swing period at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
@@ -2884,6 +2889,14 @@ peak, with no memory-limit or OOM events. The unchanged stream-overhead guard
 and corrected historical timezone check pass. This single-request qualification
 does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
+
+D495 adds catalog-only futures entry and bounded prepared gas/swap pricing.
+Gas summary reads omit inspection-only schedule projections. Shared exact swap
+units retain one evaluation, and sequential hydration/publication surrounds at
+most two pricing workers. PPA frame choices and discount evidence use compact
+identity-preserving projections. The owned mixed-stage benchmark and fresh-login
+browser runner provide repeatable measurements; release qualification must still
+establish the actual hosted timing and the deployment's memory limit.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity

@@ -9562,7 +9562,104 @@ a continued balance from a successor's start alone: an account opened on the
 successor has no earlier balance to continue. Ignoring a transfer on the other
 binding's days: the account's month-to-date balance includes it.
 
-## D495 — Exercise and daily quantity rights carry across a running amendment
+## D495 — Ticket catalogs and bounded prepared Blotter pricing
+
+Opening a new futures ticket reads the existing authorized `futures/catalog`
+operation. It does not request a combined portfolio valuation. Ticket choices
+and their current entry authority have a separate lifetime from the held grid;
+they cannot relabel its values, context or rights. Account, selection, generation
+and navigation are checked after both the response and panel transition. A
+current access denial clears protected state; a late denial cannot clear a newer
+read. A fresh loss of booking permission supersedes older entry authority even
+when the failed ticket returns to the instrument chooser.
+Its draft curve read also belongs to the ticket. Entry does not reuse the held
+grid's curve cache; repeated pricing within that ticket reuses its own exact curve.
+
+Within each gas or swap Blotter stage, preparation stays on the admitted
+connection and at most `min(2, Environment.ProcessorCount)` calculations run at
+once. The queue bounds prepared inputs and completed results as well as running
+work. Preparation never continues across a yielded result, so the stream's
+authority check uses an idle connection. Whole-trade output, product ordering,
+position-specific refusals and the first failure's original order remain stable.
+Cancellation, publication failure and enumerator disposal join all workers before
+the read and its evidence collector close. Existing product enumeration and PPA
+worker limits remain unchanged; these worker pools do not run simultaneously.
+
+Swap unit reuse keeps its existing exact definition/economics/binding/instrument
+keys. Repeated positions share one pending or completed evaluation; settlement
+lifecycle remains per binding. The first pricing worker supplies the shared
+evaluation's cancellation token. It must not retain a preparation iterator's
+linked token, which can be disposed before the last worker completes. Prepared
+markets are shared; mutable Side contexts and discount providers belong to their
+individual calculation. Request caches, retained schedule attachment, source
+history and all database access remain on the preparation path.
+
+Gas summary preparation is shared with the full trade valuation. Blotter projects
+PV, Side contributions, lifecycle components, unassessed days and exercise/swing
+results from that same Instrument PV. It does not build delivery-row displays,
+meter labels or inspection schedule tables. Booking, inspection and schedule
+consumers retain their full projections and their own required reads.
+The gas run also reuses the existing ordinary-market preparation scope with a
+two-entry bound. Exact source, context, snapshot and dependency identity remains
+required, and each trade still admits its own active fixings. Eviction removes
+only the cached reference; an active worker keeps its immutable prepared market.
+Knowledge coordinates are resolved lazily once in the same admitted gas read,
+with complete certified coordinates and the frame's correlation and business
+date checked before reuse. Per-trade program/source admission and fresh frame
+and final publication authorization remain unchanged.
+
+PPA frame discovery returns every authorized frame's exact selection metadata,
+including bundle and close identity, without copying its dense observation and
+curve-membership arrays. The complete frame stays server-side and retains the
+same authority checks. Discount receipts keep each exact curve and snapshot once,
+with payment evidence referring to that identity while preserving factor, timing,
+pillars, observations and source. Conflicting inputs under one identity refuse.
+The complete-response byte limit and all numerical policies remain unchanged.
+
+The owned [benchmark tools](hosted-journey-benchmark.md) distinguish preparation,
+observed product-stage arrival intervals, full-grid paint and ticket readiness.
+Performance and memory qualification must name the exact workload, artifacts,
+environment and limits; synthetic measurements do not establish hosted latency
+or concurrent-user capacity.
+
+## D496 — A delivery operations read states an undelivered day's balance unassessed
+
+Extends D480 and D481. Service terms may hold a gas day that the side of their
+account's obligation does not deliver, as when the account is opened on a side
+that starts later. A delivery operations read states the balance of each
+visible account for the day it reads (D480). For such a day the account has no
+source, and the read now states its balance unassessed, with the refusal "The
+account's obligation delivers no gas on this day, so its balance is
+unassessed.", as it does for a missing statement. Before, the whole read
+refused with `gas_operations_scope`, including a read of another trade that
+only saw the account.
+
+`security.gas_service_day_source` answers the question. It proves authority
+over the obligation's trade as `security.gas_service_source` does, and returns
+no source only when the obligation's binding of the visible head governs the
+day, the head and the side's schedule are published, known and in effect at the
+read's instant, and that schedule states no quantity for the day. Any other
+missing source, such as a head or schedule not yet in effect, still refuses the
+read as `security.gas_service_source` refuses it. Every operation still asks
+`security.gas_service_source` and refuses an undelivered day.
+
+The pipeline outlook reads balances the same way, for the accounts with a
+statement on the day. Recording a statement requires a source for its day, so
+no recorded statement reaches this case today; one that did would show its
+account unassessed with this reason rather than refuse the outlook.
+
+A day outside the binding of the account's obligation still refuses with
+`gas_operations_binding`. No account reaches one: service terms must lie within
+their obligation's binding, and an amendment carries every account whose terms
+run into the effective day or refuses (D481).
+
+Rejected. Refusing service terms that run beyond the days their obligation's
+side delivers: the terms are the pipeline account's, which D481 carries across
+bindings. Limiting a read that names no binding to the trade's own accounts:
+D480 keeps that read unchanged, and an imbalance transfer may name a
+counterparty's account of another trade.
+
+## D497 — Exercise and daily quantity rights carry across a running amendment
 
 Extends D448, D457, D470 and D494. Policy selected by the owner on 2026-11-30.
 A running amendment no longer refuses a trade because it has an exercise right,

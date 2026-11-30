@@ -1,4 +1,4 @@
--- D495: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
+-- D497: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
 -- days its coverage holds and records elections only for them. The amendment refuses an exercise group, or a swing period
 -- coupled by a total or a changed-day count, that holds days on both sides of the effective day, and an election that is
 -- not withdrawn, with the withdrawal in force at the amendment's instant, for a day or group the new terms would take over.
@@ -31,7 +31,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   OR EXISTS(SELECT 1 FROM trading.gas_swing_elections e WHERE(e.catalog_id,e.trade_id)=(catalog,trade))
  THEN RETURN 'gas_amendment_rights';END IF;
 $b$,
-     $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D495). One exercise decision, and one
+     $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D497). One exercise decision, and one
  -- swing total or changed-day count, binds every day of its period, so a period with days on both sides cannot be divided.
  IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b
    JOIN trading.gas_exercise_groups g ON(g.catalog_id,g.instrument_id)=(b.catalog_id,b.instrument_id)
