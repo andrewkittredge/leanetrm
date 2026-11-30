@@ -17,6 +17,9 @@ function matchesKnownAt(input,instant,zone){
 // datetime-local's numeric value is the local wall time represented on a UTC axis.
 export const knownAtAssertion=(input,instant,zone)=>`(${matchesKnownAt})(${input},${instant},${JSON.stringify(zone)})`;
 
+// Independent display oracle for fixture instants whose seconds are zero.
+export const profileMinuteLabel=instant=>`new Intl.DateTimeFormat('en',{timeZone:document.querySelector('[data-user-time-zone]').textContent,year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(${instant}))`;
+
 // Native fixtures retain instants; a person enters their wall time in the zone
 // explicitly shown beside the control. Date-only and other fields stay literal.
 export async function setProfileValue({evaluate,set},selector,value){

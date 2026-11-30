@@ -20,7 +20,7 @@ export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
     const local=input.value,selectedZone=zone(),key=JSON.stringify([local,selectedZone]);
     const result=await api<{candidates:{instant:string;offset:string}[]}>('time/inspect',{localTime:local,timeZone:selectedZone});
     if(input.value!==local||zone()!==selectedZone)throw Error('The local time or display timezone changed. Resolve the current value again.');
-    const retain=(instant:string)=>{exact=instant;display=input.value;displayZone=selectedZone;return instant;};
+    const retain=(instant:string)=>{exact=resolvedUtcInstant(instant);display=input.value;displayZone=selectedZone;return exact;};
     if(result.candidates.length===1)return retain(result.candidates[0].instant);
     if(result.candidates.length!==2)throw Error('This local time cannot be resolved.');
     if(choicesKey!==key){choicesKey=key;offsets.replaceChildren(new Option('Clock repeats · choose an offset…',''),...result.candidates.map(c=>new Option('UTC'+c.offset,c.instant)));offsets.hidden=false;}
