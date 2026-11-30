@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D486 permits bounded PPA calculation workers within one admitted Blotter read.
+Database hydration and discount-provider evidence remain sequential. Workers
+own valuation sessions and retain each instrument's repeated bindings together;
+the aggregate work limit, exact inputs and final authority check still cover
+the whole request. See the [decision](decisions.md#d486--bounded-ppa-pricing-workers-within-one-admitted-blotter-read).
+
 D485 adds [certified LNG cargo cash](lng-certified-cash.md): independent load and
 discharge certificate revisions, explicitly staged fixed consideration and fee
 Sides, full-cargo corrections, documents and conserved payment allocations. Its
