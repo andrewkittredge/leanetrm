@@ -987,3 +987,20 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     assert requested==[['synthetic-gap-batch-kept',routed_first,held['id']],['synthetic-gap-batch-successor',routed_successor,held['id']]],requested
     print('PASS a nomination batch for a carried account: the same account nominates the kept obligation before the effective day and the successor from it, '
         'and an account with no terms for the day, or acting on another trade, refuses by name',flush=True)
+
+    # A route's allocation choices are those its read can see. A trade booked after a knowledge view, at the route's point on
+    # a day its claims carry, is offered in the current view and is unknown to the earlier one, whose choices are unchanged.
+    from check_booked_side_programs import capture_context
+    def knowing():
+        return (f"SELECT security.use_market_context('{catalog_id}','{capture_context(query,manifest,'2021-01-15')}');"
+            f"SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');")
+    view=knowing()
+    def choices(view):
+        return json.loads(runtime_query(query,manifest,view+f"SELECT security.delivery_route_allocation_choices('{catalog_id}','{january['routeId']}')::text;").splitlines()[-1])
+    known=choices(view)
+    assert any(r['obligationId']==routed_first for r in known),known
+    unseen=book()['tradeId']
+    assert any(r['tradeId']==unseen and r['day']=='2021-01-20' for r in choices(knowing()))
+    assert choices(view)==known
+    print('PASS route allocation choices follow their read\'s knowledge: a trade booked after a view is offered in the current view, and the earlier '
+        'view offers what it offered before',flush=True)

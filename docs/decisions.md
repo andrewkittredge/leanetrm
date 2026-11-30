@@ -8936,3 +8936,27 @@ earlier day drops later bindings, so only the head's bindings say which
 obligation governs a day. Carrying an account onto a side restated at another
 point, pipeline or unit: it would mix two pools' balances and statements.
 
+
+## D482 — Route allocation choices are the trades their read can see
+
+Extends D481 and corrects the delivery workbench's route allocation choices.
+The choices of a route node were every booked obligation-day at the node's
+point, direction and product whose native interval equals one of the route's
+claim intervals. Each candidate's facility target was resolved under the gas
+quantity trade check, and a trade the read could not see refused the whole
+read with `gas_quantity_trade`: a trade booked after a pinned knowledge view,
+or one whose valuation assignment, reference version or setup the reader cannot
+read. A historical read could therefore change when a later trade was booked.
+
+Each candidate trade now passes `security.require_gas_quantity_trade` once, as
+facility quantity choices already do. A trade it refuses with
+`gas_quantity_trade` is not a choice; the read offers the trades it can see and
+says nothing of the others. A reader without trade or market access is still
+refused, as the route read already requires both. Recording an allocation is
+unchanged: naming an obligation whose trade the writer cannot see refuses with
+`gas_quantity_trade`.
+
+Rejected. Refusing the read while any unseen trade sits at the node: it would
+disclose that such a trade exists and let later bookings change an earlier
+view's answer. Catching every refusal of the facility target: a defect in a
+visible trade's target must still refuse.
