@@ -1,5 +1,22 @@
 # Operating facilities and supplied-plan valuation
 
+## Extrinsic model workstream
+
+Storage and heat-rate/toll extrinsic modeling is in progress as of 2026-11-30.
+The implemented constraints and supplied-plan valuations below are its existing
+building blocks; they do not establish stochastic optimal dispatch or flexibility
+value. See [storage](gas-storage-contract.md#extrinsic-modeling-in-progress) and
+[heat-rate/toll scope](heat-rate-call-option.md#extrinsic-modeling-in-progress).
+
+## Facility browser
+
+The supplied-plan and booking contracts below are implemented. The facility
+browser from [#403](https://github.com/zerodrift/leanetrm/pull/403) provides a searchable,
+filterable table of exact saved versions and battery/thermal/solar diagrams of
+saved operating limits. It is merged through
+[#409](https://github.com/zerodrift/leanetrm/pull/409). The diagrams do not add
+live telemetry, optimization or plan comparison.
+
 Status: bounded local implementation (D412). Managed checks, 50 disposable
 database cases and owned HTTP qualification pass on the current base. Browser component tests qualify form transport, recovery and desktop/phone
 layout. Thirteen owned live-server browser checks also pass native save/reopen,

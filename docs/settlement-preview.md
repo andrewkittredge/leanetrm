@@ -13,6 +13,21 @@ Existing Phase C valuation, overdue measures, risk jobs and meter availability
 rules are unchanged. A preview contributes nothing to recognized cash or book
 valuation, so it cannot double count a future accepted obligation.
 
+## Estimate, accepted cash and statement reconciliation
+
+Current previews cover the supported fixed and indexed physical payment
+profiles; the indexed extension is described below. They consume certified final
+meter quantities rather than substituting the original forecast. Price evidence
+has its own rules: a collected index price is not necessarily contractually final.
+
+Preview is a nonbinding cash calculation. PPA valuation separately retains
+known/estimated overdue cash and delivered-value measures; these are not accepted
+settlement obligations or accounting journals. No PPA consumer yet retains a shadow
+P&L estimate, matches external physical/ISO statement lines, or reconciles their
+quantity, price and charge differences. See
+[PPA measures](ppa-phase-c.md#valuation-measures-and-accounting-boundary) and
+[commodity accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 ## Operations and authority
 
 The existing `ppa/catalog` response exposes `settlementPreview`: exact policies,

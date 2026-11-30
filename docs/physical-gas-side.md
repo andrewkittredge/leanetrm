@@ -280,9 +280,9 @@ Final daily billing uses explicitly selected [billing profiles](gas-cash-billing
 The original profile accepts only whole, share-one, full-source-term fixed cash;
 D459 adds retained shares, daily parts and payment dates, and D464 adds reviewed
 indexed determinations. D471 extends reviewed daily billing and monthly bills
-across D470 bindings. Recorded payments, scheduled lifecycle billing and the
-billing worklist still refuse amended trades; remaining coverage and qualification
-limits are recorded in those contracts.
+across D470 bindings. D475–D477 extend recorded payments, scheduled lifecycle
+billing and the billing worklist to their governed bindings; remaining coverage
+and qualification limits are recorded in those contracts.
 
 Schedule rows expose taken quantity, `band_v1`/`shortfall_v1` when present,
 source quantity, rank and evidence. Entry amounts and any undecided exercise
@@ -455,10 +455,11 @@ stays with the instrument it was recorded under, and a later quantity for that
 day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
-Refused by name: a trade with a quantity recorded on or after the effective
-day, a payment, a cash determination for a day on or after it, delivery
-operations, facility or transport links, an exercise or quantity right, an
-imbalance cash-out, or an effective day inside a row of a retained charge.
+Current refusals include quantities or cash determinations for days on or after
+the effective day, unsupported exercise/quantity rights, imbalance cash-out and
+cuts inside retained charge rows. Payments and operational links are not blanket refusals:
+D475 and D480–D481 below define their paid-period, future-operation, current-plan
+and service-pool constraints.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
@@ -473,10 +474,13 @@ quantity is recorded or earlier terms are kept, while some day could still
 take new terms (D472). It asks for the effective gas day, shows read-only the
 days each binding keeps, and refuses by name, when the day is previewed, the
 refusals that depend on it. A binding that keeps earlier terms refuses its own
-amendment (`gas_amendment_kept`). Its schedule shows the days it governs; a
-payment across its edge is refused for display rather than split. In Physical
-operations each binding is a row, and its Delivery tab reads that binding's
-days; recording a delivery operation on an amended trade still refuses.
+amendment (`gas_amendment_kept`). Its schedule shows the days it governs.
+The valuation schedule does not split a payment amount across a binding boundary
+and reports a display refusal for a crossing window. The separate Cash panel
+shows occurrence coverage across bindings and supports reviewed allocation
+suggestions (D489 below). In Physical operations each binding is a row, and its
+Delivery tab reads that binding's days. D480 below adds recording against the
+selected binding's obligation.
 
 A recorded payment names its binding (D475): `bindingId` is required on a trade
 with several. It settles that binding's occurrences, and only the days the
@@ -533,9 +537,13 @@ lump sum covers one gas day and is never cut. The ticket's preview shows the
 first two refusals; whether the stated terms carry the charge again is checked
 when the amendment is recorded.
 
-Any read that names an amended trade without a binding refuses it. A retained
-binding's schedule view is not drawn, and it still needs market inputs for the
-days it no longer governs.
+Binding-scoped delivery reads require the binding when the trade has several.
+The ticket and delivery views show its governed days. Shared payment occurrences
+show the coverage and allocated cash of each related binding, with suggested
+splits and allocation totals calculated by the backend (D489). Route choices
+respect the selected knowledge view and current read authority. Supported
+valuation still requires its selected pricing sources; an amendment does not
+invent missing market inputs.
 
 ## Future composition amendments
 

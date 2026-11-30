@@ -16,6 +16,18 @@ internal static class PublishedClockChecks
         void Reject(string code,Action action){try{action();}catch(MarketDataException e)when(e.Code==code){return;}throw new Exception("Expected "+code);}
         Reject("clock_reference",()=>PublishedClocks.Resolve([],rule));
         var restored=PublishedClocks.Resolve([Row()],rule);
+        var fixture=PreviewDataChecks.Fixture(1);
+        fixture.References["clock_rules"]=[JsonSerializer.SerializeToElement(new{code=rule.Code,kind=rule.Kind,fixed_offset_seconds=(int?)null,iana_zone=rule.IanaZone,tzdb_version=rule.TzdbVersion}),
+            JsonSerializer.SerializeToElement(new{code="uncaptured_utc",kind="fixed_offset",fixed_offset_seconds=0})];
+        string[] CatalogClocks()=>JsonSerializer.SerializeToElement(CrudeAssessmentInputs.Catalog(new(fixture.Manifest,fixture.Definitions,fixture.References,fixture.Observations)))
+            .GetProperty("clocks").EnumerateArray().Select(c=>c.GetProperty("name").GetString()!).ToArray();
+        if(CatalogClocks().Length!=0)throw new Exception("An assessment catalog must not offer clocks without published captures.");
+        fixture.References["clock_captures"]=[Row()];
+        if(!CatalogClocks().SequenceEqual([rule.Code]))throw new Exception("Only the captured publication clock is selectable, even when its source timezone is unavailable.");
+        fixture.References["clock_captures"]=[Row(),Row()];
+        Reject("clock_reference",()=>CatalogClocks());
+        fixture.References["clock_captures"]=[Row(hash:new string('0',64))];
+        Reject("clock_rule",()=>CatalogClocks());
         foreach(var invalid in new[]{payload.Replace("\"Minutes\":660","\"Minutes\":660e0",StringComparison.Ordinal),
             payload.Replace("T13:00:00"," 13:00:00",StringComparison.Ordinal),
             payload.Replace("T13:00:00","T13:00:00.0000001",StringComparison.Ordinal),

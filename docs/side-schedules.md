@@ -1,5 +1,19 @@
 # Whole-term side schedules
 
+## Current presentation and remaining extensions
+
+D482 shows every Side and its rows together in the position inspector, with
+filters and calculation detail. Older staged reader descriptions below document
+the underlying bounded APIs, not a requirement to choose one Side before seeing
+the position's schedules.
+
+Merged through [#409](https://github.com/zerodrift/leanetrm/pull/409): [#405](https://github.com/zerodrift/leanetrm/pull/405)
+extends cross-month tables to physical delivery, Gas outlook and PPA details;
+[#408](https://github.com/zerodrift/leanetrm/pull/408) adds backend pivots over
+all authorized records, including unread pages. Saved pivot views, charts,
+subtotals, cell drill-through and broad long-term performance qualification
+remain open.
+
 ## Implementer contract (D353)
 
 Every `SideValuation` implements `InspectSchedule(manifest, scale, coefficient,

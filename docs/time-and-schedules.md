@@ -1,5 +1,17 @@
 # Time, delivery calendars and TOU
 
+## Profile-timezone presentation
+
+Profile-timezone presentation covers publication, trade/physical, facility,
+exercise and payment instant controls and readable evidence. Managed resolution
+preserves exact UTC instants and requires an explicit offset for a repeated local
+hour. Resolved instants reformat when the profile zone changes while other draft
+terms remain; unresolved local entries require re-entry, and stale resolutions
+cannot submit edited requests. Contractual dates, market clocks and literal
+interchange/authorization evidence retain their own semantics. These controls
+and labels are implemented in this source tree. Hosted activation is a separate
+release step.
+
 Status: baseline approved for implementation and publication on 2026-10-16.
 These are baseline contracts, not a claim that every combination is implemented.
 Bounded clock/TOU publication and MW integration are implemented in the

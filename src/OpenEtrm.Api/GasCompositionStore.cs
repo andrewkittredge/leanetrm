@@ -398,12 +398,12 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  // A started composition is valued only with its lifecycle state: held, a booked trade's recorded cash; unrecorded, a draft loaded in its term.
  async Task<(string Unit,ImmutableArray<RetainedSideProgram> Programs,ScheduleContext Knowledge,MarketSnapshot Snapshot,ImmutableArray<IndexPriceLookup> Dated)> PrepareSchedules(
   NpgsqlConnection c,PreviewData data,InputFrame frame,ImmutableArray<GasCompositionRow> members,GasCompositionInstrument? draft,
-  ImmutableArray<RetainedSideProgram>? retained,bool allowStarted,CustomCurves.SavedVersions? savedVersions,CancellationToken ct)
+  ImmutableArray<RetainedSideProgram>? retained,bool allowStarted,CustomCurves.SavedVersions? savedVersions,CancellationToken ct,ScheduleContext? admittedContext=null)
  {
   if(frame.ContextId is not {} contextId)throw Invalid("Use a certified calculation context.");
   var unit=QuantityUnit(data,members.Select(m=>m.Assignments[0].Quote.Quantity));
   var programs=retained??[..draft!.Sides.Select((m,n)=>{var d=ScheduleDefinitionCompiler.Generate(m.Side,ct,ScheduleLifecycleSelection.StartedPhysicalDelivery);var p=BookedSideProgram.Compile(d);return new RetainedSideProgram(n,m.Side.Id,Guid.Empty,new(BookedSideProgram.Digest(p.Write()),d.Manifest,d.Family,d.EconomicIdentity,d.PricingBindingIdentity),p);})];
-  var knowledge=(await new KnowledgeResolver(database.Manifest.CatalogId).Read(c,contextId,ct)).Context;
+  var knowledge=admittedContext??(await new KnowledgeResolver(database.Manifest.CatalogId).Read(c,contextId,ct)).Context;
   var snapshot=MarketSnapshotBinding.Bind(data.Snapshot(frame),contextId,SchedulePreview.ParseAt(knowledge.KnownAt));
   // Fresh booking still requires future physical delivery. An independent charge
   // has its own held lifecycle from booking, including an already owed lump sum.
@@ -413,23 +413,31 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    await CustomCurves.RequireProjection(c,database,data,frame,CustomCurveProjectionInput.FromBinding(group.Key),PriceUnit.FromQuote(group.First().Quote),[..group.Select(lookup=>lookup.ForecastDelivery)],ct,savedVersions);
   return(unit,programs,knowledge,snapshot,dated);
  }
- async Task<GasCompositionValue> Value(NpgsqlConnection c,PreviewData data,InputFrame frame,ImmutableArray<GasCompositionRow> members,ExactDecimal quantity,GasCompositionInstrument? draft,Guid? setup,ImmutableArray<RetainedSideProgram>? retained,bool view,CancellationToken ct,
-  IReadOnlyDictionary<string,ImmutableDictionary<DateOnly,(ExactQuantity Quantity,string Kind)>>? recorded=null,Action<SideViewInput,GasDayClock>? inspect=null,GasCompositionExecution? held=null,PhysicalCashState? unrecorded=null,
-  CustomCurves.SavedVersions? savedVersions=null)
+ sealed record PreparedGas(string Unit,ImmutableArray<RetainedSideProgram> Programs,ImmutableArray<ExerciseRight> Rights,
+  PhysicalCashState? State,RetainedGasInstrument Instrument,CustomCurves.PreparedMarket Market)
  {
-  var (unit,programs,knowledge,snapshot,dated)=await PrepareSchedules(c,data,frame,members,draft,retained,held is {Started:true}||unrecorded is not null,savedVersions,ct);
+  internal InstrumentValuation Calculate(CancellationToken ct)
+  {
+   var market=Market.Valuation.ProgramMarket(Market.Bindings,Market.Authority,ct);
+   var discount=new ExplicitDiscounting(Number("1"),DiscountFactorSource.Undiscounted);
+   return Instrument.PV(Instrument.PrepareValuation(market,market,discount,State,ct));
+  }
+ }
+ // The admitted reads finish before pricing begins. Each calculation constructs
+ // its own mutable Side context; only the prepared market and retained terms are shared.
+ async Task<PreparedGas> PrepareValue(NpgsqlConnection c,PreviewData data,InputFrame frame,ImmutableArray<GasCompositionRow> members,
+  ExactDecimal quantity,GasCompositionInstrument? draft,ImmutableArray<RetainedSideProgram>? retained,GasCompositionExecution? held,
+  PhysicalCashState? unrecorded,CustomCurves.SavedVersions? savedVersions,CancellationToken ct,CustomCurves.PreparationScope? preparationScope=null,ScheduleContext? admittedContext=null)
+ {
+  var (unit,programs,knowledge,snapshot,dated)=await PrepareSchedules(c,data,frame,members,draft,retained,held is {Started:true}||unrecorded is not null,savedVersions,ct,admittedContext);
   var rights=held?.Rights??draft!.ResolveRights();
   var swings=held?.SwingRights??(draft!.QuantityRight is {} choice ? [choice] : ImmutableArray<SwingQuantityRight>.Empty);
   var pricing=held?.SwingPricingBindings??draft!.SwingPricingBindings;
   var deps=PhysicalLifecycle.PriceDependencies(programs.Select(p=>p.Program),dated,snapshot);
   var prepared=await CustomCurves.PrepareMarket(c,database,data,frame,snapshot,knowledge,[],deps,CustomCurves.MarketPreparation.ValuationDependencies,ct,
-   activePrices:PhysicalLifecycle.ActivePrices(programs.Select(p=>p.Program),dated),savedVersions:savedVersions);
-  var market=prepared.Valuation.ProgramMarket(prepared.Bindings,prepared.Authority,ct);
-  // Both composition profiles admit only an explicit no-discounting selection (Resolve, and the held terms below).
-  const DiscountFactorSource discounting=DiscountFactorSource.Undiscounted;
-  var discount=new ExplicitDiscounting(Number("1"),discounting);var views=view?ImmutableArray.CreateBuilder<SideViewInput>():null;var quantities=new Dictionary<string,ExactQuantity>(StringComparer.Ordinal);
+   activePrices:PhysicalLifecycle.ActivePrices(programs.Select(p=>p.Program),dated),preparationScope:preparationScope,savedVersions:savedVersions);
   // Started delivery: the trade's value is unrealized plus realized unsettled, with its recorded cash.
-  PhysicalLifecycleValue? lifecycle=null;var state=unrecorded;
+  var state=unrecorded;
   // An older program has no lifecycle state to hold the days a binding governs.
   if(held is {Coverage:not null,Started:false})throw Invalid("A binding that governs part of its instrument requires the started-delivery lifecycle.");
   if(held is {Started:true})
@@ -446,7 +454,47 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   }
   var instrument=GasCompositionExecution.BuildInstrument(held?.InstrumentId??draft!.Id,members,programs,dated,rights,swings,pricing);
   if(!rights.IsEmpty||!swings.IsEmpty)instrument=await new CurveMarkStore(database.Manifest.CatalogId).Bind(c,instrument,snapshot,state,ct);
-  var valuation=instrument.PV(instrument.PrepareValuation(market,market,discount,state,ct));
+  return new(unit,programs,rights,state,instrument,prepared);
+ }
+ internal sealed record BlotterValue(string PresentValue,int UnassessedDays,ImmutableArray<ExerciseGroupReport> Groups,
+  ImmutableArray<SwingRightReport> SwingRights,ImmutableArray<InstrumentEntryValue> EntryValues,GasLifecycleMeasures? Measures)
+ {
+  internal bool Incomplete=>UnassessedDays!=0;
+ }
+ internal static void RequireBlotterContext(Guid catalog,InputFrame frame,ScheduleContext context)
+ {
+  _=PinnedContext.Exact(context);
+  if(context.ReadCut is not {} cut||frame.ContextId!=context.ContextId)
+   throw new OpenEtrm.Shared.Temporal.TemporalException("temporal_context","Gas preparation requires its exact certified read context.");
+  cut.RequireCoordinates(catalog,context);
+  frame.Time.RequireDate(DateWorkspace.Date(context.EffectiveOn));
+ }
+ internal async Task<Func<CancellationToken,BlotterValue>> PrepareBlotterValue(NpgsqlConnection c,PreviewData data,InputFrame frame,
+  GasCompositionExecution execution,ScheduleContext context,CustomCurves.SavedVersions savedVersions,CustomCurves.PreparationScope preparationScope,CancellationToken ct)
+ {
+  RequireBlotterContext(database.Manifest.CatalogId,frame,context);
+  var prepared=await PrepareValue(c,data,frame,execution.Members,execution.Quantity,null,execution.Programs,execution,null,savedVersions,ct,preparationScope,context);
+  return cancellation=>
+  {
+   var valuation=prepared.Calculate(cancellation);
+   var lifecycle=prepared.State is null?null:PhysicalLifecycle.FromValuation(valuation);
+   return new(valuation.PresentValue.Scale(execution.Quantity).ToExactString(),lifecycle?.UnassessedDays??0,
+    [..valuation.Groups.Select(ExerciseGroupReport.FromValue)],valuation.QuantitySwing is {} swing?[SwingRightReport.FromValue(swing)]:[],
+    [..valuation.Sides.Select((side,slot)=>new InstrumentEntryValue(slot,side.Contribution.Scale(execution.Quantity))
+     {UnassessedDays=((RetainedProgramValuation)side.Value).Lifecycle?.UnassessedDays??0})],
+    lifecycle is null?null:GasLifecycleMeasures.From(lifecycle,DiscountFactorSource.Undiscounted));
+  };
+ }
+ async Task<GasCompositionValue> Value(NpgsqlConnection c,PreviewData data,InputFrame frame,ImmutableArray<GasCompositionRow> members,ExactDecimal quantity,GasCompositionInstrument? draft,Guid? setup,ImmutableArray<RetainedSideProgram>? retained,bool view,CancellationToken ct,
+  IReadOnlyDictionary<string,ImmutableDictionary<DateOnly,(ExactQuantity Quantity,string Kind)>>? recorded=null,Action<SideViewInput,GasDayClock>? inspect=null,GasCompositionExecution? held=null,PhysicalCashState? unrecorded=null,
+  CustomCurves.SavedVersions? savedVersions=null)
+ {
+  var prepared=await PrepareValue(c,data,frame,members,quantity,draft,retained,held,unrecorded,savedVersions,ct);
+  var (unit,programs,rights,state,_,_)=prepared;
+  const DiscountFactorSource discounting=DiscountFactorSource.Undiscounted;
+  var views=view?ImmutableArray.CreateBuilder<SideViewInput>():null;var quantities=new Dictionary<string,ExactQuantity>(StringComparer.Ordinal);
+  PhysicalLifecycleValue? lifecycle=null;
+  var valuation=prepared.Calculate(ct);
   var groups=valuation.Groups.Select(ExerciseGroupReport.FromValue).ToImmutableArray();
   ImmutableArray<SwingRightReport> swingReports=valuation.QuantitySwing is {} assessed?[SwingRightReport.FromValue(assessed)]:[];
   var total=valuation.PresentValue.Scale(quantity);
