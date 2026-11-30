@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {withOwnedBrowser} from './owned-browser.mjs';
+import {openRecord} from './operation-records.mjs';
 
 const q=JSON.stringify, gas='delivery/workbench/gas-transport', crude='delivery/workbench/crude-receipt', batch=gas+'/nominations';
 async function run(a){
@@ -59,7 +60,7 @@ async function run(a){
  await api(gas+'/preview',{...allocation,command:{...allocation.command,allocations:allocation.command.allocations.map(row=>({...row,nodeId:f.receiptNode}))}},[409,422]);
  await click('#profile-open');await set('#zone','UTC');await click('#profile-save',60000);await click('#nav-facilities',60000);
  await set('#date-context-on',f.day);await wait(idle,60000);await wait("!document.querySelector('#use-business-date-current').disabled",60000);await click('#use-business-date-current',60000);
- await click('[data-facilities-view=gas-delivery]',60000);await set('[data-delivery-workbench-gas=scope]',f.routeId);
+ await click('[data-facilities-view=gas-delivery]',60000);await openRecord({wait,click},'delivery-workbench-gas',f.routeId);
  await wait(`deliveryGas?.scopeId===${q(f.routeId)}&&${idle}`,60000);
  async function pick(host,name,value){await evaluate(`(()=>{const input=(${host}).querySelector('[name='+${q(name)}+']');if(!input)throw Error('Missing delivery field '+${q(name)});input.value=${q(value)};if(input instanceof HTMLSelectElement&&input.value!==${q(value)})throw Error('Missing delivery choice');input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));})()`);}
  async function fill(host,fields,values){for(const field of fields){
@@ -110,7 +111,7 @@ async function run(a){
  let nomination=batchRequest('synthetic-delivery-success-');
  await api(batch+'/preview',{...nomination,input:{...nomination.input,entries:nomination.input.entries.slice(0,1)}},422);
  await set('#snapshot',operational.snapshotId);await wait(idle,60000);await click('[data-facilities-view=gas-delivery]',60000);
- await set('[data-delivery-workbench-gas=scope]',f.routeId);await wait(`deliveryGas?.nominationBatch?.allocationPlanId===${q(allocationId)}&&${idle}`,60000);
+ await openRecord({wait,click},'delivery-workbench-gas',f.routeId);await wait(`deliveryGas?.nominationBatch?.allocationPlanId===${q(allocationId)}&&${idle}`,60000);
  await wait("!!document.querySelector('[data-delivery-nominations=form]')&&!document.querySelector('[data-delivery-nominations=form] fieldset').disabled",60000);
  const batchSource=await evaluate('deliveryGas.nominationBatch');
  for(const [index,entry] of batchSource.entries.entries()){
@@ -146,18 +147,18 @@ async function run(a){
  await persona('trader');
  await click('#profile-open');await set('#zone','UTC');await click('#profile-save',60000);await click('#nav-facilities',60000);
  await set('#date-context-on',f.day);await wait(idle,60000);await wait("!document.querySelector('#use-business-date-current').disabled",60000);await click('#use-business-date-current',60000);
- await click('[data-facilities-view=gas-delivery]',60000);await set('[data-delivery-workbench-gas=scope]',f.routeId);
+ await click('[data-facilities-view=gas-delivery]',60000);await openRecord({wait,click},'delivery-workbench-gas',f.routeId);
  await wait(`deliveryGas?.scopeId===${q(f.routeId)}&&${idle}`,60000);
  await check('gas interval timeline and native constraints render through the common workbench',"!!document.querySelector('#gas-delivery-workspace [data-delivery-timeline]')&&!!document.querySelector('#gas-delivery-workspace [data-delivery-constraints]')&&document.querySelector('#snapshot').value===''");
  await shot('delivery-workbench-gas');
- await click('[data-facilities-view=crude-delivery]',60000);await set('[data-delivery-workbench-crude=scope]',crudeTrade.tradeId);
+ await click('[data-facilities-view=crude-delivery]',60000);await openRecord({wait,click},'delivery-workbench-crude',crudeTrade.tradeId);
  await wait(`deliveryCrude?.scopeId===${q(crudeTrade.tradeId)}&&${idle}`,60000);
  await check('crude point transfer events render in the same workbench',"!!document.querySelector('#crude-delivery-workspace [data-delivery-timeline]')&&document.querySelector('#crude-delivery-workspace').textContent.includes('400')");
  await shot('delivery-workbench-crude');
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await evaluate("document.querySelector('#crude-delivery-workspace').scrollIntoView({block:'start'})");await check('the shared delivery assessment fits a narrow viewport',fitsWidth);await shot('delivery-workbench-mobile');
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
  await check('native crude operations require an explicit financial close',"document.querySelector('#crude-delivery-workspace [data-native-delivery]').disabled&&document.querySelector('#snapshot').value===''");
- await set('#snapshot',operational.snapshotId);await wait(idle,60000);await click('[data-facilities-view=crude-delivery]',60000);await set('[data-delivery-workbench-crude=scope]',crudeTrade.tradeId);
+ await set('#snapshot',operational.snapshotId);await wait(idle,60000);await click('[data-facilities-view=crude-delivery]',60000);await openRecord({wait,click},'delivery-workbench-crude',crudeTrade.tradeId);
  await wait(`deliveryCrude?.scopeId===${q(crudeTrade.tradeId)}&&document.querySelector('#crude-delivery-workspace [data-native-delivery]')?.disabled===false&&${idle}`,60000);
  await click('#crude-delivery-workspace [data-native-delivery]',60000);
  await check('native crude handoff retains the exact trade revision, binding and applied financial input',`(()=>{const terms=deliveryCalls.filter(call=>call.path==='/api/trading/crude').at(-1),receipt=deliveryCalls.filter(call=>call.path==='/api/crude/operations/read').at(-1);return !document.querySelector('#physical-operations-page').hidden&&!document.querySelector('#crude-operations').hidden&&!!document.querySelector('#crude-operation-form')&&!document.querySelector('#crude-operation-kind').disabled&&[...document.querySelector('#crude-operation-kind').options].some(option=>option.value==='receipt')&&terms?.body.tradeId===${q(crudeTrade.tradeId)}&&terms.body.bindingId===${q(crudeTrade.instrumentId)}&&terms.body.revision===1&&terms.body.instrumentType==='physical_crude'&&receipt?.body.tradeId===${q(crudeTrade.tradeId)}&&receipt.body.context.snapshotId===${q(operational.snapshotId)}&&receipt.body.context.knowledgeMode==='current'&&document.querySelector('#snapshot').value===${q(operational.snapshotId)};})()`);

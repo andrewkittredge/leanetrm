@@ -31,6 +31,7 @@ if(args is ["--gas-transport-financial-worker-verify",var financialTransportWork
 if(args is ["--gas-transport-financial-setup"]){GasTransportFinancialSetupChecks.Run();return;}
 if(args is ["--storage-facility-native",var storageFixture]){await StorageFacilityNativeChecks.RunNative(storageFixture);return;}
 if(args is ["--storage-facility-adapters"]){StorageFacilityAdapterChecks.Run();return;}
+if(args is ["--storage-facility-insight"]){StorageFacilityInsightChecks.Run();return;}
 if(args is ["--gas-transport-capacity-adapters"]){GasTransportCapacityAdapterChecks.Run();return;}
 if(args is ["--operational-business-context"]){OperationalBusinessContextChecks.Run();return;}
 if(args is ["--gas-transport-capacity-source"]){GasTransportCapacitySourceChecks.Run();return;}
@@ -277,6 +278,7 @@ if (args is ["--schedules"])
 {
     GasSourceInstrumentEvidenceChecks.Run();
     StorageFacilityAdapterChecks.Run();
+    StorageFacilityInsightChecks.Run();
     GasTransportCapacityAdapterChecks.Run();
     OperationalBusinessContextChecks.Run();
     GasTransportCapacitySourceChecks.Run();
