@@ -4,6 +4,17 @@ import {readFile} from 'node:fs/promises';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
 
 const markup=(await readFile(new URL('../src/index.html',import.meta.url),'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+test('Risk pricing choices fit a phone without changing the offered policy labels',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async(evaluate,command)=>{
+ await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ const labels=['Contractual positions','Contractual positions and independent gas holdings'];
+ await evaluate(`(()=>{const main=document.querySelector('main'),page=document.querySelector('#risk-page');document.body.replaceChildren(main);main.replaceChildren(page);page.hidden=false;
+  const control=document.querySelector('#risk-workspace-pricing-policy');control.replaceChildren(...${JSON.stringify(labels)}.map((label,index)=>new Option(label,String(index))));control.disabled=false;})()`);
+ await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+ const observed=await evaluate("(()=>{const control=document.querySelector('#risk-workspace-pricing-policy'),box=control.getBoundingClientRect();return {width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,visible:control.checkVisibility(),enabled:!control.disabled,controlWidth:box.width,left:box.left,right:box.right,labels:[...control.options].map(option=>option.textContent)};})()");
+ assert.equal(observed.width,390);assert.ok(observed.visible&&observed.enabled&&observed.controlWidth>0&&observed.left>=0&&observed.right<=390,JSON.stringify(observed));
+ assert.ok(observed.scroll<=391,JSON.stringify(observed));assert.deepEqual(observed.labels,labels);
+}));
+
 test('Risk scope and retained history read independently and reset cancels both',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
  await evaluate(`(async()=>{
   window.pending=[];window.failures=[];

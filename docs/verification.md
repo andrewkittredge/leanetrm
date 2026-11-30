@@ -43,6 +43,20 @@ checks. Futures entry reads one fresh catalog without portfolio repricing,
 preserves held rows, rejects stale/incomplete/denied reads and obtains a fresh
 draft curve before reusing it within that ticket.
 
+The exchange-entry browser checks also verify one futures catalog request and
+no workspace reprice when opening a new future. The independent swap preview
+passed 211 browser checks, including one exact-definition curve read at the
+draft's explicitly current source and reuse on repeated pricing.
+All 116 table and Blotter-workbench browser checks passed, including unchanged
+held summaries and context while the independent futures catalog is pending
+and after it completes.
+
+The Risk pricing-policy selector remains visible and usable within a 390-pixel
+viewport, including the longer independent-gas policy label. A regression on
+the actual page markup failed with persistent horizontal overflow before the
+control and its flex label were constrained; all three focused Risk loading and
+layout checks passed afterward, with both policy labels retained in full.
+
 Focused native checks cover ordered overlap with at most two prepared items,
 early-disposal/cancellation joins, exact single-flight swap evaluation, market
 cache eviction and unchanged retained graphs, and refusal of altered gas
@@ -52,7 +66,7 @@ to 11,111 bytes and discount evidence from 34,421,524 to 243,392 bytes. The nati
 PPA scenario passed 33 PPA, 34 break-even and 38 settlement checks, including an
 independent exact discount-factor/PV/root/sensitivity example.
 
-Thirteen hosted diagnostic guard/paint checks passed, including real-browser
+Fourteen hosted diagnostic guard/paint checks passed, including real-browser
 popup and worker interception. The repository CI group now runs the request
 guards; all 52 gate-runner checks passed. Diagnostic output remains private and
 the runner neither fills nor submits trade bookings. The synthetic gas oracle
