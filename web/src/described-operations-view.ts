@@ -4,6 +4,8 @@ import {PendingCommand,actorTransport,restoreTradeRequest,type RequestCommand} f
 import {zonedInput,sameUtcInstant} from './user-time.js';
 import {displayExactInstant,displayInstant} from './market-view.js';
 import {renderOperationInspection,type OperationInspection} from './operation-inspection.js';
+import {mountOperationDirectory,type DirectoryEntry,type FacilitySummary} from './operation-directory.js';
+import {drawFacilityInsight,type FacilityDrawing} from './facility-insight.js';
 import type {FacilityContext} from './facility-quantities-view.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -12,8 +14,8 @@ export type OperationProtocol={kind:'facility'|'transport'|'route'|'delivery';pa
 type Form={label:string;permission:string;base:Record<string,unknown>;fields:OperationField[]};
 type Inspection=OperationInspection;
 type Context={contextId:string;effectiveOn:string;knownAt:string};
-type Resource={id:string;label:string;versionId?:string;revision:number};
-type View=Inspection&{ownerId:string;context:Context;at:string;facilityId?:string;facilities?:Resource[];entitlements?:Resource[];entitlementId?:string;routes?:Resource[];routeId?:string;scopes?:Resource[];scopeId?:string;profile?:string;hasMore?:boolean;forms:Record<string,Form>;configuration:Record<string,Form>;canRecord:boolean;canConfigure:boolean;historical:boolean;allocationLinks?:{ledgerId:string;label:string}[];sourceSearch?:string;sourceChoicesTruncated?:boolean};
+type Resource=DirectoryEntry;
+type View=Inspection&{ownerId:string;context:Context;at:string;facilityId?:string;facilities?:Resource[];entitlements?:Resource[];entitlementId?:string;routes?:Resource[];routeId?:string;scopes?:Resource[];scopeId?:string;profile?:string;hasMore?:boolean;forms:Record<string,Form>;configuration:Record<string,Form>;canRecord:boolean;canConfigure:boolean;historical:boolean;allocationLinks?:{ledgerId:string;label:string}[];sourceSearch?:string;sourceChoicesTruncated?:boolean;summary?:FacilitySummary;drawing?:FacilityDrawing};
 type Preview=Inspection&{ownerId:string;context:Context;operationId:string;facilityId?:string;entitlementId?:string;routeId?:string;scopeId?:string;profile?:string;kind:string;command:Record<string,unknown>;effectiveAt:string};
 type Outcome={found?:true;operationId:string;facilityId?:string;entitlementId?:string;routeId?:string;scopeId?:string;profile?:string;kind:string;outcome:Record<string,unknown>;command?:Record<string,unknown>;effectiveAt?:string};
 export type DescribedOperationsOptions={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;pendingElsewhere?:()=>boolean;zone:()=>string;identity:()=>string;context:()=>FacilityContext;permission:(name:string)=>boolean;changed:()=>void;openAllocations?:(ledgerId:string)=>Promise<void>;inspected?:(value:unknown|null)=>void};
@@ -25,12 +27,15 @@ const canonical=(value:unknown):string=>JSON.stringify(value,(_key,item)=>item&&
 export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsOptions,p:OperationProtocol){
  const physical=p.kind==='facility',noun=physical?'facility':p.kind==='route'?'transport route':p.kind==='delivery'?'delivery scope':'transport capacity',scope=(value:{facilityId?:string;entitlementId?:string;routeId?:string;scopeId?:string})=>value[p.scopeKey],placeholder=p.selectionPlaceholder??'New '+noun+' definition';
  root.classList.add('facility-operations');
- root.innerHTML=`<div class="card"><div class="card-heading"><h2 data-${p.data}="heading">${p.configurationHeading}</h2><button data-${p.data}="refresh" type="button" class="secondary">Refresh</button></div><p data-${p.data}="context" class="field-help"></p><label>${p.label}<select data-${p.data}="${physical?'facility':p.kind==='route'?'route':p.kind==='delivery'?'scope':'entitlement'}"><option value="">${placeholder}</option></select></label><p class="field-help">${p.boundary}</p></div>
+ root.innerHTML=`<div class="card"><div class="card-heading"><h2 data-${p.data}="heading">${p.configurationHeading}</h2><button data-${p.data}="refresh" type="button" class="secondary">Refresh</button></div><p data-${p.data}="context" class="field-help"></p><div data-${p.data}="records" role="group" aria-label="${p.label} records"></div><p class="field-help">${p.boundary}</p></div>
  <div data-${p.data}="pending" class="operations-recovery" hidden><p data-${p.data}="pending-text" role="status"></p><button data-${p.data}="status" type="button">Check original request status</button><button data-${p.data}="retry" type="button" class="secondary">Retry original request</button><button data-${p.data}="dismiss" type="button" class="secondary" disabled>Dismiss checked request</button></div>
  ${physical?`<form data-${p.data}="source-search" class="card" hidden><label>Find reported flow<input data-${p.data}="source-query" type="search" maxlength="200" placeholder="Pipeline, point, operating date or source identity"></label><button type="submit" class="secondary">Find reported flow</button><p data-${p.data}="source-hint" class="field-help" role="status"></p></form>`:''}
- <p data-${p.data}="message" role="status"></p><section data-${p.data}="inspection"></section><div data-${p.data}="actions" class="actions"></div><form data-${p.data}="editor" class="card" hidden></form><section data-${p.data}="review-host"></section>`;
+ <p data-${p.data}="message" role="status"></p><section data-${p.data}="insight"></section><section data-${p.data}="inspection"></section><div data-${p.data}="actions" class="actions"></div><form data-${p.data}="editor" class="card" hidden></form><section data-${p.data}="review-host"></section>`;
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-${p.data}="${name}"]`)!;
- const select=get<HTMLSelectElement>(physical?'facility':p.kind==='route'?'route':p.kind==='delivery'?'scope':'entitlement'),form=get<HTMLFormElement>('editor');
+ const form=get<HTMLFormElement>('editor');
+ // The records are a table: a row opens its record, and a new definition starts from the button beside it.
+ const records=mountOperationDirectory(get('records'),{key:p.data+'-directory',noun,data:p.data,facility:physical,create:p.selectionPlaceholder===undefined?placeholder:undefined,
+  zone:o.zone,busy:()=>blocked()||!directory,choose:id=>{if(id===selected&&view&&queryScope===stamp())return true;if(dirty&&!confirm('Discard unsaved '+noun+' inputs?'))return false;void o.act(()=>load(id));return true;}});
  const searchForm=physical?get<HTMLFormElement>('source-search'):undefined,searchInput=physical?get<HTMLInputElement>('source-query'):undefined;
  const pending=new PendingCommand(code=>!!code&&((physical?/^(storage_facility_|facility_operation_|facility_quantity_|temporal_)/:p.kind==='route'?/^(gas_transport_route_|temporal_)/:p.kind==='delivery'?/^(delivery_|gas_delivery_|temporal_)/:/^(gas_transport_capacity_|temporal_)/).test(code)||['access_denied','historical_read_only','request_format','revision_conflict'].includes(code)));
  const transport=actorTransport<RequestCommand>(()=>p.storage+o.identity(),()=>sessionStorage);
@@ -53,6 +58,7 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
  function inspect(host:HTMLElement,value:Inspection){renderOperationInspection(host,value,{key:(physical?'facility-operations':p.data)+(host===get('inspection')?'-saved':'-review'),scope:stamp()+selected,label:noun,zone:o.zone(),busy:o.busy,assessmentProfile:p.assessmentProfile});}
  function drawInspection(){
   const value=source();if(!value)return;inspect(get('inspection'),value);
+  if(physical&&view?.summary&&view.drawing)drawFacilityInsight(get('insight'),view.summary,view.drawing,o.zone());else get('insight').replaceChildren();
   if(physical&&view?.allocationLinks?.length){const links=node('section');links.className='card';links.append(node('h3','Contract allocation links'));for(const link of view.allocationLinks){if(!link.ledgerId||!link.label)throw Error('The physical source allocation link is incomplete.');const button=node('button','Open quantity allocations · '+link.label);button.type='button';button.className='secondary';button.dataset.facilityAllocation=link.ledgerId;button.onclick=()=>void o.act(async()=>{await o.openAllocations?.(link.ledgerId);});links.append(button);}get('inspection').append(links);}
  }
  function drawContext(){
@@ -67,7 +73,7 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
   displayExactInstant(value.context.knownAt,o.zone());
  }
  function sync(){
-  restore();select.disabled=blocked()||!directory;get<HTMLButtonElement>('refresh').disabled=blocked();
+  restore();records.sync();get<HTMLButtonElement>('refresh').disabled=blocked();
   if(searchForm)searchForm.hidden=section!=='activity'||!selected||!view;
   for(const input of searchForm?.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button')??[])input.disabled=blocked();
   if(physical)get('source-hint').textContent=view?.sourceChoicesTruncated?'More reported flows match this search. Refine the query to find the exact source.':'';
@@ -97,9 +103,9 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
   const preview=node('button','Review operation');preview.type='submit';preview.setAttribute('data-'+p.data,'preview');fields.append(preview);dirty=false;sync();
  }
  async function load(id=selected,query=sourceSearch){
-  restore();generation++;const at=fence(),context=cloneRead(o.context()),searching=physical&&section==='activity';sourceSearch=searching&&id===selected&&queryScope===at.stamp?query:'';queryScope=at.stamp;if(searchInput)searchInput.value=sourceSearch;const requestedSearch=sourceSearch;reading=true;view=undefined;directory=undefined;o.inspected?.(null);clearEditor();select.replaceChildren(new Option(placeholder,''));drawContext();get('inspection').replaceChildren();get('actions').replaceChildren();get('message').textContent='Reading '+noun+' records…';sync();
+  restore();generation++;const at=fence(),context=cloneRead(o.context()),searching=physical&&section==='activity';sourceSearch=searching&&id===selected&&queryScope===at.stamp?query:'';queryScope=at.stamp;if(searchInput)searchInput.value=sourceSearch;const requestedSearch=sourceSearch;reading=true;view=undefined;directory=undefined;o.inspected?.(null);clearEditor();drawContext();get('insight').replaceChildren();get('inspection').replaceChildren();get('actions').replaceChildren();get('message').textContent='Reading '+noun+' records…';sync();
   try{const result=await o.api<View>(p.path+'/directory',{context});if(!current(at))return;validate(result,context);if(!Array.isArray(result[p.listKey]))throw Error('The '+noun+' directory is incomplete.');directory=result;
-   select.replaceChildren(new Option(placeholder,''),...result[p.listKey]!.map(f=>new Option(`${f.label} · version ${f.revision}`,f.id)));if(id&&!result[p.listKey]!.some(f=>f.id===id))select.append(new Option('Previously selected '+noun,id));selected=id;select.value=id;
+   selected=id;await records.draw(result[p.listKey]!,id);if(!current(at))return;
    if(id){const read=await o.api<View>(p.path+'/read',{context,[p.scopeKey]:id,...(searching?{sourceSearch:requestedSearch}:{})});if(!current(at))return;validate(read,context);if(read.ownerId!==result.ownerId)throw Error('The operating account changed. Refresh before continuing.');
     if(physical&&(read.sourceSearch!==requestedSearch||typeof read.sourceChoicesTruncated!=='boolean'))throw Error('The reported-flow choices did not retain this exact search. Refresh.');
     if(scope(read)!==id||Object.values({...read.forms,...read.configuration}).some(form=>form.base?.[p.scopeKey]!==id))throw Error('The read did not retain the selected '+noun+' and its exact command targets. Refresh.');view=read;}
@@ -107,7 +113,7 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
    drawContext();
    get('message').textContent=[section==='activity'&&!selected?'Choose a facility to inspect its opening evidence, independent plan and measured activity.':'',
     directory.hasMore?'More '+p.plural+' exist than this directory displays.':''].filter(Boolean).join(' ');actions();
-  }catch(error){if(!current(at))return;directory=undefined;view=undefined;o.inspected?.(null);get('inspection').replaceChildren();get('actions').replaceChildren();get('message').textContent=String(error);throw error;}finally{if(current(at)){reading=false;sync();}}
+  }catch(error){if(!current(at))return;directory=undefined;view=undefined;o.inspected?.(null);records.clear();get('insight').replaceChildren();get('inspection').replaceChildren();get('actions').replaceChildren();get('message').textContent=String(error);throw error;}finally{if(current(at)){reading=false;sync();}}
  }
  form.addEventListener('input',invalidate);form.addEventListener('change',invalidate);
  form.onsubmit=event=>{event.preventDefault();void o.act(async()=>{
@@ -127,7 +133,6 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
  }
  async function confirmed(command:RequestCommand,value:Outcome){receipt(command,value);checkedAbsent=undefined;pending.clear();retain();clearEditor();selected=scope(value)!;await load(selected);get('message').textContent=p.label+' action recorded. Exact records and assessments were refreshed.';}
  async function send(command:RequestCommand){checkedAbsent=undefined;const at=fence(),uncertain=pending.sending();retain();sync();try{const result=await o.api<Outcome>(command.path,{...command.body,operationId:command.operationId});if(current(at)&&pending.command===command)await confirmed(command,result);}catch(error){if(current(at)&&pending.command===command){pending.failed((error as {code?:string}).code,uncertain);retain();sync();}throw error;}}
- select.onchange=()=>{const id=select.value;if(dirty&&!confirm('Discard unsaved '+noun+' inputs?')){select.value=selected;return;}void o.act(()=>load(id));};
  if(searchForm)searchForm.onsubmit=event=>{event.preventDefault();if(blocked()||section!=='activity'||!selected)return;if(dirty&&!confirm('Discard unsaved '+noun+' inputs?'))return;const query=searchInput!.value;void o.act(()=>load(selected,query));};
  get('refresh').onclick=()=>{if(!dirty||confirm('Discard unsaved '+noun+' inputs and refresh?'))void o.act(()=>load());};
  get('retry').onclick=()=>void o.act(async()=>{if(pending.command)await send(pending.command);});
@@ -139,5 +144,5 @@ export function setupDescribedOperations(root:HTMLElement,o:DescribedOperationsO
  });
  return{load,sync,show(next:Section){section=next;clearEditor();actions();},selected:()=>selected||null,edited:()=>dirty||!!pending.command,unconfirmed:()=>!!pending.command,
   recoverySection:():'definitions'|'activity'=>(pending.command?.body.command as Record<string,unknown>|undefined)?.kind==='define'?'definitions':'activity',
-  leave:()=>!!pending.command||!dirty||confirm('Discard unsaved '+noun+' inputs?'),refresh(){effective?.refresh();editor?.refresh();drawInspection();drawContext();if(reviewed){reviewed=undefined;get('review-host').replaceChildren();}sync();},reset(){generation++;reading=false;directory=undefined;view=undefined;selected='';sourceSearch='';queryScope='';if(searchInput)searchInput.value='';actor='';pending.clear();clearEditor();o.inspected?.(null);select.replaceChildren(new Option(placeholder,''));get('inspection').replaceChildren();get('actions').replaceChildren();drawContext();get('message').textContent='';sync();}};
+  leave:()=>!!pending.command||!dirty||confirm('Discard unsaved '+noun+' inputs?'),refresh(){effective?.refresh();editor?.refresh();if(directory)records.draw(directory[p.listKey]!,selected).catch(error=>{get('message').textContent=String(error);});drawInspection();drawContext();if(reviewed){reviewed=undefined;get('review-host').replaceChildren();}sync();},reset(){generation++;reading=false;directory=undefined;view=undefined;selected='';sourceSearch='';queryScope='';if(searchInput)searchInput.value='';actor='';pending.clear();clearEditor();o.inspected?.(null);records.clear();get('insight').replaceChildren();get('inspection').replaceChildren();get('actions').replaceChildren();drawContext();get('message').textContent='';sync();}};
 }
