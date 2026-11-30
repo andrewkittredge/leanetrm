@@ -16,9 +16,10 @@ that was not yet deployed there.
 ## Imbalance cash-out across a running amendment (D494)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
-0439 and 0441. All data is synthetic. These are local results, not production
-activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, after migrations 0436
+to 0439. This change's migration was numbered 0440 for the first table below
+and 0441 for the second. All data is synthetic. These are local results, not
+production activation.
 
 The gas imbalance check books two trades receiving 1 to 4 January 2021 with a
 cash-out pair, one on a month-to-date basis and one on a daily basis, opens a
@@ -50,14 +51,22 @@ Each further case has its own printed check:
   accepted on 4 January refuses the kept binding's.
 - Terms that state the cash-out again on a daily trade with a month-to-date
   basis refuse with `gas_amendment_cashout_basis`.
-- A month-to-date trade whose only account ends before 3 January is amended
-  from that day, and an account opened on the successor reports 3 and
+- A month-to-date trade whose only account of our legal entity ends before
+  3 January, with a counterparty's account that runs through 5 January, is
+  amended from that day, and an account opened on the successor reports 3 and
   4 January: the successor's January stays unassessed, and the kept binding
   values 300 and 200.
+- A trade delivering 1 to 2 January on one side and 3 to 4 January on its daily
+  cash-out side, with an account on that side from 1 January, is amended from
+  3 January with a month-to-date cash-out: the successor's January stays
+  unassessed.
 
 Before these fixes the first case failed with `gas_imbalance_input`, the
 transfers were valued on the other binding, the basis change was accepted, and
-the successor without a carried account assessed 400 on 4 January. Without
+the successor without a carried account assessed 400 on 4 January. With the
+first version of the continuation rule, which took any carried account, the
+last two cases assessed 400 on 4 January: 103 checks printed, the two cases
+failed, and the closing summary check did not print. Without
 migration 0441 at all, the first amendment refuses with `gas_amendment_cashout`.
 The managed checks cover a continued month against the earlier day's balance,
 and a started Side's schedule that has rows only for the occurrences its
@@ -75,7 +84,7 @@ fixed here:
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 105 printed checks; with the earlier version of the change, 100 passed and the four new cases failed |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 105 printed checks; with the earlier version of the change, 100 printed, the four new cases failed and the closing summary check did not print |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 2,988 printed checks |
 | `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
@@ -85,8 +94,18 @@ fixed here:
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 115 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These runs used the migration under its earlier number, 0440; it is renumbered
-0441 because another change takes 0440, and its text is otherwise the same.
+These runs used the migration under its earlier number, 0440. It is numbered
+0441 because another change takes 0440. The renumbering changed only comments:
+the migration's header and the decision number in comments inside the function
+bodies it writes. After the continuation rule was narrowed, the affected
+suites were run again on the migration as 0441:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 106 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,988 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/check_all.py --group repository` | Failed only the two migration numbering checks, which require 0440; that migration belongs to another change not yet on this branch |
 
 Not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a
