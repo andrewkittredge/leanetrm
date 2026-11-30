@@ -270,6 +270,34 @@ remained unchanged and its new migrations were 0441–0445. Independent merge an
 public-diff review found no remaining blocker. Final current-master required CI
 is still a separate merge gate; these results do not establish hosted activation.
 
+## Published-prefix financial reconciliation
+
+The source preserves all migrations 0001–0444 byte-for-byte from their published
+master prefix. Gas cash-out bindings and undelivered-day reads use 0445–0446;
+0447 repairs the commission contract forward. Stock PostgreSQL 19.0 checks
+passed all four independent commission regression cases: populated legacy replay,
+explicit due parameters, durable no-fee outcomes under current authority and
+exact currency references. The populated upgrade was repeated after renumbering
+the repair to 0447. It preserves financial facts, sequences, table authority,
+original writer OIDs under private names and existing helper OIDs/metadata;
+unexpected helper bodies, owners, grants, settings, constraints and invalid
+retained due parameters refuse the upgrade.
+
+A native missing-day check reproduced 0446 returning an unassessed result for
+NULL input. The corrected guard delegates that input to the existing
+`gas_operations_scope` refusal. A genuine undelivered day still returns no source,
+and a before-effective source still refuses. The complete isolated gas
+imbalance workflow then passed its native checks and all five browser checks
+with installed Chrome 158.0.8127.89. This includes the mixed-account opening-month
+rule, repeated amendments, pinned historical quantities and selection of the
+newly booked row through the real Blotter search. Financial assertions and
+browser deadlines were retained. Owned browser/database resources were removed.
+Repository checks also passed with the pinned Node 24.22.0 toolchain.
+
+These are local source results. Final updated-base required CI, exact master
+publication, artifact qualification and coordinated hosted deployment remain
+separate gates.
+
 ## Imbalance cash-out across a running amendment (D497)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
