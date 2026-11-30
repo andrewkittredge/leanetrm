@@ -1,5 +1,6 @@
 """Actual scheduled listed-option expiry, with exact linked-future continuation."""
 from datetime import datetime,timedelta,timezone
+from decimal import Decimal
 import json
 import os
 from uuid import uuid4
@@ -39,7 +40,8 @@ INSERT INTO market_data.series SELECT(jsonb_populate_record(NULL::market_data.se
     return reference,market,security,manifest
 
 
-def checks(query,manifest,*,terminal_boundary=False):
+def prepare(query,manifest):
+    """Book one expired synthetic call with its option profile, margin policy, official settlement and a recorded close."""
     catalog,tenant,workspace=(manifest[k] for k in ('catalogId','tenantId','workspaceId'))
     query(f"SELECT security.initialize_operating_policies('{tenant}','{workspace}');")
     query(catalogue_fixture(manifest,manifest['identityIssuer']))
@@ -77,7 +79,6 @@ def checks(query,manifest,*,terminal_boundary=False):
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(profile)});")
     # An independently supplied official settlement at the native option expiry
     # is a source fact. The task does not generate its own market observation.
-    from decimal import Decimal
     settlement=Decimal('5');assert settlement>Decimal(strike)
     observation=str(uuid4())
     query(f"INSERT INTO market_data.observations SELECT catalog_id,'{observation}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,'synthetic_option_expiry_task','1','daily_settlement','final','{option_at}',clock_timestamp(),{settlement},NULL FROM market_data.observations o WHERE o.id=(SELECT o.id FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id,s.contract_id)=('{catalog}','{manifest['revisionId']}','{future}') ORDER BY o.observed_at LIMIT 1);")
@@ -85,6 +86,14 @@ def checks(query,manifest,*,terminal_boundary=False):
     pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',id,'inputUse','variable')) FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{observation}');"))
     members=[dict(definitionRevisionId=manifest['revisionId'],curve='nymex_ng',contractId=future,ordinal=0,scope='root')]
     close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic option expiry close','synthetic_option_task_close','{day}','{option_at}',{lit(pins)},{lit(members)});")
+    return dict(call=call,lit=lit,catalog=catalog,close=close,booked=booked,policy=policy,margin=margin,observation=observation,settlement=settlement,
+        strike=strike,series=series,book=book,parties=parties,day=day,option_at=option_at,pins=pins,members=members,capture=capture)
+
+
+def checks(query,manifest,*,terminal_boundary=False):
+    prepared=prepare(query,manifest)
+    call,lit,catalog,close,booked,policy,margin,observation,settlement,strike=(prepared[k] for k in
+        ('call','lit','catalog','close','booked','policy','margin','observation','settlement','strike'))
     # The actual scheduler binary runs the occurrence with only its lifecycle service permissions.
     scheduler=native_scheduler(query,manifest,'option_task',dotnet=os.environ.get('DOTNET','dotnet'))
     claim=execute(query,manifest,call,scheduler=scheduler,close_id=close,target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.expiry',occurrence_id=booked['tradeId'],

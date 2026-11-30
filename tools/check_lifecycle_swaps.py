@@ -228,12 +228,20 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     def lit(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     query("INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['RunJobs','PublishMarketData'])p WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;")
     sql_session(query,manifest,'synthetic_swap_lifecycle_close','test_business','08:00',['base_forward'],['trader'])
-    frame=next(f for f in manifest['frames'] if f['at']=='2021-01-15T08:00:00Z')
-    pinned=','.join(repr(v)+'::uuid' for v in frame['observationIds'])
-    pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',o.definition_revision_id,'seriesId',o.series_id,'observationId',o.id,'inputUse',CASE WHEN o.role IN('final_contract_settlement','index_fixing') THEN 'frozen' ELSE 'variable' END)) FROM market_data.observations o WHERE o.catalog_id='{catalog}' AND o.id=ANY(ARRAY[{pinned}]);"))
-    members=[dict(definitionRevisionId=manifest['revisionId'],curve='base_forward',contractId=contract,ordinal=n,scope='root')
-        for n,contract in enumerate(frame['curveContracts']['base_forward'])]
-    close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic swap action close','synthetic_swap_lifecycle_close','2021-01-15','2021-01-15T08:00:00Z',{lit(pins)},{lit(members)});")
+    def close_inputs(frame_at):
+        """The exact retained frame's observations and curve members, as a close pins them."""
+        frame=next(f for f in manifest['frames'] if f['at']==frame_at)
+        pinned=','.join(repr(v)+'::uuid' for v in frame['observationIds'])
+        pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',o.definition_revision_id,'seriesId',o.series_id,'observationId',o.id,'inputUse',CASE WHEN o.role IN('final_contract_settlement','index_fixing') THEN 'frozen' ELSE 'variable' END)) FROM market_data.observations o WHERE o.catalog_id='{catalog}' AND o.id=ANY(ARRAY[{pinned}]);"))
+        members=[dict(definitionRevisionId=manifest['revisionId'],curve='base_forward',contractId=contract,ordinal=n,scope='root')
+            for n,contract in enumerate(frame['curveContracts']['base_forward'])]
+        return pins,members
+    def record_close(name,frame_at,day):
+        """Record the session's close for `day` at its 08:00 cutoff, pinning the frame observed by then."""
+        inputs=close_inputs(frame_at)
+        return call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','{name}','synthetic_swap_lifecycle_close','{day}','{day}T08:00:00Z',{lit(inputs[0])},{lit(inputs[1])});")
+    pins,members=close_inputs('2021-01-15T08:00:00Z')
+    close=record_close('Synthetic swap action close','2021-01-15T08:00:00Z','2021-01-15')
     booked=managed(dict(snapshotId=snapshot,booking={**booking,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED']
     binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{booked['tradeId']}',1);")
     automatic={**policy,'operationId':str(uuid4()),'policyId':str(uuid4()),'mode':'automatic'}
@@ -252,6 +260,10 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     assert query(f"SELECT count(*) FROM settlement_data.swap_cash_payments WHERE trade_id='{booked['tradeId']}';")=='0'
     assert query(f"SELECT count(*) FROM settlement_data.swap_commands WHERE operation_id='{claim['id']}' AND acknowledged_operation_id IS NULL;")=='1'
     print('PASS actual scheduled swap determination: exact saved period, retained close, independent 3.5 x100 oracle, one native contribution and atomic terminal receipt',flush=True)
+    from check_close_sweeps import swap_checks
+    swap_checks(query,manifest,call,close=close,profile=profile,policy_id=automatic['policyId'],
+        period_end=lambda:record_close('Synthetic swap period end close','2021-01-31T08:00:00Z','2021-02-01'),
+        book_swap=lambda book:managed(dict(snapshotId=snapshot,booking={**booking,'bookId':book,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED'])
 
     # The source's explicit primary is independent of the swap's declared price
     # definition. Only a complete recorded matrix may carry its second source.
