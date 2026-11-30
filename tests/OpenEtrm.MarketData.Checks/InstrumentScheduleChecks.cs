@@ -33,6 +33,7 @@ internal static class InstrumentScheduleChecks
         PhysicalCrudeSideChecks.Run(Inspect);
         CrudeAssessmentSideChecks.Run(Inspect);
         LngCargoChecks.Run(Inspect);
+        LngCertifiedCashChecks.Run(Inspect);
         OperatingBookChecks.Run(Inspect);
         RecForwardChecks.Run(Inspect);
         GasStoragePlanChecks.Run(Inspect);
