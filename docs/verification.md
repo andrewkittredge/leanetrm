@@ -39,7 +39,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483 and D486 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Operating facilities directory and saved-parameter overview (D412)
@@ -188,6 +188,101 @@ Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-ca
 stock PostgreSQL, SDK and browser paths. The latter includes the populated
 upgrade and actual assistant tool path.
 
+## Route allocation choices and knowledge (D486)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 and
+0437. All data is synthetic. These are local results, not production activation.
+
+The gas billing check captures a knowledge view after the route allocations of
+the running amendment checks and reads a daily route's allocation choices in it.
+It then books another trade at the route's receipt point, delivering on the
+route's claimed day. Without migration 0437 the earlier view's second read is
+refused with `gas_quantity_trade`, because the new trade has no revision in that
+view. With it, the new trade is offered in a current view and the earlier view
+offers exactly what it offered before.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0437, 144 passed and the new check failed |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+Not exercised: a trade whose valuation assignment, reference version or setup
+the reader cannot read, or whose valuation definition is not in effect on the
+read's date. Each takes the same `gas_quantity_trade` path as a trade outside
+the view. Nor is an allocation recorded through the service while such a trade
+sits at the node, which the choices read repeated after the write no longer
+rolls back.
+
+## Operation paths across a running gas amendment (D481)
+
+Run on 29 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
+migration 0436. All data is synthetic. These are local results, not production
+activation. Each path below passed on the code as merged when the preview held
+only these checks' trades.
+
+Run after the other running amendment checks, with a few dozen gas trades in the
+catalog, the delivery workbench read of a route timed out (`57014`): its
+allocation choices resolved a facility target for every obligation-day at the
+route node's point, across every trade and day. A choice is compatible only when
+the obligation-day's native interval equals a claim interval at the node, so
+migration 0436 skips days more than two days from every claim at the node, in the
+route plans the read considers, before resolving any target. The choices are unchanged; the delivery workbench checks,
+which compare them, pass.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 144 printed checks, including the five below |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_delivery_workbench.py` | Passed, 29 printed checks |
+| `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
+
+- **Statement on or after the effective day.** A statement is for a gas day that
+  has ended when it is recorded, and an amendment takes effect from a day that
+  has not started at its valuation, so the two meet only when the amendment is
+  valued before the statement was recorded. A trade booked at the December
+  frame, with a final statement for 10 January recorded at the January frame,
+  refuses an amendment valued at the December frame from 10 January with
+  `gas_amendment_operations`; from 11 January the amendment is made and the
+  statement stays with the kept binding. An imbalance agreement requires a final
+  statement on both of its accounts for its day, so every agreement on or after
+  the effective day is accompanied by a statement that already refuses the
+  amendment; its clause cannot refuse on its own.
+- **Facility adoptions.** An adopted plan allocating 8 February refuses an
+  amendment from 1 February with `gas_amendment_planned` after a later plan has
+  withdrawn the trade; once the adoption is retracted the amendment is made. An
+  adopted plan for 7 February does not refuse an amendment from 8 February.
+- **Route allocation plans.** A trade allocated through daily routes on
+  20 January and 5 February refuses an amendment from 1 February with
+  `gas_amendment_planned`; once the 5 February allocation is released the
+  amendment is made and the 20 January allocation stays.
+- **Route allocation on a kept binding.** After the amendment, 20 January is
+  allocated under revision 2 to the kept binding's obligation; 5 February
+  allocated to the kept obligation refuses with `delivery_workbench_target` and
+  is allocated to the successor's. Each allocation offers the carried account
+  for its nominations.
+- **Nomination batch for a carried account.** Batches for 20 January and
+  5 February record the same account's requests on the kept obligation and on
+  the successor's. An account opened on the kept binding after the amendment
+  has no terms for 5 February (`gas_operations_service`), and another trade's
+  account is refused by the API before the batch is reviewed
+  (`gas_quantity_binding`).
+
+Not exercised: the batch's own database scope refusal
+(`delivery_nomination_batch_scope`) for an account whose terms cover the day but
+which acts on another obligation of the same trade; such an account cannot be
+configured, since terms cannot run past the binding they are recorded on and an
+account carries only onto its own successor.
+
 ## Operating records as tables and storage facility overview (D483, local)
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
@@ -263,11 +358,10 @@ and acts on its origin obligation, and an account opened after the view acts on
 nothing. Without the configure permission the review is refused; on the unfixed
 code it answered.
 
-Not exercised: a balance statement or imbalance agreement dated on or after an
-effective day that has not started (both require an ended gas day, so the
-request is the case that arises); a route allocation plan or facility adoption
-on such a day, which the same refusal reads; a nomination batch for a carried
-account.
+Not exercised at this checkpoint: a balance statement or imbalance agreement
+dated on or after the effective day; a route allocation plan or facility
+adoption on such a day; a nomination batch for a carried account. Each is now
+exercised; see [Operation paths across a running gas amendment](#operation-paths-across-a-running-gas-amendment-d481).
 
 ## Gas delivery operations across bindings (D480)
 

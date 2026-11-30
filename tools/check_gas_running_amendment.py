@@ -196,6 +196,7 @@ def run_checks(url,query,manifest,dotnet=None):
     payment_api_checks(c,url,trade,old,newest,running)
     operation_checks(c,query,manifest,trade,old,newest,running,rows,path['deliveryPoint'])
     carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running)
+    gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,running,before)
     return dict(tradeId=trade,bindings=[old,new,newest])
 
 
@@ -807,3 +808,199 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert refused['code']=='gas_amendment_paid',refused
     print('PASS running gas amendment over a recorded payment: a paid period refuses by name unless behind settlement, the payment stays with its days '
         'and the cash beyond them is never moved; a payment of only later days refuses for everyone',flush=True)
+
+
+def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,running,before):
+    """The remaining paths of operations across a running amendment (D481): a statement on or after the effective day,
+    facility adoptions and route allocation plans, a route allocation on a kept binding, and a nomination batch for a
+    carried account."""
+    from check_booked_side_programs import runtime_query
+    catalog_id=manifest['catalogId']
+    # The trader operates gas deliveries and services for this hour, as in the operations checks.
+    principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
+    for role in ['gas_operator','gas_service_admin']:
+        query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',r.id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false "
+              f"FROM security.roles r WHERE r.code='{role}' AND NOT EXISTS(SELECT 1 FROM security.role_grants g WHERE(g.principal_id,g.role_id)=('{principal}',r.id) AND NOT g.revoked AND g.granted_to>clock_timestamp()+interval '30 minutes');")
+    def request(trade,revision,kind,details,day,binding=None):
+        return dict(context=running,tradeId=trade,expectedRevision=revision,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
+    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def write(p):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p))
+    def service(trade,revision,anchor,ref,day,binding=None,valid=('2021-01-01','2021-04-01')):
+        return request(trade,revision,'service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=None,validFrom=valid[0],validTo=valid[1],
+            active=True,statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+    def account(trade,day,ref,binding=None):
+        state=c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,**({'bindingId':binding} if binding else {})))['state']
+        return next(a for a in state['accounts'] if a['external_reference']==ref)
+
+    # A balance statement is for a gas day that has ended when it is recorded, and an amendment takes effect from a day that
+    # has not started at its valuation. Both meet only when the amendment is valued before the statement was recorded: here
+    # at the booking frame, with a statement recorded in January.
+    saved=book();trade=saved['tradeId'];old=saved['instrumentId'];first=rows(trade)['rows'][0]['obligationId']
+    write(service(trade,1,first,'synthetic-gap-statement','2021-01-10'))
+    held=account(trade,'2021-01-10','synthetic-gap-statement')
+    write(request(trade,1,'statement',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference='synthetic-gap-statement-day',expectedPreviousId=None,
+        balance='-20',status='final',reportedAt='2021-01-12T00:00:00Z',includedMovementId=None,evidence='Synthetic signed operator statement'),'2021-01-10'))
+    def backdated(effective):return {**amendment(saved,stated(effective,'2021-03-01','3.1'),effective),'context':before}
+    refused(backdated('2021-01-10'),'gas_amendment_operations')
+    # A statement before the effective day stays with the binding that keeps its day.
+    kept=amend(backdated('2021-01-11'))
+    assert kept['revision']==2 and account(trade,'2021-01-10','synthetic-gap-statement',old)['obligation_id']==first
+    print('PASS a statement across an amendment: one on or after the effective day refuses an amendment valued before it was recorded, by name; '
+        'one before it stays with the kept binding',flush=True)
+
+    # An adopted facility plan that allocates a day on or after the effective day refuses the amendment, even once a later
+    # plan has withdrawn the trade; retracting the adoption lifts it. An adopted plan on an earlier day does not refuse it.
+    # A facility ledger is one facility's gas day, shared by every trade, so each case takes a day of its own.
+    query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p "
+          "WHERE code='trader' ON CONFLICT DO NOTHING;")
+    def facility(body,at='2021-02-12T08:00:00Z'):
+        payload=json.dumps(body).replace("'","''")
+        return json.loads(runtime_query(query,manifest,f"SELECT security.resolve_operation_context('{catalog_id}','{at[:10]}',NULL);"
+            f"SELECT security.record_facility_quantity_command('{catalog_id}','{uuid4()}','{payload}'::jsonb,'{at}')::text;").splitlines()[-1])
+    def adopted_plan(trade,obligation,day):
+        ledger=facility(dict(kind='create',obligationId=obligation,day=day,facility='synthetic_gas_point_a'))['ledgerId']
+        source=facility(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'))['revisionId']
+        plan=facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=None,sourceRevisionId=source,evidence='Synthetic allocation statement',
+            allocations=[dict(obligationId=obligation,tradeRevision=1,quantity='100')]))['revisionId']
+        adoption=facility(dict(kind='adopt',ledgerId=ledger,expectedPreviousId=None,planRevisionId=plan,sourceRevisionId=source,evidence='Synthetic accepted final allocation'))['adoptionId']
+        return ledger,source,plan,adoption
+    adopting=book();adopting_trade=adopting['tradeId'];adopting_first=rows(adopting_trade)['rows'][0]['obligationId']
+    ledger,source,plan,adoption=adopted_plan(adopting_trade,adopting_first,'2021-02-08')
+    later_plan=facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=plan,sourceRevisionId=source,evidence='Synthetic withdrawn allocation statement',allocations=[]))['revisionId']
+    refused(amendment(adopting,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_planned')
+    facility(dict(kind='retract_adoption',ledgerId=ledger,expectedPreviousId=adoption,planRevisionId=plan,sourceRevisionId=source,evidence='Synthetic retracted final allocation'))
+    assert amend(amendment(adopting,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))['revision']==2
+    earlier=book();earlier_trade=earlier['tradeId'];earlier_first=rows(earlier_trade)['rows'][0]['obligationId']
+    adopted_plan(earlier_trade,earlier_first,'2021-02-07')
+    assert amend(amendment(earlier,stated('2021-02-08','2021-03-01','3.1'),'2021-02-08'))['revision']==2
+    print('PASS facility adoptions across an amendment: an adopted plan on or after the effective day refuses it by name though a later plan withdrew the trade, '
+        'a retracted adoption does not, and one on an earlier day stays',flush=True)
+
+    # Route allocations: a whole-day native route over synthetic capacity for each day used, as the delivery workbench checks
+    # build it, and the workbench API to allocate a trade's obligation-day to its receipt node.
+    from gas_transport_route_fixture import RouteFixture,identity
+    f=RouteFixture.__new__(RouteFixture)
+    f.query,f.manifest,f.catalog,f.book=query,manifest,catalog_id,terms['bookId']
+    f.context_operation='security.resolve_operation_context'
+    f.at,f.effective='2020-12-19T23:59:59.999999Z','2020-12-19T16:00:00Z'
+    def route_on(day):
+        start=f'{day}T00:00:00Z';end=(datetime.fromisoformat(day)+timedelta(days=1)).strftime('%Y-%m-%dT00:00:00Z')
+        definition=f.definition('synthetic_gap_capacity_'+day)
+        limit=dict(**{'from':start},through=end,maximumPerHour='100')
+        path=next(p for p in definition['paths'] if p['receiptPoint']=='synthetic_gas_point_a')
+        path['limits']=[dict(limit)]
+        definition.update(**{'from':start},through=end,agreement=[dict(limit)],paths=[path],
+            receipts=[dict(point='synthetic_gas_point_a',limits=[dict(limit)])],deliveries=[dict(point='synthetic_gas_point_b',limits=[dict(limit)])])
+        f.record(definition)
+        facts=f.read(definition['entitlementId']);operation=str(uuid4())
+        claim=dict(claimId=identity('gas_transport_claim_v1',operation),pathId=path['pathId'],receiptFrom=start,receiptTo=end,receiptQuantity='100',
+            deliveryFrom=start,deliveryTo=end,deliveryQuantity='100')
+        f.record(dict(kind='plan',entitlementId=definition['entitlementId'],expectedStateVersion=facts['stateVersion'],expectedPreviousId=None,
+            businessKey='synthetic_complete_daily_source',versionId=facts['version']['id'],admissionPolicy='complete_feasible_replacement_v1',
+            evidence='Synthetic daily native capacity claim',claims=[claim]),f.capacity_witness(facts,[claim]),operation=operation)
+        route=identity('gas_transport_route_v1:synthetic_gap_route_'+day,f.book)
+        nodes=[dict(nodeKey=key,nodeId=identity('gas_transport_route_node_v1:'+key,route),role=role,pipeline='test_pipeline_a',zone='synthetic_gas_zone_'+key,point='synthetic_gas_point_'+key)
+               for key,role in [('a','external_receipt_v1'),('b','external_delivery_v1')]]
+        f.route_record(dict(kind='define',routeId=route,expectedStateVersion=0,expectedPreviousId=None,businessKey='synthetic_gap_route_'+day,bookId=f.book,
+            **{k:v for k,v in trade_booking().items() if k.startswith('legalEntity')},referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
+            product='test_gas',quantity='test_gas_quantity',implementation='gas_transport_chosen_uniform_route_v1',fractionBasis='fuel_and_loss_each_fraction_of_gross_receipt_v1',
+            flowShape='one_explicit_uniform_receipt_and_delivery_per_segment_v1',transitLaw='fixed_nonnegative_elapsed_microseconds_v1',
+            nodeBalanceLaw='simultaneous_inflow_equals_outflow_no_storage_v1',junctionPolicy='same_exact_pipeline_point_handoff_v1',membershipPolicy='whole_capacity_plan_stream_exclusive_v1',
+            nodes=sorted(nodes,key=lambda n:n['nodeId']),segments=[dict(segmentKey='ab',segmentId=identity('gas_transport_route_segment_v1:ab',route),
+                entitlementId=definition['entitlementId'],pathId=path['pathId'],fromNodeKey='a',toNodeKey='b',fromNodeId=nodes[0]['nodeId'],toNodeId=nodes[1]['nodeId'],
+                fuelFraction=dict(n='0',d='1'),lossFraction=dict(n='0',d='1'),transitMicroseconds='0')],evidence='Synthetic direct daily route'))
+        facts=f.route_read(route);selection=f.route_plan(facts);operation=str(uuid4())
+        f.route_record(selection,f.route_witness(facts,selection,operation),operation=operation)
+        facts=f.route_read(route)
+        return dict(routeId=route,routePlanId=facts['plans'][0]['id'],routeStateVersion=facts['stateVersion'],receiptNode=nodes[0]['nodeId'],allocationPlanId=None)
+    gas='delivery/workbench/gas-transport'
+    business=dict(effectiveOn='2021-01-15',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
+    def allocate(route,targets,kind='allocate',expected=200):
+        owner=c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['ownerId']
+        body=dict(context=business,ownerId=owner,operationId=str(uuid4()),effectiveAt='2021-01-15T08:00:00Z',command=dict(kind=kind,scopeId=route['routeId'],
+            routePlanId=route['routePlanId'],expectedPreviousId=route['allocationPlanId'],expectedRouteStateVersion=route['routeStateVersion'],policy='exact_terminal_native_interval_v1',
+            allocations=[] if kind=='release' else [dict(nodeId=route['receiptNode'],obligationId=o,tradeRevision=r,day=d,quantity='100') for o,r,d in targets],
+            evidence='Synthetic exact whole-day terminal allocation'))
+        if expected!=200:return c.call(gas+'/preview',body,expected=expected)
+        c.call(gas+'/preview',body)
+        recorded=c.call(gas+'/record',body)
+        route['allocationPlanId']=recorded['outcome']['allocationPlanId']
+        return recorded
+    routed=book();routed_trade=routed['tradeId'];routed_old=routed['instrumentId'];routed_first=rows(routed_trade)['rows'][0]['obligationId']
+    # Its service account runs past the effective day, so the amendment carries it.
+    write(service(routed_trade,1,routed_first,'synthetic-gap-route-service','2021-01-20'))
+    january,february=route_on('2021-01-20'),route_on('2021-02-05')
+    # A route allocation plan on or after the effective day refuses the amendment until it is released; one before it stays.
+    allocate(january,[(routed_first,1,'2021-01-20')]);allocate(february,[(routed_first,1,'2021-02-05')])
+    refused(amendment(routed,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_planned')
+    allocate(february,[],kind='release')
+    routed_new=amend(amendment(routed,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))['instrumentId']
+    routed_successor=rows(routed_trade,binding=routed_new)['rows'][0]['obligationId']
+    print('PASS route allocation plans across an amendment: a current plan on or after the effective day refuses it by name, a released one does not, '
+        'and one on an earlier day stays',flush=True)
+
+    # A kept binding's day is allocated through the route under the latest revision, on the kept obligation; the day the
+    # kept binding no longer governs is allocated only to the successor's obligation.
+    allocate(january,[(routed_first,2,'2021-01-20')])
+    misplaced=allocate(february,[(routed_first,2,'2021-02-05')],expected=(409,422))
+    assert misplaced['code']=='delivery_workbench_target',misplaced
+    allocate(february,[(routed_successor,2,'2021-02-05')])
+    def offered(route):
+        return c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['nominationBatch']
+    held=account(routed_trade,'2021-01-20','synthetic-gap-route-service',routed_old)
+    for route,obligation,day in [(january,routed_first,'2021-01-20'),(february,routed_successor,'2021-02-05')]:
+        entries=offered(route)['entries']
+        assert [(e['obligationId'],e['day'],e['expectedRevision'],[a['id'] for a in e['accounts']]) for e in entries]==[(obligation,day,2,[held['id']])],entries
+    print('PASS a route allocation on a kept binding: its day is allocated under the latest revision to the kept obligation, the day it no longer governs '
+        'refuses by name, and each allocation offers the carried account for its nominations',flush=True)
+
+    # A nomination batch names, for each allocated day, the account that acts on that day's obligation: the carried account
+    # on the kept obligation before the effective day and on the successor's from it. An account opened on the kept binding
+    # after the amendment does not act on the successor's day.
+    write(service(routed_trade,2,routed_first,'synthetic-gap-route-kept','2021-01-20',routed_old,valid=('2021-01-01','2021-02-01')))
+    kept_only=account(routed_trade,'2021-01-20','synthetic-gap-route-kept',routed_old)
+    def batch(route,obligation,day,chosen,ref,expected=200):
+        owner=c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['ownerId']
+        body=dict(operationId=str(uuid4()),ownerId=owner,input=dict(context=running,allocationPlanId=route['allocationPlanId'],profile='complete_allocation_nomination_batch_v1',
+            entries=[dict(obligationId=obligation,tradeId=routed_trade,expectedRevision=2,day=day,details=dict(accountId=chosen['id'],serviceVersionId=chosen['version_id'],
+                externalReference=ref,expectedPreviousId=None,quantity='100',submittedAt='2020-12-31T12:00:00Z',channel='portal',reason='Synthetic manually submitted request',
+                evidence='Synthetic reviewed operator submission'))]))
+        reviewed=c.call(gas+'/nominations/preview',body,expected=expected)
+        if expected!=200:return reviewed
+        return c.call(gas+'/nominations/record',{**body,'previewHash':reviewed['previewHash']})
+    # Its terms end with the kept binding, so it has no terms for the successor's day.
+    mixed=batch(february,routed_successor,'2021-02-05',kept_only,'synthetic-gap-batch-mixed',expected=(409,422))
+    assert mixed['code']=='gas_operations_service',mixed
+    # An account whose terms cover the day but that acts on another trade's obligation is not the allocated day's account.
+    elsewhere=book();elsewhere_first=rows(elsewhere['tradeId'])['rows'][0]['obligationId']
+    write(service(elsewhere['tradeId'],1,elsewhere_first,'synthetic-gap-route-elsewhere','2021-02-05'))
+    foreign=account(elsewhere['tradeId'],'2021-02-05','synthetic-gap-route-elsewhere')
+    crossed=batch(february,routed_successor,'2021-02-05',foreign,'synthetic-gap-batch-crossed',expected=(409,422))
+    assert crossed['code']=='gas_quantity_binding',crossed
+    batch(january,routed_first,'2021-01-20',held,'synthetic-gap-batch-kept')
+    batch(february,routed_successor,'2021-02-05',held,'synthetic-gap-batch-successor')
+    def kind(binding,day):return next(r for r in rows(routed_trade,binding=binding)['rows'] if r['day']==day)['kind']
+    assert kind(routed_old,'2021-01-20')=='nominated' and kind(routed_new,'2021-02-05')=='nominated'
+    requested=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(n.external_reference,m.obligation_id::text,n.account_id::text) ORDER BY n.external_reference)::text "
+        f"FROM trading.delivery_nomination_batch_members m JOIN trading.gas_nomination_requests n ON(n.catalog_id,n.id)=(m.catalog_id,m.nomination_id) "
+        f"WHERE n.external_reference LIKE 'synthetic-gap-batch-%';"))
+    assert requested==[['synthetic-gap-batch-kept',routed_first,held['id']],['synthetic-gap-batch-successor',routed_successor,held['id']]],requested
+    print('PASS a nomination batch for a carried account: the same account nominates the kept obligation before the effective day and the successor from it, '
+        'and an account with no terms for the day, or acting on another trade, refuses by name',flush=True)
+
+    # A route's allocation choices are those its read can see. A trade booked after a knowledge view, at the route's point on
+    # a day its claims carry, is offered in the current view and is unknown to the earlier one, whose choices are unchanged.
+    from check_booked_side_programs import capture_context
+    def knowing():
+        return (f"SELECT security.use_market_context('{catalog_id}','{capture_context(query,manifest,'2021-01-15')}');"
+            f"SELECT security.use_trading_context('{catalog_id}','2021-01-15T23:59:59.999999Z');")
+    view=knowing()
+    def choices(view):
+        return json.loads(runtime_query(query,manifest,view+f"SELECT security.delivery_route_allocation_choices('{catalog_id}','{january['routeId']}')::text;").splitlines()[-1])
+    known=choices(view)
+    assert any(r['obligationId']==routed_first for r in known),known
+    unseen=book()['tradeId']
+    assert any(r['tradeId']==unseen and r['day']=='2021-01-20' for r in choices(knowing()))
+    assert choices(view)==known
+    print('PASS route allocation choices follow their read\'s knowledge: a trade booked after a view is offered in the current view, and the earlier '
+        'view offers what it offered before',flush=True)

@@ -9149,3 +9149,33 @@ reads remain expensive; the caps bound automatic work, not per-page complexity.
 Grouping/pivot aggregation and a new month-boundary policy for operating Sides
 are separate work. The amendment binding selector remains an explicit write
 target; it no longer gates reading schedule records.
+
+## D486 — Route allocation choices are the trades their read can see
+
+Extends D481 and corrects the delivery workbench's route allocation choices.
+The choices of a route node were every booked obligation-day at the node's
+point, direction and product whose native interval equals one of the route's
+claim intervals. Each candidate's facility target was resolved under the gas
+quantity trade check, and a trade the read could not see refused the whole
+read with `gas_quantity_trade`: a trade booked after a pinned knowledge view,
+one whose valuation assignment, reference version or setup the reader cannot
+read, or one whose valuation definition is not in effect on the read's date. A
+historical read could therefore change when a later trade was booked.
+
+Whether a candidate trade is offered is now decided once per trade by
+`security.require_gas_quantity_trade`, as facility quantity choices already do;
+the facility target still repeats that check for each day it resolves. A trade
+it refuses with `gas_quantity_trade` is not a choice; the read offers the trades
+it can see and says nothing of the others. A reader without trade or market
+access is still refused, as the route read already requires both. Naming an
+obligation whose trade the writer cannot see in an allocation still refuses
+with `gas_quantity_trade`. An allocation recorded through the service is no
+longer rolled back because the choices read it repeats afterwards met an
+unrelated trade the writer cannot see.
+
+Rejected. Refusing the read while any unseen trade sits at the node: it would
+disclose that such a trade exists and let later bookings change an earlier
+view's answer. Catching every refusal of the trade check or the facility
+target: only `gas_quantity_trade` is caught, and any other refusal still
+refuses the read. A day whose facility target is missing or ambiguous was
+already skipped before this decision and still is.
