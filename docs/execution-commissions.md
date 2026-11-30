@@ -184,7 +184,7 @@ own line beside gross execution P&L, which stays gross.
 | Owner-selected policies (D484) | Decided 2026-11-29 |
 | Commission calculation (bases, due rules, rounding, unassessed reasons) | Implemented: `src/OpenEtrm.MarketData/Trading/ExecutionCommissions.cs`; `tests/OpenEtrm.MarketData.Checks/ExecutionCommissionChecks.cs` (`--execution-commissions`) |
 | Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0431_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the entry points without brokers are closed to the runtime), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`--execution-brokers-check`) |
-| Commission schedule rows, save/withdraw and reads | Planned |
+| Commission schedule rows, save/withdraw and reads | Implemented: `db/migrations/0432_execution_commission_rows.sql`, `src/OpenEtrm.Api/CommissionSchedule.cs`, the **Broker commissions** card on the Parties page (`web/src/broker-commissions.ts`); `tools/check_execution_commission_schedule.py` |
 | Determination at booking and amendment; Determine commissions | Planned |
 | Cash obligation, value and P&L line | Planned |
 | Ticket, schedule editor and agent tools | Planned |
