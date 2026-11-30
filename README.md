@@ -71,12 +71,15 @@ recorded in [the plan](docs/plan.md).
 - **Physical LNG:** future cargo booking with separate loading/discharge terms,
   explicit discharge-energy quantity or retained mass-to-energy conversion,
   Incoterms and fixed consideration. Retained trading views and interactive/queued
-  risk support contractual PV before loading starts; cargo actuals and settlement
-  remain work. See [the bounded cargo contract](docs/physical-lng.md)
+  risk support contractual PV before loading starts. The selected certified cash
+  profile adds certificates, fixed-price cash, freight, handling and corrections;
+  legacy bookings retain forecast-only terms. See [the bounded cargo contract](docs/physical-lng.md)
+  and [certified cargo cash](docs/lng-certified-cash.md).
 - **Physical operations:** gas and crude workflows are worked under
   **Scheduling**, which lists one desk at a time: Gas, Power, Crude or LNG.
   Gas, crude and LNG share a read-only delivery grid with native
-  intervals, quantities and source status; LNG operational actions remain TBD.
+  intervals, quantities and source status. LNG certificate and billing actions
+  are available only for bookings under the certified cargo cash profile.
   The delivery workbench links chosen gas routes to booked delivery quantities and
   can prepare reviewed batches of manual nominations. See [physical operations](docs/physical-workspace.md),
   the [delivery grid](docs/physical-delivery-view.md) and the [workbench](docs/delivery-workbench.md).
