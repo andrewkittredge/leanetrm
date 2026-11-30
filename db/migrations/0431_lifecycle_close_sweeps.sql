@@ -482,6 +482,24 @@ BEGIN
  RETURN jsonb_build_object('outcome',response,'authorityUntil',until_at);
 END$$;
 
+-- What the enrollment form may choose from: the catalog's close sessions, books visible now, the latest revision of
+-- each futures margin policy and the caller's enrollment permissions. Saving checks every choice again.
+CREATE FUNCTION automation.close_sweep_choices(catalog uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE at timestamptz=clock_timestamp();context uuid;BEGIN
+ IF NOT security.market_access(catalog,'ReadMarketData') OR NOT security.trading_access(catalog,'ReadTrades') THEN RAISE EXCEPTION 'job_denied' USING ERRCODE='42501';END IF;
+ context=security.resolve_operation_context(catalog,(at AT TIME ZONE 'UTC')::date,NULL);
+ RETURN jsonb_build_object(
+  'sessions',(SELECT coalesce(jsonb_agg(jsonb_build_object('code',s.code,'name',s.name) ORDER BY s.name,s.code),'[]'::jsonb) FROM market_data.close_sessions s WHERE s.catalog_id=catalog),
+  'books',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',b.id,'name',b.name) ORDER BY b.name,b.id),'[]'::jsonb) FROM trading.books b
+   WHERE b.catalog_id=catalog AND security.ppa_visible_at(catalog,b.publication_order,b.effective_at,context,at)),
+  'futuresPolicies',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',p.id,'revision',p.revision,'mode',p.mode,'fromAt',p.from_at,'untilAt',p.until_at) ORDER BY p.mode,p.id),'[]'::jsonb)
+   FROM(SELECT DISTINCT ON(a.id) a.* FROM lifecycle.action_policies a WHERE a.catalog_id=catalog AND a.action='futures.margin' ORDER BY a.id,a.revision DESC)p),
+  'canEnroll',security.has_permission('RunJobs') AND security.has_permission('AmendTrade'),
+  'canSweepOptions',security.has_permission('BookTrade'),
+  'canDeliverPhysically',security.has_permission('ReadGasOwnedHoldings') AND security.has_permission('RecordGasOwnedHoldings'));
+END$$;
+
 ALTER TABLE automation.lifecycle_profiles DROP CONSTRAINT lifecycle_profiles_check;
 ALTER TABLE automation.lifecycle_profiles ALTER COLUMN policy_id DROP NOT NULL;
 ALTER TABLE automation.lifecycle_profiles ALTER COLUMN policy_revision DROP NOT NULL;
@@ -1014,10 +1032,10 @@ END$function$;
 
 DO $$DECLARE f record;BEGIN
  FOR f IN SELECT p.oid::regprocedure signature,p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-  WHERE n.nspname='automation' AND p.proname IN('close_sweep_source','require_close_sweep_enrollment','close_sweep_close','close_sweep_candidates','close_sweep_scan_outcome','require_close_sweep_scan_result','close_sweep_dispatch_parent','run_close_sweep_page','close_sweep_report','seal_close_sweep_scan','seal_close_sweep_child','save_close_sweep_enrollment') LOOP
+  WHERE n.nspname='automation' AND p.proname IN('close_sweep_source','require_close_sweep_enrollment','close_sweep_close','close_sweep_candidates','close_sweep_scan_outcome','require_close_sweep_scan_result','close_sweep_dispatch_parent','run_close_sweep_page','close_sweep_report','seal_close_sweep_scan','seal_close_sweep_child','save_close_sweep_enrollment','close_sweep_choices') LOOP
   EXECUTE format('ALTER FUNCTION %s OWNER TO openetrm_security_owner',f.signature);
   EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,openetrm_runtime,openetrm_risk_worker,openetrm_scheduler',f.signature);
-  IF f.proname IN('save_close_sweep_enrollment','run_close_sweep_page') THEN
+  IF f.proname IN('save_close_sweep_enrollment','run_close_sweep_page','close_sweep_choices') THEN
    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO openetrm_runtime',f.signature);
   END IF;
  END LOOP;

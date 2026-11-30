@@ -138,6 +138,9 @@ def checks(query,manifest):
     refused(option_enrollment(**{'to':(day+timedelta(days=400)).isoformat()}),'close_sweep_enrollment')
     refused(option_enrollment(session='synthetic_missing_session'),'close_session')
     refused(option_enrollment(physicalDelivery=None),'close_sweep_enrollment')
+    choices=json.loads(call(f"SELECT automation.close_sweep_choices('{catalog}')::text;"))
+    assert 'synthetic_option_task_close' in [x['code'] for x in choices['sessions']] and prepared['book'] in [x['id'] for x in choices['books']],choices
+    assert [(x['id'],x['revision'],x['mode']) for x in choices['futuresPolicies']]==[(futures_policy['policyId'],1,'review')] and choices['canEnroll'] and choices['canSweepOptions'],choices
     body=option_enrollment();saved=enroll(body)
     assert enroll(body)==saved,'A repeated enrollment request recorded another outcome'
     retried=json.loads(json.dumps(body));retried['source']['pageLimit']=7
