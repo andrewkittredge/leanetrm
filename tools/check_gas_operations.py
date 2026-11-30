@@ -64,7 +64,10 @@ def counted_revision_reads(query):
             DROP FUNCTION public.synthetic_gas_revision_read();DROP SEQUENCE public.synthetic_gas_revision_reads;""")
 
 
-def run_checks(url, query, manifest):
+def run_checks(url, query, manifest, probe_database=True):
+    """Records the synthetic gas operations history and checks it. `probe_database` adds the checks that alter schema or
+    authority, or count reads across sessions. They need the database to themselves, so the interactive demo, which an
+    open page may be reading, records the history without them."""
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     principal=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
     for role in ['gas_operator','gas_service_admin']:
@@ -99,7 +102,7 @@ def run_checks(url, query, manifest):
                     side['values'].update(cash_share='1',cash_part='whole',cash_start='2021-01-10',cash_end='2021-01-12',cash_stage='delivery',cash_price='3',cash_payment_at='2021-02-02T00:00:00Z')
         legs=[{'draft':d,'definitionRevisionId':c.call('tickets/preview',{'context':before,'draft':d})['source']['definitionRevisionId']} for d in drafts]
         command={'context':before,'operationId':str(uuid4()),'tickets':legs,**selection}
-        if agreements=='separate_confirmations':
+        if agreements=='separate_confirmations' and probe_database:
             # Fail during the second native publication in this disposable database.
             import hashlib
             from uuid import UUID
@@ -133,16 +136,21 @@ def run_checks(url, query, manifest):
     terms={**before,**trade_booking(),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'definitionRevisionId':point['definitionRevisionId'],'gasSetupId':catalog['gasSetupId'],'discounting':False,'profile':'fixed_gas_composition_v1',
       'physicalSides':[{'code':'receipt','pipeline':point['pipeline'],'zone':point['zone'],'deliveryPoint':point['deliveryPoint'],'product':point['product'],'direction':'receive','deliveryFrom':'2021-01-01','deliveryTo':'2021-01-03','quantityBasis':'per_operating_day','quantity':'100','link':None,'calendarPolicy':side_calendar_policy(reference,delivery=True,observation=False,payment=False)}],
       'cashSides':[{'code':'payment','role':'consideration','share':'1','direction':'pay','source':'receipt','stage':'delivery','price':'3','tariffCode':None,'paymentAt':'2021-02-02T00:00:00Z','calendarPolicy':side_calendar_policy(reference,delivery=True,observation=False,payment=True)}]}
-    # A position's details show its own location booking. Trades outside that booking add no revision reads.
-    with counted_revision_reads(query) as revisions_read:
-        def linked_details():
-            started=revisions_read();shown=details(receipt['saleTradeId'])['confirmations']
-            return shown,revisions_read()-started
-        confirmations,reads=linked_details()
-        booked=[c.call('gas/composition/book',{**terms,'operationId':str(uuid4())}) for _ in range(2)]
-        unchanged,reads_after=linked_details()
-        assert unchanged==confirmations and reads_after<=reads,(reads,reads_after)
-    print(f'PASS a linked gas position reads {reads_after} trade revisions for its details; two unrelated bookings add none',flush=True)
+    def book_unrelated():
+        return [c.call('gas/composition/book',{**terms,'operationId':str(uuid4())}) for _ in range(2)]
+    if probe_database:
+        # A position's details show its own location booking. Trades outside that booking add no revision reads.
+        with counted_revision_reads(query) as revisions_read:
+            def linked_details():
+                started=revisions_read();shown=details(receipt['saleTradeId'])['confirmations']
+                return shown,revisions_read()-started
+            confirmations,reads=linked_details()
+            booked=book_unrelated()
+            unchanged,reads_after=linked_details()
+            assert unchanged==confirmations and reads_after<=reads,(reads,reads_after)
+        print(f'PASS a linked gas position reads {reads_after} trade revisions for its details; two unrelated bookings add none',flush=True)
+    else:
+        booked=book_unrelated()
     trades=[b['tradeId'] for b in booked];day='2021-01-01'
     obligations=[c.call('gas/quantities/read',dict(context=after,tradeId=t,selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId'] for t in trades]
     def state(trade=trades[0],context=after):
@@ -250,8 +258,9 @@ def run_checks(url, query, manifest):
     historical={**command,'preview':{**transfer,'context':historic}}
     raw=json.dumps(historical).replace("'","''")
     runtime_query(query,manifest,f"DO $$BEGIN BEGIN PERFORM security.record_gas_operations('{manifest['catalogId']}','{raw}'::jsonb,'2021-01-15T08:00:00Z','{certificate}','{{}}');RAISE EXCEPTION 'historical_write_accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'historical_read_only' THEN RAISE;END IF;END;END$$;")
-    from check_gas_operations_authority import check as check_authority
-    check_authority(query,manifest,ncommand,command,basis,certificate)
+    if probe_database:
+        from check_gas_operations_authority import check as check_authority
+        check_authority(query,manifest,ncommand,command,basis,certificate)
     from concurrent.futures import ThreadPoolExecutor
     other=PreviewClient(url);other.bootstrap();other.call('profile',{'profile':'trader'})
     other_context={**after,'snapshotId':january_delivery_frame(other.call('workspace'))}
@@ -283,7 +292,8 @@ def run_checks(url, query, manifest):
     original_cp=next(r for r in state()['state']['responses'] if r['imbalance_id']==t['id'] and r['side']=='counterparty')
     write(response(t['id'],'imbalance','counterparty',None,'rejected',original_cp['id']))
     assert state()['state']['imbalanceApplications'][0]['id']==accepted['id']
-    runtime_query(query,manifest,f"DO $$BEGIN IF EXISTS(SELECT 1 FROM trading.gas_service_accounts) OR EXISTS(SELECT 1 FROM trading.gas_balance_statements) OR EXISTS(SELECT 1 FROM trading.gas_account_movements) THEN RAISE EXCEPTION 'private_gas_operations_leaked';END IF;END$$;",profile='risk',prefix="CREATE POLICY gas_ops_test_wide ON trading.gas_balance_statements FOR SELECT TO openetrm_runtime USING(true);",commit=False)
+    if probe_database:
+        runtime_query(query,manifest,f"DO $$BEGIN IF EXISTS(SELECT 1 FROM trading.gas_service_accounts) OR EXISTS(SELECT 1 FROM trading.gas_balance_statements) OR EXISTS(SELECT 1 FROM trading.gas_account_movements) THEN RAISE EXCEPTION 'private_gas_operations_leaked';END IF;END$$;",profile='risk',prefix="CREATE POLICY gas_ops_test_wide ON trading.gas_balance_statements FOR SELECT TO openetrm_runtime USING(true);",commit=False)
     runtime_query(query,manifest,f"DO $$BEGIN IF security.trading_access('{manifest['catalogId']}','ReadTrades') IS NOT TRUE THEN RAISE EXCEPTION 'ordinary_trade_reader_required';END IF;IF security.gas_movement_visible('{manifest['catalogId']}','{accepted['id']}','{accounts[0]['id']}') IS NOT FALSE THEN RAISE EXCEPTION 'private_movement_metadata_leaked';END IF;END$$;",profile='risk')
     # Immutable facts, exact prefix FK and independent permissions are exercised on stock PG.
     query("DO $$BEGIN UPDATE trading.gas_balance_statements SET balance=42;RAISE EXCEPTION 'mutable statement';EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END$$;")
@@ -296,7 +306,8 @@ def run_checks(url, query, manifest):
     c.call('profile',{'profile':'trader'})
     current_account=next(a for a in state()['state']['accounts'] if a['id']==accounts[0]['id'])
     write({**service,'details':{**service['details'],'expectedPreviousId':current_account['version_id'],'active':True,'evidence':'Synthetic reviewed service reactivation'}})
-    from check_physical_operations import directory_checks
-    directory_checks(c,after,query,trades[0],manifest)
-    print('PASS gas operations: service scope, before/intra/retro, scheduling cuts, explicit adoption, stale heads, statement coverage, paired transfer, cash, concurrency, revisions, history and recovery')
+    if probe_database:
+        from check_physical_operations import directory_checks
+        directory_checks(c,after,query,trades[0],manifest)
+        print('PASS gas operations: service scope, before/intra/retro, scheduling cuts, explicit adoption, stale heads, statement coverage, paired transfer, cash, concurrency, revisions, history and recovery')
     return dict(tradeId=trades[0],bindingId=booked[0]['bindingId'] if 'bindingId' in booked[0] else query(f"SELECT instrument_id FROM trading.gas_trade_revisions WHERE trade_id='{trades[0]}' AND revision=1;"),context=after,accountId=accounts[0]['id'])

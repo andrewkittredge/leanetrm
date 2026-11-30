@@ -9,6 +9,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from custom_curve_fixture import prepare
 from demo_date_plan import verify_instrument_dates
+from ppa_fixture import prepare as prepare_ppa
+import interval_curve_fixture
+import ppa_fixture
+import preview_fixture
 
 PILLARS = ['2021-01-18', '2021-06-18']
 PLAN = {
@@ -54,6 +58,29 @@ class CustomCurveFixtureTests(unittest.TestCase):
                 added = re.findall(r"INSERT INTO market_data\.contracts VALUES\('[^']+','[^']+','([^']+)'", market)
                 self.assertTrue(added)
                 self.assertCountEqual(manifest['contractsOutsideDatePlan'], added)
+
+
+class PpaFixtureTests(unittest.TestCase):
+    MARKET = "UPDATE ref_data.revisions SET a=1;UPDATE market_data.revisions SET b=1;COMMIT;"
+
+    def test_declares_exactly_the_contracts_it_adds_beside_those_already_declared(self):
+        manifest = {'frames': [{'observationIds': [], 'curveContracts': {}}], 'intervalCurves': {'capacity': 'synthetic_capacity'},
+                    'contractsOutsideDatePlan': ['earlier-fixture-contract']}
+        _, market, _, prepared = prepare_ppa('', self.MARKET, '', manifest)
+        added = re.findall(r"INSERT INTO market_data\.contracts VALUES\('[^']+','[^']+','([^']+)'", market)
+        self.assertEqual(len(added), 3)
+        self.assertCountEqual(prepared['contractsOutsideDatePlan'], ['earlier-fixture-contract', *added])
+        self.assertEqual(manifest['contractsOutsideDatePlan'], ['earlier-fixture-contract'], 'The caller\'s manifest is left unchanged.')
+
+
+class ComposedPpaFixtureTests(unittest.TestCase):
+    def test_every_contract_the_interval_and_ppa_fixtures_add_is_declared_outside_the_plan(self):
+        contracts = lambda sql: re.findall(r"INSERT INTO market_data\.contracts VALUES ?\('[^']+','[^']+','([^']+)'", sql)
+        base = preview_fixture.fixture(ROOT)
+        inputs = ppa_fixture.prepare(*interval_curve_fixture.prepare(*base))
+        added = set(contracts(inputs[1])) - set(contracts(base[1]))
+        self.assertGreater(len(added), 3)
+        self.assertCountEqual(inputs[3]['contractsOutsideDatePlan'], added)
 
 
 if __name__ == '__main__':

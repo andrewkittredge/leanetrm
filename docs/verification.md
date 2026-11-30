@@ -283,6 +283,107 @@ which acts on another obligation of the same trade; such an account cannot be
 configured, since terms cannot run past the binding they are recorded on and an
 account carries only onto its own successor.
 
+## Gas demo seeding beside a reader (2026-11-29)
+
+The gas operations demo failed once during seeding with a PostgreSQL deadlock
+while its page was open.
+
+- The delivery authority check changed a `ref_data.units` policy and then roles
+  in one transaction. An authorized read locks the security epoch before the
+  tables it reads, so the two could wait on each other. The check now takes the
+  epoch first, in setup and restore. Its setup runs beside a reader that holds
+  the epoch until the change waits for it; with the previous order that run fails
+  with `deadlock detected`.
+- With a client reading the preview during seeding, the demo then failed on the
+  check that counts trade revision reads across sessions. The demo now records
+  the operations history without the checks that alter schema or authority or
+  count reads across sessions. `--gas-operations-check` still runs them.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, on synthetic data
+in disposable databases. These are local results. The reading client repeated the
+workspace, physical directory and gas quantity requests throughout startup; it
+did not write. No automated check seeds a demo or reads it while it seeds.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| The same, with the setup locking units before the epoch | Failed with `deadlock detected`, as intended |
+| `tools/run_preview.py --check --physical-crude-check` | Passed, 97 printed checks |
+| `--with-gas-operations-demo` with the reading client, four runs | Started; every request made once the API answered succeeded |
+| `--with-gas-basis-demo`, `--with-ppa`, and `--with-ppa --with-custom-curves`, each with the reading client | Started; every request made once the API answered succeeded |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests, before the last edit to the delivery authority check, which they do not import |
+
+## Batch read bounds on never-analysed tables (2026-11-29)
+
+A [hosted database group](https://github.com/zerodrift/leanetrm/actions/runs/46317844364)
+failed the reference version tuple bound with 358 event and receipt tuples read
+for seventeen market revisions, on a change that does not reach that check.
+Running `ANALYZE` on the check's three small tables before a measurement
+reproduces a failure: PostgreSQL then reads them sequentially, which is the
+cheaper plan at 178 rows. Automatic analysis takes those statistics at a time
+that varies between runs. `tools/check_observation_batch_reads.py` now starts its
+disposable cluster with automatic analysis off and requires that setting before
+measuring. The bounds therefore say nothing about plans chosen from statistics.
+
+On macOS (arm64) with PostgreSQL 18, the exact lookup that migration 0249
+replaced also stays within the bound, so this local run does not show that the
+check would detect its return. The whole check passed with 35 printed checks.
+
+## Interactive demo seeds (2026-11-29)
+
+Four interactive previews stopped before serving. The checks did not take these
+paths together, so they passed while the demos failed.
+
+- Both gas demos: the partial 15 January frame was a shallow copy of the 08:00
+  frame, so a fixture that adds to every frame pinned its series twice in one
+  close. Each frame now owns its pins and members.
+- Both PPA demos: the PPA and interval fixtures date their contracts themselves
+  without declaring it, so the demo date plan check refused them. Each fixture
+  now declares the contracts its own SQL inserts, and the preview excludes every
+  declared contract from that check.
+- The gas operations demo then failed on two interactions with the gas basis
+  demo it includes. The operations history checks delivery-point totals that the
+  basis demo's trades share, so it now loads first. It records a second
+  agreement with a counterparty, so the basis demo names its framework agreement
+  when a booking asks which applies.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, .NET SDK 10.0.402
+and Node 24.22.3, on synthetic data in disposable databases. These are local
+results. "Started" means the preview seeded and reported its address; its screens
+were not tested by these runs. Other interactive seed flags were not tried.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --with-gas-basis-demo` | Started |
+| `tools/run_preview.py --with-gas-operations-demo` | Started |
+| `tools/run_preview.py --with-ppa` | Started |
+| `tools/run_preview.py --with-ppa --with-custom-curves` | Started |
+| `tools/run_preview.py --check --gas-basis-demo-check` | Passed, 91 printed checks |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests |
+
+### Interactive reads during gas seeding
+
+Interactive gas operations seeding omits fault injection, cross-session read
+counters, authority-expiry probes and temporary policy changes. The ordinary
+gas operations check still runs those probes. The delivery authority probe takes
+the security epoch lock before changing unit-table policies, matching authorized
+readers' lock order in both setup and cleanup. Setup runs beside a reader that
+holds the epoch and reads units after the exact setup session is observed
+waiting.
+
+The follow-up on the same local toolchain passed:
+
+- `tools/run_preview.py --check --gas-operations-check`: 101 printed checks,
+  including the retained authority-expiry probes and concurrent probe setup.
+- `python3 -m unittest discover -s tests`: 221 tests.
+- `--with-gas-operations-demo` with concurrent reads during startup: 28 workspace,
+  28 physical-directory and 46 gas-quantity requests succeeded. The preview
+  completed seeding and stayed available.
+- Manual Chrome verification: the Trader blotter and Trade deliveries listed ten
+  seeded trades. Filtering to one trade and opening Delivery showed both contract
+  days. At the selected December close these show contractual quantities; this
+  browser check does not assert later operational history.
+
 ## Operating records as tables and storage facility overview (D483, local)
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,

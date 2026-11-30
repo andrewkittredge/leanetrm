@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from preview_fixture import CAT, REV, R, M, TENANT, WORKSPACE, identity
 from interval_curve_fixture import SHAPED, MARKED, EDITOR
+from demo_date_plan import declare_outside_plan
 
 ASSETS=('test_asset_a','test_asset_b')
 FROM, SWITCH, TO='2020-01-01T05:00:00Z','2031-11-15T05:00:00Z','2032-01-01T05:00:00Z'
@@ -80,6 +81,7 @@ def prepare(reference, market, security, manifest):
     market=market.rsplit('COMMIT;',1)[0]+f"\nINSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REV}','{sid}',{R},'fixture','synthetic_rec_2031','1','trader_mark','final','2020-11-01T16:00:00Z','{now}',5,NULL);\nCOMMIT;\n"
     for frame in manifest['frames']:
         frame['observationIds'].append(oid);frame['curveContracts'][rec]=[cid]
+    declare_outside_plan(manifest,'\n'.join(definitions))
     manifest['ppa']={'assets':list(ASSETS),'sources':sources,'series':series,'from':FROM,'switch':SWITCH,'to':TO,
                      'paymentIndexes':payment_indexes,'assignments':assignments,'location':'test_hub_a','certificateCurve':rec,'capacityCurve':manifest['intervalCurves']['capacity']}
     return reference,market,security,manifest
