@@ -260,7 +260,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   const expiryIndex=fitted.surface.expiries.findIndex(e=>e.expiryAt===solved.series.expiryAt);
   await check('the hovered series is highlighted in its expiry\'s smile and fills the shared readout',
    `(()=>{${inPage}const smile=document.querySelectorAll('#vol-smiles .vol-smile')[${expiryIndex}];
-    return smile.dataset.linked===${q(solved.series.code)}&&term('Series')===${q(solved.series.code)}&&term('Strike')===${q(solved.series.strike)}&&/^-?\\d+\\.\\d{4}$/.test(term('k'))&&
+    return smile.dataset.linked===${q(solved.series.code)}&&term('Right')===${q(solved.series.right==='call'?'Call':'Put')}&&term('Strike')===${q(solved.series.strike)}&&term('Expiry').startsWith(smile.querySelector('h4').textContent)&&/^-?\\d+\\.\\d{4}$/.test(term('Log-moneyness'))&&
      asPoints(term('Market'),${q(solved.series.marketVolatility)})&&asPoints(term('Fitted'),${q(solved.fitted)})&&asPoints(term('Rich / cheap'),${q(solved.richCheap)});})()`,
    "[document.querySelector('#vol-readout').innerText,[...document.querySelectorAll('#vol-smiles .vol-smile')].map(s=>s.dataset.linked)]");
   await check('each smile header shows its RMS and maximum residual as volatility points',
@@ -359,7 +359,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await settled(`${canvas3d}.dataset.linked===${q(other.series.code)}`,5000);
   await check('hovering a stalk in the 3D view highlights its series in the heat map, its smile and the readout',
    `(async()=>{${inPage}const d=${heat}.getModel().getSeriesByIndex(0).getData(),el=d.getItemGraphicEl(d.indexOfName(${q(other.series.code)}));
-    return !!el&&el.currentStates.includes('emphasis')&&term('Series')===${q(other.series.code)}&&document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].dataset.linked===${q(other.series.code)};})()`,
+    return !!el&&el.currentStates.includes('emphasis')&&term('Right')===${q(other.series.right==='call'?'Call':'Put')}&&term('Strike')===${q(other.series.strike)}&&term('Expiry').startsWith(document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].querySelector('h4').textContent)&&document.querySelectorAll('#vol-smiles .vol-smile')[${otherIndex}].dataset.linked===${q(other.series.code)};})()`,
    `(async()=>{const d=${heat}.getModel().getSeriesByIndex(0).getData(),el=d.getItemGraphicEl(d.indexOfName(${q(other.series.code)}));return [el?.currentStates,document.querySelector('#vol-readout').innerText];})()`);
   await picture('vol-surface-fitted');
   // A refit's job is checked on only while its product is shown; the next product's stored revision is flagged as having revised inputs.
@@ -401,7 +401,8 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   const gapped=(await lastRead()).answer;
   const gap=gapped.surface.expiries.findIndex(e=>e.status!=='fitted');
   if(gap<0)throw Error('The unsettled close fitted every nymex_lo expiry.');
-  const reason=gapped.surface.expiries[gap].status;
+  const reason='Too few solved strikes on both sides of the futures price to fit this expiry';
+  await check('the unsettled expiry retains its exact insufficient-strikes status',q(gapped.surface.expiries[gap].status==='vol_fit_insufficient_strikes'));
   const gapSeries=gapped.surface.series.find(s=>s.series.expiryAt===gapped.surface.expiries[gap].expiryAt);
   const rowTip=await hover(gapped.surface,gapSeries.series.expiryAt,gapSeries.series.strike,gapSeries.series.right);
   await check('the expiry without a fit shows its reason in the heat map and in its smile',

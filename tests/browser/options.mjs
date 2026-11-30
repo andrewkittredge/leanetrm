@@ -100,7 +100,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
    `(cells=>cells.length>=${absent}&&cells.every(td=>td.textContent==='—'&&td.title.length>0))([...document.querySelectorAll('#options-chain td.options-missing-figure')])`,
    "[...document.querySelectorAll('#options-chain td.options-missing-figure')].map(td=>[td.dataset.series,td.title]).slice(0,5)");
   await check('the page states what its figures are and that Risk reports keep their own',
-   "/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/Sensitivities use the option model/.test(document.querySelector('#options-basis').textContent)&&/Risk reports keep their own calculations/.test(document.querySelector('#options-basis').textContent)");
+   `${q(surface.sensitivities.policy==='option_sensitivities_layers_v1')}&&/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/Sensitivities use the option model; Risk reports keep their own calculations[.]/.test(document.querySelector('#options-basis').textContent)`);
   await check('the chain fits the page width',fitsWidth);
 
   await click(`#options-chain td[data-series="${call.series.code}"]`);
@@ -109,8 +109,8 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
     document.querySelectorAll('#options-chain td.options-selected').length===7`,"document.querySelector('#options-readout').textContent");
   await click('#options-open-surface');
   await settled(`document.querySelector('#page-title').textContent==='Vol surfaces'&&document.querySelector('.vol-product-card[aria-pressed=true]')?.dataset.product==='nymex_on'&&
-   document.querySelector('#vol-readout').textContent.includes(${q(call.series.code)})`,30000);
-  await check('Open on Vol surfaces opens the product\'s surface with the series highlighted',`!!document.querySelector('#vol-open-chain')`);
+   [...document.querySelectorAll('#vol-smiles .vol-smile')].some(s=>s.dataset.linked===${q(call.series.code)}&&s.dataset.expiry===${q(call.series.expiryAt)})`,30000);
+  await check('Open on Vol surfaces opens the product\'s surface with the series highlighted',`(()=>{const facts=Object.fromEntries([...document.querySelectorAll('#vol-readout dt')].map(t=>[t.textContent,t.nextElementSibling.textContent]));return !!document.querySelector('#vol-open-chain')&&facts.Right==='Call'&&facts.Strike===${q(call.series.strike)}&&!document.querySelector('#vol-readout').textContent.includes(${q(call.series.code)});})()`);
   // The surface links back to the series' row in its expiry's chain.
   await click('#vol-open-chain');
   await settled(`document.querySelector('#page-title').textContent==='Options'&&${state}==='fitted'&&document.querySelectorAll('#options-chain td.options-selected').length===7`,30000);
@@ -128,7 +128,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
   await check('opening a selected option ticket needs no portfolio valuation',"window.optionEntryValuations.length===0&&document.querySelector('#error').hidden","window.optionEntryValuations");
   await check('Book opens the option ticket on that series, with no execution terms filled in',
    `document.querySelector('#option-right').value===${q(call.series.right)}&&Number(document.querySelector('#option-strike').value)===${Number(call.series.strike)}&&
-    document.querySelector('#option-underlying').value===${q(call.series.underlyingCode)}&&document.querySelector('#option-page').textContent.includes(${q(call.series.code)})&&
+    document.querySelector('#option-underlying').value===${q(call.series.underlyingCode)}&&[...document.querySelectorAll('#option-page .option-fact')].some(f=>f.querySelector('.option-fact-label').textContent==='Series'&&f.querySelector('.option-fact-value').textContent===${q('Call '+call.series.strike)})&&
     ['#option-side','#option-lots','#option-premium'].every(id=>document.querySelector(id).value==='')`,
    "['exchange','commodity','underlying','right','strike','side','lots','premium'].map(id=>document.querySelector('#option-'+id)?.value)");
   await evaluate('window.refuseOptionEntryValuation=false');await click('#nav-options');await choose('nymex_on');
@@ -188,7 +188,11 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
   await enter('#options-strategy-points','11');
   await click('.options-template[data-template=straddle]');
   await settled(`${strategy}==='analysed'||${strategy}==='refused'`,60000);
-  const money=offer.answer.atTheMoneyStrike;
+  const straddle=offer.answer.templates.find(t=>t.id==='straddle').legs;
+  const money=Number(offer.answer.atTheMoneyStrike);
+  await check('the straddle buys one call and one put at the stated at-the-money strike and their settlements',
+   q(straddle.length===2&&straddle[0].right==='call'&&straddle[1].right==='put'&&straddle.every(leg=>leg.side==='buy'&&Number(leg.strike)===money&&
+    Number(leg.entryPrice)===Number(surface.series.find(s=>s.series.code===leg.series)?.series.settlement))));
   const cash=await evaluate(`(()=>{
    const answer=${calls('options/strategy/analyze')}.at(-1).answer;
    const formats=${calls('amounts/display')}.filter(c=>c.status===200&&Array.isArray(c.body)&&Array.isArray(c.answer)&&c.body.length===c.answer.length).flatMap(c=>c.body.map((r,i)=>({...r,text:c.answer[i]})));
@@ -196,15 +200,16 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
    return {premium:money(answer.expiry.netPremium.amount),loss:money(answer.expiry.maximumLoss.amount)};
   })()`);
   await check('a straddle is analysed: two legs at the money at their settlements, the payoff drawn, and the premium, extremes and breakevens stated',
-   `${strategy}==='analysed'&&[...document.querySelectorAll('#options-strategy-legs tbody tr')].map(r=>r.dataset.side+' '+r.querySelector('.options-leg-name').textContent).join()===${q(`buy ${Number(money)} call,buy ${Number(money)} put`)}&&
-    [...document.querySelectorAll('#options-strategy-legs .options-leg-entry')].every(i=>Number(i.value)>0)&&!!document.querySelector('#options-strategy-chart canvas')&&
+   `${strategy}==='analysed'&&JSON.stringify([...document.querySelectorAll('#options-strategy-legs tbody tr')].map(r=>[r.dataset.series,r.dataset.side,r.querySelector('.options-leg-contract').textContent]))===${q(JSON.stringify(straddle.map(leg=>[leg.series,leg.side,(leg.right==='call'?'Call':'Put')+' '+leg.strike])))}&&
+    [...document.querySelectorAll('#options-strategy-legs tbody tr')].every((r,i)=>r.querySelector('.options-leg-entry').value===${q(straddle.map(leg=>leg.entryPrice))}[i]&&Number(r.querySelector('.options-leg-entry').value)>0)&&!!document.querySelector('#options-strategy-chart canvas')&&
     (card=>card.includes('Net premium Debit '+${q(cash.premium)})&&/Maximum profit\\s*Unbounded/.test(card)&&card.includes('Maximum loss '+${q(cash.loss)})&&/Breakevens\\s*[\\d.]+ · [\\d.]+/.test(card))(document.querySelector('#options-strategy-analysis').innerText.replace(/\\s+/g,' '))&&
     document.querySelectorAll('#options-strategy-tiles .options-tile').length===5&&/At expiry/.test(document.querySelector('#options-strategy-chart .options-strategy-plot').getAttribute('aria-label'))`,
    `[${strategy},${q(cash)},document.querySelector('#options-strategy-message').textContent,document.querySelector('#options-strategy-analysis').innerText,document.querySelector('#options-strategy-legs').innerText]`);
   await check('each leg shows its implied volatility and delta, or a dash that says why, and a strategy figure that is missing says why',
    `[...document.querySelectorAll('#options-strategy-legs .options-leg-figure')].every(td=>td.textContent==='—'?td.title.length>0:/^-?[\\d.]+%?$/.test(td.textContent))&&
     [...document.querySelectorAll('#options-strategy-tiles .options-tile')].every(t=>t.querySelector('.options-tile-value').textContent==='—'?t.title.length>0:/^-?[\\d,.]+$/.test(t.querySelector('.options-tile-value').textContent))&&
-    /Option Expiry Exercise Value · Version 1/.test(document.querySelector('#options-strategy-basis').textContent)&&/Risk reports keep theirs/.test(document.querySelector('#options-strategy-basis').textContent)`,
+    (a=>a.expiry.rule==='option_expiry_exercise_value_v1'&&a.policies.sensitivities.policy==='option_sensitivities_layers_v1')(${calls('options/strategy/analyze')}.at(-1).answer)&&
+    /At expiry an option in the money is exercised and worth its intrinsic value/.test(document.querySelector('#options-strategy-basis').textContent)&&/Risk reports keep their own calculations/.test(document.querySelector('#options-strategy-basis').textContent)`,
    "[document.querySelector('#options-strategy-legs').innerText,document.querySelector('#options-strategy-tiles').innerText]");
   await check('the dated curve at the valuation instant is drawn beside the expiry payoff, or the page says why there is none',
    `(label=>/Valuation/.test(label)||!!document.querySelector('#options-strategy-refused'))(document.querySelector('#options-strategy-chart .options-strategy-plot').getAttribute('aria-label'))`,

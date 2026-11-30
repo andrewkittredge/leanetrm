@@ -45,6 +45,11 @@ const businessLabels:Readonly<Record<string,string>>={
  HoldingValue:'Holding value',OverdueBalance:'Overdue balance',OverdueEstimate:'Estimated overdue balance',
  DeliveredValue:'Delivered value',UnpaidCashPresentValue:'Unpaid cash present value',
  due_cash_policy_required:'Complete PV is unavailable with overdue cash',
+ option_settlement_at_intrinsic_v1:'Settlement at intrinsic value · Version 1',
+ option_settlement_at_discounted_intrinsic_v1:'Settlement at discounted intrinsic value · Version 1',
+ american_futures_option_crr_v1:'Cox–Ross–Rubinstein tree · Version 1',
+ american_futures_option_leisen_reimer_v1:'Leisen–Reimer tree · Version 1',
+ european_futures_option_black76_v1:'Black 76 · Version 1',
 };
 const abbreviations:Readonly<Record<string,string>>={openai:'OpenAI',xai:'xAI',ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
 // Format identifier-valued labels only. Exact symbols, formulas, URLs, free text
