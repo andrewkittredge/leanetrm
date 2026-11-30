@@ -273,6 +273,92 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         pnl_checks()
     except (AssertionError, RuntimeError, KeyError) as error:
         failures.append('cash-out P&L: ' + str(error))
+    # A running amendment carries the cash-out (D490): each binding values and settles its own days of the month.
+    def amendment_checks():
+        from check_gas_running_amendment import RUNNING
+        second = {**before, 'snapshotId': initial_frame(c.call('workspace'), '2021-01-02')['id']}
+        def operation(context, held, revision, kind, details, day='2021-01-01'):
+            proposal = dict(context=context, tradeId=held, expectedRevision=revision, day=day, kind=kind, details=details)
+            preview = c.call('gas/operations/preview', proposal)
+            path = 'gas/operations/configure' if kind == 'service' else 'gas/operations/record'
+            return c.call(path, dict(preview=proposal, operationId=str(uuid4()), previewHash=preview['previewHash']))
+        def booked(basis):
+            terms = deepcopy(body)
+            terms['operationId'] = str(uuid4())
+            terms['imbalanceCashouts'][0]['statementBasis'] = basis
+            return terms, c.call('gas/composition/book', terms)
+        def opened(held, reference):
+            source = c.call('gas/quantities/read', dict(context=second, tradeId=held, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+            owner = operation(second, held, 1, 'service', dict(obligationId=source, holderRole='legal_entity', externalReference=reference,
+                expectedPreviousId=None, validFrom='2021-01-01', validTo='2021-01-05', active=True, statementPolicy=pair['statementPolicy'],
+                termsReference='Synthetic service terms', evidence='Synthetic service evidence'))
+            listed = c.call('gas/operations/read', dict(context=second, tradeId=held, day='2021-01-01'))['state']['accounts']
+            return owner['accountId'], next(a['version_id'] for a in listed if a['id'] == owner['accountId'])
+        def statement(context, held, revision, owner, day, balance, reported):
+            operation(context, held, revision, 'statement', dict(accountId=owner[0], serviceVersionId=owner[1],
+                externalReference=f'synthetic-amended-{held[:8]}-{day}', expectedPreviousId=None, balance=balance, status='final',
+                reportedAt=reported, includedMovementId=None, evidence='Synthetic amended statement'), day)
+        def amendment(terms, held, effective):
+            draft = c.call('tickets/trade', dict(context=before, tradeId=held['tradeId'], bindingId=held['instrumentId'], revision=1))['draft']
+            next(side for side in draft['sides'] if side['code'] == 'gas')['values'].update(delivery_from=effective)
+            return dict(context=second, draft=draft, tradeId=held['tradeId'], bindingId=held['instrumentId'], expectedRevision=1,
+                definitionRevisionId=terms['definitionRevisionId'], reason='Synthetic change from a gas day forward', policy=RUNNING,
+                effectiveDay=effective, operationId=str(uuid4()))
+        def quantities(held, binding):
+            rows = c.call('tickets/trade', dict(context=after, tradeId=held, bindingId=binding, revision=2))['imbalanceRows']
+            return {(row['day'], row['balanceSide']): row['quantity'] for row in rows if row['quantity'] not in (None, '0')}, rows
+        # Month-to-date balances 300, 500, 200 and 600 are daily imbalances of 300, 200, -300 and 400; daily statements report those.
+        for basis, reported in [('month_to_date_balance_v1', ['300', '500', '200', '600']), ('daily_imbalance_v1', ['300', '200', '-300', '400'])]:
+            terms, held = booked(basis)
+            owner = opened(held['tradeId'], 'synthetic-amended-' + basis)
+            statement(second, held['tradeId'], 1, owner, '2021-01-01', reported[0], '2021-01-02T00:00:00Z')
+            amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03'))
+            kept, successor = held['instrumentId'], amended['instrumentId']
+            assert amended['revision'] == 2 and successor != kept, amended
+            for day, balance in zip(['2021-01-02', '2021-01-03', '2021-01-04'], reported[1:]):
+                statement(after, held['tradeId'], 2, owner, day, balance, '2021-01-05T00:00:00Z')
+            early, rows = quantities(held['tradeId'], kept)
+            assert {key: value for key, value in early.items() if key[0] < '2021-01-03'} == {
+                ('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}, (basis, rows)
+            late, rows = quantities(held['tradeId'], successor)
+            assert late == {('2021-01-03', 'owed_by_us'): '300', ('2021-01-04', 'owed_to_us'): '400'}, (basis, rows)
+            if basis != 'month_to_date_balance_v1':
+                continue
+            # The month is settled once by each binding, for its own days.
+            def settle(command):
+                wire = json.dumps(command).replace("'", "''")
+                return json.loads(runtime_query(query, manifest, f"SELECT security.record_gas_cash_settlement('{cat}','{wire}'::jsonb,'2021-01-05T08:00:00Z');"))
+            month = dict(tradeId=held['tradeId'], expectedRevision=2, sourceSlot=0, month='2021-01-01', paidAt='2021-01-05T01:00:00Z', currency=CURRENCY)
+            def refused(command, code):
+                try:
+                    settle(command)
+                except RuntimeError as error:
+                    assert code in str(error), (code, str(error))
+                else:
+                    raise AssertionError('Settlement accepted: ' + json.dumps(command))
+            refused({**month, 'operationId': str(uuid4()), 'amount': '900', 'toUs': [dict(occurrence=0, amount='900')], 'byUs': []}, 'gas_settlement_binding')
+            refused({**month, 'operationId': str(uuid4()), 'bindingId': kept, 'amount': '1320', 'toUs': [dict(occurrence=3, amount='1320')], 'byUs': []}, 'gas_payment_occurrence')
+            first = settle({**month, 'operationId': str(uuid4()), 'bindingId': kept, 'amount': '1520',
+                            'toUs': [dict(occurrence=0, amount='900'), dict(occurrence=1, amount='620')], 'byUs': []})
+            second_half = settle({**month, 'operationId': str(uuid4()), 'bindingId': successor, 'amount': '360',
+                                  'toUs': [dict(occurrence=1, amount='1320')], 'byUs': [dict(occurrence=0, amount='-960')]})
+            settled = json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(instrument_id,month,amount::text) ORDER BY amount) FROM trading.gas_cash_settlements WHERE trade_id='{held['tradeId']}'"))
+            assert settled == [[successor, '2021-01-01', '360'], [kept, '2021-01-01', '1520']], settled
+            assert first['settlementId'] != second_half['settlementId']
+        # Cash settled for a day on or after the effective day refuses the amendment, as any recorded payment does (D475).
+        terms, held = booked('daily_imbalance_v1')
+        runtime_query(query, manifest, "SELECT security.record_gas_cash_settlement('" + cat + "','" + json.dumps(dict(
+            operationId=str(uuid4()), tradeId=held['tradeId'], expectedRevision=1, sourceSlot=0, month='2021-01-01', paidAt='2021-01-05T01:00:00Z',
+            currency=CURRENCY, amount='100', toUs=[dict(occurrence=2, amount='100')], byUs=[])) + "'::jsonb,'2021-01-05T08:00:00Z');")
+        blocked = c.call('tickets/amend', amendment(terms, held, '2021-01-03'), expected=422)
+        assert blocked['code'] == 'gas_amendment_paid', blocked
+        assert c.call('tickets/amend', amendment(terms, held, '2021-01-04'))['revision'] == 2
+        print('PASS cash-out across a running amendment: each binding values its own days, a month-to-date successor continues from the day before, '
+              'each binding settles its own days of the month, and settled cash on or after the effective day refuses', flush=True)
+    try:
+        amendment_checks()
+    except (AssertionError, RuntimeError, KeyError) as error:
+        failures.append('cash-out across a running amendment: ' + str(error))
     # Operating permissions remain separate. Financial authority alone discloses
     # the exact same statement heads; losing trade authority refuses, not [] .
     query(f"DELETE FROM security.role_grants WHERE principal_id='{principal}' AND role_id IN(SELECT id FROM security.roles WHERE code IN('gas_operator','gas_service_admin'))")

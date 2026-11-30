@@ -9,8 +9,13 @@ D488 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
 again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
-refuses them by name. Remaining, in order: an imbalance cash-out across an
-amendment, then exercise and swing rights.
+refuses them by name.
+
+D490 carries an imbalance cash-out across a running amendment. Each binding
+values and settles its own gas days of a month the effective day cuts, from the
+accounts of its own obligation and those carried onto it, and a mid-month
+successor continues a month-to-date balance from the day before its first.
+Remaining, in order: exercise and swing rights.
 
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
@@ -83,9 +88,9 @@ trade and refuse an amended trade by name.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: a schedule view of
-a payment that crosses a binding's edge; and carrying rights and cash-out
-across an amendment. D488 carries a charge cut between its rows.
+position valued over its own days. D488 carries a charge cut between its
+rows, D489 shows a payment across a binding's edge and D490 carries an
+imbalance cash-out. Remaining: carrying rights across an amendment.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

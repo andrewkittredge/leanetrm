@@ -15,6 +15,7 @@ internal static class GasImbalanceCashoutChecks
     {
         ReferenceValues();
         CalendarDifferences();
+        ContinuedMonth();
         AccountSelection();
         TransfersAndInvalidInputs();
         EntryTerms();
@@ -68,6 +69,32 @@ internal static class GasImbalanceCashoutChecks
         Require(partial[0].Reason == "partial_first_month", "A mid-month term states its missing opening basis.");
         Check(partial[^2], "assessed", 40, 0); Check(partial[^1], "assessed", 0, 30);
         Console.WriteLine("PASS imbalance calendar differences: consecutive-day evidence, gap recovery, month reset and partial first month");
+    }
+
+    // A binding that continues a running trade from a mid-month gas day reads the account's balance on the day before it.
+    private static void ContinuedMonth()
+    {
+        var first = new DateOnly(2027, 1, 10);
+        var days = Range(first, 3);
+        ImmutableArray<AccountDayBalance> balances = [Balance(First, first, "200"), Balance(First, days[1], "600"), Balance(First, days[2], "600")];
+        var before = new PrecedingDay(first.AddDays(-1), [First], [Balance(First, first.AddDays(-1), "500")]);
+        var continued = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before);
+        Check(continued[0], "assessed", 0, 300); Check(continued[1], "assessed", 400, 0); Check(continued[2], "assessed", 0, 0);
+        Require(continued[0].Evidence.Select(e => e.RevisionId).ToHashSet().SetEquals([before.Balances[0].StatementId, balances[0].StatementId]),
+            "A continued month-to-date difference retains the earlier day's exact statement revision.");
+        var missing = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Balances = [] });
+        Check(missing[0], "unassessed", null, null); Check(missing[1], "assessed", 400, 0);
+        Require(missing[0].Reason == "preceding_day_unavailable", "A continued month without the earlier day's statement states that gap.");
+        var daily = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.DailyImbalance,
+            AccountNetting.NetAccounts, [], before);
+        Check(daily[0], "assessed", 200, 0);
+        Refused(() => GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Day = first.AddDays(-2) }));
+        Refused(() => GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Accounts = [Second] }));
+        Console.WriteLine("PASS imbalance continued month: a mid-month continuation differences against the day before it, never an unassessed opening month");
     }
 
     private static void AccountSelection()

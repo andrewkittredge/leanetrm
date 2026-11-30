@@ -457,8 +457,18 @@ binding is a position, valued over its own days.
 
 Refused by name: a trade with a quantity recorded on or after the effective
 day, a payment, a cash determination for a day on or after it, delivery
-operations, facility or transport links, an exercise or quantity right, an
-imbalance cash-out, or an effective day inside a row of a retained charge.
+operations, facility or transport links, an exercise or quantity right, or an
+effective day inside a row of a retained charge.
+
+An imbalance cash-out runs on across an amendment (D490). Each binding values
+its own gas days from the statements of its obligation's service accounts,
+including an account the amendment carried onto it (D481). A successor that
+starts mid-month continues a month-to-date balance from the account's statement
+for the day before its first day, instead of leaving that month unassessed. A
+month the effective day cuts is settled once by each binding, for its own days:
+`security.record_gas_cash_settlement` takes the `bindingId` of the binding it
+settles, which a trade with one binding may omit. Settled cash for a day on or
+after the effective day refuses the amendment as any recorded payment does.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
