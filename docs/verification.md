@@ -10,14 +10,15 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 to D490 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 to D489 and D494 checks below qualify committed capability
 that was not yet deployed there.
 
-## Imbalance cash-out across a running amendment (D490)
+## Imbalance cash-out across a running amendment (D494)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
-0440. All data is synthetic. These are local results, not production activation.
+0439 and 0441. All data is synthetic. These are local results, not production
+activation.
 
 The gas imbalance check books two trades receiving 1 to 4 January 2021 with a
 cash-out pair, one on a month-to-date basis and one on a daily basis, opens a
@@ -28,41 +29,70 @@ amended revision. Month-to-date balances 300, 500, 200 and 600 and daily
 imbalances 300, 200, -300 and 400 give the same quantities: the kept binding
 values 300 and 200 owed to us on 1 and 2 January and nothing after, and the
 successor values 300 owed by us on 3 January and 400 owed to us on 4 January,
-its month-to-date first day taken against the account's 2 January balance.
-Settling January without naming a binding refuses with `gas_settlement_binding`,
-and the kept binding cannot settle the successor's 4 January
-(`gas_payment_occurrence`). The kept binding then settles 1 520 for its two days
-and the successor 360 for its two, as two settlements of the same month. A third
-trade whose January settlement allocates cash to 3 January refuses an amendment
-from that day with `gas_amendment_paid`, and is amended from 4 January. Without
-migration 0440 the first amendment refuses with `gas_amendment_cashout`, and 99
-checks pass before it fails. The managed check of a continued month, which reads
-the earlier day's balance instead of leaving the month unassessed, does not
-compile without the change.
+its month-to-date first day taken against the carried account's 2 January
+balance. Settling January without naming a binding refuses with
+`gas_settlement_binding`, and the kept binding cannot settle the successor's
+4 January (`gas_payment_occurrence`). The kept binding then settles 1 520 for its
+two days and the successor 360 for its two, as two settlements of the same
+month. A third trade whose January settlement allocates cash to 3 January
+refuses an amendment from that day with `gas_amendment_paid` and is amended
+from 4 January; after it, the same settlement operation returns its first
+outcome and a new operation without a binding refuses with
+`gas_settlement_binding`.
 
-The check exposed two limits of a binding that governs part of an instrument,
-both fixed here: valuation refused a cash-out under partial coverage
-(`physical_lifecycle_coverage`), and a started Side's schedule refused when the
-binding had no lifecycle row for an occurrence outside its coverage
-(`side_schedule_inspection`).
+Each further case has its own printed check:
+
+- A trade delivering 1 to 2 January on one side and 3 to 4 January on its
+  cash-out side, amended from 3 January, values its kept binding with no
+  cash-out rows.
+- On two month-to-date trades amended from 3 January, a transfer accepted on
+  1 January refuses the successor's January (`gas_imbalance_transfer`), and one
+  accepted on 4 January refuses the kept binding's.
+- Terms that state the cash-out again on a daily trade with a month-to-date
+  basis refuse with `gas_amendment_cashout_basis`.
+- A month-to-date trade whose only account ends before 3 January is amended
+  from that day, and an account opened on the successor reports 3 and
+  4 January: the successor's January stays unassessed, and the kept binding
+  values 300 and 200.
+
+Before these fixes the first case failed with `gas_imbalance_input`, the
+transfers were valued on the other binding, the basis change was accepted, and
+the successor without a carried account assessed 400 on 4 January. Without
+migration 0441 at all, the first amendment refuses with `gas_amendment_cashout`.
+The managed checks cover a continued month against the earlier day's balance,
+and a started Side's schedule that has rows only for the occurrences its
+coverage touches and refuses a missing one inside it.
+
+The checks exposed limits of a binding that governs part of an instrument,
+fixed here:
+
+- Valuation refused a cash-out under partial coverage
+  (`physical_lifecycle_coverage`).
+- A started Side's schedule refused when the binding had no lifecycle row for
+  an occurrence outside its coverage (`side_schedule_inspection`).
+- A binding with no cash-out day refused its balances (`gas_imbalance_input`)
+  and its imbalance report.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks; without 0440, 99 passed and the new check failed |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 105 printed checks; with the earlier version of the change, 100 passed and the four new cases failed |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
-| `tools/check_all.py --group managed` | Passed, 2,987 printed checks |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,988 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
 | `tools/run_preview.py --check --gas-charges-check` | Passed, 105 printed checks |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 103 printed checks |
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 115 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
+These runs used the migration under its earlier number, 0440; it is renumbered
+0441 because another change takes 0440, and its text is otherwise the same.
+
 Not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a
-second amendment of the successor from a later day of the same month; and
-settlement through an API or screen, which records through
-`security.record_gas_cash_settlement` only.
+carried account alongside a new one opened on the successor; a second amendment
+of the successor from a later day of the same month; and settlement through an
+API or screen, which records through `security.record_gas_cash_settlement` only.
 
 ## A payment occurrence across bindings (D489)
 

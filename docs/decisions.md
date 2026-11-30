@@ -9282,7 +9282,7 @@ occurrences by payment instant: a successor's terms may pay on another day for
 the same gas days. Leaving out a binding the read cannot see: the view would
 look complete while missing another term's allocation.
 
-## D490 — An imbalance cash-out carries across a running amendment
+## D494 — An imbalance cash-out carries across a running amendment
 
 Extends D454, D470, D475 and D481. Policy selected by the owner on 2026-11-30.
 A running amendment no longer refuses a trade because it has an imbalance

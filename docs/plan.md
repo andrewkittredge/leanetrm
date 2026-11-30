@@ -11,7 +11,7 @@ again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
 refuses them by name.
 
-D490 carries an imbalance cash-out across a running amendment. Each binding
+D494 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
 accounts of its own obligation and those carried onto it, and a mid-month
 successor continues a month-to-date balance from the day before its first.
@@ -89,7 +89,7 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D488 carries a charge cut between its
-rows, D489 shows a payment across a binding's edge and D490 carries an
+rows, D489 shows a payment across a binding's edge and D494 carries an
 imbalance cash-out. Remaining: carrying rights across an amendment.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).

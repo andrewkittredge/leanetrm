@@ -460,7 +460,7 @@ day, a payment, a cash determination for a day on or after it, delivery
 operations, facility or transport links, an exercise or quantity right, or an
 effective day inside a row of a retained charge.
 
-An imbalance cash-out runs on across an amendment (D490). Each binding values
+An imbalance cash-out runs on across an amendment (D494). Each binding values
 its own gas days from the statements of its obligation's service accounts,
 including an account the amendment carried onto it (D481). A successor
 continues a month-to-date balance from a carried account's statement for the

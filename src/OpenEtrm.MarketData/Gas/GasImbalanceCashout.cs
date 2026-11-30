@@ -32,7 +32,7 @@ public sealed record AccountDayBalance(Guid AccountId, DateOnly Day, ExactQuanti
     Guid StatementId, string Status, string Evidence);
 
 // The account balances of the gas day before a binding's first, when the binding continues a running trade from a
-// mid-month day (D490). A month-to-date difference on its first day reads them instead of leaving the month unassessed.
+// mid-month day (D494). A month-to-date difference on its first day reads them instead of leaving the month unassessed.
 public sealed record PrecedingDay(DateOnly Day, ImmutableArray<Guid> Accounts, ImmutableArray<AccountDayBalance> Balances);
 
 public sealed record ImbalanceDay(DateOnly Day, string State, SignedRatio? OwedToUs,
