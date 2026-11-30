@@ -1,5 +1,18 @@
 # Delivery plan and acceptance criteria
 
+D484 closes the indexed crude payment, stale-review and assistant entry gaps.
+One external transfer can explicitly allocate to several open obligations.
+After a stale rejection the operator can compare the rejected review's exact
+source identities with the replacement, including unchanged price values.
+The native browser path covers final adjustment, allocated payment, lost-response
+retry, correction and refund.
+
+D485 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
+including separate custody certificates, fixed freight and energy handling,
+Delivery/Billing entry and the N06 correction. Initial payment dates cannot
+precede the discharge-end UTC date, even for load-billed sales. Event pricing, elected tolerances,
+off-spec acceptance, in-term PV and logistics remain subsequent milestones.
+
 D483 lists the operating consumers' records (physical facilities, transport
 capacity, route plans and delivery scopes) in a searchable, sortable table in
 place of a drop-down, and gives each storage facility a backend summary of its
@@ -690,8 +703,9 @@ keeps pricing, retained instrument overviews and read-only Side schedules. The
 operations directory reads exact booked metadata without PV, refuses missing held
 source metadata and follows the header context. Gas and crude reuse their native
 workflows; gas billing has its own tab. Gas/crude/LNG overview presenters share a
-physical outline with commodity-specific saved conventions. LNG operational
-actuals and other unsupported commodity workflows remain explicitly TBD.
+physical outline with commodity-specific saved conventions. D485 adds LNG
+certificates and billing for the explicitly selected certified cash profile;
+other unsupported commodity workflows remain explicitly identified.
 Migration 0207 / assistant `turns_v20` add page admission and native discovery;
 financial contracts, permissions and persistence remain their existing owners.
 
@@ -2703,9 +2717,21 @@ D479 uses the existing first page of at most 64 booked positions without another
 read or automatic page traversal. Full financial results still publish together.
 Further latency work must measure preparation, database reads, pure valuation,
 wire bytes and rendering separately. Current product runs share a connection
-and mutable request caches, so concurrent enumeration is not supported. Qualify
-immutable preparation and bounded pricing workers with deterministic parity,
-cancellation, authority and memory checks before enabling parallel pricing.
+and mutable request caches, so concurrent enumeration is not supported. D486
+implements bounded Side-row preparation and independent PPA pricing sessions
+after sequential admission. Workers release completed unit graphs while retaining
+reusable admitted prices. Exact serial/parallel parity covers shared retained
+Sides, DST, frozen prices, duplicate unit/measure reuse, ordered failures and
+cancellation. Publication rechecks the exact inputs used in a fresh authorized
+transaction without reconstructing the position directory; controlled revocation
+checks cover stream and progressive reads.
+The [local comparison](verification.md#bounded-ppa-pricing-parallelism-2026-11-29-local)
+measured a 19.5% shorter fully populated browser-grid wait for the combined
+long/multiple-contract workload (11.68 to 9.40 seconds). A separate two-CPU run
+with the 3 GiB API limit completed every workload at a 2.444 GiB charged-memory
+peak, with no memory-limit or OOM events. The unchanged stream-overhead guard
+and corrected historical timezone check pass. This single-request qualification
+does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
 
 Blotter preparation now reuses each projected scheduled swap's exact retained

@@ -47,6 +47,8 @@ internal sealed record RetainedScheduleTerms(DefinitionRevision Definitions,Refe
             outputs.Add(new(0,"quantity",indexedCrude.UnitQuantity.Specification,DefinitionIdentity.For(indexedCrude.Delivery).Canonical));
         if(Instrument is OpenEtrm.MarketData.Lng.PhysicalLngInstrument lng)
             outputs.Add(new(0,"quantity",lng.UnitQuantity.Specification,DefinitionIdentity.For(lng.Cargo).Canonical));
+        if(Instrument is OpenEtrm.MarketData.Lng.CertifiedLngInstrument certifiedLng)
+            outputs.Add(new(0,"quantity",certifiedLng.UnitQuantity.Specification,DefinitionIdentity.For(certifiedLng.Cargo).Canonical));
         if(Instrument is OpenEtrm.MarketData.Gas.GasCompositionInstrument composition)
             for(var n=0;n<composition.Physical.Length;n++)outputs.Add(new(n,"quantity",composition.UnitQuantity.Specification,DefinitionIdentity.For(composition.Physical[n].Side.Quantities).Canonical));
         if(Instrument is PpaInstrument ppa)

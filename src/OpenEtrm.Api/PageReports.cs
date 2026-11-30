@@ -89,12 +89,12 @@ static class PageReports
         return null;
     }
 
-    // Only the facility page has a business date independent of a pricing frame. This immutable
+    // Facility and physical cash pages have an operating date independent of a pricing frame. This immutable
     // report member participates in ask retry equality before the knowledge context is captured.
     internal static DateOnly? BusinessDate(JsonElement report)
     {
         if(!report.TryGetProperty("businessDate",out var date))return null;
-        if(report.GetProperty("page").GetString()!="facility_quantities"||date.ValueKind!=JsonValueKind.String||
+        if(report.GetProperty("page").GetString() is not ("facility_quantities" or "physical_operations")||date.ValueKind!=JsonValueKind.String||
             !DateOnly.TryParseExact(date.GetString(),"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None,out var day))throw ToolInput.Invalid();
         return day;

@@ -3,7 +3,10 @@
 The Blotter is a report, not a whole-book consumer (D246): it lists a PPA booked under other reference or
 definition versions than the selected close as a position it cannot value, and leaves it out of valuation totals.
 """
+from concurrent.futures import ThreadPoolExecutor
+from assistant_context import holding
 import json
+import time
 from pathlib import Path
 import subprocess
 from uuid import uuid4
@@ -49,7 +52,7 @@ def check_blotter(client, query, catalog, frame, book, future, ppa, bundle):
     return context, scoped
 
 
-def run_checks(url, query, manifest, dotnet, owned_root, environment):
+def run_checks(url, query, manifest, dotnet, owned_root, environment, psql, database_environment):
     catalog, tenant, workspace = [manifest[k] for k in ('catalogId', 'tenantId', 'workspaceId')]
     book = str(uuid4())
     query(f"INSERT INTO trading.books VALUES('{catalog}','{book}','d0000000-0000-0000-0000-000000000001',"
@@ -101,3 +104,61 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment):
         encoded_scope = saved.replace("'", "''")
         query("INSERT INTO security.reference_catalog_scopes SELECT(json_populate_record(NULL::security.reference_catalog_scopes,"
               f"'{encoded_scope}'::json)).*;")
+
+    check_publication_reference(client,context,scoped,reference,manifest,query,psql,database_environment)
+
+
+def check_publication_reference(client,context,view,reference,manifest,query,psql,environment):
+    """A listed, unvalued PPA still owns its exact non-root reference authority."""
+    assert reference!=manifest['referenceCatalogId']
+    where=f"catalog_id='{reference}' AND tenant_id='{manifest['tenantId']}' AND workspace_id='{manifest['workspaceId']}'"
+    saved=query(f"SELECT row_to_json(s) FROM security.reference_catalog_scopes s WHERE {where};")
+    assert saved
+    request=dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True)
+    def until(predicate,message):
+        end=time.monotonic()+10
+        while time.monotonic()<end:
+            if predicate():return
+            time.sleep(.02)
+        raise AssertionError(message)
+    def waiting(table):
+        return query(f"SELECT a.pid FROM pg_locks l JOIN pg_stat_activity a USING(pid) WHERE a.usename='preview_runtime' AND l.relation='{table}'::regclass AND NOT l.granted;")
+    for streamed in (False,True):
+        try:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                tasks={}
+                def gated():
+                    def pricing():
+                        if streamed:
+                            tasks['read']=pool.submit(lambda:list(client.stream('trading/workspace/stream',{k:v for k,v in request.items() if k!='progressive'})))
+                        else:
+                            tasks['read']=pool.submit(client.call,'trading/workspace',request,expected=403)
+                        until(lambda:bool(waiting('trading.trade_revisions')),'The owned read did not reach pricing')
+                        pid=waiting('trading.trade_revisions');assert pid and '\n' not in pid
+                        tasks['gate']=pool.submit(client.call,'table-views/blotter')
+                        until(lambda:bool(waiting('presentation.table_views')),'The preferences read did not take the same session gate')
+                        return int(pid)
+                    pid=holding(psql,environment,'LOCK TABLE trading.trade_revisions IN ACCESS EXCLUSIVE MODE',pricing)
+                    until(lambda:query(f"SELECT count(*) FROM pg_stat_activity WHERE pid={pid} AND xact_start IS NOT NULL;")=='0',
+                          'Calculation did not commit before the publication gate wait')
+                    assert not tasks['read'].done(),'The result escaped before the controlled publication wait'
+                    marker='synthetic_publication_revoke_'+uuid4().hex
+                    tasks['revoke']=pool.submit(query,f"/* {marker} */ DELETE FROM security.reference_catalog_scopes WHERE {where};")
+                    # The preferences transaction holds the epoch. Queue the
+                    # withdrawal before releasing it, ahead of the publisher.
+                    until(lambda:query(f"SELECT count(*) FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND query LIKE '/* {marker} */%' AND wait_event_type='Lock';")=='1',
+                          'Reference withdrawal did not wait behind the owned gate transaction')
+                holding(psql,environment,'LOCK TABLE presentation.table_views IN ACCESS EXCLUSIVE MODE',gated)
+                tasks['revoke'].result(timeout=10);tasks['gate'].result(timeout=10)
+                refused=tasks['read'].result(timeout=10)
+                assert query(f"SELECT count(*) FROM security.reference_catalog_scopes WHERE {where};")=='0'
+                assert query(f"SELECT count(*) FROM security.reference_catalog_scopes WHERE catalog_id='{manifest['referenceCatalogId']}';")!='0'
+                if streamed:
+                    assert refused[0]['type']=='start' and any(frame['type']=='rows' for frame in refused)
+                    assert refused[-1]['type']=='error' and refused[-1]['code']=='access_denied' and all(frame['type']!='complete' for frame in refused),refused
+                else:assert refused['code']=='access_denied' and set(refused)=={'code','message'},refused
+        finally:
+            if query(f"SELECT count(*) FROM security.reference_catalog_scopes WHERE {where};")=='0':
+                encoded=saved.replace("'","''")
+                query("INSERT INTO security.reference_catalog_scopes SELECT(json_populate_record(NULL::security.reference_catalog_scopes,"+f"'{encoded}'::json)).*;")
+    check('stream and progressive publication recheck the unvalued PPA reference after the final gate wait',True)
