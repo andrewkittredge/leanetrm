@@ -23,7 +23,7 @@ END$keys$;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
-  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','4c19acc560c43ba24f5c7e12d91fb8c50d9f1e2d0f1f48b0b490958f1ba081e5',jsonb_build_array(
+  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','bd7423ee16c4bb69a3d190150e451eb1f6743c3f554d1bf7331f5ec84fcc5361',jsonb_build_array(
     jsonb_build_array($b$ IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b WHERE
    EXISTS(SELECT 1 FROM trading.gas_exercise_rights x WHERE(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)) OR
    EXISTS(SELECT 1 FROM trading.gas_swing_rights x WHERE(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)))
