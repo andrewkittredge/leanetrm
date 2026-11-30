@@ -1,9 +1,10 @@
 # Local verification and continuous integration
 
-## Large retained risk reports and infrastructure views (D498, branch)
+## Large retained risk reports and infrastructure views (D498)
 
-Checked on 30 November 2026. These changes are local branch implementation;
-the application and production schema have not been upgraded by these checks.
+Checked on 30 November 2026 using isolated test installations. These checks
+preceded the coordinated application and production-schema rollout; they do not
+themselves qualify or perform that rollout.
 
 | Check | Result |
 |---|---|
@@ -23,6 +24,12 @@ grid workload definitions and measurements are recorded in the
 [managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
 The standard runner includes the encoder in its managed group and the large
 report custody and active-workload authority suites in its risk group.
+The complete migration chain through 0447 also passed the 55 runner/inventory
+checks, the large-report custody suite and the active-workload authority suite
+with the exact 0441–0445 predecessor source integrated. All 36 Jobs checks through
+the actual API and headless browser passed, including owner/admin separation,
+node controls, console access, schedule editing and paging. Each database was
+removed after its check.
 
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 

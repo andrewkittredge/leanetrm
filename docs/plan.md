@@ -1702,11 +1702,11 @@ contracts. Real Swarm failure qualification, full agent/provider/tool execution,
 child budgets, financial jobs, host reboot/Engine restart and release migration
 remain outstanding; the full automation milestone is not complete.
 
-The local Infrastructure presentation update adds worker capacity cards,
+The Infrastructure presentation update adds worker capacity cards,
 filterable task and console tables, selected-job run history, node detail actions
 with read-only explanations, and an operator guide for joining worker nodes.
-It reuses the existing authorized reads and commands. Publication and rollout
-remain separate; raw process output, process metrics/uptime, host shells,
+It reuses the existing authorized reads and commands. Its hosted rollout uses
+the coordinated schema and worker procedure; raw process output, process metrics/uptime, host shells,
 restart/delete/recreate and in-app node provisioning remain unimplemented.
 
 The intended eventual hosted domain is leanetrm.com.
@@ -3277,14 +3277,14 @@ moving them by amendment; and the trade types with no amendment. See the
 
 Jobs supports an installation-managed risk pool of up to two replicas. Disposable checks exercise two concurrent worker processes, direct repricing parity for three historical quote scenarios and browser controls. A disposable three-VM Swarm also qualified placement across two nodes, authenticated image pulls, private database connectivity, enforced limits, busy drain and worker replacement with financial replay. Target-host capacity and workload performance remain deployment gates. See [managed risk workers](managed-risk-pool.md).
 
-This branch adds owner-authorized active-job assignment cards, admitted book
+The Infrastructure view adds owner-authorized active-job assignment cards, admitted book
 details and links to retained risk jobs. It preserves whole-job worker dispatch
 and unit valuation followed by declared quantity scaling. Host enrollment and VM
 provisioning remain proposed; the guide distinguishes both from scaling existing
 containers. Per-instrument dispatch, CPU/RSS telemetry and automatic Monte Carlo
 path sharding are not implemented.
 
-The branch's broader local check completed two concurrent 1,024-path full-PV
+The broader local check completed two concurrent 1,024-path full-PV
 Monte Carlo jobs (24 holdings, five exact valuation scopes, 66 factors) and a
 complete 66-factor book ladder in five numbered parts, with exact direct/worker
 parity and independent tail checks. Node placement was simulated. Longer

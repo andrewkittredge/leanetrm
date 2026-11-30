@@ -16,7 +16,7 @@ assistant browser or Python execution.
 
 Open **Jobs & Infrastructure → Risk worker pool**. Capacity cards show requested replicas, the last count observed in the Docker service specification and the installed maximum. A filterable table shows worker tasks, state, node, engine version and last heartbeat; selecting a row opens its details. The panel refreshes every five seconds while open, deferring while another action is busy. Swarm service replica count expresses desired placement. An idle or busy heartbeat comes from an actual worker process. Process CPU/memory usage and host uptime are not collected.
 
-On this branch, node cards connect each observed worker to its active retained
+Node cards connect each observed worker to its active retained
 risk request. An authorized owner sees the calculation method, requested paths
 or sensitivity bumps, admitted book count and any explicit run-part number.
 **Inspect worker** opens a filterable book table and a link to the retained job.
@@ -67,7 +67,7 @@ A sensible first enrollment automation would validate an explicitly selected
 existing host, deliver the join credential through an operator-owned secret
 channel, join it idempotently, apply approved labels and verify worker readiness.
 VM creation would wrap that same enrollment operation in a provider-specific
-provisioning step. Neither is implemented by this branch. A container shell
+provisioning step. Neither is implemented. A container shell
 normally describes its own container environment; it is not a host management
 console. This page keeps host access outside the application.
 
@@ -126,7 +126,7 @@ python3 tools/run_preview.py --historical-pool-check --browser-check \
 
 The disposable preview starts two local worker processes and submits three independent historical quote scenarios through the risk API. A retained portfolio and valuation clock stay fixed while the settlement quote changes. For each scenario the check compares the worker's native report with direct repricing and observes distinct, concurrent claims. Browser checks cover scaling, uncertain receipts, worker app logs and node events. The manager transport and task placement are simulated.
 
-The broader local workload check on this branch is:
+The broader local workload check is:
 
 ```sh
 python3 tools/run_preview.py --risk-pool-workload-check --check \
@@ -155,7 +155,7 @@ calculation and persistence; memory is a fresh process sampled every 50 ms.
 
 ### Local workload evidence, 2026-11-30
 
-The branch check passed on macOS 27.2.1 arm64, 14 logical CPUs, a Debug .NET
+The check passed on macOS 27.2.1 arm64, 14 logical CPUs, a Debug .NET
 build and stock PostgreSQL 19. Two native worker processes ran on the same host
 without container CPU/memory limits. These are single-run observations, not
 throughput estimates or multi-node capacity qualification.
@@ -184,7 +184,7 @@ paths exceeded the 30 MB retained source/generation bound before pricing.
 The qualified run used the explicitly shorter December 1–18 history instead.
 An earlier 8,192-path run over only December 15–18 generated flat draws and
 reused all unit values; it was excluded from repricing performance evidence.
-The retained-size limitation is superseded on this branch by D498's verified
+The retained-size limitation is superseded by D498's verified
 chunk storage; the initial timings above remain measurements of their original
 shorter-history workload. A subsequent local check completed the formerly
 refused January–December, 1,024-path request as a 36,430,126-byte report in 35

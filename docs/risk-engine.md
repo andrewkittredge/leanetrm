@@ -394,7 +394,7 @@ admission. A differently versioned worker leaves that job queued. Drain or retai
 compatible workers when changing the implementation; submitting a run does not
 guarantee that a compatible worker is installed.
 
-On this branch, retained workers encode reports up to 256 MiB of UTF-8 JSON.
+Retained workers encode reports up to 256 MiB of UTF-8 JSON.
 Reports up to 8 MiB retain the inline result contract; larger reports use the
 private chunk contract below. Direct calculations retain their existing limits.
 An oversized result becomes an explicit failed job, so lease recovery cannot

@@ -9708,7 +9708,8 @@ binding's days: the account's month-to-date balance includes it.
 
 ## D498 — Retain large risk reports in verified, attempt-owned chunks
 
-Selected 2026-11-30; implemented on this branch, not a live application rollout.
+Selected 2026-11-30. The implemented format requires the coordinated schema
+and worker rollout described in the retained-report contract.
 The current consumer is queued full-PV Monte Carlo with complete source,
 generation and scenario evidence exceeding the former 30 MB report limit.
 
