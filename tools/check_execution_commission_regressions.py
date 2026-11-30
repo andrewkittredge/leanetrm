@@ -15,19 +15,60 @@ LEGACY_SIGNATURES = (
 )
 
 
-def upgrade_guards(query, migration):
-    from assistant_context import check_guard
-    changes = []
-    for signature in LEGACY_SIGNATURES:
-        printed = query(f"SET search_path=pg_catalog;SELECT '{signature}'::regprocedure::text;")
-        changes.extend((statement, printed) for statement in (
+# Independent inventory of the published commission helpers, not parsed from the repair's guards.
+HELPERS = ('amend_futures_with_brokers', 'amend_futures_with_parties', 'book_futures_option',
+    'book_futures_option_with_brokers', 'book_futures_with_brokers', 'book_futures_with_parties',
+    'determine_execution_commissions', 'execution_commission_amount', 'execution_commission_inputs',
+    'execution_commission_settled', 'execution_commission_state', 'execution_commission_writer',
+    'record_execution_brokers', 'require_execution_brokers', 'save_execution_commission_row')
+ALIASES = ('book_futures_before_execution_brokers', 'amend_futures_before_execution_brokers',
+    'book_futures_option_before_execution_brokers')
+
+
+def helper_state(query):
+    names = ','.join("'" + name + "'" for name in HELPERS + ALIASES + ('require_legacy_execution_replay',))
+    return json.loads(query(f"""SET search_path=pg_catalog;
+        SELECT jsonb_agg(jsonb_build_object('signature',p.oid::regprocedure::text,'name',p.proname,
+         'metadata',to_jsonb(p)-'prosrc'-'proname','source',p.prosrc) ORDER BY p.proname)
+        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='security' AND p.proname IN({names});"""))
+
+
+def upgrade_guards(query, migration, helpers, valid_row):
+    from assistant_context import migration_body
+    body = migration_body(migration.read_text())
+    def refused(change, expected):
+        try:
+            query('BEGIN;' + change + body + 'ROLLBACK;')
+        except RuntimeError as error:
+            assert 'ERROR:  execution_commission_contract_upgrade: ' + expected in str(error), error
+        else:
+            raise AssertionError('Forward repair admitted ' + expected)
+    for helper in helpers:
+        signature = helper['signature']
+        for change in (
             f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
             "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic predecessor drift */ ');END$$;",
             f'ALTER FUNCTION {signature} OWNER TO openetrm_runtime;',
             f'GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;',
             f"ALTER FUNCTION {signature} SET work_mem='64kB';",
-        ))
-    check_guard(query, migration.read_text(), '0441', 'execution_brokers_upgrade', changes)
+        ):
+            refused(change, 'changed helper ' + signature)
+    refused('ALTER TABLE trading.execution_commission_rows DROP CONSTRAINT execution_commission_rows_check1;', 'changed due constraint')
+    for change in ('DISABLE ROW LEVEL SECURITY', 'NO FORCE ROW LEVEL SECURITY', 'OWNER TO openetrm_runtime'):
+        refused('ALTER TABLE trading.execution_commission_rows ' + change + ';', 'changed due constraint')
+    for name in ALIASES + ('require_legacy_execution_replay',):
+        refused(f'CREATE FUNCTION security.{name}() RETURNS integer LANGUAGE sql AS $$SELECT 1$$;', 'replay name collision')
+    # The original CHECK admits UNKNOWN for a missing parameter. Preserve a real
+    # row's exact references, then insert this invalid predecessor only in the probe.
+    columns = query("SELECT string_agg(quote_ident(attname),',' ORDER BY attnum) FROM pg_attribute WHERE attrelid='trading.execution_commission_rows'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='';")
+    for rule in ('next_month_day_utc_v1', 'trade_date_plus_days_utc_v1'):
+        refused(f"""INSERT INTO trading.execution_commission_rows({columns})
+            SELECT {','.join('changed.' + column for column in columns.split(','))}
+            FROM trading.execution_commission_rows r CROSS JOIN LATERAL jsonb_populate_record(NULL::trading.execution_commission_rows,
+             to_jsonb(r)||jsonb_build_object('id','{uuid4()}','due_rule','{rule}','due_parameter',NULL)) changed
+            WHERE r.id='{valid_row}';""", 'invalid retained due parameters')
+    print('PASS forward repair refuses all 15 helper body/owner/ACL/config drifts, due constraint/RLS/owner drift, alias collisions and both invalid retained due parameters', flush=True)
 
 
 def literal(value):
@@ -87,26 +128,82 @@ def checks(query, manifest, case):
         old_option = (f"SELECT security.book_futures_option('{other['catalogId']}','{option_operation}','{option_book}','{other['revisionId']}',"
             f"'{series}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(option_parties)})::text;")
         option = json.loads(call(old_option, scope=other))
-    # This is a populated upgrade: the original requests and outcomes exist before the broker schema is installed.
-    paths = sorted((Path(__file__).resolve().parents[1] / 'db/migrations').glob('044[1-3]_execution_*.sql'))
-    assert len(paths) == 3, paths
-    if case == 'upgrade-retry':
-        upgrade_guards(query, paths[0])
-    for migration in paths:
-        query(migration.read_text())
+    product, currency = query(f"SELECT s.product_code||'|'||p.quote_currency_code FROM market_data.contracts c "
+        "JOIN ref_data.futures_series s ON(s.catalog_id,s.revision_id,s.code)=(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code) "
+        "JOIN ref_data.futures_products p ON(p.catalog_id,p.revision_id,p.code)=(s.catalog_id,s.revision_id,s.product_code) "
+        f"WHERE(c.catalog_id,c.revision_id,c.id)=('{catalog}','{manifest['revisionId']}','{contract}');").split('|')
+
+    def row(**changes):
+        return dict(rowId=None, expectedRevision=0, kind='clearing_commission', brokerId=brokers['clearingBrokerId'],
+            brokerRevision=brokers['clearingBrokerRevision'], product='futures', referenceCatalogId=rcat, referenceRevisionId=rrev,
+            productCode=product, validFrom='2020-01-01', validTo=None, status='active', basis='per_lot_per_side_v1', rate='1.25',
+            currencyCode=currency, decimalPlaces=2, rounding='currency_minor_units_to_even_v1', dueRule='trade_date_utc_v1', dueParameter=None) | changes
+
+    def save(terms):
+        return json.loads(call(f"SELECT security.save_execution_commission_row('{catalog}','{uuid4()}',{literal(terms)})::text;"))
+
+    # Install the exact published prefix before the new forward repair. Legacy
+    # requests above were accepted on 0440; fresh brokered facts below exist on 0446.
+    migrations = Path(__file__).resolve().parents[1] / 'db/migrations'
+    for number in range(441, 447):
+        paths = list(migrations.glob(f'{number:04d}_*.sql'))
+        assert len(paths) == 1, paths
+        query(paths[0].read_text())
+    repair = migrations / '0447_execution_commission_contract_repairs.sql'
     assert query(f"SELECT count(*) FROM trading.execution_brokers WHERE(catalog_id,trade_id)=('{catalog}','{trade}');") == '0'
+    if case != 'upgrade-retry':
+        query(repair.read_text())
 
     if case == 'upgrade-retry':
         tables = ['trading.publications', 'trading.trades', 'trading.trade_revisions', 'trading.futures_option_trade_revisions',
             'trading.instruments', 'trading.trade_instruments', 'trading.booking_facts', 'trading.execution_brokers',
             'trading.cash_payment_memberships', 'settlement_data.cash_payment_revisions',
-            'settlement_data.execution_commission_determinations', 'settlement_data.execution_commission_requests']
+            'settlement_data.execution_commission_determinations', 'settlement_data.execution_commission_requests',
+            'trading.execution_commission_rows', 'trading.execution_commission_requests', 'trading.cash_payment_instruments',
+            'trading.trade_references', 'trading.instrument_references', 'trading.knowledge_receipts']
 
         def facts():
             # Compare retained values, not merely counts: replays must not revise or replace any fact.
             return query('SELECT jsonb_build_array(' + ','.join(
                 f"(SELECT md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]')::text) FROM {table} t)"
                 for table in tables) + ')::text;')
+
+        valid = save(row())
+        fresh = old_book.replace(operation, str(uuid4())).replace('security.book_futures_with_parties(', 'security.book_futures_with_brokers(')
+        fresh = fresh.replace(f'{literal(parties)})::text;', f'{literal(parties)},{literal(brokers)})::text;')
+        prefix_booked = json.loads(call(fresh))
+        assert query(f"SELECT count(*) FROM trading.execution_brokers WHERE trade_id='{prefix_booked['tradeId']}';") == '1'
+        helpers = helper_state(query)
+        assert len(helpers) == 15 and {h['name'] for h in helpers} == set(HELPERS), helpers
+        sequences = lambda: query("SELECT jsonb_agg(to_jsonb(s) ORDER BY schemaname,sequencename)::text FROM pg_sequences s;")
+        authority_sql = """SELECT jsonb_build_object('tables',(SELECT jsonb_agg(jsonb_build_array(c.oid,c.relname,c.relowner,c.relacl,c.relrowsecurity,c.relforcerowsecurity) ORDER BY c.oid)
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN('trading','settlement_data') AND c.relkind='r'),
+            'policies',(SELECT jsonb_agg(to_jsonb(p) ORDER BY schemaname,tablename,policyname) FROM pg_policies p WHERE schemaname IN('trading','settlement_data')))::text;"""
+        before, seq, authority = facts(), sequences(), query(authority_sql)
+        upgrade_guards(query, repair, helpers, valid['id'])
+        assert facts() == before and sequences() == seq and helper_state(query) == helpers and query(authority_sql) == authority, 'A rejected upgrade left changes'
+        query(repair.read_text())
+        assert facts() == before and sequences() == seq and query(authority_sql) == authority, 'Forward repair changed retained facts, sequences or table authority'
+        after_helpers = {h['name']: h for h in helper_state(query)}
+        renamed = dict(zip(('book_futures_with_parties', 'amend_futures_with_parties', 'book_futures_option'), ALIASES))
+        for old in helpers:
+            current = after_helpers[renamed.get(old['name'], old['name'])]
+            assert old['metadata'] == current['metadata'], ('Changed existing OID or nonbody metadata', old['name'])
+            if old['name'] in renamed or old['name'] not in ('book_futures_with_brokers', 'amend_futures_with_brokers',
+                    'book_futures_option_with_brokers', 'execution_commission_settled', 'determine_execution_commissions'):
+                assert current['source'] == old['source'], ('Changed retained helper body', old['name'])
+            if old['name'] in renamed:
+                wrapper = after_helpers[old['name']]
+                assert wrapper['metadata']['oid'] != old['metadata']['oid']
+                assert wrapper['metadata']['proargnames'] == old['metadata']['proargnames'], old['name']
+        for name in renamed.keys() | {'require_legacy_execution_replay'}:
+            sig = after_helpers[name]['signature']
+            acl = json.loads(query(f"SELECT jsonb_agg(a.grantee::regrole::text||':'||a.privilege_type||':'||a.is_grantable::text ORDER BY a.grantee::regrole::text) FROM pg_proc p,LATERAL aclexplode(p.proacl)a WHERE p.oid='{sig}'::regprocedure;"))
+            expected_acl = ['openetrm_security_owner:EXECUTE:false'] if name == 'require_legacy_execution_replay' else ['openetrm_runtime:EXECUTE:false', 'openetrm_security_owner:EXECUTE:false']
+            assert acl == expected_acl, (name, acl)
+        # An existing brokered command still replays through its now-repointed wrapper.
+        assert json.loads(call(fresh)) == prefix_booked and facts() == before
+        print('PASS populated forward repair preserves all facts/sequences/table authority, original writer aliases and existing helper OIDs/metadata; new replay wrappers retain argument names and closed ACLs', flush=True)
 
         def replay(sql, expected, scope=manifest):
             before = facts()
@@ -181,20 +278,6 @@ def checks(query, manifest, case):
         print('PASS populated upgrade preserves all three legacy receipts, current authority and exact payloads; fresh/brokered legacy writes and private helper access are denied without changing facts', flush=True)
         return
 
-    product, currency = query(f"SELECT s.product_code||'|'||p.quote_currency_code FROM market_data.contracts c "
-        "JOIN ref_data.futures_series s ON(s.catalog_id,s.revision_id,s.code)=(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code) "
-        "JOIN ref_data.futures_products p ON(p.catalog_id,p.revision_id,p.code)=(s.catalog_id,s.revision_id,s.product_code) "
-        f"WHERE(c.catalog_id,c.revision_id,c.id)=('{catalog}','{manifest['revisionId']}','{contract}');").split('|')
-
-    def row(**changes):
-        return dict(rowId=None, expectedRevision=0, kind='clearing_commission', brokerId=brokers['clearingBrokerId'],
-            brokerRevision=brokers['clearingBrokerRevision'], product='futures', referenceCatalogId=rcat, referenceRevisionId=rrev,
-            productCode=product, validFrom='2020-01-01', validTo=None, status='active', basis='per_lot_per_side_v1', rate='1.25',
-            currencyCode=currency, decimalPlaces=2, rounding='currency_minor_units_to_even_v1', dueRule='trade_date_utc_v1', dueParameter=None) | changes
-
-    def save(terms):
-        return json.loads(call(f"SELECT security.save_execution_commission_row('{catalog}','{uuid4()}',{literal(terms)})::text;"))
-
     if case == 'due-parameters':
         failures = []
         for kind, rule in [('clearing_commission', 'next_month_day_utc_v1'), ('execution_commission', 'trade_date_plus_days_utc_v1')]:
@@ -239,6 +322,23 @@ def checks(query, manifest, case):
         assert retried == first, (first, retried)
         assert query(f"SELECT count(*) FROM settlement_data.execution_commission_determinations WHERE(catalog_id,trade_id)=('{catalog}','{trade}');") == before
         assert query(f"SELECT count(*) FROM settlement_data.execution_commission_requests WHERE(catalog_id,operation_id)=('{catalog}','{determine_operation}');") == '1'
+        for permission in ('AmendTrade', 'ReadTrades'):
+            roles = json.loads(query(f"SELECT coalesce(jsonb_agg(role_id),'[]') FROM security.role_permissions WHERE permission='{permission}';"))
+            assert roles, permission
+            query(f"DELETE FROM security.role_permissions WHERE permission='{permission}';")
+            try:
+                try:
+                    determine(managed)
+                except RuntimeError as error:
+                    assert 'commission_denied' in str(error), error
+                else:
+                    raise AssertionError('A no-fee receipt bypassed current ' + permission)
+            finally:
+                for role in roles:
+                    query(f"INSERT INTO security.role_permissions(role_id,permission) VALUES('{role}','{permission}');")
+            assert determine(managed) == first
+        assert query(f"SELECT count(*) FROM settlement_data.execution_commission_requests WHERE(catalog_id,operation_id)=('{catalog}','{determine_operation}');") == '1'
+        assert query(f"SELECT count(*) FROM settlement_data.execution_commission_determinations WHERE(catalog_id,trade_id)=('{catalog}','{trade}');") == before
         print('PASS a no-broker Determine retry retains its first outcome after a brokered amendment and creates no new fee', flush=True)
         return
     assert facts['referenceRevisionId'] == rrev and rrev != successor, facts

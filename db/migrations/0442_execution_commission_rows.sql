@@ -28,8 +28,8 @@ CREATE TABLE trading.execution_commission_rows(
  fact_hash bytea NOT NULL,actor_id uuid NOT NULL REFERENCES security.principals(id),
  publication_order integer NOT NULL,effective_at ref_data.instant NOT NULL,
  PRIMARY KEY(catalog_id,id,revision),
- CHECK((due_rule='trade_date_utc_v1' AND due_parameter IS NULL) OR(due_rule='next_month_day_utc_v1' AND due_parameter IS NOT NULL AND due_parameter BETWEEN 1 AND 28)
-  OR(due_rule='trade_date_plus_days_utc_v1' AND due_parameter IS NOT NULL AND due_parameter BETWEEN 1 AND 366)),
+ CHECK((due_rule='trade_date_utc_v1' AND due_parameter IS NULL) OR(due_rule='next_month_day_utc_v1' AND due_parameter BETWEEN 1 AND 28)
+  OR(due_rule='trade_date_plus_days_utc_v1' AND due_parameter BETWEEN 1 AND 366)),
  -- Only futures have a selected notional definition.
  CHECK(basis<>'per_notional_v1' OR product='futures'),
  FOREIGN KEY(catalog_id,broker_id,broker_revision) REFERENCES trading.counterparties(catalog_id,id,revision),
@@ -126,16 +126,12 @@ BEGIN
    IF quote IS DISTINCT FROM candidate.currency_code THEN RAISE EXCEPTION 'commission_terms' USING ERRCODE='P0001';END IF;
   END IF;
   BEGIN
-   BEGIN
-  INSERT INTO trading.execution_commission_rows(catalog_id,id,revision,kind,broker_id,broker_revision,product,reference_catalog_id,reference_revision_id,
+   INSERT INTO trading.execution_commission_rows(catalog_id,id,revision,kind,broker_id,broker_revision,product,reference_catalog_id,reference_revision_id,
     product_code,valid_from,valid_to,status,basis,rate,currency_code,decimal_places,rounding,due_rule,due_parameter,fact_hash,actor_id,publication_order,effective_at)
    VALUES(catalog,candidate.id,candidate.revision,candidate.kind,candidate.broker_id,candidate.broker_revision,candidate.product,candidate.reference_catalog_id,
     candidate.reference_revision_id,candidate.product_code,candidate.valid_from,candidate.valid_to,candidate.status,candidate.basis,candidate.rate,
     candidate.currency_code,candidate.decimal_places,candidate.rounding,candidate.due_rule,candidate.due_parameter,fingerprint,actor,
     desk.publication(catalog),TIMESTAMPTZ '0001-01-01 00:00:00+00');
-  EXCEPTION WHEN not_null_violation OR check_violation OR foreign_key_violation THEN
-   RAISE EXCEPTION 'commission_terms' USING ERRCODE='P0001';
-  END;
   EXCEPTION WHEN check_violation OR foreign_key_violation OR not_null_violation OR data_exception THEN
    RAISE EXCEPTION 'commission_terms' USING ERRCODE='P0001';
   END;

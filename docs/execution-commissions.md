@@ -219,7 +219,7 @@ measures. An option holding's Details list its commissions as the futures editor
 does.
 
 The trading P&L report states commission payments apart. Its ledger marks a
-payment on a commission's cash binding (`db/migrations/0445_commission_cash_ledger.sql`),
+payment on a commission's cash binding (`db/migrations/0444_commission_cash_ledger.sql`),
 and such a payment is never period cash, prior-cash correction or economic P&L.
 Each holding and currency total states `commissions`, the change in commission
 payments recognized between the two dates; the page shows it beside the result,
@@ -228,6 +228,30 @@ today.
 
 Not selected: a net P&L figure that includes commissions, and commission totals
 by book or in the Blotter's pivots.
+
+## Forward upgrade contract
+
+Published migrations 0441–0444 remain unchanged. Migration 0447 repairs the
+commission contract after that prefix; migrations 0445–0446 provide gas
+cash-out binding and undelivered-day reads. The repair retains the original
+writer OIDs as private helpers, keeps broker-aware entry-point OIDs and grants, and restores the
+old signatures for authorized replay of accepted pre-broker commands only.
+Fresh brokered writes continue through their explicit broker-aware operations.
+
+The repair validates retained due parameters before replacing the constraint.
+An invalid retained row, including a withdrawn revision, refuses the migration;
+it is not assigned a payment date or rewritten. A per-notional determination
+requires the complete currency reference identity. Existing determinations,
+recorded payments and command receipts remain immutable.
+
+Recorded determination receipts retain their original outcomes under current
+authority. Original 0443 could return a no-fee result without recording a receipt.
+Those absent operation identities and outcomes cannot be reconstructed from the
+current head, and the repair invents no historical receipts. An installation that
+served that version needs separate recovery analysis for such unrecorded retries.
+Applying the complete upgrade from 0440 before opening the commission operations
+does not introduce that serving gap. New no-fee determinations retain their first
+outcomes even after a later broker amendment.
 
 ## Authorization
 
@@ -244,9 +268,9 @@ by book or in the Blotter's pivots.
 |---|---|
 | Owner-selected policies (D494) | Decided 2026-11-29 |
 | Commission calculation (bases, due rules, rounding, unassessed reasons) | Implemented: `src/OpenEtrm.MarketData/Trading/ExecutionCommissions.cs`; `tests/OpenEtrm.MarketData.Checks/ExecutionCommissionChecks.cs` (`--execution-commissions`) |
-| Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0441_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the legacy entry points accept retained pre-upgrade requests only), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`run_preview.py --check --execution-commissions-check`) |
+| Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0441_execution_brokers.sql` and `0447_execution_commission_contract_repairs.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the legacy entry points accept retained pre-upgrade requests only), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`run_preview.py --check --execution-commissions-check`) |
 | Commission schedule rows, save/withdraw and reads | Implemented: `db/migrations/0442_execution_commission_rows.sql`, `src/OpenEtrm.Api/CommissionSchedule.cs`, the **Broker commissions** card on the Parties page (`web/src/broker-commissions.ts`); `tools/check_execution_commission_schedule.py` |
-| Determination at booking and amendment; Determine commissions | Implemented: `db/migrations/0443_execution_commission_determinations.sql`, `src/OpenEtrm.Api/CommissionDeterminations.cs`, the futures editor's **Commissions** section and **Determine commissions** action; `tools/check_execution_commission_determination.py`. Run all three checks with `--execution-commissions-check` |
-| Cash obligation, value and P&L line | Implemented (D496): each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. `src/OpenEtrm.Api/CommissionLines.cs` reads each trade's line for futures reads (`FuturesStore`) and option rows (`FuturesOptionBlotter`), and the Blotter's totals (`TradingBlotter`); `ExecutionCommission.Line` and `Totals` calculate them; `web/src/execution-commissions.ts` words them in the summary strip, the Commissions column and the position summary. Checks: `--execution-commissions` (managed), `tools/check_execution_commission_value.py` (futures in `--execution-commissions-check`, options in `--exchange-check`), `web/tests/execution-commissions.test.mjs`. The trading P&L report states commission payments apart from economic P&L (`TradingPnlAccounting`, ledger marked by migration 0445; `--trading-pnl` and the option check's P&L oracle); it refuses futures holdings |
+| Determination at booking and amendment; Determine commissions | Implemented: `db/migrations/0443_execution_commission_determinations.sql` and `0447_execution_commission_contract_repairs.sql`, `src/OpenEtrm.Api/CommissionDeterminations.cs`, the futures editor's **Commissions** section and **Determine commissions** action; `tools/check_execution_commission_determination.py`. Run all three checks with `--execution-commissions-check` |
+| Cash obligation, value and P&L line | Implemented (D496): each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. `src/OpenEtrm.Api/CommissionLines.cs` reads each trade's line for futures reads (`FuturesStore`) and option rows (`FuturesOptionBlotter`), and the Blotter's totals (`TradingBlotter`); `ExecutionCommission.Line` and `Totals` calculate them; `web/src/execution-commissions.ts` words them in the summary strip, the Commissions column and the position summary. Checks: `--execution-commissions` (managed), `tools/check_execution_commission_value.py` (futures in `--execution-commissions-check`, options in `--exchange-check`), `web/tests/execution-commissions.test.mjs`. The trading P&L report states commission payments apart from economic P&L (`TradingPnlAccounting`, ledger marked by migration 0444; `--trading-pnl` and the option check's P&L oracle); it refuses futures holdings |
 | Ticket, schedule editor and agent tools | Partial: futures and option tickets name brokers and position effect; the schedule editor is on the Parties page; the futures editor and the option holding view show commissions, and only the futures editor offers **Determine commissions**. Agent futures bookings and amendments, after approval, use the same operations and so name brokers and determine commissions, and agents' Blotter reads carry the commission line; no agent tool reads or edits schedule rows or runs Determine commissions |
 | Exercise/assignment fees (lifecycle hook) | Out of scope |

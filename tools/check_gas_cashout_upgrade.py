@@ -1,4 +1,4 @@
-"""Populated 0443-to-0444 cash-out upgrade in an owned disposable database (D497)."""
+"""Populated 0444-to-0445 cash-out upgrade in an owned disposable database (D497)."""
 import argparse
 from copy import deepcopy
 import json
@@ -107,7 +107,7 @@ def checks(query, manifest, dotnet):
 
     accepted = settle(legacy)
     assert settle(legacy) == accepted
-    print('PASS predecessor 0443 accepts and reconciles the original single-binding cash-out settlement request', flush=True)
+    print('PASS predecessor 0444 accepts and reconciles the original single-binding cash-out settlement request', flush=True)
     assert query(f"SELECT count(*) FROM trading.gas_revision_bindings WHERE(catalog_id,trade_id,revision,instrument_id)=('{catalog}','{trade}',1,'{binding}');") == '1'
     assert query(f"SELECT amount::text FROM trading.gas_cash_settlements WHERE id='{accepted['settlementId']}';") == '200'
     assert query(f"SELECT sum(amount)::text FROM trading.gas_cash_payments WHERE id IN('{accepted['toUsPaymentId']}','{accepted['byUsPaymentId']}');") == '200'
@@ -120,7 +120,7 @@ def checks(query, manifest, dotnet):
             f"SELECT '{table}'::text name,md5(coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]')::text) digest FROM {table} t WHERE catalog_id='{catalog}'"
             for table in tables) + ')s;')
 
-    migration = ROOT / 'db/migrations/0444_gas_cashout_bindings.sql'
+    migration = ROOT / 'db/migrations/0445_gas_cashout_bindings.sql'
     signatures = ['security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)',
         'security.require_gas_cashout_binding(uuid,uuid,uuid)', 'security.read_gas_valuation_balances(uuid,uuid,uuid)',
         'trading.require_gas_running_terms(uuid,uuid,integer,uuid,date)', 'security.record_gas_cash_settlement(uuid,jsonb,timestamp with time zone)']
@@ -164,7 +164,7 @@ def checks(query, manifest, dotnet):
     assert settle(legacy) == accepted, 'A pre-upgrade single-binding retry did not return its first outcome'
     assert facts() == before, 'Legacy retry created or revised financial facts'
     assert sequences() == before_sequences
-    print('PASS populated 0443 to 0444 preserves cash-out Side schedules, accepted directional payments, settlement and request receipt; new binding FK validates old data; exact legacy retry, helper metadata, privileges, sequence state and source drift guards hold', flush=True)
+    print('PASS populated 0444 to 0445 preserves cash-out Side schedules, accepted directional payments, settlement and request receipt; new binding FK validates old data; exact legacy retry, helper metadata, privileges, sequence state and source drift guards hold', flush=True)
 
 
 if __name__ == '__main__':
@@ -172,4 +172,4 @@ if __name__ == '__main__':
     parser.add_argument('--dotnet', type=Path, default=os.environ.get('DOTNET', 'dotnet'))
     args, remaining = parser.parse_known_args()
     main(checks=lambda query, manifest: checks(query, manifest, args.dotnet), fixture_factory=fixture,
-        through_migration='0443', arguments=remaining)
+        through_migration='0444', arguments=remaining)

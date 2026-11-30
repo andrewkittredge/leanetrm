@@ -109,13 +109,13 @@ END$$;
 
 -- Native recomputation of one commission under one row revision, independent of the managed calculation.
 CREATE FUNCTION security.execution_commission_amount(r trading.execution_commission_rows,lots numeric,position_effect text,
- lot_quantity numeric,price numeric,multiplier numeric,reference_catalog uuid,reference_revision uuid,currency text,trade_date date) RETURNS jsonb
+ lot_quantity numeric,price numeric,multiplier numeric,currency text,trade_date date) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE charge numeric;exact numeric;scaled numeric;down numeric;rounded numeric;
 BEGIN
  IF r.basis='per_round_turn_open_v1' AND position_effect IS NULL THEN RETURN jsonb_build_object('status','unassessed','reason','position_effect_missing');END IF;
  -- A per-notional fee needs a positive notional in the row's currency; no FX conversion or price sign is inferred.
- IF r.basis='per_notional_v1' AND((reference_catalog,reference_revision,currency) IS DISTINCT FROM(r.reference_catalog_id,r.reference_revision_id,r.currency_code) OR lot_quantity IS NULL OR lot_quantity<=0 OR multiplier IS NULL OR multiplier<=0
+ IF r.basis='per_notional_v1' AND(currency IS DISTINCT FROM r.currency_code OR lot_quantity IS NULL OR lot_quantity<=0 OR multiplier IS NULL OR multiplier<=0
   OR price IS NULL OR price<=0) THEN RETURN jsonb_build_object('status','unassessed','reason','notional_unavailable');END IF;
  charge=CASE r.basis WHEN 'per_lot_per_side_v1' THEN r.rate*abs(lots) WHEN 'flat_per_execution_v1' THEN r.rate
   WHEN 'per_round_turn_open_v1' THEN CASE WHEN position_effect='open' THEN r.rate*abs(lots) ELSE 0 END
@@ -166,13 +166,12 @@ $$;
 -- the determination proceeds.
 CREATE FUNCTION security.execution_commission_settled(catalog uuid,operation uuid,trade uuid,origin text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE c security.request_contexts;receipt settlement_data.execution_commission_requests;facts jsonb;result jsonb;
+DECLARE c security.request_contexts;receipt settlement_data.execution_commission_requests;facts jsonb;
 BEGIN
  IF origin NOT IN('booking','amendment','determination') OR operation IS NULL THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
+ facts=security.execution_commission_inputs(catalog,trade);
+ IF facts IS NULL THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
  IF origin='determination' THEN
-  IF security.execution_commission_writer(catalog,'AmendTrade') IS NOT TRUE THEN RAISE EXCEPTION 'commission_denied' USING ERRCODE='42501';END IF;
-  PERFORM pg_advisory_xact_lock(730849102);
-  IF security.execution_commission_writer(catalog,'AmendTrade') IS NOT TRUE THEN RAISE EXCEPTION 'commission_denied' USING ERRCODE='42501';END IF;
   SELECT * INTO c FROM security.request_contexts WHERE backend_pid=pg_backend_pid() AND transaction_id=pg_current_xact_id_if_assigned() AND runtime_login=session_user;
   SELECT * INTO receipt FROM settlement_data.execution_commission_requests r WHERE(r.catalog_id,r.actor_id,r.operation_id)=(catalog,c.actor_id,operation);
   IF FOUND THEN
@@ -180,20 +179,11 @@ BEGIN
    THEN RAISE EXCEPTION 'commission_request_conflict' USING ERRCODE='P0001';END IF;
    RETURN receipt.outcome;
   END IF;
- END IF;
- facts=security.execution_commission_inputs(catalog,trade);
- IF facts IS NULL THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
- IF origin<>'determination' AND(facts->>'fresh')::boolean IS NOT TRUE THEN
+ ELSIF(facts->>'fresh')::boolean IS NOT TRUE THEN
   RETURN security.execution_commission_state(catalog,trade,(facts->>'revision')::integer);
  END IF;
  IF(facts->>'eventBooked')::boolean OR NOT(facts->>'brokersRecorded')::boolean THEN
-  result=security.execution_commission_state(catalog,trade,(facts->>'revision')::integer);
-  IF origin='determination' THEN
-   INSERT INTO settlement_data.execution_commission_requests VALUES(catalog,c.actor_id,operation,
-    sha256(convert_to(jsonb_build_object('trade',trade,'origin',origin)::text,'UTF8')),result);
-   IF security.execution_commission_writer(catalog,'AmendTrade') IS NOT TRUE THEN RAISE EXCEPTION 'commission_denied' USING ERRCODE='42501';END IF;
-  END IF;
-  RETURN result;
+  RETURN security.execution_commission_state(catalog,trade,(facts->>'revision')::integer);
  END IF;
  RETURN NULL;
 END$$;
@@ -203,7 +193,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE c security.request_contexts;request_hash bytea;settled jsonb;facts jsonb;applied text;publication integer;commission text;
  broker uuid;chosen trading.execution_commission_rows;covering integer;native jsonb;supplied jsonb;
  prior settlement_data.execution_commission_determinations;latest settlement_data.execution_commission_determinations;
- cash_binding uuid;cash_instrument uuid;cash_book uuid;lots numeric;effective timestamptz;result jsonb;retained boolean;
+ cash_binding uuid;cash_instrument uuid;cash_book uuid;lots numeric;effective timestamptz;result jsonb;
 BEGIN
  IF origin NOT IN('booking','amendment','determination') OR operation IS NULL OR managed IS NULL OR jsonb_typeof(managed)<>'array'
  THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
@@ -211,12 +201,10 @@ BEGIN
  IF c.actor_id IS NULL THEN RAISE EXCEPTION 'commission_denied' USING ERRCODE='42501';END IF;
  IF c.market_context_id IS NOT NULL THEN RAISE EXCEPTION 'historical_read_only' USING ERRCODE='P0001';END IF;
  PERFORM pg_advisory_xact_lock(730849102);
- retained=origin='determination' AND EXISTS(SELECT 1 FROM settlement_data.execution_commission_requests r
-  WHERE(r.catalog_id,r.actor_id,r.operation_id)=(catalog,c.actor_id,operation));
- -- A retry keeps its first outcome; a new no-op accepts no invented managed fee.
+ -- A settled outcome needs no managed result; one that states an option-event future or missing brokers takes none.
  settled=security.execution_commission_settled(catalog,operation,trade,origin);
  IF settled IS NOT NULL THEN
-  IF NOT retained AND jsonb_array_length(managed)<>0 AND(SELECT bool_or(x->>'reason' IN('event_booked_future','no_broker_recorded'))
+  IF jsonb_array_length(managed)<>0 AND(SELECT bool_or(x->>'reason' IN('event_booked_future','no_broker_recorded'))
    FROM jsonb_array_elements(settled->'commissions')x) THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
   RETURN settled;
  END IF;
@@ -273,7 +261,7 @@ BEGIN
    ORDER BY r.id,r.revision DESC)h WHERE h.status='active' AND h.valid_from<=(facts->>'tradeDate')::date AND(h.valid_to IS NULL OR(facts->>'tradeDate')::date<h.valid_to);
   native=CASE WHEN chosen.id IS NULL THEN jsonb_build_object('status','unassessed','reason','no_schedule_row')
    ELSE security.execution_commission_amount(chosen,lots,facts->>'positionEffect',(facts->>'lotQuantity')::numeric,(facts->>'executionPrice')::numeric,
-    (facts->>'multiplier')::numeric,(facts->>'referenceCatalogId')::uuid,(facts->>'referenceRevisionId')::uuid,facts->>'currency',(facts->>'tradeDate')::date) END;
+    (facts->>'multiplier')::numeric,facts->>'currency',(facts->>'tradeDate')::date) END;
   -- Only a determined fee cites the row it was determined under.
   IF native->>'status'='determined' THEN native=native||jsonb_build_object('rowId',chosen.id,'rowRevision',chosen.revision);END IF;
   -- The managed result must be this result exactly.
@@ -316,12 +304,12 @@ END$$;
 
 ALTER FUNCTION security.execution_commission_writer(uuid,text) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.execution_commission_inputs(uuid,uuid) OWNER TO openetrm_security_owner;
-ALTER FUNCTION security.execution_commission_amount(trading.execution_commission_rows,numeric,text,numeric,numeric,numeric,uuid,uuid,text,date) OWNER TO openetrm_security_owner;
+ALTER FUNCTION security.execution_commission_amount(trading.execution_commission_rows,numeric,text,numeric,numeric,numeric,text,date) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.execution_commission_state(uuid,uuid,integer) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.execution_commission_settled(uuid,uuid,uuid,text) OWNER TO openetrm_security_owner;
 ALTER FUNCTION security.determine_execution_commissions(uuid,uuid,uuid,text,jsonb) OWNER TO openetrm_security_owner;
 REVOKE ALL ON FUNCTION security.execution_commission_writer(uuid,text),security.execution_commission_inputs(uuid,uuid),
- security.execution_commission_amount(trading.execution_commission_rows,numeric,text,numeric,numeric,numeric,uuid,uuid,text,date),
+ security.execution_commission_amount(trading.execution_commission_rows,numeric,text,numeric,numeric,numeric,text,date),
  security.execution_commission_state(uuid,uuid,integer),security.execution_commission_settled(uuid,uuid,uuid,text),
  security.determine_execution_commissions(uuid,uuid,uuid,text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION security.execution_commission_inputs(uuid,uuid),security.execution_commission_state(uuid,uuid,integer),

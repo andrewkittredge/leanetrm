@@ -10,7 +10,7 @@ def run_checks(query, manifest, context, at, book, trade, fee, premium):
     start = predecessor.index('CREATE FUNCTION security.read_cash_payment_ledger(')
     end = predecessor.index('END$$;', start) + len('END$$;')
     restore = predecessor[start:end].replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION', 1)
-    upgrade = migration_body((migrations / '0445_commission_cash_ledger.sql').read_text())
+    upgrade = migration_body((migrations / '0444_commission_cash_ledger.sql').read_text())
     signature = 'security.read_cash_payment_ledger(uuid,uuid,timestamptz,uuid[],uuid[])'
     metadata = f"SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid='{signature}'::regprocedure"
     # Full rows, including publication and payment revision identities, rather than aggregate amounts alone.
