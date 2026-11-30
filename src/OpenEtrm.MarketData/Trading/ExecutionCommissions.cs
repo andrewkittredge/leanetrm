@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace OpenEtrm.MarketData.Trading;
 
 // D489: the terms of one commission schedule row revision. Selection of the row
@@ -59,6 +61,36 @@ public sealed record CommissionScheduleRow(CommissionRate Terms, Guid BrokerId, 
 
 public sealed record CommissionDetermination(string Status, string? Reason, CommissionRate? Row, Money? ExactAmount, Money? Amount, DateOnly? PaymentDate);
 
+// D494: one applicable commission of a trade's head revision as a read sees it: determined in its row's currency, unassessed
+// with its reason, or not yet determined.
+public sealed record CommissionKindState(string Kind, string Status, string? Reason, ReferenceKey? Currency);
+
+// One commission cash obligation (a determined fee or its reversal) as a read sees it: what is still unpaid of it and what
+// recorded payments have paid, both in its own currency.
+public sealed record CommissionCash
+{
+    public ExactMoney Unpaid { get; }
+    public ExactMoney Paid { get; }
+    public CommissionCash(ExactMoney unpaid, ExactMoney paid)
+    {
+        if (unpaid is null || paid is null || unpaid.Currency != paid.Currency)
+            throw ExecutionCommission.Error("commission_cash", "A commission's unpaid and paid amounts share its currency.");
+        Unpaid = unpaid; Paid = paid;
+    }
+}
+
+public sealed record CommissionAmounts(ReferenceKey Currency, ExactMoney Unpaid, ExactMoney Paid);
+
+// A trade's commission line: its commission cash netted per currency, beside gross execution P&L and never inside
+// instrument PV, risk or margin. It is complete only when every applicable commission is determined.
+public sealed record TradeCommissions(ImmutableArray<CommissionKindState> Kinds, ImmutableArray<CommissionAmounts> Amounts)
+{
+    public bool Complete => Kinds.All(k => k.Status == ExecutionCommission.Determined);
+}
+
+public sealed record CommissionTotal(ReferenceKey Currency, ExactMoney Unpaid, ExactMoney Paid, int Trades);
+public sealed record CommissionTotals(ImmutableArray<CommissionTotal> Currencies, int Incomplete);
+
 public static class ExecutionCommission
 {
     public const string Execution = "execution_commission", Clearing = "clearing_commission";
@@ -68,7 +100,7 @@ public static class ExecutionCommission
     public const string TradeDateDue = "trade_date_utc_v1", NextMonthDayDue = "next_month_day_utc_v1", TradeDatePlusDaysDue = "trade_date_plus_days_utc_v1";
     public const string Rounding = "currency_minor_units_to_even_v1";
     public const string Open = "open", Close = "close";
-    public const string Determined = "determined", UnassessedStatus = "unassessed";
+    public const string Determined = "determined", UnassessedStatus = "unassessed", Undetermined = "undetermined";
     public const string NoBrokerRecorded = "no_broker_recorded", NoScheduleRow = "no_schedule_row",
         PositionEffectMissing = "position_effect_missing", NotionalUnavailable = "notional_unavailable", EventBookedFuture = "event_booked_future";
 
@@ -123,6 +155,45 @@ public static class ExecutionCommission
             throw Error("commission_schedule_ambiguous", "More than one active commission row covers this trade date.");
         return covering.SingleOrDefault()?.Terms;
     }
+
+    // D494: a trade's line nets every commission cash obligation the read sees (determined fees and the reversals an amendment
+    // recorded) per currency, so it states the live fee. A determined fee's currency always reads, zero for a determined zero,
+    // which owns no cash. A currency no determined fee states reads only while its unpaid or paid amount is not zero.
+    public static TradeCommissions Line(IEnumerable<CommissionKindState> kinds, IEnumerable<CommissionCash> cash)
+    {
+        var states = kinds.ToImmutableArray();
+        if (states.IsEmpty || states.Select(k => k.Kind).Distinct().Count() != states.Length || states.Any(k => !Valid(k)))
+            throw Error("commission_line", "A commission line needs each applicable commission once, with a supported state.");
+        var live = states.Where(k => k.Status == Determined).Select(k => k.Currency!.Value).ToHashSet();
+        var amounts = cash.Concat(live.Select(c => new CommissionCash(Zero(c), Zero(c)))).GroupBy(c => c.Unpaid.Currency)
+            .Select(g => new CommissionAmounts(g.Key, g.Select(c => c.Unpaid).Aggregate((a, b) => a.Add(b)), g.Select(c => c.Paid).Aggregate((a, b) => a.Add(b))))
+            .Where(a => live.Contains(a.Currency) || a.Unpaid.Numerator != "0" || a.Paid.Numerator != "0");
+        return new(states, Ordered(amounts, a => a.Currency));
+    }
+
+    // Lines added per currency, never across currencies; trades whose line is incomplete are counted.
+    public static CommissionTotals Totals(IEnumerable<(Guid Trade, bool Complete, ImmutableArray<CommissionAmounts> Amounts)> trades)
+    {
+        var all = trades.ToArray();
+        if (all.Select(t => t.Trade).Distinct().Count() != all.Length)
+            throw Error("commission_line", "Each trade's commission line is added once.");
+        var currencies = all.SelectMany(t => t.Amounts).GroupBy(a => a.Currency).Select(g => new CommissionTotal(g.Key,
+            g.Select(a => a.Unpaid).Aggregate((a, b) => a.Add(b)), g.Select(a => a.Paid).Aggregate((a, b) => a.Add(b)), g.Count()));
+        return new(Ordered(currencies, t => t.Currency), all.Count(t => !t.Complete));
+    }
+
+    static bool Valid(CommissionKindState k) => k is not null && k.Kind is Execution or Clearing && k.Status switch
+    {
+        Determined => k.Reason is null && k.Currency is not null,
+        UnassessedStatus => k.Currency is null && k.Reason is NoBrokerRecorded or NoScheduleRow or PositionEffectMissing or NotionalUnavailable or EventBookedFuture,
+        Undetermined => k.Reason is null && k.Currency is null,
+        _ => false
+    };
+    static ExactMoney Zero(ReferenceKey currency) => ExactMoney.Parse("0", currency);
+    // Currencies read in code order, and one code in several reference revisions in a fixed order of their identities.
+    static string Order(ReferenceKey currency) => $"{currency.Code}|{currency.Revision.CatalogId}|{currency.Revision.RevisionId}";
+    static ImmutableArray<T> Ordered<T>(IEnumerable<T> items, Func<T, ReferenceKey> currency) =>
+        [.. items.OrderBy(i => Order(currency(i)), StringComparer.Ordinal)];
 
     internal static MarketDataException Error(string code, string message) => new(code, message);
 }

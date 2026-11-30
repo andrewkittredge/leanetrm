@@ -2017,6 +2017,10 @@ def main():
                     path.write_text(json.dumps(fixture));path.chmod(0o600)
                     subprocess.run([str(dotnet),'run','--project','tests/OpenEtrm.Api.Checks','--','--pnl-persistence',str(path)],cwd=ROOT,env=app_env,check=True,timeout=120)
                 check_recorded_cash(url,query,exchange_manifest,verify_persistence=verify_pnl_persistence)
+                if args.exchange_check:
+                    # Option commission lines last, so the options and commission rows they add change no earlier check's expectations.
+                    from check_execution_commission_value import run_option_checks as check_option_commission_value
+                    check_option_commission_value(url,query,exchange_manifest)
             elif args.execution_commissions_check:
                 from check_execution_brokers import run_checks as check_execution_brokers
                 check_execution_brokers(url,query,manifest)
@@ -2024,6 +2028,8 @@ def main():
                 check_execution_commission_schedule(url,query,manifest)
                 from check_execution_commission_determination import run_checks as check_execution_commission_determination
                 check_execution_commission_determination(url,query,manifest)
+                from check_execution_commission_value import run_checks as check_execution_commission_value
+                check_execution_commission_value(url,query,manifest)
             elif args.party_check:
                 from check_party_editors import run_checks as check_parties
                 check_parties(url)

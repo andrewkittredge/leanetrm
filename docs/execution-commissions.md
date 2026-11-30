@@ -176,12 +176,43 @@ brokers, so they need no write.
 
 A nonzero determined fee owns an ordinary trade-bound cash obligation
 (`trading.cash_payment_memberships` with a dated cash payment instrument). It
-uses the same mechanism as an option premium or a futures margin adjustment,
-and is valued as ordinary cash.
-
+uses the same mechanism as an option premium or a futures margin adjustment.
 Payments use the shared recorded-cash operation. Fees never enter futures or
-option PV, price sensitivities or margin. Reports show commissions as their
-own line beside gross execution P&L, which stays gross.
+option PV, price sensitivities or margin.
+
+**Commission line (D494).** A futures trade's holding row, and a futures-option
+trade's option row, state the trade's commission line:
+
+- `complete`: whether every applicable commission of the head revision is
+  determined;
+- `kinds`: each applicable commission's state, and its reason when unassessed;
+- `amounts`: per currency, `unpaid` (determined amounts less recorded payments)
+  and `paid` (recorded payments).
+
+The line nets every commission cash obligation of the trade that the read
+sees: each determined fee and each reversal an amendment recorded, in whichever
+book carries it. So after an amendment it states the live fee, and a reversed
+fee that was paid leaves a positive unpaid amount, the receivable. A fee or
+reversal counts from the effective time of the revision that recorded it, and
+a payment from its paid time. Each counts only once the read's knowledge cutoff
+knows it. Paid cash resolves as other trade cash does (`CashPaymentStore`,
+`RecordedCashValuation`). A determined zero reads zero in its row's currency.
+An unassessed or not yet determined commission makes the line incomplete and is
+never shown as zero.
+
+Execution P&L stays gross, and an option's value excludes commissions. The
+Blotter report's `commissions` adds trades' lines per currency (`unpaid`,
+`paid`, `trades`) and counts `incompleteTrades`. The summary strip shows them as
+**Commissions unpaid** and **Commissions paid**. The Blotter has an optional
+**Commissions** column, and a position's summary lists its line beside its
+value. An option holding's Details list its commissions as the futures editor
+does.
+
+Not selected: a net P&L figure that includes commissions, commission totals by
+book or in the Blotter's pivots, and a commission line in the trading P&L
+report. That report refuses futures holdings today. For option trades it reads
+the recorded payments of every trade cash membership in its books, so a paid
+commission enters its period cash like any other trade cash payment.
 
 ## Authorization
 
@@ -201,6 +232,6 @@ own line beside gross execution P&L, which stays gross.
 | Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0437_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the entry points without brokers are closed to the runtime), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`--execution-brokers-check`) |
 | Commission schedule rows, save/withdraw and reads | Implemented: `db/migrations/0438_execution_commission_rows.sql`, `src/OpenEtrm.Api/CommissionSchedule.cs`, the **Broker commissions** card on the Parties page (`web/src/broker-commissions.ts`); `tools/check_execution_commission_schedule.py` |
 | Determination at booking and amendment; Determine commissions | Implemented: `db/migrations/0439_execution_commission_determinations.sql`, `src/OpenEtrm.Api/CommissionDeterminations.cs`, the futures editor's **Commissions** section and **Determine commissions** action; `tools/check_execution_commission_determination.py`. Run all three checks with `--execution-commissions-check` |
-| Cash obligation, value and P&L line | Partial: each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. Futures value, the Blotter, risk and P&L do not yet include it, and there is no commission P&L line |
-| Ticket, schedule editor and agent tools | Partial: futures and option tickets name brokers and position effect; the schedule editor is on the Parties page; the futures editor shows commissions. The option holding view does not show them yet. Agent futures bookings and amendments, after approval, use the same operations and so name brokers and determine commissions; no agent tool reads or edits schedule rows or runs Determine commissions |
+| Cash obligation, value and P&L line | Implemented (D494): each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. `src/OpenEtrm.Api/CommissionLines.cs` reads each trade's line for futures reads (`FuturesStore`) and option rows (`FuturesOptionBlotter`), and the Blotter's totals (`TradingBlotter`); `ExecutionCommission.Line` and `Totals` calculate them; `web/src/execution-commissions.ts` words them in the summary strip, the Commissions column and the position summary. Checks: `--execution-commissions` (managed), `tools/check_execution_commission_value.py` (futures in `--execution-commissions-check`, options in `--exchange-check`), `web/tests/execution-commissions.test.mjs`. The trading P&L report has no commission line: it refuses futures holdings, and counts an option trade's commission payment among its period cash |
+| Ticket, schedule editor and agent tools | Partial: futures and option tickets name brokers and position effect; the schedule editor is on the Parties page; the futures editor and the option holding view show commissions, and only the futures editor offers **Determine commissions**. Agent futures bookings and amendments, after approval, use the same operations and so name brokers and determine commissions, and agents' Blotter reads carry the commission line; no agent tool reads or edits schedule rows or runs Determine commissions |
 | Exercise/assignment fees (lifecycle hook) | Out of scope |

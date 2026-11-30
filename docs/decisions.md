@@ -9192,3 +9192,35 @@ instrument PV, risk or margin.
 
 Schedule rows are maintained under `ManageAgreements`. See
 [execution commissions](execution-commissions.md).
+
+## D494 — A commission line states unpaid and paid commission beside gross P&L
+
+Decided by the owner, 2026-11-30. D489 reports a determined commission as its own
+line beside gross execution P&L. This selects what that line states and when an
+amount enters it.
+
+- A trade's commission line states, per currency, what of its commission cash is
+  unpaid and what is paid. Unpaid is the determined amount less recorded
+  payments, so a payment moves an amount from unpaid to paid and leaves their sum
+  unchanged. The two are never added to execution P&L, option value, instrument
+  PV, risk or margin, and no net P&L figure that includes commissions is
+  selected.
+- A determined fee, and a reversal an amendment records, counts from the
+  effective time of the revision that recorded it. A recorded payment counts
+  from its paid time. Each counts only once the read's knowledge cutoff knows
+  it. A due date alone neither adds nor removes an amount.
+- An amendment shows the net live fee: the line nets each reversal with the fee
+  it reverses. A paid fee that is reversed leaves a receivable, as D489 states.
+- A line is incomplete while any applicable commission of the trade's head
+  revision is unassessed or not yet determined. It says which and why, and never
+  shows them as zero.
+- The Blotter adds trades' lines per currency, never across currencies, and
+  counts the trades whose line is incomplete. Futures and futures-option trades
+  both contribute; an option's line is on its option row, and its premium row
+  has none.
+
+The trading P&L report has no commission line. Like every recorded trade cash
+payment in its books, a commission payment enters that report's period cash;
+whether the report should state commissions apart is not yet selected.
+
+See [execution commissions](execution-commissions.md#cash-value-and-pl).

@@ -11,6 +11,7 @@ import {palette,type ChartPoint,type ChartSpec} from './chart-view.js';
 import {curveName,deliveryLabel} from './market-view.js';
 import type {ShapePoint} from './mini-charts.js';
 import type {Booking} from './trade-annotations.js';
+import type {CommissionLine} from './execution-commissions.js';
 import {excludedPositions,valuationNote,valuationReason,type ValuationReason} from './valuation-status.js';
 
 export type Reference={revision:{catalogId:string;revisionId:string};code:string};
@@ -29,7 +30,9 @@ export type Holding={unassessedDays?:number;incomplete?:boolean;priceUnitReferen
   contractIdentityKind?:'swap_instrument'|'scheduled_swap_instrument'|'ppa_instrument'|'gas_instrument'|'gas_transport_agreement'|'gas_park_loan_agreement'|'gas_park_custody_agreement'|'crude_instrument'|'lng_instrument'|'futures_option'|'cash_payment'|'heat_rate_call'|'gas_storage';
   measure?:string;measureLabel?:string;discounting?:string;completePv?:string|null;overdueKnown?:string|null;overdueEstimated?:string|null;pendingActuals?:string;coverage?:{from:string;to:string};
   /** For a scheduled swap whose periods project from several curves: the markets together, as the backend keys and names them. */
-  marketKey?:string|null;marketLabel?:string|null;projectionCurves?:string[]|null}&Partial<OptionFacts>;
+  marketKey?:string|null;marketLabel?:string|null;projectionCurves?:string[]|null;
+  /** A future's, or an option row's, trade commission line (D494); other positions state none. */
+  commissions?:CommissionLine}&Partial<OptionFacts>;
 /**
  * What a futures option trade's two rows state (D288): the option on its series, for its open lots, and the premium paid up front as
  * unit cash. `settlement` is the option's settlement price at the close; `actions` are the lifecycle actions open to the holding, each
@@ -201,13 +204,14 @@ export type StripRisk={state:'none';reason:string}|{state:'pending'|'unavailable
   |{state:'results';label:string;moves:readonly {currency:string;text:string;exact:string;sign:'positive'|'negative'|'zero';hint:string}[];empty:string|null;note:string|null};
 /** What each money total is called, on the strip and over its split by book. */
 export const tileLabels:Readonly<Record<Tile['key'],string>>={swapPv:'Swap PV',futuresPnl:'Futures execution P&L',heatRatePv:'Heat-rate PV',ppaValue:'PPA value excluding overdue cash',gasPv:'Gas contractual PV',gasLifecycleValue:'Gas unrealized + realized unsettled',transportPv:'Remaining Transport rights and fee PV',parkLoanPv:'Park and loan remaining scheduled plan PV',custodyPv:'Remaining custody service PV',crudePv:'Crude contractual PV',lngPv:'LNG contractual PV',optionPv:'Option value excluding settled premium',operatingPv:'Operating-right PV',recPv:'REC forward PV',heatRateCallPv:'Heat-rate call option PV',gasStoragePv:'Storage plan PV'};
-const stripSign={positive:'pos',negative:'neg',zero:'zero'} as const;
+export const stripSign={positive:'pos',negative:'neg',zero:'zero'} as const;
 const reasons=(...parts:(string|null|undefined)[])=>{const text=parts.filter(Boolean).join(' · ');return text?{reason:text}:{};};
 /**
- * The summary strip: each money total per exact currency, swap PV and futures execution P&L apart, never added; then the positions read,
- * those not valued and the risk status. Every figure is a backend total in `money`'s display text; nothing is computed here.
+ * The summary strip: each money total per exact currency, swap PV and futures execution P&L apart, never added; then the commission
+ * figures, the positions read, those not valued and the risk status. Every figure is a backend total in `money`'s display text;
+ * nothing is computed here.
  */
-export function summaryStripItems(summaries:StripSummaries,positions:StripPositions,risk:StripRisk,money:Format):StripItem[]{
+export function summaryStripItems(summaries:StripSummaries,positions:StripPositions,risk:StripRisk,money:Format,commissions:readonly StripItem[]=[]):StripItem[]{
   const waiting=(label:string,why:{state:'pending'|'unavailable';reason:string}):StripItem=>({label,value:why.state==='pending'?'Pending':'Unavailable',state:why.state,reason:why.reason});
   const total=(label:string,row:TileRow):StripItem=>row.total===null?{label,value:'Not valued',currency:row.currency,state:'unavailable',...reasons(row.note)}
     :{label,value:signedText(row.total,money),exact:row.total,currency:row.currency,sign:stripSign[signOf(row.total)],state:'complete',...reasons(row.note)};
@@ -220,7 +224,7 @@ export function summaryStripItems(summaries:StripSummaries,positions:StripPositi
     :risk.state!=='results'?[{label:'Risk',value:risk.value,state:risk.state,...reasons(risk.reason)}]
     :risk.empty!==null?[{label:risk.label,value:risk.empty,state:'complete',...reasons(risk.note)}]
     :risk.moves.map(move=>({label:risk.label,value:move.text,exact:move.exact,currency:move.currency,sign:stripSign[move.sign],state:'complete',...reasons(move.hint,risk.note)}));
-  return [...totals,{label:'Positions',value:String(positions.count),state:'complete'},unvalued,...status];
+  return [...totals,...commissions,{label:'Positions',value:String(positions.count),state:'complete'},unvalued,...status];
 }
 
 /** The strip of the previous read, kept on screen while the Blotter is read again or after that read failed: each figure as it was, with

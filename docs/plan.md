@@ -1449,7 +1449,8 @@ fees need explicit calculation scope, periods, netting, tiers and allocation.
 Expected charges, statement evidence, adjustments and payments remain distinct;
 missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D494 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile

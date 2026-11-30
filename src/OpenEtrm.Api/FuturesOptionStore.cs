@@ -176,18 +176,19 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
     public Task<JsonElement> Expire(NpgsqlConnection connection,InputFrame frame,FuturesOptionExpiryRequest body,CancellationToken ct)=>throw LifecycleRequired();
     private static MarketDataException LifecycleRequired()=>new("lifecycle_configuration_required","Configure and review the option action in Lifecycle before recording its event.");
 
-    // One option holding at the read's knowledge: its booked and open lots and the events known by then.
+    // One option holding at the read's knowledge: its booked and open lots, the events known by then and its revision's
+    // commissions (D489).
     public async Task<object> Holding(NpgsqlConnection connection,Guid trade,CancellationToken ct)
     {
         await using var command=ScheduleStore.Command(connection,
-            "SELECT jsonb_build_object('tradeId',r.trade_id,'lots',trim_scale(r.lots)::text,'openLots',trim_scale(abs(r.lots)-coalesce(sum(e.lots),0))::text,"+
+            "SELECT jsonb_build_object('tradeId',r.trade_id,'revision',r.revision,'lots',trim_scale(r.lots)::text,'openLots',trim_scale(abs(r.lots)-coalesce(sum(e.lots),0))::text,"+
             "'events',coalesce(jsonb_agg(security.futures_option_event_outcome(e) ORDER BY e.publication_order) FILTER(WHERE e.id IS NOT NULL),'[]'))::text "+
             "FROM trading.futures_option_trade_revisions r LEFT JOIN trading.futures_option_events e ON(e.catalog_id,e.trade_id)=(r.catalog_id,r.trade_id) "+
-            "WHERE(r.catalog_id,r.trade_id)=($1,$2) GROUP BY r.trade_id,r.lots",manifest.CatalogId,trade);
+            "WHERE(r.catalog_id,r.trade_id)=($1,$2) GROUP BY r.trade_id,r.revision,r.lots",manifest.CatalogId,trade);
         if(await command.ExecuteScalarAsync(ct) is not string held)throw new MarketDataException("option_trade","Select an available option trade.");
         var holding=JsonNode.Parse(held)!.AsObject();
         foreach(var e in holding["events"]!.AsArray())await NameLinkedFuture(connection,e!.AsObject(),ct);
-        return holding;
+        return await CommissionDeterminations.WithState(connection,manifest.CatalogId,trade,holding["revision"]!.GetValue<int>(),holding,ct);
     }
 
     // A European option is exercised only at expiry, so exercise and assignment are never offered on its holding. The

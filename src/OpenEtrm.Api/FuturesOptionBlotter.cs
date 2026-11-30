@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
@@ -7,15 +8,20 @@ using OpenEtrm.MarketData;
 namespace OpenEtrm.Api;
 
 // Each option trade's option and premium cash rows, valued together as one unit. An option the close cannot value keeps
-// its structured reason and no value; its premium cash is still valued.
+// its structured reason and no value; its premium cash is still valued. The option row states the trade's commission line
+// (D494), which is never part of either row's value.
 internal static class FuturesOptionBlotter
 {
     internal static async Task<OptionRun> Run(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,InputFrame frame,
-        ImmutableArray<Guid> books,ImmutableArray<Guid> portfolios,CancellationToken ct,TradePositionSelection? position=null)=>
-        new(connection,database,data,frame,await FuturesOptionPositions.Read(connection,database.Manifest,books,portfolios,ct,position));
+        ImmutableArray<Guid> books,ImmutableArray<Guid> portfolios,CancellationToken ct,TradePositionSelection? position=null)
+    {
+        var positions=await FuturesOptionPositions.Read(connection,database.Manifest,books,portfolios,ct,position);
+        var commissions=await CommissionLines.Read(connection,database.Manifest.CatalogId,data,frame,[..positions.Select(p=>(p.Trade,p.Revision))],ct);
+        return new(connection,database,data,frame,positions,commissions);
+    }
 
     internal sealed class OptionRun(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,InputFrame frame,
-        ImmutableArray<FuturesOptionPosition> positions):IBlotterProductRun
+        ImmutableArray<FuturesOptionPosition> positions,ImmutableDictionary<Guid,CommissionLines.Line> commissions):IBlotterProductRun
     {
         public int Positions=>positions.Length*2;
         public async IAsyncEnumerable<ImmutableArray<JsonObject>> Units([EnumeratorCancellation]CancellationToken ct)
@@ -27,6 +33,7 @@ internal static class FuturesOptionBlotter
                 foreach(var position in source.Positions)
                 {
                     var option=position.Row(true);var premium=position.Row(false);
+                    option["commissions"]=JsonSerializer.SerializeToNode(CommissionLines.Wire(commissions[position.Trade]),TradingBlotter.Json);
                     if(market.Bindings.TryGetValue(position.OptionBinding,out var binding))
                     {
                         var receipt=binding.Receipt;

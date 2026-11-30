@@ -172,6 +172,8 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         ImmutableArray<BlotterMeasure> Measures,ResolvedTrades Resolved)
     {
         internal ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)> Inputs{get;init;}=ImmutableDictionary<Guid,(PreviewData,InputFrame)>.Empty;
+        // Each held trade's commission line (D494), beside its execution P&L.
+        internal ImmutableDictionary<Guid,CommissionLines.Line> Commissions{get;init;}=ImmutableDictionary<Guid,CommissionLines.Line>.Empty;
     }
     internal async Task<ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)>> Inputs(NpgsqlConnection connection,
         InputFrame frame,ResolvedTrades resolved,ImmutableArray<(PreviewData Data,InputFrame Frame)> supplied,bool requirePinned,CancellationToken ct)
@@ -205,7 +207,9 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         // Risk and retained execution still require every source through the strict Inputs operation.
         var covered=frame.OriginCloseId is not null&&frame.SourceInputs is {} matrix
             ?resolved with{Sources=resolved.Sources.RemoveRange(resolved.Sources.Keys.Where(id=>!matrix.ContainsKey(id)))}:resolved;
-        return new(books,view,dimensions,measures,resolved){Inputs=await Inputs(connection,frame,covered,[(data,frame)],false,ct)};
+        var commissions=await CommissionLines.Read(connection,manifest.CatalogId,data,frame,
+            [..resolved.Rows.Select(r=>(Trade:r.Id("trade_id"),Revision:int.Parse(r.Text("revision"),CultureInfo.InvariantCulture))).Distinct()],ct);
+        return new(books,view,dimensions,measures,resolved){Inputs=await Inputs(connection,frame,covered,[(data,frame)],false,ct),Commissions=commissions};
     }
     private object Price(HeldScope scope)
     {
@@ -274,7 +278,8 @@ public sealed partial class FuturesStore(PreviewDatabase database)
                     lots=row.Text("lots"),quantity=p.Position.Quantity.Amount.ToString(),unit=Unit(p.Position.Quantity.Specification),
                     executedAt=row.Text("booked_at"),economicEffectiveAt=row.Text("effective_at"),
                     executionPrice=p.Execution.ExecutionPrice.Value.ToString(),mark=p.Holding?.Mark.Value.ToString(),markMinusPrice=p.Holding is {} held?held.Mark.Subtract(held.ExecutionPrice).Value.ToString():null,executionPnl=p.Holding?.ExecutionPnl.Amount.ToString(),
-                    currency=Currency(p.Position.Instrument.Currency),settlement="unprocessed",unavailableReason=p.Reason};
+                    currency=Currency(p.Position.Instrument.Currency),settlement="unprocessed",unavailableReason=p.Reason,
+                    commissions=CommissionLines.Wire(scope.Commissions[p.Trade.Id])};
             }).ToArray(),
             totals=positions.GroupBy(p=>(p.Trade.BookId,p.Position.Instrument.Currency)).Select(g=>new {bookId=g.Key.BookId,book=Name(g.Key.BookId),currencyReference=g.Key.Currency,currency=Currency(g.Key.Currency),
                 executionPnl=g.Where(p=>p.Holding is not null).Select(p=>p.Holding!.ExecutionPnl).Aggregate((Money?)null,(sum,value)=>sum?.Add(value)??value)?.Amount.ToString(),
