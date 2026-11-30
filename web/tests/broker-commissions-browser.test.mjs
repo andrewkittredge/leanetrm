@@ -21,8 +21,10 @@ async function pendingCommissionPage(evaluate,outcomes){
    if(outcome==='unknown'){committed.set(body.operationId,structuredClone(body));throw Object.assign(Error('Synthetic response lost after acceptance'),{code:'response_unknown'});}
    if(outcome==='denied')throw Object.assign(Error('Synthetic current authority denied'),{code:'access_denied',status:403});
    if(!committed.has(body.operationId))committed.set(body.operationId,structuredClone(body));return {id:'synthetic-row',revision:1};};
-  window.view=setupBrokerCommissions({api,act:async work=>{if(busy)return;busy=true;try{await work();}catch(error){failures.push(error.message);}finally{busy=false;}},
-   source:()=>'synthetic-close',profile:()=>'synthetic-owner',busy:()=>busy,zone:()=>'UTC'});
+  window.commissionActor='synthetic-owner';
+  window.mountCommission=()=>setupBrokerCommissions({api,act:async work=>{if(busy)return;busy=true;try{await work();}catch(error){failures.push(error.message);}finally{busy=false;}},
+   source:()=>'synthetic-close',profile:()=>commissionActor,busy:()=>busy,zone:()=>'UTC'});
+  window.view=mountCommission();
   await view.load();
   window.openCommission=()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='New commission row').click();
   window.commissionField=text=>[...document.querySelectorAll('form label')].find(l=>l.firstChild.textContent===text)?.querySelector('input,select');
@@ -76,6 +78,24 @@ test('a first definite commission rejection permits a corrected new command',{sk
  await evaluate("(async()=>{commissionField('Rate').value='9';await submitCommission();})()");
  const sent=await evaluate('sent');assert.equal(sent.length,2);assert.notEqual(sent[0].operationId,sent[1].operationId);
  assert.equal(sent[1].row.rate,'9');assert.equal(await evaluate('committed.size'),1);
+}));
+
+test('unknown commission ownership stays with its actor through switches and remounts, then clears after receipt',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['unknown','success']);
+ const original=await evaluate('sent[0]');
+ await evaluate("(async()=>{commissionActor='synthetic-other';view.reset();await view.load();})()");
+ assert.equal(await evaluate('view.edited()'),false,'Another actor must not inherit the outstanding save');
+ assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b=>/^Retry/i.test(b.textContent))"),false);
+ assert.equal(await evaluate('sent.length'),1);
+ await evaluate("(async()=>{commissionActor='synthetic-owner';view.reset();await view.load();})()");
+ assert.equal(await evaluate('view.edited()'),true,'Switching back must restore ownership');
+ await evaluate("(async()=>{document.getElementById('broker-commissions').replaceChildren();view=mountCommission();await view.load();})()");
+ assert.equal(await evaluate('view.edited()'),true,'Remounting must retain the dispatched command');
+ await evaluate('retryCommission()');
+ assert.deepEqual(await evaluate('sent[1]'),original);
+ assert.equal(await evaluate('committed.size'),1);
+ await evaluate("(async()=>{document.getElementById('broker-commissions').replaceChildren();view=mountCommission();await view.load();})()");
+ assert.equal(await evaluate('view.edited()'),false,'A confirmed receipt must not resurrect after remount');
 }));
 
 test('the schedule lists each row once, at its current revision, and states its due rule in words',()=>{

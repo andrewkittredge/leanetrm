@@ -1,7 +1,7 @@
 import {renderDataGrid,emptyGridLayout,type GridHandle} from './data-grid.js';
 import {askInPanel} from './side-panel.js';
 import {facilityDirectoryRows,facilityVersionKey,renderOperatingFacilityInsight} from './operating-facility-insight.js';
-import {referenceName,friendly,distinctChoices} from './market-view.js';
+import {referenceName,friendly,distinctChoices,displayExactInstant} from './market-view.js';
 import {operatingQuoteLabel} from './operating-price-labels.js';
 import {zonedField} from './user-time.js';
 import {userTime,valueDate} from './user-time-display.js';
@@ -127,7 +127,8 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
   if(p)facts.push(['Fuel reference',p.inputLocation+' · '+p.inputCurve],['Power reference',p.outputLocation+' · '+p.outputCurve]);
   planActivity.sync();header.append(planActivity.button);facilitySummary.append(header,entryFacts(facts));
  }
- function sync(){tradeWorkspace?.sync();planActivity.sync();host.inert=o.busy();saveButton.disabled=!catalog?.canSave||!!pending.command;add.disabled=!catalog?.canSave||!!pending.command;previewButton.disabled=!catalog?.canPreview||!saved||dirty;enterPlan.hidden=previewButton.disabled;recovery.hidden=!pending.command;refresh.disabled=false;}
+ let displayZone=o.zone();
+ function sync(){if(displayZone!==o.zone()){displayZone=o.zone();drawDirectory();}tradeWorkspace?.sync();planActivity.sync();host.inert=o.busy();saveButton.disabled=!catalog?.canSave||!!pending.command;add.disabled=!catalog?.canSave||!!pending.command;previewButton.disabled=!catalog?.canPreview||!saved||dirty;enterPlan.hidden=previewButton.disabled;recovery.hidden=!pending.command;refresh.disabled=false;}
  function clearResult(){generation++;tradeWorkspace?.invalidate();output.hidden=true;output.replaceChildren(el('h3','Preview result'));}
  function selectedKind():StructuredPowerKind|undefined{return ['battery','thermal','solar'].includes(kind.value)?kind.value as StructuredPowerKind:undefined;}
  function renderFields(parent:HTMLElement,map:Map<string,HTMLInputElement|HTMLSelectElement>,fields:readonly OperatingField[],values:Record<string,unknown>={}){
@@ -216,8 +217,8 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
  }
  function drawDirectory(){
   if(!catalog)return;
-  const headers=['Facility','Kind','Version','Effective from · UTC','Effective to · exclusive UTC','Clock','Interval · min'],keys=['facility','kind','version','from','to','clock','interval'];
-  const data=facilityDirectoryRows(versions,catalog),options={keys,rowKeys:versions.map(facilityVersionKey),layout:tableLayout,onLayout:(value:typeof tableLayout)=>{tableLayout=value;},pageSize:25,onRowOpen:(i:number)=>chooseFacility(versions[i])};
+  const headers=['Facility','Kind','Version','Effective from','Effective to · exclusive','Clock','Interval · min'],keys=['facility','kind','version','from','to','clock','interval'];
+  const data=facilityDirectoryRows(versions,catalog),options={keys,rowKeys:versions.map(facilityVersionKey),layout:tableLayout,onLayout:(value:typeof tableLayout)=>{tableLayout=value;},pageSize:25,onRowOpen:(i:number)=>chooseFacility(versions[i]),displayRows:data.map(row=>row.map((value,column)=>column===3||column===4?displayExactInstant(value,o.zone()):value))};
   if(directoryGrid)void directoryGrid.reconfigure(data,options);else directoryGrid=renderDataGrid(directoryTable,'operating-facilities',o.identity(),headers,data,[2,6],o.busy,options);
  }
  async function load(){bindIdentity();const source=o.source();if(!source.snapshotId)return;const token=++generation,owner=o.identity();let next:Catalog,rows:StructuredPowerVersion[];try{[next,rows]=await Promise.all([o.api<Catalog>(prefix+'catalog',{snapshotId:source.snapshotId}),o.api<StructuredPowerVersion[]>(prefix+'list',{snapshotId:source.snapshotId,selectionPolicy:'all_known_versions_v1'})]);}catch(error){if(token===generation)contextChanged();throw error;}if(token!==generation||owner!==o.identity()||source.contextKey!==o.source().contextKey)return;

@@ -15,6 +15,7 @@ const api=async(path,body,signal)=>{calls.push(structuredClone(body));if(calls.l
  if(path==='ppa/schedules/pivot'){p.pivot={spec:body.pivot,rows:520,groups:[{dimensions:{side:{key:'s',label:'Energy'},month:{key:'Jan',label:'January'}},kind:'Delivery',quantitySpecification:{code:'mwh'},quantityReferenceKind:'quantity_specification',currency:{code:'usd'},quantityLabel:'MWh',currencyLabel:'USD',rows:520,values:{quantity:{value:'12345',reason:null},presentValue:{value:'67890',reason:null}}}]};if(changedProof)p.receipt.implementations=['changed'];return p;}
  const total=s.measures.periods.find(m=>m.month===body.preview.detailMonths[0]).rows;
  const rows=Array.from({length:Math.min(body.limit,total-body.offset)},(_,i)=>row(s.sideId,body.preview.detailMonths[0],i+body.offset));
+ for(const row of rows)row.quantityLineage=[{source:'synthetic-meter',knownAt:'2031-11-02T06:30:00Z'}];
  p.detail={bindingId:b.bindingId,sideId:s.sideId,draftSide:body.draftSide??null,month:body.preview.detailMonths[0],total:bad?total+1:total,offset:body.offset,limit:body.limit,hasMore:body.offset+rows.length<total,rows};
  if(calls.length===malformedAt)delete p.receipt.schedules;if(changedProof){p.receipt.implementations=['changed'];s.receipt={...s.receipt,numericalPolicy:'changed'};}if(hold){hold=false;await new Promise((yes,no)=>{release=yes;reject=no;});}return p;};
 const start=()=>mountPpaScheduleRows(host,{api,preview,request,zone:()=> 'America/New_York',actor:()=>actor,busy:()=>false,onDenied:()=>denied++,quantityLabel:r=>r.code});
@@ -28,6 +29,7 @@ test('native detail reads all months and bindings, pages and filters all loaded 
  host.querySelector('.tabulator-row').click();await until(()=>host.querySelector('.ppa-schedule-evidence')?.textContent.includes('Payment Date'));
  const evidence=host.querySelector('.ppa-schedule-evidence').textContent;widget.dispose();return {status,first,evidence,calls,cleared:!host.textContent};})()`);
  assert.match(result.status,/520 of 520.*Complete/);assert.match(result.first,/1:00 AM GMT-4/);assert.match(result.evidence,/Payment Date: "?Dec 10, 2031/);assert.ok(result.cleared);
+ assert.match(result.evidence,/Known At: Nov 2, 2031, 1:30 AM EST/);assert.match(result.evidence,/synthetic-meter/);
  assert.equal(result.calls.length,8);assert.ok(result.calls.every(c=>c.limit<=128&&c.preview.pendingActuals==='require_actuals_v1'));
  assert.deepEqual(result.calls.map(c=>c.offset),[0,128,0,128,0,128,0,128]);
 }));

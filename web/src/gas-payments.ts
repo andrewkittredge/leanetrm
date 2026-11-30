@@ -110,8 +110,8 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   if(!slot||!allocations.length){message.textContent='Allocate the payment to at least one occurrence.';return;}
   const body={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view.expectedRevision,slot:slot.slot,
    businessKey:get<HTMLInputElement>('key').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
-  const question=asked,zone=o.zone();busy=true;sync();
-  const current=()=>question===asked&&writable()&&zone===o.zone()&&JSON.stringify(body.context)===JSON.stringify(o.context());
+  const question=asked,epoch=generation,zone=o.zone();busy=true;sync();
+  const current=()=>{try{return !disposed&&question===asked&&epoch===generation&&writable()&&zone===o.zone()&&JSON.stringify(body.context)===JSON.stringify(o.context());}catch{return false;}};
   try{
    const paidAt=await paidTime.instant();if(!current())return;
    const total=await o.api<Review>('gas/payments/review',{context:body.context,tradeId:body.tradeId,bindingId:body.bindingId,expectedRevision:body.expectedRevision,slot:body.slot,amount:body.amount,allocations});

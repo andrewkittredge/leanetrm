@@ -65,7 +65,7 @@ test('facility form preserves exact transport, backend side values and actor-spe
    throw Error('Unexpected test operation '+path);
   };
   state.widget=setupStructuredPower(host,{zone:()=> 'UTC',api,act:work=>state.last=(async()=>{state.busy=true;state.widget.sync();try{await work();}catch(error){state.error=error.message;}finally{state.busy=false;state.widget.sync();}})(),busy:()=>state.busy,source:()=>({snapshotId:'frame',contextKey:state.context}),identity:()=> 'workspace:'+state.identity});
-  state.field=(title,parent=host)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title)?.querySelector('input,select,textarea');
+  state.field=(title,parent=host)=>[...parent.querySelectorAll('label')].find(n=>!n.closest('.operating-facility-directory')&&n.firstChild.textContent===title)?.querySelector('input,select,textarea');
   state.set=(title,value,parent=host)=>{const control=state.field(title,parent);if(!control)throw Error('Missing control '+title);control.value=control.type==='datetime-local'?value.replace(/Z$/,''):value;control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));};
   state.click=async text=>{const button=[...host.querySelectorAll('button')].find(n=>n.textContent===text);if(!button)throw Error('Missing button '+text);button.click();await state.last;};
   await state.widget.load();await state.click('Add operating parameters');
@@ -128,6 +128,25 @@ test('facility rows retain exact versions, filter in place and show saved limits
   widget.contextChanged();return {exact,text,filterKept,graphic,cleared:!directory.textContent.includes('Synthetic existing')&&!insight.textContent.includes('25')};
  })()`);
  assert.equal(result.exact.version,2);assert.equal(result.exact.facilityId,'battery');assert.ok(result.filterKept);assert.match(result.text,/10\.000000000001/);assert.match(result.text,/25/);assert.match(result.text,/Saved operating limits/);assert.match(result.text,/live/i);assert.ok(result.graphic);assert.ok(result.cleared);
+}));
+
+test('facility directory dates follow the profile clock without resetting unsaved operating parameters',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {setupStructuredPower}=await import('/structured-power-view.js'),host=document.getElementById('physical-power-page');host.hidden=false;
+  const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('The expected facility date did not render');};
+  const row={id:'solar',version:1,effectiveFrom:'2026-11-01T06:30:00Z',effectiveTo:'2026-11-01T07:30:00Z',terms:{kind:'solar',facilityCode:'existing',clockCode:'utc',intervalMinutes:60,energyQuantityCode:'mwh',solar:{stage:'delivered'}}};
+  let zone='America/Chicago',last;const widget=setupStructuredPower(host,{zone:()=>zone,api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[row]:row,act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'cut',contextKey:'scope'}),identity:()=>'synthetic'});
+  await widget.load();const directory=host.querySelector('.operating-facility-directory');await until(()=>directory.querySelector('.tabulator-row'));
+  const before=directory.querySelector('.tabulator-row').textContent;directory.querySelector('.tabulator-row').click();await last;
+  const form=host.querySelector('form');form.closest('details').open=true;const stage=form.querySelector('[data-field=stage]');stage.value='generated';stage.dispatchEvent(new Event('change',{bubbles:true}));
+  const filter=directory.querySelector('[aria-label="Filter Effective from"]'),filterLabel=filter?.options[1]?.textContent;
+  if(filter){filter.value='0';filter.dispatchEvent(new Event('change'));}
+  zone='Asia/Tokyo';widget.sync();await new Promise(r=>setTimeout(r,50));
+  return {before,after:directory.querySelector('.tabulator-row')?.textContent,filterLabel,selected:directory.querySelector('[aria-label="Filter Effective from"]')?.value,stage:stage.value,edited:widget.unsaved(),headers:[...directory.querySelectorAll('.tabulator-col-title')].map(n=>n.textContent)};
+ })()`);
+ assert.match(result.before,/Nov 1, 2026, 1:30 AM CDT/);assert.match(result.before,/Nov 1, 2026, 1:30 AM CST/);
+ assert.match(result.after,/Nov 1, 2026, 3:30 PM GMT\+9/);assert.match(result.after,/Nov 1, 2026, 4:30 PM GMT\+9/);
+ assert.match(result.filterLabel,/1:30 AM CDT/);assert.equal(result.selected,'0');assert.equal(result.stage,'generated');assert.equal(result.edited,true);assert.ok(result.headers.every(h=>!h.includes('UTC')));
 }));
 
 test('a refused facility refresh clears old records and a late selection cannot cross account reset',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{

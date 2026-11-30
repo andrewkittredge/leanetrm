@@ -105,6 +105,10 @@ or an explicitly selected open end.
   head (D238). A retried request returns its first outcome; the same request
   identity with other terms conflicts (`commission_request_conflict`), and a
   revision against a superseded head is stale (`commission_stale`).
+- An unconfirmed schedule save keeps its original request and terms for the
+  signed-in profile. Editing, Cancel or a context reset does not discard it;
+  Retry sends the same command. A later denial cannot establish the outcome
+  of an earlier unconfirmed save. A first definite refusal permits correction.
 - A row has no business start of its own: its trade-date range is its
   validity, so a read sees the revisions its knowledge cutoff knows. Rows are
   edited only over working data.

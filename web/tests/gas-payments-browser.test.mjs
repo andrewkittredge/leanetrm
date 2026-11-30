@@ -18,7 +18,7 @@ const answers=`const answers={'gas/payments/read':${JSON.stringify(view)},'gas/p
 test('the panel shows the backend\'s held days and crossing occurrences, asks it for the split and the total, and records exactly the reviewed payment',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}${answers}
   const calls=[],queued=[];let total={currency:'usd',amount:'-410',allocated:'-400',balanced:false};
-  const api=async(path,body)=>{calls.push({path,body});return path==='time/inspect'?{candidates:[{instant:'2021-02-12T00:00:00Z',offset:'-06:00'}]}:path==='gas/payments/review'?total:answers[path];};
+  const api=async(path,body)=>{calls.push({path,body});return path==='time/inspect'?{candidates:[{instant:'2021-02-12T00:00:00+00:00',offset:'-06:00'}]}:path==='gas/payments/review'?total:answers[path];};
   const workflow={busy:()=>false,pending:()=>undefined,queue:async command=>{queued.push(command);},changed(){}};
   window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'America/Chicago',workflow});await tick();
   const root=document.querySelector('.gas-payments');${set}
@@ -42,7 +42,7 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
   await window.panel.refresh(false);const kept=[...root.querySelectorAll('input[data-occurrence]')].map(i=>i.value);
   root.querySelector('form').requestSubmit();await tick();
   root.querySelector('[data-payments=confirm]').click();await tick();
-  return {calls:calls.filter(c=>!['gas/payments/read','time/inspect'].includes(c.path)),read:calls[0],labels,suggested,unbalanced,review,sum,withdrawn,sentEarly,kept,queued,exported:Object.keys(module).sort(),
+  return {calls:calls.filter(c=>c.path.startsWith('gas/payments/')&&c.path!=='gas/payments/read'),inspections:calls.filter(c=>c.path==='time/inspect'),read:calls[0],labels,suggested,unbalanced,review,sum,withdrawn,sentEarly,kept,queued,exported:Object.keys(module).sort(),
    scope:root.querySelector('[data-payments=scope]').textContent,
    occurrences:[...root.querySelectorAll('[data-payments=occurrences] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
    crossing:[...root.querySelectorAll('[data-payments=crossing] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
@@ -50,6 +50,7 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  })()`);
  const context={snapshotId:'frame',knowledgeMode:'current'};
  assert.deepEqual(result.read,{path:'gas/payments/read',body:{context,tradeId:'trade',bindingId:'kept'}});
+ assert.deepEqual(result.inspections,[{path:'time/inspect',body:{localTime:'2021-02-11T18:00',timeZone:'America/Chicago'}}]);
  // The panel computes nothing: it exports only its setup.
  assert.deepEqual(result.exported,['setupGasPayments']);
  assert.match(result.scope,/2 periods; this binding governs its first gas days before 2021-02-11/);
@@ -58,8 +59,8 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  assert.deepEqual(result.suggested,['-311','-99']);
  assert.deepEqual(result.calls[1],{path:'gas/payments/review',body:{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-100'}]}});
  assert.deepEqual(result.unbalanced,{sum:'Allocated -400 of -410 usd',confirm:true});
- assert.match(result.review,/Feb 11, 2021.*6:00.*CST/);assert.match(result.occurrences[0][5],/Feb 2, 2021/);
  assert.match(result.review,/Occurrence 0: -300\nOccurrence 1: -110/);assert.equal(result.sum,'Allocated -410 of -410 usd');
+ assert.match(result.review,/Feb 11, 2021, 6:00 PM CST/);assert.equal(result.occurrences[0][5],'Feb 2, 2021');assert.match(result.payments[0][3],/Jan 19, 2021, 6:00 PM CST/);
  assert.equal(result.withdrawn,true);assert.equal(result.sentEarly,0);assert.deepEqual(result.kept,['-300','-110']);
  assert.equal(result.queued.length,1);const sent=result.queued[0];
  assert.equal(sent.path,'gas/payments/record');assert.equal(sent.label,'Gas payment');assert.match(sent.operationId,/^[0-9a-f-]{36}$/);
@@ -101,11 +102,31 @@ test('equal readable payment names stay distinct and record the selected slot',{
  const panel=setupGasPayments(document.querySelector('#host'),{api:async(path,body)=>path==='time/inspect'?{candidates:[{instant:'2027-01-01T00:00:00Z',offset:'+00:00'}]}:path==='gas/payments/review'?{currency:'usd',amount:body.amount,allocated:'-10',balanced:true}:data,context:()=>({snapshotId:'frame'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
  const root=document.querySelector('.gas-payments');${set}
  const choices=[...root.querySelector('[data-payments=slot]').options].slice(1).map(o=>[o.value,o.textContent]);
- await set('slot','2');await set('key','remittance');await set('paid','2027-01-01T00:00:00');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';root.querySelector('form').requestSubmit();await tick();
+ await set('slot','2');await set('key','remittance');await set('paid','2027-01-01T00:00');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';root.querySelector('form').requestSubmit();await tick();
  const review=root.querySelector('[data-payments=reviewed]').textContent,rows=root.querySelector('[data-payments=occurrences]').textContent;
  root.querySelector('[data-payments=confirm]').click();await tick();panel.destroy();return {choices,review,rows,slot:queued[0].body.slot};
  })()`);
  assert.deepEqual(result.choices,[['1','Choice 1 · Purchase Payment'],['2','Choice 2 · Purchase Payment']]);
  assert.match(result.review,/Choice 2 · Purchase Payment/);assert.match(result.rows,/Choice 1 · Purchase Payment/);assert.match(result.rows,/Choice 2 · Purchase Payment/);
  assert.doesNotMatch(result.review+result.rows,/purchase_payment/);assert.equal(result.slot,2);
+}));
+
+test('late time resolution and payment totals cannot review changed terms, context, profile zone or actor',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ const result=await evaluate(`(async()=>{${mount}
+  const outcomes=[];
+  for(const stage of ['time/inspect','gas/payments/review'])for(const change of ['amount','context','zone','actor','unavailableContext']){
+   let release,zone='America/Chicago',actor='operator',context={snapshotId:'frame'};const queued=[],calls=[];
+   const api=async(path,body)=>{calls.push(path);if(path===stage)await new Promise(r=>release=r);return path==='time/inspect'?{candidates:[{instant:'2021-02-12T00:00:00+00:00',offset:'-06:00'}]}:path==='gas/payments/review'?{currency:'usd',amount:'-10',allocated:'-10',balanced:true}:${JSON.stringify(view)};};
+   const workflow={busy:()=>false,pending:()=>undefined,queue:async command=>queued.push(command),changed(){}};
+   const panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>{if(!context)throw Error('Apply the edited header context first');return context;},tradeId:'trade',bindingId:'kept',actor:()=>actor,zone:()=>zone,workflow});await tick();
+   const root=document.querySelector('.gas-payments');${set}
+   await set('slot','1');await set('key','synthetic-remittance');await set('paid','2021-02-11T18:00');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';
+   const submission=root.querySelector('form').onsubmit(new Event('submit',{cancelable:true}));await tick();if(!release)throw Error('The expected asynchronous boundary was not reached');
+   if(change==='amount')await set('amount','-11');else if(change==='context')context={snapshotId:'other'};else if(change==='zone')zone='Asia/Tokyo';else if(change==='unavailableContext')context=undefined;else actor='other';
+   release();await submission;root.querySelector('[data-payments=confirm]').click();await tick();
+   outcomes.push({stage,change,hidden:root.querySelector('[data-payments=confirm]').hidden,sent:queued.length,reviewCalls:calls.filter(p=>p==='gas/payments/review').length});panel.destroy();
+  }
+  return outcomes;
+ })()`);
+ for(const outcome of result){assert.equal(outcome.hidden,true,JSON.stringify(outcome));assert.equal(outcome.sent,0);assert.equal(outcome.reviewCalls,outcome.stage==='time/inspect'?0:1);}
 }));
