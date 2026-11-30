@@ -154,8 +154,9 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
+    parser.add_argument('--blotter-stage-benchmark',action='store_true',help='Time mixed swap, PPA and gas pricing stages and futures catalog reads in an owned synthetic fixture; write JSON to --output')
     parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
-    parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
+    parser.add_argument('--output',type=Path,help='The JSON report file of a Blotter benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
     parser.add_argument('--contract-dates-check',action='store_true',help='Qualify the shared contract-date library')
@@ -310,10 +311,10 @@ def main():
     if args.lifecycle_swap_browser_check and not args.browser_check: parser.error('--lifecycle-swap-browser-check requires --browser-check and --browser')
     fixing_frames=args.lifecycle_swap_browser_check or args.price_authoring_check or args.gas_operations_check or args.gas_billing_check or gas_demo or args.physical_crude_check or args.lng_cargo_check or args.crude_lifecycle_check or args.with_gas_quantity_dates or args.gas_amendments_check or args.gas_indexed_check or args.gas_daily_quantity_check or args.gas_delivery_quantity_check or args.gas_imbalance_check or args.gas_charges_check or args.gas_pricing_check or args.gas_exercise_check or args.gas_swing_check or args.gas_swing_workload_check or args.facility_quantity_check or args.factor_swap_check or args.scheduled_swap_check or args.index_fixing_check or args.swap_risk_holdings_check or args.side_observation_check or args.close_out_drafts_check
 
-    if args.blotter_stream_benchmark and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
-        parser.error('--blotter-stream-benchmark requires an --output file outside the repository')
-    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark:
-        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
+    if (args.blotter_stream_benchmark or args.blotter_stage_benchmark) and (args.output is None or args.output.resolve().is_relative_to(ROOT)):
+        parser.error('Blotter benchmarks require an --output file outside the repository')
+    if args.interval_series_benchmark or args.usage_benchmark or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
+        if args.example != 'standard' or args.interval_series_benchmark+args.usage_benchmark+args.blotter_stream_benchmark+args.blotter_stage_benchmark>1 or any(name.endswith('_check') and value for name,value in vars(args).items()):
             parser.error('Each --*-benchmark runs alone in the standard fixture, without another benchmark or any --*-check option')
         args.check = True
     if args.power_context_check:args.power_flat_check=True
@@ -813,13 +814,13 @@ def main():
         if args.index_fixing_check:
             from check_index_fixings import prepare as prepare_index_fixings
             reference,market,manifest=prepare_index_fixings(reference,market,manifest)
-        if args.ephemeral_context_check or args.side_calendar_check or args.power_flat_check or args.interval_curves_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.ephemeral_context_check or args.side_calendar_check or args.power_flat_check or args.interval_curves_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from interval_curve_fixture import prepare as prepare_interval_curves
             reference,market,security,manifest=prepare_interval_curves(reference,market,security,manifest)
         if args.power_flat_check:
             from check_power_output_settlement import prepare as prepare_power_output_settlement
             market=prepare_power_output_settlement(market,manifest)
-        if args.ephemeral_context_check or args.side_calendar_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.ephemeral_context_check or args.side_calendar_check or args.ppa_check or args.ppa_bookings_check or args.with_ppa or args.demo_instruments_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_fixture import prepare as prepare_ppa
             reference,market,security,manifest=prepare_ppa(reference,market,security,manifest)
             if not args.check:
@@ -827,7 +828,7 @@ def main():
                 demo_instants={day+'T16:00:00' for day,*_ in EXECUTIONS}
                 manifest['frames']=[frame for frame in manifest['frames'] if frame['at'][:19] in demo_instants or args.with_gas_quantity_dates and frame['at'][:10] in ('2021-01-01','2021-01-15','2021-01-31')]
 
-        if args.side_calendar_check or args.ppa_bookings_check or args.retained_schedule_check or args.blotter_stream_benchmark:
+        if args.side_calendar_check or args.ppa_bookings_check or args.retained_schedule_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_bookings_fixture import prepare as prepare_ppa_bookings
             reference,market,security,manifest=prepare_ppa_bookings(reference,market,security,manifest)
             if args.close_risk_check:
@@ -970,7 +971,7 @@ def main():
                               bilateral_products=None if args.check else products))
         curve_sources = [m['revisionId'] for m in manifest['inputMarkets']] if args.swap_risk_holdings_check else []
         query(catalogue_fixture(manifest,'https://preview.invalid',curve_sources=curve_sources,role_revisions=catalogue_roles))
-        if args.side_calendar_check or args.ppa_bookings_check or args.blotter_stream_benchmark:
+        if args.side_calendar_check or args.ppa_bookings_check or args.blotter_stream_benchmark or args.blotter_stage_benchmark:
             from ppa_bookings_fixture import trading as ppa_benchmark_books
             query(ppa_benchmark_books(manifest['catalogId']))
         if args.ppa_bookings_check:
@@ -1260,7 +1261,10 @@ def main():
             startup_checks(url)
             return
         if args.check:
-            if args.scheduler_check:
+            if args.blotter_stage_benchmark:
+                from benchmark_blotter_stages import run_benchmark as benchmark_stages
+                benchmark_stages(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+            elif args.scheduler_check:
                 from check_preview_scheduler import run_checks as check_scheduler
                 manifests={'baseline':manifest,'exchange':exchange_manifest}
                 check_scheduler(url,query,manifests,lambda example:seed_policies(url,example,manifests[example]['catalogId']))
@@ -1318,7 +1322,7 @@ def main():
                     for role in ['gas_operator','gas_service_admin']:
                         query(f"INSERT INTO security.role_grants SELECT '{uuid4()}','{principal}',id,'{manifest['tenantId']}','{manifest['workspaceId']}',clock_timestamp()-interval '1 day',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE code='{role}';")
                     target=temporary/'browser-target.json';target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
-                    # Opening a future prices the contracts and revalues the mixed portfolio built above.
+                    # Navigation also loads the mixed portfolio built above.
                     browser_env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'}
                     subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--unified-trading'],cwd=ROOT,env=browser_env,check=True,timeout=240)
             elif args.lng_cargo_check:

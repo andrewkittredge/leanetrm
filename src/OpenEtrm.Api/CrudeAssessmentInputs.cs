@@ -103,7 +103,16 @@ internal static class CrudeAssessmentInputs
                         contract.DeliveryFrom, contract.DeliveryTo, contract.Expiry, quote = curve.Text("quote_code"),
                         source = curve.Text("direct_source_code"), role = curve.Text("direct_role")
                     }))).ToArray(),
-        clocks = data.References["clock_rules"].Select(c => new { reference = new ReferenceKey(data.ReferenceRevision, c.Text("code")), name = c.Text("code") }).ToArray()
+        clocks = data.References["clock_rules"]
+            .Where(c => data.References.GetValueOrDefault("clock_captures",[]).Any(capture => capture.Text("clock_code") == c.Text("code")))
+            .Select(c =>
+            {
+                // Old reference revisions may have rules without published captures.
+                // Missing captures are unavailable; malformed published ones still refuse.
+                var code = c.Text("code");
+                _ = PublishedClocks.Resolve(data, code);
+                return new { reference = new ReferenceKey(data.ReferenceRevision, code), name = code };
+            }).ToArray()
     };
     private static T One<T>(IEnumerable<T> source)
     {

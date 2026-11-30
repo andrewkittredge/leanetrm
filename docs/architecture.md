@@ -27,6 +27,13 @@ knowledge cutoff. An amendment shows the net live fee, and a fee that is not
 determined leaves the line incomplete, never zero. The trading P&L report states
 commission payments apart from economic P&L.
 
+D495 separates futures ticket choices from portfolio valuation and permits at
+most two prepared gas or swap calculations within one admitted Blotter stage.
+Database reads and publication remain sequential. Gas Blotter uses the same
+Instrument valuation without building inspection-only schedules. PPA choices
+and discount receipts project bounded, exact evidence rather than repeating
+complete market frames. See the [decision](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing).
+
 D494 selects [broker commissions](execution-commissions.md) on futures and
 futures-option executions as the first fee consumer. Clearing and optional
 executing brokers are named on each new revision. Versioned schedule rows select

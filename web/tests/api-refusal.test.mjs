@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {apiRefusal} from '../dist/api-refusal.js';
 import {PendingCommand} from '../dist/pending-command.js';
+test('an unavailable crude publication clock explains the reference repair and retains refusal certainty',async()=>{
+ for(const status of [422,500]){
+  const error=await apiRefusal('crude/assessment/dates',new Response(JSON.stringify({code:'clock_reference'}),{status}),true);
+  assert.match(error.message,/published clock rules/);
+  assert.match(error.message,/reference revision/);
+  assert.equal(error.code,status===422?'clock_reference':undefined);
+ }
+});
 test('a coded server failure cannot become a definite booking rejection',async()=>{
  const pending=new PendingCommand(code=>code==='lng_input');pending.begin('lng/book',{quantity:'980'},()=> 'original');const before=pending.sending();
  const error=await apiRefusal('lng/book',new Response(JSON.stringify({code:'lng_input',message:'Synthetic server failure'}),{status:500}),false);
