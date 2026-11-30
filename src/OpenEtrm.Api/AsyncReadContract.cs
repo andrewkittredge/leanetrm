@@ -17,6 +17,8 @@ internal sealed record AsyncReadEmpty;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record AsyncReadJob(Guid Id);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed record AsyncReadReportChunk(Guid Id,string Digest,int Index);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record AsyncReadArchive(string Method,int Limit,string? Before,Guid? Id);
 internal sealed record ReadInput(string Operation,object Body,Guid? SnapshotId,ImmutableArray<string> Permissions,FuturesReadRequest? Context=null);
 internal sealed record ReadPlan(ReadInput Input,Func<CancellationToken,Task<ReadOutcome>> Execute);
@@ -60,6 +62,7 @@ internal static class AsyncReadContract
         "portfolio.risk.history.v1"=>typeof(PortfolioHistoryRequest),
         "portfolio.risk.jobs.list.v1"=>typeof(AsyncReadEmpty),
         "portfolio.risk.jobs.read.v1"=>typeof(AsyncReadJob),
+        "portfolio.risk.jobs.chunk.v1"=>typeof(AsyncReadReportChunk),
         "portfolio.risk.archive.v1"=>typeof(AsyncReadArchive),
         _=>throw new AsyncReadException(422,"async_operation","This operation is not an admitted asynchronous read.")
     };
@@ -96,6 +99,8 @@ internal static class AsyncReadContract
             case PortfolioHistoryRequest riskHistory:return Trading(riskHistory.Scope?.Context,true);
             case AsyncReadEmpty:return Status();
             case AsyncReadJob job:return job.Id!=Guid.Empty||!exactSelection?Status():throw Invalid();
+            case AsyncReadReportChunk chunk:return chunk.Id!=Guid.Empty&&chunk.Index is >=0 and <256&&
+                chunk.Digest is {Length:64}&&chunk.Digest.All(c=>c is >= '0' and <= '9' or >= 'a' and <= 'f')?Status():throw Invalid();
             case AsyncReadArchive archive:
                 if(!exactSelection)return Status();
                 if(archive.Method is not("statistical" or "parametric" or "historical" or "monte_carlo")||archive.Limit is <1 or >100||

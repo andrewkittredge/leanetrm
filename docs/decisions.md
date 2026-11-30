@@ -8623,3 +8623,31 @@ The delivery sequence and qualification gates are recorded in the
 selected behavior and its bounded local implementation. The linked contract
 records native, historical, concurrent, upgrade and browser qualification and
 keeps LNG actuals/cash and in-term valuation as separate milestones.
+
+## D487 — Retain large risk reports in verified, attempt-owned chunks
+
+Selected 2026-11-30; implemented on this branch, not a live application rollout.
+The current consumer is queued full-PV Monte Carlo with complete source,
+generation and scenario evidence exceeding the former 30 MB report limit.
+
+Keep small reports inline up to 8 MiB and admit complete retained UTF-8 reports
+up to 256 MiB in at most 256 private 1 MiB chunks. Preserve exact financial
+content and the existing numerical, history and request limits. PostgreSQL
+owns storage and compression. Do not raise the generic 16 MiB async-read limit.
+
+Each chunk belongs to an exact running attempt under its current lease and
+service authority. Identical staging retries are no-ops. Atomic completion
+validates ordered lengths and hashes; unpublished bytes remain unreadable and
+failed/cancelled/replaced attempts discard staging. Keep heartbeat renewal alive
+through serialization and publication. An exact private completion receipt
+reconciles lost acknowledgements, including overlapping retries, under current
+owner and worker authority without permitting a new write under an old lease.
+
+Job status carries a bounded manifest and policy/availability summary. Each
+chunk read uses current exact-owner permissions and retained source coordinates.
+The client verifies the entire sequence, reconstructs UTF-8, and exposes a result
+only after complete parsing under an unchanged account/context. Storage bounds
+are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
+unit PV reuse and subsequent declared quantity application remain unchanged.
+See [the retained report contract](risk-engine.md#large-retained-reports-d487)
+and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).

@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D487 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d487).
+Queued calculations publish immutable, owner-authorized chunks under the same
+attempt and lease, with exact hashes and atomic completion. Clients reconstruct
+the complete report before displaying financial results. Direct-result and
+numerical work limits remain unchanged.
+
 D473 selects [indexed crude purchase and receipt settlement](indexed-crude-cash.md).
 A concrete monthly assessment cash Side composes with the existing physical
 crude Side. Actual publications and explicitly mapped forecasts have separate

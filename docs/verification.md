@@ -1,5 +1,29 @@
 # Local verification and continuous integration
 
+## Large retained risk reports and infrastructure views (D487, branch)
+
+Checked on 30 November 2026. These changes are local branch implementation;
+the application and production schema have not been upgraded by these checks.
+
+| Check | Result |
+|---|---|
+| Managed encoder and typed read contracts | Exact >30 MB UTF-8/decimal reconstruction, chunk/manifest hashes, cancellation, size refusal and chunk-route validation passed; build completed without warnings or errors. |
+| `tools/run_preview.py --risk-report-check` on stock PostgreSQL 19 | Guarded migration drift checks, fenced staging, identical/conflicting retries, invalid manifests, private owner reads, failed/cancelled cleanup and overlapping completion retry passed. A real 1,024-path long-history MC report completed at 36,430,126 bytes in 35 chunks, with independent exact loss/VaR/ES checks. |
+| `tools/run_preview.py --monte-carlo-risk-check` | Existing smaller-report full-PV/hybrid and direct/retained equivalence checks passed. |
+| Focused Node transport/artifact checks | 45 passed, including corruption, identity changes, UTF-8 chunk boundaries and complete reconstruction. |
+| Independent loss/tail oracle regression | A complete two-currency example passes; eight incomplete/duplicate-evidence variants refuse. The real 36.4 MB integration report passed again with mandatory exposure, column, native-partition and row-width coverage and no exclusions. |
+| Headless Chrome artifact check | Reconstructed a >30 MB report and discarded a read interrupted by an identity change. This exercises the helper, not end-to-end graphics/export or the maximum 256 MiB report. |
+| Infrastructure presentation and custody | 51 focused UI/table/scheduling/navigation checks, desktop/phone rendering, owner/admin separation, revocation and stale/expired/ended attempt checks passed; see the [workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30). |
+| Independent adversarial source review | Publication retry races, migration custody and final authority checks were reviewed and corrected; no remaining material source findings. |
+| Actual two-node grid, isolated synthetic installation | Paired 8,192-path scheduled-swap jobs completed on attempt one in 259.764 / 235.339 s, returning 71,815,685 / 71,816,107 bytes in 69 chunks each. Strict complete loss/VaR/ES and direct eight-path prefix checks passed. Per-worker Linux RSS high-water marks were 1,604.8 / 1,551.1 MiB under 2 GiB limits. Owned service, secrets, database, fixture, volume and overlay were removed; existing service IDs/replica counts were unchanged. |
+
+The report ceiling is a storage contract, not a capacity claim. History,
+scenario-value and option-tree limits remain enforced independently. Actual
+grid workload definitions and measurements are recorded in the
+[managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
+The standard runner includes the encoder in its managed group and the large
+report custody and active-workload authority suites in its risk group.
+
 ## Running gas amendment ticket and screens (D472)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with

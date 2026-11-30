@@ -55,6 +55,16 @@ def gas_helpers(group, helpers):
 
 
 class CheckAllTests(unittest.TestCase):
+    def test_retained_risk_artifacts_and_workload_authority_are_required_in_ci(self):
+        for group in ('all','managed','risk','database'):
+            commands=[]
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'),Path('/sdk'),Path('/browser'),group=group,
+                           run=lambda command,**options:commands.append(command))
+            for flag,suite in (('--risk-report-encoding','managed'),('--risk-report-check','risk'),('--risk-pool-workload-check','risk')):
+                with self.subTest(group=group,flag=flag):
+                    self.assertEqual(sum(flag in command for command in commands),int(group in ('all',suite)))
+
     def test_charge_preview_rejects_other_fixture_suites_before_startup(self):
         for flag in ('--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-indexed-check'):
             with self.subTest(flag=flag):

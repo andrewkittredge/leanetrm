@@ -115,7 +115,14 @@ recorded in [the plan](docs/plan.md).
 - **Risk jobs.** Queue mixed-book runs at the selected financial context, apply
   nested stresses, inspect retained results or cancel an active run. Jobs & Infrastructure can
   run one or two workers in a registered pool or drain their active jobs before
-  stopping. See the [risk engine](docs/risk-engine.md) and [worker pool](docs/managed-risk-pool.md).
+  stopping. Node details explain unavailable controls; a searchable console shows
+  authorized worker events, and each scheduled job offers recent run history.
+  Node assignment cards show owners their active risk method and admitted books,
+  with a link to the retained job; they do not claim per-instrument progress.
+  Queued Monte Carlo reports above the former 30 MB limit use verified, bounded
+  chunk storage and reconstruct their complete results for inspection/export.
+  See the [risk engine](docs/risk-engine.md), [worker pool](docs/managed-risk-pool.md)
+  and [adding a worker node](docs/managed-risk-pool.md#adding-a-worker-node).
 - **VaR / expected shortfall:** guided portfolio/book/trade setup,
   visible editable defaults, automatic end-of-day history alignment, official-close
   priority with explicit approved price-type alternatives, aligned-factor coverage

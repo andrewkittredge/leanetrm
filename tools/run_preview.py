@@ -78,6 +78,7 @@ def main():
     parser.add_argument('--side-calendar-check', action='store_true', help='Qualify explicit Side calendar authoring, retention and replay')
     parser.add_argument('--parametric-risk-check',action='store_true',help='Qualify retained parametric VaR/ES with aligned dated-factor history')
     parser.add_argument('--monte-carlo-risk-check',action='store_true',help='Qualify full-PV Monte Carlo, seeded replay and retained custody')
+    parser.add_argument('--risk-report-check',action='store_true',help='Qualify chunk custody and a retained Monte Carlo report above 30 MB')
     parser.add_argument('--historical-risk-check',action='store_true',help='Qualify retained full-PV historical simulation and exact empirical VaR/ES')
     parser.add_argument('--factor-history-check',action='store_true',help='Qualify aligned dated-factor history under the retained risk context')
     parser.add_argument('--unified-trading-check',action='store_true',help='Verify the common trading workflow across futures, swaps, PPAs and gas')
@@ -152,6 +153,7 @@ def main():
     parser.add_argument('--draft-check',action='store_true',help='Qualify temporary deal pricing and exposure')
     parser.add_argument('--hosted-check',action='store_true',help='Qualify local credential persistence in an owned database')
     parser.add_argument('--historical-pool-check',action='store_true',help='Farm out synthetic historical settlement scenarios across two actual managed workers')
+    parser.add_argument('--risk-pool-workload-check',action='store_true',help='Measure two local managed full-PV simulation workers and a complete-book delta ladder; Swarm placement is simulated')
     parser.add_argument('--jobs-check',action='store_true',help='Qualify owned jobs and the shared infrastructure screen')
     parser.add_argument('--issue-report-check',action='store_true',help='Qualify issue report submission against a loopback synthetic tracker')
     parser.add_argument('--with-issue-tracker',action='store_true',help='Connect this preview to a loopback synthetic issue tracker, so issue reports can be tried by hand')
@@ -209,7 +211,8 @@ def main():
     if args.with_regional_seed and (args.example!='standard' or args.check and not args.regional_seed_check):
         parser.error('Use --with-regional-seed for the interactive standard preset or --regional-seed-check --check for qualification')
     if args.ephemeral_context_check or args.curve_marks_check: args.check=True
-    if args.historical_pool_check: args.jobs_check=True
+    if args.historical_pool_check or args.risk_pool_workload_check: args.jobs_check=True
+    if args.risk_report_check: args.monte_carlo_risk_check=True
     if args.market_dates_benchmark_only:args.market_dates_reads_check=True
     if args.market_dates_reads_check:args.market_dates_check=True
     if args.structured_power_check:
@@ -323,7 +326,7 @@ def main():
         subprocess.run(['npm','run','build','--prefix','web'],cwd=ROOT,env=env,check=True,timeout=60)
         subprocess.run([str(dotnet),'restore','src/OpenEtrm.Api','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
         subprocess.run([str(dotnet),'build','src/OpenEtrm.Api','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
-        if args.gas_swing_check or args.gas_billing_check:
+        if args.gas_swing_check or args.gas_billing_check or args.jobs_check:
             subprocess.run([str(dotnet),'restore','tests/OpenEtrm.Api.Checks','--locked-mode'],cwd=ROOT,env=env,check=True,timeout=120)
             subprocess.run([str(dotnet),'build','tests/OpenEtrm.Api.Checks','--no-restore'],cwd=ROOT,env=env,check=True,timeout=120)
         if args.with_regional_seed:
@@ -467,6 +470,12 @@ def main():
                 from check_fact_anchor_upgrade import run_checks as check_pool_upgrade
                 check_pool_upgrade(query,migration,number='0366',guard='managed_pool_upgrade',signatures=(
                     'risk.claim(integer,text)','risk.heartbeat(uuid,uuid,integer)','automation.observe_nodes(text,jsonb)'))
+            if args.risk_pool_workload_check and migration.name=='0425_pool_workload_scope.sql':
+                from check_fact_anchor_upgrade import run_checks as check_workload_upgrade
+                check_workload_upgrade(query,migration,number='0425',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',))
+            if args.risk_report_check and migration.name=='0426_risk_report_chunks.sql':
+                from check_fact_anchor_upgrade import run_checks as check_report_upgrade
+                check_report_upgrade(query,migration,number='0426',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'))
             if migration.name in ('0363_batched_close_source_visibility.sql','0364_shared_hidden_day_admission.sql'):
                 from check_market_dates_upgrade import run_checks as check_market_dates_upgrade
                 check_market_dates_upgrade(query,migration)
@@ -811,7 +820,7 @@ def main():
             query(combined)
 
             print('PASS fresh hosted seed validates on an empty stock database without synthetic users, observations or trades, and grants its owner the human roles',flush=True)
-        if args.example=='standard' and (gas_demo or not args.check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check):
+        if args.example=='standard' and (gas_demo or not args.check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.risk_pool_workload_check):
             from factor_history_fixture import calendar as history_calendar
             reference=history_calendar(reference,manifest)
         query(reference)
@@ -885,7 +894,7 @@ def main():
             query("INSERT INTO security.role_permissions SELECT id,'RunScenario' FROM security.roles "
                   "WHERE code IN('market_data_editor','trader') ON CONFLICT DO NOTHING;")
         query(f"SELECT security.initialize_operating_policies('{manifest["tenantId"]}','{manifest["workspaceId"]}');")
-        if args.example=='standard' and (gas_demo or not args.check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check):
+        if args.example=='standard' and (gas_demo or not args.check or args.async_workbench_check or args.factor_history_check or args.parametric_risk_check or args.historical_risk_check or args.monte_carlo_risk_check or args.risk_pool_workload_check):
             from factor_history_fixture import seed as seed_history
             seed_history(query,manifest)
             if gas_demo and not args.physical_assistant_check:
@@ -1540,9 +1549,12 @@ def main():
                 check_curve_lookup(url,manifest,query,run_worker)
             elif args.monte_carlo_risk_check:
                 from check_monte_carlo_risk import run_checks as check_monte_carlo
-                worker_env=prepare_risk_worker(timeout=120)
-                run_monte_carlo_worker=risk_worker_runner(timeout=120,worker_env=worker_env)
-                check_monte_carlo(url,manifest,query,run_monte_carlo_worker)
+                worker_env=prepare_risk_worker(timeout=300 if args.risk_report_check else 120)
+                run_monte_carlo_worker=risk_worker_runner(timeout=300 if args.risk_report_check else 120,worker_env=worker_env)
+                if args.risk_report_check:
+                    from check_risk_report import run_checks as check_risk_report
+                    check_risk_report(url,manifest,query,run_monte_carlo_worker,psql,env)
+                else:check_monte_carlo(url,manifest,query,run_monte_carlo_worker)
                 if args.with_exchange:
                     from check_hybrid_monte_carlo_risk import option_checks
                     option_checks(url,exchange_manifest,risk_worker_runner(exchange_manifest,'preview_hybrid_option_worker',timeout=120))
@@ -1857,7 +1869,7 @@ def main():
                 from check_jobs_http import observe_nodes, run_checks as check_jobs
                 check_jobs(url,query)
                 from check_managed_pool import check as check_pool, TASK, NODE
-                pool_env={**prepare_risk_worker(),'OPENETRM_TASK_ID':TASK,'OPENETRM_NODE_ID':NODE,'OPENETRM_TASK_SLOT':'1'}
+                pool_env={**prepare_risk_worker(timeout=300 if args.risk_pool_workload_check else 60),'OPENETRM_TASK_ID':TASK,'OPENETRM_NODE_ID':NODE,'OPENETRM_TASK_SLOT':'1'}
                 def pool_worker():
                     subprocess.run([str(dotnet),str(frozen_dll),'--risk-worker','once'],cwd=ROOT,env=pool_env,check=True,timeout=90)
                 controller_connection=temporary/'synthetic-controller.connection'
@@ -1868,6 +1880,14 @@ def main():
                                    cwd=ROOT,env=env,check=True,timeout=90)
                 from check_managed_pool import ReadBarrier
                 admin,risk=check_pool(url,query,pool_worker,pool_controller,lambda:ReadBarrier(psql,env))
+                if args.risk_pool_workload_check:
+                    from check_risk_pool_workload import run as workload_check
+                    def measured_pool_worker(task):
+                        identity={'OPENETRM_TASK_ID':task['id'],'OPENETRM_NODE_ID':task['node'],'OPENETRM_TASK_SLOT':str(task['slot'])}
+                        start=time.monotonic()
+                        first,peak=measure_worker([str(dotnet),str(frozen_dll),'--risk-worker','once'],ROOT,{**pool_env,**identity},330)
+                        return {'task':task['id'],'elapsedSeconds':time.monotonic()-start,'firstRssKiB':first,'peakRssKiB':peak}
+                    workload_check(manifest,query,admin,risk,measured_pool_worker,lambda:ReadBarrier(psql,env))
                 if args.historical_pool_check:
                     from check_historical_pool import run as historical_check
                     def historical_worker(task):
