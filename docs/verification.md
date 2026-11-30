@@ -13,6 +13,36 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Gas demo seeding beside a reader (2026-11-29)
+
+The gas operations demo failed once during seeding with a PostgreSQL deadlock
+while its page was open.
+
+- The delivery authority check changed a `ref_data.units` policy and then roles
+  in one transaction. An authorized read locks the security epoch before the
+  tables it reads, so the two could wait on each other. The check now takes the
+  epoch first, in setup and restore. Its setup runs beside a reader that holds
+  the epoch until the change waits for it; with the previous order that run fails
+  with `deadlock detected`.
+- With a client reading the preview during seeding, the demo then failed on the
+  check that counts trade revision reads across sessions. The demo now records
+  the operations history without the checks that alter schema or authority or
+  count reads across sessions. `--gas-operations-check` still runs them.
+
+Run on 29 November 2026 on macOS (arm64) with PostgreSQL 18, on synthetic data
+in disposable databases. These are local results. The reading client repeated the
+workspace, physical directory and gas quantity requests throughout startup; it
+did not write. No automated check seeds a demo or reads it while it seeds.
+
+| Run | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| The same, with the setup locking units before the epoch | Failed with `deadlock detected`, as intended |
+| `tools/run_preview.py --check --physical-crude-check` | Passed, 97 printed checks |
+| `--with-gas-operations-demo` with the reading client, four runs | Started; every request made once the API answered succeeded |
+| `--with-gas-basis-demo`, `--with-ppa`, and `--with-ppa --with-custom-curves`, each with the reading client | Started; every request made once the API answered succeeded |
+| `python3 -m unittest discover -s tests` | Passed, 221 tests, before the last edit to the delivery authority check, which they do not import |
+
 ## Batch read bounds on never-analysed tables (2026-11-29)
 
 A [hosted database group](https://github.com/zerodrift/leanetrm/actions/runs/46317844364)
