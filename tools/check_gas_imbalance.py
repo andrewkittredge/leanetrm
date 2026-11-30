@@ -395,7 +395,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             owner = operation(context, held, revision, 'service', dict(obligationId=rows[0]['obligationId'], holderRole=holder, externalReference=reference,
                 expectedPreviousId=None, validFrom=day, validTo=last, active=True, statementPolicy=pair['statementPolicy'],
                 termsReference='Synthetic service terms', evidence='Synthetic service evidence'), day)
-            listed = c.call('gas/operations/read', dict(context=context, tradeId=held, day=day))['state']['accounts']
+            listed = c.call('gas/operations/read', dict(context=context, tradeId=held, day=day, **({'bindingId': binding} if binding else {})))['state']['accounts']
             return owner['accountId'], next(a['version_id'] for a in listed if a['id'] == owner['accountId'])
         def statement(context, held, revision, owner, day, balance):
             reported = '2021-01-02T00:00:00Z' if context is second else '2021-01-05T00:00:00Z'
@@ -444,8 +444,9 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 for d, balance in zip(['2021-01-01', '2021-01-02', '2021-01-03', '2021-01-04'], ['300', '500', '200', '600']):
                     statement(after, trade_id, 2, own, d, balance)
                 statement(after, trade_id, 2, other, day, '-100')
-                agreed = operation(after, trade_id, 2, 'imbalance', dict(buyerAccountId=own[0], buyerVersionId=own[1], sellerAccountId=other[0],
-                    sellerVersionId=other[1], externalReference='synthetic-split-transfer-' + day, quantity='50', price='3',
+                # The short counterparty account buys 50 of the long account's balance.
+                agreed = operation(after, trade_id, 2, 'imbalance', dict(buyerAccountId=other[0], buyerVersionId=other[1], sellerAccountId=own[0],
+                    sellerVersionId=own[1], externalReference='synthetic-split-transfer-' + day, quantity='50', price='3',
                     agreedAt='2021-01-05T01:00:00Z', dueAt='2021-02-02T00:00:00Z', decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1',
                     profile='paired_offsetting_imbalance_v1', evidence='Synthetic paired transfer'), day)
                 for side in ['counterparty', 'pipeline']:
