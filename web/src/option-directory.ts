@@ -93,7 +93,7 @@ export type UnderlyingContract=ListedExpiry&{name:string;deliveryFrom:string;del
 export type OptionListings={snapshotId:string;definitionRevisionId:string;product:string;expiries:ListedExpiry[];underlying:UnderlyingContract|null;series:ListedSeries[];canBook:boolean};
 
 /** A listed series named by its declared terms, within its product and expiry. */
-export const optionSeriesLabel=(series:{right:'call'|'put';strike:string})=>`${series.right==='call'?'Call':'Put'} ${series.strike}`;
+export const optionSeriesLabel=(series:{right:string;strike:string})=>`${friendly(series.right)} ${series.strike}`;
 
 export function listedChain(series:ListedSeries[],selected:string,choose:(code:string)=>void){
  const table=element('table','options-listed-chain');table.id='options-listed-chain';
