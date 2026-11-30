@@ -177,7 +177,8 @@ public sealed record PpaDirectoryRequest([property:JsonRequired]Guid SnapshotId,
     [property:JsonRequired]int Limit);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record PpaInspectRequest([property:JsonRequired]PpaPreviewRequest Preview,
-    [property:JsonRequired]Guid BindingId,
-    [property:JsonRequired]Guid SideId,
+    [property:JsonRequired]Guid? BindingId,
+    [property:JsonRequired]Guid? SideId,
     [property:JsonRequired]int Offset,
-    [property:JsonRequired]int Limit);
+    [property:JsonRequired]int Limit,
+    PpaSlotInput? DraftSide=null);

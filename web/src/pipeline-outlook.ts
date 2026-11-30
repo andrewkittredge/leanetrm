@@ -1,3 +1,4 @@
+import {renderDataGrid,emptyGridLayout,type GridHandle} from './data-grid.js';
 import type {setupFacilityQuantities} from './facility-quantities-view.js';
 import {setupTabs} from './side-panel.js';
 import {renderRegularTable} from './regular-table.js';
@@ -34,9 +35,11 @@ type Lens=typeof views[number][0];
 
 export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'transport'|'gas-delivery')=>void){
  let generation=0,from='',to='',level='day',selected='',entitlementId='',capFrom='',capTo='',contextDay='',scope='',lens:Lens='volumes';
- const reset=()=>{generation++;from=to=selected=entitlementId=capFrom=capTo=contextDay=scope='';level='day';lens='volumes';root.replaceChildren();};
+ let sourceGrid:GridHandle|undefined;
+ const clearSourceGrid=()=>{sourceGrid?.destroy();sourceGrid=undefined;};
+ const reset=()=>{clearSourceGrid();generation++;from=to=selected=entitlementId=capFrom=capTo=contextDay=scope='';level='day';lens='volumes';root.replaceChildren();};
  async function load(){
-  const g=++generation,context=o.context(),identity=o.identity();
+  clearSourceGrid();const g=++generation,context=o.context(),identity=o.identity();
   const selectionScope=JSON.stringify([identity,context]);
   if(scope!==selectionScope){selected=entitlementId=capFrom=capTo='';scope=selectionScope;}
   const current=()=>g===generation&&selectionScope===JSON.stringify([o.identity(),o.context()]);
@@ -76,7 +79,7 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
   }
   function draw(){
    if(!current())return;
-   capacityControls.hidden=lens!=='capacity';tables.replaceChildren();if(!result)return;
+   capacityControls.hidden=lens!=='capacity';clearSourceGrid();tables.replaceChildren();if(!result)return;
    const match=(p:Pick<Path,'pipeline'|'referenceCatalogId'|'referenceRevisionId'>)=>!selected||pipelineKey(p)===selected;
    const rows=result.rows.filter(r=>match(r.path));
    if(lens==='volumes'){
@@ -91,11 +94,20 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
       r.contracted,stage(r.nominated,r.occurrences),stage(r.submitted,r.occurrences),stage(r.confirmed,r.occurrences),stage(r.scheduled,r.occurrences),stage(r.allocated,r.occurrences),r.submittedLessScheduled??'Awaiting complete evidence'];}),[7,8,9,10,11,12,13]);
    }else if(lens==='sources'){
     const sources=result.sources.filter(s=>match(s.path));
-    if(!sources.length){tables.append(el('p',level==='month'?'Select a month in Volumes or group by gas day to see booked Sides.':'No booked Sides in this window.'));return;}
-    table(tables,'Booked Side detail',['Gas day','Trade','Side','Point','Native start','Native end','Unit','Contracted','Nominated','Submitted','Confirmed','Scheduled','Allocated'],sources.map(s=>{
-     const trade=button(s.reference,()=>{const reason=o.tradeInspection();if(reason)void o.act(async()=>{throw Error(reason);});else void o.openTrade(s.tradeId,s.revision);});trade.className='outlook-drill';
-     return [s.day,trade,s.side,s.path.point,displayExactInstant(s.start,o.zone()),displayExactInstant(s.end,o.zone()),s.path.unit,s.contracted,fact(s.nominated),
-      s.submitted?valueCell(s.submitted.quantity!,s.requests!.map(r=>r.externalReference+' · '+displayExactInstant(r.submittedAt,o.zone())).join(', ')):fact(null),fact(s.confirmed),fact(s.scheduled),fact(s.allocated)];}),[7,8,9,10,11,12]);
+    if(!sources.length){tables.append(el('p','No booked Sides in this window.'));return;}
+    const target=el('div');tables.append(el('h3','Booked Side detail'),target);
+    const headers=['Gas day','Trade','Side','Pipeline','Point','Native start','Native end','Unit','Contracted','Nominated','Submitted','Confirmed','Scheduled','Allocated'];
+    const keys=['day','trade','side','pipeline','point','start','end','unit','contracted','nominated','submitted','confirmed','scheduled','allocated'];
+    const data=sources.map(s=>[s.day,s.reference,s.side,s.path.pipeline,s.path.point,s.start,s.end,s.path.unit,s.contracted,...[s.nominated,s.submitted,s.confirmed,s.scheduled,s.allocated].map(f=>f?.quantity??'')]);
+    sourceGrid=renderDataGrid(target,'outlook-booked-sides',selectionScope,headers,data,[8,9,10,11,12,13],o.busy,{
+     keys,layout:emptyGridLayout(),onLayout(){},pageSize:100,
+     rowKeys:sources.map(s=>JSON.stringify([s.path.referenceCatalogId,s.path.referenceRevisionId,s.tradeId,s.revision,s.side,s.day,s.start,s.end])),
+     displayRows:data.map(row=>row.map((value,c)=>c===5||c===6?displayExactInstant(value,o.zone()):c>=9&&!value?'Awaiting':value)),
+     searchText:sources.map(s=>[s.nominated?.status,s.submitted?.status,s.confirmed?.status,s.scheduled?.status,s.allocated?.status,...(s.requests??[]).map(r=>r.externalReference)].filter(Boolean).join(' ')),
+     cells:(i,c)=>{const s=sources[i];if(c===1){const trade=button(s.reference,()=>{const reason=o.tradeInspection();if(reason)void o.act(async()=>{throw Error(reason);});else void o.openTrade(s.tradeId,s.revision);});trade.className='outlook-drill';return trade;}
+      if(c===10&&s.submitted)return valueCell(s.submitted.quantity??'Awaiting',(s.requests??[]).map(r=>r.externalReference+' · '+displayExactInstant(r.submittedAt,o.zone())).join(', '));
+      return c>=9?fact([s.nominated,s.submitted,s.confirmed,s.scheduled,s.allocated][c-9]):null;},
+    });
    }else if(lens==='capacity'){
     const cap=result.capacity;
     if(!cap){tables.append(el('p',result.entitlements.length?'Choose an agreement to see its hourly limits and chosen plans.':'No visible transport entitlements at this business time.'));return;}
@@ -109,7 +121,7 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
    }
   }
   async function report(){
-   const serial=++request;from=first.value;to=end.value;level=period.value;capFrom=capacityFirst.value;capTo=capacityEnd.value;result=undefined;tables.replaceChildren();status.textContent='Reading pipeline usage…';
+   const serial=++request;from=first.value;to=end.value;level=period.value;capFrom=capacityFirst.value;capTo=capacityEnd.value;result=undefined;clearSourceGrid();tables.replaceChildren();status.textContent='Reading pipeline usage…';
    const data=await o.api<Report>('gas/pipeline-outlook',{context,from,to,period:level,entitlementId:entitlementId||null,capacityFrom:entitlementId?capFrom:null,capacityTo:entitlementId?capTo:null});
    if(!current()||serial!==request)return;
    result=data;entitlement.replaceChildren(new Option('Choose an agreement',''));for(const e of data.entitlements)entitlement.add(new Option(e.label,e.id));entitlement.value=entitlementId;

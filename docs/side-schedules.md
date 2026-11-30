@@ -417,3 +417,25 @@ PPA booking is available in the common New trade panel. The dedicated PPA page
 remains available for its existing pricing and lifecycle workflows.
 One-time seed and development-release tooling remains private; its execution is
 qualified separately from the public synthetic checks.
+
+## PPA workbench native detail (D487)
+
+The PPA workbench's draft preview and retained single-trade valuation show all
+original periods in a filterable, paginated table. Native detail reads every
+binding, Side and server-declared month progressively through `ppa/inspect`,
+without a month selector. This is separate from the shared Side inspector
+above because the workbench retains its explicitly chosen pending-actuals
+policy and valuation inputs. Complete-book valuation still shows summaries.
+
+The native table displays 100 records per page. Reads request up to 128 records
+and pause automatically at 4,096 rows or 32 requests; **Read all rows** continues.
+The status gives the loaded and expected counts and says whether filters cover
+all records. Filtering never implies that unread records were searched. A
+selected record exposes exact price, quantity and source evidence. Payment dates
+keep their contractual date; native timestamps retain repeated DST hours.
+
+Draft inspection selects the economic Side by role and ordinal, with no stored
+binding or Side ID. Every read uses the original terms, coverage and valuation
+context and validates its receipt before appending rows. Retained trades use
+their exact binding and Side IDs, including multiple bindings within one month.
+The existing API still values the complete selection for each detail page.
