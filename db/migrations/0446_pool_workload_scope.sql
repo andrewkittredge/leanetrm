@@ -64,10 +64,16 @@ BEGIN
 EXCEPTION WHEN insufficient_privilege THEN RETURN NULL;
 END$$;
 
-ALTER FUNCTION automation.pool_directory() RENAME TO pool_directory_without_workloads;
-REVOKE ALL ON FUNCTION automation.pool_directory_without_workloads() FROM openetrm_runtime;
-CREATE FUNCTION automation.pool_directory() RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+-- Keep the public OID so already parsed callers retain the upgraded boundary.
+DO $copy$DECLARE definition text=pg_get_functiondef('automation.pool_directory()'::regprocedure);
+ prefix text='CREATE OR REPLACE FUNCTION automation.pool_directory(';BEGIN
+ IF left(definition,length(prefix))<>prefix THEN RAISE EXCEPTION 'pool_workload_upgrade: unexpected helper header';END IF;
+ EXECUTE 'CREATE FUNCTION automation.pool_directory_without_workloads('||substr(definition,length(prefix)+1);
+END$copy$;
+ALTER FUNCTION automation.pool_directory_without_workloads() OWNER TO openetrm_security_owner;
+REVOKE ALL ON FUNCTION automation.pool_directory_without_workloads() FROM PUBLIC,openetrm_runtime,openetrm_risk_worker;
+CREATE OR REPLACE FUNCTION automation.pool_directory() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE CALLED ON NULL INPUT PARALLEL UNSAFE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE result jsonb;tasks jsonb;BEGIN
  result=automation.pool_directory_without_workloads();
  IF result='null'::jsonb THEN RETURN result;END IF;

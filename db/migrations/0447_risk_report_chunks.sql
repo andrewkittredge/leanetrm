@@ -24,6 +24,21 @@ DO $guard$DECLARE p pg_proc;contract record;BEGIN
  THEN RAISE EXCEPTION 'risk_report_upgrade: helper alias already exists';END IF;
 END$guard$;
 
+-- Clone the guarded bodies without moving the public OIDs or their callers.
+DO $copy$DECLARE contract record;definition text;prefix text;BEGIN
+ FOR contract IN SELECT * FROM(VALUES
+  ('risk.finish(uuid,uuid,jsonb,text)','risk.finish','risk.finish_inline_report'),
+  ('risk.summary(risk.jobs)','risk.summary','risk.summary_inline_report'))v(signature,source,target) LOOP
+  definition=pg_get_functiondef(contract.signature::regprocedure);prefix='CREATE OR REPLACE FUNCTION '||contract.source||'(';
+  IF left(definition,length(prefix))<>prefix THEN RAISE EXCEPTION 'risk_report_upgrade: unexpected helper header';END IF;
+  EXECUTE 'CREATE FUNCTION '||contract.target||'('||substr(definition,length(prefix)+1);
+ END LOOP;
+END$copy$;
+ALTER FUNCTION risk.finish_inline_report(uuid,uuid,jsonb,text) OWNER TO openetrm_security_owner;
+ALTER FUNCTION risk.summary_inline_report(risk.jobs) OWNER TO openetrm_security_owner;
+REVOKE ALL ON FUNCTION risk.finish_inline_report(uuid,uuid,jsonb,text),risk.summary_inline_report(risk.jobs)
+ FROM PUBLIC,openetrm_runtime,openetrm_risk_worker;
+
 CREATE TABLE risk.report_chunks(
  job_id uuid NOT NULL REFERENCES risk.jobs(id) ON DELETE CASCADE,
  attempt integer NOT NULL CHECK(attempt>0),
@@ -66,9 +81,8 @@ END$$;
 CREATE TRIGGER clear_report_staging AFTER UPDATE OF state,attempt ON risk.jobs
  FOR EACH ROW EXECUTE FUNCTION risk.clear_report_staging();
 
-ALTER FUNCTION risk.finish(uuid,uuid,jsonb,text) RENAME TO finish_inline_report;
-CREATE FUNCTION risk.finish(job_id uuid,token uuid,payload jsonb,failure text) RETURNS text
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+CREATE OR REPLACE FUNCTION risk.finish(job_id uuid,token uuid,payload jsonb,failure text) RETURNS text
+LANGUAGE plpgsql VOLATILE CALLED ON NULL INPUT PARALLEL UNSAFE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE job risk.jobs;actor risk.workers;parts jsonb;total bigint;digest text;manifest jsonb;count integer;state text;
 BEGIN
  -- A lost commit acknowledgement can repeat the exact already committed
@@ -114,8 +128,8 @@ BEGIN
  RETURN state;
 END$$;
 
-ALTER FUNCTION risk.summary(risk.jobs) RENAME TO summary_inline_report;
-CREATE FUNCTION risk.summary(job risk.jobs) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+CREATE OR REPLACE FUNCTION risk.summary(job risk.jobs) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE CALLED ON NULL INPUT PARALLEL UNSAFE SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
  IF job.result ? 'reportStorage' THEN job.result=job.result->'summary';END IF;
  RETURN risk.summary_inline_report(job);

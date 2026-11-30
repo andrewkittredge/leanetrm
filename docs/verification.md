@@ -14,6 +14,7 @@ themselves qualify or perform that rollout.
 | Focused Node transport/artifact checks | 45 passed, including corruption, identity changes, UTF-8 chunk boundaries and complete reconstruction. |
 | Independent loss/tail oracle regression | A complete two-currency example passes; eight incomplete/duplicate-evidence variants refuse. The real 36.4 MB integration report passed again with mandatory exposure, column, native-partition and row-width coverage and no exclusions. |
 | Headless Chrome artifact check | Reconstructed a >30 MB report and discarded a read interrupted by an identity change. This exercises the helper, not end-to-end graphics/export or the maximum 256 MiB report. |
+| Complete application large-report browser check | The public `--risk-report-check --browser-check` entry point reconstructed the 36,430,126-byte report from 35 chunks, rendered all five expected Monte Carlo/calibration charts by title, and exported 69,097,746 bytes. The complete exported Monte Carlo study matched the producer study by SHA-256, with all 1,024 results, matrix rows and generated draws. This does not qualify a maximum-size 256 MiB report. |
 | Infrastructure presentation and custody | 51 focused UI/table/scheduling/navigation checks, desktop/phone rendering, owner/admin separation, revocation and stale/expired/ended attempt checks passed; see the [workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30). |
 | Independent adversarial source review | Publication retry races, migration custody and final authority checks were reviewed and corrected; no remaining material source findings. |
 | Actual two-node grid, isolated synthetic installation | Paired 8,192-path scheduled-swap jobs completed on attempt one in 259.764 / 235.339 s, returning 71,815,685 / 71,816,107 bytes in 69 chunks each. Strict complete loss/VaR/ES and direct eight-path prefix checks passed. Per-worker Linux RSS high-water marks were 1,604.8 / 1,551.1 MiB under 2 GiB limits. Owned service, secrets, database, fixture, volume and overlay were removed; existing service IDs/replica counts were unchanged. |
@@ -23,13 +24,17 @@ scenario-value and option-tree limits remain enforced independently. Actual
 grid workload definitions and measurements are recorded in the
 [managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
 The standard runner includes the encoder in its managed group and the large
-report custody and active-workload authority suites in its risk group.
+report custody, complete application graphics/export and active-workload authority
+suites in its risk group.
 The complete migration chain through 0447 also passed the 55 runner/inventory
 checks, the large-report custody suite and the active-workload authority suite
 with the exact 0441–0445 predecessor source integrated. All 36 Jobs checks through
 the actual API and headless browser passed, including owner/admin separation,
 node controls, console access, schedule editing and paging. Each database was
-removed after its check.
+removed after its check. Migration regressions retain public function OIDs,
+owners/grants and existing parsed view dependencies, deny direct access to the
+private implementation copies and check that a preexisting parsed summary caller
+sees artifact availability while preserving inline behavior.
 
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 

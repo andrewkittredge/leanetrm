@@ -95,14 +95,19 @@ test('observed terminal failures remain failures',async()=>{
  assert.equal(h.received[0].state,'failed');assert.deepEqual(h.received[0].error,{code:'access_denied',message:'Denied synthetic selection'});assert.equal(h.received[0].result,undefined);
 });
 
-test('a legacy fetch inspector sees an actual GET result under the selected API root',async()=>{
- const h=harness(),send=h.window.fetch,seen=[];
- h.window.fetch=async(input,init)=>{const response=await send(input,init);if(input.includes('/portfolio/risk/jobs/'))seen.push({input,method:init.method,body:init.body,data:await response.clone().json()});return response;};
- const request={channelId:channel,requestId:'job',operation:'portfolio.risk.jobs.read.v1',body:{id:'synthetic-job'}};
- await h.window.fetch('/examples/exchange/api/async-reads',{method:'POST',body:JSON.stringify(request)});
- h.native[0].dispatchEvent(new MessageEvent('response',{data:JSON.stringify({...request,protocol:'async_reads_v1',snapshotId:null,state:'completed',result:{id:'synthetic-job',state:'complete'}})}));await h.tick();
- assert.deepEqual(seen,[{input:'/examples/exchange/api/portfolio/risk/jobs/synthetic-job',method:'GET',body:undefined,data:{id:'synthetic-job',state:'complete'}}]);
- assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/examples/exchange/api/async-reads');
+test('a legacy fetch inspector sees actual job and report-chunk GET results under the selected API root',async()=>{
+ for(const [operation,body,result,path] of [
+  ['portfolio.risk.jobs.read.v1',{id:'synthetic-job'},{id:'synthetic-job',state:'complete'},'synthetic-job'],
+  ['portfolio.risk.jobs.chunk.v1',{id:'synthetic-job',digest:'a'.repeat(64),index:7},
+   {id:'synthetic-job',attempt:2,index:7,bytes:3,data:'YWJj'},'synthetic-job/result/'+'a'.repeat(64)+'/7']]){
+  const h=harness(),send=h.window.fetch,seen=[];
+  h.window.fetch=async(input,init)=>{const response=await send(input,init);if(input.includes('/portfolio/risk/jobs/'))seen.push({input,method:init.method,body:init.body,data:await response.clone().json()});return response;};
+  const request={channelId:channel,requestId:'job',operation,body};
+  await h.window.fetch('/examples/exchange/api/async-reads',{method:'POST',body:JSON.stringify(request)});
+  h.native[0].dispatchEvent(new MessageEvent('response',{data:JSON.stringify({...request,protocol:'async_reads_v1',snapshotId:null,state:'completed',result})}));await h.tick();
+  assert.deepEqual(seen,[{input:'/examples/exchange/api/portfolio/risk/jobs/'+path,method:'GET',body:undefined,data:result}]);
+  assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/examples/exchange/api/async-reads');
+ }
 });
 
 test('discarding the private payload token fails the probe without sending a duplicate business HTTP read',async()=>{

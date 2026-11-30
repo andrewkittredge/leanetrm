@@ -366,7 +366,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         '--dotnet',str(dotnet),'--no-build','--regional-seed-startup-check'],suite='trading')
     preview_check('isolated reference metadata editor',[*preview,'--reference-check','--browser-check','--browser',str(browser)], suite='reference')
     preview_check('isolated nested risk and durable workers', [*preview, '--risk-jobs-check', '--browser-check', '--browser', str(browser)], suite='risk')
-    preview_check('large retained report custody and exact reconstruction', [*preview, '--risk-report-check'], suite='risk')
+    preview_check('large retained report custody and exact reconstruction', [*preview, '--risk-report-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('active worker scope authority and concurrent risk workload', [*preview, '--risk-pool-workload-check'], suite='risk')
     preview_check('Monte Carlo full-PV and hybrid VaR/ES, explicit consent, custody and graphical reports', [*preview, '--with-exchange', '--monte-carlo-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('historical full-PV VaR/ES, custody and graphical reports', [*preview, '--historical-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')

@@ -521,10 +521,15 @@ def main():
                     'risk.claim(integer,text)','risk.heartbeat(uuid,uuid,integer)','automation.observe_nodes(text,jsonb)'))
             if args.risk_pool_workload_check and migration.name=='0446_pool_workload_scope.sql':
                 from check_fact_anchor_upgrade import run_checks as check_workload_upgrade
-                check_workload_upgrade(query,migration,number='0446',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',))
+                check_workload_upgrade(query,migration,number='0446',guard='pool_workload_upgrade',signatures=('automation.pool_directory()',),preserve_identity=True,
+                    private_copies={'automation.pool_directory()':'automation.pool_directory_without_workloads()'})
             if args.risk_report_check and migration.name=='0447_risk_report_chunks.sql':
                 from check_fact_anchor_upgrade import run_checks as check_report_upgrade
-                check_report_upgrade(query,migration,number='0447',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'))
+                check_report_upgrade(query,migration,number='0447',guard='risk_report_upgrade',signatures=('risk.finish(uuid,uuid,jsonb,text)','risk.summary(risk.jobs)'),preserve_identity=True,
+                    private_copies={'risk.finish(uuid,uuid,jsonb,text)':'risk.finish_inline_report(uuid,uuid,jsonb,text)',
+                                    'risk.summary(risk.jobs)':'risk.summary_inline_report(risk.jobs)'})
+                from check_risk_report import check_summary_dependency
+                check_summary_dependency(query,migration)
             if migration.name in ('0363_batched_close_source_visibility.sql','0364_shared_hidden_day_admission.sql'):
                 from check_market_dates_upgrade import run_checks as check_market_dates_upgrade
                 check_market_dates_upgrade(query,migration)
@@ -1635,16 +1640,17 @@ def main():
                 run_monte_carlo_worker=risk_worker_runner(timeout=300 if args.risk_report_check else 120,worker_env=worker_env)
                 if args.risk_report_check:
                     from check_risk_report import run_checks as check_risk_report
-                    check_risk_report(url,manifest,query,run_monte_carlo_worker,psql,env)
+                    risk_report=check_risk_report(url,manifest,query,run_monte_carlo_worker,psql,env)
                 else:check_monte_carlo(url,manifest,query,run_monte_carlo_worker)
                 if args.with_exchange:
                     from check_hybrid_monte_carlo_risk import option_checks
                     option_checks(url,exchange_manifest,risk_worker_runner(exchange_manifest,'preview_hybrid_option_worker',timeout=120))
                 if args.browser_check:
                     target=temporary/'browser-target.json'
-                    target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
-                    risk_worker_process=subprocess.Popen([str(dotnet),str(frozen_dll),'--risk-worker','serve'],cwd=ROOT,env=worker_env,start_new_session=True)
-                    browser_process=subprocess.Popen(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--monte-carlo-risk'],cwd=ROOT,env=env,start_new_session=True)
+                    target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,**({'riskReport':risk_report} if args.risk_report_check else {})}))
+                    if not args.risk_report_check:
+                        risk_worker_process=subprocess.Popen([str(dotnet),str(frozen_dll),'--risk-worker','serve'],cwd=ROOT,env=worker_env,start_new_session=True)
+                    browser_process=subprocess.Popen(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--risk-report' if args.risk_report_check else '--monte-carlo-risk'],cwd=ROOT,env=env,start_new_session=True)
                     if browser_process.wait(timeout=360):raise RuntimeError('Owned Monte Carlo browser checks failed')
                     if evidence:=os.environ.get('OPENETRM_MONTE_CARLO_BROWSER_EVIDENCE'):
                         destination=Path(evidence).resolve();destination.mkdir(parents=True,exist_ok=True)

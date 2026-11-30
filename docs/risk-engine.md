@@ -439,6 +439,9 @@ it carries individual chunk reads, never the reassembled report.
 Apply migrations 0446 and 0447 after the complete predecessor chain through
 0445. Existing inline reports retain their rows and representation; these
 migrations add private chunk storage and wrap the guarded existing helpers.
+Public helper identities, owners and grants stay fixed so existing parsed
+callers reach the new behavior. Private copies retain the guarded implementation
+and cannot be executed directly by application or risk-worker roles.
 Qualify the upgrade on an isolated restored backup, compare the retained row
 sets and canonical schema, then use the coordinated schema window described in
 [hosted operations](hosted-pilot.md#retained-gas-risk-schema-release).

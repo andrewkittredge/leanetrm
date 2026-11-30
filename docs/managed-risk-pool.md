@@ -28,6 +28,8 @@ eligible holdings in the admitted books.
 Scope uses the existing exact actor/tenant/workspace `risk.owner` authority.
 Infrastructure administration and diagnostic permissions do not grant access
 to another owner's financial job. Migration 0446 adds no new permissions or tables.
+The public directory function keeps its identity and grants; its private copy
+is not executable by application or risk-worker roles.
 Its private projector requires the current task, attempt, worker registration,
 fresh heartbeat, unexpired lease and active job state, then rechecks assignment
 and authority before returning. Book names come only from the job's immutable

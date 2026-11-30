@@ -127,6 +127,28 @@ def storage_checks(client,query,psql,environment):
     print('PASS artifact storage: exact retry, conflicting bytes, lease fence, atomic manifest, private staging, owner-only pages, failed/cancelled cleanup',flush=True)
 
 
+def check_summary_dependency(query,migration):
+    from assistant_context import migration_body
+    sample=json.dumps({'request':{'bumps':[],'monteCarlo':{'policy':{'confidence':'0.99','paths':1024}}},
+                       'frame':{},'result':{'monteCarlo':{'result':{'available':True}}},'state':'completed'})
+    query(f"""BEGIN;
+      CREATE FUNCTION pg_temp.dependent_risk_summary(job risk.jobs) RETURNS jsonb LANGUAGE sql
+       BEGIN ATOMIC SELECT risk.summary(job);END;
+      CREATE TEMP TABLE summary_sample AS SELECT job,pg_temp.dependent_risk_summary(job) expected
+       FROM(SELECT jsonb_populate_record(NULL::risk.jobs,'{sample}'::jsonb) job)s;
+      {migration_body(migration.read_text())}
+      DO $$DECLARE sample record;artifact risk.jobs;BEGIN
+       SELECT * INTO STRICT sample FROM summary_sample;
+       IF sample.expected->'calibrationAvailable' IS DISTINCT FROM 'true'::jsonb
+        OR pg_temp.dependent_risk_summary(sample.job) IS DISTINCT FROM sample.expected
+       THEN RAISE EXCEPTION 'Inline summary changed';END IF;
+       artifact=sample.job;artifact.result=jsonb_build_object('reportStorage',jsonb_build_object('protocol','risk_report_utf8_chunks_v1'),'summary',artifact.result);
+       IF pg_temp.dependent_risk_summary(artifact) IS DISTINCT FROM sample.expected
+       THEN RAISE EXCEPTION 'Existing parsed caller did not reach artifact summary';END IF;
+      END$$;ROLLBACK;""")
+    print('PASS existing parsed summary caller retains inline parity and reads artifact availability',flush=True)
+
+
 def run_checks(url,manifest,query,run_worker,psql,environment):
     client=PreviewClient(url);client.bootstrap();client.call('profile',{'profile':'risk'})
     storage_checks(client,query,psql,environment)
@@ -139,3 +161,4 @@ def run_checks(url,manifest,query,run_worker,psql,environment):
     verify_samples(receipt['result'],paths)
     print('PASS large full-PV retained Monte Carlo '+json.dumps({'bytes':receipt['resultArtifact']['bytes'],
         'chunks':len(receipt['resultArtifact']['chunks']),'work':receipt['result']['work'],'paths':paths}),flush=True)
+    return {'jobId':job['id'],'study':receipt['result']['monteCarlo']}

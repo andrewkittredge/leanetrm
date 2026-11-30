@@ -64,6 +64,10 @@ class CheckAllTests(unittest.TestCase):
             for flag,suite in (('--risk-report-encoding','managed'),('--risk-report-check','risk'),('--risk-pool-workload-check','risk')):
                 with self.subTest(group=group,flag=flag):
                     self.assertEqual(sum(flag in command for command in commands),int(group in ('all',suite)))
+            for command in commands:
+                if '--risk-report-check' in command:
+                    self.assertIn('--browser-check',command)
+                    self.assertEqual(command[command.index('--browser')+1],'/browser')
 
     def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
         helpers = ('tools/check_index_display.py', 'tools/check_index_display_upgrade.py')
