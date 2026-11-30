@@ -41,7 +41,7 @@ public sealed record SwingQuantityRight(
     internal bool Cuts(DeliveryDayCoverage coverage) => (HasTotal || ChangeCount.HasValue) && Days.GroupBy(day => PeriodOf(day.Day))
         .Any(period => coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1)));
 
-    // The days a binding governs (D497): those its coverage holds, or none of the right when it holds none of its days. A
+    // The days a binding governs (D499): those its coverage holds, or none of the right when it holds none of its days. A
     // cut coupled period refuses.
     public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage)
     {

@@ -216,7 +216,7 @@ internal static class ExerciseRightChecks
         Reject("physical_lifecycle_quantity", () => f.Direct(unbound));
         Reject("physical_lifecycle_quantity", () => f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
             f.State.BindingId, f.State.Quantity, f.State.BookId, [], PhysicalCashState.Policy)));
-        // A coverage that holds every group whole leaves the right as booked (D497); one that cuts a group refuses (GovernedGroups).
+        // A coverage that holds every group whole leaves the right as booked (D499); one that cuts a group refuses (GovernedGroups).
         f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
             f.State.BindingId, f.State.Quantity, f.State.BookId, f.State.Payments, PhysicalCashState.Policy, f.State.OwnerDays, f.State.Elections,
             coverage: new(new(2000, 1, 1), new(2100, 1, 1))));
@@ -402,7 +402,7 @@ internal static class ExerciseRightChecks
             throw new Exception("Only the undecided model value is added to the two exercised Side entry contributions.");
     }
 
-    // D497: a binding values the exercise groups its coverage holds, with the elections of those groups. A coverage that
+    // D499: a binding values the exercise groups its coverage holds, with the elections of those groups. A coverage that
     // cuts a group refuses: one decision covers all its days.
     private static void GovernedGroups()
     {

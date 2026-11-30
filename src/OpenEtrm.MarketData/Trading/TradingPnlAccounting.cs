@@ -40,7 +40,7 @@ public sealed record PnlAccountingPoint(Guid ContextId,Guid SnapshotId,DateTimeO
 }
 public sealed record PnlAccountingPosition(AccountingPositionKey Position,ReferenceKey Currency,bool HeldAtOpening,bool HeldAtClosing,
     ExactMoney OpeningValue,ExactMoney ClosingValue,ExactMoney ValueMovement,ExactMoney PeriodCash,
-    ExactMoney PriorCashKnowledgeAdjustment,ExactMoney NonEarningTransfers,ExactMoney EconomicPnl)
+    ExactMoney PriorCashKnowledgeAdjustment,ExactMoney NonEarningTransfers,ExactMoney EconomicPnl,ExactMoney CommissionPayments)
 {
     public ImmutableArray<MissingDayAssessment> OpeningMissingAssessments{get;init;}=[];
     public ImmutableArray<MissingDayAssessment> ClosingMissingAssessments{get;init;}=[];
@@ -97,8 +97,10 @@ public static class TradingPnlAccounting
             var restated=Sum(flowsAtClosing[position].Where(f=>f.EffectiveAt<=opening.At),AccountingFlowKind.EconomicCash)
                 .Subtract(Sum(flowsAtOpening[position],AccountingFlowKind.EconomicCash));
             var transfers=Sum(flowsAtClosing[position],AccountingFlowKind.NonEarningTransfer).Subtract(Sum(flowsAtOpening[position],AccountingFlowKind.NonEarningTransfer));
+            // Commission payments recognized at the closing and not at the opening, kept out of economic P&L (D496).
+            var commissions=Sum(flowsAtClosing[position],AccountingFlowKind.Commission).Subtract(Sum(flowsAtOpening[position],AccountingFlowKind.Commission));
             rows.Add(new(position,currency,prior is not null,current is not null,old,now,movement,period,restated,transfers,
-                movement.Add(period).Add(restated).Subtract(transfers))
+                movement.Add(period).Add(restated).Subtract(transfers),commissions)
             {
                 OpeningUnassessedDays=prior?.UnassessedDays??0, ClosingUnassessedDays=current?.UnassessedDays??0,
                 OpeningMissingAssessments=prior?.MissingAssessments??[], ClosingMissingAssessments=current?.MissingAssessments??[]

@@ -211,14 +211,14 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D494, D496 and D497 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D499 checks below qualify committed capability
 that was not yet deployed there.
 
-## Rights across a running amendment (D497)
+## Rights across a running amendment (D499)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0441
-to 0443. All data is synthetic. These are local results, not
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445
+to 0447. All data is synthetic. These are local results, not
 production activation.
 
 The gas swing check books a January trade of 1 000 a day with a daily-only
@@ -292,19 +292,19 @@ cutoff it was recorded at, where its binding is the head's.
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These ran on the tree with migrations 0440 to 0443 and master at `d91d9427`.
+These ran on the tree with migrations 0440 to 0447 and master at `d91d9427`.
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row
 inside a binding's coverage, which refuses and cannot be produced through the
 booking operations; and the ticket's swing and exercise screens in a browser.
 
-## Imbalance cash-out across a running amendment (D494)
+## Imbalance cash-out across a running amendment (D497)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, after migrations 0436
 to 0439. This change's migration was numbered 0440 for the first table below
-and 0441 for the second. All data is synthetic. These are local results, not
+and 0441 for the second; it is now 0445. All data is synthetic. These are local results, not
 production activation.
 
 The gas imbalance check books two trades receiving 1 to 4 January 2021 with a
@@ -353,7 +353,7 @@ the successor without a carried account assessed 400 on 4 January. With the
 first version of the continuation rule, which took any carried account, the
 last two cases assessed 400 on 4 January: 103 checks printed, the two cases
 failed, and the closing summary check did not print. Without
-migration 0441 at all, the first amendment refuses with `gas_amendment_cashout`.
+migration 0445 at all, the first amendment refuses with `gas_amendment_cashout`.
 The managed checks cover a continued month against the earlier day's balance,
 and a started Side's schedule that has rows only for the occurrences its
 coverage touches and refuses a missing one inside it.
@@ -380,8 +380,10 @@ fixed here:
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 115 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These runs used the migration under its earlier number, 0440. It is numbered
-0441 because another change takes 0440. The renumbering changed only comments:
+These runs used the migration under its earlier number, 0440. It was numbered
+0441 because another change takes 0440, and is now 0445 because execution
+commissions take 0441 to 0444 (with D494 and D496, so this change's decisions
+are D497 and D498 and the operations-read migration is 0446). The renumbering changed only comments:
 the migration's header and the decision number in comments inside the function
 bodies it writes. After the continuation rule was narrowed, the affected
 suites were run again on the migration as 0441:
@@ -405,7 +407,7 @@ trades to the same database:
 - A delivery operations read failed whenever any visible account, on any
   trade, had service terms on the day read that the side of its obligation
   does not deliver. The last case above opens such an account. The read now
-  states that account's balance unassessed (D496, migration 0442). A new case
+  states that account's balance unassessed (D498, migration 0446). A new case
   books a trade delivering 1 to 2 January on one side and 3 to 4 January on the
   other, opens an account on the later side from 1 January, and reads 1 January
   for that trade and for another: both state the account unassessed with its
@@ -414,7 +416,7 @@ trades to the same database:
   directly, `security.gas_service_day_source` answers no source for 1 January
   at an instant when the trade is in effect, and refuses with
   `gas_operations_scope` at an instant before it, so a source missing for
-  another reason still refuses. Before migration 0442 both reads refused with
+  another reason still refuses. Before migration 0446 both reads refused with
   `gas_operations_scope`. A first version of the migration returned no source
   whenever none resolved; against it the case failed at the instant before
   the trade was in effect.
@@ -436,7 +438,7 @@ These runs used this branch merged with master at `d91d9427`:
 | Check | Result |
 | --- | --- |
 | `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 112 printed checks; before these fixes, 108 printed and the Blotter wait for the new row timed out after 30 seconds |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks; before migration 0442, 105 printed in a run with the browser check, which therefore did not start; the new case failed with `gas_operations_scope` and the closing summary check did not print |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks; before migration 0446, 105 printed in a run with the browser check, which therefore did not start; the new case failed with `gas_operations_scope` and the closing summary check did not print |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 2,996 printed checks |
 | `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |

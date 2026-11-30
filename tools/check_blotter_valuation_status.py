@@ -18,7 +18,7 @@ from check_blotter_desk_fields import DESK_SUMMARIES, MIXED_SUMMARIES, SEEDED_DI
 from check_blotter_stream import run_valuation_status_checks as run_stream_checks
 from check_portfolio_risk import financial, reconcile
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 from seed_preview_positions import BOOKS
 
 REASONS = ('source_expired', 'missing_observation', 'index_fixing_missing')
@@ -95,7 +95,7 @@ def run_checks(url, session=None):
     futures = {'convention': workspace['futuresConvention'], 'knowledgeMode': 'current'}
     catalog = c.call('futures/catalog', {**futures, 'snapshotId': dec18['id']})
     ng = next(k for k in catalog['contracts'] if k['curve'] == 'ng_monthly' and k['deliveryFrom'] == '2021-02-01')
-    booked = c.call('futures/book', {**futures, **trade_booking(), 'snapshotId': dec18['id'], 'bookId': BOOKS[0], 'curve': 'ng_monthly',
+    booked = c.call('futures/book', {**futures, **trade_booking(), **futures_brokers(trade_booking()), 'snapshotId': dec18['id'], 'bookId': BOOKS[0], 'curve': 'ng_monthly',
                                      'contractId': ng['id'], 'definitionRevisionId': ng['definitionRevisionId'], 'lots': '3', 'executionPrice': '3.05',
                                      'operationId': str(uuid5(OPERATIONS, 'valuation_status_v1:ng_monthly:2021-02'))})
 

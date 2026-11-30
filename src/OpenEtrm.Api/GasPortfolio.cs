@@ -42,7 +42,7 @@ internal static class GasPortfolio
        [..group.Select(p => p.Reference)], supplied, requirePinnedSources, ct);
    var snapshot=MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame),contextId,SchedulePreview.ParseAt(context.KnownAt));
    var held=new List<(string Measure,Trade Trade,PortfolioPositionEvidence Evidence)>();
-   // Each binding of a trade holds its own rights over the days it governs (D497).
+   // Each binding of a trade holds its own rights over the days it governs (D499).
    var exercises=new Dictionary<MeasureBinding,(RetainedGasInstrument Instrument,PhysicalCashState State)>();
    var states=ImmutableDictionary.CreateBuilder<MeasureBinding,IBindingValuationState>();
    var accounting=ImmutableDictionary.CreateBuilder<MeasureBinding,BindingAccountingFacts>();

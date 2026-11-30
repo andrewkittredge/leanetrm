@@ -40,7 +40,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await click('#nav-futures',30000);await newTrade({click,wait},'futures');
   await chooseFutures({evaluate,set,click});await evaluate("document.querySelector('#futures-book').selectedIndex=1;");
   await set('#futures-lots','3');await set('#futures-execution','2.7');
-  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
+  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty','futures-clearing-broker']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
   await evaluate(`${q('#futures-form')}.requestSubmit()`);await wait("document.querySelector('#position-details')?.dataset.mode==='position'&&"+idle,30000);
   const reference=await evaluate("document.querySelector('#position-details-head .side-panel-reference').textContent");
 
@@ -190,7 +190,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
     await newTradeInPopOut(driver,'futures');
     await chooseFutures({evaluate:driver.evaluate,set:driver.set,click:driver.click});await driver.evaluate("document.querySelector('#futures-book').selectedIndex=1;");
     await driver.set('#futures-lots','1');await driver.set('#futures-execution','2.6');
-    await driver.evaluate("for(const id of ['futures-legal-entity','futures-counterparty']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
+    await driver.evaluate("for(const id of ['futures-legal-entity','futures-counterparty','futures-clearing-broker']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
     await driver.evaluate("(()=>{const send=window.fetch;window.__books=[];window.__lose=true;window.fetch=async(input,init)=>{if(String(input).endsWith('/futures/book')){window.__books.push(JSON.parse(init.body).operationId);if(window.__lose){window.__lose=false;throw new TypeError('Synthetic lost connection');}}return send(input,init);};})()");
     await driver.evaluate("document.querySelector('#futures-form').requestSubmit()");
     await driver.wait(`window.__books.length===1&&!document.querySelector('#futures-pending').hidden&&${idle}`,30000);
@@ -231,7 +231,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await newTrade({click,wait},'futures');
   await chooseFutures({evaluate,set,click});await evaluate("document.querySelector('#futures-book').selectedIndex=1;");
   await set('#futures-lots','1');await set('#futures-execution','2.6');
-  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
+  await evaluate("for(const id of ['futures-legal-entity','futures-counterparty','futures-clearing-broker']){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('input',{bubbles:true}));}");
   const booksSent=await evaluate("window.__reads.filter(r=>r.path==='/api/futures/book').length");
   await evaluate(`(()=>{sessionStorage.setItem(${JSON.stringify(profileKey)},JSON.stringify({path:'futures/book',operationId:'synthetic-handed-request',body:{bookId:'synthetic'},label:'Synthetic handed request'}));document.querySelector('#futures-form').requestSubmit();})()`);
   await wait(`!${q('#futures-pending')}.hidden&&${idle}`,30000).catch(()=>undefined);

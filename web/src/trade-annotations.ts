@@ -23,6 +23,15 @@ export function historyBooking(state:Annotation):(readonly [string,string])[]{
  return [['Trader ID',state.traderCode??'None'],['Memo',state.memo??'None'],['Trade date · when booked',booking.tradeDate??'Not recorded'],['Legal entity',booking.legalEntity??'None'],['Counterparty',booking.counterparty??'None']];
 }
 
+/** Offers exact party versions in a select, keeping a retained version the catalog no longer offers as a disabled choice. */
+export function partyChoices(select:HTMLSelectElement,rows:PartyChoice[],id:string|null|undefined,revision:number|null|undefined,label:string|null|undefined,empty='Choose…'){
+ const key=(id:string,revision:number)=>JSON.stringify([id,revision]);
+ select.replaceChildren(new Option(empty,''),...distinctChoices(rows.map(p=>({value:key(p.id,p.revision),label:`${referenceName(p.name,p.code)} · revision ${p.revision}`}))).map(p=>new Option(p.label,p.value)));
+ if(id&&revision){const value=key(id,revision);if(!Array.from(select.options).some(o=>o.value===value)){const retained=new Option(publicText(`${displayName(label??'Retained party')} · retained version ${revision}`),value);retained.disabled=true;select.append(retained);}select.value=value;}
+}
+/** The exact party version a select made by {@link partyChoices} holds, or none. */
+export function partyValue(select:HTMLSelectElement):[string|null,number|null]{return select.value?JSON.parse(select.value) as [string,number]:[null,null];}
+
 // Shared trade header. Identity and dates are returned by the server, never read
 // from controls into a command. Each product editor owns its instrument quantity.
 // An execution host, when given, takes the fields of the execution itself (counterparty, trade date, execution time and memo); the rest stay
@@ -39,7 +48,6 @@ export function tradeAnnotations(prefix:string,zone:()=>string,execution?:HTMLEl
  if(execution){host.replaceChildren(title,row(book.wrap,entity.wrap),row(trader.wrap),provenance);execution.replaceChildren(row(party.wrap),row(date.wrap,executed.wrap),memoLabel,memo);}
  else host.replaceChildren(title,row(book.wrap,entity.wrap,party.wrap),row(trader.wrap,date.wrap,executed.wrap),provenance,memoLabel,memo);
  let initialMemo:string|null=null,executedAt:string|undefined;
- const key=(id:string,revision:number)=>JSON.stringify([id,revision]);
  function refresh(){executed.wrap.querySelector('label')!.textContent='Execution time · '+zone();executed.field.value=executedAt?displayInstant(executedAt,zone()):'Assigned when booked';}
  return{
   populate(actor:Trader,catalog:PartyCatalog,state?:Partial<Annotation>){
@@ -47,14 +55,10 @@ export function tradeAnnotations(prefix:string,zone:()=>string,execution?:HTMLEl
    provenance.hidden=state?.bookingFacts?.implementation!=='retained_commit_utc_v1';provenance.textContent=provenance.hidden?'':'Booking time recovered from the retained commit. Trader name captured during the data upgrade.';
    initialMemo=state?.memo??null;memo.value=initialMemo??'';
    const booking=state?.booking??state;
-   function choices(select:HTMLSelectElement,rows:PartyChoice[],id:string|null|undefined,revision:number|null|undefined,label:string|null|undefined){
-    select.replaceChildren(new Option('Choose…',''),...distinctChoices(rows.map(p=>({value:key(p.id,p.revision),label:`${referenceName(p.name,p.code)} · revision ${p.revision}`}))).map(p=>new Option(p.label,p.value)));
-    if(id&&revision){const value=key(id,revision);if(!Array.from(select.options).some(o=>o.value===value)){const retained=new Option(publicText(`${displayName(label??'Retained party')} · retained version ${revision}`),value);retained.disabled=true;select.append(retained);}select.value=value;}
-   }
-   choices(entity.field,catalog.legalEntities,booking?.legalEntityId,booking?.legalEntityRevision,booking?.legalEntity);
-   choices(party.field,catalog.counterparties,booking?.counterpartyId,booking?.counterpartyRevision,booking?.counterparty);
+   partyChoices(entity.field,catalog.legalEntities,booking?.legalEntityId,booking?.legalEntityRevision,booking?.legalEntity);
+   partyChoices(party.field,catalog.counterparties,booking?.counterpartyId,booking?.counterpartyRevision,booking?.counterparty);
   },
-  read():Editable{const [legalEntityId,legalEntityRevision]=entity.field.value?JSON.parse(entity.field.value):[null,null];const [counterpartyId,counterpartyRevision]=party.field.value?JSON.parse(party.field.value):[null,null];return{legalEntityId,legalEntityRevision,counterpartyId,counterpartyRevision,memo:memo.value===(initialMemo??'')?initialMemo:memo.value};},
+  read():Editable{const [legalEntityId,legalEntityRevision]=partyValue(entity.field);const [counterpartyId,counterpartyRevision]=partyValue(party.field);return{legalEntityId,legalEntityRevision,counterpartyId,counterpartyRevision,memo:memo.value===(initialMemo??'')?initialMemo:memo.value};},
   refresh,
   reset(){entity.field.replaceChildren();party.field.replaceChildren();trader.field.value='';date.field.value='';executedAt=undefined;refresh();memo.value='';initialMemo=null;},
  };

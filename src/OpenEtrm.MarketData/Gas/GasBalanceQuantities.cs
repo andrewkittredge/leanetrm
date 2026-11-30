@@ -7,7 +7,7 @@ public sealed record SlotBalances(int Slot, ImmutableDictionary<DateOnly, Immuta
     ImmutableArray<AccountDayBalance> Balances, ImmutableHashSet<DateOnly> MonthsWithTransfers)
 {
     public ImmutableArray<AccountStatementEvidence> StatementHeads { get; init; } = [];
-    // The day before the binding's first, when it continues a running trade (D494); otherwise none.
+    // The day before the binding's first, when it continues a running trade (D497); otherwise none.
     public PrecedingDay? Preceding { get; init; }
 }
 public sealed record AccountStatementEvidence(Guid AccountId,DateOnly Day,Guid ServiceVersionId,Guid? StatementId,
@@ -32,7 +32,7 @@ internal static class GasBalanceQuantities
             var geometry = geometries[source];
             ImmutableArray<DateOnly> days = [..geometry.Days.Keys.Order()];
             var facts = state.Balances.SingleOrDefault(slot => slot.Slot == source);
-            // A source with no gas day this binding governs is another binding's: it reports nothing here (D494).
+            // A source with no gas day this binding governs is another binding's: it reports nothing here (D497).
             if (days.IsEmpty && facts is null) { selected.Add(source, []); continue; }
             if (facts is not null && (facts.AccountsOn is null || !facts.AccountsOn.Keys.ToHashSet().SetEquals(days) ||
                 facts.Balances.IsDefault || facts.MonthsWithTransfers is null || facts.Balances.Any(balance =>

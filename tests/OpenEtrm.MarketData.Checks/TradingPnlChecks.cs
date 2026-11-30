@@ -68,6 +68,34 @@ internal static class TradingPnlChecks
         if(books.Length!=2)throw new Exception("Book transfer lost an owned binding.");foreach(var row in books)Equal(row.EconomicPnl,"0");
         Equal(TradingPnlAccounting.Compare(Point(opening,"1/3",[]),Point(closing,"2/3",[]),TradingPnlAccounting.Version1).Positions.Single().EconomicPnl,"1/3");
         Console.WriteLine("PASS generic trading P&L reconciles settlement, new holdings, prior-cash revisions and exact interval boundaries.");
+        Commissions(opening,closing,Cash,Point);
+    }
+    // D496: a commission payment is stated apart, as the change in commission payments recognized between the endpoints, and
+    // never enters period cash, prior-cash corrections or economic P&L.
+    private static void Commissions(DateTimeOffset opening,DateTimeOffset closing,
+        Func<string,DateTimeOffset,DateTimeOffset,AccountingFlow> cash,Func<DateTimeOffset,string?,ImmutableArray<AccountingFlow>,PnlAccountingPoint> point)
+    {
+        AccountingFlow Commission(string value,DateTimeOffset at,DateTimeOffset known)=>cash(value,at,known) with{Kind=AccountingFlowKind.Commission};
+        PnlAccountingPosition Row(PnlAccountingPoint first,PnlAccountingPoint last)=>TradingPnlAccounting.Compare(first,last,TradingPnlAccounting.Version1).Positions.Single();
+        var paid=Row(point(opening,null,[]),point(closing,null,[Commission("-1.24",closing,closing)]));
+        Equal(paid.CommissionPayments,"-1.24");Equal(paid.PeriodCash,"0");Equal(paid.PriorCashKnowledgeAdjustment,"0");Equal(paid.EconomicPnl,"0");
+        // Paid before the opening, it was already recognized there.
+        var early=Commission("-3.3",opening.AddDays(-1),opening.AddDays(-1));
+        Equal(Row(point(opening,null,[early]),point(closing,null,[early])).CommissionPayments,"0");
+        // Learned of after the opening though paid before it, it is first recognized in this report, still apart from P&L.
+        var late=Row(point(opening,null,[]),point(closing,null,[Commission("-2",opening.AddDays(-2),closing)]));
+        Equal(late.CommissionPayments,"-2");Equal(late.PriorCashKnowledgeAdjustment,"0");Equal(late.EconomicPnl,"0");
+        // Paid after the closing, it is not yet recognized; ordinary cash beside it keeps its own P&L.
+        var beside=Row(point(opening,"10",[]),point(closing,"10",[Commission("-5",closing.AddDays(1),closing),cash("4",closing,closing)]));
+        Equal(beside.CommissionPayments,"0");Equal(beside.PeriodCash,"4");Equal(beside.EconomicPnl,"4");
+        // A commission payment corrected after the opening moves the figure by the correction alone, still apart from P&L.
+        var revised=early with{Revision=2,KnownAt=closing,Amount=early.Amount.Add(ExactMoney.Parse("-0.2",early.Amount.Currency))};
+        var correction=Row(point(opening,null,[early]),point(closing,null,[revised]));
+        Equal(correction.CommissionPayments,"-0.2");Equal(correction.PriorCashKnowledgeAdjustment,"0");Equal(correction.EconomicPnl,"0");
+        // A payment's kind is a fact of its binding: it cannot be a commission at one endpoint and cash at the other.
+        Reject("pnl_cash_revision",()=>TradingPnlAccounting.Compare(point(opening,"0",[early]),point(closing,"0",[early with{Kind=AccountingFlowKind.EconomicCash}]),TradingPnlAccounting.Version1));
+        Equal(Row(point(opening,"0",[]),point(closing,"0",[])).CommissionPayments,"0");
+        Console.WriteLine("PASS trading P&L states commission payments apart from period cash and economic P&L.");
     }
     private static void Equal(ExactMoney actual,string expected)
     {if(actual.CompareTo(ExactMoney.Parse(expected,actual.Currency))!=0)throw new Exception($"Expected {expected}, got {actual.ToExactString()}.");}

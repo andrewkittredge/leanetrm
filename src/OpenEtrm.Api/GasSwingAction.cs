@@ -32,7 +32,7 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     public ImmutableArray<TicketChoice> Decisions=>[new("elect","Elect a quantity"),new("withdraw","Withdraw an election")];
     public ImmutableArray<TicketChoice> Parties=>[new(Holder,Holder=="us"?"Us":"Counterparty")];
 
-    // A binding acts on the swing days it governs and their periods (D497); one that governs none of them has no action.
+    // A binding acts on the swing days it governs and their periods (D499); one that governs none of them has no action.
     internal static async Task<GasSwingAction?> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
         InputFrame frame,int revision,string? reason,WriteAuthority? authority,CancellationToken ct)
     {

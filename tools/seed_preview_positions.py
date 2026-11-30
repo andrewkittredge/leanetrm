@@ -1,5 +1,5 @@
 """Book original weekday examples only into a verified owned standard preview."""
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 import json
 from pathlib import Path
 from uuid import UUID, uuid5
@@ -59,5 +59,5 @@ def seed_positions(url, run_id, owned_root, client=None):
         for book, lots, price in zip(BOOKS, (a_lots,b_lots), (a_price,b_price), strict=True):
             operation = uuid5(NAMESPACE, ':'.join(('weekday_demo_v1',CAT,REV,day,book)))
             results.append(client.call('futures/book', {'operationId':str(operation),'snapshotId':frame['id'],'convention':CONVENTION,
-                'knowledgeMode':'current',**trade_booking(),'bookId':book,'curve':'future','contractId':contract,'definitionRevisionId':definitions[frame['id']],'lots':lots,'executionPrice':price}))
+                'knowledgeMode':'current',**trade_booking(),**futures_brokers(trade_booking()),'bookId':book,'curve':'future','contractId':contract,'definitionRevisionId':definitions[frame['id']],'lots':lots,'executionPrice':price}))
     return results

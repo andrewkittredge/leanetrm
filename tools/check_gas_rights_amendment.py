@@ -1,4 +1,4 @@
-"""Exercise and daily quantity rights carry across a running gas amendment (D497).
+"""Exercise and daily quantity rights carry across a running gas amendment (D499).
 
 Each binding keeps the swing days and exercise groups its coverage holds and records elections only for them. Its value
 is that of a separately booked twin with the same terms over only its days."""

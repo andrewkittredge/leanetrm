@@ -8,6 +8,7 @@ from uuid import uuid4
 from check_reference_editing import main as native_main
 from check_lifecycle_scheduling import fixture, configured
 from check_futures_physical_delivery import checks as physical_checks
+from preview_fixture import futures_brokers_sql
 
 
 def run(query,manifest,dotnet,browser,children):
@@ -19,8 +20,8 @@ def run(query,manifest,dotnet,browser,children):
             token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
             return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
-        booked=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}',"
-            f"'nymex_ng','{setup['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])})::text;"))
+        booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}',"
+            f"'nymex_ng','{setup['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
         adoption={**setup['adoption'],'operationId':str(uuid4()),'tradeId':booked['tradeId'],'bindingId':booked['bindingId'],
             'contextId':call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")}
         call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")

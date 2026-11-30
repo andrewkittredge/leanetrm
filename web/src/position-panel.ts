@@ -1,3 +1,4 @@
+import {commissionFacts} from './execution-commissions.js';
 import {renderPhysicalSections} from './physical-instrument.js';
 import {replaceChangedChildren} from './view-updates.js';
 // The position's value, retained terms, each side's schedule, risk and revisions. What is shown is selected from the rows and
@@ -91,6 +92,8 @@ export function positionSummary(h:Holding,row:DeskRow,formats:HoldingFormats):Po
     {label:'Quantity',text:quantityText(row,formats.quantity),unit:row.unit},
     ...(h.instrumentType==='ppa'&&h.unavailableReason===null?[{label:'Complete PV',text:h.completePv===null?'Unavailable while cash is overdue':formats.money(h.completePv??h.presentValue!),unit:h.currency},{label:'Overdue known',text:formats.money(h.overdueKnown!),unit:h.currency},{label:'Overdue estimated',text:formats.money(h.overdueEstimated!),unit:h.currency}]:[]),
     ...(typeof h.settlement==='string'&&row.pill!=='OPT'?[{label:'Settlement',text:settlementText(h.settlement),unit:null}]:[]),
+    // The trade's commissions, beside its value and never part of it (D496).
+    ...(h.commissions?commissionFacts(h.commissions,formats.money):[]),
   ];
   return {pill:row.pill,reference:row.reference,revision:row.revision,book:h.book,market:row.market,commodity:h.commodity,
     // A position with no single quantity states its note, which has no unit; a part that repeats the one before it is said once.

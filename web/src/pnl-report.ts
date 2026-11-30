@@ -62,7 +62,9 @@ function hero(report:Report,total:Total,rows:number,shown:Shown){
 
 function metrics(values:Values){
  const cards=node('div');cards.className='pnl-metrics';
- for(const [label,money] of [['PV movement',values.valueMovement],['Period cash',values.cash],['Available Greek effects',values.explained],['Residual',values.residual]] as const){
+ // Commissions paid are stated beside P&L and are no part of it (D496).
+ for(const [label,money] of [['PV movement',values.valueMovement],['Period cash',values.cash],['Available Greek effects',values.explained],['Residual',values.residual],
+  ...(values.commissions?[['Commission payments, not in P&L',values.commissions] as const]:[])] as const){
   const card=node('div');card.append(node('span',label),money?amount(money):unavailable());cards.append(card);
  }
  return cards;
@@ -118,8 +120,8 @@ function timeSection(report:Report,total:Total,shown:Shown){
  return part;
 }
 
-type SortKey='openingValue'|'closingValue'|'cash'|'economicPnl'|'explained'|'residual';
-const columns:[string,SortKey|null][]=[['Holding',null],['Book',null],['Priced on',null],['Status',null],['Opening PV','openingValue'],['Closing PV','closingValue'],['Cash','cash'],
+type SortKey='openingValue'|'closingValue'|'cash'|'commissions'|'economicPnl'|'explained'|'residual';
+const columns:[string,SortKey|null][]=[['Holding',null],['Book',null],['Priced on',null],['Status',null],['Opening PV','openingValue'],['Closing PV','closingValue'],['Cash','cash'],['Commissions','commissions'],
  ['P&L','economicPnl'],['Price Greeks','explained'],['Residual','residual']];
 const pageSize=100;
 
@@ -129,20 +131,22 @@ function positionsSection(report:Report,all:Position[]){
  const part=section('pnl-positions','Positions & cash'),wrap=node('div'),grid=node('table'),header=node('thead'),head=node('tr'),body=node('tbody'),toggle=node('button');
  const paging=node('div'),previous=node('button','Previous rows'),next=node('button','Next rows'),range=node('span');
  const books=new Map(report.scope.books.map(b=>[b.id,b.name])),factors=new Map(report.factors.map(f=>[f.axis,f.label]));
- const still=(p:Position)=>!p.values.incomplete&&[p.values.valueMovement,p.values.cash,p.values.economicPnl].every(isZero),quiet=all.filter(still).length;
+ const still=(p:Position)=>!p.values.incomplete&&[p.values.valueMovement,p.values.cash,p.values.economicPnl,...(p.values.commissions?[p.values.commissions]:[])].every(isZero),quiet=all.filter(still).length;
+ // Commission payments sit only on a commission's own cash row, so their column shows when this currency has one (D496).
+ const paid=all.some(p=>p.values.commissions&&!isZero(p.values.commissions)),shownColumns=columns.filter(([,key])=>key!=='commissions'||paid);
  const name=(p:Position)=>p.tradeReference&&p.instrumentReference?`${p.tradeReference} · ${p.instrumentReference}`:'Ledger cash',identity=(p:Position)=>p.position.tradeId+'/'+p.position.bindingId;
  const pricedOn=(axes:string[],between:string)=>factorName(axes.map(axis=>factors.get(axis)??axis).join(between));
  let sort:{key:SortKey;descending:boolean}|undefined,quietShown=false,page=0;const open=new Set<string>();
  // A column that sorts has a button. The headings are built once, so the keyboard stays on a button when the rows are drawn again.
  const sorted=new Map<SortKey,HTMLElement>();
- for(const [label,key] of columns){
+ for(const [label,key] of shownColumns){
   const cell=node('th');head.append(cell);if(!key){cell.textContent=label;continue;}
   const control=node('button',label);control.type='button';control.className='pnl-sort';
   control.onclick=()=>{sort=sort?.key===key?{key,descending:!sort.descending}:{key,descending:true};page=0;draw();};
   cell.append(control);sorted.set(key,cell);
  }
  function detail(p:Position){
-  const row=node('tr'),cell=node('td');row.className='pnl-detail';cell.colSpan=columns.length;
+  const row=node('tr'),cell=node('td');row.className='pnl-detail';cell.colSpan=shownColumns.length;
   if(p.contributions.length)cell.append(table(['Greek','Factor','Contribution'],p.contributions.map((c:Contribution):Cells=>[c.label,pricedOn(c.axes,' × '),c.amount?amount(c.amount):reasons[c.unavailableReason??'']??'Unavailable'])));
   const missing=([['Opening',p.openingMissingAssessments],['Closing',p.closingMissingAssessments]] as const)
    .flatMap(([endpoint,assessments])=>(assessments??[]).map(a=>[endpoint,String(a.sourceSlot+1),a.day,`${words(a.owner)} ${a.ownerOrdinal+1}`,words(a.reason)]));
@@ -178,7 +182,7 @@ function positionsSection(report:Report,all:Position[]){
     control.onclick=()=>{if(!open.delete(id))open.add(id);draw();};holding=control;
    }
    for(const value of [holding,books.get(p.position.bookId)??'—',priced.length?pricedOn(priced,', '):'—',[states[p.state]??p.state,coverage(p.values)].filter(Boolean).join(' · '),amount(p.values.openingValue),
-    amount(p.values.closingValue),amount(p.values.cash),amount(p.values.economicPnl),explained(p),amount(p.values.residual)]){const cell=node('td');cell.append(value);row.append(cell);}
+    amount(p.values.closingValue),amount(p.values.cash),...(paid?[p.values.commissions?amount(p.values.commissions):'—']:[]),amount(p.values.economicPnl),explained(p),amount(p.values.residual)]){const cell=node('td');cell.append(value);row.append(cell);}
    body.append(row);if(open.has(id))body.append(detail(p));
   }
   if(focused)[...body.querySelectorAll<HTMLElement>('.pnl-holding')].find(control=>control.dataset.holding===focused)?.focus();

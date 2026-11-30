@@ -47,6 +47,8 @@ static class TableViewChecks
         };
         TableViews.Validate(Element(layout));
         Console.WriteLine("PASS account layout accepts explicit presentation choices");
+        TableViews.Validate(Element(With(layout,("columns",new[]{"book","quantity","unit","priceUnit","commissions"}))));
+        Console.WriteLine("PASS a trades layout may show each trade's broker commissions");
         foreach(var rowGroup in new object?[]{"book","market","instrumentType",null})TableViews.Validate(Element(With(layout,("rowGroup",rowGroup))));
         Console.WriteLine("PASS account layout records the desk grouping, or none for a flat list");
         foreach(var rowGroup in new object?[]{"portfolio","contract","commodity","","Book",5,true,new[]{"book"}})

@@ -1,4 +1,4 @@
--- D496: service terms may hold a gas day that the side of their account's obligation does not deliver. A delivery
+-- D498: service terms may hold a gas day that the side of their account's obligation does not deliver. A delivery
 -- operations read states each visible account's balance for its day (D480); for such a day the account has no source,
 -- and the read states its balance unassessed instead of refusing. Every operation still asks security.gas_service_source,
 -- which refuses the day, and any other missing source still refuses the read.

@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D494 carries an imbalance cash-out across a running amendment. Each binding
+D497 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
 accounts of its own obligation and those carried onto it. A mid-month successor
 continues a month-to-date balance from the day before its first only through
@@ -8,7 +8,7 @@ a carried account of our legal entity whose terms span that day, from a side
 that delivered the day before with a month-to-date cash-out; otherwise its
 opening month is unassessed, as for a term that starts mid-month.
 
-D497 carries exercise and daily quantity rights across a running amendment.
+D499 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
 elections, and is valued over them. An exercise group or a swing period coupled
 by a total or a changed-day count that the effective day would cut still
@@ -207,8 +207,8 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
-rows, D489 shows a payment across a binding's edge, D494 carries an
-imbalance cash-out and D497 carries rights whose periods the effective day does
+rows, D489 shows a payment across a binding's edge, D497 carries an
+imbalance cash-out and D499 carries rights whose periods the effective day does
 not cut. Remaining: dividing a coupled swing period at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
@@ -1593,12 +1593,15 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-Fee implementation is deferred: individual-execution and grouped-position fees
-need explicit calculation scope, periods, netting, tiers and allocation. Expected
-charges, statement evidence, adjustments and payments remain distinct; missing fee
-coverage is unknown. No unsupported fee controls or assumed rates are exposed.
+D494 selects broker commissions on futures and futures-option executions as the
+first fee consumer ([execution commissions](execution-commissions.md)); its
+status table records what is built. Other fees remain deferred: grouped-position
+fees need explicit calculation scope, periods, netting, tiers and allocation.
+Expected charges, statement evidence, adjustments and payments remain distinct;
+missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D496 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile
