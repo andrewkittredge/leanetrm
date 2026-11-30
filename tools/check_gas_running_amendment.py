@@ -209,7 +209,9 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
         **{'from':'2021-01-01','to':'2021-03-01'},calendarPolicy=policy(True))
     lump=dict(code='premium',basis='lump_sum',direction='pay',price='40',clockSide='gas',dailyQuantity=None,paymentAt='2021-02-01T00:00:00Z',paymentDay=None,
         **{'from':None,'to':None},calendarPolicy=policy(True))
-    def book():return c.call('gas/composition/book',{**terms,'chargeSides':[capacity,lump],'operationId':str(uuid4())})
+    def book(charges=None,physical=None):
+        return c.call('gas/composition/book',{**terms,'chargeSides':charges or [capacity,lump],'operationId':str(uuid4()),
+            **({'physicalSides':physical} if physical else {})})
     # Valued at booking, before delivery starts: the stated terms take effect from a day that has not started.
     def ticket(trade,binding,revision):
         return c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=binding,revision=revision))
@@ -242,6 +244,9 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
     refused(change(saved,omitted,'2021-02-01'),'gas_amendment_charge_terms')
     refused(change(saved,stated(draft,'2021-02-01',charge_price='0.6'),'2021-02-01'),'gas_amendment_charge_terms')
     refused(change(saved,stated(draft,'2021-02-01',charge_end='2021-02-15'),'2021-02-01'),'gas_amendment_charge_terms')
+    # So does a changed direction, daily quantity or payment day, or a later end.
+    for field,value in(('charge_direction','receive'),('charge_daily_quantity','11'),('charge_payment_day','6'),('charge_end','2021-03-15')):
+        refused(change(saved,stated(draft,'2021-02-01',**{field:value}),'2021-02-01'),'gas_amendment_charge_terms')
     new=amend(change(saved,stated(draft,'2021-02-01'),'2021-02-01'))['instrumentId']
     # January's row and the lump sum stay with the kept binding, February's row is the successor's, and together they owe
     # what the uncut trade owed.
@@ -251,8 +256,25 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
     assert {d:kept.get(d,0)+later.get(d,0) for d in whole}==whole and set(kept)|set(later)==set(whole),(kept,later,whole)
     assert occurrences(trade,old)==[('capacity','2021-01-01','2021-02-01'),('premium','2021-01-31','2021-02-01')],occurrences(trade,old)
     assert occurrences(trade,new)==[('capacity','2021-02-01','2021-03-01')],occurrences(trade,new)
+    # A charge starting mid-January has a short first row, 15 to 31 January: a day inside it refuses, and the charge is cut at
+    # 1 February or replaced from its own first day.
+    late={**capacity,'from':'2021-01-15'}
+    def opened():
+        booked=book([late]);return booked,ticket(booked['tradeId'],booked['instrumentId'],1)['draft']
+    short,short_draft=opened()
+    refused(change(short,stated(short_draft,'2021-01-20'),'2021-01-20'),'gas_amendment_charge')
+    assert amend(change(short,stated(short_draft,'2021-02-01'),'2021-02-01'))['revision']==2
+    first,first_draft=opened()
+    assert amend(change(first,stated(first_draft,'2021-01-15'),'2021-01-15'))['revision']==2
+    # A charge clocked on a side that ends with January cannot be stated again from 1 February, and is refused by its cause.
+    ending=dict(terms['physicalSides'][0],code='gas2',deliveryTo='2021-02-01')
+    clocked=book([{**capacity,'clockSide':'gas2'}],[terms['physicalSides'][0],ending])
+    clocked_draft=ticket(clocked['tradeId'],clocked['instrumentId'],1)['draft']
+    clocked_draft['sides']=[s for s in clocked_draft['sides'] if s['code']!='gas2']
+    refused(change(clocked,stated(clocked_draft,'2021-02-01',charge_clock_side='gas'),'2021-02-01'),'gas_amendment_charge_clock')
     print('PASS charges across a running amendment: a day inside a monthly row refuses; from a row boundary the charge is stated again unchanged, '
-        'its earlier row and an earlier lump sum stay with the kept binding, and the bindings owe together what the trade owed',flush=True)
+        'its earlier row and an earlier lump sum stay with the kept binding, and the bindings owe together what the trade owed; a short first row, '
+        'a changed direction, quantity, payment day or end, and a charge clocked on an ended side are refused by name',flush=True)
 
 
 def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):

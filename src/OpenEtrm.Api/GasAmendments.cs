@@ -41,6 +41,7 @@ internal static class GasAmendments
   "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
   "gas_amendment_cashout"=>"This gas trade has an imbalance cash-out. Amending it while it runs is not supported yet.",
   "gas_amendment_charge"=>"The effective day falls inside a row of a retained charge. Choose the first gas day of a calendar month for a capacity charge, so the charge is cut between its rows.",
+  "gas_amendment_charge_clock"=>"A retained charge runs past the effective day, but the physical side whose gas day it uses ends before that day, so the new terms cannot state the charge again. Choose an effective day on or before that side's last gas day.",
   "gas_amendment_charge_terms"=>"A retained charge runs past the effective day. State it again from that day with the same terms to the same end; dropping or changing it from a cut is not supported.",
   "gas_amendment_billed"=>"A cash determination is recorded for a gas day on or after the effective day.",
   "gas_amendment_ended"=>"Every gas day this trade could take new terms from has started. Nothing remains to amend.",

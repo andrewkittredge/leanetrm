@@ -9090,10 +9090,10 @@ cuts must be stated again unchanged. The amendment refused
 `gas_amendment_charge` whenever the effective day fell inside a charge's term,
 so a capacity charge over the trade's whole term blocked every effective day.
 
-A capacity charge has a row for each calendar month it covers (D450), so an
-effective day that is the first day of a month starts a row. The refusal now
-applies only when the effective day falls inside a row: inside the charge's
-term and not the first day of a month. A lump sum's one row covers one gas day,
+The refusal now applies only when one of the charge's retained payment rows
+holds the effective day. A capacity charge has a row for each calendar month it
+covers (D450), clipped to its term, so inside the term only the first day of a
+month starts a row. A lump sum's one row covers one gas day,
 so no effective day falls inside it: one before the effective day stays with
 the kept binding, and one on or after it is replaced by the stated terms, like
 every other term.
@@ -9101,13 +9101,27 @@ every other term.
 A charge the effective day cuts between its rows is stated again under its
 code from that day, to the same end, with the same basis, direction, rate,
 daily quantity, payment day and convention, valuation assignment and clock
-side; otherwise the amendment refuses with `gas_amendment_charge_terms`. The
+side; otherwise the amendment refuses with `gas_amendment_charge_terms`. A cut
+charge clocked on a physical side that has ended by the effective day cannot be
+stated again, because that side is not, and refuses with
+`gas_amendment_charge_clock`; an effective day on or before that side's last
+gas day can still be chosen. The
 valuation assignment holds the quote, currency and clock, and the trade's
 definition revision is already retained (`gas_amendment_binding`). The
 calendar bindings are not compared: a capacity payment is not adjusted for
-holidays. The kept binding keeps the rows before the effective day, valued and
+holidays, so the restated charge is economically unchanged rather than
+identical. The kept binding keeps the rows before the effective day, valued and
 paid as booked; the successor holds the rows from it, with its own occurrence
 numbers. Together the bindings owe what the uncut charge owed.
+
+The ticket's amendment preview asks the amendment refusal, which knows only the
+retained terms and the effective day: a day inside a row and an ended clock side
+show there. Whether the stated terms carry a cut charge again is checked when
+the amendment is recorded, as whether they carry each running physical side
+again already was (`gas_amendment_term`). That check reads the successor's
+component terms, which exist only once the writer has derived them from the
+staged schedules; the preview neither writes nor repeats that derivation, so it
+can show a valuation of terms that recording then refuses by name.
 
 Rejected. Dividing a row that holds the effective day by days: it would invent a
 proration the charge does not state. Keeping such a row whole on one binding:

@@ -2,7 +2,9 @@
 
 D485 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
-again unchanged from the effective day. Remaining, in order: a backend view of
+again unchanged from the effective day. The ticket's preview does not yet check
+the stated terms against a cut charge or a running physical side; recording
+refuses them by name. Remaining, in order: a backend view of
 a payment across a binding's edge, an imbalance cash-out across an amendment,
 then exercise and swing rights.
 
