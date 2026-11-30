@@ -1,4 +1,4 @@
-import {referenceName} from './market-view.js';
+import {referenceName,distinctChoices} from './market-view.js';
 import {operatingParameterFields,type StructuredPowerVersion} from './structured-power-model.js';
 import {userTime} from './user-time-display.js';
 
@@ -7,7 +7,8 @@ export type FacilityLabels={locations:Choice[];clocks:Choice[];kinds:Choice[]};
 export const facilityVersionKey=(value:StructuredPowerVersion)=>`${value.id}/${value.version}`;
 const named=(choices:Choice[],code:string)=>referenceName(choices.find(x=>x.code===code)?.label,code);
 export function facilityDirectoryRows(versions:StructuredPowerVersion[],catalog:FacilityLabels){
- return versions.map(v=>[named(catalog.locations,v.terms.facilityCode),named(catalog.kinds,v.terms.kind),String(v.version),v.effectiveFrom,v.effectiveTo,named(catalog.clocks,v.terms.clockCode),String(v.terms.intervalMinutes)]);
+ const names=distinctChoices(versions.map(v=>({value:v.id,label:named(catalog.locations,v.terms.facilityCode)})));
+ return versions.map((v,i)=>[names[i].label,named(catalog.kinds,v.terms.kind),String(v.version),v.effectiveFrom,v.effectiveTo,named(catalog.clocks,v.terms.clockCode),String(v.terms.intervalMinutes)]);
 }
 
 /** A schematic of saved parameters, never an estimate of dispatch, live state or availability. */

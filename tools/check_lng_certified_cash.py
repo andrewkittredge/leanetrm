@@ -69,6 +69,7 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
     assert c.call('lng/cash/certificate',equivalent)['eventId']==load['eventId']
     assert c.call('lng/cash/status',{'operationId':load_command['operationId']})==load
     initial=read()
+    assert initial['quantityOptions'] and all(q['commodity_name']=='Synthetic LNG' for q in initial['quantityOptions']), 'Certificate choices name the retained commodity'
     assert [x['gross_energy'] for x in initial['state']['certificates']]==['50000','49000']
     assert initial['state']['contract']['billable_stage']=='discharge'
     assert initial['state']['contract']['title_clause']=='discharge' and initial['state']['contract']['risk_clause']=='load'

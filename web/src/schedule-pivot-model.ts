@@ -1,3 +1,4 @@
+import {displayName,distinctChoices} from './market-view.js';
 import {numberText} from './schedule-grid.js';
 import {exactNumber} from './exact-number.js';
 import type {PivotChoice} from './pivot-builder.js';
@@ -13,8 +14,15 @@ export function schedulePivotTable(result:SchedulePivotResult,splitBy:string[],c
  if(!Number.isSafeInteger(result.rows)||result.rows<0||!Array.isArray(groups)||groups.some(g=>!Number.isSafeInteger(g.rows)||g.rows<1)||groups.reduce((n,g)=>n+g.rows,0)!==result.rows)
   throw Error('The pivot groups do not cover the complete source row count.');
  const dimension=(g:typeof groups[number],key:string)=>{const d=g.dimensions[key];if(!d?.key||!d.label)throw Error('A pivot dimension is missing.');return d;};
+ const dimensionLabels=new Map<string,Map<string,string>>();
+ for(const field of spec.groupBy){
+  const names=new Map<string,string>();
+  for(const group of groups){const d=dimension(group,field),prior=names.get(d.key);if(prior!==undefined&&prior!==d.label)throw Error('A pivot reference has conflicting display names.');names.set(d.key,d.label);}
+  dimensionLabels.set(field,new Map(distinctChoices([...names].map(([value,label])=>({value,label:displayName(label)}))).map(c=>[c.value,c.label])));
+ }
+ const shown=(g:typeof groups[number],field:string)=>dimensionLabels.get(field)!.get(dimension(g,field).key)!;
  const splits=new Map<string,string>();
- for(const g of groups)splits.set(canonical(splitBy.map(d=>dimension(g,d).key)),splitBy.map(d=>dimension(g,d).label).join(' / '));
+ for(const g of groups)splits.set(canonical(splitBy.map(d=>dimension(g,d).key)),splitBy.map(d=>shown(g,d)).join(' / '));
  if(!splitBy.length)splits.set('[]','');
  const ordered=[...splits].sort(([a],[b])=>a.localeCompare(b));
  const currency=groups.some(g=>g.currency!==null)||spec.measures.some(m=>m==='amount'||m==='presentValue');
@@ -26,7 +34,7 @@ export function schedulePivotTable(result:SchedulePivotResult,splitBy:string[],c
  for(const g of groups){
   const rowKey=canonical([rowsBy.map(d=>dimension(g,d).key),g.kind,g.quantitySpecification,g.quantityReferenceKind,g.currency]),split=canonical(splitBy.map(d=>dimension(g,d).key)),cell=canonical([rowKey,split]);
   if(filled.has(cell))throw Error('Duplicate pivot cells cannot be combined in the browser.');filled.add(cell);
-  if(!values.has(rowKey)){const initial=[...rowsBy.map(d=>dimension(g,d).label),g.kind,g.quantityLabel??'Not stated',...currency?[g.currencyLabel??'Not stated']:[]];values.set(rowKey,{raw:[...initial,...keys.slice(fixed.length).map(()=> '')],display:[...initial,...keys.slice(fixed.length).map(()=> '—')]});}
+  if(!values.has(rowKey)){const initial=[...rowsBy.map(d=>shown(g,d)),g.kind,g.quantityLabel??'Not stated',...currency?[g.currencyLabel??'Not stated']:[]];values.set(rowKey,{raw:[...initial,...keys.slice(fixed.length).map(()=> '')],display:[...initial,...keys.slice(fixed.length).map(()=> '—')]});}
   const row=values.get(rowKey)!;
   for(const m of spec.measures){const value=g.values[m],index=keys.indexOf(canonical([split,m]));
    if(!value||value.value!==null&&(typeof value.value!=='string'||!exactNumber(value.value)||value.reason!==null)||value.value===null&&!value.reason)throw Error('A pivot measure or its unavailable reason is missing.');

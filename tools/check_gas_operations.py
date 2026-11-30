@@ -213,6 +213,16 @@ def run_checks(url, query, manifest, probe_database=True):
     assert sum(Fraction(g['values']['contracted']['value']) for g in pivot['groups'])==sum(Fraction(s['contracted']) for s in original['sources'])
     assert any(g['values']['scheduled']['value'] is None for g in pivot['groups']), 'Missing schedules cannot become zero'
     print('PASS pipeline schedule pivot covers every booked source and preserves missing stages')
+    named=c.call('gas/pipeline-outlook',dict(context=operating,**{'from':day,'to':'2021-01-02','period':'month'},pivot={**pivot_spec,'groupBy':['pipeline','point']},pivotContext=original['context']))['pivot']
+    for group in named['groups']:
+        for name,dimension in group['dimensions'].items():
+            if name not in ('pipeline','point'): continue
+            assert dimension['key'].startswith('value:')
+            key=json.loads(dimension['key'][6:])
+            source=next(label for label in original['pathLabels'] if label['referenceCatalogId']==key['Revision']['CatalogId'] and label['referenceRevisionId']==key['Revision']['RevisionId'] and label[name]==key['Code'])
+            assert dimension['label']==source[name+'Name'], 'Pivot must use the same exact retained reference name as its source rows'
+    print('PASS pipeline pivot names preserve exact reference grouping keys')
+
     before_renomination=original['context']['knownAt']
     waiting=next(b for b in original['balances'] if b['accountId']==accounts[0]['id'])
     assert waiting['amount'] is None and 'Awaiting' in waiting['reason']

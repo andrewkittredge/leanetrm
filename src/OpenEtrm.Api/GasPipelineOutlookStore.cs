@@ -116,7 +116,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                     rows.Add(new GasOutlookOccurrence(path,day.Day,trade,revision,code,day.Quantity.Numerator,day.Quantity.Denominator,
                         Stage("nominated"),Stage("confirmed"),Stage("scheduled"),Stage("allocated")){Submitted=submitted});
                     if(pivot is not null&&(request.PivotScope is null||request.PivotScope==new GasOutlookPivotScope(path.ReferenceCatalogId,path.ReferenceRevisionId,path.Pipeline)))
-                        GasOutlookPivot.Add(pivot,rows[^1],instrument,TradingReference.Trade(position.Head),ct);
+                        GasOutlookPivot.Add(pivot,rows[^1],instrument,TradingReference.Trade(position.Head),member.Text("pipeline_name"),member.Text("point_name"),ct);
                     sources.Add(new{path,day.Day,day.Start,day.End,tradeId=trade,revision,instrumentId=instrument,side=code,
                         reference=TradingReference.Trade(position.Head),contracted=day.Quantity.ToExactString(),
                         submitted,requests=submitted is null?null:(System.Text.Json.JsonElement?)submission.GetProperty("requests"),nominated=Stage("nominated"),confirmed=Stage("confirmed"),scheduled=Stage("scheduled"),allocated=Stage("allocated")});
