@@ -37,6 +37,14 @@ its exact identifier.
 | `tools/run_preview.py --check --ppa-bookings-check --browser-check` | Passed, 325 printed checks, including 55 PPA browser checks with the mixed-revision refusal. Before the identifier correction the hosted run failed that check |
 | `tools/run_preview.py --check --browser-check` (standard suites) | 2,568 printed checks passed, including the collection jobs, the roles and permissions table, its clearing on denied administration and the risk work evidence. It then stopped at a phone-width check of the risk workspace editor, where the pricing policy drop-down, which this change does not touch, is 6 pixels wider than a 390-pixel viewport here; the suites after it did not run |
 
+A hosted `assistant` run on 30 November 2026 stopped before its browser checks
+because the API could not bind its port: `address already in use`. The runner
+chose a free port, released it, and then started the fake provider listeners
+before launching the API, so one of those could be given the same port; the log
+does not say what took it. The runner now keeps a chosen port bound until it
+launches the API. `tests/test_preview_port.py` failed before the change and
+passes after it. Another process can still take the port while the API starts.
+
 ## Crude/LNG cash with Side schedule tables (D482, D484–D485)
 
 On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
