@@ -1913,7 +1913,6 @@ Task<IResult> FuturesRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConne
 }
 // The page keeps request policy: conventions, risk and amendment permissions, and the booking and amendment flags.
 Task<IResult> TradingRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> read,bool scenario=false,Guid? headTrade=null,bool amendmentPreview=false,string? expectedConvention=null,bool dealRisk=false,bool combinedWorkspace=false,bool concurrent=false,
-    Func<NpgsqlConnection,TradingView,CancellationToken,Task>? recheck=null,
     Func<NpgsqlConnection,TradingView,CancellationToken,Task>? publicationCheck=null,
     Func<NpgsqlConnection,CancellationToken,Task>? sourceAdmission=null,
     Func<NpgsqlConnection,TradingReadSelection,CancellationToken,Task>? initialAdmission=null)
@@ -1925,9 +1924,9 @@ Task<IResult> TradingRead(HttpContext c,FuturesReadRequest body,Func<NpgsqlConne
         completedView=completed.View;return Results.Ok(completed.Result);
     }
     if(!concurrent)return Locked(c,session=>Execute(Profile(session),()=>Capture(session,body)));
-    if(!combinedWorkspace||scenario||dealRisk||amendmentPreview||headTrade is not null||recheck is null)
+    if(!combinedWorkspace||scenario||dealRisk||amendmentPreview||headTrade is not null)
         throw new InvalidOperationException("Only the read-only combined workspace can release the session gate.");
-    return Concurrent(c,body,async(session,capture)=>(await Execute(Profile(session),capture),completedView!),recheck);
+    return Concurrent(c,body,async(session,capture)=>(await Execute(Profile(session),capture),completedView!));
 }
 Task<(object Result,TradingView View)> ExecuteTrading(string profile,Func<TradingReadSelection> capture,FuturesReadRequest body,
     Func<NpgsqlConnection,TradingView,CancellationToken,Task<object>> read,CancellationToken cancellation,
@@ -2048,23 +2047,27 @@ async Task RequireReadAccess(NpgsqlConnection connection,CancellationToken ct)
 }
 // A read-only trading read outside the session gate: the selection is captured under the gate, which is released while the
 // read runs and taken again to authorize its result before the caller publishes it.
-async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSession,Func<TradingReadSelection>,Task<(T Result,TradingView View)>> read,
-    Func<NpgsqlConnection,TradingView,CancellationToken,Task> recheck)
+async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSession,Func<TradingReadSelection>,Task<(T Result,TradingView View)>> read)
 {
     var session=Session(c);TradingReadSelection? selection=null;
-    await session.Gate.WaitAsync(c.RequestAborted);
-    var held=true;(T Result,TradingView View) completed;
-    try
+    (T Result,TradingView View) completed;AsyncReadVisibilityProof evidence;
+    using(var visibility=new AsyncReadVisibility())
     {
-        completed=await read(session,()=>
+        await session.Gate.WaitAsync(c.RequestAborted);
+        var held=true;
+        try
         {
-            // Authenticate before validating the selected frame, as a gated
-            // trading read does. Release only after immutable capture.
-            selection=Capture(session,body);session.Gate.Release();held=false;
-            return selection;
-        });
+            completed=await read(session,()=>
+            {
+                // Authenticate before validating the selected frame, as a gated
+                // trading read does. Release only after immutable capture.
+                selection=Capture(session,body);session.Gate.Release();held=false;
+                return selection;
+            });
+        }
+        finally {if(held)session.Gate.Release();}
+        evidence=visibility.Seal();
     }
-    finally {if(held)session.Gate.Release();}
     await session.Gate.WaitAsync(c.RequestAborted);
     try
     {
@@ -2074,7 +2077,12 @@ async Task<T> Concurrent<T>(HttpContext c,FuturesReadRequest body,Func<PreviewSe
         return await database.WithIdentity(selection.Profile,"ReadTrades",async(connection,ct)=>
         {
             await RequireReadAccess(connection,ct);
-            await recheck(connection,completed.View,ct);
+            // Rebind the exact completed view and freshly authorize every input
+            // it used, without reconstructing the whole position directory.
+            await tradeReads.ReadBound(connection,completed.View,async()=>
+            {
+                await evidence.Require(connection,ct);return true;
+            },ct);
             await MarketBundle.RequireReferenceVisibility(connection,database.Manifest,ct);
             selection.RequireSession(session);
             return completed.Result;
@@ -2910,8 +2918,7 @@ api.MapPost("/trading/workspace/stream",async(HttpContext c,TradingWorkspaceStre
   response["blotter"]!.AsObject().Remove("holdings");
   foreach(var json in new[]{response["catalog"]!.AsObject(),response["blotter"]!.AsObject()})await Rights(connection,json,view,selection,json["books"] is not null,ct);
   return (response,view);
- },c.RequestAborted),
-  async(connection,view,ct)=>{await tradeReads.Positions(connection,view,body.View.BookIds,body.View.PortfolioIds,0,1,ct);});
+ },c.RequestAborted));
  var complete=new System.Text.Json.Nodes.JsonObject{["valued"]=positions,["positions"]=positions};
  foreach(var name in new[]{"blotter","summaries","catalog"}){var node=result[name];result.Remove(name);complete[name]=node;}
  await writer.Complete(complete,c.RequestAborted);
@@ -3571,8 +3578,7 @@ api.MapPost("/trading/workspace",(HttpContext c,TradingWorkspaceRequest body)=>
  if(!body.Progressive)return ServeRead(c,"trading.workspace.v1",body);
  return TradingRead(c,body.Context,
   (connection,view,ct)=>tradeReads.Workspace(connection,view,body.View,body.Summaries.IsDefault?[]:body.Summaries,body.BookingCatalog=="directory",ct),
-  expectedConvention:TradingBlotter.Convention,combinedWorkspace:true,concurrent:true,
-  recheck:async(connection,view,ct)=>{await tradeReads.Positions(connection,view,body.View.BookIds,body.View.PortfolioIds,0,1,ct);});
+  expectedConvention:TradingBlotter.Convention,combinedWorkspace:true,concurrent:true);
 });
 api.MapPost("/trading/blotter",(HttpContext c,FuturesBlotterRequest body)=>ServeRead(c,"trading.blotter.v1",
     Selected(body,body.Context,"blotter_view","Supply the selected context.")));

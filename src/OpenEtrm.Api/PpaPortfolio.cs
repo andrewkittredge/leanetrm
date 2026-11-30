@@ -79,7 +79,7 @@ internal static class PpaPortfolio
     // Strict consumers value every binding or none. Only the Blotter supplies the
     // explicit report admission policy, which excludes whole trades before preparation.
     internal static async Task<PpaPortfolioInput?> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,
-        ScheduleContext context,PpaScope scope,string? pending,DateTimeOffset known,IntervalKnowledgePolicy knowledgePolicy,CancellationToken ct,RetainedScheduleStore? retained=null,PpaBlotterAdmission? admission=null)
+        ScheduleContext context,PpaScope scope,string? pending,DateTimeOffset known,IntervalKnowledgePolicy knowledgePolicy,CancellationToken ct,RetainedScheduleStore? retained=null,PpaBlotterAdmission? admission=null,int concurrency=1)
     {
         var heads=scope.Heads;var rows=scope.Bindings.ToArray();
         if(rows.Length==0)return null;
@@ -137,8 +137,8 @@ internal static class PpaPortfolio
         var knowledge=new MarketKnowledge(context.ContextId!.Value,SchedulePreview.ParseAt(context.KnownAt));
         var reads=new PpaReads();
         var prepared=admission is null
-            ?await reads.Prepare(connection,data,frame,bindings,known,knowledge,knowledgePolicy,PpaQuantitiesStore.Policy(pending),[],ct,closeRiskInputs:true)
-            :await reads.PrepareAvailable(connection,data,frame,bindings,known,knowledge,knowledgePolicy,PpaQuantitiesStore.Policy(pending),[],ct,admission,RequireWork);
+            ?await reads.Prepare(connection,data,frame,bindings,known,knowledge,knowledgePolicy,PpaQuantitiesStore.Policy(pending),[],ct,closeRiskInputs:true,concurrency:concurrency)
+            :await reads.PrepareAvailable(connection,data,frame,bindings,known,knowledge,knowledgePolicy,PpaQuantitiesStore.Policy(pending),[],ct,admission,RequireWork,concurrency);
         if(prepared is null)return null;
         if(admission is not null)bindings=[..bindings.Where(b=>admission.Includes(b.TradeId!.Value))];
         var acceptedTrades=bindings.Select(b=>b.TradeId!.Value).ToHashSet();

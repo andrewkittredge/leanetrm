@@ -233,7 +233,9 @@ internal static class ScheduleGraphChecks
             var inputs = f.Prepare(market, [instrument]);
             var keys = instrument.Memberships.SelectMany(m => inputs.Rows(instrument, m.Side, coverage).Select(r => r.Schedule.Key)).Distinct().ToImmutableArray();
             var factors = new ExplicitDiscounting(ExactDecimal.Parse("1"), DiscountFactorSource.Undiscounted).Resolve(keys, market.Snapshot);
-            var graph = PpaScheduleGraph.Compile(inputs, instrument, coverage, market.Build, factors, new OpenEtrm.MarketData.Power.IntervalPriceResolver(market.Build, inputs.Read.Curves));
+            var graph = PpaScheduleGraph.Compile(inputs, instrument, coverage, market.Build, factors,
+                new OpenEtrm.MarketData.Power.IntervalPriceResolver(market.Build, inputs.Read.Curves),
+                new OpenEtrm.MarketData.Power.IntervalPriceResolver(market.Build, inputs.Read.Curves));
             var session = graph.SessionFor(market.Build);
             ExactMoney Value(ScheduleGraphSession active) => instrument.Memberships.SelectMany(m => graph.Sides[m.Side.Id].Groups
                 .Where(g => g.PresentValue is not null).Select(g => active.Cash(g.PresentValue!).Scale(m.Coefficient))).Aggregate((a, b) => a.Add(b));
@@ -258,6 +260,7 @@ internal static class ScheduleGraphChecks
         var corrected = f.Prepare(historical, [retained], correctedMeter, knownAt: knowledge);
         var firstHour = new OpenEtrm.MarketData.Power.DeliveryCoverage(f.From, f.From.AddHours(1));
         var historicalGraph = PpaScheduleGraph.Compile(corrected, retained, firstHour, historical.Build, [],
+            new OpenEtrm.MarketData.Power.IntervalPriceResolver(historical.Build, corrected.Read.Curves),
             new OpenEtrm.MarketData.Power.IntervalPriceResolver(historical.Build, corrected.Read.Curves));
         var historicalSession = historicalGraph.SessionFor(historical.Build);
         var holding = historicalGraph.Sides[retained.Memberships.Single(m => m.Slot.Role == PpaRole.CertificateDelivery).Side.Id].Groups.Single();
