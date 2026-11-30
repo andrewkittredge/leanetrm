@@ -9293,7 +9293,10 @@ occurrence is one gas day, so a binding values the days its coverage holds and
 the lifecycle leaves the others to the other binding. Valuation no longer
 refuses a partly governed instrument with a cash-out pair
 (`physical_lifecycle_coverage`); it still refuses one with a quantity or
-exercise right.
+exercise right. A started Side's schedule shows the binding's own lifecycle
+rows: each row is matched to its occurrence's contribution in order, so an
+occurrence outside the binding's coverage has no row rather than refusing the
+schedule.
 
 A daily-imbalance statement splits by day. A month-to-date balance continues
 across the effective day: a binding whose physical source starts where its

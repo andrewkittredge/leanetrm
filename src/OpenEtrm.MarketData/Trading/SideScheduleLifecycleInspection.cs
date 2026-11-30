@@ -13,9 +13,11 @@ public static partial class SideScheduleInspection
  {
   RequirePage(offset,limit);ct.ThrowIfCancellationRequested();RequireEvaluation(side);
   var evaluation=side.Evaluation;var program=side.Program.Document;
-  if(boundary is null||lifecycle.IsDefault||determinations is null||lifecycle.Length!=evaluation.Contributions.Length||
+  // A binding that governs part of its instrument has rows only for the occurrences it covers (D490); each row is its
+  // own occurrence's contribution, in contribution order.
+  var matched=lifecycle.IsDefault?null:Matched(program,evaluation,lifecycle);
+  if(boundary is null||matched is null||determinations is null||
    evaluation.Contributions.Any(c=>c.Amount.Values.Length!=1||c.States.Length!=1)||
-   lifecycle.Select((row,n)=>(row,n)).Any(x=>program.Instructions[evaluation.Contributions[x.n].Instruction].Output.PaymentOrdinal!=x.row.Occurrence)||
    determinations.Keys.Any(k=>!lifecycle.Any(r=>r.Occurrence==k&&r.Settlement is not null)))
    throw Error("Select the Side's lifecycle rows, one per retained occurrence in contribution order.");
   var fraction=side.Scale.Power(1);var scale=new SignedRatio(fraction.Numerator,fraction.Denominator)*side.Coefficient;
@@ -25,7 +27,7 @@ public static partial class SideScheduleInspection
   for(var n=offset;n<lifecycle.Length&&rows.Count<limit;n++)
   {
    ct.ThrowIfCancellationRequested();
-   var contribution=evaluation.Contributions[n];var row=lifecycle[n];var guard=program.Instructions[contribution.Instruction];var state=contribution.States[0];
+   var contribution=evaluation.Contributions[matched[n]];var row=lifecycle[n];var guard=program.Instructions[contribution.Instruction];var state=contribution.States[0];
    var amountRow=Operand(program,guard,"amount");
    var quantity=Column(evaluation.Values[Operand(program,amountRow,"quantity").Output.Ordinal],0);
    var price=Column(evaluation.Values[Operand(program,amountRow,"price").Output.Ordinal],0);
@@ -62,5 +64,18 @@ public static partial class SideScheduleInspection
      FinalDetermination=determinations.TryGetValue(row.Occurrence,out var final)?final.ToExactString():null,QuantityEvidence=row.ReportedQuantity?.Evidence??selected?.Evidence??default,QuantityAdjustment=selected is null?null:new(ExactNumberText.Format(contract!.Value),ExactNumberText.Format(selected.Fraction))});
   }
   return new(side.Code,program.ScheduleManifest,evaluation.Context.ValuationAt,evaluation.Context.KnownAt,offset,lifecycle.Length,rows.ToImmutable()){SwingRights=side.SwingRights.IsEmpty?default:side.SwingRights,Groups=side.ExerciseGroups.IsEmpty?default:side.ExerciseGroups};
+ }
+ // The contribution each lifecycle row belongs to: the next one, in contribution order, whose payment ordinal is the row's
+ // occurrence. A row with none, or a contribution taken twice, is not the Side's.
+ static int[]? Matched(BookedSideProgramDocument program,BookedSideEvaluation evaluation,ImmutableArray<PhysicalLifecycleRow> lifecycle)
+ {
+  var matched=new int[lifecycle.Length];var next=0;
+  for(var n=0;n<lifecycle.Length;n++)
+  {
+   while(next<evaluation.Contributions.Length&&program.Instructions[evaluation.Contributions[next].Instruction].Output.PaymentOrdinal!=lifecycle[n].Occurrence)next++;
+   if(next==evaluation.Contributions.Length)return null;
+   matched[n]=next++;
+  }
+  return matched;
  }
 }
