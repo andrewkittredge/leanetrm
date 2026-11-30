@@ -1,4 +1,4 @@
-import {displayExactInstant} from './market-view.js';
+import {displayExactInstant,displayName,distinctChoices,friendly,referenceName} from './market-view.js';
 import {zonedInput} from './user-time.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Choices={sessions:{code:string;name:string}[];books:{id:string;name:string}[];futuresPolicies:{id:string;revision:number;mode:string;fromAt:string;untilAt:string}[];
@@ -6,6 +6,11 @@ type Choices={sessions:{code:string;name:string}[];books:{id:string;name:string}
  maximumPage:number;maximumTimeoutSeconds:number;maximumAttempts:number;minimumIntervalSeconds:number;maximumIntervalSeconds:number};
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 export const SWEEP_ACTIONS:Record<string,string>={'futures.margin':'Futures margin','option.expiry':'Listed option expiry','swap.determine':'Swap period determination'};
+export function closeSweepJobName(name:string){
+ const key=name.startsWith('Close sweep ')?name.slice('Close sweep '.length):'';
+ const action=Object.hasOwn(SWEEP_ACTIONS,key)?SWEEP_ACTIONS[key]:undefined;
+ return action?'Close sweep · '+action:displayName(name);
+}
 
 /** Selections only. The backend finds each close in force, assesses every occurrence and authorizes each child task. */
 export function setupCloseSweep(host:HTMLElement,o:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;identity:()=>string;zone:()=>string;
@@ -17,7 +22,8 @@ export function setupCloseSweep(host:HTMLElement,o:{api:Api;act:(work:()=>Promis
  function field(key:string,label:string,type='text'){const wrap=element('label',label),input=element('input');input.type=type;input.dataset.closeSweep=key;input.required=true;wrap.append(input);fields.append(wrap);return input;}
  function choice(key:string,label:string,multiple=false){const wrap=element('label',label),select=element('select');select.dataset.closeSweep=key;select.required=true;select.multiple=multiple;wrap.append(select);fields.append(wrap);return select;}
  function options(select:HTMLSelectElement,values:[string,string,boolean?][]){
-  select.replaceChildren(...select.multiple?[]:[new Option('Choose…','')],...values.map(([v,label,disabled])=>{const option=new Option(label,v);option.disabled=!!disabled;return option;}));
+  const captions=distinctChoices(values.map(([value,label,disabled])=>({value,label,disabled})));
+  select.replaceChildren(...select.multiple?[]:[new Option('Choose…','')],...captions.map(({value,label,disabled})=>{const option=new Option(label,value);option.disabled=!!disabled;return option;}));
  }
  const load=element('button','Load sessions, books and policies');load.type='button';load.dataset.closeSweep='choices';form.append(load);
  const name=field('name','Job name');name.maxLength=100;
@@ -50,8 +56,8 @@ export function setupCloseSweep(host:HTMLElement,o:{api:Api;act:(work:()=>Promis
  load.onclick=()=>void o.act(async()=>{
   const version=++generation,actor=o.identity(),value=await o.api<Choices>('lifecycle/sweeps/choices');
   if(version!==generation||actor!==o.identity())return;choices=value;
-  options(session,value.sessions.map(s=>[s.code,`${s.name} · ${s.code}`]));options(books,value.books.map(b=>[b.id,b.name]));
-  options(futuresPolicy,value.futuresPolicies.map(p=>[JSON.stringify([p.id,p.revision]),`${p.mode} · ${p.id} r${p.revision} · ${displayExactInstant(p.fromAt,o.zone())} to ${displayExactInstant(p.untilAt,o.zone())}`]));
+  options(session,value.sessions.map(s=>[s.code,referenceName(s.name,s.code)]));options(books,value.books.map(b=>[b.id,displayName(b.name)]));
+  options(futuresPolicy,value.futuresPolicies.map(p=>[JSON.stringify([p.id,p.revision]),`${friendly(p.mode)} · Version ${p.revision} · ${displayExactInstant(p.fromAt,o.zone())} to ${displayExactInstant(p.untilAt,o.zone())}`]));
   options(swapDue,[[value.swapDuePolicy,'Due once the close business day reaches the period end']]);
   options(physical,[['dispatch','Dispatch them (needs gas holdings authority)',!value.canDeliverPhysically],['exclude','Report them without dispatching']]);
   options(discovery,[[value.discoveryPolicy,'Every close in force for the session, oldest first']]);options(knowledge,[[value.knowledgePolicy,'Fresh cut when each child runs']]);

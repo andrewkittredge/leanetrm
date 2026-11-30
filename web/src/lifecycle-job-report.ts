@@ -1,7 +1,10 @@
 import {evidenceText} from './evidence-display.js';
-import {friendly} from './market-view.js';
+import {displayName,friendly} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
-import {SWEEP_ACTIONS} from './close-sweep.js';
+import {closeSweepJobName,SWEEP_ACTIONS} from './close-sweep.js';
+const sweepReasons:Readonly<Record<string,string>>={owner_quota:'Job limit reached',dispatch_limit:'Page dispatch limit reached',
+ lifecycle_schedule_settings:'Lifecycle settings need review',lifecycle_schedule_source:'Lifecycle source needs review',
+ lifecycle_profile_revision:'Lifecycle configuration needs review',lifecycle_swap_occurrence:'Swap period needs review'};
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 type Result={runId:string;sourceContextId:string;knownAt:string;mode:'manual'|'review'|'automatic'|'discovery';recordedAt:string;proposal:unknown;outcome:unknown};
 type Sweep={source:{session:string;from:string;to:string;actions:string[];physicalDelivery:boolean};sweptThrough:{id:string;businessDate:string;at:string}|null;inProgress:string|null;
@@ -12,17 +15,17 @@ export function setupLifecycleJobReport(host:HTMLElement,o:{api:<T>(path:string,
  let generation=0,report:Report|undefined;
  function draw(){
   host.replaceChildren();host.hidden=!report;if(!report)return;
-  host.append(element('h3',report.job.name),element('p',`Lifecycle task · ${friendly(report.job.state)}`));
-  if(report.close)host.append(element('p',`${report.close.name} · business date ${report.close.businessDate} · ${o.instant(report.close.at)}`));
+  host.append(element('h3',closeSweepJobName(report.job.name)),element('p',`Lifecycle task · ${friendly(report.job.state)}`));
+  if(report.close)host.append(element('p',`${displayName(report.close.name)} · business date ${report.close.businessDate} · ${o.instant(report.close.at)}`));
   else if(report.sweep){
    const sweep=report.sweep,source=sweep.source;
-   host.append(element('p',`Close lifecycle sweep · session ${source.session} · business days ${source.from} to ${source.to} (end not included)`),
-    element('p',`${source.actions.map(a=>SWEEP_ACTIONS[a]??a).join(', ')} · physically delivered occurrences ${source.physicalDelivery?'dispatched':'reported only'}`),
+   host.append(element('p',`Close lifecycle sweep · session ${friendly(source.session)} · business days ${source.from} to ${source.to} (end not included)`),
+    element('p',`${source.actions.map(a=>SWEEP_ACTIONS[a]??friendly(a)).join(', ')} · physically delivered occurrences ${source.physicalDelivery?'dispatched':'reported only'}`),
     element('p',sweep.inProgress?'A close is being swept.':sweep.sweptThrough?`Last close swept: business day ${sweep.sweptThrough.businessDate} (${o.instant(sweep.sweptThrough.at)}).`:'No close has been swept yet.'));
    const table=element('div');host.append(table);
    renderRegularTable(table,'lifecycle-sweep',o.identity(),['Business day','Page recorded','Action','Trade','Binding','Occurrence','Assessment','Dispatch','Child job','Reason'],
-    sweep.scans.flatMap(scan=>scan.dispatch.map(d=>[scan.businessDate??'',o.instant(scan.recordedAt),SWEEP_ACTIONS[d.action]??d.action,d.tradeId,d.bindingId,d.occurrenceId,
-     friendly(d.assessment),d.state?friendly(d.state):'',d.jobId??'',d.reason??''])),[],o.busy);
+    sweep.scans.flatMap(scan=>scan.dispatch.map(d=>[scan.businessDate??'',o.instant(scan.recordedAt),SWEEP_ACTIONS[d.action]??friendly(d.action),d.tradeId,d.bindingId,d.occurrenceId,
+     friendly(d.assessment),d.state?friendly(d.state):'',d.jobId??'',d.reason?Object.hasOwn(sweepReasons,d.reason)?sweepReasons[d.reason]:friendly(d.reason):''])),[],o.busy);
    host.append(element('p','Each row is one occurrence a page assessed. Queued child tasks appear in the jobs list; a reported occurrence was not dispatched.'));
   }
   else host.append(element('p','Gas delivery processing · retained operating inputs'));

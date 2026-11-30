@@ -32,3 +32,25 @@ test('close sweep requires explicit selections and sends exactly the chosen term
   knowledgePolicy:'current_knowledge_at_execution_v1',pageLimit:8,dispatchLimit:4,childTimeoutSeconds:30,childMaximumAttempts:2});
  assert.equal(sent[0].body.schedule.intervalSeconds,300);assert.equal(sent[0].body.schedule.dueAt,'2026-11-29T18:00Z');
 }));
+test('close sweep choices show readable distinct captions while retaining exact identities',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<section id="host"></section>',async evaluate=>{
+ const offered={...choices,sessions:[{code:'daily_close_b',name:'Synthetic_close'},{code:'daily_close_a',name:'Synthetic_close'}],
+  books:[{id:'book_b',name:'Synthetic_book'},{id:'book_a',name:'Synthetic_book'}],
+  futuresPolicies:['22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111'].map(id=>({...choices.futuresPolicies[0],id}))};
+ await evaluate(`(async()=>{const {setupCloseSweep}=await import('/close-sweep.js');window.offered=${JSON.stringify(offered)};
+  window.field=k=>document.querySelector('[data-close-sweep="'+k+'"]');setupCloseSweep(document.querySelector('#host'),{
+   api:async()=>offered,act:work=>window.waiting=work(),busy:()=>false,pending:()=>false,identity:()=>'actor',zone:()=>'UTC',mutate:async()=>{}});
+  field('choices').click();await waiting;})()`);
+ const read=()=>evaluate(`Object.fromEntries(['session','books','futures-policy'].map(key=>[key,[...field(key).options].filter(o=>o.value).map(o=>({value:o.value,label:o.textContent}))]))`);
+ const first=await read();
+ assert.deepEqual(first.session.map(o=>o.value),['daily_close_b','daily_close_a']);
+ assert.deepEqual(first.books.map(o=>o.value),['book_b','book_a']);
+ assert.deepEqual(first['futures-policy'].map(o=>JSON.parse(o.value)),offered.futuresPolicies.map(p=>[p.id,p.revision]));
+ for(const rows of Object.values(first)){
+  assert.equal(new Set(rows.map(o=>o.label)).size,rows.length);
+  assert.ok(rows.every(o=>!/[a-z0-9]_[a-z0-9]|[0-9a-f]{8}-[0-9a-f-]{27}/i.test(o.label)),JSON.stringify(rows));
+ }
+ assert.ok(first['futures-policy'].every(o=>/Review · Version 2/.test(o.label)));
+ await evaluate("offered.sessions.reverse();offered.books.reverse();offered.futuresPolicies.reverse();field('choices').click();waiting");
+ const second=await read();
+ for(const key of Object.keys(first))assert.deepEqual(second[key].toSorted((a,b)=>a.value.localeCompare(b.value)),first[key].toSorted((a,b)=>a.value.localeCompare(b.value)));
+}));
