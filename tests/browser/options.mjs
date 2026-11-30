@@ -100,7 +100,7 @@ export async function run({command,evaluate,wait,click,persona,check,idle,fitsWi
    `(cells=>cells.length>=${absent}&&cells.every(td=>td.textContent==='—'&&td.title.length>0))([...document.querySelectorAll('#options-chain td.options-missing-figure')])`,
    "[...document.querySelectorAll('#options-chain td.options-missing-figure')].map(td=>[td.dataset.series,td.title]).slice(0,5)");
   await check('the page states what its figures are and that Risk reports keep their own',
-   "/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/Option Sensitivities Layers · Version 1/.test(document.querySelector('#options-basis').textContent)");
+   "/Per unit of quote/.test(document.querySelector('#options-basis').textContent)&&/Sensitivities use the option model/.test(document.querySelector('#options-basis').textContent)&&/Risk reports keep their own calculations/.test(document.querySelector('#options-basis').textContent)");
   await check('the chain fits the page width',fitsWidth);
 
   await click(`#options-chain td[data-series="${call.series.code}"]`);
