@@ -1,6 +1,7 @@
 """Versioned party editing against a newly owned synthetic workspace."""
 from uuid import uuid4
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers
 
 
 def run_checks(url):
@@ -33,7 +34,8 @@ def run_checks(url):
     booked = trader.call('futures/book', {**trading_context, 'operationId': str(uuid4()), 'bookId': trading['books'][0]['id'],
         'curve': contract['curve'], 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '1', 'executionPrice': '3',
         'legalEntityId': entity['id'], 'legalEntityRevision': entity['revision'],
-        'counterpartyId': counterparty['id'], 'counterpartyRevision': counterparty['revision']})
+        'counterpartyId': counterparty['id'], 'counterpartyRevision': counterparty['revision'],
+        **futures_brokers({'counterpartyId': counterparty['id'], 'counterpartyRevision': counterparty['revision']})})
     detail_request = {'context': trading_context, 'tradeId': booked['tradeId'], 'revision': None}
     detail = trader.call('futures/editor', detail_request)
     retained = trader.call('futures/editor', {**detail_request, 'context': {**trading_context, 'knowledgeMode': 'retained',

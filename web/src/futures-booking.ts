@@ -9,6 +9,7 @@ import type {DraftMarket} from './curve-shapes.js';
 import {publicText,displayName} from './market-view.js';
 import type {RequestCommand} from './pending-command.js';
 import {tradeAnnotations,type PartyCatalog,type Trader} from './trade-annotations.js';
+import {executionBrokers,type BrokerFields} from './execution-brokers.js';
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 /** What the form of a new future needs of the Blotter's catalog: the people and books to book for, and, once the priced catalog is read, the contracts. */
@@ -54,6 +55,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
  const priced=()=>{const catalog=options.catalog();return catalog?.kind==='priced_contracts'?catalog:undefined;};
  const chosen=()=>priced()?.contracts.find(c=>futuresContractKey(c)===field('futures-contract').value);
  const annotations=tradeAnnotations('futures',options.zone);
+ const brokers=executionBrokers('futures',get('futures-trade-terms'));
  const instrument=futuresInstrumentEditor(get('futures-instrument'),{contract:'futures-contract',lots:'futures-lots',price:'futures-execution',terms:'futures-contract-terms'},{edited:()=>edits.mark()});
  const draft=draftValuation(get('futures-draft-valuation'),{product:'futures',api:options.api,act:options.act,busy:options.busy,denied:options.onDenied,key:()=>JSON.stringify(options.context()),shape:options.shape,markets:made=>futuresDraftMarkets(priced()?.contracts??[],made),
   draft:async()=>{
@@ -80,7 +82,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
   const catalog=priced();if(!catalog?.canBook)throw Error('Return to current inputs with trading authority before booking.');
   const c=chosen();if(!c)throw Error('Choose the exact dated contract.');
   const {snapshotId,convention}=options.context();
-  await options.book({...annotations.read(),snapshotId,convention,knowledgeMode:'current',bookId:field('futures-book').value,definitionRevisionId:c.definitionRevisionId,curve:c.curve,contractId:c.id,lots:field('futures-lots').value,executionPrice:field('futures-execution').value});
+  await options.book({...annotations.read(),...brokers.read(),snapshotId,convention,knowledgeMode:'current',bookId:field('futures-book').value,definitionRevisionId:c.definitionRevisionId,curve:c.curve,contractId:c.id,lots:field('futures-lots').value,executionPrice:field('futures-execution').value});
  });};
  function sync(){
   const catalog=priced(),held=!!options.pending();
@@ -103,6 +105,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
    const catalog=options.catalog();
    if(!catalog)return;
    annotations.populate(catalog.bookingActor,catalog,annotations.read());
+   brokers.populate(catalog.counterparties,brokers.read());
    choose('futures-book',catalog.books.map(b=>({id:b.id,name:`${displayName(b.portfolio)} · ${displayName(b.name)}`})),field('futures-book').value);
    instrument.populate(priced()?.contracts??[],selected);terms();
    if(priced())selected=field('futures-contract').value;
@@ -128,6 +131,7 @@ export function setupFuturesBooking(options:{api:Api;act:(work:()=>Promise<void>
    if(!catalog.books.some(b=>b.id===t.bookId))throw Error('The drafted book is not one you can book for.');
    selected=key;instrument.populate(catalog.contracts,key);terms();field('futures-book').value=t.bookId;
    annotations.populate(catalog.bookingActor,catalog,t as Parameters<typeof annotations.populate>[2]);
+   brokers.populate(catalog.counterparties,t as Partial<BrokerFields> as BrokerFields);
    field('futures-lots').value=t.lots;field('futures-execution').value=t.executionPrice;
    renderCloseOut(closeOut,drafted,shown);priceSource.show(drafted.price);draft.reset();edits.clear();sync();
   },

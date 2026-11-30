@@ -10,6 +10,7 @@ from fractions import Fraction
 from statistics import NormalDist
 from uuid import uuid4
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers
 
 POLICY='explicit_paid_cash_nominal_due_v1'
 GREEKS={'central_first_difference_v1':'Delta','central_diagonal_second_difference_v1':'Gamma','central_mixed_second_difference_v1':'Cross gamma'}
@@ -139,7 +140,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
     book=catalog['books'][0]['id'];cat=manifest['catalogId'];date=frame['at'][:10]
     parties={k:catalog[items][0][name] for k,items,name in [('legalEntityId','legalEntities','id'),('legalEntityRevision','legalEntities','revision'),('counterpartyId','counterparties','id'),('counterpartyRevision','counterparties','revision')]}
     terms={'operationId':str(uuid4()),**context,'bookId':book,'series':option['series'],'definitionRevisionId':option['definitionRevisionId'],
-           'side':'buy','lots':'2','premium':'1','premiumPaymentDate':date,'premiumStyle':'premium_paid_up_front',**parties}
+           'side':'buy','lots':'2','premium':'1','premiumPaymentDate':date,'premiumStyle':'premium_paid_up_front',**parties,**futures_brokers(parties)}
     booked=c.call('options/book',terms);owed=-Decimal(option['multiplier'])*2
 
     def premium(trade=booked,knowledge=None):
@@ -284,7 +285,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
     early_catalog=c.call('options/catalog',early_context)
     on=next(o for o in early_catalog['options'] if o['series']==manifest['missingSettlement']['series'])
     early_parties={k:early_catalog[items][0][name] for k,items,name in [('legalEntityId','legalEntities','id'),('legalEntityRevision','legalEntities','revision'),('counterpartyId','counterparties','id'),('counterpartyRevision','counterparties','revision')]}
-    held=c.call('options/book',dict(operationId=str(uuid4()),**early_context,bookId=book,series=on['series'],definitionRevisionId=on['definitionRevisionId'],
+    held=c.call('options/book',dict(operationId=str(uuid4()),**early_context,**futures_brokers(early_parties),bookId=book,series=on['series'],definitionRevisionId=on['definitionRevisionId'],
                                   side='buy',lots='1',premium='1',premiumPaymentDate=earlier['at'][:10],premiumStyle='premium_paid_up_front',**early_parties))
     cutoff=c.call('options/catalog',context)['context']['knownAt']
     c.call('profile',{'profile':'risk'})
@@ -328,7 +329,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
     c.call('profile',{'profile':'trader'})
     own_book=str(uuid4())
     query(f"INSERT INTO trading.books SELECT catalog_id,'{own_book}',portfolio_id,'Synthetic whole-book P&L',publication_order,effective_at FROM trading.books WHERE(catalog_id,id)=('{cat}','{book}');")
-    alone=c.call('options/book',dict(operationId=str(uuid4()),**early_context,bookId=own_book,series=on['series'],definitionRevisionId=on['definitionRevisionId'],
+    alone=c.call('options/book',dict(operationId=str(uuid4()),**early_context,**futures_brokers(early_parties),bookId=own_book,series=on['series'],definitionRevisionId=on['definitionRevisionId'],
                                    side='buy',lots='1',premium='1',premiumPaymentDate=earlier['at'][:10],premiumStyle='premium_paid_up_front',**early_parties))
     c.call('profile',{'profile':'risk'})
     in_book={**request,'knownAt':c.call('options/catalog',context)['context']['knownAt'],'bookIds':[own_book]}
@@ -418,7 +419,8 @@ def run_checks(url,query,manifest,verify_persistence=None):
             listed=calls[product][underlying];centre=sorted(listed,key=lambda o:Decimal(o['strike']))[len(listed)//2];centres[centre['instrumentId']]=centre
             months.append(datetime.strptime(underlying.rsplit('_',1)[1],'%Y%m%d').strftime('%b %Y'))
             strip.append(c.call('options/book',dict(operationId=str(uuid4()),**early_context,bookId=book,series=centre['series'],definitionRevisionId=centre['definitionRevisionId'],
-                                                   side='buy',lots='1',premium='1',premiumPaymentDate=earlier['at'][:10],premiumStyle='premium_paid_up_front',**early_parties)))
+                                                   side='buy',lots='1',premium='1',premiumPaymentDate=earlier['at'][:10],premiumStyle='premium_paid_up_front',**early_parties,
+                                                   **futures_brokers(early_parties))))
     assert len(strip)==3,len(strip)
     cutoff=c.call('options/catalog',context)['context']['knownAt']
     c.call('profile',{'profile':'risk'})
@@ -468,7 +470,8 @@ def run_checks(url,query,manifest,verify_persistence=None):
     for contract in sorted(c.call('futures/catalog',futures_context)['contracts'],key=lambda listed:listed['deliveryFrom']):families.setdefault(contract['curve'],[]).append(contract)
     chosen=[contract for curve in sorted(families) for contract in families[curve][:2]];assert len(chosen)>16,len(chosen)
     futures=[c.call('futures/book',dict(operationId=str(uuid4()),**futures_context,bookId=book,curve=contract['curve'],contractId=contract['id'],
-                                        definitionRevisionId=contract['definitionRevisionId'],lots='1',executionPrice=str(Decimal(contract['mark'])-Decimal(contract['tick'])),**early_parties))
+                                        definitionRevisionId=contract['definitionRevisionId'],lots='1',executionPrice=str(Decimal(contract['mark'])-Decimal(contract['tick'])),**early_parties,
+                                        **futures_brokers(early_parties)))
              for contract in chosen]
     cutoff=c.call('options/catalog',context)['context']['knownAt']
     c.call('profile',{'profile':'risk'})

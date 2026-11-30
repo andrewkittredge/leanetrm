@@ -483,16 +483,12 @@ statement reconciliation and financial-accounting work for each.
 
 ## Pending merge
 
-Open PR scope checked on **2026-11-30**. These features are included in the delivery
-inventory but are not yet claims about master or the hosted release.
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) contains
-pending execution-commission changes and integration fixes.
-
-- **Execution commissions:** clearing/executing broker references, versioned fee
-  schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
-  the Blotter and P&L, plus exercise/assignment fees, remains pending.
-  [#415](https://github.com/zerodrift/leanetrm/pull/415).
+Additional integration work remains pending in
+[PR #417](https://github.com/zerodrift/leanetrm/pull/417), as checked on **2026-11-30**.
+[Execution commissions](docs/execution-commissions.md) and
+[profile-timezone presentation](docs/time-and-schedules.md#profile-timezone-presentation)
+are implemented in this source tree. Their guides describe the supported behavior
+and remaining limits; hosted activation is a separate release step.
 
 ## In progress
 

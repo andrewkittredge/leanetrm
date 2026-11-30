@@ -3,6 +3,7 @@ from synthetic_side_calendars import all_dates_policy
 from uuid import uuid4
 import json
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers
 
 
 def run_checks(url, query, manifest, client=None):
@@ -16,7 +17,7 @@ def run_checks(url, query, manifest, client=None):
         return {'legalEntityId': e['id'], 'legalEntityRevision': e['revision'],
                 'counterpartyId': p['id'], 'counterpartyRevision': p['revision']}
     contract = catalog['contracts'][0]
-    body = {**context, **booking(), 'operationId': str(uuid4()), 'bookId': catalog['books'][0]['id'],
+    body = {**context, **booking(), **futures_brokers(booking()), 'operationId': str(uuid4()), 'bookId': catalog['books'][0]['id'],
             'curve': contract['curve'], 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '2', 'executionPrice': '3'}
     first = c.call('futures/book', body)
     assert first == c.call('futures/book', body)

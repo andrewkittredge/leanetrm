@@ -9489,6 +9489,46 @@ report and an end-of-day status view are later work. See
 [jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
 [design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).
 
+## D494 — Broker commissions are the first execution fee consumer
+
+Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
+broker commissions on exchange-traded futures and futures-option executions.
+Everything else D92 deferred stays deferred: exchange, clearing-house and
+regulatory fees; exercise, assignment, expiry and delivery fees; tiers; minimum
+and maximum charges; grouped-position fees; and overrides.
+
+Each new futures or futures-option booking or amendment names its clearing
+broker. An executing broker is optional. An open or close position effect is
+optional and stated explicitly, never inferred. Earlier revisions are not
+backfilled.
+
+A versioned commission schedule row is keyed by:
+- kind (execution or clearing commission);
+- broker;
+- product.
+
+Each row covers a half-open range of trade dates, and the current heads for one
+key may not overlap. A row selects:
+- its basis: per lot per side, flat per execution, per round turn charged on
+  opening lots, or per notional (futures only, in the product's price currency);
+- its due rule: on the trade date, day N of the next month, or N calendar days
+  after the trade date;
+- its rounding: per execution, to stated minor units, ties to even.
+
+The schedule row in force on the trade date is selected at the operation's
+knowledge time. Missing coverage, a missing broker, a missing position effect
+for a round-turn row, or no positive notional in the row's currency for a
+per-notional row leaves the fee unassessed with a structured reason. The booking
+proceeds, and an unassessed fee is never zero.
+
+Amendments reverse the prior fee and determine a revised one. Cancellation
+reverses. A determined fee is an ordinary trade-bound cash obligation. It is
+reported as its own line beside gross execution P&L and never enters
+instrument PV, risk or margin.
+
+Schedule rows are maintained under `ManageAgreements`. See
+[execution commissions](execution-commissions.md).
+
 ## D495 — Ticket catalogs and bounded prepared Blotter pricing
 
 Opening a new futures ticket reads the existing authorized `futures/catalog`
@@ -9548,3 +9588,38 @@ observed product-stage arrival intervals, full-grid paint and ticket readiness.
 Performance and memory qualification must name the exact workload, artifacts,
 environment and limits; synthetic measurements do not establish hosted latency
 or concurrent-user capacity.
+
+## D496 — A commission line states unpaid and paid commission beside gross P&L
+
+Decided by the owner, 2026-11-30. D494 reports a determined commission as its own
+line beside gross execution P&L. This selects what that line states and when an
+amount enters it.
+
+- A trade's commission line states, per currency, what of its commission cash is
+  unpaid and what is paid. Unpaid is the determined amount less recorded
+  payments, so a payment moves an amount from unpaid to paid and leaves their sum
+  unchanged. The two are never added to execution P&L, option value, instrument
+  PV, risk or margin, and no net P&L figure that includes commissions is
+  selected.
+- A determined fee, and a reversal an amendment records, counts from the
+  effective time of the revision that recorded it. A recorded payment counts
+  from its paid time. Each counts only once the read's knowledge cutoff knows
+  it. A due date alone neither adds nor removes an amount.
+- An amendment shows the net live fee: the line nets each reversal with the fee
+  it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
+- A line is incomplete while any applicable commission of the trade's head
+  revision is unassessed or not yet determined. It says which and why, and never
+  shows them as zero.
+- The Blotter adds trades' lines per currency, never across currencies, and
+  counts the trades whose line is incomplete. Futures and futures-option trades
+  both contribute; an option's line is on its option row, and its premium row
+  has none.
+
+The trading P&L report states commission payments apart, as the owner selected
+the same day: a payment on a commission's cash binding is never period cash,
+prior-cash correction or economic P&L. Each holding and currency total states
+the change in commission payments recognized between the two dates. Whether a
+payment is a commission follows from its binding, which is fixed when the
+binding becomes known, so both dates of a report agree on it.
+
+See [execution commissions](execution-commissions.md#cash-value-and-pl).

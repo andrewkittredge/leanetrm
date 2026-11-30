@@ -66,12 +66,13 @@ The [README feature inventory](../README.md#feature-inventory) groups current
 products and workflows; its [pending section](../README.md#pending-merge) records
 the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
 gas amendment/payment extensions, close sweeps and preview startup fixes are now
-merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions (#415) remain pending in
-[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417). Remaining
+merged through [#409](https://github.com/zerodrift/leanetrm/pull/409), and execution
+commissions through [#415](https://github.com/zerodrift/leanetrm/pull/415). Remaining
 profile-timezone instant fields and readable evidence are implemented in this
-source tree; hosted activation is a separate release step. Their owning guides
-identify current capability and remaining limits. Integrating a PR must
+source tree. Additional work remains pending in
+[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417); hosted
+activation is a separate release step. The owning guides identify current
+capability and remaining limits. Integrating a PR must
 reconcile those status statements
 under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
 
@@ -1578,12 +1579,15 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-Fee implementation is deferred: individual-execution and grouped-position fees
-need explicit calculation scope, periods, netting, tiers and allocation. Expected
-charges, statement evidence, adjustments and payments remain distinct; missing fee
-coverage is unknown. No unsupported fee controls or assumed rates are exposed.
+D494 selects broker commissions on futures and futures-option executions as the
+first fee consumer ([execution commissions](execution-commissions.md)); its
+status table records what is built. Other fees remain deferred: grouped-position
+fees need explicit calculation scope, periods, netting, tiers and allocation.
+Expected charges, statement evidence, adjustments and payments remain distinct;
+missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D496 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile

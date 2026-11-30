@@ -132,7 +132,7 @@ test('a booked option opens its exact dated series from the Blotter',async()=>{
  const holding={tradeId:'saved',component:'option',series:'call-3',product:'gas-option',expiryAt:'2030-11-27T12:00:00Z',
   executedAt:'2030-01-01T12:00:00Z',definitionRevisionId:'saved-definition',booking:{}};
  const opened=[];
- const details=await readOptionView(async()=>({tradeId:'saved',lots:'1',openLots:'1',events:[]}),{snapshotId:'snap'},holding,
+ const details=await readOptionView(async()=>({tradeId:'saved',lots:'1',openLots:'1',events:[],commissions:[]}),{snapshotId:'snap'},holding,
   {chain:(...args)=>opened.push(args),surface:null});
  details.view('UTC').actions.find(a=>a.id==='option-trade-chain').run();
  assert.deepEqual(opened,[['gas-option','2030-11-27T12:00:00Z','call-3','saved-definition']]);
