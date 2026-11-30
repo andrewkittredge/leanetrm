@@ -38,8 +38,11 @@ offers exactly what it offered before.
 | `tools/check_delivery_workbench_http.py` | Passed, 38 printed checks |
 
 Not exercised: a trade whose valuation assignment, reference version or setup
-the reader cannot read. It takes the same `gas_quantity_trade` path as a trade
-outside the view.
+the reader cannot read, or whose valuation definition is not in effect on the
+read's date. Each takes the same `gas_quantity_trade` path as a trade outside
+the view. Nor is an allocation recorded through the service while such a trade
+sits at the node, which the choices read repeated after the write no longer
+rolls back.
 
 ## Operation paths across a running gas amendment (D481)
 

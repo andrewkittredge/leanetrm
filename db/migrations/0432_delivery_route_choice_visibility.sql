@@ -1,7 +1,8 @@
--- D482: a route's allocation choices are the obligation-days whose trades its read can see. Each candidate trade passes the
--- gas quantity trade check once, as facility quantity choices do; a trade with no revision in the read's knowledge, or
--- whose valuation inputs the reader cannot see, is not a choice and no longer refuses the whole read. A reader without
--- trade or market access is refused as before.
+-- D482: a route's allocation choices are the obligation-days whose trades its read can see. Whether a candidate trade is
+-- offered is decided once per trade by the gas quantity trade check, as facility quantity choices do; a trade it refuses
+-- with gas_quantity_trade (no revision in the read's knowledge, valuation inputs the reader cannot see or not in effect on
+-- the read's date) is not a choice and no longer refuses the whole read. A reader without trade or market access is
+-- refused as before.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -16,7 +17,7 @@ DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$FOR candidate IN SELECT DISTINCT o.id obligation_id,(date '0001-01-01'+g.operating_days[1]) AS operating_day$b$,
      $a$FOR candidate IN SELECT DISTINCT o.id obligation_id,(date '0001-01-01'+g.operating_days[1]) AS operating_day,o.trade_id$a$),
     jsonb_build_array($b$   BEGIN SELECT * INTO STRICT t FROM security.facility_gas_target(catalog,candidate.obligation_id,candidate.operating_day,(facts->>'asOf')::timestamptz);$b$,
-     $a$   -- A trade the read cannot see is no choice; it is checked once, however many of its days the node offers.
+     $a$   -- A trade the read cannot see is no choice; that is decided once, however many of its days the node offers.
    IF candidate.trade_id=ANY(refused) THEN CONTINUE;END IF;
    IF NOT candidate.trade_id=ANY(allowed) THEN
     BEGIN PERFORM security.require_gas_quantity_trade(catalog,candidate.trade_id,false);allowed=allowed||candidate.trade_id;
