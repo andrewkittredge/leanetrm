@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D485: an interactive standard preview runs the real lifecycle scheduler per
+catalog with a least-privilege service identity and explicit synthetic demo
+policies (option expiry automatic; margin, swap determination and gas billing on
+review). Installed schemas and deployments still provision none of these. See
+[the preview scheduler](automation.md#local-preview-scheduler-d485).
+
 D481: a gas service account is one pipeline pool for its trade's life; an
 amendment records its continuation onto the successor obligation in the same
 pool, or refuses, and the head's bindings decide which of its obligations acts

@@ -1,6 +1,7 @@
 """Actual scheduled listed-option expiry, with exact linked-future continuation."""
 from datetime import datetime,timedelta,timezone
 import json
+import os
 from uuid import uuid4
 
 from check_reference_editing import main
@@ -9,6 +10,7 @@ from close_session_fixture import sql_session
 from futures_delivery_fixture import configure
 from lifecycle_schedule_fixture import execute
 from preview_fixture import catalogue_fixture
+from scheduler_fixture import native as native_scheduler
 
 
 def fixture(root):
@@ -83,7 +85,9 @@ def checks(query,manifest,*,terminal_boundary=False):
     pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',id,'inputUse','variable')) FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{observation}');"))
     members=[dict(definitionRevisionId=manifest['revisionId'],curve='nymex_ng',contractId=future,ordinal=0,scope='root')]
     close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic option expiry close','synthetic_option_task_close','{day}','{option_at}',{lit(pins)},{lit(members)});")
-    claim=execute(query,manifest,call,close_id=close,target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.expiry',occurrence_id=booked['tradeId'],
+    # The actual scheduler binary runs the occurrence with only its lifecycle service permissions.
+    scheduler=native_scheduler(query,manifest,'option_task',dotnet=os.environ.get('DOTNET','dotnet'))
+    claim=execute(query,manifest,call,scheduler=scheduler,close_id=close,target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.expiry',occurrence_id=booked['tradeId'],
         policy_id=policy['policyId'],policy_revision=1,execution_permission='BookTrade',extra_permissions=['ReadGasOwnedHoldings','RecordGasOwnedHoldings'],terminal_boundary=terminal_boundary,
         settings=dict(tradeRevision=1,optionProfileRevision=1,swapProfileId=None,swapProfileRevision=None,marginPolicyId=margin['id'],marginPolicyRevision=1))
     event=json.loads(query(f"SELECT to_jsonb(e)::text FROM trading.futures_option_events e WHERE(e.catalog_id,e.request_id)=('{catalog}','{claim['id']}');"))

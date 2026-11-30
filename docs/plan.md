@@ -1,5 +1,11 @@
 # Delivery plan and acceptance criteria
 
+D485 turns on the lifecycle scheduler in the interactive preview: the real
+worker claims saved lifecycle tasks for the baseline and exchange catalogs under
+explicit demo policies, and a native check runs a scheduled automatic option
+expiry through the worker binary. A close-triggered sweep of due occurrences,
+an end-of-day status view and hosted scheduler enablement remain later steps.
+
 D483 lists the operating consumers' records (physical facilities, transport
 capacity, route plans and delivery scopes) in a searchable, sortable table in
 place of a drop-down, and gives each storage facility a backend summary of its

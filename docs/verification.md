@@ -1,5 +1,26 @@
 # Local verification and continuous integration
 
+## Preview lifecycle scheduler (D485)
+
+Local runs on 2026-11-29 on base `ecf827e2`, macOS arm64, PostgreSQL 18 (Homebrew),
+.NET 10.0.402 Debug, each in its own disposable cluster with synthetic data, one at a time.
+
+| Run | Result |
+| --- | --- |
+| `run_preview.py --check --scheduler-check` before the change | exit 1: `baseline demo lifecycle policies: {}` |
+| `run_preview.py --check --scheduler-check` | exit 0; both catalogs: exactly the stated policies and window, a repeated seed that records no policy or command, exactly one scheduler with a lifecycle runtime, and a readiness job whose run that scheduler's login completed |
+| `run_preview.py --scheduler-check --jobs-check` | exit 2: `--scheduler-check runs alone` |
+| `tools/check_lifecycle_option_scheduling.py` | exit 0; the built worker binary claims and completes a scheduled automatic option expiry under its own service login, exercising into the strike-basis future |
+| Same check with `BookTrade` removed from the service role (on the earlier base `5db0fcdb`) | exit 1: the scheduler claims no run |
+| `tools/check_lifecycle_scheduled_bookings.py` | exit 0, 37 PASS |
+| `tools/check_lifecycle_swaps.py` (shared fixture) | exit 0, 129 PASS |
+| `run_preview.py --check --pilot-close-check` (shared worker environment) | exit 0, 110 PASS |
+| `tests/test_scheduler_fixture.py` | 3 OK: a startup exit raises with its log; a later stop is reported with its log; a requested stop is not |
+| Interactive preview with `--with-exchange` (on the earlier base `5db0fcdb`) | both schedulers started; a readiness job created on the Jobs page completed on attempt 1; stopping the preview removed the schedulers and the database |
+
+A review-mode task and a task saved over HTTP have not been run by the preview
+scheduler. Hosted and Swarm deployments were not changed or exercised.
+
 ## Reading the evidence
 
 The sections below record checks at their stated commits, dates and environments.

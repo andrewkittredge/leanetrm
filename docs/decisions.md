@@ -9051,3 +9051,39 @@ Paths are drawn one step per assessed interval, so unequal intervals are equally
 wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
+
+## D485 — The interactive preview runs the lifecycle scheduler with explicit demo policies
+
+Owner-directed, 2026-11-29. An interactive standard preview registers one
+disposable scheduler for each loaded catalog: the baseline, and the exchange
+example when it is loaded. Each has a scheduler login, a separate runtime login,
+a service principal and its worker and runtime registration. The preview starts
+the real `OpenEtrm.Worker` process with that catalog's manifest and waits for
+its host to start, so readiness jobs and saved lifecycle tasks are claimed
+instead of waiting. The service holds only `RunJobs`, `ReadMarketData`,
+`ReadTrades`, `AmendTrade`, `BookTrade`, `ReadGasOwnedHoldings` and
+`RecordGasOwnedHoldings`. Each run still intersects them with its owner's and
+delegator's current authority. The service cannot publish closes.
+
+The preview saves explicit synthetic action policies through the ordinary
+policy operation, for each catalog's current consumers, over one stated window
+(2020-01-01 to 2040-01-01 UTC):
+
+| Action | Mode | Catalog |
+| --- | --- | --- |
+| `option.expiry` | automatic | exchange |
+| `futures.margin` | review | baseline and exchange |
+| `swap.determine` | review | baseline |
+| `gas.bill_daily` | review | baseline |
+
+Fixed identities make a repeated seed return its first outcomes (D238). The
+existing configuration paths stay as they are: an option profile, a margin
+adoption or a swap profile, then a one-off task against a recorded close (D401);
+gas billing tasks and their recurring Daily gas processing enrollments (D459)
+need no close. This decision sets no default for any other installation.
+
+Migrations, the hosted compose file and the Swarm template are unchanged. They
+register no scheduler identity, runtime mapping or policy, and the Swarm
+scheduler still has no lifecycle runtime files. `--no-build` requires a built
+worker whose API assemblies match the API build. See
+[jobs and workers](automation.md#local-preview-scheduler-d485).

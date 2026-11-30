@@ -556,5 +556,58 @@ The disposable native qualification exercises real physical-future manual,
 review and automatic tasks, exact-version and semantic retries, capability
 intersection, first-wait/read deadline expiry, malformed review scope/hash, and
 rollback of real financial work without its exact task result. It also probes
-helper metadata/privilege drift and public function identity. Product-specific
-option/swap worker and complete app/browser qualification remain separate gates.
+helper metadata/privilege drift and public function identity. The native
+option-expiry check also runs the built worker binary (D485). The swap worker and
+complete app/browser qualification remain separate gates.
+
+## Local preview scheduler (D485)
+
+An interactive standard preview runs the real scheduler. For the baseline
+catalog, and for the exchange example when `--with-exchange` loads it, the
+preview registers a scheduler login, a separate runtime login, a service
+principal and the `automation.workers` and `automation.pilot_runtime_logins`
+rows. It then starts `OpenEtrm.Worker` with private connection files and that
+catalog's manifest, and waits until the worker's host has started; a worker
+that exits during startup stops the preview with its log. A scheduler that stops
+later is reported with its log. Ctrl+C stops the schedulers with the preview.
+
+The service role holds only the permissions lifecycle occurrences execute with:
+`RunJobs`, `ReadMarketData`, `ReadTrades`, `AmendTrade`, `BookTrade`,
+`ReadGasOwnedHoldings` and `RecordGasOwnedHoldings`. A task still runs under the
+intersection with its owner's and delegator's authority. The service cannot
+publish closes, so generated pilot-close and close-book risk jobs saved in the
+preview are not claimed.
+
+The preview saves synthetic demo policies through `lifecycle/policies/save`:
+listed-option expiry automatic in the exchange example; futures margin on
+review in both catalogs; swap period determination and daily gas billing on
+review in the baseline. They make the existing configuration paths executable:
+a listed option's saved profile, a future's margin adoption or a swap profile,
+then a one-off task against a recorded close, and gas billing tasks and their
+recurring Daily gas processing enrollments (D459), which need no close. The
+startup output names each scheduler and its policies.
+
+`--no-build` refuses to start unless `src/OpenEtrm.Worker` is built and its
+copies of the API assemblies match the API build, because the worker runs the
+API's own operations. Worker-only source edits are not detected, as with any
+other `--no-build` output. This applies to interactive standard previews,
+`--regional-seed-startup-check` and `--scheduler-check`.
+
+Qualified so far: `--scheduler-check` confirms, for both catalogs, the stated
+policies, an idempotent repeated seed, exactly one scheduler with a lifecycle
+runtime, and a readiness job completed by that scheduler. The native
+option-expiry check runs the built worker binary with the same service identity
+for an automatic expiry. A review-mode task and a task saved through the
+preview's HTTP or browser path have not yet been run by the preview scheduler.
+
+Remaining work:
+
+- A task whose service or owner lacks a required capability is never claimed:
+  `automation.claim_lifecycle_next` skips it before its expiry and reconciliation
+  steps, so it stays active, counts toward the owner's quota and is not expired.
+  Thirty-two such tasks in a workspace fill the claim window and starve eligible
+  lifecycle tasks. Correcting this needs a reviewed migration.
+- The hosted compose file has no scheduler, and the Swarm scheduler has no
+  lifecycle runtime files. Enabling either is a separately reviewed release step.
+- The lifecycle runtime is still configured through variables named for pilot
+  closes (`OPENETRM_PILOT_RUNTIME_CONNECTION_FILE`, `OPENETRM_PILOT_MANIFEST_FILE`).
