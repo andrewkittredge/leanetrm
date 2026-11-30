@@ -108,6 +108,7 @@ internal static class GasImbalanceCashoutChecks
         Require(Match([(0, false), (1, true), (2, true)], [1, 2]) is [1, 2], "A successor has rows from its first touched occurrence.");
         Require(Match([(0, true), (1, true), (2, false)], [0]) is null, "A touched occurrence without its row refuses the schedule.");
         Require(Match([(0, true)], [0, 5]) is null, "A row of no contribution refuses the schedule.");
+        Require(Match([(0, true), (1, false)], [0, 1]) is null, "A row for an occurrence outside the coverage refuses the schedule.");
         Require(Match([(0, true), (1, true)], [1, 0]) is null, "Rows out of contribution order refuse the schedule.");
         Console.WriteLine("PASS covered schedule rows: a partly governed binding shows the occurrences it touches and refuses a missing one");
     }

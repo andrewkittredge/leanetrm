@@ -79,7 +79,7 @@ public static partial class SideScheduleInspection
   var matched=new int[occurrences.Length];var next=0;
   for(var c=0;c<contributions.Length;c++)
   {
-   if(next<occurrences.Length&&contributions[c].Ordinal==occurrences[next]){matched[next++]=c;continue;}
+   if(next<occurrences.Length&&contributions[c].Touches&&contributions[c].Ordinal==occurrences[next]){matched[next++]=c;continue;}
    if(contributions[c].Touches)return null;
   }
   return next==occurrences.Length?matched:null;

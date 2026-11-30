@@ -46,15 +46,25 @@ $b$,
      $a$ head=security.require_gas_cashout_binding(catalog,trade,binding);
  SELECT * INTO STRICT bound FROM trading.gas_revision_bindings b WHERE(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(catalog,trade,head.revision,binding);
 $a$),
-    -- A source continues the trade's earlier binding when a running amendment carried an account onto it from its first
-    -- day (D481) whose terms hold both that day and the day before: only then does a month-to-date balance continue.
+    -- A source continues the trade's earlier binding when a running amendment carried onto it, from its first day (D481),
+    -- an account the cash-out reads (the head's legal entity's), whose terms hold both that day and the day before, from a
+    -- source that delivered the day before with a month-to-date cash-out. Only then does a month-to-date balance continue;
+    -- a cash-out or side that starts on that day is a start, as for a term that starts mid-month (D454).
     jsonb_build_array($b$  SELECT DISTINCT o.slot,o.id obligation_id,m.delivery_from,m.delivery_to
 $b$,
      $a$  SELECT DISTINCT o.slot,o.id obligation_id,m.delivery_from,m.delivery_to,EXISTS(SELECT 1 FROM trading.gas_service_continuations k
+   JOIN trading.gas_service_accounts a ON(a.catalog_id,a.id)=(k.catalog_id,k.account_id)
    JOIN LATERAL(SELECT v.* FROM trading.gas_service_versions v WHERE(v.catalog_id,v.account_id)=(k.catalog_id,k.account_id)
     AND security.trading_visible(v.catalog_id,v.publication_order,v.effective_at) ORDER BY v.revision DESC LIMIT 1)v ON true
+   JOIN trading.gas_delivery_obligations f ON(f.catalog_id,f.id)=(k.catalog_id,k.from_obligation_id)
+   JOIN trading.gas_component_terms fp ON(fp.catalog_id,fp.instrument_id,fp.slot)=(f.catalog_id,f.instrument_id,f.slot)
    WHERE(k.catalog_id,k.obligation_id,k.effective_day)=(catalog,o.id,m.delivery_from) AND security.trading_visible(k.catalog_id,k.publication_order,k.effective_at)
-    AND v.active AND v.valid_from<m.delivery_from AND m.delivery_from<v.valid_to) continued
+    AND a.holder_role='legal_entity' AND(a.legal_entity_id,a.legal_entity_revision)=(head.legal_entity_id,head.legal_entity_revision)
+    AND security.trading_visible(a.catalog_id,a.publication_order,a.effective_at)
+    AND v.active AND v.valid_from<m.delivery_from AND m.delivery_from<v.valid_to
+    AND fp.delivery_from<m.delivery_from AND m.delivery_from<=fp.delivery_to
+    AND EXISTS(SELECT 1 FROM trading.gas_component_terms fc WHERE(fc.catalog_id,fc.instrument_id,fc.source_slot,fc.role)=(f.catalog_id,f.instrument_id,f.slot,'imbalance_cashout')
+     AND fc.statement_basis='month_to_date_balance_v1')) continued
 $a$),
     jsonb_build_array($b$  SELECT a.*,v.id service_version_id,v.valid_from,v.valid_to,v.active,v.evidence service_evidence
   FROM sources o JOIN trading.gas_service_accounts a ON(a.catalog_id,a.origin_obligation_id,a.trade_id)=(catalog,o.obligation_id,trade)

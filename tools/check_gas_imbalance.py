@@ -390,11 +390,14 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             if sides is not None:
                 terms['physicalSides'] = sides
             return terms, c.call('gas/composition/book', terms)
-        def account(context, held, revision, holder, reference, day, last, binding=None):
+        def account(context, held, revision, holder, reference, day, last, binding=None, on=None):
+            # The account is opened on the obligation that delivers the day it is configured on.
+            on = on or day
             rows = c.call('gas/quantities/read', dict(context=context, tradeId=held, selectionPolicy='operational_projection_v1', **({'bindingId': binding} if binding else {})))['rows']
-            owner = operation(context, held, revision, 'service', dict(obligationId=rows[0]['obligationId'], holderRole=holder, externalReference=reference,
+            obligation = next(row['obligationId'] for row in rows if row['day'] == on)
+            owner = operation(context, held, revision, 'service', dict(obligationId=obligation, holderRole=holder, externalReference=reference,
                 expectedPreviousId=None, validFrom=day, validTo=last, active=True, statementPolicy=pair['statementPolicy'],
-                termsReference='Synthetic service terms', evidence='Synthetic service evidence'), day)
+                termsReference='Synthetic service terms', evidence='Synthetic service evidence'), on)
             listed = c.call('gas/operations/read', dict(context=context, tradeId=held, day=day, **({'bindingId': binding} if binding else {})))['state']['accounts']
             return owner['accountId'], next(a['version_id'] for a in listed if a['id'] == owner['accountId'])
         def statement(context, held, revision, owner, day, balance):
@@ -469,6 +472,8 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             terms, held = booked('month_to_date_balance_v1')
             trade_id = held['tradeId']
             ending = account(second, trade_id, 1, 'legal_entity', 'synthetic-ending-account', '2021-01-01', '2021-01-03')
+            # A counterparty's account is carried too, but the cash-out reads only our legal entity's accounts.
+            account(second, trade_id, 1, 'counterparty', 'synthetic-carried-counterparty', '2021-01-01', '2021-01-05')
             statement(second, trade_id, 1, ending, '2021-01-01', '300')
             amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03'))
             statement(after, trade_id, 2, ending, '2021-01-02', '500')
@@ -478,6 +483,18 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
         edge('a successor without a carried account leaves its opening month unassessed', not_carried)
+        # A side or cash-out that starts on the effective day starts the month there, whatever account is carried onto it.
+        def started_cashout():
+            early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}
+            gas = {**body['physicalSides'][0], 'deliveryFrom': '2021-01-03', 'deliveryTo': '2021-01-05'}
+            terms, held = booked('daily_imbalance_v1', [early, gas])
+            trade_id = held['tradeId']
+            own = account(second, trade_id, 1, 'legal_entity', 'synthetic-started-account', '2021-01-01', '2021-01-05', on='2021-01-03')
+            amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03', ended=('early',), basis='month_to_date_balance_v1'))
+            for d, balance in [('2021-01-03', '200'), ('2021-01-04', '600')]:
+                statement(after, trade_id, 2, own, d, balance)
+            assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
+        edge('a cash-out that starts on the effective day leaves its opening month unassessed', started_cashout)
         assert not edges, '\n'.join(edges)
     try:
         amendment_checks()

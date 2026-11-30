@@ -13,8 +13,11 @@ refuses them by name.
 
 D494 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
-accounts of its own obligation and those carried onto it, and a mid-month
-successor continues a month-to-date balance from the day before its first.
+accounts of its own obligation and those carried onto it. A mid-month successor
+continues a month-to-date balance from the day before its first only through
+a carried account of our legal entity whose terms span that day, from a side
+that delivered the day before with a month-to-date cash-out; otherwise its
+opening month is unassessed, as for a term that starts mid-month.
 Remaining, in order: exercise and swing rights.
 
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.

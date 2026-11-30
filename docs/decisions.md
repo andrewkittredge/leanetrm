@@ -9306,14 +9306,19 @@ refuses the schedule.
 Further policy selected by the owner on 2026-11-30:
 
 - A daily-imbalance statement splits by day. A month-to-date balance continues
-  across the effective day only for an account the amendment carried onto the
-  successor's obligation from that day (D481) whose terms hold both that day
-  and the day before. The successor then reads the carried accounts'
-  statements for the day before its first day and takes its first
-  day's difference against it. A missing statement for that earlier day leaves
-  the first day unassessed with `preceding_day_unavailable`, as a gap does inside
-  a term. A successor with no carried account keeps D454's unassessed opening
-  month (`partial_first_month`).
+  across the effective day only when all of these hold: the amendment carried
+  an account onto the successor's obligation from that day (D481); the account
+  is held by the trade's legal entity, as every account the cash-out reads is;
+  its current terms hold both that day and the day before; and the obligation
+  it was carried from delivered the day before with a month-to-date cash-out.
+  The successor then reads the carried accounts' statements for the day before
+  its first day and takes its first day's difference against them. A missing
+  statement for that earlier day leaves the first day unassessed with
+  `preceding_day_unavailable`, as a gap does inside a term. Otherwise the
+  successor keeps D454's unassessed opening month (`partial_first_month`): a
+  cash-out, or a side, that starts on the effective day starts there, as a term
+  that starts mid-month does, and a counterparty's carried account does not
+  continue our balance.
 - An accepted transfer on an account on any day of a month-to-date month refuses
   that month's assessment on every binding the account reports for
   (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each
