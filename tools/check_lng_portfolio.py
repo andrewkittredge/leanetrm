@@ -23,6 +23,17 @@ def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000
     assert row['measure']=='lng_contractual_present_value' and Fraction(row['presentValue'])==expected_base
     assert Fraction(row['quantity'])==49000 and row['quantityPolicy']=='gross_discharge_energy_total'
     retained={**context,'knowledgeMode':'retained','contextId':blotter['context']['contextId']}
+    request=dict(context=retained,view=view,bookingCatalog='directory',summaries=[])
+    workspace=c.call('trading/workspace',request)
+    cargo_row=next(p for p in workspace['blotter']['holdings'] if p['tradeId']==receipt['tradeId'])
+    assert Fraction(cargo_row['presentValue'])==expected_base
+    assert c.call('trading/workspace',{**request,'progressive':True})==workspace
+    from check_blotter_stream import grammar,rows,equals_workspace
+    frames=list(c.stream('trading/workspace/stream',request))
+    grammar(frames)
+    assert rows(frames)==workspace['blotter']['holdings']
+    equals_workspace(frames,workspace)
+    print('PASS retained LNG transport parity: ordinary, progressive and streamed workspaces preserve every contractual Side and exact PV',flush=True)
     c.call('profile',{'profile':'risk'})
     c.select_inputs(blotter['context'])
     catalog=c.call('portfolio/risk/catalog',dict(context=retained,bookIds=[book],portfolioIds=[]))

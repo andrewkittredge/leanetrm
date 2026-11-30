@@ -1,4 +1,4 @@
--- D487: a running amendment tests each row of a retained charge, not its whole term. An effective day that starts a row cuts
+-- D488: a running amendment tests each row of a retained charge, not its whole term. An effective day that starts a row cuts
 -- the charge between rows: its earlier rows stay with the kept binding, and the stated terms carry it again from that day,
 -- economically unchanged, to its end. A day inside a row still refuses, and so does a cut charge clocked on a physical side
 -- that has ended by the effective day.
