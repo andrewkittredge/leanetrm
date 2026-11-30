@@ -4,6 +4,55 @@ Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
 
+## D485 — Fixed-price certified LNG cargo cash
+
+Select the bounded [certified LNG cash contract](lng-certified-cash.md) alongside
+unchanged legacy forecast cargoes. Load and discharge certificates have separate
+revision chains; billable stage, explicit due instants, title/risk stage clauses,
+quantity policy and rounding are retained independently. Only conforming gross
+energy can determine cash. Valid other quality measurements remain facts.
+
+Cargo consideration, fixed freight and energy-based handling are independently
+signed Sides. Fixed freight uses an exact rational normalization to the unchanged
+booked forecast. Each certified component replaces its full entitlement and
+contributes the difference between successive rounded totals. Documents,
+conserved external-payment allocations and explicit credit applications reuse
+the documented cash rules established for indexed crude.
+
+Initial payment dates remain on or after the discharge-end UTC date, including
+load-billed sales, under the shared payment-date policy.
+Completion-relative due dates, title-driven inventory, event pricing and in-term
+PV are not selected by this contract. Certificate reads and cash operations use
+an explicit operating date/certified cutoff, immutable original-publication
+facts, first-outcome replay and current authority through ordinary UI/assistant
+operations. A changed certificate or operating head invalidates reviewed work.
+
+## D484 — Indexed crude transfers and reviewed assistant commands
+
+An external payment can allocate its signed amount to several documented open
+obligations of one trade's consideration Side. Each allocation has the payment's
+sign and currency, uses currency minor units, and cannot exceed its obligation.
+The nonzero allocations sum exactly to the external amount. Native admission
+records the parent and children in one publication; immutable relationship and
+conservation guards prevent later attachment. An allocated payment is one bank
+fact, while a credit application remains a separate noncash fact.
+
+Legacy single-target payments and raw command outcomes remain unchanged. New
+typed entry points validate closed fields after first-outcome lookup, so changing
+JSON binding cannot invalidate a previously accepted request.
+
+The assistant exposes the same read, preview and command operations with typed
+contracts. A physical cash question pins an explicit operating date without
+requiring a pricing frame. A working preview uses that exact captured knowledge
+cutoff; historical turns cannot prepare writes. Commands require approval and a
+fresh native comparison with the reviewed preview. Approval preserves the reviewed
+operation identity because it is part of that preview's digest.
+
+After a stale rejection, the screen retains the rejected preview solely to
+explain changed source identities when reviewing again. Any input, account,
+trade or context change clears that comparison. Equal price values with different
+source revisions remain visible changes. No browser calculation allocates money.
+
 Numbering note: two retained records use D271: the Blotter page-report layout in
 the requirements table (see [Blotter workbench](blotter-workbench.md)) and the
 later [fixed-volume physical crude decision](#d271--fixed-volume-physical-crude).
@@ -9052,7 +9101,59 @@ wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
 
-## D484 — Route allocation choices are the trades their read can see
+## D486 — Bounded PPA pricing workers within one admitted Blotter read
+
+Selected 2026-11-29. Independent PPA calculation work may overlap after its
+authorized inputs have been read at the exact selected context. Database reads,
+product enumeration, quantity preparation and mutable discount providers remain
+sequential. This does not introduce concurrent use of a database connection.
+
+The Blotter uses at most four workers, further limited by the managed runtime's
+available processor count. A prepared instrument with at least 4,096 quantity
+rows may prepare independent Side row inputs concurrently. All sibling quantity
+and schedule inputs exist before those workers start. Each curve/month interval
+index is built once, and results enter the request dictionaries after workers
+join, in original Side order.
+
+Distinct instruments are assigned to bounded valuation sessions, largest admitted
+unit-row workloads first, with stable ties and the least-loaded worker chosen.
+Each instrument and all its bindings stay on one worker, preserving unit-value
+reuse across repeated positions. Sessions own their mutable price resolvers and graph caches;
+they share immutable prepared inputs. The Blotter projects exact measures while
+one instrument's bindings share a session, then releases its unit graphs before
+the worker starts another instrument. The worker retains reusable admitted price
+months. Returned measures contain no session context. Full valuation callers
+retain their session graphs for scenario reuse. Quantity-preparation caches live
+only through receipt construction; the prepared rows retain their required
+quantities and lineage. Discount providers resolve sequentially before workers
+receive their exact payment keys and immutable factors. The
+whole request's two-million-row admission includes every distinct instrument,
+coverage and resolved factor set; splitting work cannot multiply that limit.
+
+All workers join before values or errors return. Results and business failures
+retain original binding order; cancellation returns no financial result. The
+existing final authority requirements and atomic publication of the financial
+grid are unchanged. PPA progress frames now follow completion of their prepared batch;
+the separate authorized booked-facts preview can still arrive during calculation.
+
+The stream and progressive workspace retain the exact book, source, reference,
+calendar and instrument coordinates touched during calculation through the
+existing publication-evidence collector. The collector is sealed and disposed
+before the final session-gate wait. Publication still opens a fresh identity
+transaction, binds the exact completed view and trading context, rechecks the
+retained coordinates, read authority, root reference visibility and session
+generation, and requires the hosted sign-in session. It no longer rebuilds the
+whole position directory merely to authorize the result. An unvalued PPA row
+also retains the exact booked reference version from which its names were read.
+Per-trade frame authorization and whole-result financial-grid publication are
+unchanged.
+
+Benchmark reports identify distinct contracts, repeated bindings, native
+interval work, scenarios, memory and browser completion separately from
+transport timing. Single-request qualification does not establish concurrent-user
+capacity or cold-login latency.
+
+## D487 — Route allocation choices are the trades their read can see
 
 Extends D481 and corrects the delivery workbench's route allocation choices.
 The choices of a route node were every booked obligation-day at the node's
@@ -9082,7 +9183,7 @@ target: only `gas_quantity_trade` is caught, and any other refusal still
 refuses the read. A day whose facility target is missing or ambiguous was
 already skipped before this decision and still is.
 
-## D485 — A running amendment cuts a retained charge between its rows
+## D488 — A running amendment cuts a retained charge between its rows
 
 Extends D470. Policy selected by the owner on 2026-11-30: a running amendment
 tests each row of a retained charge rather than its whole term, and a charge it
@@ -9090,10 +9191,10 @@ cuts must be stated again unchanged. The amendment refused
 `gas_amendment_charge` whenever the effective day fell inside a charge's term,
 so a capacity charge over the trade's whole term blocked every effective day.
 
-A capacity charge has a row for each calendar month it covers (D450), so an
-effective day that is the first day of a month starts a row. The refusal now
-applies only when the effective day falls inside a row: inside the charge's
-term and not the first day of a month. A lump sum's one row covers one gas day,
+The refusal now applies only when one of the charge's retained payment rows
+holds the effective day. A capacity charge has a row for each calendar month it
+covers (D450), clipped to its term, so inside the term only the first day of a
+month starts a row. A lump sum's one row covers one gas day,
 so no effective day falls inside it: one before the effective day stays with
 the kept binding, and one on or after it is replaced by the stated terms, like
 every other term.
@@ -9101,13 +9202,27 @@ every other term.
 A charge the effective day cuts between its rows is stated again under its
 code from that day, to the same end, with the same basis, direction, rate,
 daily quantity, payment day and convention, valuation assignment and clock
-side; otherwise the amendment refuses with `gas_amendment_charge_terms`. The
+side; otherwise the amendment refuses with `gas_amendment_charge_terms`. A cut
+charge clocked on a physical side that has ended by the effective day cannot be
+stated again, because that side is not, and refuses with
+`gas_amendment_charge_clock`; an effective day on or before that side's last
+gas day can still be chosen. The
 valuation assignment holds the quote, currency and clock, and the trade's
 definition revision is already retained (`gas_amendment_binding`). The
 calendar bindings are not compared: a capacity payment is not adjusted for
-holidays. The kept binding keeps the rows before the effective day, valued and
+holidays, so the restated charge is economically unchanged rather than
+identical. The kept binding keeps the rows before the effective day, valued and
 paid as booked; the successor holds the rows from it, with its own occurrence
 numbers. Together the bindings owe what the uncut charge owed.
+
+The ticket's amendment preview asks the amendment refusal, which knows only the
+retained terms and the effective day: a day inside a row and an ended clock side
+show there. Whether the stated terms carry a cut charge again is checked when
+the amendment is recorded, as whether they carry each running physical side
+again already was (`gas_amendment_term`). That check reads the successor's
+component terms, which exist only once the writer has derived them from the
+staged schedules; the preview neither writes nor repeats that derivation, so it
+can show a valuation of terms that recording then refuses by name.
 
 Rejected. Dividing a row that holds the effective day by days: it would invent a
 proration the charge does not state. Keeping such a row whole on one binding:

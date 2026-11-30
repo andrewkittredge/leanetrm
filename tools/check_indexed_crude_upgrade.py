@@ -73,11 +73,28 @@ def run_checks(url, query, manifest, migrations):
             result[table] = query(f"SELECT coalesce(jsonb_agg({projection} ORDER BY {projection}::text),'[]'::jsonb)::text FROM trading.{table} t WHERE catalog_id='{cat}';")
         return result
     before = retained_rows()
+    indexed_retry = None
     for migration in migrations:
         if migration.name.startswith('0423_'):
             check_lifecycle_guard(query, migration)
+        if migration.name.startswith('0431_'):
+            from check_fact_anchor_upgrade import run_checks as guards
+            guards(query,migration,number='0431',guard='crude_payment_allocation_upgrade',signatures=(
+                'trading.crude_indexed_open(uuid,uuid)','trading.crude_indexed_fact(jsonb)',
+                'trading.crude_indexed_candidate(uuid,text,jsonb,timestamp with time zone,uuid)',
+                'security.record_crude_indexed_cash(uuid,text,jsonb,timestamp with time zone,uuid)',
+                'security.read_crude_indexed_cash(uuid,uuid)'))
+            indexed_retry = indexed_predecessor(c, query, manifest, context, body)
+            indexed_before = query(f"SELECT jsonb_agg(to_jsonb(p) ORDER BY id)::text FROM trading.crude_indexed_payments p WHERE catalog_id='{cat}'")
         query(migration.read_text())
-    assert retained_rows() == before, 'Upgrade changed predecessor facts or retained executable bytes'
+        if migration.name.startswith('0431_'):
+            assert query(f"SELECT jsonb_agg(to_jsonb(p) ORDER BY id)::text FROM trading.crude_indexed_payments p WHERE catalog_id='{cat}'") == indexed_before
+    after = retained_rows()
+    for table, rows in before.items():
+        assert all(row in json.loads(after[table]) for row in json.loads(rows)), 'Upgrade changed predecessor facts or retained executable bytes'
+    if indexed_retry:
+        request, outcome = indexed_retry
+        assert c.call('crude/indexed/payment', request) == outcome, 'The typed API changed a predecessor raw command retry'
     for sql, outcome in requests:
         assert json.loads(runtime_query(query, manifest, sql)) == outcome, 'Upgrade changed the first command outcome'
     # The new API reads the original certified context and the original cash result.
@@ -91,3 +108,34 @@ def run_checks(url, query, manifest, migrations):
     old = c.call('crude/operations/read', dict(context=dict(snapshotId=frame_after['id'], convention=context['convention'], knowledgeMode='retained', contextId=retained['contextId']), tradeId=trade))
     assert old['balances']['cash'][0]['paid'] == '-60000' and old['balances']['cash'][0]['outstanding'] == '-10000', old['balances']
     print('PASS indexed crude populated upgrade: predecessor receipt/invoice/payment, exact programs, historical cash and command replay preserved', flush=True)
+
+
+def indexed_predecessor(c, query, manifest, context, fixed):
+    """Retain a pre-allocation payment with the original accepted raw wire form."""
+    catalog = c.call('crude/catalog', context)
+    def source(name):
+        row = next(s for s in catalog['assessment']['sources'] if s['curve'] == name)
+        return {k: row[k] for k in ('curve', 'contractId', 'seriesId')}
+    clock = next(s['reference'] for s in catalog['assessment']['clocks'] if s['reference']['code'] == 'test_utc')
+    calendar = dict(revision=clock['revision'], code='test_utc_every_day')
+    terms = {**fixed, 'operationId': str(uuid4()), 'profile': 'physical_crude_monthly_assessment_v1', 'fixedPrice': None,
+             'paymentAt': '2021-02-05T00:00:00Z', 'considerationCalendarPolicy': side_calendar_policy(calendar, delivery=True, observation=True, payment=True),
+             'assessment': dict(pricingMonth='2021-01-01', publicationClock=clock, publicationTime='12:00',
+                                assessment=source('synthetic_crude_assessment'), forecasts=[dict(day=f'2021-01-{d:02d}', source=source('synthetic_crude_forecast')) for d in range(1,32)],
+                                differential='2', provisionalPrice='75', provisionalDueAt='2021-02-02T00:00:00Z')}
+    trade = c.call('crude/book', terms)['tradeId']; cat = manifest['catalogId']; version = 0
+    def record(kind, **fields):
+        nonlocal version
+        request = dict(context=dict(convention='facility_business_date_end_utc_v1', effectiveOn='2021-01-15', knowledgeMode='current', retained=None),
+                       tradeId=trade.upper(), expectedRevision=1, expectedVersion=version, operationId=str(uuid4()).upper(), businessKey='synthetic_upgrade_'+kind,
+                       profile='crude_indexed_receipt_cash_v1', effectiveAt='2021-01-15T12:00:00Z', evidence='Synthetic predecessor wire form', **fields)
+        cut = capture_context(query, manifest, '2021-01-15')
+        preview = json.loads(runtime_query(query, manifest, f"SELECT security.preview_crude_indexed_cash('{cat}','{kind}','{json.dumps(request)}','2021-01-15T23:00:00Z','{cut}')::text;"))
+        request['previewHash'] = preview['previewHash']
+        outcome = json.loads(runtime_query(query, manifest, f"SELECT security.record_crude_indexed_cash('{cat}','{kind}','{json.dumps(request)}','2021-01-15T23:00:00Z','{cut}')::text;"))
+        version += 1
+        return request, outcome
+    _, receipt = record('receipt', quantity='1000', titleTransferred=True)
+    _, determination = record('determination', receiptId=receipt['eventId'], stage='provisional', dueAt='2021-02-02T00:00:00Z')
+    record('document', determinationIds=[determination['eventId']], adjusts=[])
+    return record('payment', determinationId=determination['eventId'].upper(), amount=-60000)

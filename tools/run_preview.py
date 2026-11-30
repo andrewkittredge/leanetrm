@@ -55,6 +55,14 @@ def measure_worker(command, cwd, env, timeout):
             # Accept this final zero only when our child has actually exited;
             # a continuing worker must still provide a valid measurement.
             finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            if sample.returncode == 0 and first is not None and rss == 0 and state in ('R', 'D') and not finished:
+                # Pages may disappear just before waitpid can reap the child. Confirm
+                # exit within one second and the workload deadline; never skip a live lost sample.
+                try:
+                    process.wait(timeout=max(0, min(1, deadline-time.monotonic())))
+                    finished = True
+                except subprocess.TimeoutExpired:
+                    pass
             if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')
@@ -135,7 +143,7 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
-    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time the streamed Blotter against trading/workspace in the seeded standard example, then with one twenty-year hourly PPA, and write a JSON report to --output')
+    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
     parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
@@ -432,13 +440,20 @@ def main():
                 reference,market,security,manifest=add_in_term_fixture(reference,market,security,manifest)
         swing_chain=[]
         crude_indexed_chain=[]
+        lng_cash_chain=[]
         swing_successors=[]
         operating_predecessors=None
         query((ROOT/'db/bootstrap.sql').read_text())
         for migration in sorted((ROOT/'db/migrations').glob('[0-9][0-9][0-9][0-9]_*.sql')):
-            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424'):
+            if args.lng_cargo_check and migration.name[:4] in ('0433','0434','0435'):
+                lng_cash_chain.append(migration)
+                continue
+            if args.indexed_crude_check and migration.name[:4] in ('0420','0421','0422','0423','0424','0431'):
                 crude_indexed_chain.append(migration)
                 continue
+            if migration.name.startswith('0432_'):
+                from check_fact_anchor_upgrade import run_checks as physical_cash_guard
+                physical_cash_guard(query,migration,number='0432',guard='physical_cash_assistant_upgrade',signatures=('assistant.pin_turn(uuid,bytea,date,jsonb)',))
             if args.assistant_workspace_check and migration.name=='0415_assistant_page_identities.sql':
                 from check_fact_anchor_upgrade import run_checks as check_assistant_page_upgrade
                 check_assistant_page_upgrade(query,migration,number='0415',guard='assistant_page_identity_upgrade',
@@ -1067,7 +1082,7 @@ def main():
         frozen_dll=temporary/'api'/dll.name
         log=(temporary/'app.log').open('w')
         api_env=app_env
-        if args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
+        if args.indexed_crude_check or args.lng_cargo_check or args.physical_assistant_check or args.assistant_check or args.provider_adapters_check or args.assistant_workspace_check or args.assistant_runtime_check or args.assistant_browser_check or args.exchange_check:
             # Provider tests reach a loopback fake provider through the check endpoint, and every proxy
             # setting names a trap that no request may reach (docs/ai-assistant.md §5.2, §13).
             from fake_model_provider import FakeProvider,Trap
@@ -1266,6 +1281,8 @@ def main():
                 check_lng_schema(query)
                 check_lng_resolution(query,manifest)
                 lng_receipt=check_lng(url,query,manifest)
+                from check_lng_certified_upgrade import run_checks as check_lng_cash_upgrade
+                check_lng_cash_upgrade(url,query,manifest,lng_receipt,lng_cash_chain)
                 from check_side_schedule_inspection import check_physical
                 check_physical(url,query,manifest,lng_receipt,'physical_lng',[539000,-490000])
                 lng_admission=temporary/'lng-admission.json'
@@ -1274,10 +1291,15 @@ def main():
                 from check_lng_cargo_schema import run_booking_authority_check
                 run_booking_authority_check(query,manifest,psql,env,lng_receipt)
                 from check_lng_portfolio import run_checks as check_lng_portfolio
-                check_lng_portfolio(url,lng_receipt,run_worker=risk_worker_runner(),query=query,manifest=manifest)
+                lng_risk_worker=risk_worker_runner()
+                check_lng_portfolio(url,lng_receipt,run_worker=lng_risk_worker,query=query,manifest=manifest)
                 if args.browser_check:
                     target=temporary/'browser-target.json';target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
-                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--physical-lng'],cwd=ROOT,env=env,check=True,timeout=180)
+                    subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--physical-lng'],cwd=ROOT,env=env,check=True,timeout=600)
+                from check_lng_certified_cash import run_checks as check_lng_certified_cash
+                from check_lng_cash_assistant import run_checks as check_lng_cash_assistant
+                check_lng_certified_cash(url,query,manifest,lng_receipt,run_worker=lng_risk_worker,
+                    run_assistant=lambda booking:check_lng_cash_assistant(url,query,manifest,fake_provider,booking))
                 from check_lng_retained import run_checks as check_lng_retained
                 check_lng_retained(url,query,manifest,lng_receipt)
             elif args.physical_crude_check:
@@ -1311,8 +1333,14 @@ def main():
                 check_crude_portfolio(url,crude_receipt,run_worker=crude_risk_worker)
                 if args.indexed_crude_check:
                     from check_indexed_crude import run_checks as check_indexed_crude
-                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker)
-                if args.browser_check:
+                    def indexed_browser(control):
+                        target=temporary/'browser-target.json'
+                        target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id,'indexedPriceControl':control}))
+                        subprocess.run(['node',str(ROOT/'tests/browser/run.mjs'),str(target),str(args.browser.resolve()),'--indexed-crude'],cwd=ROOT,env={**env,'OPENETRM_BROWSER_ACTION_WAIT_MS':'30000'},check=True,timeout=900)
+                    from check_indexed_crude_assistant import run_checks as indexed_assistant
+                    check_indexed_crude(url,query,manifest,run_worker=crude_risk_worker,run_browser=indexed_browser if args.browser_check else None,
+                        run_assistant=lambda booking:indexed_assistant(url,query,manifest,fake_provider,booking))
+                if args.browser_check and not args.indexed_crude_check:
                     target=temporary/'browser-target.json'
                     target.write_text(json.dumps({'suite':'business_browser_v1','url':url,'runId':run_id}))
                     # Full-page recovery scenarios repeatedly reload facts and valuation for the accumulated fixture.
@@ -1636,7 +1664,7 @@ def main():
                 print(json.dumps(run_benchmark(url,query,dotnet,child.pid),indent=2),flush=True)
             elif args.blotter_stream_benchmark:
                 from benchmark_blotter_stream import run_benchmark as run_blotter_stream_benchmark
-                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve(),browser=args.browser)
             elif args.usage_benchmark:
                 from benchmark_usage import run_benchmark as run_usage_benchmark
                 print(json.dumps(run_usage_benchmark(url,query,psql,manifest,app_env,dotnet,child.pid),indent=2),flush=True)
@@ -1648,7 +1676,7 @@ def main():
                 check_close_risk(url,query,manifest,dotnet,temporary,app_env,psql,env)
             elif args.ppa_bookings_check:
                 from check_ppa_portfolio import run_checks as check_ppa_portfolio
-                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env)
+                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env,psql,env)
                 from check_ppa_bookings_http import run_checks as check_ppa_bookings_http
                 check_ppa_bookings_http(url,query,manifest,benchmark=args.ppa_http_benchmark,api_pid=child.pid,dotnet=dotnet)
                 from check_ppa_ui_http import run_checks as check_ppa_ui_http

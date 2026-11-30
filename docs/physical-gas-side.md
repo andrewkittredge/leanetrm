@@ -520,12 +520,18 @@ at another point, pipeline or unit and the account's terms run into the new
 terms, the amendment refuses (`gas_amendment_service_pool`). An account opened
 after an amendment stays on its own binding.
 
-A retained charge is cut only between its rows (D485). A capacity charge's rows
-are its calendar months, so an effective day inside its term must be the first
-day of a month (`gas_amendment_charge` otherwise). The stated terms carry a cut
-charge again under its code from the effective day, to the same end and with
-the same terms (`gas_amendment_charge_terms` otherwise); its earlier rows stay
-with the kept binding. A lump sum covers one gas day and is never cut.
+A retained charge is cut only between its rows (D488). A capacity charge's rows
+are its calendar months, clipped to its term, so an effective day inside its
+term must be the first day of a month (`gas_amendment_charge` otherwise). The
+stated terms carry a cut charge again under its code from the effective day, to
+the same end and economically unchanged: the same basis, direction, rate, daily
+quantity, payment terms, valuation assignment and clock side; its calendar
+bindings are not compared (`gas_amendment_charge_terms` otherwise). A cut
+charge clocked on a side that has ended by the effective day refuses
+(`gas_amendment_charge_clock`). Its earlier rows stay with the kept binding. A
+lump sum covers one gas day and is never cut. The ticket's preview shows the
+first two refusals; whether the stated terms carry the charge again is checked
+when the amendment is recorded.
 
 Any read that names an amended trade without a binding refuses it. A retained
 binding's schedule view is not drawn, and it still needs market inputs for the

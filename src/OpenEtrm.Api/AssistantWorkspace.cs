@@ -120,6 +120,7 @@ internal sealed class AssistantWorkspace(PreviewDatabase database,string scope,s
     {
         if(value is null)return;
         type=Nullable.GetUnderlyingType(type)??type;
+        type=AssistantOperations.BodyContract(type);
         if(type==typeof(ScheduleContext)&&certificate is not null)
         {
             if(!certificate.HasSameCoordinates(value.Deserialize<ScheduleContext>(JsonSerializerOptions.Web)))throw new ToolRefusal("operation_context_mismatch");
@@ -318,7 +319,7 @@ internal sealed class AssistantWorkspace(PreviewDatabase database,string scope,s
 
     internal static void RequireFacilityContext(AssistantOperation operation,AssistantOperationInput request,ScheduleContext? certificate,bool command)
     {
-        if(!operation.Path.StartsWith("facilities/quantities/",StringComparison.Ordinal)||operation.Path.EndsWith("/status",StringComparison.Ordinal))return;
+        if(!(operation.Path.StartsWith("facilities/quantities/",StringComparison.Ordinal)||operation.ReviewedOperatingCash)||operation.Path.EndsWith("/status",StringComparison.Ordinal))return;
         if(certificate is null||request.Body?["context"] is not JsonObject context||
             context["effectiveOn"]?.GetValue<string>()!=certificate.EffectiveOn||
             context["knowledgeMode"]?.GetValue<string>()!=(command?"current":"retained")||
@@ -400,8 +401,10 @@ internal sealed class AssistantWorkspace(PreviewDatabase database,string scope,s
         var operation=AssistantOperations.Find(input.GetProperty("operation").GetString()!)??throw new ToolRefusal("operation_unavailable");
         if(!operation.RequiresApproval)throw new ToolRefusal("approval_required");
         var request=Input(ParseInput(input.GetProperty("inputJson").GetString()!));
-        // A command's own request identity is application-generated and stable across lost responses and retries.
-        if(request.Body is JsonObject body)
+        // Reviewed operating cash hashes cover the operation identity reviewed by the native
+        // preview. Keep that identity; replacing it would invalidate the approval.
+        // Other commands retain their application-generated stable approval id.
+        if(!operation.ReviewedOperatingCash&&request.Body is JsonObject body)
             foreach(var key in new[]{"operationId","requestId"})if(body.ContainsKey(key))body[key]=AgentTools.NameUuid(turn,"approved:"+step.ToString(CultureInfo.InvariantCulture)).ToString();
         return new(){["operation"]=operation.Id,["page"]=operation.Page,["body"]=request.Body,["parameters"]=request.Parameters,
             ["context"]=JsonNode.Parse(recorded.GetProperty("context").GetRawText()),["status"]="awaiting_user_approval"};

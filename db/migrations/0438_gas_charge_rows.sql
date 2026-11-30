@@ -1,6 +1,7 @@
--- D485: a running amendment tests each row of a retained charge, not its whole term. A capacity charge's rows are its
--- calendar months, so an effective day that starts a month cuts the charge between rows: its earlier rows stay with the
--- kept binding, and the stated terms carry it again from that day, unchanged, to its end. A day inside a row still refuses.
+-- D488: a running amendment tests each row of a retained charge, not its whole term. An effective day that starts a row cuts
+-- the charge between rows: its earlier rows stay with the kept binding, and the stated terms carry it again from that day,
+-- economically unchanged, to its end. A day inside a row still refuses, and so does a cut charge clocked on a physical side
+-- that has ended by the effective day.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -12,8 +13,19 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','98caab04be80fc51f89dbea23b1f7f321bdb64c56c50d003f1330695b40a0c74',jsonb_build_array(
     jsonb_build_array($b$WHERE NOT asked AND m.role='charge' AND m.delivery_from<effective AND effective<m.delivery_to AND(b.coverage_to IS NULL OR effective<b.coverage_to))$b$,
      $a$WHERE NOT asked AND m.role='charge' AND m.delivery_from<effective AND effective<m.delivery_to AND(b.coverage_to IS NULL OR effective<b.coverage_to)
-   -- A capacity charge has a row for each calendar month it covers, so a day that starts a month starts a row.
-   AND NOT(m.charge_basis='capacity' AND extract(day FROM effective)=1))$a$))),
+   -- The charge is cut only between its rows: the effective day refuses when one of the charge's payment rows holds it.
+   AND EXISTS(SELECT 1 FROM trading.instrument_side_schedules s JOIN trading.side_schedule_rows r ON(r.catalog_id,r.schedule_id)=(s.catalog_id,s.schedule_id)
+    WHERE(s.catalog_id,s.instrument_id,s.slot)=(m.catalog_id,m.instrument_id,m.slot) AND r.operation='output_guard' AND r.grid_ordinal IS NULL
+     AND r.local_key='payment/'||r.payment_ordinal||'/value' AND r.delivery_from<effective AND effective<r.delivery_to))$a$),
+    jsonb_build_array($b$ THEN RETURN 'gas_amendment_charge';END IF;$b$,
+     $a$ THEN RETURN 'gas_amendment_charge';END IF;
+ -- A charge the effective day cuts is stated again with the physical side that clocks it. A side that has ended by that day
+ -- is not stated again, so a charge it clocks cannot be.
+ IF NOT asked AND EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b
+  JOIN trading.gas_component_terms m ON(m.catalog_id,m.instrument_id,m.role)=(b.catalog_id,b.instrument_id,'charge')
+  JOIN trading.gas_component_terms k ON(k.catalog_id,k.instrument_id,k.slot)=(m.catalog_id,m.instrument_id,m.clock_slot)
+  WHERE m.delivery_from<effective AND effective<m.delivery_to AND(b.coverage_to IS NULL OR effective<b.coverage_to) AND k.delivery_to<=effective)
+ THEN RETURN 'gas_amendment_charge_clock';END IF;$a$))),
   ('trading.require_gas_running_terms(uuid,uuid,integer,uuid,date)','a1908fd15d56deec4dd693d32bbc2ab303dd481d5a450ba8b1dbcc54c9975753',jsonb_build_array(
     jsonb_build_array($b$ THEN RAISE EXCEPTION 'gas_amendment_term';END IF;$b$,
      $a$ THEN RAISE EXCEPTION 'gas_amendment_term';END IF;

@@ -3,6 +3,9 @@ using System.Numerics;
 using OpenEtrm.MarketData;
 using OpenEtrm.Security;
 
+if(args is ["--ordered-calculation"]){OrderedCalculationChecks.Run();return;}
+if(args is ["--interval-parallel"]){IntervalParallelChecks.Run();return;}
+
 if(args is ["--crude-indexed-cash"]){CrudeIndexedCashChecks.Run();return;}
 if(args is ["--crude-assessment-side"]){CrudeAssessmentSideChecks.Run();return;}
 if(args is ["--instrument-schedule"]){InstrumentScheduleChecks.Run();return;}
@@ -79,6 +82,7 @@ if(args is ["--crude-inventory-sales"]){CrudeInventorySalesChecks.Run();return;}
 if(args is ["--crude-receipt-cash"]){CrudeReceiptCashChecks.Run();return;}
 if(args is ["--physical-crude-side"]){PhysicalCrudeSideChecks.Run();return;}
 if(args is ["--lng-cargo"]){LngCargoChecks.Run();return;}
+if(args is ["--lng-certified-cash"]){LngCertifiedCashChecks.Run();return;}
 if(args is ["--gas-delivery-operations"]){GasDeliveryOperationsChecks.Run();return;}
 if(args is ["--gas-cash-billing"]){GasCashBillingChecks.Run();return;}
 if(args is ["--gas-monthly-bill"]){GasMonthlyBillChecks.Run();return;}
@@ -226,6 +230,7 @@ StorageFacilityChecks.Run();
 CrudeInventorySalesChecks.Run();
 PhysicalCrudeSideChecks.Run();
 LngCargoChecks.Run();
+LngCertifiedCashChecks.Run();
 await ScheduleInputBatchChecks.Run();
 ThermalTollChecks.Run();
 SolarOutputChecks.Run();
@@ -631,6 +636,7 @@ passed += PpaContractChecks.Run();
 passed += PpaAcceptanceChecks.Run();
 passed += PpaSummaryChecks.Run();
 passed += PpaPreparationChecks.Run();
+IntervalParallelChecks.Run();
 SeriesIndexWorkChecks.Run();passed++;
 PpaNormalizationReuseChecks.Run();passed++;
 SeriesIndexAcceptanceChecks.Run();passed++;
