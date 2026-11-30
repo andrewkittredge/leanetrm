@@ -355,6 +355,8 @@ internal sealed class TradingPnlReport(PreviewDatabase database)
         return new{openingUnassessedDays=rows.Sum(r=>r.Accounting.OpeningUnassessedDays),closingUnassessedDays=rows.Sum(r=>r.Accounting.ClosingUnassessedDays),incomplete=rows.Any(r=>r.Accounting.Incomplete),openingValue=Money(Sum(rows,r=>r.Accounting.OpeningValue)),closingValue=Money(Sum(rows,r=>r.Accounting.ClosingValue)),
             valueMovement=Money(Sum(rows,r=>r.Accounting.ValueMovement)),cash=Money(Sum(rows,r=>r.Accounting.PeriodCash)),priorCash=Money(Sum(rows,r=>r.Accounting.PriorCashKnowledgeAdjustment)),
             transfers=Money(Sum(rows,r=>r.Accounting.NonEarningTransfers)),economicPnl=Money(Sum(rows,r=>r.Accounting.EconomicPnl)),
+            // Commission payments, stated apart and never part of economic P&L (D494).
+            commissions=Money(Sum(rows,r=>r.Accounting.CommissionPayments)),
             explained=explained.Amount is null?null:Money(explained.Amount),residual=Money(Sum(rows,r=>r.ResidualValueMovement)),unavailableEstimates=explained.Unavailable};
     }
     // The steps from zero to one currency's economic P&L, each of a kind: an opening Greek, the residual, period cash

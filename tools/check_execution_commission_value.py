@@ -226,4 +226,37 @@ def run_option_checks(url, query, manifest):
     check('a commission enters neither the option\'s value nor its premium\'s: both equal an identical trade without one',
           all(Decimal(of(charged, b)['presentValue']) == Decimal(of(free, b)['presentValue']) for b in ('optionInstrumentId', 'premiumInstrumentId')),
           [(of(charged, b)['presentValue'], of(free, b)['presentValue']) for b in ('optionInstrumentId', 'premiumInstrumentId')])
+    # The charged option's fee is paid at the close, and both trades' premiums are paid then too. The trading P&L report states
+    # the fee apart: its economic P&L and period cash are the uncharged twin's, and only the commissions figure differs.
+    owed = format(-Decimal(premium) * Decimal(option['multiplier']) * 2, 'f')
+    for booked in (charged, free):
+        c.call('cash-payments/record', {'snapshotId': frame['id'], 'knowledgeMode': 'current', 'operationId': str(uuid4()), 'allocationId': str(uuid4()),
+                                        'tradeId': booked['tradeId'], 'bindingId': booked['premiumInstrumentId'], 'expectedRevision': 0,
+                                        'paidAt': frame['at'].replace('+00:00', 'Z'), 'amount': owed, 'policy': 'explicit_paid_cash_nominal_due_v1'})
+    c.call('cash-payments/record', {'snapshotId': frame['id'], 'knowledgeMode': 'current', 'operationId': str(uuid4()), 'allocationId': str(uuid4()),
+                                    'tradeId': charged['tradeId'], 'bindingId': held['commissions'][0]['cash'], 'expectedRevision': 0,
+                                    'paidAt': frame['at'].replace('+00:00', 'Z'), 'amount': '-1', 'policy': 'explicit_paid_cash_nominal_due_v1'})
+    from check_recorded_cash import working_frame_at
+    c.call('profile', {'profile': 'risk'})
+    policies = c.call('portfolio/pnl/policies')
+    clock, = [k for k in policies['clocks'] if k['ianaZone'] == 'America/New_York']
+    earlier = working_frame_at(c.call('workspace'), '2026-10-13T16:00:00Z')
+    cutoff = c.call('options/catalog', context)['context']['knownAt']
+    endpoint = lambda f: {'snapshotId': f['id'], 'convention': TRADING, 'knowledgeMode': 'at'}
+
+    def pnl(trade):
+        return c.call('portfolio/pnl/run', {'opening': endpoint(earlier), 'closing': endpoint(frame), 'knownAt': cutoff, 'bookIds': [book], 'portfolioIds': [],
+                                            'tradeIds': [trade], 'accountingPolicy': policies['accounting'], 'attributionPolicy': policies['attribution'],
+                                            'factorPolicy': policies['factors'], 'factorBump': policies['factorBump']['offered'],
+                                            'time': {'mode': 'one_calendar_day_model_decay_v1', 'policy': policies['clockPolicy'], 'clock': clock}},
+                      timeout=300)['report']
+    with_fee, without = pnl(charged['tradeId']), pnl(free['tradeId'])
+    totals = lambda report: report['totals'][0]['values']
+    fee_rows = [p for p in with_fee['positions'] if p['position']['bindingId'] == held['commissions'][0]['cash']]
+    check('a paid commission is stated apart in the trading P&L report and changes no economic P&L or period cash',
+          Fraction(totals(with_fee)['commissions']['amount']) == -1 and Fraction(totals(without)['commissions']['amount']) == 0
+          and Fraction(totals(without)['cash']['amount']) == Fraction(owed)
+          and all(Fraction(totals(with_fee)[k]['amount']) == Fraction(totals(without)[k]['amount']) for k in ('economicPnl', 'cash', 'priorCash'))
+          and len(fee_rows) == 1 and fee_rows[0]['state'] == 'cash_only' and Fraction(fee_rows[0]['values']['economicPnl']['amount']) == 0,
+          (totals(with_fee), totals(without), fee_rows))
     print(f'PASS commission value: {passed()} option checks', flush=True)

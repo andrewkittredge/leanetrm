@@ -9219,8 +9219,11 @@ amount enters it.
   both contribute; an option's line is on its option row, and its premium row
   has none.
 
-The trading P&L report has no commission line. Like every recorded trade cash
-payment in its books, a commission payment enters that report's period cash;
-whether the report should state commissions apart is not yet selected.
+The trading P&L report states commission payments apart, as the owner selected
+the same day: a payment on a commission's cash binding is never period cash,
+prior-cash correction or economic P&L. Each holding and currency total states
+the change in commission payments recognized between the two dates. Whether a
+payment is a commission follows from its binding, which is fixed when the
+binding becomes known, so both dates of a report agree on it.
 
 See [execution commissions](execution-commissions.md#cash-value-and-pl).
