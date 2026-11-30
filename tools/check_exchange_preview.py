@@ -2,6 +2,7 @@
 from decimal import Decimal
 from uuid import uuid4
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers_sql, futures_brokers
 
 def run_checks(url,query=None,manifest=None):
     base=PreviewClient(url);base.bootstrap();base.call('profile',{'profile':'trader'})
@@ -62,6 +63,7 @@ def run_checks(url,query=None,manifest=None):
         body={'operationId':str(uuid4()),**context,'bookId':catalog['books'][n%2]['id'],'curve':curve,'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],
               'lots':str(lots),'executionPrice':str(execution),'legalEntityId':catalog['legalEntities'][0]['id'],'legalEntityRevision':catalog['legalEntities'][0]['revision'],
               'counterpartyId':catalog['counterparties'][0]['id'],'counterpartyRevision':catalog['counterparties'][0]['revision']}
+        body.update(futures_brokers(body))
         saved=c.call('futures/book',body);assert saved==c.call('futures/book',body)
         expected[saved['tradeId']]={'quantity':lots*Decimal(size),'pnl':lots*Decimal(size)*tick,'body':body,'contract':contract}
     holdings=c.call('futures/holdings',context)['holdings'];assert len(holdings)==13
@@ -175,8 +177,8 @@ def run_checks(url,query=None,manifest=None):
               ALTER TABLE ref_data.futures_product_terms ENABLE TRIGGER frozen_definition;
               SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');
               DO $$ BEGIN
-                PERFORM security.book_futures_with_parties('{manifest['catalogId']}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}',
-                  'ice_wah','{body['contractId']}','{frame['at']}',NULL,1,{body['executionPrice']},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{booking}'::jsonb);
+                PERFORM security.book_futures_with_brokers('{manifest['catalogId']}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}',
+                  'ice_wah','{body['contractId']}','{frame['at']}',NULL,1,{body['executionPrice']},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,'{booking}'::jsonb,'{futures_brokers_sql(booking)}'::jsonb);
                 RAISE EXCEPTION 'Expected canonical-profile rejection';
               EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'futures_definition' THEN RAISE;END IF;END $$;ROLLBACK;""")
         print('PASS SQL boundary: missing/incompatible canonical profiles reject through raw authorized booking; exact reference tables force RLS and runtime cannot rewrite verified identity.',flush=True)

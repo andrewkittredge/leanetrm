@@ -6,8 +6,9 @@ SELECT pg_advisory_xact_lock(730849102);
 SELECT 1 FROM security.epoch WHERE id=true FOR UPDATE;
 INSERT INTO security.permissions VALUES('ManageNettingAgreements'),('RecordNetSettlements');
 INSERT INTO security.roles VALUES(gen_random_uuid(),'netting_agreement_admin','Netting agreement setup'),(gen_random_uuid(),'netting_operator','Net settlement operations');
-INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadMarketData','ReadTrades','AmendTrade','ManageNettingAgreements'])p WHERE code='netting_agreement_admin';
-INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadMarketData','ReadTrades','AmendTrade','RecordNetSettlements'])p WHERE code='netting_operator';
+-- Human trade readers retain the mixed-book read prerequisites selected by D444/D460.
+INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadMarketData','ReadTrades','AmendTrade','ReadPhysical','ReadRecInventory','ReadGasOwnedHoldings','ManageNettingAgreements'])p WHERE code='netting_agreement_admin';
+INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadMarketData','ReadTrades','AmendTrade','ReadPhysical','ReadRecInventory','ReadGasOwnedHoldings','RecordNetSettlements'])p WHERE code='netting_operator';
 -- Roles are opt-in; no existing principal receives these capabilities.
 ALTER TABLE security.request_contexts ADD COLUMN netting_catalog_id uuid,ADD COLUMN netting_operation_id uuid,ADD COLUMN netting_permission text,ADD COLUMN netting_until timestamptz,ADD COLUMN netting_check_source boolean;
 CREATE TABLE settlement_data.netting_sources(

@@ -1,7 +1,7 @@
 # Cross trade netting and cross margining design
 
-Status: D494 implements the bounded [cross-trade swap payment-netting phase](cross-trade-swap-netting.md)
-on this branch, including its shared-table workspace. Bilateral portfolio margin,
+Status: D497 implements the bounded [cross-trade swap payment-netting phase](cross-trade-swap-netting.md)
+including its shared-table workspace. Bilateral portfolio margin,
 collateral/calls and cleared-account margin remain proposals, delivered in separate
 phases under the [implementation plan](cross-trade-netting-margin-plan.md).
 The implemented contract governs current APIs and behavior; proposed object names,
@@ -45,7 +45,7 @@ clearing accounts, eligible product groups, internal estimates and reconciliatio
 to externally stated requirements. An internal estimate must never be presented
 as an official clearing or regulatory requirement.
 
-The payment rows below describe the selected D494 scope. Margin rows remain
+The payment rows below describe the selected D497 scope. Margin rows remain
 proposed choices that must be resolved in versioned terms before implementation.
 
 | Decision | Selected payment contract or proposed margin contract | Extension requiring another decision |
@@ -447,7 +447,7 @@ not presented as complete. Errors must not disclose hidden identities or amounts
 Reading an accepted group record likewise requires complete current source
 authority in the first release; finer redaction needs a separately defined policy.
 
-D494 implements separate `ManageNettingAgreements` and `RecordNetSettlements`
+D497 implements separate `ManageNettingAgreements` and `RecordNetSettlements`
 capabilities through opt-in roles. Separate margin/program maintenance,
 calculation, call and collateral capabilities remain proposed. Existing trade
 read/write rights remain necessary and no migration grants new capabilities by

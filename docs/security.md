@@ -103,6 +103,13 @@ setup hold `RecordGasOwnedHoldings`, and Gas service setup holds
 role. Migration 0414 adds the two [issue report](issue-reports.md) capabilities (D467):
 the six human role templates of migration 0003 hold `SubmitIssueReports`, Access
 administrator holds `ManageIssueReporting`, and no agent role holds either.
+Migration 0445 adds the opt-in Netting agreement setup and Net settlement
+operations roles (D497). Each has market/trade reads and `AmendTrade`, plus its
+separate netting capability. D444/D460's human trade-reader prerequisites also
+supply `ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings`; these roles
+receive no physical, REC or owned-gas write/setup capability and no automatic
+principal assignment. See the [netting contract](cross-trade-swap-netting.md).
+
 Users & access serves role names/permissions from the stored catalog.
 
 The initial role-grant trigger kept the agent reader role to agent principals and

@@ -11,7 +11,7 @@ from uuid import uuid4
 from check_reference_editing import main
 from check_lifecycle_actions import fixture as source_fixture
 from check_lifecycle_actions import upgrade_checks as source_upgrades
-from preview_fixture import catalogue_fixture
+from preview_fixture import catalogue_fixture, futures_brokers_sql
 from economic_worker_fixture import provision,run_saved
 from role_fixture import hold_without, person
 
@@ -118,10 +118,10 @@ def checks(query,manifest,*,economic=False,native_child=False,solved=False,margi
     entity=query(f"SELECT id FROM trading.legal_entities WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
-    option=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',2,0.1,'2026-10-30',"
-        f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;"))
-    foreign=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',1,0.1,'2026-10-30',"
-        f"'premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;"))
+    option=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',2,0.1,'2026-10-30',"
+        f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
+    foreign=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',1,0.1,'2026-10-30',"
+        f"'premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     contract,expiry=query(f"SELECT id||'|'||to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM market_data.contracts WHERE(catalog_id,revision_id,futures_series_code)=('{catalog}','{manifest['revisionId']}','ice_cfb_20261101');").split('|')
     margin=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='ice_cfb',referenceCatalogId=manifest['referenceCatalogId'],
         referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',opening='include_opening_instant',

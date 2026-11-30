@@ -139,15 +139,21 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
     print('PASS cross-trade ledger: one cash root, native conservation, full/partial/zero discharge, replay, allocation-only amendment and exact reversal',flush=True)
 
 def checks(query,manifest):
+    common={'ReadMarketData','ReadTrades','AmendTrade','ReadPhysical','ReadRecInventory','ReadGasOwnedHoldings'}
+    for role,capability in [('netting_agreement_admin','ManageNettingAgreements'),('netting_operator','RecordNetSettlements')]:
+        installed=set(query(f"SELECT p.permission FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id WHERE r.code='{role}';").split())
+        assert installed==common|{capability},(role,installed)
+        assert query(f"SELECT count(*) FROM security.role_grants g JOIN security.roles r ON r.id=g.role_id WHERE r.code='{role}';")=='0',role
+    print('PASS netting roles: exact human trade-reader prerequisites, separate mutation capabilities and no automatic assignments',flush=True)
     swaps(query,manifest,cross_trade_checks=cross)
 
 def upgrade(query,migration):
-    if migration.name.startswith('0442_'):
+    if migration.name.startswith('0446_'):
         from assistant_context import check_guard
         for signature in ('settlement_data.swap_state(uuid,uuid)','settlement_data.apply_swap_cash(uuid,uuid,uuid,integer,integer,uuid,timestamptz,jsonb,numeric,uuid,uuid,text,timestamptz,text,uuid,jsonb,text)'):
             changes=[(f"ALTER FUNCTION {signature} STABLE;",signature),(f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;",signature),
                 (f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;",signature)]
-            check_guard(query,migration.read_text(),'0442','cross_net_upgrade',changes)
+            check_guard(query,migration.read_text(),'0446','cross_net_upgrade',changes)
 
 
 if __name__=='__main__':main(checks,fixture_factory=fixture,before_migration=upgrade)

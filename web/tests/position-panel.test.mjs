@@ -90,6 +90,15 @@ test('the facts are the position\'s own price, mark, size and settlement, each i
  assert.deepEqual(positionSummary(settled,rows['TR-000002'],formats).facts.at(-1),{label:'Settlement',text:'Unprocessed',unit:null});
 });
 
+test('a future\'s commission line follows its facts, apart from its execution P&L, and says what it leaves out',()=>{
+ const commissions={complete:false,kinds:[{kind:'clearing_commission',status:'determined',reason:null},{kind:'execution_commission',status:'undetermined',reason:null}],
+  amounts:[{currencyReference:held['TR-000002'].currencyReference,currency:'USD',unpaid:'-1.24',paid:'-3.3'}]};
+ const shown=positionSummary({...held['TR-000002'],commissions},rows['TR-000002'],formats);
+ assert.deepEqual(shown.facts.slice(-3),[{label:'Commissions unpaid',text:'−1.24',unit:'USD'},{label:'Commissions paid',text:'−3.3',unit:'USD'},
+  {label:'Execution commission',text:'Not yet determined',unit:null}]);
+ assert.deepEqual(shown.value,summary('TR-000002').value);
+});
+
 test('Open curve refuses a shape of another market',()=>{
  assert.throws(()=>openCurveTarget(held['TR-000001'],rows['TR-000001'],shapeOf('gas_future')),{message:'The curve shape belongs to another market than the position.'});
 });

@@ -1,8 +1,8 @@
 # Delivery plan and acceptance criteria
 
-D494 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
-on this branch, with a Lifecycle workspace using shared filterable tables, row details,
-explicit allocation review and settlement repair/reversal. Publication/deployment
+D497 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
+with a Lifecycle workspace using shared filterable tables, row details,
+explicit allocation review and settlement repair/reversal. Deployment
 remains a separate step.
 The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
 margin, collateral operations and cleared-account margin as later phases.
@@ -74,8 +74,9 @@ products and workflows; its [pending section](../README.md#pending-merge) record
 the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
 gas amendment/payment extensions, close sweeps and preview startup fixes are now
 merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions (#415) and remaining profile-timezone instant fields/evidence (#416)
-are pending in [integration PR #417](https://github.com/zerodrift/leanetrm/pull/417).
+commissions merged in [#415](https://github.com/zerodrift/leanetrm/pull/415).
+Remaining profile-timezone instant fields/evidence (#416) are pending;
+[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) remains open.
 Their owning guides identify the PRs and remaining limits. Integrating a PR must
 reconcile those status statements
 under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
@@ -84,13 +85,13 @@ FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
 curve support does not establish those contracts or a performance-only blocker.
 See [power scope](power-curve-composition.md#iso-product-boundary).
-[Cross-trade swap payment netting](cross-trade-swap-netting.md) is implemented on
-this branch under D494. Bilateral assessments, margin calls/collateral and
+[Cross-trade swap payment netting](cross-trade-swap-netting.md) is implemented
+under D497. Bilateral assessments, margin calls/collateral and
 cleared-account margin remain separate proposed phases in the
 [delivery plan](cross-trade-netting-margin-plan.md). The
 [design](cross-trade-netting-margin-design.md) distinguishes the selected payment
-contract from later financial-policy choices. Merge, deployment and live adoption
-remain separate from this branch's implementation.
+contract from later financial-policy choices. Deployment and live adoption
+remain separate from implementation.
 
 Operating facilities presentation (D412): the exact-version table and selected
 facility schematics expose saved limits. Live operating telemetry, optimized
@@ -1582,12 +1583,15 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-Fee implementation is deferred: individual-execution and grouped-position fees
-need explicit calculation scope, periods, netting, tiers and allocation. Expected
-charges, statement evidence, adjustments and payments remain distinct; missing fee
-coverage is unknown. No unsupported fee controls or assumed rates are exposed.
+D494 selects broker commissions on futures and futures-option executions as the
+first fee consumer ([execution commissions](execution-commissions.md)); its
+status table records what is built. Other fees remain deferred: grouped-position
+fees need explicit calculation scope, periods, netting, tiers and allocation.
+Expected charges, statement evidence, adjustments and payments remain distinct;
+missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
-contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
+contracts. Existing execution-P&L diagnostics remain gross and exclude fees;
+D496 reports commissions beside them as unpaid and paid amounts per currency.
 
 Amount precision is now scoped to shared current deal presentation, with separate
 trade/fixed/floating role policies and optimistic version checks. The Profile
@@ -2547,7 +2551,7 @@ through S1–S6 (D215), with bounded local implementation and executable gates
 recorded there. Futures have a bounded [native margin and delivery lifecycle](lifecycle-delivery.md).
 Broader physical settlement remains open.
 D216 adds bounded closing-context new-trade/future-amendment reconciliation and
-explicit same-trade gross/net allocations. D494 adds the separate
+explicit same-trade gross/net allocations. D497 adds the separate
 [cross-trade swap payment-netting contract](cross-trade-swap-netting.md), retaining
 D216's original scope. Broader transformations and cross-currency netting remain
 unsupported; bilateral and cleared cross-margining are separate proposed phases.

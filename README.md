@@ -74,13 +74,13 @@ are included in the implemented inventory.
 - **Swap settlement:** opt-in immutable determinations, corrections, same-trade
   gross/net allocations, manual cash recording, reversals and a closing-context
   P&L bridge; see [the bounded lifecycle](docs/swap-settlement.md).
-- **Cross-trade swap netting (implemented on this branch):** explicit versioned
+- **Cross-trade swap netting:** explicit versioned
   agreements combine eligible obligations into one observed settlement, including
   partial and zero-net discharge, allocation repair and group reversal.
   **Lifecycle → Cross-trade netting** uses shared filterable, sortable tables for
   agreements, obligations and settlement history, with paging and row details.
   See the [implemented contract and workflow](docs/cross-trade-swap-netting.md).
-  Merge and deployment remain separate.
+  Deployment remains separate.
 - **Futures margin:** the explicitly selected native-margin profile retains
   determinations, corrections, variation-margin cash, partial payments and remaining
   value; see [the bounded lifecycle](docs/lifecycle-delivery.md)
@@ -485,16 +485,12 @@ statement reconciliation and financial-accounting work for each.
 
 ## Pending merge
 
-Open PR scope checked on **2026-11-30**. These features are included in the delivery
-inventory but are not yet claims about master or the hosted release.
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
-#415 and #416, including commission retry/upgrade compatibility fixes.
-
-- **Execution commissions:** clearing/executing broker references, versioned fee
-  schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
-  the Blotter and P&L, plus exercise/assignment fees, remains follow-up work.
-  [#415](https://github.com/zerodrift/leanetrm/pull/415).
+Open PR scope checked on **2026-11-30**. Execution commissions merged in
+[#415](https://github.com/zerodrift/leanetrm/pull/415); see the
+[implemented scope and remaining limits](docs/execution-commissions.md).
+[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) remains open
+and includes the pending profile-timezone work from #416. Open PRs do not
+establish merged or hosted-release capability.
 - **Profile timezone completion:** remaining instant controls and evidence labels
   use the selected profile timezone while preserving exact API instants. Ambiguous
   repeated hours require an explicit choice; contractual dates and market clocks
@@ -562,7 +558,7 @@ See [currency scope](docs/currency-and-price-units.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 
 **Cross-margining remains planned in separate bilateral and cleared phases.**
-Swap payment netting is implemented on this branch; it creates no margin
+Swap payment netting is implemented; it creates no margin
 assessment, margin call or collateral account. Bilateral work covers complete
 exposure, internal assessments, calls and cash collateral. Cleared work covers
 account/program eligibility, internal assessments and external requirement

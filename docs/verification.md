@@ -1,9 +1,9 @@
 # Local verification and continuous integration
 
-## Cross-trade swap payment netting (D494)
+## Cross-trade swap payment netting (D497)
 
-The [payment-netting contract](cross-trade-swap-netting.md) is implemented on this
-branch. Local synthetic qualification on 30 November 2026 used .NET SDK 10.0.402,
+The [payment-netting contract](cross-trade-swap-netting.md) is implemented.
+Local synthetic qualification on 30 November 2026 used .NET SDK 10.0.402,
 Node 24.22.0, Chromium and isolated, unmodified PostgreSQL 19.0 databases. The
 native netting and legacy swap suites also passed on PostgreSQL 18 before the
 last base reconciliation.
@@ -18,10 +18,18 @@ last base reconciliation.
 | Repository verification partition | Passed, including 230 Python checks, 36 settlement specification checks, standalone dependencies, process/browser ownership and check orchestration. The lifecycle partition invokes the cross-trade native runner. |
 | Documentation and UI inspection | Local links/heading references and whitespace checks passed; shared-table details and settlement review inspected at desktop and narrow widths. |
 
+After integrating the commission migrations from master, the netting migrations
+are 0445/0446. The netting native suite, all 50 operating-facility checks, REC
+inventory suite and repository partition passed again on PostgreSQL 19. All nine
+theme checks pass with the workspace using shared color tokens. The new
+role regression verifies the exact D444/D460 read prerequisites, separate netting
+capabilities and zero automatic assignments before synthetic fixture grants.
+
 Independent backend, async UI and documentation/release review findings are
 resolved. The guarded migration checks refuse helper drift; they do not establish
-a populated production upgrade or downgrade procedure. The full CI/release matrix,
-production rollout and workload qualification remain separate. Cross-margining,
+a populated production upgrade or downgrade procedure. Local checks do not replace
+the full CI/release matrix; production rollout and workload qualification remain
+separate. Cross-margining,
 collateral operations, official margin models and external payment execution are
 not implemented or qualified by this payment-netting slice.
 

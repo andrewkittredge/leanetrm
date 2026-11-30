@@ -246,10 +246,11 @@ All new tables use forced RLS and bounded authorized functions. Booking requires
 current trade authority; operating reads also require physical-read authority.
 Inventory read, evidence recording and account/destination configuration have
 separate `ReadRecInventory`, `RecordRecInventory` and `ConfigureRecInventory`
-capabilities. As installed (D460), every human role that reads trades holds the
+capabilities. As installed (D460/D497), every human role that reads trades holds the
 read: Trader, Risk analyst, Facility operations, Facility operating limits, Gas
 delivery operations, Gas service setup, Contracts administration, Counterparty
-credit, Trade confirmations and Trade supervisor. Facility operations records
+credit, Trade confirmations, Trade supervisor, Netting agreement setup and Net
+settlement operations. The netting roles only read inventory. Facility operations records
 evidence. Contracts administration sets up accounts and transfer destinations,
 because that form lists legal entities and counterparties only to a holder of
 `ReadTradeParties`, which the facility roles do not hold. The retirement form

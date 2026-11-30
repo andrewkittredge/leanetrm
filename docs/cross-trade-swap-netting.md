@@ -1,7 +1,7 @@
 # Cross-trade swap payment netting
 
-D494 selects `explicit_cross_trade_swap_net_v1` for a bounded payment-netting
-release. The implementation on this branch adds a managed calculation, native
+D497 selects `explicit_cross_trade_swap_net_v1` for a bounded payment-netting
+release. The implementation adds a managed calculation, native
 records, review/record/status operations and a Lifecycle actions workspace. It does not
 implement portfolio margin, collateral, close-out netting or automated payment
 execution. The [broader design](cross-trade-netting-margin-design.md) and
@@ -96,7 +96,10 @@ continues to apply to referenced members and sources.
 
 Two opt-in roles are available: `netting_agreement_admin` and `netting_operator`.
 They grant `ManageNettingAgreements` and `RecordNetSettlements`, respectively,
-with the existing read/trade-operation prerequisites. No existing principal is
+with the existing human trade-reader prerequisites: `ReadMarketData`, `ReadTrades`,
+`AmendTrade`, `ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings`
+(D444/D460). These reads allow complete mixed-book inspection; the netting roles
+grant no physical, REC or owned-gas mutation capabilities. No existing principal is
 automatically granted either role. The repository's catalogue permission model
 continues to apply; this feature does not introduce per-book ACLs.
 
@@ -116,8 +119,8 @@ working knowledge. Monetary values travel as exact strings. The managed backend
 calculates eligibility, balances, allocations and net totals. The implementation
 is in [CrossTradeNettingStore](../src/OpenEtrm.Api/CrossTradeNettingStore.cs),
 [CrossTradeSwapNetting](../src/OpenEtrm.MarketData/Trading/CrossTradeSwapNetting.cs)
-and migrations [0441](../db/migrations/0441_cross_trade_swap_netting.sql) and
-[0442](../db/migrations/0442_cross_trade_swap_settlement.sql).
+and migrations [0445](../db/migrations/0445_cross_trade_swap_netting.sql) and
+[0446](../db/migrations/0446_cross_trade_swap_settlement.sql).
 
 ### Workspace walkthrough
 
@@ -175,7 +178,8 @@ The [netting workspace](../web/src/cross-trade-netting.ts) uses the existing
 | Settlement history | The original payment, retained application revisions and permitted repair/reversal actions. |
 | Allocation history, within settlement details | One exact application revision, evidence, effective instant and its trade/obligation amount; events with no applications remain inspectable. |
 
-Each table supports text search, column filters, sorting and keyboard selection.
+The workspace uses the shared theme tokens for colors and contrast. Each table
+supports text search, column filters, sorting and keyboard selection.
 Lists with more than 25 rows use 25-row pages. Paging and filtering affect the
 already-authorized display, not financial eligibility or command membership.
 Within the mounted workspace, filters and column layouts survive form navigation
@@ -256,7 +260,7 @@ review findings concerning admission, history and asynchronous UI behavior have
 been resolved. These checks do not qualify later margin phases or an expired
 swap amendment through the existing fresh-instrument booking pricer.
 
-The [verification record](verification.md#cross-trade-swap-payment-netting-d494)
+The [verification record](verification.md#cross-trade-swap-payment-netting-d497)
 records the final PostgreSQL 19 and repository checks. Qualification is local.
 No live agreements, production migrations, external payments or margin models
 are activated by these changes.

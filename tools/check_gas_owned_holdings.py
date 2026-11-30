@@ -4,7 +4,7 @@ from uuid import uuid4
 from authority_wait import lock_holder
 
 from check_reference_editing import main
-from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
+from preview_fixture import catalogue_fixture, trade_booking, trading_fixture, futures_brokers_sql
 
 
 def checks(query, manifest, economic_worker=None, *, form_source_counterexamples=True):
@@ -312,8 +312,8 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
     multiplier=Decimal(query("SELECT q.multiplier FROM market_data.curves c JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)="
         f"(c.reference_catalog_id,c.reference_revision_id,c.quote_code) WHERE(c.catalog_id,c.revision_id,c.code)=('{catalog}','{manifest['revisionId']}','future');"))
     # A real zero-value trade in another book proves explicit trade-only scope.
-    filter_trade=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','d1000000-0000-0000-0000-000000000002',"
-        f"'{manifest['revisionId']}','future','{contract}','2020-12-19T15:00:00Z',NULL,1,{mark},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+    filter_trade=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','d1000000-0000-0000-0000-000000000002',"
+        f"'{manifest['revisionId']}','future','{contract}','2020-12-19T15:00:00Z',NULL,1,{mark},'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     margin_policy=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='future',
         referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],currency=terms['currency'],
         fromAt='2020-01-01T00:00:00Z',untilAt='2021-01-01T00:00:00Z',opening='include_opening_instant',increment='0.01',tie='to_even',

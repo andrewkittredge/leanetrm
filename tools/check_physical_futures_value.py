@@ -9,7 +9,7 @@ from uuid import uuid4
 from check_reference_editing import main
 from check_futures_physical_delivery import fixture as physical_fixture
 from futures_delivery_fixture import configure
-from preview_fixture import catalogue_fixture
+from preview_fixture import catalogue_fixture, futures_brokers_sql
 from rate_curve_fixture import discount_default
 from close_session_fixture import sql_session
 from check_risk_jobs_db import provision_worker
@@ -80,7 +80,7 @@ def checks(query,manifest,*,configuration_checks=None,option_value=None):
     booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
     if option_value is not None:
         return option_value(query,manifest,call,capture,delivery,margin,book,booking,contract,mark)
-    booked=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,policyId=margin['id'],policyRevision=1,contextId=capture(),asOf='2026-10-16T16:00:00Z',adoption='native_execution_inception_v1'))});")
     if configuration_checks is not None:
         configuration_checks(query,manifest,dict(bookId=book,booking=booking,booked=booked,margin=margin,delivery=delivery))

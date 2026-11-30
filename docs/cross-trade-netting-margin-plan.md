@@ -1,7 +1,7 @@
 # Cross trade netting and cross margining implementation plan
 
 Status: the bounded [cross-trade swap payment-netting workflow](cross-trade-swap-netting.md)
-is implemented on this branch under D494. Bilateral and cleared cross-margining remain
+is implemented under D497. Bilateral and cleared cross-margining remain
 separate planned deliveries. This plan tracks delivery of the
 [design](cross-trade-netting-margin-design.md); local checks do not authorize
 publication or production deployment.
@@ -9,8 +9,8 @@ publication or production deployment.
 | Phase | Current status |
 | --- | --- |
 | A — Executable contracts | Payment-netting policy selected; bilateral, collateral and clearing terms remain proposed. |
-| B — Cross-trade swap payment ledger | Implemented on this branch: exact agreements, native allocations, repairs, reversals and idempotent receipts. |
-| C — Settlement workspace | Implemented on this branch: shared-table inspection, agreement authoring, review/record/status and existing trade-ledger attribution. Broader reporting and release qualification remain work. |
+| B — Cross-trade swap payment ledger | Implemented: exact agreements, native allocations, repairs, reversals and idempotent receipts. |
+| C — Settlement workspace | Implemented: shared-table inspection, agreement authoring, review/record/status and existing trade-ledger attribution. Broader reporting and release qualification remain work. |
 | D — Bilateral assessments | Planned. No margin-set calculation or internal IM assessment is installed. |
 | E — Calls and cash collateral | Planned. No call/transfer/collateral workflow is installed. |
 | F — Cleared accounts | Planned. No account-level cross-margining or external requirement reconciliation is installed. |
@@ -41,7 +41,7 @@ official method reproduction at G. No step silently enables the next capability.
 
 ## Phase A Executable contracts — payment policy selected
 
-D494 selects `explicit_cross_trade_swap_net_v1`: explicit agreement membership,
+D497 selects `explicit_cross_trade_swap_net_v1`: explicit agreement membership,
 one exact party pair, identical currency revision and due instant, signed gross
 allocations, native rounding, full/partial/zero settlement and forward-only
 corrections. The [implemented contract](cross-trade-swap-netting.md) is authoritative
@@ -58,12 +58,12 @@ Gate for each later consumer: typed terms, refusal cases and independent expecte
 results; record accepted choices in `docs/decisions.md` before implementation.
 Internal stress assessment must be identified separately from official margin.
 
-## Phase B Atomic swap payment netting — implemented on this branch
+## Phase B Atomic swap payment netting — implemented
 
 The vertical slice now includes:
 
 - `CrossTradeSwapNetting` beside the retained same-trade `SwapNetSettlement` policy.
-- Migrations 0441/0442 with exact agreement/trade memberships, one observed payment
+- Migrations 0445/0446 with exact agreement/trade memberships, one observed payment
   identity, immutable application revisions and native per-trade attributions.
 - Shared serialization and sequence fences with existing determination, payment,
   netting and reversal writers; group attributions cannot be reversed individually.
@@ -79,7 +79,7 @@ revoked retries, writer concurrency and guarded migrations. Existing trade ledge
 remain the balance owners. Earlier source records are not rewritten or enrolled
 by migration. No additional cash family is enabled by this implementation.
 
-## Phase C Settlement workspace — implemented on this branch
+## Phase C Settlement workspace — implemented
 
 **Lifecycle → Cross-trade netting** uses shared searchable, sortable grids for
 agreements, obligations and settlement history, with 25-row pages for larger
