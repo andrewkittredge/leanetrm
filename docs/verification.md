@@ -143,8 +143,8 @@ that was not yet deployed there.
 ## Rights across a running amendment (D495)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migration 0442
-applied after 0440. All data is synthetic. These are local results, not
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0441
+and 0442. All data is synthetic. These are local results, not
 production activation.
 
 The gas swing check books a January trade of 1 000 a day with a daily-only
@@ -153,8 +153,8 @@ right between 900 and 1 100 and a payment at 3, elects 1 050 for 2 and
 The ticket offers the amendment from a gas day despite the election. The
 20 January election refuses with `gas_amendment_elected`; once its withdrawal
 is in force the amendment is made, the withdrawal staying with the kept
-binding. On another trade a withdrawal that takes effect only after the
-amendment's instant still refuses. The kept binding then accepts an election
+binding. On other trades an election, or its withdrawal, recorded to take
+effect only after the amendment's instant still refuses. The kept binding then accepts an election
 for 3 January and refuses one for 20 January on `day`; the successor accepts
 one for 21 January. Each binding is worth exactly a separately booked twin with
 the same terms and elections over only its days: 1 645 for 1 to 15 January and
@@ -171,7 +171,7 @@ plain twin, 1 500, in base, up and down risk.
 
 The gas exercise check books a daily physical right over 13 to 15 January.
 An exercised 15 January instruction refuses an amendment from 14 January until
-it is withdrawn. Afterwards the kept binding instructs 13 January and refuses
+its withdrawal is in force; one recorded to take effect later refuses too. Afterwards the kept binding instructs 13 January and refuses
 14 January, the successor instructs 14 and 15 January, the ticket lists only
 the kept binding's group, and each binding is worth its twin: 2 000 and 1 000.
 A delivery-month group over 13 to 15 January refuses an amendment from
@@ -197,7 +197,10 @@ Without the change, the new checks fail where the amendment refuses every trade
 with a right (`gas_amendment_rights`). Before the review fixes, the swing check
 failed where a withdrawal not yet in force lifted the refusal, the exercise
 check where an instruction on a retired instrument refused, and the managed
-check where a binding governing no swing day refused valuation. A retry after
+check where a binding governing no swing day refused valuation. After those
+fixes an election recorded to take effect after the amendment's instant still
+passed the refusal; the swing and exercise checks failed there until the
+refusal required the latest revision to be a withdrawal in force. A retry after
 its binding was dropped returns its first outcome with the replay path
 unchanged: the native writer checks a replayed receipt under the knowledge
 cutoff it was recorded at, where its binding is the head's.
@@ -206,12 +209,12 @@ cutoff it was recorded at, where its binding is the head's.
 | --- | --- |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 183 printed checks |
 | `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
-| `tools/check_all.py --group managed` | Passed, 2,990 printed checks |
-| `tools/check_all.py --group repository` | Failed only its two migration-numbering checks: numbers must be contiguous and 0441 is not in this tree |
+| `tools/check_all.py --group managed` | Passed, 2,995 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks |
-| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks, before migration 0441 was merged and the last refusal fix |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks, before migration 0441 was merged and the last refusal fix |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks, before migration 0441 was merged and the last refusal fix |
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row
