@@ -1,3 +1,5 @@
+import type {SchedulePivotHandle} from './schedule-pivot-view.js';
+import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {retainedKnowledge} from './read-references.js';
 import {displayPaymentDate} from './payment-date.js';
 import {numberText} from './schedule-grid.js';
@@ -23,7 +25,7 @@ type Reply<T>=Identity&{sideSlot:number;sideId:string;manifest:string;window?:st
 type Part=SchedulePart&{side:Side;problem?:string;all?:boolean};
 type Task={part:Part;summary:boolean};
 // A grid of the rows: every Side's (`slot` null) or one Side's, in its own tab, keeping its own filters, layout and page.
-type View={id:string;slot:number|null;label:string;body:HTMLElement;rows:HTMLElement;grid?:GridHandle;shownAs?:string;layout:GridLayout};
+type View={id:string;slot:number|null;label:string;body:HTMLElement;rows:HTMLElement;pivot?:SchedulePivotHandle;grid?:GridHandle;shownAs?:string;layout:GridLayout};
 const invalidates=(error:unknown)=>['access_denied','position_unavailable','position_facts','side_schedule_missing'].includes((error as {code?:string})?.code??'');
 const number=(value:string|null)=>value===null?'—':numberText(value);
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,value?:string)=>{const node=document.createElement(tag);if(value!==undefined)node.textContent=value;return node;};
@@ -140,7 +142,7 @@ export function mountSideScheduleInspection(host:HTMLElement,o:{api:Api;position
  // Takes down the rows and inputs shown, and drops the reads under way.
  function reset(){
   reading?.abort();inspecting?.abort();reading=inspecting=undefined;queue=[];parts=[];stamp=undefined;refusals.clear();opened.clear();clearTimeout(pause);pause=undefined;drawn=false;
-  for(const view of views)view.grid?.destroy();dock?.destroy();dock=undefined;views=[];open.clear();panes.replaceChildren();
+  for(const view of views){view.pivot?.dispose();view.grid?.destroy();}dock?.destroy();dock=undefined;views=[];open.clear();panes.replaceChildren();
   evidence.replaceChildren();evidence.removeAttribute('aria-busy');evidence.inert=false;evidence.style.removeProperty('min-height');
  }
  // A refusal of the position itself takes down every row and control it gave, and tells the page.
@@ -152,7 +154,7 @@ export function mountSideScheduleInspection(host:HTMLElement,o:{api:Api;position
  async function load(){
   const mine=reading=new AbortController();problem=undefined;sync();
   try{
-   const [value,grid,docks]=await Promise.all([read<Directory>(null,null,null,0,pageRows,mine.signal),import('./data-grid.js'),o.side?undefined:import('./dock.js')]);
+   const [value,grid,docks,pivots]=await Promise.all([read<Directory>(null,null,null,0,pageRows,mine.signal),import('./data-grid.js'),o.side?undefined:import('./dock.js'),import('./schedule-pivot-view.js')]);
    if(reading!==mine)return;grids=grid;
    identity(value);if(value.sides.some(s=>!Array.isArray(s.windows)||s.windows.some(w=>!w.id||!w.label)))throw Error('The Side directory has invalid delivery windows.');
    const shown=o.side?value.sides.filter(s=>s.slot===o.side!.slot):value.sides;
@@ -172,6 +174,13 @@ export function mountSideScheduleInspection(host:HTMLElement,o:{api:Api;position
      opened:ids=>{open=new Set(ids);draw();},shown:id=>{const shownView=views.find(v=>v.id===id);if(shownView&&open.has(id))drawView(shownView);}});
     open=new Set(views.filter(v=>dock!.showing(v.id)).map(v=>v.id));
    }
+   for(const view of views)view.pivot=pivots.mountSchedulePivot(view.body,{
+    key:panes.id+'-'+view.id+'-pivot',rows:view.rows,fill:!!dock,
+    dimensions:[['side','Side'],['window','Delivery window'],['operatingMonth','Operating month'],['operatingDay','Operating day'],['quantityState','Quantity state'],['delivery','Delivery state'],['cash','Cash state'],['coverage','Coverage']],
+    measures:[['quantity','Quantity'],['amount','Gross amount'],['presentValue','PV'],['rowCount','Records']],
+    initial:{groupBy:['side',...(shown.some(s=>s.windows.length)?['window']:['operatingMonth'])],splitBy:shown.some(s=>s.windows.length)?['window']:['operatingMonth'],measures:['quantity','presentValue']},
+    read:async(pivot,signal)=>{const reply=await o.api<Identity&{sideSlot:number|null;pivot:SchedulePivotResult}>('trading/side-schedules/pivot',{position:{...o.position,context},sideSlot:view.slot,pivot},signal);identity(reply);if(reply.sideSlot!==view.slot)throw Error('The pivot response belongs to another Side.');return reply.pivot;},
+    onDenied:()=>fail(Object.assign(Error('Access to this schedule has ended.'),{code:'access_denied'})),onRows:()=>drawView(view)});
    draw();void pump();
   }catch(error){if(reading===mine){reading=undefined;fail(error);}}
  }

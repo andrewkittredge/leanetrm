@@ -71,6 +71,21 @@ def durable_checks(url,query,manifest,client,frame):
     result=preview()
     check('HTTP exact independent DST physical-minus-strike oracle',fraction(result['valueExcludingOverdue'])==Fraction(25*80*5,4) and fraction(result['completePv'])==2500)
     check('gross period summaries retain original payment dates and fifty native rows',sum(len(s['measures']['rows']) for s in result['bindings'][0]['sides'])==50 and len(result['bindings'][0]['sides'][0]['measures']['periods'])==1)
+    pivot_spec=dict(convention='schedule_row_totals_v1',groupBy=['side','month'],measures=['quantity','amount','presentValue','rowCount'])
+    pivot_preview=dict(snapshotId=frame,definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],scope='draft',selectedIds=[],explicitSubset=False,terms=terms,quantity='80',coverageFrom=start,coverageTo=end,knownAt=result['receipt']['knownAt'],pendingActuals='require_actuals_v1',detailMonths=[])
+    def check_schedule_pivot(request,original):
+        pivot=client.call('ppa/schedules/pivot',dict(preview=request,pivot=pivot_spec))['pivot']
+        periods=[(s,p) for b in original['bindings'] for s in b['sides'] for p in s['measures']['periods']]
+        assert pivot['rows']==sum(p['rows'] for _,p in periods)
+        for group in pivot['groups']:
+            matches=[p for side,p in periods if group['dimensions']['side']['label']==side['role']+' · '+str(side['ordinal']+1) and group['dimensions']['month']['key']=='value:'+p['month'] and group['kind']==p['kind']]
+            assert group['rows']==sum(p['rows'] for p in matches)
+            for field in ['quantity','amount','presentValue']:
+                actual=group['values'][field]
+                if any(p[field] is None for p in matches):assert actual['value'] is None and actual['reason']
+                else:assert Fraction(actual['value'])==sum(fraction(p[field]) for p in matches), (field,actual,matches)
+        check('PPA schedule pivot matches all native interval totals and exact original row counts',True)
+    check_schedule_pivot(pivot_preview,result)
     operation=str(uuid4());body={'operationId':operation,'snapshotId':frame,'tradeId':None,'expectedRevision':None,'bookId':'d1000000-0000-0000-0000-000000000001','boundaryAt':None,'coverageFrom':start,'coverageTo':end,'quantity':'80','reason':'Synthetic booking','memo':'','booking':trade_booking(),'terms':terms}
     booked=client.call('ppa/book',body);trade=booked['tradeId'];old=cutoff()
     check('exact operation retry returns one durable trade',client.call('ppa/book',body)==booked and client.call('ppa/status',{'operationId':operation})==booked)
@@ -78,6 +93,7 @@ def durable_checks(url,query,manifest,client,frame):
     check('typed storage terms round trip without changing economic identity',stored['instruments'][0]['terms']==terms and validate(stored['instruments'][0]['terms'])['identity']==valid['identity'])
     retained=preview(scope='trades',ids=[trade],known=old)
     check('stored HTTP valuation retains draft oracle and exact instrument identity',fraction(retained['valueExcludingOverdue'])==2500 and retained['bindings'][0]['identity']==valid['identity'])
+    check_schedule_pivot({**pivot_preview,'scope':'trades','selectedIds':[trade],'explicitSubset':True,'terms':None,'quantity':None,'coverageFrom':None,'coverageTo':None,'knownAt':retained['receipt']['knownAt']},retained)
     changed=deepcopy(body);changed.update(operationId=str(uuid4()),tradeId=trade,expectedRevision=1,boundaryAt='2031-11-02T06:00:00Z',coverageFrom='2031-11-02T06:00:00Z',quantity='60',terms=profile_terms(manifest,'50'),reason='Synthetic forward strike change')
     amended=client.call('ppa/amend',changed);now=cutoff();after=preview(scope='trades',ids=[trade],known=now)
     check('amendment retains prefix at original MW and strike and changes future tail',len(after['bindings'])==2 and fraction(after['valueExcludingOverdue'])==Fraction(2*80*5,4)+23*60*Fraction(-35,4))

@@ -18,6 +18,8 @@ internal static class OperationalBusinessContextChecks
         Reject(()=>OperationalBusinessContext.Select(request,retained with{ContextId=Guid.NewGuid()},"facility_quantity_input"),"temporal_context");
         Reject(()=>OperationalBusinessContext.Select(current with{Convention="assume_local_gas_day"},null,"facility_quantity_input"),"facility_quantity_input");
         Reject(()=>OperationalBusinessContext.Select(current with{KnowledgeMode="latest"},null,"facility_quantity_input"),"temporal_context");
+        foreach(var changed in new[]{retained with{KnownThrough=11},retained with{KnownAt="2032-03-15T04:00:00Z"},retained with{EffectiveOn="2032-03-13"}})
+            Reject(()=>OperationalBusinessContext.Select(request with{Retained=changed},retained,"facility_quantity_input"),"temporal_context");
         Console.WriteLine("PASS operational business context: explicit clock, exact historical selection and no writable current fallback");
     }
     static void Reject(Action work,string code)

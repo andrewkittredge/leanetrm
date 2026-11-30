@@ -103,7 +103,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     +"&&r.currencies[index].rows.some(x=>x.member.kind==='tests'&&x.calls.priced>=1)&&!!shownSections[index].querySelector('.chart canvas');})()");
   await check("a reader holding ReadMarketData sees this run's currency named as its reference data names it",
     `(async()=>{const r=(await window.__api('settings/ai/usage/report',${JSON.stringify(request)})).data;`
-    +`return ${sections}[${mine}].querySelector('h3').textContent.startsWith(${JSON.stringify(`${usd.displayCode} · ${usd.name}`)});})()`);
+    +`return ${sections}[${mine}].querySelector('h3').textContent.replace(/^Choice [1-9]\\d* · /,'')===${JSON.stringify(`${usd.displayCode} · ${usd.name}`)};})()`);
 
   // An export records the report it carries, which the audit lists; the CSV carries the exact reference.
   await persona(reader);

@@ -257,7 +257,7 @@ test('a checked absent receipt can dismiss a stale uncertain request locally aft
 test('the facility directory is a table of each facility state, and an opened facility draws its tiles, path and ratchets',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
  await evaluate(`(async()=>{
-  const summary={quantity:'synthetic_quantity',minimum:'0',maximum:'1000',rulesRevision:2,points:['SYN-PIPE / STOR-A'],assessment:'breached',breaches:2,closing:'1010',headroom:'-10',fillPercent:'101',
+  const summary={quantity:'synthetic_quantity',quantityName:'Synthetic gas',unit:'E_A',basis:'measured_energy',pointLabels:[{value:'exact_pipeline_point',label:'Northern_pipeline / Storage_entry'}],minimum:'0',maximum:'1000',rulesRevision:2,points:['SYN-PIPE / STOR-A'],assessment:'breached',breaches:2,closing:'1010',headroom:'-10',fillPercent:'101',
    fillPolicy:'storage_fill_percent_half_even_1_v1',measuredThrough:'2032-03-14T10:00:00.000000Z',plan:'reassessment_required',source:'exact',reason:null};
   reply.facilities=[{...reply.facilities[0],summary,unavailable:null},
    {id:'restricted-facility',label:'Restricted facility',versionId:'restricted-version',revision:1,summary:null,unavailable:'This operation requires current authority over the complete physical facility and exact references.'}];
@@ -269,12 +269,14 @@ test('the facility directory is a table of each facility state, and an opened fa
   await operations.load();await until(()=>rows().length===2);
  })()`);
  const table=await evaluate("document.querySelector('[data-facility-ops=directory]').textContent");
- for(const shown of [/Synthetic storage/,/SYN-PIPE \/ STOR-A/,/1010/,/101%/,/2 breached intervals/,/Reassessment required/,/Restricted facility/,/Unavailable/])assert.match(table,shown);
+ for(const shown of [/Synthetic storage/,/Northern Pipeline \/ Storage Entry/,/1010/,/101%/,/2 breached intervals/,/Reassessment required/,/Restricted facility/,/Unavailable/])assert.match(table,shown);
+ assert.doesNotMatch(table,/synthetic_quantity|SYN-PIPE|STOR-A|Northern_pipeline|Storage_entry/);
+ assert.match(table,/Synthetic gas · Measured Energy · E_A/);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=new]').textContent"),'New facility definition');
  assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/read').length"),0,'Listing facilities reads no facility until a row is opened.');
  await evaluate("(async()=>{await choose('synthetic-facility');await until(()=>!!document.querySelector('.facility-tiles'));})()");
  const tiles=await evaluate("document.querySelector('.facility-tiles').textContent");
- for(const shown of [/Closing level\s*1010\s*synthetic_quantity/,/Headroom to maximum\s*-10\s*synthetic_quantity/,/Fill\s*101%/,/Assessment\s*2 breached intervals/,/Plan\s*Reassessment required/])assert.match(tiles,shown);
+ for(const shown of [/Closing level\s*1010\s*E_A/,/Headroom to maximum\s*-10\s*E_A/,/Fill\s*101%/,/Assessment\s*2 breached intervals/,/Plan\s*Reassessment required/])assert.match(tiles,shown);
  assert.equal(await evaluate("document.querySelector('.facility-tile[data-state=danger]').textContent"),'Assessment2 breached intervals');
  assert.equal(await evaluate("document.querySelectorAll('.facility-insight svg.storage-chart').length"),2,'The measured path and the ratchets are drawn; no plan path without a plan.');
  assert.equal(await evaluate("document.querySelectorAll('.facility-insight .storage-breach').length"),2,'Each breached interval is marked.');
@@ -296,4 +298,36 @@ test('opening a facility keeps the table and its filter, and opening the open ro
  await evaluate("(async()=>{await choose('another-synthetic-facility');await new Promise(resolve=>setTimeout(resolve,200));})()");
  assert.equal(await evaluate("calls.length"),before,'Opening the open row again reads neither the directory nor the facility.');
  assert.deepEqual(await evaluate('errors'),[]);
+}));
+
+test('operating directories distinguish readable equal names without changing the opened record',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ await evaluate(`(async()=>{
+  const {mountOperationDirectory}=await import('/operation-directory.js');window.opened=[];
+  window.directory=mountOperationDirectory(document.querySelector('#host'),{key:'readable-directory',noun:'facility',data:'records',facility:false,zone:()=> 'UTC',busy:()=>false,choose:id=>{opened.push(id);return true;}});
+  window.records=[{id:'exact-b',label:'Northern_storage',revision:2},{id:'exact-a',label:'Northern Storage',revision:1}];
+  await directory.draw(records,'');
+ })()`);
+ const labels=()=>evaluate("[...document.querySelectorAll('.tabulator-row')].map(row=>({id:row.dataset.rowKey,label:row.querySelector('.tabulator-cell').textContent}))");
+ assert.deepEqual(await labels(),[{id:'exact-b',label:'Choice 2 · Northern Storage'},{id:'exact-a',label:'Choice 1 · Northern Storage'}]);
+ await evaluate("directory.draw([...records].reverse(),'exact-b')");
+ assert.deepEqual(await labels(),[{id:'exact-a',label:'Choice 1 · Northern Storage'},{id:'exact-b',label:'Choice 2 · Northern Storage'}]);
+ await evaluate("document.querySelector('.tabulator-row[data-row-key=\"exact-b\"]').click()");
+ assert.deepEqual(await evaluate('opened'),['exact-b']);
+}));
+
+test('equal point names stay distinct across facilities and measurement bases keep their meaning',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ await evaluate(`(async()=>{
+  const {mountOperationDirectory}=await import('/operation-directory.js');
+  window.directory=mountOperationDirectory(document.querySelector('#host'),{key:'readable-points',noun:'facility',data:'records',facility:true,zone:()=> 'UTC',busy:()=>false,choose:()=>true});
+  const summary={quantity:'exact_quantity',quantityName:'Synthetic gas',unit:'E_A',basis:'measured_energy',minimum:'0',maximum:'100',rulesRevision:1,points:[],assessment:'unassessed',breaches:0,closing:null,headroom:null,fillPercent:null,fillPolicy:'exact_policy',measuredThrough:null,plan:'none',source:'exact',reason:null};
+  window.records=[{id:'facility-b',label:'Second facility',revision:1,summary:{...summary,pointLabels:[{value:'exact-point-b',label:'Northern_pipeline / Storage_entry'}]}},
+   {id:'facility-a',label:'First facility',revision:1,summary:{...summary,basis:'converted_energy',pointLabels:[{value:'exact-point-a',label:'Northern Pipeline / Storage Entry'}]}}];
+  await directory.draw(records,'');
+ })()`);
+ const labels=()=>evaluate("[...document.querySelectorAll('.tabulator-row')].map(row=>({id:row.dataset.rowKey,quantity:row.querySelectorAll('.tabulator-cell')[9].textContent,point:row.querySelectorAll('.tabulator-cell')[10].textContent}))");
+ const expected=[{id:'facility-b',quantity:'Synthetic gas · Measured Energy · E_A',point:'Choice 2 · Northern Pipeline / Storage Entry'},
+  {id:'facility-a',quantity:'Synthetic gas · Converted Energy · E_A',point:'Choice 1 · Northern Pipeline / Storage Entry'}];
+ assert.deepEqual(await labels(),expected);
+ await evaluate("directory.draw([...records].reverse(),'')");
+ assert.deepEqual(await labels(),[...expected].reverse());
 }));

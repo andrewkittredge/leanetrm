@@ -1,5 +1,17 @@
 # Architecture and domain contracts
 
+D493: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
+expiry and swap period occurrences of its books at each recorded close in force for one
+session, under each trade's saved policy. SQL lists, assesses and dispatches every page;
+unconfigured options and excluded physical occurrences are reported, never defaulted.
+See [close-triggered sweeps](automation.md#close-triggered-lifecycle-sweeps-d493).
+
+D492: an interactive standard preview runs the real lifecycle scheduler per
+catalog with a least-privilege service identity and explicit synthetic demo
+policies (option expiry automatic; margin, swap determination and gas billing on
+review). Installed schemas and deployments still provision none of these. See
+[the preview scheduler](automation.md#local-preview-scheduler-d492).
+
 D486 permits bounded PPA calculation workers within one admitted Blotter read.
 Database hydration and discount-provider evidence remain sequential. Workers
 own valuation sessions and retain each instrument's repeated bindings together;

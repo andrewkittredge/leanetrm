@@ -1,5 +1,6 @@
+import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {friendly} from './market-view.js';
-import {cloneRead} from './read-references.js';
+import {cloneRead,retainedKnowledge} from './read-references.js';
 import {emptyGridLayout,type GridHandle} from './data-grid.js';
 import {gasDeliveryKey,gasStages} from './physical-operations-grid.js';
 import {readPhysicalDelivery} from './physical-delivery.js';
@@ -10,7 +11,7 @@ import {trackEdits} from './edit-tracking.js';
 import {zonedInput} from './user-time.js';
 import {quantityRecord,type GasQuantityView} from './gas-daily-quantities.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
-type Api=<T>(path:string,body?:unknown)=>Promise<T>;
+type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Row=Record<string,string|number|boolean|null>;
 type State={accounts:Row[];nominations:Row[];statements:Row[];agreements:Row[];responses:Row[];movements:Row[];nominationApplications:Row[];imbalanceApplications:Row[];heads:Row[]};
 type Review={action?:string;phase?:string;quantity?:string;unit?:string;confirmed?:string;scheduled?:string;buyerBalanceAfter?:string;sellerBalanceAfter?:string;cash?:string;currency?:string;priceMultiplier?:string;scope?:string};
@@ -153,12 +154,23 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   if(edits.edited()){message.textContent='Keep editing, or discard inputs with Refresh delivery rows before choosing another side or day.';return false;}
   selectedKey=key;kind=undefined;const epoch=beginRead();grid?.selectRow(index);workflow?.changed();await loadOperations(epoch);if(valid(epoch)){busy=false;sync();}return valid(epoch)&&selectedKey===key;
  }
- function drawRows(){if(!daily)return;const view=readPhysicalDelivery(daily.delivery,{tradeId:o.tradeId,revision:daily.expectedRevision});get('zone').textContent=o.zone();
+ function drawRows(){if(!daily)return;const view=readPhysicalDelivery(daily.delivery,{tradeId:o.tradeId,revision:daily.expectedRevision});get('zone').textContent=o.zone();const pivotContext=cloneRead(o.context()),resolvedContext=daily.context;
   grid=renderPhysicalDeliveryGrid(get('rows'),'gas-delivery-rows',o.tradeId,view,o.zone(),()=>busy||workflow?.busy()===true||!!workflow?.pending(),{
    initial:filters,layout,onLayout:next=>layout=next,onRowOpen:chooseDelivery,onRowSelect:chooseDelivery,
-  });if(selectedKey)grid.selectRow(daily.rows.findIndex(r=>gasDeliveryKey(r)===selectedKey));
+  },{current:()=>!disposed&&o.actor()===owner&&JSON.stringify(o.context())===JSON.stringify(pivotContext),read:async(pivot,signal)=>{
+   const context={...pivotContext,...retainedKnowledge(resolvedContext),convention:'trading_workspace_v1'};
+   const reply=await o.api<{context:{contextId:string};delivery:unknown;pivot:SchedulePivotResult}>('physical/schedules/pivot',{position:{context,tradeId:view.tradeId,bindingId:view.bindingId,revision:view.revision,instrumentType:'physical_gas'},selectionPolicy:view.selectionPolicy,pivot},signal);
+   if(reply.context?.contextId!==resolvedContext.contextId)throw Error('The pivot response belongs to another delivery context.');
+   if(JSON.stringify(reply.delivery)!==JSON.stringify(view))throw Error('Delivery records changed. Refresh delivery rows before pivoting.');return reply.pivot;
+  },onDenied:refuseDelivery});if(selectedKey)grid.selectRow(daily.rows.findIndex(r=>gasDeliveryKey(r)===selectedKey));
  }
 
+ function refuseDelivery(){
+  generation++;busy=false;view=undefined;daily=undefined;selectedKey=undefined;reviewed=undefined;kind=undefined;fields=[];
+  form.replaceChildren();edits.clear();get('history').replaceChildren();get('selection').replaceChildren();afterFlowHost.replaceChildren();
+  grid?.destroy();grid=undefined;get('rows').replaceChildren();get('workflow').hidden=true;get('activity').hidden=true;
+  message.textContent='This delivery schedule is no longer available. Refresh to check your access.';sync();workflow?.changed();
+ }
  const valid=(epoch:number)=>!disposed&&epoch===generation&&o.actor()===owner;
  function beginRead(){busy=true;view=undefined;readRefusal=undefined;reviewed=undefined;get('history').replaceChildren();
   // Removing a focused input can emit a final change. Start the new read after cleanup.

@@ -121,6 +121,12 @@ def run_checks(url, query, manifest):
                                                    'mode': 'end_of_day', 'timeZone': 'America/Chicago'})
     check('same-day default never exceeds certified knowledge', parsed_at(context['context']['knownAt']) == parsed_at(context['certifiedThrough']))
     choices = catalog['choices']
+    assert all(label['label'] and label['unit'] for label in choices['specificationLabels'])
+    assert any(label['code'] == 'test_zero_rate' and label['kind'] == 'capacity_factor_forecast' and label['unit'] == 'Unitless' for label in choices['specificationLabels'])
+    quote_labels = {x['code']: x['label'] for x in choices['specificationLabels'] if x['kind'] == 'additive_price_shape'}
+    check('quote choices preserve basis and outright conventions',
+          ' · Basis · ' in quote_labels['test_gas_basis'] and ' · Outright · ' in quote_labels['test_gas_outright']
+          and quote_labels['test_gas_basis'] != quote_labels['test_gas_outright'])
     hours = ['2027-01-01T05:00:00Z', '2027-01-01T06:00:00Z', '2027-01-01T07:00:00Z', '2027-01-01T08:00:00Z']
     # test_zero_rate is a value specification, so it cannot shape an additive (quote) price.
     invalid = [({'code': None}, 'interval_series_code'), ({'name': ' Padded name'}, 'interval_series_definition'),
@@ -128,6 +134,9 @@ def run_checks(url, query, manifest):
     refusals = [refused('interval-series/define', {**definition, 'requestId': str(uuid4()), **change}, 422, code) for change, code in invalid]
     defined = client.call('interval-series/define', definition)
     series = defined['seriesId']
+    shown = next(s for s in client.call('interval-series')['series'] if s['id'] == series)
+    assert shown['specification'] == 'test_zero_rate' and shown['unit'] == 'Unitless'
+    assert shown['specificationLabel'] and shown['clockLabel'] == 'America/New_York'
     refusals += [refused('interval-series/define', {**definition, 'requestId': str(uuid4())}, 422, 'interval_series_code'),
                  refused('interval-series/revise', revise(0, hours[0], ['0.25'], ' '), 422, 'interval_series_reason'),
                  refused('interval-series/revise', revise(0, hours[0], ['0.25'], 'x' + ' ' * 600), 422, 'interval_series_reason')]
@@ -258,4 +267,26 @@ def run_checks(url, query, manifest):
           parsed_at(endpoint(earlier)) == parsed_at(hours[3]) and parsed_at(endpoint(current)) == parsed_at(hours[2]))
     check('same-day default requires an explicit display time zone', refused('date-schedules/context',
           {'effectiveOn': '2027-01-01', 'knownAt': None, 'mode': 'end_of_day'}, 422, 'time_zone'))
+    # Two sealed, economically identical reference revisions with deliberately different display symbols.
+    # The saved series uses the second; authoring choices remain pinned to the workspace's first revision.
+    reference, source = manifest['referenceCatalogId'], manifest['referenceRevisionId']
+    alternate, request = str(uuid4()), str(uuid4())
+    unit_code = query(f"SELECT n.unit_code FROM ref_data.quote_specifications q JOIN ref_data.quantity_specifications n ON(n.catalog_id,n.revision_id,n.code)=(q.catalog_id,q.revision_id,q.quantity_code) WHERE(q.catalog_id,q.revision_id,q.code)=('{reference}','{source}','test_gas_outright');")
+    token = query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
+    query(f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');"
+          f"SELECT security.save_reference_display_edit('{reference}','{source}','{source}','{alternate}','units','{unit_code}','{{\"symbol\":\"Retained energy unit\"}}');COMMIT;")
+    approver = query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','approver','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
+    query(f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{approver}');"
+          f"SELECT security.apply_reference_display('{reference}','{source}','{alternate}','{alternate}',0);COMMIT;")
+    token = query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','editor','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
+    query(f"BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');"
+          f"SELECT market_data.define_interval_series('{request}','{hashlib.sha256(request.encode()).hexdigest()}','{manifest['catalogId']}','{reference}','{alternate}',"
+          f"'synthetic_retained_label','Synthetic retained quote','additive_price_shape','test_gas_outright','synthetic_eastern',60);COMMIT;")
+    labels = client.call('interval-series')
+    retained = next(row for row in labels['series'] if row['code'] == 'synthetic_retained_label')
+    offered = next(row for row in labels['choices']['specificationLabels'] if row['code'] == 'test_gas_outright' and row['kind'] == 'additive_price_shape')
+    original = next(row for row in choices['specificationLabels'] if row['code'] == 'test_gas_outright' and row['kind'] == 'additive_price_shape')
+    check('saved series labels use their retained reference while authoring uses the workspace reference',
+          retained['unit'] == 'USD/Retained energy unit' and 'Retained energy unit' in retained['specificationLabel']
+          and offered == original and retained['specification'] == offered['code'])
     return passed
