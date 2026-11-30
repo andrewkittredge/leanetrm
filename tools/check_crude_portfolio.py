@@ -3,7 +3,7 @@ from fractions import Fraction
 from uuid import uuid4
 from synthetic_side_calendars import side_calendar_policy
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 
 def run_checks(url, receipt, *, run_worker):
@@ -19,7 +19,7 @@ def run_checks(url, receipt, *, run_worker):
     future_context = {**context, 'convention': 'contract_lot_execution_pnl_v2'}
     futures = c.call('futures/catalog', future_context)
     contract = next(k for k in futures['contracts'] if k['curve'] == 'future')
-    future = c.call('futures/book', {**future_context, **trade_booking(), 'operationId': str(uuid4()),
+    future = c.call('futures/book', {**future_context, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()),
         'bookId': book, 'curve': contract['curve'], 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '1', 'executionPrice': contract['mark']})
 
     gas_context = {**context, 'convention': 'physical_gas_fixed_quantity_v4'}

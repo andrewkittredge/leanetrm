@@ -96,7 +96,7 @@ unassessed, never zero. This balance is independent operator evidence; it is not
 inferred from a facility allocation residual or from hedge positions. Service
 terms may hold a day the side of their account's obligation does not deliver; a
 read of that day states the account's balance unassessed with its reason rather
-than refusing the read (D496). Every operation on such a day, and a source
+than refusing the read (D498). Every operation on such a day, and a source
 missing for any other reason, still refuses.
 
 The first imbalance-trade profile transfers a positive quantity between a buyer's

@@ -13,6 +13,7 @@ from economic_worker_fixture import run_saved
 from futures_delivery_fixture import configure
 from rate_curve_fixture import discount_default
 import physical_option_admission_fixture as admission
+from preview_fixture import futures_brokers_sql
 
 
 def fixture(root,*,child_original=False):
@@ -52,10 +53,10 @@ def option_value(query,manifest,call,capture,delivery,margin,book,booking,contra
         "ON(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code)=(s.catalog_id,s.revision_id,s.underlying_series_code) "
         f"WHERE(c.catalog_id,c.revision_id,c.id,s.option_right)=('{catalog}','{primary}','{contract}','call') ORDER BY s.strike LIMIT 1;")
     assert series,'The exact primary source must contain an option on this physical future.'
-    booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{primary}','{series}',2,0.1,"
-        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;"))
-    foreign=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{primary}','{series}',1,0.1,"
-        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{primary}','{series}',2,0.1,"
+        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
+    foreign=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{primary}','{series}',1,0.1,"
+        f"'2026-10-30','premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     assert foreign['tradeId']!=booked['tradeId']
     policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='review',
         fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')

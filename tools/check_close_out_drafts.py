@@ -6,7 +6,7 @@ import subprocess
 from uuid import uuid4
 from preview_client import PreviewClient
 from lifecycle_swap_client import LifecycleSwapClient,SYNTHETIC_SWAP_REVIEW
-from preview_fixture import CAT, R, REV, identity, trade_booking
+from preview_fixture import CAT, R, REV, identity, trade_booking, futures_brokers
 
 # A close after the January and February monthly index fixings, before March's: two periods can then be settled.
 FEBRUARY='2021-02-01T08:00:00Z'
@@ -42,13 +42,13 @@ def run_checks(url,query,dotnet,owned_root,environment):
     contract=next(k for k in catalog['contracts'] if k['deliveryFrom']=='2021-01-01')
     book=catalog['books'][0]['id']
     def book_future(lots):
-        return client.call('futures/book',{**futures_context,**trade_booking(),'operationId':str(uuid4()),'bookId':book,'curve':contract['curve'],
+        return client.call('futures/book',{**futures_context,**trade_booking(),**futures_brokers(trade_booking()),'operationId':str(uuid4()),'bookId':book,'curve':contract['curve'],
                                            'contractId':contract['id'], 'definitionRevisionId': contract['definitionRevisionId'],'lots':lots,'executionPrice':'2.9'})['tradeId']
     future=book_future('40')
     short=book_future('-15')
     amended=book_future('5')
     earlier=client.call('futures/editor',{'context':futures_context,'tradeId':amended,'revision':None})['context']
-    client.call('futures/amend',{**futures_context,**trade_booking(),'operationId':str(uuid4()),'tradeId':amended,'expectedRevision':1,'bookId':book,
+    client.call('futures/amend',{**futures_context,**trade_booking(),**futures_brokers(trade_booking()),'operationId':str(uuid4()),'tradeId':amended,'expectedRevision':1,'bookId':book,
         'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'6','executionPrice':'2.9','effectiveAt':booking['at'],
         'reason':'Synthetic close-out revision','amendmentConvention':'unprocessed_futures_booking_amendment_v1'})
 

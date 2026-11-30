@@ -11,7 +11,7 @@ import time
 from uuid import uuid4
 
 from check_reference_editing import main
-from preview_fixture import catalogue_fixture, fixture, trade_booking, trading_fixture
+from preview_fixture import catalogue_fixture, fixture, trade_booking, trading_fixture, futures_brokers_sql
 
 
 def margin_fixture(root):
@@ -135,9 +135,9 @@ def checks(query, manifest):
     contract = '50000000-0000-0000-0000-000000000001'
     book = 'd1000000-0000-0000-0000-000000000001'
     parties = literal(trade_booking())
-    booked = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    booked = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                              f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z',NULL,2,3,"
-                             f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties})::text;"))
+                             f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     trade, binding = booked['tradeId'], booked['bindingId']
     original_context = capture()
     policy = dict(id=str(uuid4()), definitionRevisionId=manifest['revisionId'], contractId=contract, settlementCurve='future',
@@ -206,9 +206,9 @@ def checks(query, manifest):
     print('PASS policy reads: market-only reader sees the certified configuration without held-trade disclosure; UTC precision is explicit', flush=True)
 
     def amend(lots=2, curve='future', memo='Synthetic amendment'):
-        return (f"SELECT security.amend_futures_with_parties('{catalog}','{uuid4()}','{trade}',1,'{book}','{manifest['revisionId']}',"
+        return (f"SELECT security.amend_futures_with_brokers('{catalog}','{uuid4()}','{trade}',1,'{book}','{manifest['revisionId']}',"
                 f"'{curve}','{contract}','2020-12-18T16:30:00Z','2020-12-18T16:30:00Z',NULL,{lots},3,'Synthetic continuity check',"
-                f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,'{memo}',{parties});")
+                f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,'{memo}',{parties},'{futures_brokers_sql(trade_booking())}'::jsonb);")
 
     rejected(amend(lots=3), 'futures_margin_continuity')
     rejected(amend(curve='future_alternate'), 'futures_margin_continuity')
@@ -226,13 +226,13 @@ def checks(query, manifest):
     except (RuntimeError, AssertionError) as error:
         failures.append('Same economic adoption after memo revision: '+str(error))
 
-    later_booking = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    later_booking = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                    f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z',NULL,2,3,"
-                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties})::text;"))
+                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     later_trade, later_binding = later_booking['tradeId'], later_booking['bindingId']
-    call(f"SELECT security.amend_futures_with_parties('{catalog}','{uuid4()}','{later_trade}',1,'{book}','{manifest['revisionId']}',"
+    call(f"SELECT security.amend_futures_with_brokers('{catalog}','{uuid4()}','{later_trade}',1,'{book}','{manifest['revisionId']}',"
          f"'future','{contract}','2020-12-18T16:30:00Z','2020-12-18T16:30:00Z',NULL,3,3,'Synthetic pre-adoption quantity revision',"
-         f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{parties});")
+         f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb);")
     later_request = {**request, 'operationId': str(uuid4()), 'tradeId': later_trade, 'bindingId': later_binding,
                      'expectedRevision': 2, 'asOf': '2020-12-18T16:40:00Z', 'contextId': capture()}
     later_adoption = adopt(later_request)
@@ -341,17 +341,17 @@ def checks(query, manifest):
 
     # Both admission orders are exercised at the real shared publication fence.
     for adoption_first in (True, False):
-        fresh = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+        fresh = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                 f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z',NULL,2,3,"
-                                f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties})::text;"))
+                                f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
         fresh_trade = fresh['tradeId']
         adoption_body = {**request, 'operationId': str(uuid4()), 'tradeId': fresh_trade, 'bindingId': fresh['bindingId'], 'contextId': capture()}
         app = 'margin_race_'+uuid4().hex
         statements = {
             'adopt': f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption_body)})::text;",
-            'amend': f"SELECT security.amend_futures_with_parties('{catalog}','{uuid4()}','{fresh_trade}',1,'{book}','{manifest['revisionId']}',"
+            'amend': f"SELECT security.amend_futures_with_brokers('{catalog}','{uuid4()}','{fresh_trade}',1,'{book}','{manifest['revisionId']}',"
                      f"'future','{contract}','2020-12-18T16:30:00Z','2020-12-18T16:30:00Z',NULL,3,3,'Synthetic adoption race',"
-                     f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{parties})::text;"}
+                     f"'contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"}
 
         def competing(kind):
             try:
@@ -408,9 +408,9 @@ def checks(query, manifest):
         assert adopt(request) == adopted, 'A fresh request can use the now-current successor grant'
     print('PASS margin authority: original grant deadline survives a real receipt wait; a fresh successor-authorized request remains usable', flush=True)
 
-    fresh = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    fresh = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                             f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z',NULL,2,3,"
-                            f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties})::text;"))
+                            f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     fresh_adoption = {**request, 'operationId': str(uuid4()), 'tradeId': fresh['tradeId'],
                       'bindingId': fresh['bindingId'], 'contextId': capture()}
     fresh_policy = deepcopy(save)

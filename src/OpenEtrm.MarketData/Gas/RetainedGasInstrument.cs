@@ -464,7 +464,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         }
         // A right's periods and totals cross a cut. Governing part of such an instrument needs its own contract. A balance
         // cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
-        // before it (D494).
+        // before it (D497).
         if (cash.Coverage is not null && (!Rights.IsEmpty || HasSwing))
             throw new MarketDataException("physical_lifecycle_coverage", "A binding cannot govern part of an instrument with a quantity right or an exercise right.");
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);
