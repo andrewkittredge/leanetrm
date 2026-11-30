@@ -7,7 +7,7 @@ using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 
-// A close-triggered lifecycle sweep (D486): one close session, explicit books and actions. SQL computes and
+// A close-triggered lifecycle sweep (D488): one close session, explicit books and actions. SQL computes and
 // dispatches each page; this layer validates the request shape and routes a claimed scan to that operation.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CloseSweepSource(string Session, string From, string To, ImmutableArray<Guid> BookIds, ImmutableArray<string> Actions,

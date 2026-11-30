@@ -1,7 +1,7 @@
-# Close-triggered lifecycle sweep (D486)
+# Close-triggered lifecycle sweep (D488)
 
-Status: implemented locally as D486 (migration 0431, worker route, Jobs form); qualification
-is recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d486). Synthetic examples only. Nothing
+Status: implemented locally as D488 (migration 0436, worker route, Jobs form); qualification
+is recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d488). Synthetic examples only. Nothing
 here is implemented until the verification section records it.
 
 ## Intent
@@ -119,7 +119,7 @@ immutable except progress: `close_sweep_enrollments`, `close_sweep_books`,
 `close_sweep_progress` (close cursor and in-close page cursor),
 `close_sweep_assessments`, `close_sweep_dispatch_results`, `close_sweep_children`
 (unique per enrollment, close, action, trade, binding, occurrence) and
-`close_sweep_scan_results`. Migration 0431 also extends the shared lifecycle helpers
+`close_sweep_scan_results`. Migration 0436 also extends the shared lifecycle helpers
 for the `lifecycle_close_sweep` handler, each guarded by the digest it replaces.
 
 ## Reads and UI
@@ -132,7 +132,7 @@ children. An EOD status view across sessions is the next step, not this one.
 
 ## Verification
 
-Recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d486):
+Recorded in [verification](../../verification.md#close-triggered-lifecycle-sweeps-d488):
 enrollment shapes and idempotency, choices, paging and backpressure, retry, idle pages,
 replacement, pending children across closes, futures, swaps, physical delivery, guarded
 helpers and the real worker binary for an option expiry, plus the Jobs form in a browser
@@ -145,4 +145,4 @@ worker, and an HTTP check of a sweep dispatching children in the preview.
 - One close session per enrollment; several sessions need several enrollments.
 - Missing closes (a business day past its cutoff with none recorded) are not
   detected here; that belongs to the EOD status view.
-- The service/claim starvation issue recorded under D485 applies to children too.
+- The service/claim starvation issue recorded under D487 applies to children too.

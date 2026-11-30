@@ -1,4 +1,4 @@
--- Close-triggered lifecycle sweeps (D486). An enrollment polls one close session and dispatches the due
+-- Close-triggered lifecycle sweeps (D488). An enrollment polls one close session and dispatches the due
 -- futures margin, option expiry and swap determination occurrences of its books at each close in force as
 -- one-off children under each trade's saved policy. Jobs and runs remain the execution owner.
 BEGIN;
@@ -542,7 +542,7 @@ DECLARE p automation.lifecycle_profiles;permissions text[];physical boolean;BEGI
  SELECT * INTO p FROM automation.lifecycle_profiles WHERE id=profile;
  IF p.id IS NULL THEN RETURN ARRAY[]::text[];END IF;
  permissions=ARRAY['RunJobs','ReadMarketData','ReadTrades',CASE WHEN p.handler='listed_option' THEN 'BookTrade' ELSE 'AmendTrade' END];
- -- A close sweep carries what its selected children need: option bookings and, if enrolled, physical delivery (D486).
+ -- A close sweep carries what its selected children need: option bookings and, if enrolled, physical delivery (D488).
  IF p.handler='lifecycle_close_sweep' THEN
   RETURN permissions||(SELECT CASE WHEN e.options THEN ARRAY['BookTrade'] ELSE ARRAY[]::text[] END
    ||CASE WHEN e.physical_delivery THEN ARRAY['ReadGasOwnedHoldings','RecordGasOwnedHoldings'] ELSE ARRAY[]::text[] END
@@ -566,7 +566,7 @@ DECLARE p automation.lifecycle_profiles;BEGIN
  IF p.handler='gas_billing_scope' THEN
   IF NOT EXISTS(SELECT 1 FROM automation.gas_billing_enrollments e WHERE(e.profile_id,e.job_id)=(p.id,NEW.id)) THEN RAISE EXCEPTION 'gas_billing_enrollment';END IF;
  ELSIF p.handler='lifecycle_close_sweep' THEN
-  -- Close sweeps (D486) are the other recurring scope family.
+  -- Close sweeps (D488) are the other recurring scope family.
   IF NOT EXISTS(SELECT 1 FROM automation.close_sweep_enrollments e WHERE(e.profile_id,e.job_id)=(p.id,NEW.id)) THEN RAISE EXCEPTION 'close_sweep_enrollment';END IF;
  ELSIF NEW.interval_seconds IS NOT NULL THEN RAISE EXCEPTION 'lifecycle_schedule_source';END IF;
  RETURN NEW;
@@ -978,7 +978,7 @@ BEGIN
    AND a.from_at<=processing_at AND processing_at<a.until_at) THEN RAISE EXCEPTION 'lifecycle_schedule_settings';END IF;
   IF parent_run IS NOT NULL AND(SELECT scope.handler FROM automation.runs run JOIN automation.jobs job ON job.id=run.job_id
    JOIN automation.lifecycle_profiles scope ON scope.id=job.lifecycle_profile_id WHERE run.id=parent_run)='lifecycle_close_sweep' THEN
-   -- A close sweep's child is the exact ready assessment of its run (D486).
+   -- A close sweep's child is the exact ready assessment of its run (D488).
    parent=automation.close_sweep_dispatch_parent(catalog,definition,schedule);
   ELSIF parent_run IS NOT NULL THEN
    parent=automation.gas_billing_dispatch_parent(catalog,definition);

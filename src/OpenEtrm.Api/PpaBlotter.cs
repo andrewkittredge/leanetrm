@@ -14,6 +14,7 @@ namespace OpenEtrm.Api;
 // so is a trade whose delivery the selected market data cannot price (D252).
 internal static class PpaBlotter
 {
+    private static int PricingConcurrency=>Math.Min(4,Environment.ProcessorCount);
     internal const string PendingActuals="estimate_until_actual_v1";
     internal const string OtherVersions="other_definition_versions";
     internal const string UnpricedDelivery="unpriced_delivery";
@@ -81,11 +82,15 @@ internal static class PpaBlotter
         var admission=new PpaBlotterAdmission();
         var retained=new RetainedScheduleStore(data.DefinitionRevision.CatalogId);
         var prepared=await PpaPortfolio.Prepare(connection,data,frame,context,priced,PendingActuals,SchedulePreview.ParseAt(context.KnownAt),
-            IntervalKnowledgePolicy.ResolvedCutoff,ct,retained,admission);
+            IntervalKnowledgePolicy.ResolvedCutoff,ct,retained,admission,PricingConcurrency);
         if(prepared is not null)
         {
-            var session=prepared.Receipt.Instruments.IsEmpty?throw new PreviewDeniedException():prepared.Portfolio.Setup.Interval!.Session(prepared.Market);
-            foreach(var trade in ByTrade(prepared.Bindings,b=>b.TradeId!.Value))yield return [..trade.Select(binding=>Valued(prepared,session,binding))];
+            if(prepared.Receipt.Instruments.IsEmpty)throw new PreviewDeniedException();
+            var values=IntervalValuationBatch.Measures(prepared.Portfolio.Setup.Interval!,prepared.Market,
+                [..prepared.Bindings.Select(binding=>new IntervalValuationRequest(binding.Instrument,binding.Coverage,
+                    prepared.Portfolio.Setup.InstrumentDiscounting[binding.Instrument.Id]))],PricingConcurrency,ct);
+            foreach(var trade in ByTrade(prepared.Bindings.Zip(values),item=>item.First.TradeId!.Value))
+                yield return [..trade.Select(item=>Valued(prepared,item.First,item.Second))];
         }
         var rebook=admission.Refusals.Where(p=>p.Value.Any(PpaBlotterAdmission.NeedsRebooking)).Select(p=>p.Key).ToHashSet();
         var unpriced=admission.Refusals.Keys.Where(t=>!rebook.Contains(t)).ToHashSet();
@@ -101,10 +106,10 @@ internal static class PpaBlotter
         }
 
         // One valued binding's row.
-        JsonObject Valued(PpaPortfolioInput prepared,IntervalValuationSession session,PpaBinding binding)
+        JsonObject Valued(PpaPortfolioInput prepared,PpaBinding binding,ValueMeasureSet value)
         {
             var instrument=binding.Instrument;var trade=binding.TradeId!.Value;
-            var measures=ValueMeasures.From(session.Value(instrument,binding.Coverage,prepared.Portfolio.Setup.InstrumentDiscounting[instrument.Id])).Scale(binding.Mw);
+            var measures=value.Scale(binding.Mw);
             var evidence=prepared.Evidence.Single(e=>e.TradeId==trade&&e.BindingId==binding.BindingId);
             var specification=data.References["quantity_specifications"].Single(q=>q.Text("code")==instrument.UnitQuantity.Specification.Code);
             var commodity=data.References["commodities"].Single(c=>c.Text("code")==specification.Text("commodity_code"));
@@ -188,6 +193,8 @@ internal static class PpaBlotter
                 if(await access.ExecuteScalarAsync(ct) is not true)throw new PreviewDeniedException();
                 throw CloseRiskInputsException.For(bindings.Where(b=>b.Id("trade_id")==trade),ReferenceNotVisible);
             }
+            // Even an unvalued row publishes names from its exact booked reference.
+            AsyncReadVisibility.ReferenceVersion(revision.CatalogId,revision.RevisionId);
             var name=names[0];var head=scope.Heads[trade];
             var row=Row(new(facts[trade],head,Book(books,head),tradeReferences[trade],instrumentReferences[instrument],instrument,binding.Id("binding_id"),
                 binding.GetProperty("revision").GetInt32(),binding.Id("definition_revision_id"),[],$"ppa_instrument:{instrument}",$"PPA · {instrumentReferences[instrument]}",

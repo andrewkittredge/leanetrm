@@ -2123,7 +2123,7 @@ potentially live files. Build output stays in ignored directories. `--no-build`
 reuses existing managed/client output. Interactive standard previews,
 `--regional-seed-startup-check` and `--scheduler-check` also need a built
 `src/OpenEtrm.Worker` matching the API build, because they run the lifecycle
-scheduler (D485). No native builds, container images, existing
+scheduler (D487). No native builds, container images, existing
 applications, production resources or external DNS are involved.
 
 ### Verification

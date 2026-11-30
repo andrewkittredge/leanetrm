@@ -1,4 +1,4 @@
-"""Close-triggered lifecycle sweeps (D486) on disposable native PostgreSQL."""
+"""Close-triggered lifecycle sweeps (D488) on disposable native PostgreSQL."""
 from datetime import date,datetime,timedelta,timezone
 import json
 from uuid import uuid4
@@ -8,7 +8,7 @@ from check_lifecycle_option_scheduling import fixture,prepare
 from lifecycle_schedule_fixture import process
 
 
-# The shared lifecycle helpers migration 0431 replaces, each guarded by the digest it was written against.
+# The shared lifecycle helpers migration 0436 replaces, each guarded by the digest it was written against.
 GUARDED=('automation.lifecycle_permissions(uuid)','automation.require_gas_billing_job_family()','automation.gas_billing_discovery_context()',
     'automation.lock_gas_billing_owner()','automation.require_lifecycle_settings(automation.lifecycle_profiles)',
     'automation.lifecycle_definition(automation.lifecycle_profiles)','automation.admit_occurrence_inputs()','automation.capture_lifecycle_source()',
@@ -17,15 +17,15 @@ GUARDED=('automation.lifecycle_permissions(uuid)','automation.require_gas_billin
 
 
 def upgrade_checks(query,migration):
-    if migration.name!='0431_lifecycle_close_sweeps.sql':return
+    if migration.name!='0436_lifecycle_close_sweeps.sql':return
     from assistant_context import check_guard,migration_body
     check_guard(query,migration.read_text(),migration.name[:4],'close_sweep_upgrade',
         [(f"ALTER FUNCTION {signature} SET work_mem='64kB';",signature) for signature in GUARDED])
     try:query("BEGIN;ALTER TABLE automation.lifecycle_profiles DROP CONSTRAINT lifecycle_profiles_check;"
               "ALTER TABLE automation.lifecycle_profiles ADD CONSTRAINT lifecycle_profiles_check CHECK(handler IS NOT NULL);"+migration_body(migration.read_text())+"ROLLBACK;")
     except RuntimeError as error:assert 'close_sweep_upgrade: unexpected lifecycle profile shape' in str(error),error
-    else:raise AssertionError('Migration 0431 applied over a changed lifecycle profile shape')
-    print('PASS migration 0431 refuses a changed lifecycle profile shape',flush=True)
+    else:raise AssertionError('Migration 0436 applied over a changed lifecycle profile shape')
+    print('PASS migration 0436 refuses a changed lifecycle profile shape',flush=True)
 
 
 def as_scheduler(query,sql):return query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;{sql}")

@@ -1,15 +1,15 @@
 # Local verification and continuous integration
 
-## Close-triggered lifecycle sweeps (D486)
+## Close-triggered lifecycle sweeps (D488)
 
-Local runs on 2026-11-29 on base `ecf827e2` with D485, macOS arm64, PostgreSQL 18
+Local runs on 2026-11-29 on base `ecf827e2` with D487, macOS arm64, PostgreSQL 18
 (Homebrew), .NET 10.0.402 Debug, Node 24, Chrome for Testing, each database check in its
 own disposable cluster with synthetic data, one at a time. Final results follow the
 independent review fixes listed below.
 
 | Run | Result |
 | --- | --- |
-| `tools/check_close_sweeps.py` before migration 0431 | exit 1: `save_close_sweep_enrollment` does not exist |
+| `tools/check_close_sweeps.py` before migration 0436 | exit 1: `save_close_sweep_enrollment` does not exist |
 | `tools/check_close_sweeps.py` | exit 0, 37 PASS: refused enrollment shapes and idempotent request; choices; a first page dispatching one expiry, deferring one by the dispatch limit and reporting one unconfigured; retry after execution with the executed expiry no longer listed; idle page; replaced close swept again; a child submitted outside the page refused; exercise-created futures dispatched at a later close under the enrollment policy; waiting children standing for their occurrences at a following close; physical delivery excluded when not enrolled; the built worker binary sweeping, dispatching and exercising; migration guards refusing 14 altered helpers and a changed profile shape |
 | `tools/check_lifecycle_swaps.py` | exit 0, 131 PASS, including a swap period not due mid-period, dispatched and determined once at the first close after its end, and not listed at a later close |
 | `check_lifecycle_scheduling`, `check_lifecycle_actions` after the fixes; `check_lifecycle_option_scheduling`, `check_lifecycle_scheduled_bookings`, `check_lifecycle_option_expiries`, `check_european_option`, `check_futures_physical_delivery` before them | exit 0: 116, 79, 25, 37, 32, 30 and 79 PASS |
@@ -28,7 +28,7 @@ still swept; an uncertain enrollment lost on reload; and an unvalidated report p
 Hosted and Swarm deployments were not changed or exercised. The demo dataset has no
 adopted margin policies or swap profiles, so the interactive sweep dispatched no child.
 
-## Preview lifecycle scheduler (D485)
+## Preview lifecycle scheduler (D487)
 
 Local runs on 2026-11-29 on base `ecf827e2`, macOS arm64, PostgreSQL 18 (Homebrew),
 .NET 10.0.402 Debug, each in its own disposable cluster with synthetic data, one at a time.
@@ -61,6 +61,164 @@ browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
 deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 checks below qualify committed capability
 that was not yet deployed there.
+
+## Lists that were text, as tables and labelled figures (local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run. Presentation only: no read or
+calculation changed.
+
+Gas bills list the trade's payments and its months as tables, and a month is
+opened from its row; a month already on a document or unavailable in the view
+is not chosen and says why. A reviewed bill states the backend's two totals and
+its evidence as labelled figures above a table of its lines. Delivery price
+collection jobs, the permissions each assignable role grants, a risk run's work
+counts and the trades a PPA refusal affects are tables or labelled figures
+instead of joined text. A refused trade without a readable reference is named by
+its exact identifier.
+
+| Check | Result |
+| --- | --- |
+| Web tests (`gas-bills-browser`, `physical-operations-browser`, `ppa-view`, `risk-submission-edits-browser`) | Passed, including months that cannot be billed, the chosen month, refusal parts and the run's pricer-call figure |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 190 printed checks, opening the month from its row and reading the review's figures and lines |
+| `tools/run_preview.py --check --ppa-check --browser-check` | Passed, 328 printed checks. This run does not include the PPA browser suite, which an earlier version of this row said it did |
+| `tools/run_preview.py --check --ppa-bookings-check --browser-check` | Passed, 325 printed checks, including 55 PPA browser checks with the mixed-revision refusal. Before the identifier correction the hosted run failed that check |
+| `tools/run_preview.py --check --browser-check` (standard suites) | 2,568 printed checks passed, including the collection jobs, the roles and permissions table, its clearing on denied administration and the risk work evidence. It then stopped at a phone-width check of the risk workspace editor, where the pricing policy drop-down, which this change does not touch, is 6 pixels wider than a 390-pixel viewport here; the suites after it did not run |
+
+A hosted `assistant` run on 30 November 2026 stopped before its browser checks
+because the API could not bind its port: `address already in use`. The runner
+chose a free port, released it, and then started the fake provider listeners
+before launching the API, so one of those could be given the same port; the log
+does not say what took it. The runner now keeps a chosen port bound until it
+launches the API. `tests/test_preview_port.py` failed before the change and
+passes after it. Another process can still take the port while the API starts.
+
+## Crude/LNG cash with Side schedule tables (D482, D484–D485)
+
+On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
+with Side schedule tables at `1a9a9749` and master through `cd081c93`.
+The LNG editor retains readable reference labels and certified cash entry.
+The cash decisions are D484 and D485; D482 remains the schedule-table decision.
+
+Using stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13
+and Chrome for Testing 158.0.8127.88 on macOS arm64:
+
+- API and web builds pass; the managed core suite reports 813 checks passed.
+- Targeted LNG/crude command, assistant workspace, instrument Side presentation
+  and generic schedule reader checks pass.
+- All 73 focused web tests pass with no skips, including Side schedule tables,
+  retained context, cash forms and uncertain-command recovery.
+- Both complete native preview runs pass on separate owned disposable
+  databases: `--lng-cargo-check --browser-check` includes 51 browser checks;
+  `--indexed-crude-check --browser-check` includes 25. These runs also cover
+  populated upgrades, historical admission, current authority, retained worker
+  valuation, assistant commands and cash corrections.
+- The repository verification group passes. No full combined CI run is
+  represented by these local results.
+
+Integration review added the shared filterable history grids with 25-row pages,
+record evidence and separate document/payment child rows. A browser regression
+first failed on the missing filter controls, then on nonnumeric amount filters;
+it now passes paging through 55 certificates, filtering to one record, opening
+its evidence and selecting an allocation by an exact numeric range. All 39
+cash-focused web checks pass. The physical schedule check also requests backend
+totals for each Side, comparing them with the exact signed rows in the retained
+context. Native LNG/crude runs, including their 51/25 browser checks, pass with
+these integration checks. Desktop and phone screenshots were inspected, and
+the independent review's findings are resolved.
+
+## Certified LNG cargo cash and operating screens (D485)
+
+Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock
+PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. All database and browser resources are
+owned, disposable and synthetic. These results do not activate production.
+
+- The managed core suite passes 812 printed checks. New LNG cases independently
+  calculate the 980-to-982-tonne correction: 49,100 MMBtu, cargo −491,000,
+  unchanged freight −20,000, handling −4,910 and total adjustment −1,010.
+  New and retained four-Side instruments both value to 24,100 before loading;
+  fixed freight retains the literal 20,000 and an exact 1/49,000 membership.
+- Typed command, assistant workspace and saved-Side presentation checks pass.
+  Direct-energy certificate discovery permits an explicitly null conversion;
+  saved fee Sides retain their independent signs and rational quantity ratios.
+- Native populated upgrades preserve legacy rows, retained program bytes,
+  original booking responses and pre-upgrade historical reads. Altered
+  predecessor definitions, owners, configuration or privileges refuse.
+- Native actuals and cash checks cover separate load/discharge revision chains,
+  the N06 invoice/payment/correction path, a load-billed 500,000 sale with a
+  different discharge certificate, preserved forecast quantity, quality refusal,
+  historical reads, current authority and first-outcome replay. Concurrent
+  payment commands admit exactly one outcome; stale certificates, foreign
+  component allocations and later attachment of document children refuse.
+  Opposing 500 obligations remain gross until an explicit credit application
+  clears them, without changing external cash.
+- Both legacy and certified LNG instruments pass ordinary portfolio repricing,
+  selected-trade risk, independent symmetric shocks, immutable stress and queued
+  worker replay. Saved programs execute without the normalized term readers;
+  a later ambiguous mapping blocks new booking without changing the old pins.
+- The real assistant path with a synthetic provider passes typed discovery,
+  captured operating date/cutoff, preview, proposal, approval and exact retry.
+  Historical write preparation refuses, and a certificate published after the
+  question's cutoff invalidates the captured review.
+- All 49 native browser checks pass: 20 legacy booking/inspection checks and
+  29 certified cash checks. The latter book independent fees, record both custody
+  certificates, issue and pay three components, recover a lost payment response,
+  record the correction and show gross outstanding cash. Desktop and phone
+  screenshots were inspected. The 38 focused web checks and repository
+  verification group also pass.
+- The indexed-crude native regression passes after extraction of the shared
+  documented-cash ledger, raw command binder and operating-context reader.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --lng-certified-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --instrument-side-presentation`
+and `tools/run_preview.py --lng-cargo-check` with explicit stock PostgreSQL and
+SDK paths. Add `--browser-check --browser PATH` for the two owned browser suites.
+The native suite and browser assertions were qualified in separate runs.
+
+The [selected contract](lng-certified-cash.md) still bounds every initial
+payment date to the discharge-end UTC date or later. It does not implement
+completion-relative payment rules, off-spec acceptance, event pricing, in-term
+PV, inventory costing or shipping. Independent adversarial review covered
+authorization, temporal admission, immutable publication, numerical composition
+and the operating UI; the resulting publication and form-validation fixes have
+regression coverage.
+
+## Indexed crude transfers and assistant entry (D484)
+
+Local checks on 29 November 2026 extend checkout
+`41e1ad484982dc72c858ec3a5614296a62d520dc`. The owned disposable environment uses
+stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. These results do not activate production.
+
+- Managed indexed cash checks cover exact multi-obligation payment conservation,
+  duplicate targets, sign, currency, over-allocation and unchanged legacy cash.
+- Typed API and assistant workspace checks cover required/unknown fields,
+  exact decimal strings, mandatory approval, operating-date/cutoff scope and
+  preservation of the reviewed command identity.
+- Native checks cover one 16,000 transfer clearing the original 15,000 remainder
+  and 1,000 adjustment, cross-trade refusal, competing payments, separate credit
+  application, retained payment history and cash-neutral physical quantity.
+- Populated upgrades retain fixed-price and indexed payment rows, immutable
+  program bytes and raw pre-upgrade command outcomes, including uppercase UUIDs
+  and numeric JSON amounts. Guard probes refuse changed predecessor bodies,
+  owners, configuration, privileges and execution flags atomically.
+- The real assistant provider fixture runs typed discovery, a captured working
+  preview, proposal, approval, retry and a historical write refusal. A source
+  correction published after capture stays out of the preview and prevents
+  recording the old review.
+- Five focused browser tests pass. The full native browser workflow passes
+  25 checks covering Scheduling, stale first-final source evidence, allocated
+  payment, lost response recovery, correction and refund.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-cash`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --crude-indexed-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --assistant-workspace` and
+`tools/run_preview.py --indexed-crude-check --browser-check` with explicit
+stock PostgreSQL, SDK and browser paths. The latter includes the populated
+upgrade and actual assistant tool path.
 
 ## Operating records as tables and storage facility overview (D483, local)
 
@@ -8235,3 +8393,137 @@ a `dotnet` process as the actor. In roughly a dozen places a late actor is
 refused at its first guard with the code the check expects, so a lost race
 passes without testing the in-flight case. That reading was by inspection and
 was not checked by running each suite under delay.
+
+## Bounded PPA pricing parallelism (2026-11-29, local)
+
+D486 overlaps independent Side-row preparation and assigns distinct instruments
+to at most four valuation sessions, capped further by the runtime's processor
+count. Largest admitted instrument workloads are assigned first; all bindings
+of one instrument stay together. Database reads, quantity preparation and
+mutable discount providers remain sequential. Each worker retains reusable
+admitted price months, projects detached exact measures, then releases a
+completed instrument's unit graphs. Quantity-preparation caches are released
+after constructing the receipt. Aggregate admission still covers the whole
+request, including different resolved discount factors.
+
+The stream and progressive workspace authorize publication using the existing
+exact-input visibility proof instead of rebuilding the position directory.
+Fresh identity, exact context, input visibility, session generation and hosted
+sign-in checks remain. Unvalued PPA rows retain their non-root booked reference
+version in that proof. Per-trade progress frames and final atomic financial-grid
+publication are unchanged.
+
+The managed core run reported 813 passing checks and passed the added exact
+serial/parallel comparisons at degrees 1, 2 and 4. These cover shared retained
+Sides, a 721-hour DST oracle, frozen prices, repeated unit/measure reuse,
+factor-aware aggregate work admission, original failure order and cancellation.
+Targeted API stream, PPA admission, work-limit and async-read checks passed. The
+final stock PostgreSQL 19 mixed-instrument integration passed stream/workspace
+and historical parity, profile revocation, abort cleanup, read-authority expiry
+during final publication, position facts/details and retained risk-worker parity.
+A new regression first reproduced publication of an unvalued PPA after withdrawal
+of its separate reference scope; both stream and progressive reads now refuse
+publication after the controlled gate wait. The API schedules suite passes with
+historical Havana repeated/skipped-midnight fixtures and explicit timezone
+premise assertions, replacing its future-date assumption. Independent review
+covered mutable state, exact authority, context identity, cancellation, memory
+ownership, admission and the browser measurement protocol.
+
+Integration with master `785ca94f` preserves D484–D485 and their migrations.
+The Release build, targeted managed checks and 219 repository checks passed.
+The stock PostgreSQL 19 LNG upgrade, browser, cash and retained-worker suite
+also passed. Added transport checks require the independent 49,000 legacy and
+24,100 four-Side certified LNG values, comparing the complete ordinary,
+progressive and streamed workspaces at one retained context.
+
+A CI worker-memory sampler race was reproduced with failing checks: Linux can
+release resident pages before the child's exit status becomes available. The
+sampler now waits at most one second, within the existing workload deadline,
+to confirm exit after a positive sample followed by zero runnable memory. A
+still-live child, missing positive measurement or unsuccessful exit still
+fails qualification. All 15 sampler/oracle checks and independent review passed.
+
+The native comparison used unmodified master `ecf827e2` and frozen D486 Release
+binaries, .NET SDK 10.0.402/runtime 10.0.13, PostgreSQL 19.0 and Chrome
+158.0.8127.89. Client, API and database ran on one macOS 27.2.1 arm64 machine with
+14 logical processors and 48 GiB RAM. Both API processes used
+`DOTNET_PROCESSOR_COUNT=2`, with no operating-system CPU quota or memory cap.
+The baseline ran first and the candidate second. No builds or other task checks
+ran during timing; other applications remained active.
+
+`tools/benchmark_blotter_stream.py`, with the launcher's
+`--blotter-stream-benchmark --browser ... --output ...`, measures the actual
+application through `tools/benchmark_blotter_browser.mjs`. Each of five browser
+samples starts in a newly loaded page, selects the exact fixture close, then
+times the Blotter click until every expected financial-grid row key is installed
+and two animation frames have elapsed. Login, bootstrap and close selection are
+outside the clock; the API is already warm. Booked-facts timing records DOM
+availability. Resource timings include only completed requests. The native run
+uses five standard API timing pairs for the existing overhead guard; other API
+scopes use one parity-smoke pair. Those single samples are not throughput claims.
+
+All workloads use synthetic observations and one base scenario at the
+2020-12-18 close. Browser scopes contain all authorized books:
+
+| Browser workload | Positions | Unique contracts: future / financial swap / heat-rate / PPA | Baseline median (range), seconds | Candidate median (range), seconds |
+| --- | ---: | --- | --- | --- |
+| Standard mixed example | 37 | 1 / 4 / 2 / 4 | 1.953 (1.881–2.496) | 1.380 (1.343–1.528) |
+| Standard plus one twenty-year PPA | 38 | 1 / 4 / 2 / 5 | 8.555 (8.073–9.025) | 7.200 (7.057–7.243) |
+| Previous scope plus eight distinct two-year PPAs and one repeated binding | 47 | 1 / 4 / 2 / 13 | 11.676 (11.436–13.800) | 9.399 (9.264–9.502) |
+
+The long contract has five Sides and 175,320 hourly intervals (876,600 admitted
+native unit rows). Each added two-year contract has five Sides and 17,544 hourly
+intervals: 701,760 unit rows across eight distinct contracts. The ninth binding
+reuses one unit at another quantity. The combined read evaluates one future
+unit and six swap units for 24 swap trades, with one supplemental market load.
+These are native unit-work counts; the HTTP report does not export individual
+schedule-graph node counters.
+
+The combined browser median fell by 2.278 seconds, or 19.5%. Standard and
+single-long-contract medians fell by 29.4% and 15.8%. These observations cover
+the combined pricing, memory and publication-proof changes; they do not isolate
+parallel pricing's contribution. Five sequential samples on an active workstation
+do not establish a hosted latency guarantee. Candidate booked-facts medians were
+394, 379 and 444 ms respectively.
+
+| Sampled peak API RSS during native browser runs, GiB | Baseline | Candidate |
+| --- | ---: | ---: |
+| Standard | 0.699 | 0.704 |
+| Long contract | 2.480 | 2.591 |
+| Combined | 3.921 | 3.382 |
+
+RSS was sampled every 100 ms and is not an operating-system high-water mark.
+The combined uncapped peak fell by 0.539 GiB, but still exceeded 3 GiB. Memory
+under the hosted limit was therefore qualified separately, with Linux cgroup
+accounting and the runtime operating under that limit.
+
+The capped candidate ran in an owned Linux arm64 container with a 3 GiB memory
+limit, no additional swap, a two-CPU quota and 128 PIDs. PostgreSQL 19 and the
+client ran separately with 4 GiB and two CPUs. Docker Engine 29.9.3 used an
+eight-CPU, 16 GiB Linux VM, kernel 7.0.14 and cgroup v2. There were no host binds
+or production resources. Each API scope had one unmeasured warm-up and five
+alternating workspace/stream pairs with fresh request-owned valuation.
+
+| Capped API workload | Positions | Workspace p50, seconds | First rows p50, seconds | Stream complete p50, seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 33 | 2.054 | 1.090 | 2.101 |
+| Standard plus long contract | 34 | 10.278 | 0.971 | 10.213 |
+| Eight distinct two-year contracts and one repeated binding | 13 | 3.849 | 0.400 | 4.153 |
+| Combined | 47 | 12.432 | 1.052 | 11.716 |
+
+Every workload completed. The kernel's cumulative charged-memory peak was
+2,624,331,776 bytes (2.444 GiB), leaving 569 MiB below the limit, with zero
+memory-limit, OOM or OOM-kill events. Sampled combined process RSS was 2.479 GiB;
+RSS and cgroup charging account for shared pages differently. The cgroup peak
+is the relevant measure for the enforced container limit.
+
+The unchanged standard-stream guard is `stream p50 <= workspace p50 * 1.1 +
+50 ms`. The candidate passed natively (1,266 ms against a 1,437 ms limit) and
+under the cap (2,101 ms against 2,309 ms). The native baseline reproduced its
+failure (1,435 ms against 1,319 ms). No threshold, deadline or financial policy
+was loosened. Controlled revocation checks protect the final-authority change.
+
+This qualifies the sampled single-request workloads under the configured API
+budget. Concurrent-user capacity, deployment-host timings and cold-login latency
+remain unmeasured. The capped and native timings have different environments and
+must not be treated as an isolated cross-platform speed comparison.

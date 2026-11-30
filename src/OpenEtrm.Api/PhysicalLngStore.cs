@@ -29,10 +29,12 @@ public sealed record PhysicalLngWriteRequest(Guid SnapshotId, string? Convention
  public SideCalendarPolicyInput DeliveryCalendarPolicy { get; init; }=null!;
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
  public SideCalendarPolicyInput ConsiderationCalendarPolicy { get; init; }=null!;
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public LngCertifiedCashInput? CertifiedCash { get; init; }
 }
 public sealed record PhysicalLngEditorRequest(FuturesReadRequest Context, Guid TradeId);
 
-public sealed class PhysicalLngStore(PreviewDatabase database)
+public sealed partial class PhysicalLngStore(PreviewDatabase database)
 {
     public const string Convention = "physical_lng_cargo_v1";
     public const string Profile = "fixed_gross_discharge_energy_v1";
@@ -95,7 +97,9 @@ public sealed class PhysicalLngStore(PreviewDatabase database)
             legalEntities = await TradeParties.Catalog(connection, Catalog, true, ct), counterparties = await TradeParties.Catalog(connection, Catalog, false, ct),
             canBook = await PreviewDatabase.HasPermission(connection, "BookTrade", ct),
             profiles = new[] { new { code = Profile, quantityBasis = "gross_discharge_energy_total", tolerance = "0", discounting = false,
-                label = "Fixed gross discharge energy · zero tolerance · undiscounted" } }
+                label = "Forecast only · fixed gross discharge energy" },
+                new {code=LngCargoCash.Profile,quantityBasis="gross_discharge_energy_total",tolerance="0",discounting=false,
+                    label="Fixed certified cargo cash · explicit billable stage and fees"} }
         };
     }
     private async Task<JsonElement> ResolveMapping(NpgsqlConnection connection, LngPhysicalSelection physical,
@@ -203,11 +207,13 @@ public sealed class PhysicalLngStore(PreviewDatabase database)
         ReferenceKey R(string code) => new(data.ReferenceRevision, code);
         return new(R(selected.Edition), new(R(selected.Rule), R(rule.Text("edition_code"))), R(selected.NamedPlace));
     }
-    private async Task<(PhysicalLngInstrument Instrument, LngValuationAssignment Assignment, LngCargoQuantity Quantity)> Resolve(
+    private async Task<(SidedInstrument Instrument, LngValuationAssignment Assignment, LngCargoQuantity Quantity)> Resolve(
         NpgsqlConnection connection, PreviewData data, InputFrame frame, PhysicalLngWriteRequest body, CancellationToken ct)
     {
-        data=await SideCalendarPolicies.Prepare(connection,data,[body.DeliveryCalendarPolicy,body.ConsiderationCalendarPolicy],ct);
-        if (body.Convention != Convention || body.KnowledgeMode != "current" || body.Profile != Profile ||
+        data=await SideCalendarPolicies.Prepare(connection,data,[body.DeliveryCalendarPolicy,body.ConsiderationCalendarPolicy,
+            ..body.CertifiedCash?.Fees?.Select(f=>f.CalendarPolicy)??[]],ct);
+        if (body.Convention != Convention || body.KnowledgeMode != "current" || body.Profile is not (Profile or LngCargoCash.Profile) ||
+            body.Profile==Profile&&body.CertifiedCash is not null ||
             body.QuantityBasis != "gross_discharge_energy_total" || body.Tolerance is null || ExactDecimal.Parse(body.Tolerance) != default || body.Discounting != false)
             throw Invalid("Select the explicit fixed gross discharge-energy, zero-tolerance and undiscounted LNG profile.");
         var revision = await DeliveryRevision(connection, ct);
@@ -225,13 +231,27 @@ public sealed class PhysicalLngStore(PreviewDatabase database)
         var cash = new FixedSide(Guid.NewGuid(), new FlatPrice(new UnitPrice(price, assignment.Quote)), assignment.Quote, cargo.UnitQuantity,
             [new(cargo.DateFrom, cargo.DateTo, Instant(body.PaymentAt), new(1, 1), null){DeliveryCompletionAt=cargo.DischargeTo}],SideCalendarPolicies.Resolve(data,body.ConsiderationCalendarPolicy));
         var quantity = ResolveQuantity(data, body, assignment);
-        var instrument = new PhysicalLngInstrument(Guid.NewGuid(), cargo, cash, await ResolveIncoterms(connection, data, body.Incoterms, ct),
-            Sign(body.Direction, true), Sign(body.ConsiderationDirection));
+        var incoterms=await ResolveIncoterms(connection,data,body.Incoterms,ct);
+        SidedInstrument instrument;
+        if(body.Profile==Profile)instrument=new PhysicalLngInstrument(Guid.NewGuid(),cargo,cash,incoterms,Sign(body.Direction,true),Sign(body.ConsiderationDirection));
+        else
+        {
+            var contract=CashContract(body);
+            var fees=body.CertifiedCash!.Fees.Select(f=>{
+                var amount=ExactDecimal.Parse(Required(f.Amount));
+                if(amount.CompareTo(ExactDecimal.Parse("1000000000000"))>=0||amount.CompareTo(ExactDecimal.Parse("-1000000000000"))<=0)
+                    throw Invalid("The independent fee amount must have absolute value below 10^12.");
+                return new SideMembership(new FixedSide(Guid.NewGuid(),new FlatPrice(new UnitPrice(amount,PriceUnit.FromQuote(assignment.Quote))),
+                    assignment.Quote,cargo.UnitQuantity,[new(cargo.DateFrom,cargo.DateTo,Instant(f.PaymentAt),new(1,1),null){DeliveryCompletionAt=cargo.DischargeTo}],
+                    SideCalendarPolicies.Resolve(data,f.CalendarPolicy)),Sign(f.Direction));
+            }).ToImmutableArray();
+            instrument=new CertifiedLngInstrument(Guid.NewGuid(),cargo,cash,incoterms,Sign(body.Direction,true),Sign(body.ConsiderationDirection),contract,quantity.Energy,fees);
+        }
         instrument.ValidateBinding(quantity.Energy, null);
         return (instrument, assignment, quantity);
     }
     private async Task<object> Value(NpgsqlConnection connection, PreviewData data, InputFrame frame, PhysicalLngWriteRequest body, Guid instrumentId,
-        PhysicalLngInstrument? draft, LngValuationAssignment assignment, LngCargoQuantity quantity,
+        SidedInstrument? draft, LngValuationAssignment assignment, LngCargoQuantity quantity,
         ImmutableArray<RetainedSideProgram>? retained, CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? inspectSlot=null)
     {
         if (frame.ContextId is not {} contextId) throw Invalid("LNG valuation requires one certified calculation context.");
@@ -240,28 +260,29 @@ public sealed class PhysicalLngStore(PreviewDatabase database)
             var d = ScheduleDefinitionCompiler.Generate(m.Side, ct); var p = BookedSideProgram.Compile(d);
             return new RetainedSideProgram(slot, m.Side.Id, Guid.Empty, new(BookedSideProgram.Digest(p.Write()), d.Manifest, d.Family, d.EconomicIdentity, d.PricingBindingIdentity), p);
         })];
-        if (programs.Length != 2 || !programs.Select(p => p.Slot).Order().SequenceEqual(new[] { 0, 1 })) throw Invalid("Retain exactly one LNG cargo and one consideration program.");
-        var members = programs.OrderBy(p => p.Slot).Select(p => new RetainedLngMember(p.SideId,
-            p.Slot == 0 ? Sign(body.Direction, true) : Sign(body.ConsiderationDirection), p.Program)).ToImmutableArray();
-        _ = new RetainedLngInstrument(instrumentId, assignment,
-            draft?.Incoterms ?? await ResolveIncoterms(connection, data, body.Incoterms, ct), members);
+        var instrument=Retain(instrumentId,body,assignment,await ResolveIncoterms(connection,data,body.Incoterms,ct),quantity.Energy,programs);
         var context = (await new KnowledgeResolver(Catalog).Read(connection, contextId, ct)).Context;
         var snapshot = MarketSnapshotBinding.Bind(data.Snapshot(frame), contextId, SchedulePreview.ParseAt(context.KnownAt));
         if(inspectSlot is not null&&inspect is null)throw Invalid("A selected schedule inspection requires an evaluation consumer.");
         if(inspectSlot is {} selectedSlot)programs=[programs.Single(p=>p.Slot==selectedSlot)];
         var dependencies = programs.Any(p=>p.Program.Document.Instructions.Any(i=>i.Output.Operation=="price_lookup"))&&PeriodPriceSelector.ProjectionAt(assignment.Lookup, snapshot) is {} request ? ImmutableArray.Create(request) : [];
         var market = data.Model.Build(snapshot, dependencies, ct);
-        var sources = ScheduleMarketSources.ForPhysicalLng(market, [assignment]);
         var discount = new ExplicitDiscounting(ExactDecimal.Parse("1"), DiscountFactorSource.Undiscounted);
+        var sideContext=instrument switch{
+            RetainedLngInstrument legacy=>legacy.PrepareValuation(market,market,discount),
+            RetainedCertifiedLngInstrument certified=>certified.PrepareValuation(market,market,discount),
+            _=>throw Invalid("Retain an admitted LNG instrument.")};
         var sides = new List<object>(); var total = ExactMoney.FromMoney(new(default, assignment.Quote.Currency));
         foreach (var program in programs.OrderBy(p => p.Slot))
         {
-            var coefficient = program.Slot == 0 ? Sign(body.Direction, true) : Sign(body.ConsiderationDirection);
-            var evaluated=sources.Evaluate(program.Program, program.SideId, market, discount, ct);
-            inspect?.Invoke(program.Slot,new($"side_{program.Slot}",evaluated,program.Program,quantity.Energy.Amount,new(coefficient.Power(1).Numerator,coefficient.Power(1).Denominator),[]));
-            var amount = evaluated.PresentValue.Scale(quantity.Energy.Amount * coefficient);
+            var member=instrument.Sides[program.Slot];var coefficient=member.Coefficient;
+            var evaluated=(RetainedProgramValuation)member.Side.PV(sideContext);
+            var ratio=member.QuantityRatio??new OpenEtrm.Shared.Numerics.ExactRatio(1,1);
+            var signed=new OpenEtrm.Shared.Numerics.SignedRatio(coefficient.Power(1).Numerator*ratio.Numerator,coefficient.Power(1).Denominator*ratio.Denominator);
+            inspect?.Invoke(program.Slot,evaluated.ViewInput($"side_{program.Slot}",quantity.Energy.Amount,signed,[]));
+            var amount = evaluated.PresentValue.Scale(quantity.Energy.Amount * coefficient).Scale(ratio);
             total = total.Add(amount);
-            sides.Add(new { role = program.Slot == 0 ? "cargo" : "consideration", presentValue = amount.ToExactString() });
+            sides.Add(new { role = program.Slot == 0 ? "cargo" : program.Slot==1?"consideration":body.CertifiedCash!.Fees[program.Slot-2].Role, presentValue = amount.ToExactString() });
         }
         return new { presentValue = total.ToExactString(), sides, originalQuantity = quantity.Original.Amount.ToString(),
             energyQuantity = quantity.Energy.Amount.ToString(), energyUnit = Unit(data, quantity.Energy.Specification),

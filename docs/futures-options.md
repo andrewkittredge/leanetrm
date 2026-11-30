@@ -562,8 +562,8 @@ The sensitivities are the option model's own; Risk reports keep theirs.
   ([lifecycle delivery](lifecycle-delivery.md)). Until then a held series past expiry
   stays visibly unprocessed (`option_expired`). The interactive preview starts a
   scheduler for the exchange example with a synthetic automatic expiry policy, and a
-  native check runs an automatic expiry through that worker binary (D485). A
-  close-triggered sweep (D486) dispatches these tasks for every expired, configured
+  native check runs an automatic expiry through that worker binary (D487). A
+  close-triggered sweep (D488) dispatches these tasks for every expired, configured
   holding in its books at each recorded close. Deployments still run no scheduler
   for them.
 - **Intraday notice cutoffs.** Not enforced until the source states a time zone; a

@@ -501,7 +501,7 @@ only for that product. Exact source policies and retained booking terms drive
 the shared billing/reconciliation operation. Recurring scopes use existing
 jobs/runs, first-admitted inputs, owner quotas and one-off children; they do not
 generalize the close-based tasks below into recurring financial calendars;
-D486 sweeps add recurring close-triggered dispatch of those tasks.
+D488 sweeps add recurring close-triggered dispatch of those tasks.
 See [gas processing](gas-cash-billing.md#reconciliation-and-scheduled-processing-d459)
 for fixed-window reassessment, backpressure, updates and partial result semantics.
 
@@ -558,10 +558,10 @@ review and automatic tasks, exact-version and semantic retries, capability
 intersection, first-wait/read deadline expiry, malformed review scope/hash, and
 rollback of real financial work without its exact task result. It also probes
 helper metadata/privilege drift and public function identity. The native
-option-expiry check also runs the built worker binary (D485). The swap worker and
+option-expiry check also runs the built worker binary (D487). The swap worker and
 complete app/browser qualification remain separate gates.
 
-## Local preview scheduler (D485)
+## Local preview scheduler (D487)
 
 An interactive standard preview runs the real scheduler. For the baseline
 catalog, and for the exchange example when `--with-exchange` loads it, the
@@ -613,7 +613,7 @@ Remaining work:
 - The lifecycle runtime is still configured through variables named for pilot
   closes (`OPENETRM_PILOT_RUNTIME_CONNECTION_FILE`, `OPENETRM_PILOT_MANIFEST_FILE`).
 
-## Close-triggered lifecycle sweeps (D486)
+## Close-triggered lifecycle sweeps (D488)
 
 **Jobs → Close lifecycle sweep** enrolls one close session, a business-day window
 of at most 366 days, explicit books and actions (futures margin, listed-option
@@ -663,4 +663,4 @@ and close swept through, and lists every assessed occurrence in a table.
 Remaining work: book- or desk-level policies in place of per-trade configuration,
 a report of business days whose cutoff passed without a recorded close, an
 end-of-day status view across sessions, and the unclaimed-task starvation recorded
-under D485, which applies to sweep children too.
+under D487, which applies to sweep children too.

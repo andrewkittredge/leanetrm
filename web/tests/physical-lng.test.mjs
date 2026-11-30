@@ -30,3 +30,11 @@ test('missing explicit choices and unresolved wall times refuse rather than chan
 test('unknown booking outcome retains the original actor request and operation through a denied retry',()=>{
  const p=new PendingCommand(c=>c==='access_denied');p.begin('lng/book',{quantity:'980.125'},()=> 'original');p.sending();const restored=restoreLngCommand(JSON.parse(JSON.stringify(p.command)));assert.deepEqual(restored,{...p.command,uncertain:true});p.command=restored;const old=p.sending();p.failed('access_denied',old);assert.equal(p.command.operationId,'original');assert.equal(p.command.body.quantity,'980.125');assert.equal(restoreLngCommand({...restored,path:'crude/book'}),undefined);
 });
+test('certified cargo selects billable stage, separate title/risk, rounding and fee terms explicitly',()=>{
+ const certified={...profile,code:'fixed_certified_cargo_cash_v1'};
+ assert.throws(()=>lngRequest({}, {},physical,incoterms,certified,fields),/certified cash/i);
+ const cash={billableStage:'discharge',quantityPolicy:'full_cargo_certified_energy_v1',duePolicy:'explicit_due_instant_v1',correctionDuePolicy:'explicit_per_determination_v1',roundingPolicy:'currency_minor_units_to_even_v1',titleClause:'discharge',riskClause:'load',fees:[]};
+ const result=lngRequest({}, {},physical,incoterms,certified,fields,cash);
+ assert.deepEqual(result.certifiedCash,cash);assert.equal(result.certifiedCash.riskClause,'load');
+ assert.throws(()=>lngRequest({}, {},physical,incoterms,profile,fields,cash),/profile/i);
+});

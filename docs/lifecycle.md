@@ -245,8 +245,8 @@ reconstruction is unsupported rather than fabricate a state.
 
 ## 8. Due-event processing and downstream effects
 
-D486 implements this for futures margin, listed-option expiry and swap
-determination: a [close-triggered sweep](automation.md#close-triggered-lifecycle-sweeps-d486)
+D488 implements this for futures margin, listed-option expiry and swap
+determination: a [close-triggered sweep](automation.md#close-triggered-lifecycle-sweeps-d488)
 discovers due occurrences at each recorded close and submits one-off tasks.
 
 Treat the scheduler as a reconciler. It discovers eligible planned events and
