@@ -357,3 +357,16 @@ retained whole-window totals, directions, exact unit/custody references and sour
 addresses. Crude's existing operations remain below its grid; LNG actuals and
 reconciliation display TBD. The common table accepts supplied interval geometry
 and track names; new operational adapters remain explicit backend work.
+
+## Physical schedule tables (D483)
+
+Trade delivery grids use 100-row pages and filter/sort all returned records.
+Gas day position's Booked Sides lens uses the same table controls and keeps its
+daily source records when the summary is grouped by month. The selected date
+range and operational cutoff still define the read; grouping does not create
+a second business scope or require a month drill-down to see sources.
+
+The PPA workbench's original periods and native detail are also paginated tables,
+with every Side, binding and month available from one valuation. See
+[PPA native detail](side-schedules.md#ppa-workbench-native-detail-d483) for bounded
+automatic reads, explicit continuation and the retained valuation context.

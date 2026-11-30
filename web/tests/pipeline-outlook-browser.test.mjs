@@ -15,19 +15,20 @@ const widget=setupPipelineOutlook(root,{context:()=>({effectiveOn:'2021-11-01'})
  api:async(_,p)=>{const rows=(p.from==='2021-11-01'?['A','B']:['B']).map(row);return {at,context:{knownAt},rows,pipelines:rows,sources:rows.map(source),balances:[],entitlements:[{id:'agreement',label:'Agreement'}],
  capacity:p.entitlementId?{ready:true,unit:'MMBtu',tables:[{columns:['Start','End'],rows:[[at,end]],instantColumns:[0,1]}]}:null};}},()=>{});
 await widget.load();
+const rowsReady=async()=>{for(let n=0;n<200;n++){if(root.querySelector('.outlook-report .tabulator-row'))return;await new Promise(r=>setTimeout(r,10));}throw Error('Expected booked Side rows');};
 const click=id=>document.querySelector(id).click(),panel=()=>root.querySelector('.outlook-report').innerText,filter=()=>root.querySelector('#outlook-filters select');`;
 const browser={skip:!browserAvailable,timeout:browserTestTimeout};
 
 test('booked Side links open the native revision and present a missing-context refusal',browser,()=>withBrowserPage('<main></main>',async evaluate=>{
  const result=await evaluate(`(async()=>{${setup}
- click('#outlook-views-sources');click('.outlook-report tbody .outlook-drill');await work;
- reason='Choose a close to inspect the trade.';click('.outlook-report tbody .outlook-drill');await work;return {opened,errors};})()`);
+ click('#outlook-views-sources');await rowsReady();click('.outlook-report .outlook-drill');await work;
+ reason='Choose a close to inspect the trade.';click('.outlook-report .outlook-drill');await work;return {opened,errors};})()`);
  assert.deepEqual(result,{opened:[['booked-A',4]],errors:['Choose a close to inspect the trade.']});
 }));
 
 test('the outlook displays native seconds, fractional knowledge and submission times, and both fall-back offsets',browser,()=>withBrowserPage('<main></main>',async evaluate=>{
  const result=await evaluate(`(async()=>{${setup}
- click('#outlook-views-sources');const sources=panel(),status=root.querySelector('.outlook-asof').innerText;
+ click('#outlook-views-sources');await rowsReady();const sources=panel(),status=root.querySelector('.outlook-asof').innerText;
  click('#outlook-views-capacity');const entitlement=root.querySelector('[aria-label="Transport entitlement"]');
  entitlement.value='agreement';entitlement.dispatchEvent(new Event('change'));await work;return {sources,status,capacity:panel()};})()`);
  for(const text of [result.sources,result.capacity]){assert.match(text,/01:30:07 UTC-05:00/);assert.match(text,/01:30:14 UTC-05:00/);}
@@ -45,4 +46,14 @@ test('an explicit pipeline revision persists through an empty window within its 
  assert.equal(result.empty.value,result.selected);assert.match(result.empty.label,/Synthetic line · A/);
  assert.match(result.empty.body,/No booked gas Sides in this window/);
  assert.equal(result.other.value,'');assert.ok(!result.other.labels.includes(result.empty.label));
+}));
+
+test('monthly outlook keeps every booked day in a searchable paginated table',browser,()=>withBrowserPage('<link rel="stylesheet" href="/app.css"><main></main>',async evaluate=>{
+ const result=await evaluate(`(async()=>{${setup.replace("sources:rows.map(source)","sources:Array.from({length:135},(_,i)=>({...source(rows[0]),side:'Receipt '+i,reference:i===134?'Last trade':'Trade A',tradeId:'trade-'+i,day:i<100?'2021-11-07':'2021-12-01'}))")}
+ const period=root.querySelector('#outlook-period');period.value='month';click('#outlook-read');await work;click('#outlook-views-sources');
+ const until=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,10));}throw Error('Expected paginated booked Sides');};
+ await until(()=>root.querySelector('.outlook-report .tabulator-row'));const pages=[...root.querySelectorAll('.outlook-report .tabulator-page[data-page]')].map(b=>b.dataset.page).filter(v=>/^[0-9]+$/.test(v));
+ const search=root.querySelector('.outlook-report input[type=search]');search.value='Last trade';search.dispatchEvent(new Event('input'));await until(()=>root.querySelectorAll('.outlook-report .tabulator-row').length===1);
+ const text=panel();click('.outlook-report .outlook-drill');await work;widget.reset();return {pages,text,opened,cleared:!root.textContent};})()`);
+ assert.deepEqual(result.pages,['1','2']);assert.match(result.text,/2021-12-01/);assert.deepEqual(result.opened,[['trade-134',4]]);assert.ok(result.cleared);
 }));

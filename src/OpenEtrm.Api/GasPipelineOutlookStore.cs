@@ -93,7 +93,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                     GasOutlookEvidence? submitted=submission.ValueKind==System.Text.Json.JsonValueKind.Object?new("submitted",submission.Text("quantity")):null;
                     rows.Add(new GasOutlookOccurrence(path,day.Day,trade,revision,code,day.Quantity.Numerator,day.Quantity.Denominator,
                         Stage("nominated"),Stage("confirmed"),Stage("scheduled"),Stage("allocated")){Submitted=submitted});
-                    if(request.Period=="day")sources.Add(new{path,day.Day,day.Start,day.End,tradeId=trade,revision,instrumentId=instrument,side=code,
+                    sources.Add(new{path,day.Day,day.Start,day.End,tradeId=trade,revision,instrumentId=instrument,side=code,
                         reference=TradingReference.Trade(position.Head),contracted=day.Quantity.ToExactString(),
                         submitted,requests=submitted is null?null:(System.Text.Json.JsonElement?)submission.GetProperty("requests"),nominated=Stage("nominated"),confirmed=Stage("confirmed"),scheduled=Stage("scheduled"),allocated=Stage("allocated")});
                 }

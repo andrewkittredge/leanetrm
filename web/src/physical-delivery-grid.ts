@@ -4,7 +4,7 @@ import {operationsTag} from './physical-operations-grid.js';
 import {physicalDeliveryGrid,type PhysicalDeliveryView} from './physical-delivery.js';
 export function renderPhysicalDeliveryGrid(host:HTMLElement,id:string,identity:string,view:PhysicalDeliveryView,zone:string,busy:()=>boolean,options:Omit<GridOptions,'keys'|'rowKeys'|'displayRows'|'searchText'|'cells'>){
  const model=physicalDeliveryGrid(view,zone);
- return renderDataGrid(host,id,identity,model.headers,model.rows,model.numeric,busy,{...options,keys:model.keys,rowKeys:model.rowKeys,displayRows:model.displayRows,searchText:model.searchText,
+ return renderDataGrid(host,id,identity,model.headers,model.rows,model.numeric,busy,{pageSize:100,...options,keys:model.keys,rowKeys:model.rowKeys,displayRows:model.displayRows,searchText:model.searchText,
   cells:(row,column)=>{
    if(model.keys[column]==='status'){const status=view.rows[row].sourceStatus;return operationsTag(model.rows[row][column],['final','provisional','withdrawn'].includes(status)?status:'neutral');}
    if(column>=4&&column<4+view.tracks.length){const source=view.rows[row].heads.find(h=>h.kind===view.tracks[column-4].code);

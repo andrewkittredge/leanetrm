@@ -730,6 +730,13 @@ no financial defaults or generic DOM automation are admitted. Numerical overview
 digests can still refuse oversized results and take the underlying pricing time;
 controls mode is not numerical evidence. Model round trips remain part of latency.
 
+D483 makes physical delivery records and Gas outlook Booked Sides paginated
+tables, retaining the daily sources under monthly summaries. PPA workbench
+periods and native detail show all server-declared months and Sides with bounded
+automatic reads, explicit continuation and the selected pending-actuals policy.
+The browser performs no schedule or financial aggregation. See
+[physical schedule tables](physical-workspace.md#physical-schedule-tables-d483).
+
 D353 consolidates position schedule reads behind the required managed Side
 inspection contract and a registered native source. PPA and ordinary, monthly,
 scheduled and cross-commodity swap positions join the existing physical readers.

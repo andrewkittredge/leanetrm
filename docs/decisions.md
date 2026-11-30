@@ -8988,7 +8988,47 @@ so each can be filtered and sorted. A column no row fills is not shown.
 A pivot of Side schedules (for example month by Side with backend totals) is the
 next step and is not implemented. A month row of a window with more than one row
 kind shows its row count and present value; its per-kind totals are read but
-not yet drawn. The PPA page's own native detail panel still reads one month,
-binding and Side at a time. Operating Sides do not declare delivery
+not yet drawn. D483 replaces the PPA page's separate native detail month picker.
+Operating Sides do not declare delivery
 windows, so their interval rows are read as one run until a month boundary
 policy for them is chosen. See [side schedules](side-schedules.md).
+
+## D483 — Physical schedule records use paginated tables across months
+
+Gas, crude and LNG delivery grids show 100 rows per page, with sorting and
+filters over the complete authorized rows already returned by their native
+reads. Gas day position's Booked Sides table retains every daily source record
+in the explicitly selected date range when the summary is grouped by month.
+Monthly aggregation changes the summary, not the availability of its sources.
+The source table preserves exact quantities, coverage, request evidence and
+the native trade/revision link.
+
+The PPA workbench displays all original periods in a filterable table. Valuing
+a single retained trade or an unbooked draft also starts reading native rows
+for every binding, Side and server-declared month. There is no detail month
+picker. Inspection retains the workbench's explicit pending-actuals policy,
+market inputs, knowledge cutoff and coverage; it does not substitute the
+shared Side inspector's policy. Whole-trade measures remain separate from rows.
+
+Each request reads at most 128 rows; each table page displays 100. Automatic
+inspection stops at 4,096 rows or 32 requests, whichever comes first. The
+loaded/expected count and filter coverage are stated while loading, paused or
+interrupted. **Read all rows** continues the same frozen selection. Retrying
+an interrupted transport resumes the missing page. A changed input receipt,
+calculation policy, membership or page manifest withholds accumulated rows.
+Changes of actor, context or policy cancel reads and fence late successes and
+failures. The browser never derives delivery calendars or financial totals.
+
+The existing `ppa/inspect` operation also accepts draft inspection with explicit
+`draftSide: {role, ordinal}` and null `bindingId`/`sideId`. Retained inspection
+continues to require the authorized binding and Side IDs and no draft selector.
+Drafts are compiled and valued through the ordinary preview operation; their
+temporary IDs are not stable selectors. Stable economic, source, model and
+schedule evidence must match the initial valuation across pages. No stored
+valuation cache or new authorization path is introduced. Each inspection page
+still evaluates the complete requested trade or draft, so long full-detail
+reads remain expensive; the caps bound automatic work, not per-page complexity.
+
+Grouping/pivot aggregation and a new month-boundary policy for operating Sides
+are separate work. The amendment binding selector remains an explicit write
+target; it no longer gates reading schedule records.

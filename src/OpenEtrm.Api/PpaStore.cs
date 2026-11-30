@@ -293,8 +293,9 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
     internal Task<object> Inspect(NpgsqlConnection connection,InputFrame frame,PpaInspectRequest request,CancellationToken ct)
     {
         if(request.Offset<0 || request.Limit is <1 or >128)throw PpaCompiler.Error("ppa_limit","Schedule inspection requires an explicit page of 1 through 128 rows.");
-        if(request.Preview is not {Scope:"trades",SelectedIds:{Length:1},DetailMonths:{Length:1}} || request.BindingId==Guid.Empty || request.SideId==Guid.Empty)
-            throw PpaCompiler.Error("ppa_scope","Inspect one explicitly selected stored trade, binding, side and detail month.");
+        var stored=request.Preview is {Scope:"trades",SelectedIds:{Length:1},DetailMonths:{Length:1}} && request.BindingId is {} binding && binding!=Guid.Empty && request.SideId is {} side && side!=Guid.Empty && request.DraftSide is null;
+        var draft=request.Preview is {Scope:"draft",DetailMonths:{Length:1},Terms:not null} && request.BindingId is null && request.SideId is null && request.DraftSide is not null;
+        if(!stored&&!draft)throw PpaCompiler.Error("ppa_scope","Inspect one retained binding and Side, or an explicit draft Side role and ordinal, for one detail month.");
         return Preview(connection,frame,request.Preview,ct,request);
     }
     internal async Task<object> Legs(NpgsqlConnection connection,InputFrame frame,PpaLegsRequest request,CancellationToken ct)
@@ -344,7 +345,7 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         if(refusal is not null)return refusal;
         var envelopes=new Dictionary<Guid,JsonElement>();
         foreach(var id in stored.Select(r=>r.Id("instrument_id")).Distinct())envelopes.Add(id,await StoredTerms(connection,id,ct));
-        if(inspection is not null)
+        if(inspection is {DraftSide:null})
         {
             var binding=stored.SingleOrDefault(b=>b.Id("binding_id")==inspection.BindingId);
             if(binding.ValueKind==JsonValueKind.Undefined || !envelopes[binding.Id("instrument_id")].GetProperty("sideIds").EnumerateArray().Any(s=>s.Id("sideId")==inspection.SideId))
@@ -395,11 +396,14 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         foreach(var b in selected)
         {
             ct.ThrowIfCancellationRequested();var value=session.Value(b.Instrument,b.Coverage,prepared.Discounting[b.Instrument.Id],ct);var measures=ValueMeasures.From(value).Scale(b.Mw);totals.Add(measures);
-            if(inspection is not null && b.BindingId==inspection.BindingId)
+            if(inspection is not null && (inspection.DraftSide is not null || b.BindingId==inspection.BindingId))
             {
                 inspectValues?.Invoke(b.BindingId,value,b.Mw);
-                var side=value.Sides.Single(s=>s.SideId==inspection.SideId);var rows=((IntervalSideValuation)side.Value).Measures.Scale(side.Coefficient,b.Mw).Rows;
-                detailPage=new{b.BindingId,inspection.SideId,month=request.DetailMonths[0],total=rows.Length,inspection.Offset,inspection.Limit,hasMore=(long)inspection.Offset+inspection.Limit<rows.Length,
+                var side=inspection.DraftSide is {} draftSlot
+                    ?value.Sides.SingleOrDefault(s=>((IntervalSideValuation)s.Value).Receipt.Slot==new SideSlot(PpaCompiler.Role(draftSlot.Role),draftSlot.Ordinal))??throw PpaCompiler.Error("ppa_scope","The inspected draft Side must belong to the supplied terms.")
+                    :value.Sides.Single(s=>s.SideId==inspection.SideId);
+                var rows=((IntervalSideValuation)side.Value).Measures.Scale(side.Coefficient,b.Mw).Rows;
+                detailPage=new{b.BindingId,side.SideId,inspection.DraftSide,month=request.DetailMonths[0],total=rows.Length,inspection.Offset,inspection.Limit,hasMore=(long)inspection.Offset+inspection.Limit<rows.Length,
                     rows=rows.Skip(inspection.Offset).Take(inspection.Limit).Select(InspectionRow).ToArray()};
             }
             values.Add(new{b.TradeId,b.Revision,b.BindingId,instrumentId=b.Instrument.Id,identity=DefinitionIdentity.For(b.Instrument).Digest,quantity=b.Mw.ToString(),coverage=b.Coverage,measures=Measures(measures,false),sides=value.Sides.Select(s=>{

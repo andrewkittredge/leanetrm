@@ -1,5 +1,34 @@
 # Local verification and continuous integration
 
+## Physical schedule tables (D483, local)
+
+Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
+Node 24.22.3, PostgreSQL 19.0 and Chrome for Testing 158. All fixtures use
+isolated disposable databases and synthetic data. These are local results.
+
+| Check | Result |
+| --- | --- |
+| API and frontend builds | Passed; API build has no warnings or errors |
+| Full frontend suite | 2,545 of 2,555 passed; none skipped. The ten failures are the previously recorded deal-ticket typed day-quantity browser cases, also observed on the unchanged base. All new schedule tests pass |
+| Targeted frontend: `ppa*.test.mjs`, `physical-delivery*.test.mjs`, `pipeline-outlook-browser.test.mjs` | 56 passed, none skipped. Covers cross-month pagination/filtering and original record selection, multiple bindings, transient draft IDs, sparse-month request caps, exact continuation, payment dates/DST, policy/actor changes, partial retry, revocation, malformed receipts and changed calculation versions |
+| `run_preview.py --gas-operations-check --browser-check` | Passed, 151 printed checks. Includes equality of daily source records under daily/monthly summaries, native delivery actions, service history, source authority and the browser outlook |
+| `run_preview.py --ppa-bookings-check --browser-check` | Passed, 327 printed checks including 56 browser checks. Draft inspection pages retain the selected economic slot across transient IDs; stored and draft selectors cannot mix. Native DST rows, actuals policies, exact amounts/provenance, amended bindings, revocation and 390-pixel layout are exercised |
+
+Independent adversarial review covered the asynchronous reads, exact context,
+authority and calculation identity. Findings about stale initial valuation
+failures and changing calculation receipts were reproduced and fixed. A
+malformed later page clears previously loaded records; a transient transport
+failure instead states the incomplete filter scope and resumes only its missing
+page. The desktop native table and phone layout were inspected in captured
+real-application screenshots.
+
+Limitations: physical delivery and Gas outlook pagination is over returned
+authorized records, not a new server cursor. Each PPA inspection page still
+evaluates the whole selected trade or draft. Automatic reading is bounded to
+4,096 rows or 32 requests; larger detail reads need **Read all rows**. Complete
+PPA books retain summary-only valuation. No pivot aggregation is added. The
+full `tools/check_all.py` was not run.
+
 ## Reading the evidence
 
 The sections below record checks at their stated commits, dates and environments.
