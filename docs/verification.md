@@ -10,8 +10,42 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483 and D484 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 to D485 checks below qualify committed capability
 that was not yet deployed there.
+
+## Charges across a running gas amendment (D485)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0431 to
+0433. All data is synthetic. These are local results, not production activation.
+
+The gas billing check books a trade receiving 100 a day through January and
+February with a capacity charge of 10 a day at 0.5 over the same days, one row
+a month paid on the 5th of the next, and a lump sum of 40 for 31 January. At
+booking, before delivery starts, the trade owes 155 on 5 February, 140 on
+5 March and 40 on 1 February. An amendment from 10 February, inside February's
+row, refuses with `gas_amendment_charge`. From 1 February, terms that drop the
+charge, change its rate or end it on 15 February refuse with
+`gas_amendment_charge_terms`. Terms that state it again unchanged from
+1 February are made: the kept binding owes January's 155 and the lump sum, the
+successor February's 140, and together they owe what the uncut trade owed. Each
+binding's payment read lists only its own rows. Without migration 0433 the
+first of the 1 February refusals is `gas_amendment_charge`, and 145 checks pass
+before it fails.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 146 printed checks; without 0433, 145 passed and the new check failed |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,968 printed checks |
+
+Not exercised: a capacity charge restated with another clock side or valuation
+assignment, and the ticket's preview, which, as for `gas_amendment_term`, does
+not run the check on the stated terms; recording the amendment does.
 
 ## Route allocation choices and knowledge (D484)
 
