@@ -23,6 +23,18 @@ ROOT = Path(__file__).resolve().parents[1]
 # The sessions of the 64 a scope keeps that this process leaves free once the page-assistant checks have run: the
 # browser checks' own and later suites'.
 SESSION_MARGIN = 10
+# How long an exiting worker, its pages already released, may take to become ready to be waited for.
+EXIT_GRACE_SECONDS = 5
+
+
+def exits_within(process, seconds):
+    if process.poll() is not None:
+        return True
+    try:
+        process.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
 
 
 def measure_worker(command, cwd, env, timeout):
@@ -51,10 +63,12 @@ def measure_worker(command, cwd, env, timeout):
             # A started process has no resident pages until it first runs: Linux
             # reports it runnable (R) or waiting on its image (D).
             starting = rss == 0 and first is None and state in ('R', 'D')
-            # Linux can release the pages before ps observes the exit state.
-            # Accept this final zero only when our child has actually exited;
-            # a continuing worker must still provide a valid measurement.
-            finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            # Linux releases the pages before ps observes the exit state, and
+            # before the child can be waited for. Accept this final zero only
+            # when our child is confirmed to have exited; a continuing worker
+            # must still provide a valid measurement.
+            finished = (rss == 0 and not starting and state in ('R', 'D')
+                        and exits_within(process, min(EXIT_GRACE_SECONDS, remaining)))
             if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')

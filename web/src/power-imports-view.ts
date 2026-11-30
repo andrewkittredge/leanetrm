@@ -144,7 +144,8 @@ export function setupPowerImports(options:{zone:()=>string;api:<T>(path:string,b
    catalog=next;known.set(catalog.knownAt);
    filters(opening?.source);if(opening){from.value=opening.fromDate;through.value=opening.throughDate;syncDates();}
    get('delivery-price-known').textContent='Knowledge cutoff · '+options.instant(catalog.knownAt);
-   get('delivery-price-jobs').textContent=catalog.jobs.length?catalog.jobs.map(j=>publicText(j.name)+': '+(j.schedule_enabled?'scheduled':'paused')).join(' · '):'No collection jobs have been configured.';
+   if(catalog.jobs.length)renderRegularTable(get('delivery-price-jobs'),'delivery-price-jobs',catalog.knownAt,['Collection job','Automatic schedule'],catalog.jobs.map(j=>[publicText(j.name),j.schedule_enabled?'Scheduled':'Paused']),[],options.busy);
+   else get('delivery-price-jobs').textContent='No collection jobs have been configured.';
    renderRegularTable(get('delivery-price-attempts'),'delivery-price-attempts',catalog.knownAt,['Job','Operator','Delivery date from','Delivery date to','Started','Finished','Outcome','Details'],catalog.attempts.map(a=>[publicText(a.jobName),publicText(a.provider),a.fromDate,a.throughDate,options.instant(a.startedAt),a.finishedAt?options.instant(a.finishedAt):'In progress',a.state,publicText(a.errorCode??'')]),[],options.busy);
    clearShown();
    if(opening)await read();
