@@ -136,13 +136,13 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         // A read names one of the head's bindings and states the balances of that binding's accounts. A read that names none
         // is of a trade with one binding; it never states several bindings at once.
         var bindings=await Bindings(c,body.TradeId,ct);
-        HashSet<Guid>? accounts=null;
-        if(body.BindingId is {} binding)
-        {
-            if(!bindings.Contains(binding))throw Error("binding","The selected binding is not one of this gas trade's current bindings.");
-            var own=await Obligations(c,body.TradeId,binding,ct);accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("obligation_id"))).Select(a=>a.Id("id"))];
-        }
-        else if(bindings.Count!=1)throw Error("binding","This gas trade holds terms for more than one period. Select one of its bindings.");
+        if(body.BindingId is {} named&&!bindings.Contains(named))
+            throw Error("binding","The selected binding is not one of this gas trade's current bindings.");
+        if(body.BindingId is null&&bindings.Count!=1)
+            throw Error("binding","This gas trade holds terms for more than one period. Select one of its bindings.");
+        var binding=body.BindingId??bindings.Single();
+        var own=await Obligations(c,body.TradeId,binding,ct);
+        HashSet<Guid> accounts=[..Rows(state,"accounts").Where(a=>own.Contains(a.Id("obligation_id"))).Select(a=>a.Id("id"))];
         var balances=await Balances(c,state,day,frame.At,accounts,ct);
         await using var permissions = ScheduleStore.Command(c, "SELECT jsonb_build_object('canConfigure',security.trading_access($1,'ConfigureGasServices'),'canRecord',security.trading_access($1,'RecordGasOperations') AND security.trading_access($1,'AmendTrade'))::text", database.Manifest.CatalogId);
         return new { body.TradeId, body.Day, state, balances, permissions = JsonSerializer.Deserialize<JsonElement>((string)(await permissions.ExecuteScalarAsync(ct))!), nominationProfile = GasNominationWorkflow.Profile, imbalanceProfile = GasImbalanceTrading.Profile, statementPolicies = new[] { GasImbalanceTrading.FinalPolicy, GasImbalanceTrading.ReportedPolicy }, roundingPolicy = GasCashBilling.RoundingImplementation, scope = "manual_nonportfolio_operations", liveConnection = "TBD" };
