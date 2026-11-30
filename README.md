@@ -1,12 +1,19 @@
 # LeanETRM
 
-**An open source ETRM for commodity trading, built for traders, risk managers and AI agents.**
+**An open source ETRM being built for front-to-back commodity trading.**
 
-LeanETRM books trades, builds curves and calculates P&L and risk on a standard,
-unmodified PostgreSQL database. Exact quantity and cash arithmetic, explicit
-numerical policies and retained source lineage make calculations auditable;
-corrections never overwrite history. It is aimed at shops that need trade capture
-and risk with explicit inputs and a retained calculation history.
+The product scope spans **power, gas, crude, LNG and NGLs, in multiple currencies**:
+trade capture, physical operations, valuation and risk, settlements, inventory
+costing and financial accounting. Current implementation covers bounded parts
+of that workflow. NGL operations, full parcel/cargo accounting, ISO charge
+reconciliation and portfolio margin methodologies remain planned, alongside
+the accounting gaps below. See the [practitioner coverage map](docs/front-to-back-coverage.md).
+
+LeanETRM runs on a standard, unmodified PostgreSQL database. Exact quantity and
+cash arithmetic, explicit numerical policies and retained source lineage make
+calculations auditable; corrections never overwrite history. Traders, schedulers,
+risk, settlements and accounting teams—and their authorized AI agents—share the
+same retained business facts and explicit capability boundaries.
 
 > **Status:** an implemented baseline with a controlled hosted deployment and
 > bounded verification. See the [verified release](docs/hosted-pilot.md#verified-release-baseline)
@@ -23,63 +30,243 @@ their schedules and PV. Independent signed memberships and trade quantities rema
 separate. Implemented composition and remaining qualification work are
 recorded in [the plan](docs/plan.md).
 
-## What works today
+## Feature inventory
+
+Inventory checked against master and open PRs on **2026-11-30**. Implemented
+capabilities are grouped below; pending merges follow separately. The hosted
+release may lag both. Each linked guide defines the supported contract and limits.
+
+[Integration PR #409](https://github.com/zerodrift/leanetrm/pull/409) is merged:
+schedule tables/pivots, facility diagrams, gas amendment/payment extensions,
+close-driven lifecycle work, readable labels and fresh-preview startup fixes
+are included in the implemented inventory.
+
+### Trade capture and commercial controls
 
 - **Trade capture:** futures, listed American and European options on futures,
   financial gas and power swaps, factor swaps and PPAs with exact party references and retained
   history. **New trade** groups instruments by product family. From a supported
-  position in the Blotter, review an amendment, close-out or quantity-adjustment
-  draft, or run risk for that trade. See the [Blotter workbench](docs/blotter-workbench.md).
-- **Physical gas:** fixed-quantity delivery with independent fixed or daily indexed
-  consideration and fixed fee sides in the [deal ticket](docs/deal-ticket.md), explicit
-  fuel links, multi-month booking and versioned delivery setup. Committed master
-  also supports [running amendments](docs/physical-gas-side.md#running-amendments-d470)
-  from an effective gas day, stated in the deal ticket, plus reviewed daily billing
-  and monthly bills across bindings. These require migrations 0417–0419 and are newer than the verified
-  hosted release. Recorded payments, automatic billing and operational adapters
-  across those bindings remain limited as described in that contract. Contractual
-  pre-delivery net MTM and interactive/queued scenario risk retain independent
-  physical and payment forecasts. Started booked compositions retain remaining
-  value, accrued unsettled cash and recorded payments under the explicit
-  undiscounted policy.
-  Manual nominations, acknowledgments, schedule adoption and imbalance reconciliation
-  reuse retained daily quantities. Independent owned stock, operator claims/debts
-  and commodity loans retain their holdings and surviving cash. Reviewed daily
-  cash determinations support [monthly bills and adjustment notes](docs/gas-monthly-bills.md);
-  commercial invoice issuance and broader physical settlement remain work. See
-  [delivery operations](docs/gas-delivery-operations.md),
-  [billing](docs/gas-cash-billing.md) and [owned holdings](docs/gas-owned-holdings.md)
+  position in the Blotter, review an amendment or run trade risk; futures and
+  financial swaps also support close-out and quantity-adjustment drafts.
+  General termination and novation remain open; PPA termination has its own
+  supported contract. See the [Blotter workbench](docs/blotter-workbench.md).
+  Close-out creates an offsetting trade; it does not terminate the original.
+- **Agreements, credit and confirmations:** versioned legal entities and
+  counterparties, executed agreements with retained PDF evidence, product-specific
+  credit clearance, and matched/disputed confirmations against the exact trade
+  revision. Booking and economic amendments check the applicable agreement and
+  clearance. Book/memo-only changes retain the earlier commercial confirmation.
+  See [the commercial desk workflow](docs/gas-facility-desk.md).
+- **Exchange futures:** exact product/series specifications, dated lot quantities,
+  execution price provenance, long/short lots and execution P&L. Native variation
+  margin, final settlement and qualified physical-delivery handoffs have explicit
+  lifecycle policies. See [exchange futures](docs/exchange-futures.md) and
+  [delivery and settlement](docs/lifecycle-delivery.md).
+- **Scheduled swaps:** persistent booking, amendments and inspection of up to 120
+  monthly periods per side, with explicit quantities, observations, payment rules
+  and discounting. Running amendments lock started months and change eligible
+  future months; amendments behind settlement require separate authority. See
+  [quantity contracts](docs/financial-swap-quantities.md).
+- **Cross-commodity factor swaps:** two floating Sides with an explicit contractual
+  quantity ratio, including heat-rate swaps. Each Side keeps its own observation
+  calendar, projection, spread and payment dates. Units are converted explicitly;
+  no cross-currency payment is inferred. See [factor swaps](docs/factor-swaps.md).
+- **Swap settlement:** opt-in immutable determinations, corrections, gross/net
+  allocations, manual cash recording, reversals and a closing-context P&L bridge;
+  see [the bounded lifecycle](docs/swap-settlement.md)
+- **Futures margin:** the explicitly selected native-margin profile retains
+  determinations, corrections, variation-margin cash, partial payments and remaining
+  value; see [the bounded lifecycle](docs/lifecycle-delivery.md)
+- **Lifecycle scheduling:** source-derived tasks run supported futures margin,
+  listed-option expiry, swap determinations and supported fixed-price gas billing under explicit manual,
+  review or automatic policies. Option exercise/assignment retains its generated
+  futures obligation; option premiums are paid up front, not margined. See
+  [lifecycle execution](docs/lifecycle-delivery.md#scheduled-execution) and
+  [listed option scope](docs/futures-options.md). Indexed gas billing requires
+  reviewed fixing selection. Explicit close-sweep enrollments dispatch eligible
+  futures margin, option expiry and swap determinations, with occurrence outcomes
+  in Jobs. Interactive previews start the lifecycle worker; hosted scheduler
+  installation remains separate. See [close-driven sweeps](docs/automation.md#close-triggered-lifecycle-sweeps-d493).
+
+### Gas trading, scheduling and storage
+
+- **Physical gas:** multi-month delivery with independent fixed/indexed payment
+  Sides, explicit quantity/fuel links, separate receipt/delivery locations and
+  versioned delivery setup. Pre-delivery PV and interactive/queued risk retain
+  independent physical and payment forecasts; started trades retain remaining
+  value, accrued unsettled cash and payments under the selected policy. Running
+  amendments preserve earlier bindings and facts, and eligible service accounts
+  carry forward within their pool. Retained charges can be cut between payment
+  rows when successor economics are unchanged. Later operations, rights and cuts
+  inside charge rows constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
+  [the deal ticket](docs/deal-ticket.md).
+- **Gas exercise and swing rights:** physical exercise elections and automatic
+  cash exercise over selected gas entries, plus bounded daily quantity elections
+  with explicit daily/period limits and remaining-right valuation. Models consume
+  selected volatility/correlation marks; an election does not silently nominate,
+  dispatch or settle gas. See [rights and model limits](docs/physical-gas-side.md).
+- **Gas billing and payments:** final daily fixed/indexed determinations from
+  accepted quantities and published fixings, corrections, monthly gross bills and
+  adjustment notes, plus binding-specific payment recording and allocation review.
+  Shared payment occurrences show coverage across related bindings with backend
+  split suggestions and allocation totals. Independent lump-sum/capacity charges
+  keep their own schedules. See
+  [daily billing](docs/gas-cash-billing.md), [monthly bills](docs/gas-monthly-bills.md)
+  and [charge contracts](docs/physical-gas-side.md#independent-gas-charges-d450).
+- **Gas delivery desk:** before-flow, intraday and retro nominations, separate
+  counterparty/pipeline acknowledgments, reviewed schedule adoption, statement
+  balances and after-flow imbalance transfers. Two-location confirmations and
+  pipeline outlook show retained daily quantities. Route choices respect the
+  selected knowledge view and current read authority. Explicit imbalance cash-out
+  terms connect eligible statement balances to valuation. External pipeline/EDI
+  submission remains open. See [delivery operations](docs/gas-delivery-operations.md)
+  and [daily quantities](docs/physical-gas-daily-quantities.md).
+- **Owned gas and obligations:** independent titled stock, lot reservations,
+  operator claims/debts, commodity-loan returns and qualified physical-future
+  delivery obligations survive the source trade. Evidence-backed performance,
+  cash-out and payment records remain separate. See
+  [owned holdings](docs/gas-owned-holdings.md).
+- **Quantity-aware gas accruals and settlement reconciliation:** explicitly
+  opted-in delivery quantities feed expected cash, accrued unsettled cash and
+  valuation. Final billing compares contractual, scheduled and final quantities.
+  These are foundations for shadow P&L; a retained estimate matched to physical
+  statements with monetary variance reconciliation remains open. WACOG and
+  financial-accounting postings are also separate remaining work. See
+  [gas accounting coverage](docs/accounting-policy-boundary.md#current-gas-accounting-coverage).
 - **Gas services.** Park and Loan supports title transfer with a fixed fee or a fee
   on the outstanding balance. Retained-title parking tracks custody and returns.
   A Transport agreement can value a whole package of rights from a published
   mark and track its fixed fee separately. See [Park and Loan](docs/gas-park-loan.md),
   [balance fees](docs/gas-park-loan-balance-fee.md), [custody](docs/gas-park-custody.md)
   and [Transport rights](docs/gas-transport-financial.md).
-- **Facility trading desk.** Book against a storage site or thermal plant, check agreement and credit coverage, and inspect linked trades and volumes from schedule to meter allocation. [Manual setup and booking workflow](docs/gas-facility-desk.md)
+- **Transport capacity and routes:** versioned entitlements and dated
+  agreement/receipt/delivery/path limits, shared capacity claims, replacement and
+  release of chosen plans. Retained multi-segment routes check declared fuel,
+  losses, lag and conservation at supported exact-point handoffs. Delivery scopes
+  link route quantities to booked obligations and reviewed nomination batches.
+  See [capacity](docs/gas-transport.md), [routes](docs/gas-transport-routes.md) and
+  [delivery workbench](docs/delivery-workbench.md).
 - **Gas storage.** Book capacity with inventory limits, daily injection and
   withdrawal ratchets, fuel and charges. Value a recorded plan before the term
   starts, or compare it with a plan proposed from daily forward prices. Recording
   the proposal makes it available for valuation. See the [gas storage contract](docs/gas-storage-contract.md).
+- **Storage asset operations:** versioned physical inventory bounds and ratchets,
+  opening inventory evidence, chosen activities, complete-window actuals and
+  explicit allocations. Assess inventory paths and rate breaches without clipping
+  valid measurements. Search facility records and inspect inventory/ratchet diagrams.
+  Physical asset limits remain separate from commercial storage entitlements.
+  See [storage operations](docs/storage-facility-operations.md).
+- **Facility quantities:** shared reported quantities, explicit trade/Side allocation plans,
+  versioned operating maxima and historical views for retained gas days; see
+  [the implemented scope](docs/facility-quantity-ledger.md)
+- **Facility trading desk:** link storage, thermal and eligible financial trades
+  to commercial facility profiles. Inspect pricing, contracted capacity and volumes
+  from booked schedules through nominated, confirmed, scheduled, measured and
+  allocated quantities. See [Trades and volumes](docs/gas-facility-desk.md).
+
+### Power, renewables and certificates
+
+- **PPAs and capacity agreements:** fixed or indexed physical PPAs, virtual
+  fixed-for-floating PPAs, basis-cash compositions and accredited-capacity
+  agreements. Compose independent delivery/payment Sides, optional charges and
+  certificate legs, with asset forecast/meter or flat/TOU quantities, 15/60-minute
+  energy and flat, stepped or anniversary prices. Book, amend, extend eligible
+  forward terms, terminate and inspect retained schedules. See
+  [PPA coverage](docs/ppa-phase-c.md).
+- **PPA delivered and overdue measures:** retain future/held value, known and
+  estimated overdue cash, and realised delivery value separately. Asset forecasts,
+  eligible meters and contractual profiles keep their selected quantity policies.
+  Complete PV is unavailable when any overdue row exists. Delivered value is a
+  valuation measure, not booked accounting profit or proof of payment. See
+  [PPA measures](docs/ppa-phase-c.md#valuation-measures-and-accounting-boundary).
+- **PPA draft pricing and settlement preview:** solve an explicitly selected
+  break-even strike without booking, inspect energy, price and cash charts, and
+  retain the rounding residual and input evidence. A separate monthly gross cash
+  preview uses certified meter finality; cash acceptance and payments remain open.
+  See [break-even pricing](docs/ppa-break-even.md) and
+  [settlement previews](docs/settlement-preview.md).
+- **Physical power:** published daily/monthly product curves, curve-owned hourly
+  LMP resolution, explicit DA availability replay, booked fixed physical Sides
+  and shaped ATC quantities/prices. Close comparisons reconcile fixing, marks
+  and captured corrections for unchanged contractual quantities. ISO statement
+  charge reconciliation and resettlements remain open. See
+  [support and limits](docs/power-curve-composition.md).
+- **Power interval delivery value:** calculate submitted MW/MWh quantities at
+  captured DA/RT interval prices with explicit clock, unit and source evidence.
+  The result is an unsaved calculation, not an accepted settlement or payment.
+  See [interval delivery value](docs/power-preview.md#collected-interval-delivery-value).
+
+- **Thermal tolls:** supplied-plan feasibility covers minimum/maximum output,
+  ramps, startup/shutdown limits, minimum up/down times, startup notice, start
+  budgets and fuel consumption. Guaranteed and modeled fuel remain separate.
+  Book the supported right and inspect its independent economic Sides. Search
+  exact facility versions and inspect battery/thermal/solar diagrams of saved
+  operating limits; live telemetry and optimization remain separate. See
+  [operating constraints](docs/operating-facilities.md).
+  Booked operating-right valuation is pre-delivery only; started delivery needs
+  further lifecycle support.
+- **Battery and solar rights:** battery plans enforce stored-energy and power
+  limits, separate charge/discharge efficiencies, terminal energy and optional
+  throughput budgets. Solar rights use an explicit production plan and entitlement.
+  Supported future rights can be booked and valued; optimized dispatch, degradation,
+  ancillary services and measured operating performance remain open. See
+  [operating-right trading](docs/structured-power-trading.md).
 - **Heat-rate call options.** Book a daily strip of calls on power against fuel
   at a contractual heat rate. Booked valuation uses both forwards and recorded
   volatility and correlation marks. Exercise determination and settlement remain
   open. See the [heat-rate call contract](docs/heat-rate-call-option.md).
+- **Operating-right hedge comparison:** compare an explicit set of futures,
+  swaps, heat-rate swaps, listed options or heat-rate calls against a saved
+  operating right under shared price shocks. Reports show operating, hedge and
+  net scenario P&L, delta and gamma. The supplied operating plan stays fixed.
+  See [hedge comparisons](docs/structured-power-trading.md#financial-hedge-comparison).
+- **REC forwards and inventory:** book eligible certificate forwards by class
+  and vintage; record serial-range receipts, reserve/release delivery allocations,
+  transfer and retire certificates with evidence and correction history. Inventory
+  conserves ownership and delivery capacity. Automatic issuance, registry submission
+  and inventory costing remain open. Forward valuation is pre-delivery only;
+  started-delivery valuation and its cash lifecycle remain open. See
+  [certificate workflows](docs/structured-power-trading.md#evidence-backed-inventory).
+
+### Crude, LNG and delivery workspaces
+
 - **Physical crude:** fixed standard-volume booking, contractual pre-delivery PV
   and interactive/queued risk, plus bounded receipts, title transfer, inventory-lot
-  allocation, dispatch, invoices, payments and cash-record corrections. See
-  [the contract](docs/physical-crude.md) and [operations](docs/physical-crude-operations.md)
+  allocation to sales, purchase invoices/payments, dispatch-backed sales
+  invoices/collections and cash-record
+  corrections. Receipts cannot exceed the booked zero-tolerance quantity; partial
+  receipt/invoicing does not waive the remainder. Monthly
+  assessment-indexed purchases add provisional/final receipt pricing, correction
+  documents, allocated payments, refunds and reviewed same-component credits;
+  see [indexed crude cash](docs/indexed-crude-cash.md). See
+  [the contract](docs/physical-crude.md) and [operations](docs/physical-crude-operations.md).
+  Inventory costing, COGS and cost-based realised margins remain open.
 - **Physical LNG:** future cargo booking with separate loading/discharge terms,
   explicit discharge-energy quantity or retained mass-to-energy conversion,
   Incoterms and fixed consideration. Retained trading views and interactive/queued
-  risk support contractual PV before loading starts; cargo actuals and settlement
-  remain work. See [the bounded cargo contract](docs/physical-lng.md)
+  risk support contractual PV before loading starts. A separate certified-cargo
+  profile records load/discharge certificates, fixed-price determinations, freight
+  and handling, documents, allocated payments and corrections. Certified energy
+  can exceed the unchanged booked forecast. In-term valuation, cargo inventory
+  costing, boil-off/loss attribution, off-spec acceptance and richer logistics
+  remain open. See
+  [the cargo contracts](docs/physical-lng.md) and
+  [certified cargo cash](docs/lng-certified-cash.md).
 - **Physical operations:** gas and crude workflows are worked under
   **Scheduling**, which lists one desk at a time: Gas, Power, Crude or LNG.
   Gas, crude and LNG share a read-only delivery grid with native
-  intervals, quantities and source status; LNG operational actions remain TBD.
+  intervals, quantities and source status; LNG adds certified Delivery/Billing actions.
   The delivery workbench links chosen gas routes to booked delivery quantities and
   can prepare reviewed batches of manual nominations. See [physical operations](docs/physical-workspace.md),
   the [delivery grid](docs/physical-delivery-view.md) and the [workbench](docs/delivery-workbench.md).
+
+Power, crude and LNG have different cash and valuation boundaries. The
+[accounting coverage matrix](docs/accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage)
+distinguishes estimates, commercial payment reconciliation, missing shadow P&L
+statement reconciliation and financial-accounting work for each.
+
+### Market data, curves and reference setup
+
 - **Curves.** Use **Curves & prices** for contract prices and hourly or sub-hourly
   prices. Open **Curve builder** from Reference Data to author a curve. Futures,
   gas and power forwards, basis and interest rates are built from explicitly selected prices, with a diagram showing which inputs built each
@@ -93,6 +280,56 @@ recorded in [the plan](docs/plan.md).
   [curve evaluation](docs/curve-evaluation.md). Selecting a curve loads its
   declared dependencies. The price result and first-use catalog are read separately.
   See [curve read coverage](docs/async-reads.md).
+- **Curve and publication setup:** validate, preview, save, publish and admit
+  native futures, forward and interest-rate definitions; author contract pricing,
+  settlement/publication rules and explicit observation-to-contract mappings.
+  Published versions preserve existing consumers. See
+  [curve authoring](docs/curve-authoring.md) and
+  [native definitions](docs/curve-definitions.md).
+- **Market charts:** contract and delivery-price histories with exact-value
+  tooltips, backend-calculated simple/exponential moving averages and rolling
+  ranges, plus chart drawing tools. Missing observations remain gaps. See
+  [the Markets desk](docs/markets-desk.md).
+- **Price and volatility marks:** publish direct point TraderMarks with review,
+  predecessor checks and immutable corrections. The volatility/correlation editor
+  offers monthly grids, pair matrices, term strips, TSV paste, atomic batch
+  publication and history. Missing marks remain visible gaps. See
+  [point marks](docs/point-trader-marks.md) and
+  [curve marks](docs/curve-marks-editor.md).
+- **Interval curves:** hourly and sub-hourly prices marked directly or shaped exactly
+  from monthly peak and off-peak marks, delivered hours resolved to collected actuals
+  under an explicit due rule, with lineage for every price, see
+  [the implementation record](docs/implementation.md#interval-prices-curves-and-block-shaping)
+- **Interval series:** audited per-interval values on any market clock (price shapes,
+  capacity-factor forecasts, metered energy) with CSV import, corrections, a change
+  log and reads at a chosen knowledge time. Shaped interval curves consume price
+  shapes; PPA quantity/valuation consumes forecast and meter series; see
+  [the implementation record](docs/implementation.md#audited-interval-series)
+- **Multi-currency valuation and yield curves:** supported trades can use separate
+  currency-denominated forward/index inputs and their own yield/zero-rate curves
+  for payment-date discounting. USD, GBP, EUR and CAD have synthetic working
+  examples. Curves retain explicit day-count, compounding, interpolation and
+  extrapolation policies. Amounts, prices, risk and reports preserve exact currency
+  and quantity units, with currency-specific rounding. Currency totals remain
+  separate: FX translation, cross-currency settlement, quanto/compo pricing and
+  an AECO product are not implemented. See [currency contracts](docs/currency-and-price-units.md),
+  [yield curves](docs/curve-definitions.md#interest-rate-curves-d358-d359) and
+  [regional examples](docs/regional-seed.md).
+- **Calendars, schedules and contract sequences:** versioned market clocks,
+  holidays and TOU rules, DST-aware MW-to-energy integration, reusable published
+  date schedules/mappings, rolling contract windows and explicit prompt/dated
+  observation selection. Delivery, observation, publication and payment dates stay
+  distinct. See [time and schedules](docs/time-and-schedules.md) and
+  [schedule authoring](docs/schedules-and-contract-sequences.md).
+- **Reference data workspace:** grouped categories, cross-category search,
+  consolidated product details, readable versioned metadata and price-index names,
+  exact delivery setup and source relationships. Economic-specification correction
+  and assisted external lookup remain separate work. See
+  [reference data](docs/reference-data.md) and
+  [workspace scope](docs/reference-data-workspace.md).
+
+### P&L, scenarios and portfolio risk
+
 - **P&L and risk:** futures execution P&L and swap/PPA PV using pinned actuals
   and projections. [Trading P&L](docs/trading-pnl.md) compares two retained close
   contexts with attribution and an explicit Run then Save workflow; unsupported
@@ -102,27 +339,24 @@ recorded in [the plan](docs/plan.md).
   mixed futures-and-swaps reports. Interactive and queued portfolio risk also cover
   supported PPA, gas, crude and LNG bindings; generated gas, crude and LNG closes refuse.
   A delta ladder shows each shocked contract's totals by book and measure, see
-  [the delta ladder](docs/delta-ladder.md). Native one-session delta-normal VaR/ES
-  uses retained complete held-factor history, with signed contributions and
-  correlation diagnostics; see [parametric risk](docs/parametric-risk.md)
-- **Agent curve drafts:** authorized agents can read curve ingredients, prepare a
-  pinned preview and propose a bounded custom-curve draft. Saving uses the ordinary
-  authorized operation after explicit human approval; publishing remains a person’s action
-- **Asynchronous reads:** selected curve, trading, Risk and option-strategy reads complete
-  independently through correlated SSE responses, with per-view progress and
-  cancellation. Commands and durable jobs retain their existing contracts;
-  see [coverage and limits](docs/async-reads.md)
-- **Futures margin:** the explicitly selected native-margin profile retains
-  determinations, corrections, variation-margin cash, partial payments and remaining
-  value; see [the bounded lifecycle](docs/lifecycle-delivery.md)
-- **Live corrections:** push updates through the shared header context, with visible refresh/stale status; [policy and limits](docs/live-calculation.md)
-- **Facility quantities:** shared reported quantities, explicit trade/Side allocation plans,
-  versioned operating maxima and historical views for retained gas days; see
-  [the implemented scope](docs/facility-quantity-ledger.md)
-- **Risk jobs.** Queue mixed-book runs at the selected financial context, apply
-  nested stresses, inspect retained results or cancel an active run. Jobs & Infrastructure can
-  run one or two workers in a registered pool or drain their active jobs before
-  stopping. See the [risk engine](docs/risk-engine.md) and [worker pool](docs/managed-risk-pool.md).
+  [the delta ladder](docs/delta-ladder.md). P&L explain currently attributes price
+  delta/gamma and supported mixed effects with explicit time diagnostics; separate
+  volatility-level, skew/smile, correlation and rate contributions are incomplete
+  and remain in the residual. Listed-option price shocks hold each series' calibrated
+  volatility: up/down PV does not resample the fitted smile or recalibrate to a
+  shocked settlement. Explicit volatility scenarios exist only for supported
+  consumers. See [attribution limits](docs/trading-pnl.md#current-explain-and-volatility-policy).
+  Whole-book P&L refuses books containing independently owned gas; supported
+  trade-specific reports remain available. Cross-clock Transport and custody
+  comparisons also require continuations that are not yet supported. See
+  [physical P&L limits](docs/trading-pnl.md#physical-gas-and-accounting-boundaries).
+- **Joint stresses and cross-gamma:** named scenarios move multiple factors
+  together, with book/holding P&L and loss. Selected finite differences calculate
+  delta, gamma and mixed-factor gamma at half, nominal and double steps, retaining
+  agreement diagnostics. Interactive and durable runs share reports. Supported gas
+  exercise-right scenarios also admit explicit volatility shifts. See
+  [joint scenario risk](docs/joint-scenario-risk.md) and
+  [gas exercise risk](docs/physical-gas-side.md#exercise-rights-d448).
 - **VaR / expected shortfall:** guided portfolio/book/trade setup,
   visible editable defaults, automatic end-of-day history alignment, official-close
   priority with explicit approved price-type alternatives, aligned-factor coverage
@@ -138,43 +372,59 @@ recorded in [the plan](docs/plan.md).
   opt-in. Full-PV
   [historical simulation](docs/historical-risk.md) adds empirical loss distributions,
   signed book/trade allocations, sample PV drilldown and a matching normal comparison
-- **Scheduled swaps:** persistent booking, amendments and inspection of up to 120
-  monthly periods per side, with explicit quantities, observations, payment rules
-  and discounting; see [quantity contracts](docs/financial-swap-quantities.md)
-- **Swap settlement:** opt-in immutable determinations, corrections, gross/net
-  allocations, manual cash recording, reversals and a closing-context P&L bridge;
-  see [the bounded lifecycle](docs/swap-settlement.md)
-- **Blotter:** filters, pivots, saved views, charts, exports, docked trade details,
+- **Lifecycle-aware horizon risk:** supported historical and Monte Carlo runs
+  project to the next configured close, accounting for eligible margin, expiry,
+  physical/ownership transitions and cash. Explicit price-path and cash-carrying
+  policies separate no-shock economic P&L from market-only change. Hypothetical
+  events never write actual settlements or payments; event-aware parametric risk
+  remains open. See [economic horizon risk](docs/lifecycle-delivery.md#economic-horizon)
+  and [projection contracts](docs/lifecycle-projection.md).
+- **Volatility fitting and option analytics:** calibrate each listed series to
+  its settlement; fit a quadratic log-moneyness smile per expiry, with fit residuals,
+  term structure, rich/cheap heat maps and linked 3D views. Background fit jobs
+  retain inputs, revisions and per-series delta/gamma/vega/theta. The option strategy
+  view combines legs on one expiry/underlying and accepts an explicit volatility
+  shift. Fitted surfaces are analytical, not the source for booked-option PV.
+  See [volatility surfaces](docs/vol-surfaces.md) and [listed options](docs/futures-options.md).
+- **Correlation and stochastic risk modeling:** aligned historical factors feed
+  explicit sample covariance/correlation estimation, parametric risk, correlated
+  Gaussian Monte Carlo and PCA/loadings/residual diagnostics. Separately authored
+  monthly vol/correlation marks feed supported gas-right and heat-rate-call pricing.
+  A marks editor is not an automatic calibration of those pricing inputs. See
+  [covariance estimation](docs/parametric-risk.md), [PCA](docs/pca-hybrid-risk.md)
+  and [mark boundaries](docs/curve-marks-editor.md).
+- **Risk jobs and Docker Swarm mini-grid:** queue mixed-book runs, apply nested
+  stresses, inspect retained results or cancel work. A registered pool runs one or
+  two workers on eligible Swarm nodes, with heartbeats, diagnostics, drain controls
+  and worker replacement/retry. Workers process independent complete runs; one
+  calculation is not split across the grid. Multi-node behavior has bounded
+  synthetic qualification. Further refinement and performance work are in progress;
+  large-portfolio throughput and target-host capacity remain qualification gates.
+  See [risk execution](docs/risk-engine.md) and [the mini-grid](docs/managed-risk-pool.md).
+
+### Workbench, history and access
+
+- **Blotter:** booked positions appear while initial valuation runs, with bounded
+  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  new future reads its current catalog without repricing the portfolio. PPA frame
+  choices and discount receipts avoid repeating dense market inputs. The
+  [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
+  sign-in, complete grid paint, curve rendering and booking-form readiness;
+  [synthetic results](docs/verification.md#futures-entry-bounded-blotter-pricing-and-ppa-responses-d494)
+  do not establish hosted latency or concurrent-user capacity. Filters, pivots, saved views,
+  charts, exports, docked trade details,
   pop-out, maximize/restore for every pane, shared portfolio/book selectors, personal
-  sidebar pins and backend-prepared close-out drafts. Shared lazy, paged Side
-  inspection exposes pricing, source/calculation detail and native lifecycle state
+  sidebar pins and backend-prepared close-out drafts. Side schedule tables show
+  every Side across months, with filters and calculation detail. Physical delivery,
+  Gas outlook and PPA details also expose cross-month tables and backend pivots
+  over all authorized records, including unread pages. Saved schedule pivot views,
+  charts and drill-through remain open. Inspection exposes
+  pricing, source/calculation detail and native lifecycle state
   for swaps, PPAs, gas, crude and LNG; unsupported values retain explicit reasons.
   See [the workbench](docs/blotter-workbench.md) and
   [Side inspection limits](docs/side-schedules.md#implementer-contract-d353)
 - **Dashboard:** account-owned layouts, curve levels/history and positions from
   saved risk run definitions; see [implemented widgets and limits](docs/market-dashboard.md)
-- **Interval series:** audited per-interval values on any market clock (price shapes,
-  capacity-factor forecasts, metered energy) with CSV import, corrections, a change
-  log and reads at a chosen knowledge time. Shaped interval curves consume price
-  shapes; PPA quantity/valuation consumes forecast and meter series. PPA settlement
-  has a separate read-only monthly gross preview, without cash posting; see
-  [the implementation record](docs/implementation.md#audited-interval-series)
-- **Physical power:** published daily/monthly product curves, curve-owned hourly
-  LMP resolution, explicit DA availability replay, booked fixed physical Sides
-  and shaped ATC quantities/prices. Close comparisons reconcile fixing, marks
-  and captured corrections. See [support and limits](docs/power-curve-composition.md).
-  Structured power also supports booked thermal tolls, battery and solar rights
-  valued on a supplied plan, plus REC forwards and inventory. See
-  [operating rights and certificates](docs/structured-power-trading.md).
-- **Interval curves:** hourly and sub-hourly prices marked directly or shaped exactly
-  from monthly peak and off-peak marks, delivered hours resolved to collected actuals
-  under an explicit due rule, with lineage for every price, see
-  [the implementation record](docs/implementation.md#interval-prices-curves-and-block-shaping)
-- **Listed option analytics.** Explore fitted expiry smiles, term structure,
-  rich/cheap heat maps and a linked 3D view using server-defined coordinates. The Options
-  strategy view plots combinations of legs on one expiry and one underlying future.
-  Valuation and risk keep each series’ own settlement calibration. See
-  [volatility surfaces](docs/vol-surfaces.md) and [listed options](docs/futures-options.md).
 - **History:** browse supported market and trade history at explicit business and
   knowledge times; trading-history cutover boundaries refuse earlier trade contexts.
   Close-based views use the latest close in force for the selected session and
@@ -182,10 +432,16 @@ recorded in [the plan](docs/plan.md).
   **As of** selection. **Back** restores the previous cutoff and chosen close.
   Saved calculations retain their original inputs. See [historical context](docs/context.md)
   and [regional closes](docs/regional-closes.md).
+- **Live corrections:** push updates through the shared header context, with visible refresh/stale status; [policy and limits](docs/live-calculation.md)
+- **Asynchronous reads:** selected curve, trading, Risk and option-strategy reads complete
+  independently through correlated SSE responses, with per-view progress and
+  cancellation. Commands and durable jobs retain their existing contracts;
+  see [coverage and limits](docs/async-reads.md)
 - **Access control:** roles enforced by PostgreSQL row-level security, with people
   and AI agents as separate principals; agent actions require an explicit delegation
-- **Private pilot mode:** invited user accounts and scheduled PJM and ERCOT day-ahead
-  and real-time price collection; see [private pilot operations](docs/hosted-pilot.md)
+
+### Assistants and administration
+
 - **Page assistant:** bounded delegated reads, human-approved business proposals,
   page guidance, selection questions and presentation walkthroughs, plus recorded
   conversations, provider configuration and usage accounting. You can enable
@@ -193,18 +449,145 @@ recorded in [the plan](docs/plan.md).
   supported native controls and stop at unsaved edits; see
   [workspace operations](docs/assistant-workspace.md) and
   [walkthrough limits](docs/assistant-walkthroughs.md)
+- **Agent curve drafts:** authorized agents can read curve ingredients, prepare a
+  pinned preview and propose a bounded custom-curve draft. Saving uses the ordinary
+  authorized operation after explicit human approval; publishing remains a person’s action
+- **Assistant configuration:** versioned agents, explicit consent/delegation,
+  installation-owned application/page/tool prompts, provider capability and
+  pricing configuration, provider tests and usage accounting. Installed adapters
+  cover OpenAI, Anthropic, Google, xAI and Meta under their admitted model contracts.
+  No real token prices ship. See [provider adapters](docs/provider-adapters.md)
+  and [assistant configuration](docs/assistant-workspace.md#configuration).
+- **Issue reporting:** signed-in users review and submit reports to the installation's
+  configured tracker, with retained request status and issue links. The assistant
+  can draft a report for human authorization; automatic submission remains open.
+  See [issue reports](docs/issue-reports.md).
+- **Jobs and infrastructure:** create and amend bounded scheduled jobs, inspect
+  runs and retained outcomes, pause/resume/cancel/run again, manage collection
+  schedules, and drain approved workers. Registered container jobs use approved
+  execution profiles; retries and uncertain outcomes retain their original
+  identities. See [jobs and infrastructure](docs/automation.md).
+- **Private pilot mode:** invited user accounts and scheduled PJM and ERCOT day-ahead
+  and real-time price collection; see [private pilot operations](docs/hosted-pilot.md)
 - **Operating settings and profiles:** versioned assistant/access policies under
   separate administration permissions, account-owned display preferences, explicit
   process/connection budgets, and server-supplied risk/request limits. Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
+## Pending merge
+
+Open PR scope checked on **2026-11-30**. These features are included in the delivery
+inventory but are not yet claims about master or the hosted release.
+[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
+#415 and #416, including commission retry/upgrade compatibility fixes.
+
+- **Execution commissions:** clearing/executing broker references, versioned fee
+  schedules and determined fee cash for futures and futures-option executions.
+  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
+  the Blotter and P&L, plus exercise/assignment fees, remains follow-up work.
+  [#415](https://github.com/zerodrift/leanetrm/pull/415).
+- **Profile timezone completion:** remaining instant controls and evidence labels
+  use the selected profile timezone while preserving exact API instants. Ambiguous
+  repeated hours require an explicit choice; contractual dates and market clocks
+  keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
+  and [#416](https://github.com/zerodrift/leanetrm/pull/416).
+
+## In progress
+
+Development status as of **2026-11-30**; these workstreams are separate from the
+open PRs above and do not establish merged or deployed capabilities.
+
+- **Assistant/agent browser and Python terminal:** execution tools are in progress,
+  separate from the existing page reads, typed navigation and reviewed business
+  proposals. Execution boundaries and qualification remain in the
+  [assistant tools design](docs/assistant-tools-design.md).
+- **Storage extrinsic modeling:** stochastic flexibility beyond supplied-plan value
+  and the implemented deterministic intrinsic plan search is in progress. See
+  [storage model scope](docs/gas-storage-contract.md#extrinsic-modeling-in-progress).
+- **Heat-rate/toll extrinsic modeling:** broader stochastic operating flexibility
+  is in progress. Existing daily heat-rate calls already have option time value
+  from their spread-call model; this is distinct from an optimized constrained
+  thermal toll. See [heat-rate scope](docs/heat-rate-call-option.md#extrinsic-modeling-in-progress)
+  and [operating rights](docs/operating-facilities.md).
+- **Compute-grid refinement:** further worker-grid performance and operating
+  refinement is in progress, with workload-specific measurement still required.
+  See [managed risk workers](docs/managed-risk-pool.md).
+
 ## What's not built yet
+
+**ISO power products:** FTR trading is not implemented as a complete product.
+Current LMP components, market calendars and power curves do not establish FTR
+booking, valuation, risk or settlement support. INC/DEC bids, ISO virtual
+supply/demand trades and point-to-point (P2P) transmission/congestion products
+also remain outside current product coverage. Virtual PPAs are a separate,
+supported contract type. Transmission scheduling is explicitly TBD in the
+[Scheduling roadmap](docs/scheduling-roadmap.md). The implementation records do
+not establish performance as the sole remaining FTR blocker.
+
+**ISO settlement charges are planned front-to-back scope.** Energy/deviation,
+ancillary-service, uplift/make-whole, transmission/congestion, capacity/performance
+and administrative lines need market-specific charge codes and billing determinants.
+The proposed [ISO settlement modules](docs/iso-settlement-charges.md) cover statement
+versions, estimates, resettlements, disputes, payment reconciliation and accounting
+handoffs. Importing an official amount, independently calculating it and matching
+cash are separate capabilities; none is established by an LMP feed alone.
+
+**Crude parcel and LNG cargo accounting:** receipt lots and certified cash are
+implemented foundations. Parcel/lifting splits, in-transit and terminal inventory,
+landed costs, voyage/charter charges, laytime/demurrage, LNG heel/boil-off and
+inventory-to-sales cost allocation remain open. See
+[parcel and cargo accounting](docs/parcel-cargo-accounting.md).
+
+**NGLs:** no qualified NGL booking, operating or settlement workflow is implemented.
+The publication placeholder is non-executable. Y-grade and purity-product trading,
+component accounting, processing/fractionation, residue gas/fuel/shrinkage,
+processor statements and inventory costs are intended scope requiring their own
+contracts and independent examples; see [NGL coverage](docs/parcel-cargo-accounting.md#ngls-component-and-processing-accounting).
+
+**FX-linked products and fuller P&L attribution:** currency-specific yield curves
+are implemented, but FX translation, cross-currency commodity settlement and
+quanto/compo products are not. A CAD-linked index payable in USD needs explicit
+FX terms; a currency label alone selects no payoff. Skew/smile dynamics and
+separate volatility, correlation and rate effects in P&L explain remain open.
+See [currency scope](docs/currency-and-price-units.md) and
+[P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
+
+**Cross-trade netting and cross-margining are being specified.** The proposed
+sequence is cross-trade swap payment netting, bilateral margin/collateral, then
+cleared-account portfolio margin. Existing same-trade swap net settlement and
+futures variation margin are implemented; they do not provide cross-trade netting,
+initial margin or clearing-account offsets. See the
+[design](docs/cross-trade-netting-margin-design.md) and
+[implementation plan](docs/cross-trade-netting-margin-plan.md). These are proposed
+contracts, with no committed completion date.
+SPAN, **SPAN 2 (SPAN2)**, ICE IRM methods, bilateral SIMM/standardized schedules,
+broker add-ons, operational margin calls and collateral reconciliation are not
+implemented. Proposed [methodology adapters](docs/cross-trade-netting-margin-design.md#margin-methodology-adapters)
+connect qualified calculations to native margin operations. Internal stress
+estimates, external calculations, clearing statements and customer calls retain
+separate identities; an IM result is not proof of collateral movement.
+
+**Inventory costing and financial accounting:** WACOG means **weighted
+average cost of gas**. Owned-gas quantity lots exist, but WACOG cost pools,
+withdrawal/COGS allocation and cost-based realized margins do not. Accrued
+unsettled cash and MTM valuation are implemented economic measures; accrual
+accounting journals, accounting-period close, financial statements and qualified
+US GAAP/FASB or hedge-accounting policies are not implemented. Full shadow P&L
+reconciliation against anticipated and received physical statements remains open,
+including monetary differences caused by settled quantities differing from
+booked notionals. See [accounting scope](docs/accounting-policy-boundary.md#current-gas-accounting-coverage).
+Power, crude and LNG also lack qualified financial-accounting postings; their
+implemented valuation measures and commercial cash workflows have the separate
+[commodity boundaries](docs/accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
 
 Open product work includes heat-rate call exercise and settlement, valuation of
 started storage rights from measured inventory, and dispatch and metered performance for
 structured power rights. Broader futures settlement, inventory costing,
 post-delivery crude valuation and PPA cash acceptance and payment also remain open.
+External pipeline connectivity, operator storage-statement reconciliation, broader
+crude movement/blending and LNG terminal/voyage/laytime workflows remain in the
+[Scheduling roadmap](docs/scheduling-roadmap.md).
 Other gaps include EVT and operating backtests, broader agent credential
 management, broader workload and installation qualification, and general swap/PPA
 portfolio execution from compact retained programs. See the
@@ -265,6 +648,15 @@ original USD examples.
 - [Default public page and checks](site/README.md)
 - [Frontend widget-to-backend operation map and verification](docs/frontend-wiring.md)
 
+**Practitioner coverage**
+
+- [Front-to-back workflow and commodity coverage](docs/front-to-back-coverage.md)
+- [Crude parcel, LNG cargo and NGL accounting](docs/parcel-cargo-accounting.md)
+- [ISO/RTO settlement charges and reconciliation](docs/iso-settlement-charges.md)
+- [Accounting coverage and policy boundary](docs/accounting-policy-boundary.md)
+- [Netting, margin methodologies and collateral design](docs/cross-trade-netting-margin-design.md)
+- [Multi-currency valuation and remaining accounting scope](docs/currency-and-price-units.md)
+
 **Design**
 
 - [Architecture and domain contracts](docs/architecture.md)
@@ -288,14 +680,14 @@ original USD examples.
 - [Physical gas booking and quantities](docs/physical-gas-side.md) and [Transport rights](docs/gas-transport-financial.md)
 - [Physical crude booking](docs/physical-crude.md) and [delivery-to-cash operations](docs/physical-crude-operations.md)
 - [Physical LNG cargo booking and valuation](docs/physical-lng.md)
-- [Curve-definition preview and remaining publication work](docs/curve-definitions.md)
+- [Native curve definition authoring and publication](docs/curve-definitions.md)
 - [Market dashboard and saved risk runs](docs/market-dashboard.md)
 - [Booked executable schedule storage and remaining cutover](docs/booked-side-programs.md)
 - [Business scenarios, settlement gaps and shared scenarios](docs/business-scenarios.md)
 - [Market-data contracts](docs/market-data.md)
 - [Reference data and futures](docs/reference-data.md)
 - [CME/ICE futures example](docs/exchange-futures.md)
-- [Listed American options on futures](docs/futures-options.md)
+- [Listed American and European options on futures](docs/futures-options.md)
 - [Volatility surfaces](docs/vol-surfaces.md)
 - [Time, delivery calendars and TOU](docs/time-and-schedules.md)
 - [Schedules and contract sequences](docs/schedules-and-contract-sequences.md)

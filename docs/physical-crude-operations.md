@@ -3,11 +3,35 @@
 Status: locally implemented with the bounded qualification recorded below.
 Production activation remains a separate release gate.
 
+Broader [parcel/lifting and landed-cost accounting](parcel-cargo-accounting.md#crude-parcel-accounting-through-realised-margin)
+is planned front-to-back scope. The receipt-owned lots below are its existing
+foundation, not a parcel, voyage or cost-of-sales engine.
+
 Monthly assessment purchases use the separate
 [`crude_indexed_receipt_cash_v1` contract](indexed-crude-cash.md). That profile
 retains receipt-specific price determinations, issued documents, payments and
 reviewed credit applications, and supports exact maintained delivery mappings.
 The fixed-price profiles described below retain their original behavior.
+
+## Quantity, inventory cost and P&L boundary
+
+Crude has implemented commercial cash reconciliation: fixed purchase/sale
+payments name invoices, and the indexed purchase profile has documented
+obligations, explicit payment allocations and credits. This is broader than a
+cash preview, but it is not a general ledger or a statement-matched shadow P&L.
+
+Accepted receipts cannot exceed the booked zero-tolerance quantity. In the fixed
+profile, partial receipts/invoices allocate the original contractual obligation;
+they do not replace it with a smaller actual-volume settlement or release the
+undelivered remainder. Indexed price corrections retain their exact accepted
+receipt coverage. Changes outside those boundaries require another supported
+contract, not an inferred tolerance or waiver.
+
+Owned lots, reservations and dispatches conserve physical quantities. They do
+not calculate weighted-average inventory cost, acquisition-cost allocation,
+COGS or cost-based realised margin. Contractual valuation still refuses at or
+after delivery start, even though operational receipts, invoices and payments
+can continue. See [commodity accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
 
 ## Selected contract
 

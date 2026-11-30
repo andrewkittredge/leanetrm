@@ -1,5 +1,8 @@
 # New Trade Page and Grouped Instrument Chooser Implementation Plan
 
+Historical plan: D494 later replaces the whole-Blotter read on Future selection
+with the authorized futures catalog. See [the current contract](../../blotter-workbench.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make New trade a sidebar entry above Blotter with instruments in named groups and tickets at full page width, without changing any booking operation, permission, API or stored data.

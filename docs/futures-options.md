@@ -1,5 +1,17 @@
 # Listed options on futures
 
+## Broker commissions pending merge
+
+As of 2026-11-30, [#415](https://github.com/zerodrift/leanetrm/pull/415) adds
+execution broker references, versioned commission schedules, determination and
+fee cash for futures and listed futures-option executions. Missing schedule or
+required input leaves a fee unassessed with a reason. Commission inclusion in
+option/futures holdings, Blotter and P&L, and exercise/assignment fees, remain
+follow-up work. [Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417)
+combines this with the profile-timezone work and adds commission retry/upgrade
+compatibility fixes; it also remains pending. This does not implement margined
+option premiums.
+
 Status: local implementation, verified as recorded in
 [verification](verification.md#listed-american-futures-options-d288) and, for European
 exercise, in [verification](verification.md#european-futures-options-d449), which also
@@ -138,7 +150,9 @@ The implementation reuses a discounted continuation only within its lattice node
 and next state, resolving it on first use. It retains successor accumulation,
 rounding and first-decision tie order. Each lattice owns its successor arrays;
 zero-intrinsic decisions and exact zero/one arithmetic avoid repeated allocations.
-No calibration is reused across snapshots or scenarios. The owned workload check
+The tree-state optimization adds no calibration cache across snapshots or runs.
+Within one run, scenario repricing holds the base calibration under the explicit
+policy below; it does not recalibrate each shocked price. The owned workload check
 pins the complete calibration receipt and an 800 MB allocation ceiling for one
 synthetic at-the-money gas call: 400 steps, 13 tree prices and no scenarios. The
 independent numerical oracles, recorded decisions and risk digest remain checks

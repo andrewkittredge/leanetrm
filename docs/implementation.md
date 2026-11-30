@@ -1,5 +1,22 @@
 # Current implementation record
 
+## Current capability index
+
+The [README inventory](../README.md#feature-inventory) groups implemented product,
+market, risk, operating and assistant capabilities. Current amendments and cash
+extensions are specified in [physical gas](physical-gas-side.md),
+[gas billing](gas-cash-billing.md), [indexed crude](indexed-crude-cash.md) and
+[certified LNG cash](lng-certified-cash.md). Side inspection is described in
+[Side schedules](side-schedules.md).
+
+The [pending-merge inventory](../README.md#pending-merge) records open PR scope
+as of 2026-11-30; it does not claim those branches are installed. Cross-trade
+netting/margin remains a [proposed design](cross-trade-netting-margin-design.md).
+Historical milestone sections below retain their original evidence and bounds;
+use the owning current contracts for subsequent extensions. New PRs must update
+both their feature guides and affected overview/status documents under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+
 The sections below retain implementation checkpoints and their original test
 counts. Current feature contracts are linked from [architecture](architecture.md)
 and [the plan](plan.md); installed release evidence is recorded in the
@@ -1013,8 +1030,9 @@ view, which the backend says is live and not historical, and an account without 
 permission are told why in a line under the toolbar that the button points assistive technology at,
 never in a tooltip, and no field opens there; a new swap's catalog read is held to the same answer
 (`bookingAllowed`). Choosing a product reads what its form needs and opens it in one action: a
-future's form needs the priced futures catalog, which is a new read of the whole Blotter and closes
-what the panel held, and a swap's needs its catalog and observation choices. A question about
+future's form reads `futures/catalog` without repricing the held Blotter (D494),
+and a swap's needs its catalog and observation choices. Ticket choices and current
+entry authority remain separate from the grid's retained context and values. A question about
 unsaved edits is asked first, before the page is busy, and the panel keeps what it held until the
 form that replaces it is ready. A product whose read fails, whichever product it is and whichever
 read it was, leaves the panel asking for a product with the failure said, never a product with
@@ -3606,6 +3624,7 @@ The operations grid consumes a managed interval/track/capability contract from
 native gas, crude and LNG reads. Gas's day projection shares the retained literal
 quantity extractor with whole-window crude and LNG. Rows preserve exact booked
 scope, direction, unit/reference versions and schedule source addresses. Crude's
-existing operations remain separate; LNG actuals stay TBD. See
+existing operations remain separate; LNG's certified profile adds custody and cash
+operations alongside forecast inspection. See [certified cargo cash](lng-certified-cash.md),
 [the adapter contract](physical-delivery-view.md) for extension responsibilities
 and the boundary around dynamic inputs and additional commodities.

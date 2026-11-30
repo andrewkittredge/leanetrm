@@ -5,6 +5,26 @@ unchanged `fixed_gross_discharge_energy_v1` forecast contract. It records separa
 custody certificates and fixed-price cash after booking. It does not extend LNG
 valuation beyond the start of loading.
 
+For the wider planned cargo accounting workflow—heel, boil-off, ship/shore
+reconciliation, partial cargoes, terminal inventory and landed cost—see
+[LNG practitioner requirements](parcel-cargo-accounting.md#lng-cargo-energy-title-terminal-balance-and-cost).
+
+## Settlement quantities, inventory cost and shadow P&L
+
+The selected certificate's actual energy determines cargo/handling cash even
+when it differs from, or exceeds, booked forecast energy. This is full-cargo
+replacement under an explicit billable-stage policy; it is not crude's capped
+receipt-allocation contract. Fixed freight keeps its independent amount.
+Documents, signed payment allocations and credit applications reconcile accepted
+commercial obligations and corrections.
+
+Those capabilities do not provide a retained shadow P&L estimate matched to
+anticipated/received external statements. There is no cargo/terminal inventory
+cost ledger, cost-of-sales allocation, boil-off/loss attribution or financial
+journal posting. The title clauses do not create owned inventory, and certified
+cash does not extend valuation beyond loading start. See
+[commodity accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 ## Selected terms and composition
 
 The ticket retains the billable certificate stage, full-cargo certified-energy
