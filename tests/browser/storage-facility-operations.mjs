@@ -1,4 +1,5 @@
 import {withOwnedBrowser} from './owned-browser.mjs';
+import {openRecord,recordRow} from './operation-records.mjs';
 
 const q=JSON.stringify,F='[data-facility-ops=editor]',I='[data-facility-ops=inspection]';
 const form=`document.querySelector(${q(F)})`;
@@ -33,7 +34,7 @@ async function run(a){
  const effective=async value=>pick(form,'operationEffectiveAt',value.replace('Z','').replace('+00:00',''));
  const preview=async()=>{await submit(F,60000);await wait(idle,60000);};
  const record=async()=>{await wait(`!!document.querySelector('[data-facility-ops=record]')&&!document.querySelector('[data-facility-ops=record]').disabled&&${idle}`,60000);await click('[data-facility-ops=record]',60000);};
- const selectFacility=async id=>{await set('[data-facility-ops=facility]',id);await wait(`facilitySource?.facilityId===${q(id)}&&${idle}`,60000);};
+ const selectFacility=async id=>{await openRecord({wait,click},'facility-ops',id);await wait(`facilitySource?.facilityId===${q(id)}&&${idle}`,60000);};
  const rawFields=async(host,values)=>{for(const [name,value]of Object.entries(values))await pick(host,name,value);};
 
  await click('#profile-open');await set('#zone','UTC');await click('#profile-save',60000);
@@ -126,6 +127,20 @@ async function run(a){
  await check('an explicitly incomplete observed window keeps closing inventory unavailable',"facilitySource.facts.coverage.statement==='incomplete_observed_window_v1'&&document.querySelector('[data-facility-ops=inspection]').textContent.includes('Unassessed')&&document.querySelector('[data-facility-ops=inspection]').textContent.includes('Unavailable')");
  await coverage(incomplete,'complete');
  await check('complete measured evidence preserves1200 inventory and both physical breaches',"(()=>{const text=document.querySelector('[data-facility-ops=inspection]').textContent;return facilitySource.facts.activities.length===2&&facilitySource.facts.coverage.activityRevisionIds.length===2&&text.includes('1200')&&text.includes('Inventory above maximum')&&text.includes('Injection rate exceeded')&&facilitySource.facts.planAssessment.closing.n==='500';})()","({error:document.querySelector('#error').textContent,facts:facilitySource.facts,inspection:document.querySelector('[data-facility-ops=inspection]').textContent})");
+ await check('the opened facility states its measured closing level and breaches, and draws its measured and planned paths and ratchets',
+  "(()=>{const tiles=document.querySelector('.facility-tiles')?.textContent??'',danger=document.querySelector('.facility-tile[data-state=danger]')?.textContent??'';"+
+  "return facilitySource.summary.closing==='1200'&&facilitySource.summary.assessment==='breached'&&tiles.includes('1200')&&/breach/.test(danger)&&"+
+  "document.querySelectorAll('.facility-insight svg.storage-chart').length===3&&document.querySelectorAll('.facility-insight .storage-breach').length>0&&"+
+  "facilitySource.drawing.measured.intervals.some(i=>i.breach)&&facilitySource.drawing.plan.intervals.length>0;})()",
+  "({summary:facilitySource.summary,drawing:facilitySource.drawing,insight:document.querySelector('.facility-insight')?.textContent})");
+ await check('facility names come from retained references and tiles keep the declared unit symbol',
+  "(()=>{const s=facilitySource.summary,tiles=document.querySelector('.facility-tiles').textContent;return s.quantity==='test_gas_quantity'&&s.quantityName==='Synthetic gas'&&s.unit==='MMBtu (IT)'&&s.basis==='test_gas_energy'&&tiles.includes('1200 MMBtu (IT)')&&!tiles.includes('test_gas_quantity')&&"+
+  "JSON.stringify(s.pointLabels.map(p=>p.label).sort())===JSON.stringify(['Synthetic pipeline A / Synthetic delivery location A','Synthetic pipeline B / Synthetic delivery location C'])&&"+
+  "s.pointLabels.every(p=>{const key=JSON.parse(p.value);return key[0]===facilitySource.facts.version.reference_catalog_id&&key[1]===facilitySource.facts.version.reference_revision_id;});})()",
+  "({summary:facilitySource.summary,tiles:document.querySelector('.facility-tiles').textContent})");
+ await check('the open facility\'s directory row states the same closing level and breaches as its read',
+  `(()=>{const row=document.querySelector(${q(recordRow('facility-ops',asset))});return !!row&&row.textContent.includes('1200')&&/breach/.test(row.textContent)&&row.getAttribute('aria-selected')==='true';})()`,
+  `document.querySelector('[data-facility-ops=directory]')?.textContent`);
  await shot('storage-facility-measured');
  await click(`[data-facility-allocation=${q(f.source.ledgerId)}]`,60000);
  await check('the linked activity opens its existing100/60/40 contract allocation ledger',`document.querySelector('#facility-ledger').value===${q(f.source.ledgerId)}&&document.querySelector('#facility-balance').textContent.includes('100')&&document.querySelector('#facility-balance').textContent.includes('60')&&document.querySelector('#facility-balance').textContent.includes('40')&&document.querySelector('#facility-allocation-table [data-facility-allocation]').value==='60'`);

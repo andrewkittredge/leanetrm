@@ -51,11 +51,34 @@ public sealed partial class StorageFacilityStore(PreviewDatabase database)
         var scope=await contexts.Bind(c,request.Context,selected,ct);await Capture(c,null,ct);
         var directory=await Native(c,"SELECT security.storage_facility_directory($1)::text",ct,Catalog);
         var choices=await Choices(c,null,scope.Context,"",ct);var forms=StorageFacilityMetadata.Build(null,choices);
-        return new{ownerId=await contexts.Owner(c,ct),context=scope.Context,at=scope.At,facilities=directory.EnumerateArray().Take(200).ToArray(),
+        var facilities=new List<object>();
+        foreach(var entry in directory.EnumerateArray().Take(200))facilities.Add(await Summarized(c,entry,scope.Context,scope.At,ct));
+        return new{ownerId=await contexts.Owner(c,ct),context=scope.Context,at=scope.At,facilities,
             hasMore=directory.GetArrayLength()>200,forms=forms.Forms,configuration=forms.Configuration,
             canRecord=scope.Working&&await PreviewDatabase.HasPermission(c,"RecordFacilityQuantities",ct),
             canConfigure=scope.Working&&await PreviewDatabase.HasPermission(c,"ConfigureFacilityLimits",ct),historical=!scope.Working,
             overviewSections=Array.Empty<object>(),tables=Array.Empty<object>()};
+    }
+    // One directory row: the facility's own read and measured assessment, as its inspection reads them. A facility this
+    // account may list but not read in full, one linked to a trade's quantities it may not read, or one too large for one
+    // read, keeps its row with the reason. Lapsed authority over the facility catalog fails the whole directory.
+    private async Task<object> Summarized(NpgsqlConnection c,JsonElement entry,ScheduleContext context,DateTimeOffset at,CancellationToken ct)
+    {
+        var id=entry.Id("id");
+        await using(var save=ScheduleStore.Command(c,"SAVEPOINT storage_facility_summary"))await save.ExecuteNonQueryAsync(ct);
+        JsonElement facts;
+        try{facts=await Facts(c,id,ct);}
+        catch(PostgresException error)when(error.MessageText is "gas_quantity_denied" or "gas_quantity_trade" or "storage_facility_scope")
+        {
+            await using var restore=ScheduleStore.Command(c,"ROLLBACK TO SAVEPOINT storage_facility_summary;RELEASE SAVEPOINT storage_facility_summary");
+            await restore.ExecuteNonQueryAsync(CancellationToken.None);
+            return new{id,label=entry.Text("label"),versionId=entry.Id("versionId"),revision=entry.GetProperty("revision").GetInt32(),summary=(object?)null,unavailable=Refusal(error.MessageText)};
+        }
+        await using(var release=ScheduleStore.Command(c,"RELEASE SAVEPOINT storage_facility_summary"))await release.ExecuteNonQueryAsync(ct);
+        RequireSource(facts,context,at,id);
+        var coverage=facts.GetProperty("coverage");
+        var measured=coverage.ValueKind==JsonValueKind.Null?null:StorageFacilityAssessments.Measured(facts,coverage);
+        return new{id,label=entry.Text("label"),versionId=entry.Id("versionId"),revision=entry.GetProperty("revision").GetInt32(),summary=Summary(facts,measured,await Labels(c,facts,measured,ct)),unavailable=(string?)null};
     }
     public async Task<object> Read(NpgsqlConnection c,FacilityOperationsReadRequest request,ScheduleContext? selected,CancellationToken ct)
     {
@@ -73,7 +96,7 @@ public sealed partial class StorageFacilityStore(PreviewDatabase database)
         return new{facilityId=request.FacilityId,sourceSearch=query,sourceChoicesTruncated=choices.SourcesTruncated,ownerId=await contexts.Owner(c,ct),context=scope.Context,at=scope.At,facts,assessments=new{measured},forms=forms.Forms,configuration=forms.Configuration,
             canRecord=scope.Working&&await PreviewDatabase.HasPermission(c,"RecordFacilityQuantities",ct),
             canConfigure=scope.Working&&await PreviewDatabase.HasPermission(c,"ConfigureFacilityLimits",ct),historical=!scope.Working,
-            overviewSections=sections,tables,allocationLinks=links};
+            overviewSections=sections,tables,allocationLinks=links,summary=Summary(facts,measured,await Labels(c,facts,measured,ct)),drawing=Drawing(facts,measured)};
     }
     internal static void RequireSource(JsonElement facts,ScheduleContext context,DateTimeOffset at,Guid facility)
     {
@@ -197,6 +220,8 @@ public sealed partial class StorageFacilityStore(PreviewDatabase database)
         "storage_facility_stale"=>"The facility source changed. Refresh its exact state and review the operation again.",
         "storage_facility_conflict"=>"This request or source revision has different terms. Reconcile the original request or review a new revision.",
         "storage_facility_denied"=>"This operation requires current authority over the complete physical facility and exact references.",
+        "storage_facility_scope"=>"This facility holds more activity or rule versions than one read supports.",
+        "gas_quantity_denied" or "gas_quantity_trade"=>"This facility's activity links quantities of a trade this account may not read.",
         "storage_facility_rule_transition" or "storage_facility_scope_change"=>"The selected physical basis or rule changes across this window. Select a supported exact window; an explicit continuity operation is required.",
         "storage_facility_witness"=>"The physical plan does not retain a complete valid assessment of the selected facility, sources and ratchets.",
         "storage_facility_flow_source"=>"Select one compatible reported flow revision with its exact physical point, direction, basis and interval.",
