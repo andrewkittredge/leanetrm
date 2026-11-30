@@ -104,6 +104,7 @@ if(args is ["--booked-side-program"]){BookedSideProgramChecks.Run();return;}
 if(args is ["--schedule-program-execution"]){ScheduleProgramExecutionChecks.Run();return;}
 if(args is ["--schedule-program-demand"]){ScheduleProgramDemandChecks.Run();return;}
 if(args is ["--schedule-view"]){ScheduleViewChecks.Run();return;}
+if(args is ["--schedule-totals"]){ScheduleTotalsChecks.Run();return;}
 
 if(args is ["--side-block-checks"]){SideBlockExperiment.Check();return;}
 if(args is ["--futures-options"]){FuturesOptionChecks.Run();return;}
@@ -656,6 +657,7 @@ GasCashBillingChecks.Run();passed++;
 GasMonthlyBillChecks.Run();passed++;
 GasDeliveryOperationsChecks.Run();passed++;
 ScheduleViewChecks.Run();passed++;
+ScheduleTotalsChecks.Run();passed++;
 passed += SnapshotInputChecks.Run();
 passed += MonthlySwapChecks.Run();
 passed += IndexFixingChecks.Run();

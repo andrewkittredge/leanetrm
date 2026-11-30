@@ -1,3 +1,4 @@
+import {scheduleCells} from './position-schedules.mjs';
 import {workspaceProbeScript} from './workspace-probe.mjs';
 import {newTrade,closeNewTrade} from './new-trade.mjs';
 import {bookedTicket,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
@@ -49,11 +50,12 @@ export async function run(a){
  await evaluate(`${reconcile}.click()`);
  const booked=bookedTicket;
  await openBookedSchedules(a);
- await wait(`!!document.querySelector(${q(booked+' .inspection-rows tbody tr')})`);
+ await wait(`!!document.querySelector(${q(booked+' .inspection-rows .tabulator-row')})`);
  await check('confirmed booking opens common retained side schedules exactly once',`window.bookRequests.length===1&&window.tradeReads.at(-1).blotter.holdings.filter(h=>h.tradeId===window.bookReceipt.tradeId).length===1&&document.querySelector('#position-details-tabs-schedules').getAttribute('aria-selected')==='true'`, `({error:document.querySelector('#error').textContent,details:document.querySelector('#position-details').textContent.slice(0,300)})`);
  // Side schedules inspect the immutable contract; manual nominations belong in Operations.
  await click(`${booked} .ticket-tab[data-tab="physical-1"]`);
- await check('booked Side schedules keep the original contract read only',`!document.querySelector(${q(booked+' .ticket-cell-input')})&&[...document.querySelectorAll(${q(booked+' .inspection-rows tbody tr')})].some(r=>r.textContent.includes('2021-01-05')&&r.textContent.includes('1,000'))`);
+ await check('booked Side schedules keep the original contract read only',`!document.querySelector(${q(booked+' .ticket-cell-input')})&&${scheduleCells(booked,['Operating day','Delivery from','Quantity'])}.some(c=>(c[0]==='2021-01-05'||c[1]?.includes('2021-01-05'))&&c[2]?.replace('-','')==='1,000')`,
+  scheduleCells(booked,['Operating day','Delivery from','Quantity']));
  const tradeId=await evaluate('window.bookReceipt.tradeId');
  await click('#nav-physical-operations');await selectDeliveryFrame(a,'2021-01-15T08:');await openPhysicalTrade(a,tradeId);await click('#physical-operations-tabs-delivery');
  const root='.gas-operations',field=name=>root+' [name="'+name+'"]';
