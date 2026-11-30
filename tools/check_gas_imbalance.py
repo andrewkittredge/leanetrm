@@ -553,6 +553,21 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
         edge('a successor without a carried account leaves its opening month unassessed', not_carried)
+        def mixed_opening_accounts():
+            terms, held = booked('month_to_date_balance_v1')
+            trade_id = held['tradeId']
+            carried = account(second, trade_id, 1, 'legal_entity', 'synthetic-mixed-carried', '2021-01-01', '2021-01-05')
+            amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03'))
+            fresh = account(after, trade_id, 2, 'legal_entity', 'synthetic-mixed-new', '2021-01-03', '2021-01-05', amended['instrumentId'])
+            for day, balance in [('2021-01-01', '300'), ('2021-01-02', '500'), ('2021-01-03', '200'), ('2021-01-04', '600')]:
+                statement(after, trade_id, 2, carried, day, balance)
+            for day, balance in [('2021-01-03', '100'), ('2021-01-04', '150')]:
+                statement(after, trade_id, 2, fresh, day, balance)
+            rows = ticket(trade_id, amended['instrumentId'])['imbalanceRows']
+            assert {row['day'] for row in rows} == {'2021-01-03', '2021-01-04'}, rows
+            assert all(row['quantity'] is None for row in rows), rows
+            assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
+        edge('a carried account plus a new account leaves every opening-month day unassessed', mixed_opening_accounts)
         # A side or cash-out that starts on the effective day starts the month there, whatever account is carried onto it.
         def started_cashout():
             early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}

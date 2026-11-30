@@ -93,6 +93,10 @@ continues a month-to-date balance from the day before its first only through
 a carried account of our legal entity whose terms span that day, from a side
 that delivered the day before with a month-to-date cash-out; otherwise its
 opening month is unassessed, as for a term that starts mid-month.
+A mixed carried/new-account successor that starts mid-month keeps its whole opening month unassessed
+when any account lacks its eligible opening balance. Later consecutive balances
+do not supply that opening basis; an eligible carried account's missing statement
+remains a separate first-day gap.
 Remaining, in order: exercise and swing rights.
 
 Operating facilities presentation (D412): the exact-version table and selected

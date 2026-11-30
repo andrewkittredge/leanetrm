@@ -9566,6 +9566,13 @@ Further policy selected by the owner on 2026-11-30:
   cash-out, or a side, that starts on the effective day starts there, as a term
   that starts mid-month does, and a counterparty's carried account does not
   continue our balance.
+  If a mid-month successor combines carried and new accounts, any account in its
+  opening month without that eligible preceding-day account scope leaves the
+  whole opening month unassessed (`partial_first_month`), even when later
+  consecutive balances are available. This policy was selected by the owner
+  on 2026-11-30. A qualified carried account whose preceding statement is missing
+  instead retains the first-day `preceding_day_unavailable` gap described above.
+  The following month's ordinary month-to-date reset is unchanged.
 - An accepted transfer on an account on any day of a month-to-date month refuses
   that month's assessment on every binding the account reports for
   (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each

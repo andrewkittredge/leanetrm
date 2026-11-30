@@ -248,7 +248,7 @@ with stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3:
 
 - The full managed runner passed, including 814 managed core checks and its
   separate temporal, instrument, risk and numerical suites.
-- The native gas-imbalance suite passed with 107 printed checks. An independent
+- The native gas-imbalance suite passed with 108 printed checks. An independent
   two-amendment case retains three bindings: balances 300, 500, 200 and 600 give
   quantities 300, 200, -300 and 400 on their own days. Correcting the third
   balance to 250 gives -250 and 350 on the last two days; the pinned earlier
@@ -266,10 +266,17 @@ with stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3:
   with its selected PostgreSQL and SDK. The missing-gate regression failed
   before wiring; all 53 runner checks then passed.
 
-The mixed carried/new-account opening-month rule is awaiting explicit owner
-selection and is not qualified by these checks. Native withdrawal of the
-preceding statement and screen/API settlement remain unexercised; the managed
-missing-preceding-balance refusal remains covered. These are isolated synthetic
+The owner selected the mixed-account rule on 2026-11-30: a mid-month successor's
+whole opening month remains unassessed when any new account lacks its eligible
+opening balance. A meaningful managed and API regression first exposed an
+incorrect later-day quantity of 450 (accrued cash 1485). Both pass after the fix,
+with the predecessor's 300/200 quantities unchanged. Managed probes cover both
+netting policies, accounts added later in the opening month, following-month
+reset to 18, and preservation of a qualified carried account's first-day
+statement gap and later recovery. The populated upgrade check passed again on
+the rebuilt API. Native withdrawal of the preceding statement and screen/API
+settlement remain unexercised; the managed missing-preceding-balance refusal
+remains covered. These are isolated synthetic
 checks, not production activation or deployment evidence.
 
 ## Operating facilities directory and saved-parameter overview (D412)
