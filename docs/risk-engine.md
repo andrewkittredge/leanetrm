@@ -434,6 +434,25 @@ for existing graphics and export. Abort or identity/context changes discard the
 pending result. The generic async transport remains capped at 16 MiB per response;
 it carries individual chunk reads, never the reassembled report.
 
+### Deployment of the retained-report format
+
+Apply migrations 0446 and 0447 after the complete predecessor chain through
+0445. Existing inline reports retain their rows and representation; these
+migrations add private chunk storage and wrap the guarded existing helpers.
+Qualify the upgrade on an isolated restored backup, compare the retained row
+sets and canonical schema, then use the coordinated schema window described in
+[hosted operations](hosted-pilot.md#retained-gas-risk-schema-release).
+
+Drain admitted work before replacing its pinned engine. Fence admissions and
+stop the API and background writers for the final verified backup and schema
+upgrade. Promote the migration inventory and schema fingerprint with the exact
+qualified image across the API, standalone and managed risk workers, scheduler
+and pool controller. The managed pool's approved image specification must match
+its service. Recheck task heartbeats and owner-authorized reads before reopening
+admissions. Once chunk reports have been published, an older application cannot
+be treated as a compatible rollback reader; recovery requires a separately
+qualified coordinated procedure.
+
 ## Scope and verification
 
 The interactive and retained consumers include futures, financial and heat-rate
