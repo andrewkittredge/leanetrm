@@ -57,3 +57,18 @@ test('monthly outlook keeps every booked day in a searchable paginated table',br
  const text=panel();click('.outlook-report .outlook-drill');await work;widget.reset();return {pages,text,opened,cleared:!root.textContent};})()`);
  assert.deepEqual(result.pages,['1','2']);assert.match(result.text,/2021-12-01/);assert.deepEqual(result.opened,[['trade-134',4]]);assert.ok(result.cleared);
 }));
+
+test('outlook pivots pin the displayed cutoff, reject a changed context and forward cancellation',browser,()=>withBrowserPage('<link rel="stylesheet" href="/app.css"><main></main>',async evaluate=>{
+ const result=await evaluate(`(async()=>{const {setupPipelineOutlook}=await import('/pipeline-outlook.js');const root=document.querySelector('main');let pivotRead,resolve;
+ const context={effectiveOn:'2021-01-01',knownAt:'2021-01-02T00:00:00Z',knownThrough:3,contextId:'displayed'};
+ const path={pipeline:'Line',product:'Gas',unit:'MMBtu',quantityCode:'gas',direction:'receive',referenceCatalogId:'catalog',referenceRevisionId:'revision',point:'Point',zone:'Zone'};
+ const stage={reported:0,provisional:0,withdrawn:0,quantity:null,reportedQuantity:null};
+ const row={path,period:'2021-01-01',occurrences:1,contracted:'2',nominated:stage,submitted:stage,confirmed:stage,scheduled:stage,allocated:stage,submittedLessScheduled:null};
+ const source={path,day:'2021-01-01',start:context.knownAt,end:context.knownAt,reference:'Trade',side:'Side',tradeId:'trade',revision:1,contracted:'2',nominated:null,submitted:null,confirmed:null,scheduled:null,allocated:null,requests:null};
+ const report={context,at:context.knownAt,rows:[row],pipelines:[row],sources:[source],balances:[],entitlements:[],capacity:null};
+ const widget=setupPipelineOutlook(root,{context:()=>({effectiveOn:'2021-01-01',knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'}),identity:()=> 'actor',zone:()=> 'UTC',busy:()=>false,act:fn=>fn(),tradeInspection:()=>null,openTrade:async()=>{},api:async(path,body,signal)=>{if(body.pivot){pivotRead={body,signal};return await new Promise(yes=>resolve=yes);}return report;}},()=>{});
+ await widget.load();root.querySelector('#outlook-views-sources').click();root.querySelector('.schedule-pivot-apply').click();await new Promise(r=>setTimeout(r,10));
+ const body=pivotRead.body;resolve({...report,context:{...context,contextId:'changed'},pivot:{spec:body.pivot,rows:0,groups:[]}});await new Promise(r=>setTimeout(r,20));const message=root.querySelector('.schedule-pivot-status').textContent;
+ root.querySelector('.schedule-pivot-apply').click();await new Promise(r=>setTimeout(r,10));const signal=pivotRead.signal;root.querySelector('.schedule-pivot-back').click();return {body,message,aborted:signal?.aborted===true};})()`);
+ assert.equal(result.body.pivotContext.contextId,'displayed');assert.match(result.message,/context|cutoff/i);assert.equal(result.aborted,true);
+}));

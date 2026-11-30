@@ -18,6 +18,7 @@ def check_ppa(client,frame,trade,binding,native_rows):
     inspected=[r for p in pages for r in p['page']['rows']]
     assert [r['start'] for r in inspected]==[r['interval']['start'] for r in native_rows]
     assert [Fraction(r['amount']) for r in inspected]==[Fraction(fraction_text(r['amount'])) for r in native_rows]
+    check_pivot(client,position,side['slot'],inspected)
     detail=client.call('trading/side-schedules',{**selected,'contribution':inspected[0]['key'],'limit':128})['page']
     assert detail['valueBasis']=='unit_side_v1' and any(r['operation']=='price_component' for r in detail['rows'])
     totalled=client.call('trading/side-schedules',{**selected,'limit':1,'totals':True})['page']
@@ -25,8 +26,24 @@ def check_ppa(client,frame,trade,binding,native_rows):
     client.call('trading/side-schedules',{**selected,'contribution':inspected[0]['key'],'totals':True},expected=422)
     client.call('trading/side-schedules',{**selected,'window':None},expected=422)
     client.call('trading/side-schedules',{**selected,'window':'2031-12-01'},expected=422)
-    client.call('profile',dict(profile='viewer'));client.call('trading/side-schedules',selected,expected=403);client.call('profile',dict(profile='trader'))
+    client.call('profile',dict(profile='viewer'));client.call('trading/side-schedules',selected,expected=403);client.call('trading/side-schedules/pivot',dict(position=position,sideSlot=side['slot'],pivot=dict(convention='schedule_row_totals_v1',groupBy=['side'],measures=['rowCount'])),expected=403);client.call('profile',dict(profile='trader'))
     print('PASS shared PPA inspection: native DST rows, bounded windows, exact retained context, calculation and current authority',flush=True)
+
+
+def check_pivot(client,position,slot,rows):
+    spec=dict(convention='schedule_row_totals_v1',groupBy=['side'],measures=['quantity','amount','presentValue','rowCount'])
+    body=dict(position=position,sideSlot=slot,pivot=spec)
+    result=client.call('trading/side-schedules/pivot',body)
+    pivot=result['pivot'];assert pivot['spec']==spec and pivot['rows']==len(rows)
+    for group in pivot['groups']:
+        expected=[r for r in rows if r['kind']==group['kind'] and r.get('quantitySpecification')==group['quantitySpecification'] and r.get('currency')==group['currency']]
+        assert group['rows']==len(expected) and Fraction(group['values']['rowCount']['value'])==len(expected)
+        for field in ['quantity','amount','presentValue']:
+            values=group['values'][field]
+            if any(r.get(field) is None for r in expected):assert values['value'] is None and values['reason']
+            else:assert Fraction(values['value'])==sum(Fraction(r[field]) for r in expected) and values['reason'] is None
+    client.call('trading/side-schedules/pivot',{**body,'pivot':{**spec,'measures':['price']}},expected=422)
+    print('PASS schedule pivot: complete native values, exact row counts, missing measures and retained context',flush=True)
 
 
 def check_totals(totals,rows):
@@ -110,6 +127,7 @@ def run_checks(url,query,manifest,saved):
     assert second['rows'][0]['deliveryFrom']=='2021-01-05' and second['manifest']==page['manifest']
     every=c.call('trading/side-schedules',{**body,'limit':128})['page'];assert every['total']==len(every['rows'])==59
     check_totals(c.call('trading/side-schedules',{**body,'limit':1,'totals':True})['page']['totals'],every['rows'])
+    check_pivot(c,position,body['sideSlot'],every['rows'])
     calculation=c.call('trading/side-schedules',{**body,'contribution':first['key'],'limit':128})['page']
     assert calculation['valueBasis']=='unit_side_v1' and calculation['contribution']==first['key']
     steps=calculation['rows'];assert {'price_lookup','weighted_price','amount','discount','pv','output_guard'}<={r['operation'] for r in steps}

@@ -16,7 +16,7 @@ internal sealed class OperationalBusinessContext(PreviewDatabase database)
         var day=DateWorkspace.Date(request.EffectiveOn);
         var working=request.KnowledgeMode=="current"&&request.Retained is null&&selected is null;
         if(!working&&!(request.KnowledgeMode=="retained"&&request.Retained is {} retained&&selected is not null&&
-            retained.ContextId==selected.ContextId&&retained.EffectiveOn==request.EffectiveOn))
+            retained.HasSameCoordinates(selected)&&retained.EffectiveOn==request.EffectiveOn))
             throw new MarketDataException("temporal_context","Use the selected working context or the exact historical context applied in the header.");
         return(UserTime.EndOfDay(day,"UTC"),working);
     }

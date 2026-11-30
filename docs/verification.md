@@ -1,5 +1,38 @@
 # Local verification and continuous integration
 
+## Schedule pivots (D484, local)
+
+Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
+Node 24.22.3, PostgreSQL 19.0 and Chrome for Testing 158. Database scenarios use
+isolated disposable resources and synthetic data.
+
+| Check | Result |
+| --- | --- |
+| Frontend and API builds | Passed |
+| Affected schedule, delivery, outlook and shared layout frontend checks | 123 passed, none skipped |
+| Position-window, pivot model and Blotter model/operation checks | 48 passed, none skipped; includes four pivot-model checks also counted above |
+| Managed schedule pivot and physical adapter checks | Passed: exact rational sums, mandatory unit/revision/component/direction partitions, missing/withdrawn stages, row limits and cancellation |
+| Generic schedule reader and operational context checks | Passed: exact memberships, complete reads, final authority checks, historical header coordinates and no current fallback |
+| PPA preparation and series-index checks | Passed: all 721 DST-month rows and both Sides across two months match independent native inspections, including signed fractional scaling; month projection reuses one valuation |
+| Gas operations real-application scenario | Passed, 155 printed checks including the new pivot browser check; exact retained delivery and pipeline totals, current reader authority, different certified same-day cutoffs and altered header coordinates are covered |
+| PPA bookings real-application scenario | Passed, 331 printed checks including 57 browser checks; native draft/stored pivots and shared Side pivots agree with independent interval values and preserve exact read scope |
+
+Independent adversarial review covered numerical, temporal, authorization and
+asynchronous behavior. Fixed findings include incomplete revocation cleanup,
+recapturing a later cutoff, missing cancellation forwarding, detached-window
+read admission, inconsistent row counts and repeated full PPA valuations within
+one pivot. Historical pipeline pivots resolve the original header context and
+require the pinned report to match it. The final source review found no remaining
+actionable issues. The PPA pivot was inspected in a real-application screenshot.
+
+Limits: pivot filters hide returned groups; they do not recompute totals over
+filtered native rows. PPA native period quantities retain their existing
+convention. Saved views, charts, subtotals and cell drill-through are not added.
+Long-term performance is not established by these small scenarios. Crude/LNG
+pivots use the native adapters, but dedicated live pivot scenarios for those
+products were not run. The full frontend suite and tools/check_all.py were not
+rerun for this change.
+
 ## Physical schedule tables (D483, local)
 
 Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,

@@ -1,3 +1,4 @@
+import {createPivotBuilder} from './pivot-builder.js';
 import {gridIdentity,renderDataGrid,type GridHandle} from './data-grid.js';
 
 type Choice=readonly [string,string];
@@ -39,13 +40,9 @@ export function createTableWorkspace(host:HTMLElement,options:WorkspaceOptions){
   for(const [key,label] of options.scopes){const select=node('select',undefined,key);select.multiple=true;select.size=4;labeled(scopePanel,label+' · none selected means all',select);}
   const scopeHelp=node('p','Choose portfolios to narrow the available books. No selection includes all readable books in that scope.');scopeHelp.className='field-help';scopePanel.append(scopeHelp);
   const scopeApply=button('Apply filters','scope-apply');scopeApply.onclick=()=>{options.onScope();};scopePanel.append(scopeApply);
-  const pivotPanel=menu('Pivot','pivot');const builderHeading=node('div');builderHeading.className='pivot-builder-heading';const introduction=node('div');introduction.append(node('strong','Build a pivot'),node('p','Arrange your rows, columns and values. Drag dimensions between axes or use the arrow controls.'));builderHeading.append(introduction);pivotPanel.append(builderHeading);
+  const pivotPanel=menu('Pivot','pivot');
   const mode=node('select',undefined,'mode');mode.append(new Option(options.rowLabel,options.rowMode),new Option('Pivot table','pivot'));labeled(pivotPanel,'Display',mode);
-  const fields=node('div',undefined,'pivot-fields');fields.className='pivot-builder';fields.hidden=true;
-  function ticks(parent:HTMLElement,id:string,label:string,choices:readonly Choice[]){const fieldset=node('fieldset'),legend=node('legend',label),list=node('div',undefined,id);list.className='table-field-choices';fieldset.append(legend,list);parent.append(fieldset);fillChoices(list,choices,[],()=>{});}
-  ticks(fields,'dimensions','Rows',options.dimensions);ticks(fields,'split-dimensions','Columns',options.dimensions);ticks(fields,'measures','Measures',options.measures);
-  const swapAxes=button('Swap rows and columns','swap-axes');swapAxes.className='text-button';swapAxes.onclick=()=>{const selected=(id:string)=>Array.from(fields.querySelectorAll<HTMLInputElement>('#'+options.key+'-'+id+' input:checked'),n=>n.value);const rows=selected('dimensions'),columns=selected('split-dimensions');setPivot([...columns,...rows],selected('measures'),rows);};builderHeading.append(swapAxes);
-  const rules=node('details');rules.className='pivot-calculation-help';rules.append(node('summary','Units and calculation rules'),node('p',options.pivotHelp));fields.append(rules);pivotPanel.append(fields);
+  const builder=createPivotBuilder(pivotPanel,{key:options.key,dimensions:options.dimensions,measures:options.measures,help:options.pivotHelp});builder.fields.hidden=true;
   const apply=button('Apply view','apply');apply.onclick=()=>options.onApply();pivotPanel.append(apply);
   const chartPanel=menu('Charts','chart-settings'),show=node('input',undefined,'show-chart');show.type='checkbox';labeled(chartPanel,'Show visual analysis',show);
   const chartMeasure=node('select',undefined,'chart-measure');chartMeasure.append(...options.measures.map(([key,label])=>new Option(label,key)));labeled(chartPanel,'Measure',chartMeasure);
@@ -72,25 +69,10 @@ export function createTableWorkspace(host:HTMLElement,options:WorkspaceOptions){
   shell.addEventListener('keydown',event=>{if(event.key==='Escape'){const open=menus.find(m=>m.open);if(open){open.open=false;open.querySelector('summary')?.focus();}}});
   function fillChoices(target:HTMLElement,choices:readonly Choice[],selected:string[],change:(values:string[])=>void,required:string[]=[]){
     const order=[...choices].sort(([a],[b])=>{const ai=selected.indexOf(a),bi=selected.indexOf(b);return (ai<0?choices.length:ai)-(bi<0?choices.length:bi);});
-    const axis=target.id===options.key+'-dimensions'?'rows':target.id===options.key+'-split-dimensions'?'columns':undefined;
-    function move(key:string,destination:HTMLElement,before?:HTMLElement){
-      for(const list of [fields.querySelector('#'+options.key+'-dimensions')!,fields.querySelector('#'+options.key+'-split-dimensions')!]){
-        const input=Array.from(list.querySelectorAll<HTMLInputElement>('input')).find(n=>n.value===key)!;input.checked=list===destination;
-        if(list===destination){destination.insertBefore(input.parentElement!,before??null);input.focus();}
-      }
-    }
-    target.replaceChildren(...order.map(([key,label])=>{
-      const row=node('label'),input=node('input');input.type='checkbox';input.value=key;input.checked=selected.includes(key)||required.includes(key);input.disabled=required.includes(key);row.title=label;
-      input.onchange=()=>{if(axis&&input.checked){const other=fields.querySelector('#'+options.key+(axis==='rows'?'-split-dimensions':'-dimensions'))!;const match=Array.from(other.querySelectorAll<HTMLInputElement>('input')).find(n=>n.value===key);if(match)match.checked=false;}change(Array.from(target.querySelectorAll<HTMLInputElement>('input:checked'),n=>n.value));};row.append(input,document.createTextNode(label));
-      if(axis){
-        row.draggable=true;row.dataset.field=key;row.ondragstart=event=>{event.dataTransfer?.setData('text/plain',key);row.classList.add('dragging');};row.ondragend=()=>row.classList.remove('dragging');
-        const transfer=button(axis==='rows'?'→':'←','move-'+axis+'-'+key);transfer.className='pivot-move';transfer.setAttribute('aria-label','Move '+label+' to '+(axis==='rows'?'columns':'rows'));transfer.onclick=event=>{event.preventDefault();const destination=fields.querySelector('#'+options.key+(axis==='rows'?'-split-dimensions':'-dimensions')) as HTMLElement;move(key,destination);};row.append(transfer);
-      }
-      return row;
-    }));
-    if(axis){target.ondragover=event=>{event.preventDefault();};target.ondrop=event=>{event.preventDefault();const key=event.dataTransfer?.getData('text/plain');if(key&&options.dimensions.some(d=>d[0]===key)){const before=(event.target as HTMLElement).closest<HTMLElement>('label');move(key,target,before?.parentElement===target?before:undefined);}};}
+    target.replaceChildren(...order.map(([key,label])=>{const row=node('label'),input=node('input');input.type='checkbox';input.value=key;input.checked=selected.includes(key)||required.includes(key);input.disabled=required.includes(key);row.title=label;
+      input.onchange=()=>change(Array.from(target.querySelectorAll<HTMLInputElement>('input:checked'),n=>n.value));row.append(input,document.createTextNode(label));return row;}));
   }
-  function setPivot(dimensions:string[],measures:string[],splitBy:string[]=[]){fillChoices(fields.querySelector('#'+options.key+'-dimensions')!,options.dimensions,dimensions.filter(d=>!splitBy.includes(d)),()=>{});fillChoices(fields.querySelector('#'+options.key+'-split-dimensions')!,options.dimensions,splitBy,()=>{});fillChoices(fields.querySelector('#'+options.key+'-measures')!,options.measures,measures,()=>{});}
+  const setPivot=builder.set;
   type GridArguments=Parameters<typeof renderDataGrid> extends [HTMLElement,...infer Rest]?Rest:never;
   // The grid on screen, and what it was built for (gridIdentity).
   let grid:GridHandle|undefined,identity='';

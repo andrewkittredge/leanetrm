@@ -70,6 +70,16 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
  await click('#ppa-value-trade');await nativeReady();await first('ppa-detail-binding');
  await check('native inspection retains both fall-back hours and server price provenance',`${text('ppa-preview-rows')}.includes('Nov 2, 2031, 1:00 AM GMT-4')&&${text('ppa-preview-rows')}.includes('Nov 2, 2031, 1:00 AM GMT-5')&&document.querySelector('.ppa-schedule-evidence').textContent.includes('priceComponents')&&document.querySelector('#error').hidden`,text('ppa-error'));
  await evaluate("document.querySelector('#ppa-inspection').scrollIntoView()");await shot('ppa-inspection');await evaluate("document.querySelector('#ppa-preview-rows').scrollIntoView()");await shot('ppa-native-intervals');
+ await click('#ppa-preview-rows .schedule-pivot-menu summary');await click('#ppa-preview-rows .schedule-pivot-apply');
+ await wait("document.querySelector('#ppa-preview-rows .schedule-pivot-status').textContent.includes('Complete schedule')");
+ await check('native PPA schedule pivot uses all source records and exposes filterable exact totals',"document.querySelector('#ppa-preview-rows .schedule-pivot-status').textContent.includes('50 source records')&&!!document.querySelector('#ppa-preview-rows .schedule-pivot-table input[type=search]')&&document.querySelector('#ppa-preview-rows .schedule-pivot-table').textContent.includes('MWh')");
+ await click('#ppa-preview-rows .schedule-pivot-menu summary');
+ await evaluate("document.querySelector('#ppa-preview-rows').closest('.dock-group')?.querySelector('.dock-maximize')?.click()");
+ await evaluate("document.querySelector('#ppa-preview-rows').scrollIntoView({block:'start'})");
+ await shot('ppa-schedule-pivot');
+ await evaluate("document.querySelector('#ppa-preview-rows').closest('.dock-group')?.querySelector('.dock-maximize')?.click()");
+ await click('#ppa-preview-rows .schedule-pivot-back');
+
  await click('#ppa-amend');await set('#ppa-coverage-from','2031-11-02T01:00');await set('#ppa-mw','60');await set('#ppa-component-1-price','50');await click('#ppa-preview');
  await check('ambiguous amendment time requires an explicit offset',`${text('error')}.includes('occurs twice')&&!document.querySelector('#ppa-coverage-from + select').hidden`,text('error'));
  await set('#ppa-coverage-from + select',await evaluate(`[...document.querySelector('#ppa-coverage-from + select').options].find(o=>o.value&&new Date(o.value).toISOString()==='2031-11-02T06:00:00.000Z').value`));await click('#ppa-preview');

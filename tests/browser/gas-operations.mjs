@@ -34,6 +34,10 @@ export async function run(actions){
  const root='.gas-operations',field=name=>root+' [name="'+name+'"]';
  await openGasDelivery(actions,'2021-01-01');
  await wait(`!document.querySelector('${root} [data-operation=nomination]').disabled&&`+idle);
+ await click(root+' .schedule-pivot-menu summary');await click(root+' .schedule-pivot-apply');
+ await wait(`document.querySelector('${root} .schedule-pivot-status').textContent.includes('Complete schedule')`);
+ await check('physical gas schedule pivots cover every delivery record and keep filtering available',`document.querySelector('${root} .schedule-pivot-status').textContent.includes('source records')&&!!document.querySelector('${root} .schedule-pivot-table input[type=search]')`);
+ await shot('gas-schedule-pivot');await click(root+' .schedule-pivot-back');
  await check('gas delivery offers four stages without a version selector',`[...document.querySelectorAll('${root} [data-stage-title]')].map(n=>n.textContent).join('|')==='Before flow|Scheduling|After flow|Reconciliation'&&!document.querySelector('${root} [name=serviceVersionId]')`);
  await click(root+' [data-operation=nomination]');await wait(`!!document.querySelector(${JSON.stringify(field('quantity'))})`);
  await check('the sole service account is selected and the external connector stays TBD',`document.querySelector(${JSON.stringify(field('accountId'))}).value===${JSON.stringify(fixture.accountId)}&&document.querySelector('${root} .operations-mode').textContent.includes('Live pipeline connection · TBD')`);

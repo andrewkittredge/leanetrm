@@ -1,3 +1,7 @@
+import {cloneRead} from './read-references.js';
+import type {Context} from './date-editor.js';
+import {mountSchedulePivot,type SchedulePivotHandle} from './schedule-pivot-view.js';
+import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle} from './data-grid.js';
 import type {setupFacilityQuantities} from './facility-quantities-view.js';
 import {setupTabs} from './side-panel.js';
@@ -10,7 +14,7 @@ type Row={path:Path;period:string;occurrences:number;contracted:string;nominated
 type Fact={quantity:string|null;status:string}|null;
 type Source={path:Path;day:string;start:string;end:string;reference:string;side:string;tradeId:string;revision:number;contracted:string;nominated:Fact;submitted:Fact;requests:{externalReference:string;submittedAt:string}[]|null;confirmed:Fact;scheduled:Fact;allocated:Fact};
 type Balance={pipeline:string;account:string;unit:string;day:string;amount:string|null;reason:string|null;referenceRevisionId:string;referenceCatalogId:string};
-type Report={context:{knownAt:string};at:string;pipelines:Row[];rows:Row[];sources:Source[];balances:Balance[];entitlements:{id:string;label:string}[];capacity:{ready:boolean;unit:string;tables:{columns:string[];rows:string[][];instantColumns:number[]}[]}|null};
+type Report={context:Context&{knownAt:string};at:string;pipelines:Row[];rows:Row[];sources:Source[];balances:Balance[];entitlements:{id:string;label:string}[];capacity:{ready:boolean;unit:string;tables:{columns:string[];rows:string[][];instantColumns:number[]}[]}|null};
 type Options=Parameters<typeof setupFacilityQuantities>[0];
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string){const n=document.createElement(tag);if(text)n.textContent=text;return n;}
 function button(label:string,action:()=>void){const b=el('button',label);b.type='button';b.className='secondary';b.onclick=action;return b;}
@@ -35,8 +39,8 @@ type Lens=typeof views[number][0];
 
 export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'transport'|'gas-delivery')=>void){
  let generation=0,from='',to='',level='day',selected='',entitlementId='',capFrom='',capTo='',contextDay='',scope='',lens:Lens='volumes';
- let sourceGrid:GridHandle|undefined;
- const clearSourceGrid=()=>{sourceGrid?.destroy();sourceGrid=undefined;};
+ let sourceGrid:GridHandle|undefined,sourcePivot:SchedulePivotHandle|undefined;
+ const clearSourceGrid=()=>{sourcePivot?.dispose();sourcePivot=undefined;sourceGrid?.destroy();sourceGrid=undefined;};
  const reset=()=>{clearSourceGrid();generation++;from=to=selected=entitlementId=capFrom=capTo=contextDay=scope='';level='day';lens='volumes';root.replaceChildren();};
  async function load(){
   clearSourceGrid();const g=++generation,context=o.context(),identity=o.identity();
@@ -108,6 +112,16 @@ export function setupPipelineOutlook(root:HTMLElement,o:Options,open:(section:'t
       if(c===10&&s.submitted)return valueCell(s.submitted.quantity??'Awaiting',(s.requests??[]).map(r=>r.externalReference+' · '+displayExactInstant(r.submittedAt,o.zone())).join(', '));
       return c>=9?fact([s.nominated,s.submitted,s.confirmed,s.scheduled,s.allocated][c-9]):null;},
     });
+    const captured=result,readSelection=selected;
+    sourcePivot=mountSchedulePivot(tables,{key:'outlook-schedule-pivot',scopeLabel:'selected date window',rows:target,busy:o.busy,current:()=>current()&&captured===result&&readSelection===selected,
+     dimensions:[['side','Side'],['trade','Trade'],['month','Gas month'],['day','Gas day'],['pipeline','Pipeline'],['point','Point']],
+     measures:[['contracted','Contracted'],['nominated','Nominated'],['submitted','Submitted'],['confirmed','Confirmed'],['scheduled','Scheduled'],['allocated','Allocated'],['rowCount','Records']],
+     initial:{groupBy:['pipeline','month'],splitBy:['month'],measures:['contracted','scheduled']},
+     read:async(pivot,signal)=>{const chosen=readSelection?JSON.parse(readSelection):null;const data=await o.api<Report&{pivot:SchedulePivotResult}>('gas/pipeline-outlook',{
+      context,from,to,period:level,pivot,pivotContext:cloneRead(captured.context),pivotScope:chosen?{referenceCatalogId:chosen[0],referenceRevisionId:chosen[1],pipeline:chosen[2]}:null},signal);
+      if(JSON.stringify(data.context)!==JSON.stringify(captured.context))throw Error("The pivot response belongs to another operating context or cutoff. Refresh this report.");
+      if(JSON.stringify(data.sources)!==JSON.stringify(captured.sources))throw Error('Booked Side records changed. Refresh this report before pivoting.');return data.pivot;},
+     onDenied:()=>{result=undefined;clearSourceGrid();tables.replaceChildren();status.textContent='Access to these booked Sides has ended.';}});
    }else if(lens==='capacity'){
     const cap=result.capacity;
     if(!cap){tables.append(el('p',result.entitlements.length?'Choose an agreement to see its hourly limits and chosen plans.':'No visible transport entitlements at this business time.'));return;}

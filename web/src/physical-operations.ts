@@ -1,3 +1,4 @@
+import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {cloneRead,retainedKnowledge} from './read-references.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle,type GridLayout} from './data-grid.js';
 import {readPhysicalDelivery,type PhysicalDeliveryView} from './physical-delivery.js';
@@ -20,7 +21,7 @@ import {isCrudeOperation,knownTradeRejection,releasesRetained,retainedText,retry
 import {askInPanel,setupTabs,clearTabs} from './side-panel.js';
 import {readPositionFacts,appendPositionFacts,type PositionFact} from './position-facts.js';
 import {gasInstrumentSections,renderPhysicalSections,type GasInstrumentFacts} from './physical-instrument.js';
-type Api=<T>(path:string,body?:unknown)=>Promise<T>;
+type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Tab='overview'|'delivery'|'cash';
 export type PhysicalDeliveryTarget={tradeId:string;bindingId:string;revision:number;instrumentType:'physical_gas'|'physical_crude';tab:'delivery';businessDate?:string};
 const tradeLayout=():GridLayout=>({...emptyGridLayout(),sort:[{key:'trade',direction:'asc' as const}]});
@@ -83,11 +84,16 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
   });
  }
  function tabs(){const available=physicalTabs(selected?.instrumentType);if(!available.some(([id])=>id===tab))tab='overview';tabStrip=setupTabs(get('tabs'),available,{label:'Physical instrument operations',panel:content,selected:tab,select:id=>{tabStrip?.mark(tab);void(async()=>{const epoch=generation,actor=o.identity();if(busy()||!await leave()||!current(epoch,actor))return;tab=id as Tab;await mount();})();}});}
- function showDelivery(value:unknown,p:PositionFact){
+ function showDelivery(value:unknown,p:PositionFact,sourceContext:{contextId:string}){
+  const pivotActor=o.identity(),pivotContext=cloneRead(o.context());
   const view=readPhysicalDelivery(value,{tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision});
   const section=document.createElement('section');section.className='operations-deliveries';section.innerHTML='<h3>Delivery intervals</h3><div data-delivery="capabilities"></div><div data-delivery="rows"></div><p class="operations-grid-note">Exact contractual interval totals. Operational recording is available only through the supported workflows below.</p>';
   renderDeliveryCapabilities(section.querySelector('[data-delivery=capabilities]')!,view);content.append(section);
-  deliveryGrid=renderPhysicalDeliveryGrid(section.querySelector('[data-delivery=rows]')!,'physical-delivery-intervals',o.identity(),view,o.zone(),busy,{layout:emptyGridLayout(),onLayout(){}});
+  deliveryGrid=renderPhysicalDeliveryGrid(section.querySelector('[data-delivery=rows]')!,'physical-delivery-intervals',o.identity(),view,o.zone(),busy,{layout:emptyGridLayout(),onLayout(){}},{current:()=>selected===p&&o.identity()===pivotActor&&JSON.stringify(o.context())===JSON.stringify(pivotContext),read:async(pivot,signal)=>{
+   const result=await o.api<{context:{contextId:string};delivery:unknown;pivot:SchedulePivotResult}>('physical/schedules/pivot',{position:{context:{...pivotContext,...retainedKnowledge(sourceContext)},tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType},selectionPolicy:view.selectionPolicy,pivot},signal);
+   if(result.context?.contextId!==sourceContext.contextId)throw Error('The pivot response belongs to another delivery context.');
+   if(JSON.stringify(result.delivery)!==JSON.stringify(view))throw Error('Delivery records changed. Refresh the instrument before pivoting.');return result.pivot;
+  },onDenied:()=>{clearWidgets();clearGrid(true);positions=[];selected=undefined;clearInstrument();message.textContent='Access to these delivery records has ended.';sync();}});
  }
  async function mount(businessDate?:string){clearWidgets();o.changed();if(!selected){clearInstrument();message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
   tabs();get('tabs').hidden=false;get('instrument').hidden=false;get('family').textContent=physicalProduct(selected.instrumentType).label;get('reference').textContent=selected.tradeReference;get('market').textContent=selected.marketLabel??'';get('book').textContent=selected.book;get('period').textContent=selected.deliveryFrom&&selected.deliveryTo?`${selected.deliveryFrom} → ${selected.deliveryTo} · exclusive`:'Not available';
@@ -96,8 +102,8 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
    else if(tab==='cash'&&p.instrumentType==='physical_gas'){const widget={api:o.api,context:gasContext,tradeId:p.tradeId,actor:o.identity,zone:o.zone,workflow};billing=setupGasBilling(content,widget);bills=setupGasBills(content,widget);payments=setupGasPayments(content,{...widget,bindingId:p.bindingId});}
    else if(tab==='delivery'&&(p.instrumentType==='physical_crude'||p.instrumentType==='physical_lng')){
     const path=p.instrumentType==='physical_crude'?'trading/crude':'trading/lng';
-    const facts=await o.api<{delivery:PhysicalDeliveryView;head:{request:{profile:string}}}>(path,{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});
-    if(!current(epoch,actor))return;showDelivery(facts.delivery,p);if(p.instrumentType==='physical_crude'){if(facts.head.request.profile===indexedCrudeProfile)await indexedCrude.open(p.tradeId,businessDate);else await crude.open(p.tradeId);}
+    const facts=await o.api<{context:{contextId:string};delivery:PhysicalDeliveryView;head:{request:{profile:string}}}>(path,{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});
+    if(!current(epoch,actor))return;showDelivery(facts.delivery,p,facts.context);if(p.instrumentType==='physical_crude'){if(facts.head.request.profile===indexedCrudeProfile)await indexedCrude.open(p.tradeId,businessDate);else await crude.open(p.tradeId);}
    }
    else{const sections:Parameters<typeof renderPhysicalSections>[1][number][]=[];
     if(p.instrumentType==='physical_gas'){const facts=await o.api<GasInstrumentFacts>('trading/gas',{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});if(!current(epoch,actor))return;if(Number(facts.head.revision)!==p.revision||facts.head.instrument_id!==p.bindingId)throw Error('The physical revision changed. Refresh the directory.');sections.push(...gasInstrumentSections(facts,o.zone()));}

@@ -39,10 +39,13 @@ internal static class BookedScheduleSources
  internal static DateTimeOffset Utc(DateOnly day)=>new(day.ToDateTime(TimeOnly.MinValue,DateTimeKind.Utc));
  internal static MarketDataException Missing()=>new("side_schedule_inspection","The selected native Side produced no schedule values.");
  internal static ImmutableArray<SideScheduleSnapshot> Inspect(InstrumentValuation value,ImmutableArray<BookedScheduleSide> headers,ExactDecimal quantity)
+  =>value.InspectSchedules(Identities(value,headers),quantity,Utc);
+ internal static ImmutableArray<SideScheduleIdentity> Identities(InstrumentValuation value,ImmutableArray<BookedScheduleSide> headers)
  {
   var ordered=headers.OrderBy(s=>s.Slot).ToArray();
-  if(!ordered.Select(s=>s.Slot).SequenceEqual(Enumerable.Range(0,value.Sides.Length)))throw Missing();
-  return value.InspectSchedules([..ordered.Select(s=>new SideScheduleIdentity(s.SideId,s.Manifest))],quantity,Utc);
+  if(!ordered.Select(s=>s.Slot).SequenceEqual(Enumerable.Range(0,value.Sides.Length))||
+   !ordered.Select(s=>s.SideId).SequenceEqual(value.Sides.Select(s=>s.SideId)))throw Missing();
+  return [..ordered.Select(s=>new SideScheduleIdentity(s.SideId,s.Manifest))];
  }
  internal static void RequireSame(ImmutableArray<BookedScheduleSide> expected,ImmutableArray<BookedScheduleSide> actual)
  {

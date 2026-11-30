@@ -1675,6 +1675,12 @@ The next observation-price integration starts with the
 Qualify explicit source combinations before adding booking/pricing behavior;
 existing component tests do not establish end-to-end support.
 
+Schedule tables now offer managed row/column pivots (D484), sharing the Blotter
+field builder. They cover the Side inspector, native PPA details, physical
+intervals and Booked Sides in Gas day position. Saved schedule pivot views,
+charts, subtotals and cell drill-through remain follow-ups; long-term generic
+windowed Side pivot performance needs separate qualification.
+
 ## Milestone 0 — Record and review the design
 
 Deliver:
