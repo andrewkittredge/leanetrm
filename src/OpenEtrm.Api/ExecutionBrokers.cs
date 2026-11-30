@@ -4,7 +4,7 @@ using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 
-// D484: the clearing broker, optional executing broker and optional explicit position effect of one futures or
+// D489: the clearing broker, optional executing broker and optional explicit position effect of one futures or
 // futures-option revision. The native writer validates the same submission again under current authority.
 internal sealed record ExecutionBrokerSubmission(Guid? ClearingBrokerId, int? ClearingBrokerRevision, Guid? ExecutingBrokerId,
     int? ExecutingBrokerRevision, string? PositionEffect)
@@ -63,7 +63,7 @@ internal static class ExecutionBrokers
             row.OptionalText("executing_broker_id") is { } executing ? Guid.Parse(executing) : null, Revision("executing_broker_revision"), null);
     }
 
-    // The revision's brokers as the editor shows them, or null when the revision predates D484.
+    // The revision's brokers as the editor shows them, or null when the revision predates D489.
     internal static object? State(JsonElement row)
     {
         if (!row.GetProperty("brokers_recorded").GetBoolean()) return null;

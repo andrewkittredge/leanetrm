@@ -1,7 +1,7 @@
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
 
-// Hand-computed synthetic oracles for D484 broker commissions.
+// Hand-computed synthetic oracles for D489 broker commissions.
 internal static class ExecutionCommissionChecks
 {
     internal static void Run()

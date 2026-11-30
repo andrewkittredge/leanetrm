@@ -9052,7 +9052,7 @@ wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
 
-## D484 — Broker commissions are the first execution fee consumer
+## D489 — Broker commissions are the first execution fee consumer
 
 Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
 broker commissions on exchange-traded futures and futures-option executions.

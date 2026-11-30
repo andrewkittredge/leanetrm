@@ -1,4 +1,4 @@
--- D484: each futures and futures-option revision booked or amended from now on names its clearing broker, and optionally
+-- D489: each futures and futures-option revision booked or amended from now on names its clearing broker, and optionally
 -- its executing broker and an explicit open/close position effect. The facts live beside the revision they describe;
 -- earlier revisions keep none and are not backfilled. A future an option event books is written by the event, not here.
 BEGIN;

@@ -10,7 +10,7 @@ namespace OpenEtrm.Api;
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record CommissionDetermineRequest(FuturesReadRequest Context, Guid TradeId, Guid OperationId);
 
-// D484: the managed determination of a trade's commissions. It reads the retained facts of the trade's current head
+// D489: the managed determination of a trade's commissions. It reads the retained facts of the trade's current head
 // revision and the schedule rows visible to the writer, computes each applicable commission, and hands the results to the
 // native writer, which selects the rows and recomputes every amount independently before recording them.
 internal static class CommissionDeterminations

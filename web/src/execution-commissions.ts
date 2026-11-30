@@ -1,6 +1,6 @@
 import {minus} from './desk-model.js';
 
-// D484: a revision's broker commissions as the backend determined them. Amounts, dates and reasons are the backend's;
+// D489: a revision's broker commissions as the backend determined them. Amounts, dates and reasons are the backend's;
 // this module only words them.
 export type CommissionReason='no_broker_recorded'|'no_schedule_row'|'position_effect_missing'|'notional_unavailable'|'event_booked_future';
 export type Commission={kind:'clearing_commission'|'execution_commission';status:'determined'|'unassessed'|'undetermined';reason:CommissionReason|null;

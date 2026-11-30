@@ -11,7 +11,7 @@ public sealed record CommissionRowCommand(Guid OperationId, JsonElement Row);
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record CommissionScheduleRead(FuturesReadRequest? Context);
 
-// D484: a commission schedule row as submitted. The managed terms are checked with the same calculation contract that
+// D489: a commission schedule row as submitted. The managed terms are checked with the same calculation contract that
 // prices executions; the native writer checks them again with authority, overlap, broker and reference visibility.
 internal static class CommissionSchedule
 {

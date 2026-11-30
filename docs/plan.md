@@ -1428,7 +1428,7 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-D484 selects broker commissions on futures and futures-option executions as the
+D489 selects broker commissions on futures and futures-option executions as the
 first fee consumer ([execution commissions](execution-commissions.md)); its
 status table records what is built. Other fees remain deferred: grouped-position
 fees need explicit calculation scope, periods, netting, tiers and allocation.

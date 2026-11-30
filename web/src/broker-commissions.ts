@@ -1,7 +1,7 @@
 import {renderRegularTable} from './regular-table.js';
 import {userTime} from './user-time-display.js';
 
-// D484: broker commission schedule rows. Every term is chosen explicitly and judged by the backend; this view only lists
+// D489: broker commission schedule rows. Every term is chosen explicitly and judged by the backend; this view only lists
 // and submits them.
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Broker={id:string;revision:number;code:string;name:string};

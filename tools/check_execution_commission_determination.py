@@ -1,4 +1,4 @@
-"""Commission determination at booking and amendment, and the Determine commissions operation (D484)."""
+"""Commission determination at booking and amendment, and the Determine commissions operation (D489)."""
 import json
 from datetime import date, timedelta
 from uuid import uuid4

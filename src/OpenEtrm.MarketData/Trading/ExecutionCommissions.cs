@@ -1,6 +1,6 @@
 namespace OpenEtrm.MarketData.Trading;
 
-// D484: the terms of one commission schedule row revision. Selection of the row
+// D489: the terms of one commission schedule row revision. Selection of the row
 // in force (broker, product, trade date, knowledge time) happens before this.
 public sealed record CommissionRate
 {
