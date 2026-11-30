@@ -492,6 +492,13 @@ inventory but are not yet claims about master or the hosted release.
   repeated hours require an explicit choice; contractual dates and market clocks
   keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
   and [#416](https://github.com/zerodrift/leanetrm/pull/416).
+- **Gas cash-out across running amendments:** an imbalance cash-out no longer
+  refuses a running amendment. Each binding values and settles its own gas days
+  of a cut month; a month-to-date balance continues only through a carried
+  account of our legal entity from a side that ran month-to-date the day before,
+  and a changed statement basis refuses. Swing and exercise rights still refuse.
+  See [gas contracts](docs/physical-gas-side.md) and
+  [#420](https://github.com/zerodrift/leanetrm/pull/420).
 
 ## In progress
 
