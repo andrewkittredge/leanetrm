@@ -5,7 +5,7 @@ import {displayInstant} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Held={heldFrom:string;heldTo:string;heldDays:number};
-type Crossing=Held&{bindingId:string;coverageFrom:string|null;coverageTo:string|null;slot:number;occurrence:number;deliveryFrom:string;deliveryTo:string;recorded:string|null};
+type Crossing=Held&{bindingId:string;coverageFrom:string|null;coverageTo:string|null;slot:number;occurrence:number;deliveryFrom:string;deliveryTo:string;currency:string;minorUnits:number;recorded:string|null};
 type Occurrence=Held&{slot:number;code:string;role:string;occurrence:number;deliveryFrom:string;deliveryTo:string;paymentAt:string;currency:string;minorUnits:number;recorded:string|null;crossing:Crossing[]};
 type Review={currency:string;amount:string;allocated:string;balanced:boolean};
 type Recorded={paymentId:string;slot:number;businessKey:string;revision:number;paidAt:string;currency:string;amount:string;allocations:{occurrence:number;amount:string}[]};
@@ -16,7 +16,7 @@ const coverage=(from:string|null,to:string|null)=>from?`gas days from ${from}${t
 
 /**
  * Recorded payments of one binding of a gas trade: the cash paid, and the occurrences the person recording it allocates it to.
- * Held days, the suggested split and the allocated total are the backend's (D488); the panel shows them.
+ * Held days, the suggested split and the allocated total are the backend's (D489); the panel shows them.
  */
 export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<string,unknown>;tradeId:string;bindingId:string;actor:()=>string;zone:()=>string;workflow?:GasBillingWorkflow}){
  const root=document.createElement('section');root.className='gas-payments';root.dataset.ownControls='true';
@@ -32,7 +32,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  <div class="operations-form-actions"><button data-payments="review">Review payment</button><p>Review the allocation before recording.</p></div></form>
  <p data-payments="message" role="status"></p><pre class="operation-review" data-payments="reviewed" hidden></pre><button type="button" data-payments="confirm" hidden></button>
  <section class="operations-activity"><header><h3>Payment occurrences</h3><p>This binding's occurrences and what its recorded payments allocate to each. What is still owed is in the trade's valuation.</p></header><div data-payments="occurrences"></div></section>
- <section class="operations-activity"><header><h3>Occurrences shared with other terms</h3><p>Where an occurrence crosses this binding's edge, the same payment over overlapping gas days in the trade's other terms, with the days each holds and what its payments allocate.</p></header><div data-payments="crossing"></div></section>
+ <section class="operations-activity"><header><h3>Occurrences shared with other terms</h3><p>For each occurrence, the same payment's occurrences over overlapping gas days in the trade's other terms that hold some of its days: the gas days those terms hold of their own occurrence, and what their payments allocate, in their currency.</p></header><div data-payments="crossing"></div></section>
  <section class="operations-activity"><header><h3>Payments</h3><p>The latest revision of each recorded payment.</p></header><div data-payments="payments"></div></section>`;
  host.append(root);
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
@@ -71,8 +71,8 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    drawAllocations();
    renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Held days','Payment due','Currency','Recorded'],
     data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,String(x.heldDays),displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,4,7],()=>busy);
-   renderRegularTable(get('crossing'),'gas-payment-crossing:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Other terms','Their occurrence','Gas days from','Gas days to','Held days','Recorded'],
-    data.occurrences.flatMap(x=>x.crossing.map(y=>[x.code,String(x.occurrence),coverage(y.coverageFrom,y.coverageTo),String(y.occurrence),y.deliveryFrom,y.deliveryTo,String(y.heldDays),y.recorded??''])),[1,3,6,7],()=>busy);
+   renderRegularTable(get('crossing'),'gas-payment-crossing:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Other terms','Their occurrence','Gas days from','Gas days to','Their held days','Currency','Recorded'],
+    data.occurrences.flatMap(x=>x.crossing.map(y=>[x.code,String(x.occurrence),coverage(y.coverageFrom,y.coverageTo),String(y.occurrence),y.deliveryFrom,y.deliveryTo,String(y.heldDays),y.currency,y.recorded??''])),[1,3,6,8],()=>busy);
    const code=(slot:number)=>data.occurrences.find(x=>x.slot===slot)?.code??String(slot);
    renderRegularTable(get('payments'),'gas-payments:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Reference','Revision','Paid at','Amount','Currency','Allocation'],
     data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
@@ -82,7 +82,8 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  }
  // Any edit withdraws a review and the total it showed, and outdates an answer still on its way.
  function changed(){reviewed=undefined;asked++;get('reviewed').hidden=true;get('sum').textContent='';sync();}
- const scope=()=>({context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,slot:slotOccurrences()[0]?.slot});
+ // A split or a total is asked under the head revision the panel read, as recording is.
+ const scope=()=>({context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view?.expectedRevision,slot:slotOccurrences()[0]?.slot});
  form.addEventListener('input',changed);form.addEventListener('change',event=>{if(event.target===get('slot')){for(const i of inputs())i.value='';drawAllocations();}changed();});
  get('split').onclick=async()=>{
   const chosen=slotOccurrences().filter(x=>root.querySelector<HTMLInputElement>(`[data-choose="${x.occurrence}"]`)?.checked);

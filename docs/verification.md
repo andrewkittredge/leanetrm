@@ -13,7 +13,7 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 to D485 checks below qualify committed capability
 that was not yet deployed there.
 
-## A payment occurrence across bindings (D488)
+## A payment occurrence across bindings (D489)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0431 to
@@ -21,16 +21,21 @@ Run on 30 November 2026 in a Linux container limited to four processors, with
 
 The gas billing check reads the payments of a trade amended twice, whose kept
 binding governs January of an occurrence over 1 January to 1 March. The kept
-binding holds 31 days of it; the binding from 1 to 15 February holds 14 days of
-its own occurrence over 1 February to 1 March, and the binding from 15 February
-holds 45 days of its occurrence over 15 February to 1 April. Each is listed with
-the others, and a payment recorded on the kept binding shows as that binding's
-allocation in the others' view. The backend suggests a split and totals a stated
-allocation, refusing an amount finer than the currency and an occurrence the
-binding does not have. Without migration 0439 and the new endpoints the check
-fails on the first held-day field. The browser test shows the panel asking the
-backend for the split and the total, offering for recording only an allocation
-the backend finds equal to the amount, and exporting no arithmetic.
+binding holds 31 days of it. The binding from 1 to 15 February is listed with
+its occurrence over 1 February to 1 March, of which it holds 14 days, and the
+binding from 15 February with its occurrence over 15 February to 1 April, of
+which it holds 45, each in its currency. The kept binding is not consulted for
+the middle binding's February occurrence, and neither earlier binding for the
+latest binding's. The backend suggests a split, refusing an amount finer than
+the currency or with a trailing line break, no occurrence, an occurrence the
+binding does not have and a changed head revision, and totals a stated
+allocation with the same refusals. A capacity charge's January and February
+rows, held for 31 and 28 days, receive -47.28 and -42.72 of -90. Without
+migration 0439 and the new endpoints the check fails on the first held-day
+field. The browser test shows the panel asking the backend for the split and
+the total under the read head revision, showing another binding's figures in
+their currency, offering for recording only an allocation the backend finds
+equal to the amount, and exporting no arithmetic.
 
 | Check | Result |
 | --- | --- |
@@ -38,10 +43,11 @@ the backend finds equal to the amount, and exporting no arithmetic.
 | `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 198 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
 | `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
-| `OpenEtrm.Api.Checks --gas-payment-split` | Passed |
-| `tools/check_all.py --group managed` | Passed, 2968 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2969 printed checks, including `OpenEtrm.Api.Checks --gas-payment-split` |
 | `node --test web/tests/gas-payments-browser.test.mjs` | Passed, 3 tests; without the change, the panel still exported its own split |
 
+`tools/check_all.py --group repository` passed but for the migration numbering
+checks, which need the stacked branches' migrations 0434 to 0438.
 `tools/check_all.py --group frontend` failed on ten deal ticket day-quantity entry
 tests that fail identically on the base commit; the payments tests passed.
 

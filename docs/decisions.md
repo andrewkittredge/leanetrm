@@ -9114,7 +9114,7 @@ proration the charge does not state. Keeping such a row whole on one binding:
 the other binding would hold days the row's amount covers. Letting the stated
 terms drop or change a cut charge: the owner selected restatement only.
 
-## D488 — A payment occurrence is shown across every binding it touches
+## D489 — A payment occurrence is shown across the bindings that hold its days
 
 Extends D476. Policy selected by the owner on 2026-11-30. The payments panel
 showed one binding's occurrences, and the gas days a binding holds of an
@@ -9123,30 +9123,41 @@ browser.
 
 `POST /api/gas/payments/read` now gives each occurrence of the binding the gas
 days it holds: its retained days inside the binding's coverage, with their
-count. An occurrence that crosses the binding's edge also lists, from each other
-binding of the trade's head, the occurrences of the same payment code whose
-retained gas days overlap it, each with the days that binding holds and what
-that binding's recorded payments allocate to it. Occurrences are paired by
+count. Each occurrence also lists, from every other binding of the trade's head
+whose coverage overlaps the occurrence's retained gas days, that binding's
+occurrences of the same payment code whose retained gas days overlap the
+occurrence's. Each listed occurrence shows the gas days its own binding holds of
+it, which is that binding's whole held part of its own occurrence rather than
+its intersection with this occurrence, in its own currency and minor units, and
+what that binding's recorded payments allocate to it. Occurrences are paired by
 payment code and overlapping retained gas days because each binding numbers its
-own occurrences from its own schedule. `security.read_gas_payment_crossing`
-reads every binding through the payments read, so its authorization and
-knowledge view are that read's, and it reads no market data. What is still owed
-or overpaid stays the valuation's, as D476 states.
+own occurrences from its own schedule; a binding that holds none of an
+occurrence's days is not consulted for it. `security.read_gas_payment_crossing`
+reads every binding it consults through the payments read, so its authorization
+and knowledge view are that read's: a binding it must consult and cannot read
+refuses the whole read rather than being left out. It reads no market data.
+What is still owed or overpaid stays the valuation's, as D476 states.
 
 `POST /api/gas/payments/split` suggests an allocation of an amount to chosen
 occurrences of one binding, in proportion to the gas days the binding holds of
 each, in whole minor units with the remainder on the last. It refuses with
-`gas_payment_split` an amount that is not exact in the currency, an occurrence
-without held days, or a split that would give an occurrence nothing, and with
-`gas_payment_occurrence` an occurrence the binding does not have. `POST
-/api/gas/payments/review` totals a stated allocation exactly against the
-amount, refusing with `gas_payment_amount` a figure finer than the currency.
-Neither records anything; a payment is still recorded against one binding with
-the allocation the person states, and the panel offers it for recording only
-when the backend finds the allocation equal to the amount. The panel shows these
-figures and computes none of them.
+`gas_payment_split` an amount that is not exact in the currency, no chosen
+occurrence, an occurrence without held days, or a split that would give an
+occurrence nothing, and with `gas_payment_occurrence` an occurrence the binding
+does not have or one chosen twice. `POST /api/gas/payments/review` totals a
+stated allocation exactly against the amount, refusing with
+`gas_payment_amount` a figure that is not exact in the currency, with
+`gas_payment_input` no allocation, and with `gas_payment_occurrence` an
+occurrence the binding does not have or one stated twice. Both read only the
+named binding and carry the head revision the panel read; another head refuses
+with `gas_payment_conflict`, as recording does. Neither records anything; a
+payment is still recorded against one binding with the allocation the person
+states, and the panel offers it for recording only when the backend finds the
+allocation equal to the amount. The panel shows these figures and computes none
+of them.
 
 Rejected. Showing what is still owed per binding: it needs prices, so a missing
 price would stop the view, and it would duplicate the valuation. Pairing
 occurrences by payment instant: a successor's terms may pay on another day for
-the same gas days.
+the same gas days. Leaving out a binding the read cannot see: the view would
+look complete while missing another term's allocation.

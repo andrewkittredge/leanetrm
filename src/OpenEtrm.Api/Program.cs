@@ -173,7 +173,7 @@ const string malformed="The request is incomplete or malformed.";
     // A missing or ended session is session_ended on the assistant's routes, which offer a reload; pages keep access_denied (§8).
     PreviewSessionEnded when apiPath.StartsWithSegments("/api/assistant") => (403,"session_ended",TurnStream.Refusal("session_ended")),
     PreviewDeniedException or PreviewSessionEnded => (403,"access_denied","The selected test identity cannot perform this operation."),
-    MarketDataException m when m.Code is "gas_location_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "gas_location_conflict" or "gas_payment_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "cash_payment_conflict" or "cash_payment_revision"
         => (409,p.MessageText,"The payment revision or request changed. Reload the current allocation or retry the unchanged original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="cash_payment_input"

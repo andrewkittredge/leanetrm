@@ -231,6 +231,13 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
         read=c.call('gas/payments/read',dict(context=before,tradeId=trade,bindingId=binding))
         return [(o['code'],o['deliveryFrom'],o['deliveryTo']) for o in read['occurrences'] if o['code']!='payment']
     saved=book();trade,old=saved['tradeId'],saved['instrumentId']
+    # A payment split across January's and February's capacity rows follows the 31 and 28 gas days the binding holds, in
+    # whole cents, the remainder on the last (D489).
+    months=[o for o in c.call('gas/payments/read',dict(context=before,tradeId=trade,bindingId=old))['occurrences'] if o['code']=='capacity']
+    assert [(o['deliveryFrom'],o['heldDays']) for o in months]==[('2021-01-01',31),('2021-02-01',28)],months
+    suggested=c.call('gas/payments/split',dict(context=before,tradeId=trade,bindingId=old,expectedRevision=1,slot=months[0]['slot'],amount='-90',
+        occurrences=[o['occurrence'] for o in months]))['allocations']
+    assert suggested==[dict(occurrence=months[0]['occurrence'],amount='-47.28'),dict(occurrence=months[1]['occurrence'],amount='-42.72')],suggested
     draft=ticket(trade,old,1)['draft']
     whole=cash(trade,old,1)
     assert whole['2021-02-05']==-155 and whole['2021-03-05']==-140 and whole['2021-02-01']==-40,whole
@@ -642,24 +649,35 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     assert [(o['slot'],o['code'],o['occurrence'],o['deliveryFrom'],o['deliveryTo'],o['currency'],o['minorUnits'],o['recorded']) for o in shown['occurrences']]==[
         (1,'payment',0,'2021-01-01','2021-03-01','usd',2,None)],shown['occurrences']
     assert shown['payments']==[]
-    # The occurrence crosses the binding's edge: the kept binding holds its January days, and the later bindings' payments
-    # of the same code over overlapping gas days hold the rest (D488). Each shows its held days and its own allocations.
+    # The occurrence crosses the binding's edge: the kept binding holds its January days, and each later binding whose
+    # coverage overlaps the occurrence lists its occurrences of the same payment over overlapping gas days (D489), with the
+    # gas days that binding holds of its own occurrence, in its currency, and what its payments allocate.
     held=lambda o:(o['heldFrom'],o['heldTo'],o['heldDays'])
     assert held(shown['occurrences'][0])==('2021-01-01','2021-02-01',31),shown['occurrences'][0]
-    crossing=lambda o:[(x['bindingId'],x['coverageFrom'],x['coverageTo'],x['slot'],x['occurrence'],x['deliveryFrom'],x['deliveryTo'],held(x),x['recorded']) for x in o['crossing']]
-    assert crossing(shown['occurrences'][0])==[(middle,'2021-02-01','2021-02-15',1,0,'2021-02-01','2021-03-01',('2021-02-01','2021-02-15',14),None),
-        (latest,'2021-02-15',None,1,0,'2021-02-15','2021-04-01',('2021-02-15','2021-04-01',45),None)],shown['occurrences'][0]
-    def split(amount,occurrences,binding=kept):
-        return c.call('gas/payments/split',dict(context=running,tradeId=trade,bindingId=binding,slot=1,amount=amount,occurrences=occurrences),expected=(200,422))
+    crossing=lambda o:[(x['bindingId'],x['coverageFrom'],x['coverageTo'],x['slot'],x['occurrence'],x['deliveryFrom'],x['deliveryTo'],held(x),x['currency'],x['minorUnits'],x['recorded'])
+        for x in o['crossing']]
+    assert crossing(shown['occurrences'][0])==[(middle,'2021-02-01','2021-02-15',1,0,'2021-02-01','2021-03-01',('2021-02-01','2021-02-15',14),'usd',2,None),
+        (latest,'2021-02-15',None,1,0,'2021-02-15','2021-04-01',('2021-02-15','2021-04-01',45),'usd',2,None)],shown['occurrences'][0]
+    # A binding whose coverage holds none of an occurrence's days is not consulted: the kept binding governs none of the
+    # middle binding's February occurrence, and neither earlier binding any of the latest binding's.
+    assert crossing(read(middle)['occurrences'][0])==[(latest,'2021-02-15',None,1,0,'2021-02-15','2021-04-01',('2021-02-15','2021-04-01',45),'usd',2,None)]
+    assert read(latest)['occurrences'][0]['crossing']==[]
+    def split(amount,occurrences,revision=4):
+        return c.call('gas/payments/split',dict(context=running,tradeId=trade,bindingId=kept,expectedRevision=revision,slot=1,amount=amount,occurrences=occurrences),expected=(200,409,422))
     assert split('-1000',[0])['allocations']==[{'occurrence':0,'amount':'-1000'}]
-    # A suggestion the backend cannot divide exactly, or for an occurrence this binding does not hold, is refused by name.
-    assert split('-10.005',[0])['code']=='gas_payment_split' and split('-1000',[7])['code']=='gas_payment_occurrence'
-    def review(amount,allocations):
-        return c.call('gas/payments/review',dict(context=running,tradeId=trade,bindingId=kept,slot=1,amount=amount,allocations=allocations),expected=(200,422))
+    # A suggestion the backend cannot divide exactly or for no occurrence, for an occurrence this binding does not hold, or
+    # read under another head revision is refused by name.
+    assert split('-10.005',[0])['code']=='gas_payment_split' and split('-1000',[])['code']=='gas_payment_split'
+    assert split('-1000\n',[0])['code']=='gas_payment_split' and split('-1000',[7])['code']=='gas_payment_occurrence'
+    assert split('-1000',[0],revision=3)['code']=='gas_payment_conflict'
+    def review(amount,allocations,revision=4):
+        return c.call('gas/payments/review',dict(context=running,tradeId=trade,bindingId=kept,expectedRevision=revision,slot=1,amount=amount,allocations=allocations),expected=(200,409,422))
     total=lambda r:(r['currency'],r['amount'],r['allocated'],r['balanced'])
     assert total(review('-1000',[dict(occurrence=0,amount='-900')]))==('usd','-1000','-900',False)
     assert total(review('-1000',[dict(occurrence=0,amount='-1000')]))==('usd','-1000','-1000',True)
     assert review('-1000',[dict(occurrence=0,amount='-999.995')])['code']=='gas_payment_amount'
+    assert review('-1000',[])['code']=='gas_payment_input' and review('-1000',[dict(occurrence=7,amount='-1000')])['code']=='gas_payment_occurrence'
+    assert review('-1000',[dict(occurrence=0,amount='-1000')],revision=3)['code']=='gas_payment_conflict'
     command=dict(context=running,operationId=str(uuid4()),tradeId=trade,bindingId=kept,expectedRevision=4,slot=1,businessKey='synthetic-api-remittance',
         paidAt='2021-01-14T12:00:00Z',currency='usd',amount='-1000',allocations=[dict(occurrence=0,amount='-1000')])
     receipt=c.call('gas/payments/record',command)
@@ -674,8 +692,6 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     # A payment cannot be recorded at a working As of before its paid instant.
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'paidAt':'2021-01-16T00:00:00Z'},expected=422)['code']=='gas_payment_later'
     shown=read(kept)
-    # Another binding's view of the crossing occurrence shows what the kept binding's payments allocate to it.
-    assert [(x['bindingId'],x['recorded']) for x in read(middle)['occurrences'][0]['crossing']]==[(kept,'-1100'),(latest,None)],read(middle)
     assert shown['occurrences'][0]['recorded']=='-1100' and [(p['businessKey'],p['revision'],p['amount'],p['allocations']) for p in shown['payments']]==[
         ('synthetic-api-remittance',2,'-1100',[{'occurrence':0,'amount':'-1100'}])],shown
     # The latest binding's occurrence starts on 15 February: nothing of it has been delivered to pay for.
@@ -694,8 +710,8 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     assert viewer.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':watching},expected=403)['code']=='access_denied'
     print('PASS gas payments API: a binding\'s occurrences and recorded payments, a payment recorded against its binding, an exact retry and status, '
         'a conflicting retry, another binding\'s undelivered occurrence, a retained view and a reader refused',flush=True)
-    print('PASS gas payment across bindings: a crossing occurrence shows each binding\'s held days and allocations, and the backend suggests '
-        'the split and totals the allocation',flush=True)
+    print('PASS gas payment across bindings: a crossing occurrence shows the overlapping bindings\' held days, currency and allocations, an '
+        'unrelated binding is not consulted, and the backend suggests the split and totals the allocation under the read head revision',flush=True)
 
 
 def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,determine,before,running):

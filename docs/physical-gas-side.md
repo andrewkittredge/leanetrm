@@ -487,8 +487,12 @@ overrides) and over a payment whose days would all be dropped
 
 Payments are recorded through `gas/payments/record` and the Cash tab's payments
 panel, one binding at a time (D476). The panel lists the binding's payment
-occurrences and what is recorded against each, and can suggest a split of an
-amount by held gas days; the allocation recorded is the one the person states.
+occurrences, the gas days it holds of each and what is recorded against each,
+and, for each occurrence, the same payment's overlapping occurrences in the
+trade's other terms that hold some of its days, with their held days, currency
+and allocations (D489). The backend suggests a split of an amount by held gas
+days and totals a stated allocation; the allocation recorded is the one the
+person states, once the backend finds it equal to the amount.
 
 The billing worklist, discovery, scheduled jobs and dispatched actions bill an
 amended trade day by day under the binding that governs each day (D477). A job

@@ -1,9 +1,9 @@
 # Delivery plan and acceptance criteria
 
-D488 shows a gas payment occurrence across every binding it touches: the days
-each binding holds and what its payments allocate, with the suggested split and
-the allocated total worked out in the backend. What is still owed stays in the
-valuation.
+D489 shows a gas payment occurrence across the bindings that hold its days: the
+days each binding holds of its own occurrence and what its payments allocate, in
+its currency, with the suggested split and the allocated total worked out in the
+backend. What is still owed stays in the valuation.
 
 D485 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated

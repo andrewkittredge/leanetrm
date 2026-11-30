@@ -1,6 +1,6 @@
 using OpenEtrm.Api;
 
-// The suggested split and the allocated total of a gas payment are the backend's (D488): the panel only shows them.
+// The suggested split and the allocated total of a gas payment are the backend's (D489): the panel only shows them.
 internal static class GasPaymentSplitChecks
 {
  public static void Run()
@@ -17,10 +17,12 @@ internal static class GasPaymentSplitChecks
   Expect(Show(GasPaymentStore.SplitByDays("-10",2,[])),"none","no occurrence");
   Expect(Show(GasPaymentStore.SplitByDays("-0.01",2,[31,10])),"none","a share of nothing");
   Expect(Show(GasPaymentStore.SplitByDays("1e3",2,[1])),"none","not a decimal");
+  Expect(Show(GasPaymentStore.SplitByDays("10\n",2,[1])),"none","a trailing line break");
   // The allocated total is exact in the currency's minor units, or refused when an allocation is not.
   Expect(GasPaymentStore.Allocated(["-300","-110.5"],2)??"none","-410.5","exact total");
   Expect(GasPaymentStore.Allocated(["123456789012345678901234","0.01"],2)??"none","123456789012345678901234.01","digits beyond a double");
   Expect(GasPaymentStore.Allocated(["-1.005"],2)??"none","none","an allocation finer than the currency");
+  Expect(GasPaymentStore.Allocated(["-1\n"],2)??"none","none","an allocation with a trailing line break");
   Console.WriteLine("PASS gas payment split and allocated total: held-day proportions in whole minor units, the remainder on the last, and no suggestion it cannot divide");
  }
  static void Expect(string actual,string expected,string what){if(actual!=expected)throw new Exception($"Gas payment split, {what}: expected {expected}, got {actual}.");}

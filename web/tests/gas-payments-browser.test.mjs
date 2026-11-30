@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
 // A binding that governs gas days before 11 February: its January occurrence is held whole, its February one for 10 days,
-// and a later binding holds the rest of February's occurrence. Held days, the split and the total are the backend's (D488).
+// and a later binding holds the rest of February's occurrence. Held days, the split and the total are the backend's (D489).
 const view={tradeId:'trade',bindingId:'kept',expectedRevision:2,bindings:2,coverageFrom:null,coverageTo:'2021-02-11',canWrite:true,
  occurrences:[{slot:1,code:'payment',role:'consideration',occurrence:0,deliveryFrom:'2021-01-01',deliveryTo:'2021-02-01',paymentAt:'2021-02-02T00:00:00Z',currency:'usd',minorUnits:2,recorded:'-100',
    heldFrom:'2021-01-01',heldTo:'2021-02-01',heldDays:31,crossing:[]},
   {slot:1,code:'payment',role:'consideration',occurrence:1,deliveryFrom:'2021-02-01',deliveryTo:'2021-03-01',paymentAt:'2021-03-02T00:00:00Z',currency:'usd',minorUnits:2,recorded:null,
    heldFrom:'2021-02-01',heldTo:'2021-02-11',heldDays:10,crossing:[{bindingId:'later',coverageFrom:'2021-02-11',coverageTo:null,slot:1,occurrence:0,deliveryFrom:'2021-02-11',deliveryTo:'2021-03-01',
-    heldFrom:'2021-02-11',heldTo:'2021-03-01',heldDays:18,recorded:'-50'}]}],
+    heldFrom:'2021-02-11',heldTo:'2021-03-01',heldDays:18,currency:'eur',minorUnits:2,recorded:'-50'}]}],
  payments:[{paymentId:'p',slot:1,businessKey:'synthetic-earlier',revision:2,paidAt:'2021-01-20T00:00:00Z',currency:'usd',amount:'-100',allocations:[{occurrence:0,amount:'-100'}]}]};
 const mount=`const module=await import('/gas-payments.js');const {setupGasPayments}=module;const tick=()=>new Promise(r=>setTimeout(r,0));`;
 const set=`const set=async(name,value)=>{const field=root.querySelector('[data-payments='+name+']');field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));await tick();};`;
@@ -54,9 +54,9 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  assert.deepEqual(result.exported,['setupGasPayments']);
  assert.match(result.scope,/2 periods; this binding governs its first gas days before 2021-02-11/);
  assert.deepEqual(result.labels.map(l=>l.replace(/\s+/g,' ')),['Occurrence 0 · gas days 2021-01-01 to 2021-02-01 · 31 held','Occurrence 1 · gas days 2021-02-01 to 2021-03-01 · 10 held']);
- assert.deepEqual(result.calls[0],{path:'gas/payments/split',body:{context,tradeId:'trade',bindingId:'kept',slot:1,amount:'-410',occurrences:[0,1]}});
+ assert.deepEqual(result.calls[0],{path:'gas/payments/split',body:{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,amount:'-410',occurrences:[0,1]}});
  assert.deepEqual(result.suggested,['-311','-99']);
- assert.deepEqual(result.calls[1],{path:'gas/payments/review',body:{context,tradeId:'trade',bindingId:'kept',slot:1,amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-100'}]}});
+ assert.deepEqual(result.calls[1],{path:'gas/payments/review',body:{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-100'}]}});
  assert.deepEqual(result.unbalanced,{sum:'Allocated -400 of -410 usd',confirm:true});
  assert.match(result.review,/Occurrence 0: -300\nOccurrence 1: -110/);assert.equal(result.sum,'Allocated -410 of -410 usd');
  assert.equal(result.withdrawn,true);assert.equal(result.sentEarly,0);assert.deepEqual(result.kept,['-300','-110']);
@@ -65,7 +65,8 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  assert.deepEqual(sent.body,{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,businessKey:'synthetic-remittance',
   paidAt:'2021-02-12T00:00:00Z',currency:'usd',amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-110'}]});
  assert.deepEqual(result.occurrences.map(r=>[r[0],r[1],r[4],r[7]]),[['payment','0','31','-100'],['payment','1','10','']]);
- assert.deepEqual(result.crossing.map(r=>[r[0],r[1],r[2],r[3],r[6],r[7]]),[['payment','1','gas days from 2021-02-11','0','18','-50']]);
+ // Another binding's figures carry their own currency.
+ assert.deepEqual(result.crossing.map(r=>[r[0],r[1],r[2],r[3],r[6],r[7],r[8]]),[['payment','1','gas days from 2021-02-11','0','18','eur','-50']]);
  assert.deepEqual(result.payments.map(r=>[r[1],r[2],r[4],r[6]]),[['synthetic-earlier','2','-100','0: -100']]);
 }));
 
