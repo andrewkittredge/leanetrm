@@ -26,11 +26,17 @@ its occurrence over 1 February to 1 March, of which it holds 14 days, and the
 binding from 15 February with its occurrence over 15 February to 1 April, of
 which it holds 45, each in its currency. Each later binding lists the kept
 binding's occurrence in turn, and once a payment is recorded against the kept
-binding, its -1100 allocation; before the pairing chose the bindings to read,
-the middle binding's view did not list the kept binding. The backend suggests a split,
-refusing an amount finer than the currency or with a trailing line break, no
-occurrence, an occurrence the binding does not have and a changed head revision,
-and totals a stated allocation with the same refusals. A capacity charge's
+binding, its -1100 allocation. A trade amended before delivery from 10 January,
+with a payment recorded against each binding, shows each binding's occurrence
+and allocation in the other's view: 9 held days and -100 on the kept binding, 50
+and -200 on the successor, both in usd. A payment is recorded against a revision
+once a working read has certified its knowledge, so the check reads the trade's
+payments before recording them. The backend suggests a split, refusing an amount
+finer than the currency or with a trailing line break, no occurrence, an
+occurrence the binding does not have and a changed head revision. It totals a
+stated allocation, refusing an amount finer than the currency, no allocation
+(`gas_payment_input`), an occurrence the binding does not have and a changed head
+revision. A capacity charge's
 January and February rows, held for 31 and 28 days, receive -47.28 and -42.72 of
 -90. Without migration 0439 and the new endpoints the check fails on the first
 held-day field. The browser test shows the panel asking the backend for the
@@ -40,23 +46,16 @@ finds equal to the amount, and exporting no arithmetic.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 147 printed checks; without the change, 132 passed and the new check failed |
-| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 198 printed checks |
-| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
-| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
-| `tools/check_all.py --group managed` | Passed, 2969 printed checks, including `OpenEtrm.Api.Checks --gas-payment-split` |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks; without the change, 132 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 201 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 105 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2986 printed checks, including `OpenEtrm.Api.Checks --gas-payment-split` |
 | `node --test web/tests/gas-payments-browser.test.mjs` | Passed, 3 tests; without the change, the panel still exported its own split |
 
-`tools/check_all.py --group repository` passed but for the migration numbering
-checks, which need the stacked branches' migrations 0434 to 0438.
 `tools/check_all.py --group frontend` failed on ten deal ticket day-quantity entry
 tests that fail identically on the base commit; the payments tests passed.
 
-
-Not exercised: a payment recorded against both bindings of an occurrence cut
-mid-month. A trade booked in the running amendment check is not payable at the
-mid-January frame, so a second binding's allocation is shown only from the kept
-binding's payment.
 ## Charges across a running gas amendment (D488)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
