@@ -2,6 +2,7 @@ import {withOwnedBrowser} from './owned-browser.mjs';
 import {startNewTrade} from './new-trade.mjs';
 import {gasTicket} from './gas-ticket.mjs';
 import {sideCards,serviceFieldGroups,sidePhone} from './instrument-side-qualification.mjs';
+import {openRecord,recordRow,recordsReady} from './operation-records.mjs';
 
 const q=JSON.stringify,product='physical_gas_transport',handler='gas_transport_financial',panel='[data-lifecycle=panel]';
 const stable=value=>JSON.stringify(value,(_key,item)=>item&&typeof item==='object'&&!Array.isArray(item)?Object.fromEntries(Object.entries(item).sort(([a],[b])=>a<b?-1:a>b?1:0)):item);
@@ -181,8 +182,8 @@ async function run(driver){
  const paid=await latest('cash-payments/record'),paymentStatus=await latest('cash-payments/status');if(!same(paid.body,paymentStatus.body)||paid.body.bindingId===cases[0].instrumentId||paid.body.amount!=='-5')throw Error('Payment recovery changed its independent cash owner or original request.');
  await priced(cases[0],'12.5');const history=await read(cases[0]);
  // Operating definitions are revised through the ordinary capacity workspace.
- await click('#nav-facilities',60000);await click('[data-facilities-view=transport]',60000);await wait(`!!document.querySelector('[data-transport-capacity=entitlement] option[value="${cases[0].entitlementId}"]')&&!document.querySelector('[data-transport-capacity=entitlement]').disabled&&${idle}`,60000);
- await set('[data-transport-capacity=entitlement]',cases[0].entitlementId);await wait(`calls.findLast(call=>call.path==='/api/gas/transport/capacity/read')?.result.entitlementId===${q(cases[0].entitlementId)}&&${idle}`,60000);
+ await click('#nav-facilities',60000);await click('[data-facilities-view=transport]',60000);await wait(`!!document.querySelector(${q(recordRow('transport-capacity',cases[0].entitlementId))})&&${recordsReady('transport-capacity')}&&${idle}`,60000);
+ await openRecord({wait,click},'transport-capacity',cases[0].entitlementId);await wait(`calls.findLast(call=>call.path==='/api/gas/transport/capacity/read')?.result.entitlementId===${q(cases[0].entitlementId)}&&${idle}`,60000);
  const capacity=await latest('gas/transport/capacity/read'),revision=structuredClone(cases[0].definition);revision.evidence='Synthetic revised complete capacity';
  for(const scope of [revision,...revision.paths,...revision.receipts,...revision.deliveries])for(const limit of scope.limits??scope.agreement??[])limit.maximumPerHour='150';
  await click('[data-transport-command=define]',60000);const capacityHost="document.querySelector('[data-transport-capacity=editor]')";

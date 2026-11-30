@@ -418,7 +418,7 @@ remains available for its existing pricing and lifecycle workflows.
 One-time seed and development-release tooling remains private; its execution is
 qualified separately from the public synthetic checks.
 
-## PPA workbench native detail (D483)
+## PPA workbench native detail (D487)
 
 The PPA workbench's draft preview and retained single-trade valuation show all
 original periods in a filterable, paginated table. Native detail reads every

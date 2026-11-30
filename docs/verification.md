@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Physical schedule tables (D483, local)
+## Physical schedule tables (D487, local)
 
 Verified on 29 November 2026 on macOS Apple silicon with .NET SDK 10.0.402,
 Node 24.22.3, PostgreSQL 19.0 and Chrome for Testing 158. All fixtures use
@@ -39,8 +39,38 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 checks below qualify committed capability
 that was not yet deployed there.
+
+## Operating records as tables and storage facility overview (D483, local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.Api.Checks -- --storage-facility-insight` | Passed. Summaries and drawings come from the real assessor: closing 150 in a 0 to 1000 range is 15% full with 850 of headroom; 60 an hour against a 25-an-hour ratchet is one breached interval; 12.25% rounds half to even to 12.2; a closing level below the minimum is -5%; a facility redefined after its measured window keeps the measured revision's range and bands; a measured revision the read does not retain is refused; plan paths keep their witness's exact ratios |
+| `--storage-facility-adapters`, `--storage-facility-setup` | Passed |
+| `tools/check_storage_facility_browser.py` | Passed, 32 full-app checks, including the opened facility's measured 1200 closing level and breaches in its tiles, its measured and planned paths and ratchets, and the same figures in its directory row |
+| `tools/check_gas_transport_capacity_browser.py`, `check_gas_transport_route_browser.py`, `check_gas_transport_financial_browser.py`, `check_delivery_workbench_http.py` | Passed: 89, 79, 67 and 38 printed checks, opening entitlements, routes and delivery scopes from their tables |
+| `tools/run_preview.py --check --indexed-crude-check --browser-check` | Passed, 111 printed checks, opening the crude receipt scope from its table |
+| Web facility tests (`facility-operations-browser`, `facilities-workspace-browser`, `gas-storage-ticket`, `structured-entry-browser`) | Passed, 47 tests, including the facility table's states, an unavailable row, the opened facility's tiles and charts with breached intervals marked, and the table keeping its filter when a facility opens |
+| Web suite (`npm test`) | 2,492 of 2,504 passed. Ten are the deal ticket's typed day-quantity cases, which fail here on untouched master too; the other two timed out under load and pass when their files run alone (structured power, 4 tests; Side schedule inspection, 23 tests) |
+
+An independent adversarial review found that a facility linked to quantities of
+a trade the account may not read would fail the whole directory, that rows and
+drawings mixed the measured window's rule revision with the current one, and
+that the table leaked a grid at every read and lost the person's page. Each is
+fixed, the last two with checks. It also led to counting breaches by interval in
+the wording, stating a measured window only with a closing level, and not
+reading again when the open row is opened.
+
+Not exercised: a directory row for a facility linked to a trade the account may
+not read, against the real database (it needs a second account's restricted
+trade); the directory's cost at its 200-facility bound, where each row is one
+full facility read; the gas storage contract screens, which share the chart
+module, in a browser (their unit tests pass).
 
 ## Delivery operations carried across a running gas amendment (D481)
 

@@ -1,5 +1,13 @@
 # Delivery plan and acceptance criteria
 
+D483 lists the operating consumers' records (physical facilities, transport
+capacity, route plans and delivery scopes) in a searchable, sortable table in
+place of a drop-down, and gives each storage facility a backend summary of its
+measured state and an overview of tiles, inventory paths and ratchets. The
+facility quantity ledger's own ledger choice, the gas day position and trade
+delivery day history are still pickers, and the directory's cost at its
+200-facility bound is not yet measured.
+
 D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. D481 amends a trade that already has
@@ -730,12 +738,12 @@ no financial defaults or generic DOM automation are admitted. Numerical overview
 digests can still refuse oversized results and take the underlying pricing time;
 controls mode is not numerical evidence. Model round trips remain part of latency.
 
-D483 makes physical delivery records and Gas outlook Booked Sides paginated
+D487 makes physical delivery records and Gas outlook Booked Sides paginated
 tables, retaining the daily sources under monthly summaries. PPA workbench
 periods and native detail show all server-declared months and Sides with bounded
 automatic reads, explicit continuation and the selected pending-actuals policy.
 The browser performs no schedule or financial aggregation. See
-[physical schedule tables](physical-workspace.md#physical-schedule-tables-d483).
+[physical schedule tables](physical-workspace.md#physical-schedule-tables-d487).
 
 D353 consolidates position schedule reads behind the required managed Side
 inspection contract and a registered native source. PPA and ordinary, monthly,

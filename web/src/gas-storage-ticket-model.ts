@@ -33,7 +33,7 @@ export function keepOfferedStorage(catalog:StorageCatalog,entry:StorageEntry):St
 export function ratchetBands(entry:StorageEntry):RatchetBand[]{
  const text=(value:string|undefined)=>(value??'').trim(),rows=entry.ratchets;
  return rows.map((row,i)=>({lower:i===0?text(entry.fields.minimumInventory):text(rows[i-1].upTo),upper:i===rows.length-1?text(entry.fields.maximumInventory):text(row.upTo),
-  maximumDailyInjection:text(row.injection),maximumDailyWithdrawal:text(row.withdrawal)}));
+  injection:text(row.injection),withdrawal:text(row.withdrawal)}));
 }
 
 type Body={bookId:string;legalEntityId:string;legalEntityRevision:number;counterpartyId:string;counterpartyRevision:number;reason:string;terms:Record<string,unknown>};
