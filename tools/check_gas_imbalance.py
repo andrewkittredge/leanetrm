@@ -398,7 +398,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             owner = operation(context, held, revision, 'service', dict(obligationId=obligation, holderRole=holder, externalReference=reference,
                 expectedPreviousId=None, validFrom=day, validTo=last, active=True, statementPolicy=pair['statementPolicy'],
                 termsReference='Synthetic service terms', evidence='Synthetic service evidence'), on)
-            listed = c.call('gas/operations/read', dict(context=context, tradeId=held, day=day, **({'bindingId': binding} if binding else {})))['state']['accounts']
+            listed = c.call('gas/operations/read', dict(context=context, tradeId=held, day=on, **({'bindingId': binding} if binding else {})))['state']['accounts']
             return owner['accountId'], next(a['version_id'] for a in listed if a['id'] == owner['accountId'])
         def statement(context, held, revision, owner, day, balance):
             reported = '2021-01-02T00:00:00Z' if context is second else '2021-01-05T00:00:00Z'
