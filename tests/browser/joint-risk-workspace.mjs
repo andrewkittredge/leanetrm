@@ -47,6 +47,7 @@ export async function runJointChecks({command,evaluate,wait,click,set,check,shot
   `(()=>{const j=window.__workspaceRiskReads.findLast(r=>r.data?.id===${JSON.stringify(greekJob)}&&r.data?.result).data;return j.kind==='derivatives'&&j.derivativeCount===5&&(${canonical.toString()})(j.result.joint.derivatives)===${JSON.stringify(canonical(greek.joint.derivatives))};})()`);
  await command('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await evaluate("document.querySelector('#risk-workspace-results').scrollIntoView({block:'start'});true");await shot('risk-joint-phone');
- await check('joint reports and their editor fit a phone viewport',"document.documentElement.scrollWidth<=document.documentElement.clientWidth+1");
+ await check('joint reports and their editor fit a phone viewport',"document.documentElement.scrollWidth<=document.documentElement.clientWidth+1",
+  "({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,wide:[...document.querySelectorAll('#risk-page *')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().right>document.documentElement.clientWidth+1&&!n.closest('.table-wrap')).slice(0,16).map(n=>({tag:n.tagName,id:n.id,class:n.className,right:n.getBoundingClientRect().right,width:n.getBoundingClientRect().width}))})");
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1150,deviceScaleFactor:1,mobile:false});
 }

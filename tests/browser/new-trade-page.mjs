@@ -42,9 +42,9 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
 
   await click('#futures-new');await wait(`${title}==='New trade'&&`+idle);
   await check('the Blotter\'s New trade button opens the same page',`${entry}&&document.querySelector('#new-trade-product').dataset.state==='choose'`,state);
-  // Future reads the whole Blotter for its priced contracts: the page says so while it does, also from a ticket that was open.
+  // Future reads its priced catalog only: the page says so while it does, also from a ticket that was open.
   await chooseProduct({click,wait},'swaps');
-  await evaluate(`(()=>{const send=window.fetch;window.__entryFetch=send;window.fetch=async(input,init)=>{if(String(input)==='/api/trading/workspace'&&!window.__entryHeld){window.__entryHeld=true;await new Promise(resolve=>{window.__entryRelease=resolve;});}return send(input,init);};})()`);
+  await evaluate(`(()=>{const send=window.fetch;window.__entryFetch=send;window.fetch=async(input,init)=>{if(String(input)==='/api/futures/catalog'&&!window.__entryHeld){window.__entryHeld=true;await new Promise(resolve=>{window.__entryRelease=resolve;});}return send(input,init);};})()`);
   // The read is held, so the page stays busy: the press is made without waiting for it to settle.
   await evaluate("document.querySelector('#new-trade-futures').click()");await wait('window.__entryHeld===true',30000);
   await check('while a new future\'s contracts are read the page says so, and offers no other choice',
@@ -54,9 +54,9 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,ur
   await wait(`${title}==='New future'&&document.querySelector('#position-details-form').contains(document.querySelector('#futures-new-trade'))&&!document.querySelector('#futures-new-trade').hidden&&`+idle);
   await check('the future\'s form then opens in the page',`${entry}&&document.querySelector('#new-trade-futures').getAttribute('aria-pressed')==='true'`,state);
 
-  // A read of the Blotter that fails takes the booking directory with it: the page reads it again, so the chooser is back with the failure said.
+  // A failed catalog read leaves the chooser available with the failure said.
   await click('#new-trade-swaps');await wait(`${title}==='New swap'&&`+idle);
-  await evaluate(`(()=>{const send=window.fetch;window.fetch=async(input,init)=>{if(String(input)==='/api/trading/workspace'){window.fetch=send;return new Response(JSON.stringify({code:'request_failed',message:'Synthetic failure of the Blotter read.'}),{status:500,headers:{'Content-Type':'application/json'}});}return send(input,init);};})()`);
+  await evaluate(`(()=>{const send=window.fetch;window.fetch=async(input,init)=>{if(String(input)==='/api/futures/catalog'){window.fetch=send;return new Response(JSON.stringify({code:'request_failed',message:'Synthetic failure of the futures catalog read.'}),{status:500,headers:{'Content-Type':'application/json'}});}return send(input,init);};})()`);
   await click('#new-trade-futures');await wait(`${title}==='New trade'&&!document.querySelector('#error').hidden&&`+idle);
   await check('a failed read of the contracts brings the chooser back with the failure said',
     `${entry}&&${shown}('#new-trade-product')&&document.querySelector('#new-trade-product').dataset.state==='choose'&&!${shown}('#new-trade-availability')&&document.querySelector('#error').textContent.length>0`,state);

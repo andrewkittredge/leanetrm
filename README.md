@@ -246,16 +246,17 @@ are included in the implemented inventory.
   Incoterms and fixed consideration. Retained trading views and interactive/queued
   risk support contractual PV before loading starts. A separate certified-cargo
   profile records load/discharge certificates, fixed-price determinations, freight
-  and handling, documents, allocated payments and corrections. Certified energy
-  can exceed the unchanged booked forecast. In-term valuation, cargo inventory
-  costing, boil-off/loss attribution, off-spec acceptance and richer logistics
-  remain open. See
+  and handling, documents, allocated payments and corrections; legacy bookings
+  retain forecast-only terms. Certified energy can exceed the unchanged booked
+  forecast. In-term valuation, cargo inventory costing, boil-off/loss attribution,
+  off-spec acceptance and richer logistics remain open. See
   [the cargo contracts](docs/physical-lng.md) and
   [certified cargo cash](docs/lng-certified-cash.md).
 - **Physical operations:** gas and crude workflows are worked under
   **Scheduling**, which lists one desk at a time: Gas, Power, Crude or LNG.
   Gas, crude and LNG share a read-only delivery grid with native
-  intervals, quantities and source status; LNG adds certified Delivery/Billing actions.
+  intervals, quantities and source status. LNG certificate and billing actions
+  are available only for bookings under the certified cargo cash profile.
   The delivery workbench links chosen gas routes to booked delivery quantities and
   can prepare reviewed batches of manual nominations. See [physical operations](docs/physical-workspace.md),
   the [delivery grid](docs/physical-delivery-view.md) and the [workbench](docs/delivery-workbench.md).
@@ -405,7 +406,13 @@ statement reconciliation and financial-accounting work for each.
 ### Workbench, history and access
 
 - **Blotter:** booked positions appear while initial valuation runs, with bounded
-  pricing memory and parallel PPA calculations. Filters, pivots, saved views,
+  pricing memory and bounded parallel PPA, gas and swap calculations. Opening a
+  new future reads its current catalog without repricing the portfolio. PPA frame
+  choices and discount receipts avoid repeating dense market inputs. The
+  [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
+  sign-in, complete grid paint, curve rendering and booking-form readiness;
+  [synthetic results](docs/verification.md#futures-entry-bounded-blotter-pricing-and-ppa-responses-d495)
+  do not establish hosted latency or concurrent-user capacity. Filters, pivots, saved views,
   charts, exports, docked trade details,
   pop-out, maximize/restore for every pane, shared portfolio/book selectors, personal
   sidebar pins and backend-prepared close-out drafts. Side schedule tables show

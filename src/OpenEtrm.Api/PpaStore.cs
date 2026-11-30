@@ -83,6 +83,8 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         }
         return result.ToImmutable();
     }
+    internal static PpaFrameChoice[] FrameChoices(IEnumerable<InputFrame> frames)=>
+        frames.Select(f=>new PpaFrameChoice(f.Id,f.Name,f.At,f.BusinessDate,f.ContextId,f.OriginCloseId,f.Close,f.PpaBundle)).ToArray();
     internal async Task<object> CatalogRead(NpgsqlConnection connection,InputFrame frame,CancellationToken ct)
     {
         var choice=frame.PpaBundle??(await new CatalogueStore(Catalog).ReadBound(connection,ct,frame.Time.Date)).RequireRole("ppa");

@@ -252,8 +252,11 @@ Run always returns its completed result. A result over that bound, or one the
 memo cannot admit, is returned without a handle and with the reason, and the page
 presents it as not savable. The returned result itself is bounded only by the
 valuation admission limits. Each endpoint's discount evidence states a rate-curve
-definition once. Each payment keeps its own factor and pillars and names that
-curve and its endpoint market snapshot by identity.
+definition and market-context coordinates once. Each payment keeps its own factor,
+timing, selected pillars, observations and source, and names that curve and its
+endpoint market snapshot by identity. This uses the shared
+[discount receipt projection](ppa-break-even.md); conflicting contents under one
+mapping or snapshot identity refuse rather than being collapsed.
 
 Durable results and first-outcome receipts use separate authenticated protection
 purposes and private installation keys. Saved read, exact-request retry and

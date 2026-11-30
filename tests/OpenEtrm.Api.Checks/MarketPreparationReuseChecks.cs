@@ -76,6 +76,14 @@ internal static class MarketPreparationReuseChecks
             catch(OperationCanceledException){}
         }
         scope=new();Require(Prepare().Preparation.SourceCompilations==1,"Another operation requires fresh preparation.");
+        scope=new(2);
+        var retainedMarket=Prepare();
+        Require(Prepare(selectedDependencies:[dependencies[0]]).Preparation.SourceCompilations==1,"A second distinct graph must prepare independently.");
+        Require(Prepare(selectedDependencies:[dependencies[1]]).Preparation.SourceCompilations==1,"A third distinct graph must prepare independently.");
+        Require(Prepare().Preparation.SourceCompilations==1,"A bounded scope must release the oldest graph after reaching its capacity.");
+        foreach(var dependency in dependencies)
+            Require(retainedMarket.Valuation.Scenario.Price(retainedMarket.Bindings[dependency])==first.Valuation.Scenario.Price(first.Bindings[dependency]),
+                "Evicting a cache entry must not alter a market already held by a pricing worker.");
         Console.WriteLine("PASS ordinary preparation reuse: distinct consumers, exact sets/pins/context/data/connection and active-fixing refusal");
     }
     private static void RetainedPreparation()

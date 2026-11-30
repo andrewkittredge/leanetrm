@@ -5,7 +5,7 @@ import type {GasQuantityRow} from './gas-daily-quantities.js';
 const products={
  physical_gas:{label:'Natural gas',tone:'gas',workflow:'Manual operations'},
  physical_crude:{label:'Crude oil',tone:'crude',workflow:'Delivery & cash'},
- physical_lng:{label:'LNG',tone:'lng',workflow:'Certificates & cash · selected profile'}
+ physical_lng:{label:'LNG',tone:'lng',workflow:'Cargo delivery'}
 } as const;
 export function physicalProduct(type:PositionFact['instrumentType']){
  if(!(type in products))throw Error('The directory returned an unsupported physical instrument.');
