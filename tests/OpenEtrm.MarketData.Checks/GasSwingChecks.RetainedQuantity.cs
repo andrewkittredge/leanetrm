@@ -288,7 +288,8 @@ internal static partial class GasSwingChecks
     }
 
     // D495: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
-    // of the cut, divide exactly, so complementary bindings add up to the uncut right. A cut coupled period refuses.
+    // of the cut, divide exactly, so complementary bindings add up to the uncut right. A cut coupled period refuses, and a
+    // binding that governs none of the right's days takes nothing of it.
     private static void RetainedRightCoverage(HeldFixture f, ExerciseMarks marks)
     {
         var days = f.Terms.Days;
@@ -313,7 +314,37 @@ internal static partial class GasSwingChecks
         Refuse("physical_lifecycle_coverage", () => Value(monthly, new(days[0].Day, days[1].Day)));
         Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f) with { Upper = R(31, 10), TotalBasis = SwingQuantityRight.PerPeriod },
             new(days[0].Day, days[2].Day)));
-        Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f), new(end, end.AddDays(3))));
+        var none = Value(QuantityTerms(f), new(end, end.AddDays(3)));
+        Require(none.QuantitySwing is null && none.PresentValue == f.Money("0"), "A binding that governs no swing day values none of the right.");
+        RetainedRightLattice();
+    }
+
+    // At a nonzero volatility each valuation rounds its stochastic root once, half-even to 18 places per reference unit, and
+    // applies the 1,000 reference quantity once (D457). A kept binding equals its separately booked twin exactly; the parts
+    // of a cut right differ from the uncut value by no more than the three roundings, 1.5e-15.
+    private static void RetainedRightLattice()
+    {
+        HeldFixture Fixture(int days) => new(vol: "0.4", dayCount: days, from: new(2041, 1, 30));
+        var f = Fixture(3);
+        var twin = Fixture(2);
+        var january = f.Instrument.Marks!.Volatilities.Single();
+        ExerciseMarks Marks(string vol) => f.Instrument.Marks with { Volatilities = [january with { Volatility = new(Guid.NewGuid(), vol, VolatilityInput.Annualized) },
+            new(january.Curve, new(2041, 2, 1), new(Guid.NewGuid(), vol == "0" ? "0" : "0.3", VolatilityInput.Annualized))] };
+        var days = f.Terms.Days;
+        var cut = days[2].Day;
+        // Twenty days before the first deadline every day is still a choice with time value on the six-hour lattice.
+        var at = f.Before.AddDays(-20);
+        InstrumentValuation Value(DeliveryDayCoverage? coverage, string vol = "0.4") =>
+            f.Inspect(f.State([f.Elect(0, "1050")], coverage: coverage), at, Expanded(f, QuantityTerms(f), marks: Marks(vol)));
+        var kept = Value(new(days[0].Day, cut));
+        var alone = twin.Inspect(twin.State([twin.Elect(0, "1050")]), at, Expanded(twin, QuantityTerms(twin)));
+        var gap = Value(null).PresentValue.Subtract(kept.PresentValue).Subtract(Value(new(cut, cut.AddDays(1))).PresentValue).Ratio;
+        var bound = new SignedRatio(3, 2 * System.Numerics.BigInteger.Pow(10, 15));
+        // Each fixture has its own synthetic currency reference, so the twin is compared by amount.
+        Require(kept.PresentValue.Ratio == alone.PresentValue.Ratio && kept.QuantitySwing!.Counted!.Ratio == alone.QuantitySwing!.Counted!.Ratio &&
+            kept.PresentValue != Value(new(days[0].Day, cut), "0").PresentValue &&
+            gap.CompareTo(bound) <= 0 && gap.CompareTo(SignedRatio.Zero - bound) >= 0,
+            "A kept binding is worth its twin exactly, and the parts of a stochastic right add up to the whole within its rounding.");
     }
 
     private static void RetainedScenarioCoverage(GasImbalanceLifecycleChecks.CashoutValuationFixture f,

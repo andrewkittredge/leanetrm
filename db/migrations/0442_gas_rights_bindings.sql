@@ -1,7 +1,7 @@
 -- D495: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
 -- days its coverage holds and records elections only for them. The amendment refuses an exercise group, or a swing period
 -- coupled by a total or a changed-day count, that holds days on both sides of the effective day, and an election that is
--- not withdrawn for a day or group the new terms would take over.
+-- in force and not withdrawn for a day or group the new terms would take over.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -45,15 +45,18 @@ $b$,
    GROUP BY b.instrument_id,r.ordinal,CASE WHEN r.limit_period='delivery_month' THEN date_trunc('month',d.day) END
    HAVING min(d.day)<effective AND effective<=max(d.day))
  THEN RETURN 'gas_amendment_rights';END IF;
- -- An election stays with the binding that keeps its day. One whose latest revision for a day or group the new terms would
- -- take over is not a withdrawal must be withdrawn first. The writer reads every recorded fact; a pinned read its cutoff.
+ -- An election stays with the binding that keeps its day. One in force at the amendment's instant, on an instrument the
+ -- trade still holds, for a day or group the new terms would take over must be withdrawn first, with the withdrawal in
+ -- force. The writer reads every recorded fact; a pinned read its cutoff.
  IF EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.day) e.quantity FROM trading.gas_swing_elections e
-    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND e.day>=effective
+    JOIN trading.gas_bindings(catalog,trade,h.revision) b ON b.instrument_id=e.instrument_id
+    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND e.day>=effective AND e.effective_at<=valuation
      AND(security.current_write_context() OR security.trading_visible(catalog,e.publication_order,timestamptz '0001-01-01 UTC'))
     ORDER BY e.instrument_id,e.ordinal,e.day,e.revision DESC)e WHERE e.quantity IS NOT NULL)
   OR EXISTS(SELECT 1 FROM(SELECT DISTINCT ON(e.instrument_id,e.ordinal,e.period_from) e.outcome FROM trading.gas_exercise_elections e
+    JOIN trading.gas_bindings(catalog,trade,h.revision) b ON b.instrument_id=e.instrument_id
     JOIN trading.gas_exercise_groups g ON(g.catalog_id,g.instrument_id,g.ordinal,g.period_from)=(e.catalog_id,e.instrument_id,e.ordinal,e.period_from)
-    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND g.period_to>effective
+    WHERE(e.catalog_id,e.trade_id)=(catalog,trade) AND g.period_to>effective AND e.effective_at<=valuation
      AND(security.current_write_context() OR security.trading_visible(catalog,e.publication_order,timestamptz '0001-01-01 UTC'))
     ORDER BY e.instrument_id,e.ordinal,e.period_from,e.revision DESC)e WHERE e.outcome IS NOT NULL)
  THEN RETURN 'gas_amendment_elected';END IF;

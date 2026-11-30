@@ -14,6 +14,7 @@ internal sealed class RetainedExerciseValuation
     private const SchedulePriceFacts CertainFacts = SchedulePriceFacts.Fixed | SchedulePriceFacts.PublishedFixing;
     private readonly ExerciseRight right;
     private readonly ExerciseDecisions decisions;
+    private readonly DeliveryDayCoverage? coverage;
     private readonly Dictionary<DateOnly, Amounts> byDay = [];
     private readonly Amounts[] groups;
 
@@ -26,10 +27,11 @@ internal sealed class RetainedExerciseValuation
         internal CurveKey? ReceiveCurve, PayCurve;
     }
 
-    internal RetainedExerciseValuation(ExerciseRight right, ExerciseDecisions decisions)
+    internal RetainedExerciseValuation(ExerciseRight right, ExerciseDecisions decisions, DeliveryDayCoverage? coverage)
     {
         this.right = right;
         this.decisions = decisions;
+        this.coverage = coverage;
         groups = right.Groups.Select(group =>
         {
             var amounts = new Amounts(decisions.Outcome(right, group));
@@ -48,8 +50,14 @@ internal sealed class RetainedExerciseValuation
         foreach (var contribution in side.Execution.Contributions)
         {
             var output = program.Document.Instructions[contribution.Instruction].Output;
-            // An occurrence wholly outside the binding's coverage belongs to another binding.
-            if (!byOccurrence.TryGetValue(output.PaymentOrdinal!.Value, out var row)) continue;
+            if (!byOccurrence.TryGetValue(output.PaymentOrdinal!.Value, out var row))
+            {
+                // An occurrence wholly outside the binding's coverage belongs to another binding (D495).
+                var from = output.Grid is {} grid ? program.Document.Grids[grid].Interval(0).OperatingDate : output.DeliveryFrom!.Value;
+                var to = output.Grid is null ? output.DeliveryTo!.Value : from.AddDays(1);
+                if (coverage is {} held && (to <= held.From || held.To <= from)) continue;
+                throw new MarketDataException("exercise_right", "An exercise right requires the lifecycle row of each occurrence its binding governs.");
+            }
             var amount = (row.Expected?.Add(row.Paid) ?? row.Unrealized ??
                 throw new MarketDataException("exercise_right", "An exercise right requires an assessed row amount.")).Ratio;
             var certain = IsCertain(contribution.Amount.States[0].Prices);
@@ -231,9 +239,8 @@ internal sealed class RetainedExerciseValuation
         foreach (var group in modeled) Boundary(group.ExerciseAt);
         foreach (var payment in held.KnownPayments(snapshot)) Boundary(payment.PaidAt);
         var swingMarks = ImmutableArray.CreateBuilder<(CurveKey Curve, DateOnly Month)>();
-        if (instrument.QuantityRight is {} terms)
+        if (instrument.QuantityRight is {} terms && RetainedSwingQuantityValuation.Governing(terms, held, snapshot.ValuationAt) is {} swing)
         {
-            var swing = new RetainedSwingQuantityValuation(terms, held, snapshot.ValuationAt);
             var curve = instrument.Sides[terms.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
             if (swing.NextDeadline is {} deadline) Boundary(deadline);
             foreach (var day in swing.MarkedDays) swingMarks.Add((curve, new(day.Day.Year, day.Day.Month, 1)));

@@ -41,15 +41,14 @@ public sealed record SwingQuantityRight(
     internal bool Cuts(DeliveryDayCoverage coverage) => (HasTotal || ChangeCount.HasValue) && Days.GroupBy(day => PeriodOf(day.Day))
         .Any(period => coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1)));
 
-    // The days a binding governs (D495): those its coverage holds. A cut coupled period refuses, and so does a binding that
-    // governs none of the right's days, which has no supported valuation.
-    internal SwingQuantityRight Governed(DeliveryDayCoverage? coverage)
+    // The days a binding governs (D495): those its coverage holds, or none of the right when it holds none of its days. A
+    // cut coupled period refuses.
+    public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage)
     {
         if (coverage is null) return this;
         if (Cuts(coverage)) throw DeliveryDayCoverage.CutRight();
         ImmutableArray<SwingDay> governed = [..Days.Where(day => coverage.Contains(day.Day))];
-        return governed.IsEmpty ? throw new MarketDataException("physical_lifecycle_coverage",
-            "A binding that governs none of a swing right's days has no supported valuation.") : this with { Days = governed };
+        return governed.IsEmpty ? null : this with { Days = governed };
     }
 }
 
