@@ -8,6 +8,76 @@ const row=(revision,changes={})=>({id:'row-1',revision,kind:'clearing_commission
  validTo:null,status:'active',basis:'per_lot_per_side_v1',rate:'1.25',currencyCode:'usd',decimalPlaces:2,rounding:'currency_minor_units_to_even_v1',
  dueRule:'next_month_day_utc_v1',dueParameter:15,recordedAt:'2026-11-29T12:00:00Z',...changes});
 
+// Outcomes model transport ownership, independently of the schedule writer: an unknown response may already have
+// committed, while a later access denial establishes nothing about that earlier transaction.
+async function pendingCommissionPage(evaluate,outcomes){
+ await evaluate(`(async()=>{
+  const {setupBrokerCommissions}=await import('/broker-commissions.js');const broker=${JSON.stringify(broker)};
+  const directory={canEdit:true,rows:[],brokers:[broker],products:[{product:'futures',code:'synthetic_future',name:'Synthetic future',quoteCurrency:'usd'}],
+   currencies:[{code:'usd',displayCode:'USD',name:'Synthetic dollar'}]};
+  window.sent=[];window.failures=[];window.outcomes=${JSON.stringify(outcomes)};window.committed=new Map();let busy=false;
+  const api=async(path,body)=>{if(path==='commissions/schedule')return directory;
+   sent.push(structuredClone(body));const outcome=outcomes.shift()??'success';
+   if(outcome==='unknown'){committed.set(body.operationId,structuredClone(body));throw Object.assign(Error('Synthetic response lost after acceptance'),{code:'response_unknown'});}
+   if(outcome==='denied')throw Object.assign(Error('Synthetic current authority denied'),{code:'access_denied',status:403});
+   if(!committed.has(body.operationId))committed.set(body.operationId,structuredClone(body));return {id:'synthetic-row',revision:1};};
+  window.view=setupBrokerCommissions({api,act:async work=>{if(busy)return;busy=true;try{await work();}catch(error){failures.push(error.message);}finally{busy=false;}},
+   source:()=>'synthetic-close',profile:()=>'synthetic-owner',busy:()=>busy,zone:()=>'UTC'});
+  await view.load();
+  window.openCommission=()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='New commission row').click();
+  window.commissionField=text=>[...document.querySelectorAll('form label')].find(l=>l.firstChild.textContent===text)?.querySelector('input,select');
+  window.fillCommission=()=>{for(const [key,value]of Object.entries({'Commission':'clearing_commission','Broker':JSON.stringify([broker.id,broker.revision]),
+   'Product':JSON.stringify(['futures','synthetic_future']),'Trade dates from':'2020-01-01','Trade dates to (exclusive)':'2020-02-01','Basis':'flat_per_execution_v1',
+   'Rate':'7.5','Currency':'usd','Decimal places':'2','Rounding':'currency_minor_units_to_even_v1','Due':'trade_date_utc_v1'}))commissionField(key).value=value;
+   commissionField('Due').dispatchEvent(new Event('change'));document.querySelector('form').dispatchEvent(new Event('input',{bubbles:true}));};
+  window.submitCommission=async()=>{document.querySelector('form').requestSubmit();await new Promise(r=>setTimeout(r,20));};
+  window.retryCommission=async()=>{const retry=[...document.querySelectorAll('button')].find(b=>/^Retry/i.test(b.textContent));
+   if(retry)retry.click();else document.querySelector('form').requestSubmit();await new Promise(r=>setTimeout(r,20));};
+  openCommission();fillCommission();await submitCommission();
+ })()`);
+}
+
+test('unknown commission save blocks changed economics until its original outcome is reconciled',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['unknown','unknown']);
+ await evaluate(`(async()=>{commissionField('Trade dates from').value='2020-02-01';commissionField('Trade dates to (exclusive)').value='2020-03-01';await submitCommission();})()`);
+ assert.equal(await evaluate('sent.length'),1,'Changing an unknown command must not dispatch another operation or another interval');
+ assert.equal(await evaluate('view.edited()'),true);
+}));
+
+test('Cancel keeps ownership of an unknown commission save',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['unknown']);
+ await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Cancel').click()");
+ assert.equal(await evaluate('view.edited()'),true,'Closing the draft does not establish the outcome of its dispatched save');
+ assert.equal(await evaluate('committed.size'),1);
+}));
+
+test('reset retains the original actor-owned commission request for exact retry',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['unknown','success']);
+ const original=await evaluate('sent[0]');
+ await evaluate('(async()=>{view.reset();await view.load();})()');
+ assert.equal(await evaluate('view.edited()'),true,'A context reset must retain an unconfirmed command');
+ await evaluate('retryCommission()');
+ assert.deepEqual(await evaluate('sent[1]'),original,'Recovery must send the original operation identity and body');
+ assert.equal(await evaluate('committed.size'),1,'An exact retry must not create a second accepted command');
+}));
+
+test('a definite denial after an unknown commission save cannot release its original request',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['unknown','denied','success']);
+ const original=await evaluate('sent[0]');
+ await evaluate('retryCommission()');
+ assert.deepEqual(await evaluate('sent[1]'),original);
+ assert.equal(await evaluate('view.edited()'),true);
+ await evaluate(`(async()=>{commissionField('Rate').value='9';await submitCommission();})()`);
+ assert.equal(await evaluate('sent.length'),2,'A denied retry cannot prove the earlier unknown save did not commit');
+}));
+
+test('a first definite commission rejection permits a corrected new command',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="broker-commissions"></div>',async evaluate=>{
+ await pendingCommissionPage(evaluate,['denied','success']);
+ await evaluate("(async()=>{commissionField('Rate').value='9';await submitCommission();})()");
+ const sent=await evaluate('sent');assert.equal(sent.length,2);assert.notEqual(sent[0].operationId,sent[1].operationId);
+ assert.equal(sent[1].row.rate,'9');assert.equal(await evaluate('committed.size'),1);
+}));
+
 test('the schedule lists each row once, at its current revision, and states its due rule in words',()=>{
  const heads=currentRows([row(1),row(2,{rate:'1.5'}),row(1,{id:'row-2'})]);
  assert.deepEqual(heads.map(r=>[r.id,r.revision,r.rate]),[['row-1',2,'1.5'],['row-2',1,'1.25']]);
@@ -25,7 +95,7 @@ test('a new commission row sends every term as chosen, an explicit open end and 
     currencies:[{code:'usd',displayCode:'USD',name:'US dollar'}]};
    window.sent=[];
    const api=async(path,body)=>{if(path==='commissions/schedule')return directory;sent.push({path,body:structuredClone(body)});return {id:'row-1',revision:1};};
-   const view=setupBrokerCommissions({api,act:work=>work(),source:()=>'synthetic-close',busy:()=>false,zone:()=>'UTC'});
+   const view=setupBrokerCommissions({api,act:work=>work(),source:()=>'synthetic-close',profile:()=>'synthetic-owner',busy:()=>false,zone:()=>'UTC'});
    await view.load();
    [...document.querySelectorAll('#broker-commissions button')].find(b=>b.textContent==='New commission row').click();
    const form=document.querySelector('#broker-commissions form'),selects=[...form.querySelectorAll('select')],inputs=[...form.querySelectorAll('input')];
@@ -57,7 +127,7 @@ test('commission captions stay readable and distinct by exact broker, product an
  const currencies=['b','a'].map(key=>({code:'currency_'+key,displayCode:'SYN',name:'Duplicate_currency'}));
  const directory={canEdit:true,brokers,products,currencies,rows:brokers.map((b,i)=>row(1,{id:'row-'+i,broker:b,productCode:products[i].code,currencyCode:currencies[i].code}))};
  await evaluate(`(async()=>{const {setupBrokerCommissions}=await import('/broker-commissions.js');window.directory=${JSON.stringify(directory)};window.sent=[];
-  window.view=setupBrokerCommissions({api:async(path,body)=>{if(path==='commissions/schedule')return directory;sent.push(structuredClone(body));return {id:'saved',revision:1};},act:work=>work(),source:()=>'close',busy:()=>false,zone:()=>'UTC'});
+  window.view=setupBrokerCommissions({api:async(path,body)=>{if(path==='commissions/schedule')return directory;sent.push(structuredClone(body));return {id:'saved',revision:1};},act:work=>work(),source:()=>'close',profile:()=>'synthetic-owner',busy:()=>false,zone:()=>'UTC'});
   window.openNew=()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='New commission row').click();
   window.field=text=>[...document.querySelectorAll('form label')].find(l=>l.firstChild.textContent===text).querySelector('select,input');await view.load();openNew();})()`);
  const read=()=>evaluate(`Object.fromEntries(['Broker','Product','Currency'].map(key=>[key,[...field(key).options].filter(o=>o.value).map(o=>({value:o.value,label:o.textContent}))]))`);
@@ -90,7 +160,7 @@ test('revising a commission row retains its exact earlier broker version and rea
  const directory={canEdit:true,rows:[row(1,{broker:retained})],brokers:[{...retained,revision:2,name:'Current_broker'}],
   products:[{product:'futures',code:'synthetic_future',name:'Synthetic_future',quoteCurrency:'usd'}],currencies:[{code:'usd',displayCode:'USD',name:'US dollar'}]};
  await evaluate(`(async()=>{const {setupBrokerCommissions}=await import('/broker-commissions.js');window.sent=[];const directory=${JSON.stringify(directory)};
-  const view=setupBrokerCommissions({api:async(path,body)=>{if(path==='commissions/schedule')return directory;sent.push(structuredClone(body));return {id:'row-1',revision:2};},act:work=>work(),source:()=>'close',busy:()=>false,zone:()=>'UTC'});
+  const view=setupBrokerCommissions({api:async(path,body)=>{if(path==='commissions/schedule')return directory;sent.push(structuredClone(body));return {id:'row-1',revision:2};},act:work=>work(),source:()=>'close',profile:()=>'synthetic-owner',busy:()=>false,zone:()=>'UTC'});
   await view.load();[...document.querySelectorAll('button')].find(b=>b.textContent==='Revise').click();
   window.field=text=>[...document.querySelectorAll('form label')].find(l=>l.firstChild.textContent===text).querySelector('select,input');})()`);
  assert.equal(await evaluate("field('Broker').value"),JSON.stringify([broker.id,1]));

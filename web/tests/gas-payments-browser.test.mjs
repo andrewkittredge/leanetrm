@@ -18,13 +18,13 @@ const answers=`const answers={'gas/payments/read':${JSON.stringify(view)},'gas/p
 test('the panel shows the backend\'s held days and crossing occurrences, asks it for the split and the total, and records exactly the reviewed payment',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}${answers}
   const calls=[],queued=[];let total={currency:'usd',amount:'-410',allocated:'-400',balanced:false};
-  const api=async(path,body)=>{calls.push({path,body});return path==='gas/payments/review'?total:answers[path];};
+  const api=async(path,body)=>{calls.push({path,body});return path==='time/inspect'?{candidates:[{instant:'2021-02-12T00:00:00Z',offset:'-06:00'}]}:path==='gas/payments/review'?total:answers[path];};
   const workflow={busy:()=>false,pending:()=>undefined,queue:async command=>{queued.push(command);},changed(){}};
-  window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+  window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'America/Chicago',workflow});await tick();
   const root=document.querySelector('.gas-payments');${set}
   await set('slot','1');
   const labels=[...root.querySelectorAll('[data-payments=allocations] label')].map(l=>l.textContent);
-  await set('key','synthetic-remittance');await set('paid','2021-02-12T00:00:00Z');await set('amount','-410');
+  await set('key','synthetic-remittance');await set('paid','2021-02-11T18:00');await set('amount','-410');
   root.querySelector('[data-payments=split]').click();await tick();
   const suggested=[...root.querySelectorAll('input[data-occurrence]')].map(i=>i.value);
   // A suggestion is only a starting point: the stated allocation is what is reviewed and recorded.
@@ -42,7 +42,7 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
   await window.panel.refresh(false);const kept=[...root.querySelectorAll('input[data-occurrence]')].map(i=>i.value);
   root.querySelector('form').requestSubmit();await tick();
   root.querySelector('[data-payments=confirm]').click();await tick();
-  return {calls:calls.filter(c=>c.path!=='gas/payments/read'),read:calls[0],labels,suggested,unbalanced,review,sum,withdrawn,sentEarly,kept,queued,exported:Object.keys(module).sort(),
+  return {calls:calls.filter(c=>!['gas/payments/read','time/inspect'].includes(c.path)),read:calls[0],labels,suggested,unbalanced,review,sum,withdrawn,sentEarly,kept,queued,exported:Object.keys(module).sort(),
    scope:root.querySelector('[data-payments=scope]').textContent,
    occurrences:[...root.querySelectorAll('[data-payments=occurrences] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
    crossing:[...root.querySelectorAll('[data-payments=crossing] tbody tr')].map(r=>[...r.cells].map(c=>c.textContent.trim())),
@@ -58,6 +58,7 @@ test('the panel shows the backend\'s held days and crossing occurrences, asks it
  assert.deepEqual(result.suggested,['-311','-99']);
  assert.deepEqual(result.calls[1],{path:'gas/payments/review',body:{context,tradeId:'trade',bindingId:'kept',expectedRevision:2,slot:1,amount:'-410',allocations:[{occurrence:0,amount:'-300'},{occurrence:1,amount:'-100'}]}});
  assert.deepEqual(result.unbalanced,{sum:'Allocated -400 of -410 usd',confirm:true});
+ assert.match(result.review,/Feb 11, 2021.*6:00.*CST/);assert.match(result.occurrences[0][5],/Feb 2, 2021/);
  assert.match(result.review,/Occurrence 0: -300\nOccurrence 1: -110/);assert.equal(result.sum,'Allocated -410 of -410 usd');
  assert.equal(result.withdrawn,true);assert.equal(result.sentEarly,0);assert.deepEqual(result.kept,['-300','-110']);
  assert.equal(result.queued.length,1);const sent=result.queued[0];
@@ -86,7 +87,7 @@ test('a split the backend refuses leaves the inputs as typed and says why',{skip
 test('a read-only context records nothing',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}
   const api=async()=>(${JSON.stringify({...view,canWrite:false})}),workflow={busy:()=>false,pending:()=>undefined,queue:async()=>{throw Error('queued');},changed(){}};
-  setupGasPayments(document.querySelector('#host'),{api,context:()=>({}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+  setupGasPayments(document.querySelector('#host'),{api,context:()=>({}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'America/Chicago',workflow});await tick();
   const root=document.querySelector('.gas-payments');
   return {message:root.querySelector('[data-payments=message]').textContent,disabled:[...root.querySelectorAll('form input,form select,form button')].every(c=>c.disabled)};
  })()`);
@@ -97,10 +98,10 @@ test('equal readable payment names stay distinct and record the selected slot',{
  const result=await evaluate(`(async()=>{${mount}
  const data=${JSON.stringify(view)};data.occurrences=[{...data.occurrences[0],code:'purchase_payment'},{...data.occurrences[0],slot:2,code:'test_purchase_payment'}];
  const queued=[],workflow={busy:()=>false,pending:()=>undefined,queue:async command=>queued.push(command),changed(){}};
- const panel=setupGasPayments(document.querySelector('#host'),{api:async(path,body)=>path==='gas/payments/review'?{currency:'usd',amount:body.amount,allocated:'-10',balanced:true}:data,context:()=>({snapshotId:'frame'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+ const panel=setupGasPayments(document.querySelector('#host'),{api:async(path,body)=>path==='time/inspect'?{candidates:[{instant:'2027-01-01T00:00:00Z',offset:'+00:00'}]}:path==='gas/payments/review'?{currency:'usd',amount:body.amount,allocated:'-10',balanced:true}:data,context:()=>({snapshotId:'frame'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
  const root=document.querySelector('.gas-payments');${set}
  const choices=[...root.querySelector('[data-payments=slot]').options].slice(1).map(o=>[o.value,o.textContent]);
- await set('slot','2');await set('key','remittance');await set('paid','2027-01-01T00:00:00Z');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';root.querySelector('form').requestSubmit();await tick();
+ await set('slot','2');await set('key','remittance');await set('paid','2027-01-01T00:00:00');await set('amount','-10');root.querySelector('input[data-occurrence]').value='-10';root.querySelector('form').requestSubmit();await tick();
  const review=root.querySelector('[data-payments=reviewed]').textContent,rows=root.querySelector('[data-payments=occurrences]').textContent;
  root.querySelector('[data-payments=confirm]').click();await tick();panel.destroy();return {choices,review,rows,slot:queued[0].body.slot};
  })()`);

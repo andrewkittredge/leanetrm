@@ -1,6 +1,7 @@
 import {renderRegularTable} from './regular-table.js';
 import {userTime} from './user-time-display.js';
 import {displayName,referenceName,friendly,distinctChoices} from './market-view.js';
+import {PendingCommand,actorTransport,type RequestCommand} from './pending-command.js';
 import {partyChoices} from './trade-annotations.js';
 
 // D494: broker commission schedule rows. Every term is chosen explicitly and judged by the backend; this view only lists
@@ -12,7 +13,7 @@ type Currency={code:string;displayCode:string;name:string};
 type Row={id:string;revision:number;kind:string;broker:Broker;product:'futures'|'futures_option';productCode:string;validFrom:string;validTo:string|null;
  status:'active'|'withdrawn';basis:string;rate:string;currencyCode:string;decimalPlaces:number;rounding:string;dueRule:string;dueParameter:number|null;recordedAt:string|null};
 type Directory={canEdit:boolean;rows:Row[];brokers:Broker[];products:Product[];currencies:Currency[]};
-type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;busy:()=>boolean;zone:()=>string};
+type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;source:()=>string;profile:()=>string;busy:()=>boolean;zone:()=>string};
 
 const kinds:[string,string][]=[['execution_commission','Execution commission · executing broker'],['clearing_commission','Clearing commission · clearing broker']];
 const bases:[string,string][]=[['per_lot_per_side_v1','Per lot, each side'],['flat_per_execution_v1','Flat per execution'],
@@ -39,19 +40,39 @@ export function dueText(row:Pick<Row,'dueRule'|'dueParameter'>):string{
 export function setupBrokerCommissions(o:Options){
  const root=document.getElementById('broker-commissions')!,summary=element('div'),editor=element('div'),message=element('p');
  message.setAttribute('role','status');root.append(summary,editor,message);
- let generation=0,dirty=false,retained:{key:string;operationId:string}|undefined;
- const reset=()=>{generation++;dirty=false;retained=undefined;summary.replaceChildren();editor.replaceChildren();message.textContent='';};
+ let generation=0,dirty=false;
+ const requests=new Map<string,{pending:PendingCommand;store:ReturnType<typeof actorTransport<RequestCommand>>}>();
+ const recovery=element('div'),retry=action('Retry original commission save',()=>{if(!o.busy())void o.act(()=>send());});root.append(recovery);
+ function owned(actor=o.profile()){
+  let state=requests.get(actor);if(state)return state;
+  const store=actorTransport<RequestCommand>(()=>`openetrm.commissions.request.${actor}`,()=>sessionStorage);
+  const pending=new PendingCommand(code=>!!code&&['commission_terms','commission_overlap','commission_stale','commission_request_conflict','access_denied','desk_denied','request_format','request_too_large','request_token','historical_read_only','definition_rejected'].includes(code));
+  const saved=store.read();
+  if(saved?.path==='commissions/schedule/save'&&typeof saved.operationId==='string'&&saved.operationId&&saved.body&&typeof saved.body==='object'&&!Array.isArray(saved.body)&&saved.body.row&&typeof saved.body.row==='object'&&!Array.isArray(saved.body.row))pending.command={...saved,uncertain:true};
+  state={pending,store};requests.set(actor,state);return state;
+ }
+ function recover(){recovery.replaceChildren();if(owned().pending.command)recovery.append(element('p','A commission save awaits its original outcome. Retry the original request before saving other terms.'),retry);}
+ const reset=()=>{generation++;dirty=false;summary.replaceChildren();editor.replaceChildren();message.textContent='';recover();};
+ async function send(){
+  const actor=o.profile(),state=owned(actor),command=state.pending.command;if(!command)return;
+  const started=generation,previous=state.pending.sending();state.store.write(command);recover();
+  try{
+   const result=await o.api<{revision:number}>(command.path,{...command.body,operationId:command.operationId});state.pending.clear();state.store.write(undefined);
+   if(actor!==o.profile()||started!==generation)return;await load();message.textContent=`Saved revision ${result.revision}.`;
+  }catch(error){state.pending.failed((error as {code?:string}).code,previous);state.store.write(state.pending.command);throw error;}
+  finally{if(actor===o.profile())recover();}
+ }
  async function load(){
-  const request=++generation,snapshotId=o.source();
+  const request=++generation,snapshotId=o.source(),actor=o.profile();recover();
   let d:Directory;
   try{d=await o.api<Directory>('commissions/schedule',{context:{snapshotId,convention:'contract_lot_execution_pnl_v2',knowledgeMode:'current'}});}
   catch(error){
    // People who maintain parties without reading trades keep the rest of the page.
    if((error as {status?:number}).status!==403)throw error;
-   if(request===generation){summary.replaceChildren(element('p','Reading broker commissions requires trade access.'));editor.replaceChildren();}
+   if(request===generation&&actor===o.profile()){summary.replaceChildren(element('p','Reading broker commissions requires trade access.'));editor.replaceChildren();}
    return;
   }
-  if(request!==generation||o.source()!==snapshotId)return;
+  if(request!==generation||o.source()!==snapshotId||actor!==o.profile())return;
   dirty=false;summary.replaceChildren();editor.replaceChildren();
   const brokerKey=(b:Broker)=>JSON.stringify([b.id,b.revision]);
   const productKey=(product:string,code:string)=>JSON.stringify([product,code]);
@@ -70,6 +91,7 @@ export function setupBrokerCommissions(o:Options){
   if(d.canEdit)summary.append(action('New commission row',()=>form()));
 
   function form(previous?:Row){
+   if(o.busy()||owned().pending.command)return;
    const f=element('form');f.className='card';f.append(element('h3',previous?`Revise commission row · revision ${previous.revision}`:'New commission row'));
    const fields=element('div');fields.className='schedule-fields';f.append(fields);
    const add=<T extends HTMLElement>(text:string,node:T)=>{fields.append(labelled(text,node));return node;};
@@ -112,11 +134,10 @@ export function setupBrokerCommissions(o:Options){
     const row={rowId:previous?.id??null,expectedRevision:previous?.revision??0,kind:kind.value,brokerId,brokerRevision,product:productKind,productCode,
      validFrom:from.value,validTo:open.checked?null:to.value,status:status.value,basis:basis.value,rate:rate.value,currencyCode:currency.value,
      decimalPlaces:Number(places.value),rounding:rounding.value,dueRule:due.value,dueParameter:parameter.disabled?null:Number(parameter.value)};
-    const key=JSON.stringify(row);if(retained?.key!==key)retained={key,operationId:crypto.randomUUID()};
-    const result=await o.api<{revision:number}>('commissions/schedule/save',{operationId:retained.operationId,row});
-    if(request!==generation)return;retained=undefined;await load();message.textContent=`Saved revision ${result.revision}.`;
+    if(actor!==o.profile()||request!==generation)throw Error('The commission editor belongs to another context. Reload it before saving.');
+    owned(actor).pending.begin('commissions/schedule/save',{row});await send();
    });};
   }
  }
- return {load,reset,edited:()=>dirty};
+ return {load,reset,edited:()=>dirty||!!owned().pending.command};
 }

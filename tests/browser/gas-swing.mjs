@@ -1,3 +1,4 @@
+import {setProfileValue} from './known-at.mjs';
 import {newTrade} from './new-trade.mjs';
 import {blotterAt,blotterShowsLatest,bookedTicket,closeOn,decemberClose,gasTicket,openBookedPosition,openBookedSchedules,q} from './gas-ticket.mjs';
 
@@ -104,7 +105,7 @@ export async function run(actions){
   await set(input('firstDay'),first);await set(input('lastDay'),last);await set(input('decision'),decision);
   if(decision==='elect')await set(input('quantity'),quantity);
   await set(input('exercisingParty'),'us');
-  for(const name of ['submittedAt','effectiveAt'])await set(input(name),'2020-12-18T16:00:00Z');
+  for(const name of ['submittedAt','effectiveAt'])await setProfileValue({evaluate,set},input(name),'2020-12-18T16:00:00Z');
   await set(input('evidence'),'Synthetic browser instruction');
  };
  const submit=()=>click(form+' .ticket-submit-swing',60000);

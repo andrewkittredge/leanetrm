@@ -1,10 +1,10 @@
-import {friendly} from './market-view.js';
+import {friendly,displayExactInstant} from './market-view.js';
 
 // Fields of the retained receipts displayed by the workbench. Unknown keys may
 // be user-defined symbols or dictionary identities and must remain exact.
 const fields=new Set(`body parameters request status result terms scope context receipt assumptions exclusions
  amount quantity numerator denominator value presentValue effectivePrice price priceUnit unit currency multiplier
- paymentDate paymentAt publishedAt valueAt month from to start end coverageFrom coverageTo effectiveAt knownAt knownFrom effectiveOn
+ paymentDate paymentAt publishedAt fixingAt expectedReleaseAt valueAt month from to start end coverageFrom coverageTo effectiveAt knownAt knownFrom effectiveOn
  kind state quantityState fixingState economicClass coverage sideRole measure role ordinal coefficient
  source sources sourceId sourceContextId reference references revision revisionId catalogId definitionRevisionId
  referenceCatalogId referenceRevisionId snapshotId tradeId tradeReference bindingId instrumentId instrumentReference
@@ -36,14 +36,25 @@ const classifications:Readonly<Record<string,readonly string[]>>={
  adjustment:['unadjusted','following','preceding','modified_following','modified_preceding'],
 };
 const dictionaries=new Set(['parameters','attributes','variables']);
+// These fields identify instants in retained receipts. Generic range endpoints
+// and payment/value dates require their consuming contract's timing convention.
+const instantFields=new Set('knownAt knownFrom knownTo asOf recordedAt effectiveAt fixingAt publishedAt expectedReleaseAt submittedAt executedAt receivedAt generatedAt rollAt expiry'.split(' '));
+
+/** A readable retained receipt follows profile changes without changing its source. */
+export function evidenceView(value:unknown,zone:()=>string){
+ const node=document.createElement('pre');node.dataset.userTimeEvidence='';
+ const refresh=()=>{node.textContent=evidenceText(value,{timeZone:zone()});};
+ node.addEventListener('user-time-change',refresh);refresh();return node;
+}
 
 /** Read-only receipt text. Never use this projection to construct or retry a command. */
-export function evidenceText(value:unknown,options:{exactValues?:boolean}={}):string{
+export function evidenceText(value:unknown,options:{exactValues?:boolean;timeZone?:string}={}):string{
  const scalar=(item:unknown,key:string,literal:boolean)=>{
   if(item===null)return 'Not specified';
   if(item===undefined)return 'Not supplied';
   if(typeof item==='boolean')return item?'Yes':'No';
   if(typeof item==='string'&&options.exactValues)return JSON.stringify(item);
+  if(typeof item==='string'&&!literal&&options.timeZone&&instantFields.has(key)&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(item))return displayExactInstant(item,options.timeZone);
   if(typeof item==='string'&&!literal&&classifications[key]?.includes(item))return friendly(item);
   return String(item);
  };
