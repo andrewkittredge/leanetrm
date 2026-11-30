@@ -318,7 +318,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             for day, balance in zip(['2021-01-02', '2021-01-03', '2021-01-04'], reported[1:]):
                 statement(after, held['tradeId'], 2, owner, day, balance, '2021-01-05T00:00:00Z')
             early, rows = quantities(held['tradeId'], kept)
-            assert {key: value for key, value in early.items() if key[0] < '2021-01-03'} == {
+            assert early == {
                 ('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}, (basis, rows)
             late, rows = quantities(held['tradeId'], successor)
             assert late == {('2021-01-03', 'owed_by_us'): '300', ('2021-01-04', 'owed_to_us'): '400'}, (basis, rows)
