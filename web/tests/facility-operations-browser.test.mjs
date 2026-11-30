@@ -28,8 +28,12 @@ const setup=`(async()=>{
  };
  window.until=async test=>{for(let i=0;i<300&&!test();i++)await new Promise(resolve=>setTimeout(resolve,10));if(!test())throw Error('Facility action did not settle: '+JSON.stringify({errors,calls:calls.map(call=>call.path)}));};
  window.operations=(await import('/facility-operations-view.js')).setupFacilityOperations(document.querySelector('#host'),{api,act:async work=>{try{await work();}catch(error){errors.push(error.message);}},busy:()=>false,zone:()=>displayZone,identity:()=>identity,context:()=>currentContext,permission:()=>true,changed(){},openAllocations:async id=>openedLedgers.push(id)});
+ // The facility directory is a table: a row opens its facility.
+ window.rows=()=>[...document.querySelectorAll('[data-facility-ops=directory] .tabulator-row[data-row-key]')].map(row=>row.dataset.rowKey);
+ window.choose=async id=>{const row=()=>document.querySelector('[data-facility-ops=directory] .tabulator-row[data-row-key="'+id+'"]');await until(()=>!!row());row().click();};
  window.pick=(name,value)=>{const input=document.querySelector('[name='+name+']');input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));};
  await operations.load();
+ await until(()=>rows().length===reply.facilities.length);
 })()`;
 
 test('a bounded facility directory states when additional assets are not displayed',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
@@ -44,7 +48,7 @@ test('a bounded facility directory states when additional assets are not display
 test('Activity searches exact reported-flow choices before entry and keeps its query after a confirmed refresh',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=source-search]')?.hidden??true"),true);
- await evaluate("(async()=>{window.query=' 2032-03-14 synthetic point ';window.searchChoices={[query]:[{id:'synthetic-exact-source',label:'Synthetic point / reported operating day / revision4',value:{sourceRevisionId:'synthetic-source-revision'}}]};window.truncatedSearch=true;operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-command=activity]'));})()");
+ await evaluate("(async()=>{window.query=' 2032-03-14 synthetic point ';window.searchChoices={[query]:[{id:'synthetic-exact-source',label:'Synthetic point / reported operating day / revision4',value:{sourceRevisionId:'synthetic-source-revision'}}]};window.truncatedSearch=true;operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-command=activity]'));})()");
  assert.equal(await evaluate("!!document.querySelector('[data-facility-ops=source-search]')&&!document.querySelector('[data-facility-ops=source-search]').hidden"),true);
  await evaluate("(async()=>{document.querySelector('[data-facility-ops=source-query]').value=query;document.querySelector('[data-facility-ops=source-search]').requestSubmit();await until(()=>calls.some(call=>call.path==='facilities/operations/read'&&call.body.sourceSearch===query)&&!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();})()");
  assert.deepEqual(await evaluate("[...document.querySelector('[name=source]').options].map(option=>option.value)"),['','@null','synthetic-exact-source']);
@@ -56,7 +60,7 @@ test('Activity searches exact reported-flow choices before entry and keeps its q
  assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/read').at(-1).body.sourceSearch"),'','a new effective context cannot reuse an old search');
  await evaluate("operations.load('synthetic-facility',query)");
  await evaluate("reply.facilities.push({id:'another-synthetic-facility',label:'Another physical facility',versionId:'another-version',revision:1});operations.load()");
- await evaluate("(async()=>{const facility=document.querySelector('[data-facility-ops=facility]');facility.value='another-synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>calls.filter(call=>call.path==='facilities/operations/read').at(-1).body.facilityId==='another-synthetic-facility');})()");
+ await evaluate("(async()=>{await choose('another-synthetic-facility');await until(()=>calls.filter(call=>call.path==='facilities/operations/read').at(-1).body.facilityId==='another-synthetic-facility');})()");
  assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/read').at(-1).body.sourceSearch"),'');
  assert.deepEqual(await evaluate('errors'),[]);
 }));
@@ -104,7 +108,7 @@ test('facility definitions use explicit backend ratchet fields and record the ex
 
 test('measured breaches stay readable and a lost action acknowledgement recovers only its original actor-bound receipt',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate("(async()=>{operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();})()");
+ await evaluate("(async()=>{operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();})()");
  assert.match(await evaluate("document.querySelector('[data-facility-ops=inspection]').textContent"),/1010.*Inventory maximum exceeded by 10/s);
  await evaluate("(async()=>{pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-facility-ops=review]'));lost=true;document.querySelector('[data-facility-ops=record]').click();await until(()=>errors.length===1);})()");
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=pending]').hidden"),false);
@@ -123,9 +127,9 @@ test('historical facility inspection keeps facts and disables native authoring',
 
 test('a refused facility refresh withholds prior facility identities and physical facts',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- assert.match(await evaluate("document.querySelector('[data-facility-ops=facility]').textContent"),/Synthetic storage/);
+ assert.match(await evaluate("document.querySelector('[data-facility-ops=directory]').textContent"),/Synthetic storage/);
  await evaluate('readDenied=true;operations.load().catch(error=>errors.push(error.message))');
- assert.equal(await evaluate("document.querySelector('[data-facility-ops=facility]').options.length"),1);
+ assert.equal(await evaluate("rows().length"),0);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=inspection]').textContent"),'');
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=context]').textContent"),'');
 }));
@@ -150,14 +154,14 @@ test('physical activity allocation links remain usable at phone width',browser,(
 test('a late facility source cannot publish identities after an account reset',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
  await evaluate("holdDirectory=true;window.oldRead=operations.load();identity='another-synthetic-operator';operations.reset();releaseDirectory();oldRead");
- assert.equal(await evaluate("document.querySelector('[data-facility-ops=facility]').options.length"),1);
+ assert.equal(await evaluate("rows().length"),0);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=inspection]').textContent"),'');
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=actions]').textContent"),'');
 }));
 
 test('a mismatched status receipt keeps custody and another actor cannot adopt its request',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate("(async()=>{operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-facility-ops=record]'));lost=true;document.querySelector('[data-facility-ops=record]').click();await until(()=>errors.length===1);changedReceipt=true;document.querySelector('[data-facility-ops=status]').click();await until(()=>errors.length===2);})()");
+ await evaluate("(async()=>{operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-facility-ops=record]'));lost=true;document.querySelector('[data-facility-ops=record]').click();await until(()=>errors.length===1);changedReceipt=true;document.querySelector('[data-facility-ops=status]').click();await until(()=>errors.length===2);})()");
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=pending]').hidden"),false);
  assert.match((await evaluate('errors'))[1],/original facility action/);
  await evaluate("identity='another-synthetic-operator';operations.reset();operations.load()");
@@ -169,14 +173,14 @@ test('a mismatched status receipt keeps custody and another actor cannot adopt i
 
 test('a canonical preview cannot replace the selected existing physical facility',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate("(async()=>{operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');changedPreviewFacility=true;document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>errors.length||document.querySelector('[data-facility-ops=record]'));})()");
+ await evaluate("(async()=>{operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');changedPreviewFacility=true;document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>errors.length||document.querySelector('[data-facility-ops=record]'));})()");
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=record]')===null"),true);
  assert.match((await evaluate('errors'))[0],/exact facility request/);
 }));
 
 test('physical activity opens the backend-selected existing source ledger for contract allocations',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate("(async()=>{operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-allocation]'));document.querySelector('[data-facility-allocation]').click();})()");
+ await evaluate("(async()=>{operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-allocation]'));document.querySelector('[data-facility-allocation]').click();})()");
  assert.deepEqual(await evaluate('openedLedgers'),['synthetic-source-ledger']);
  assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/record').length"),0);
 }));
@@ -221,7 +225,7 @@ for(const knownAt of [undefined,null,'synthetic-invalid-instant'])test('facility
  await evaluate(setup);
  await evaluate(`reply.context.knownAt=${JSON.stringify(knownAt)};operations.load().catch(error=>errors.push(error.message))`);
  assert.equal(await evaluate('errors.length'),1);
- assert.equal(await evaluate("document.querySelector('[data-facility-ops=facility]').options.length"),1);
+ assert.equal(await evaluate("rows().length"),0);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=context]').textContent"),'');
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=context]').title"),'');
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=inspection]').textContent"),'');
@@ -229,7 +233,7 @@ for(const knownAt of [undefined,null,'synthetic-invalid-instant'])test('facility
 
 for(const changed of ['changedReadFacility','changedFormFacility'])test('facility inspection refuses '+changed+' instead of displaying another asset',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate(`(async()=>{window.${changed}=true;const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>errors.length||!facility.disabled);})()`);
+ await evaluate(`(async()=>{window.${changed}=true;await choose('synthetic-facility');await until(()=>errors.length>0);})()`);
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=inspection]').textContent"),'');
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=actions]').textContent"),'');
  assert.match((await evaluate('errors'))[0],/selected facility|exact facility/i);
@@ -237,7 +241,7 @@ for(const changed of ['changedReadFacility','changedFormFacility'])test('facilit
 
 test('a checked absent receipt can dismiss a stale uncertain request locally after explicit confirmation',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  await evaluate(setup);
- await evaluate("(async()=>{operations.show('activity');const facility=document.querySelector('[data-facility-ops=facility]');facility.value='synthetic-facility';facility.dispatchEvent(new Event('change'));await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-facility-ops=record]'));lost=true;document.querySelector('[data-facility-ops=record]').click();await until(()=>errors.length===1);})()");
+ await evaluate("(async()=>{operations.show('activity');await choose('synthetic-facility');await until(()=>!!document.querySelector('[data-facility-command=activity]'));document.querySelector('[data-facility-command=activity]').click();pick('port','port-1');pick('quantity','20');pick('evidence','Synthetic observed flow');pick('operationEffectiveAt','2032-03-14T08:00:00');document.querySelector('[data-facility-ops=editor]').requestSubmit();await until(()=>!!document.querySelector('[data-facility-ops=record]'));lost=true;document.querySelector('[data-facility-ops=record]').click();await until(()=>errors.length===1);})()");
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=dismiss]').disabled"),true);
  await evaluate("(async()=>{noReceipt=true;document.querySelector('[data-facility-ops=status]').click();await until(()=>!document.querySelector('[data-facility-ops=dismiss]').disabled);staleRetry=true;document.querySelector('[data-facility-ops=retry]').click();await until(()=>errors.length===2);})()");
  assert.equal(await evaluate("document.querySelector('[data-facility-ops=pending]').hidden"),false);
@@ -248,4 +252,48 @@ test('a checked absent receipt can dismiss a stale uncertain request locally aft
  assert.match(await evaluate('dismissWarning'),/prove.*absen|prove.*no fact/i);
  assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/record').length"),2);
  assert.equal(await evaluate("calls.at(-1).path"),'facilities/operations/read','physical records refresh before another review is available');
+}));
+
+test('the facility directory is a table of each facility state, and an opened facility draws its tiles, path and ratchets',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ await evaluate(setup);
+ await evaluate(`(async()=>{
+  const summary={quantity:'synthetic_quantity',minimum:'0',maximum:'1000',rulesRevision:2,points:['SYN-PIPE / STOR-A'],assessment:'breached',breaches:2,closing:'1010',headroom:'-10',fillPercent:'101',
+   fillPolicy:'storage_fill_percent_half_even_1_v1',measuredThrough:'2032-03-14T10:00:00.000000Z',plan:'reassessment_required',source:'exact',reason:null};
+  reply.facilities=[{...reply.facilities[0],summary,unavailable:null},
+   {id:'restricted-facility',label:'Restricted facility',versionId:'restricted-version',revision:1,summary:null,unavailable:'This operation requires current authority over the complete physical facility and exact references.'}];
+  reply.summary=summary;
+  reply.drawing={quantity:'synthetic_quantity',ratchets:{rulesRevision:2,bands:[{lower:'0',upper:'1000',injectionPerHour:'25',withdrawalPerHour:'40'}]},
+   measured:{from:'2032-03-14T08:00:00.000000Z',through:'2032-03-14T10:00:00.000000Z',rulesRevision:2,minimum:'0',maximum:'1000',edges:['1000'],intervals:[
+    {from:'2032-03-14T08:00:00.000000Z',through:'2032-03-14T09:00:00.000000Z',opening:'990',closing:'3010/3',injectionPerHour:'40/3',withdrawalPerHour:'0',breach:'Inventory above maximum'},
+    {from:'2032-03-14T09:00:00.000000Z',through:'2032-03-14T10:00:00.000000Z',opening:'3010/3',closing:'1010',injectionPerHour:'20/3',withdrawalPerHour:'0',breach:'Inventory above maximum'}]},plan:null};
+  await operations.load();await until(()=>rows().length===2);
+ })()`);
+ const table=await evaluate("document.querySelector('[data-facility-ops=directory]').textContent");
+ for(const shown of [/Synthetic storage/,/SYN-PIPE \/ STOR-A/,/1010/,/101%/,/2 breached intervals/,/Reassessment required/,/Restricted facility/,/Unavailable/])assert.match(table,shown);
+ assert.equal(await evaluate("document.querySelector('[data-facility-ops=new]').textContent"),'New facility definition');
+ assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/read').length"),0,'Listing facilities reads no facility until a row is opened.');
+ await evaluate("(async()=>{await choose('synthetic-facility');await until(()=>!!document.querySelector('.facility-tiles'));})()");
+ const tiles=await evaluate("document.querySelector('.facility-tiles').textContent");
+ for(const shown of [/Closing level\s*1010\s*synthetic_quantity/,/Headroom to maximum\s*-10\s*synthetic_quantity/,/Fill\s*101%/,/Assessment\s*2 breached intervals/,/Plan\s*Reassessment required/])assert.match(tiles,shown);
+ assert.equal(await evaluate("document.querySelector('.facility-tile[data-state=danger]').textContent"),'Assessment2 breached intervals');
+ assert.equal(await evaluate("document.querySelectorAll('.facility-insight svg.storage-chart').length"),2,'The measured path and the ratchets are drawn; no plan path without a plan.');
+ assert.equal(await evaluate("document.querySelectorAll('.facility-insight .storage-breach').length"),2,'Each breached interval is marked.');
+ assert.match(await evaluate("document.querySelector('.facility-insight').textContent"),/Ratchets · flow limits by inventory · rule revision 2/);
+ assert.equal(await evaluate("document.querySelector('[data-facility-ops=directory] .tabulator-row[data-row-key=\"synthetic-facility\"]').getAttribute('aria-selected')"),'true');
+ await evaluate("(async()=>{document.querySelector('[data-facility-ops=new]').click();await until(()=>!document.querySelector('.facility-insight'));})()");
+ assert.equal(await evaluate("calls.filter(call=>call.path==='facilities/operations/read').length"),1,'A new definition reads no facility.');
+ assert.deepEqual(await evaluate('errors'),[]);
+}));
+
+test('opening a facility keeps the table and its filter, and opening the open row again reads nothing more',browser,()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
+ await evaluate(setup);
+ await evaluate("(async()=>{reply.facilities.push({id:'another-synthetic-facility',label:'Another physical facility',versionId:'another-version',revision:1});await operations.load();await until(()=>rows().length===2);})()");
+ await evaluate("(async()=>{const search=document.querySelector('[data-facility-ops=directory] .table-search');search.value='Another';search.dispatchEvent(new Event('input',{bubbles:true}));await until(()=>rows().length===1);})()");
+ await evaluate("(async()=>{await choose('another-synthetic-facility');await until(()=>calls.filter(call=>call.path==='facilities/operations/read').length===1&&!!document.querySelector('[data-facility-command]'));})()");
+ assert.deepEqual(await evaluate('rows()'),['another-synthetic-facility'],'The table is updated in place, so its filter still holds after the facility opens.');
+ assert.equal(await evaluate("document.querySelector('[data-facility-ops=directory] .table-search').value"),'Another');
+ const before=await evaluate("calls.length");
+ await evaluate("(async()=>{await choose('another-synthetic-facility');await new Promise(resolve=>setTimeout(resolve,200));})()");
+ assert.equal(await evaluate("calls.length"),before,'Opening the open row again reads neither the directory nor the facility.');
+ assert.deepEqual(await evaluate('errors'),[]);
 }));

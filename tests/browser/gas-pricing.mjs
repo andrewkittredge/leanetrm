@@ -1,3 +1,4 @@
+import {scheduleCells} from './position-schedules.mjs';
 import {chooseCalendars} from './side-calendars.mjs';
 import {newTrade} from './new-trade.mjs';
 import {blotterAt,decemberClose,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
@@ -55,8 +56,8 @@ export async function run(actions){
  await wait("!!document.querySelector('#position-details .ticket-tab[data-tab=\"floating-2\"]')",30000);
  await click('#position-details .ticket-tab[data-tab="floating-2"]');
  const rows='#position-details .side-schedule-inspection .inspection-rows';
- await wait(`document.querySelector(${q(rows)})?.textContent.includes('Source quantity: 9,000')`,30000);
+ await wait(`document.querySelector(${q(rows)})?.textContent.includes('9,000')`,30000);
  await check('the five-entry booking shows its signed band quantity and scheduled source',
-  `(()=>{const row=[...document.querySelectorAll(${q(rows+' tbody tr')})].find(r=>r.querySelector('td')?.textContent.includes('Jan 14, 2021'));return row?.textContent.includes('-1,000')&&row.textContent.includes('part of the day quantity')&&row.textContent.includes('Source quantity: 9,000 · scheduled');})()`,
-  `[...document.querySelectorAll(${q(rows+' tbody tr')})].map(r=>r.textContent)`);
+  `${scheduleCells('#position-details',['Delivery from','Quantity','Quantity basis','Source quantity','Source'])}.some(([from,quantity,basis,source,states])=>from.includes('Jan 14, 2021')&&quantity==='-1,000'&&basis==='part of the day quantity'&&source==='9,000'&&states==='Scheduled')`,
+  scheduleCells('#position-details',['Delivery from','Quantity','Quantity basis','Source quantity','Source']));
 }
