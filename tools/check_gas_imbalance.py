@@ -347,6 +347,8 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert first['settlementId'] != second_half['settlementId']
         # Cash settled for a day on or after the effective day refuses the amendment, as any recorded payment does (D475).
         terms, held = booked('daily_imbalance_v1')
+        # A working read certifies the booked revision's knowledge before cash is recorded against it.
+        c.call('gas/payments/read', dict(context=after, tradeId=held['tradeId'], bindingId=held['instrumentId']))
         runtime_query(query, manifest, "SELECT security.record_gas_cash_settlement('" + cat + "','" + json.dumps(dict(
             operationId=str(uuid4()), tradeId=held['tradeId'], expectedRevision=1, sourceSlot=0, month='2021-01-01', paidAt='2021-01-05T01:00:00Z',
             currency=CURRENCY, amount='100', toUs=[dict(occurrence=2, amount='100')], byUs=[])) + "'::jsonb,'2021-01-05T08:00:00Z');")
