@@ -135,7 +135,7 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
-    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time the streamed Blotter against trading/workspace in the seeded standard example, then with one twenty-year hourly PPA, and write a JSON report to --output')
+    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
     parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
@@ -1636,7 +1636,7 @@ def main():
                 print(json.dumps(run_benchmark(url,query,dotnet,child.pid),indent=2),flush=True)
             elif args.blotter_stream_benchmark:
                 from benchmark_blotter_stream import run_benchmark as run_blotter_stream_benchmark
-                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve(),browser=args.browser)
             elif args.usage_benchmark:
                 from benchmark_usage import run_benchmark as run_usage_benchmark
                 print(json.dumps(run_usage_benchmark(url,query,psql,manifest,app_env,dotnet,child.pid),indent=2),flush=True)
@@ -1648,7 +1648,7 @@ def main():
                 check_close_risk(url,query,manifest,dotnet,temporary,app_env,psql,env)
             elif args.ppa_bookings_check:
                 from check_ppa_portfolio import run_checks as check_ppa_portfolio
-                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env)
+                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env,psql,env)
                 from check_ppa_bookings_http import run_checks as check_ppa_bookings_http
                 check_ppa_bookings_http(url,query,manifest,benchmark=args.ppa_http_benchmark,api_pid=child.pid,dotnet=dotnet)
                 from check_ppa_ui_http import run_checks as check_ppa_ui_http

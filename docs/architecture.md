@@ -1,5 +1,11 @@
 # Architecture and domain contracts
 
+D484 permits bounded PPA calculation workers within one admitted Blotter read.
+Database hydration and discount-provider evidence remain sequential. Workers
+own valuation sessions and retain each instrument's repeated bindings together;
+the aggregate work limit, exact inputs and final authority check still cover
+the whole request. See the [decision](decisions.md#d484--bounded-ppa-pricing-workers-within-one-admitted-blotter-read).
+
 D481: a gas service account is one pipeline pool for its trade's life; an
 amendment records its continuation onto the successor obligation in the same
 pool, or refuses, and the head's bindings decide which of its obligations acts
