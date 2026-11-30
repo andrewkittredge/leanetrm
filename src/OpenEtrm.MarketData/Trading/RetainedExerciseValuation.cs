@@ -48,7 +48,8 @@ internal sealed class RetainedExerciseValuation
         foreach (var contribution in side.Execution.Contributions)
         {
             var output = program.Document.Instructions[contribution.Instruction].Output;
-            var row = byOccurrence[output.PaymentOrdinal!.Value];
+            // An occurrence wholly outside the binding's coverage belongs to another binding.
+            if (!byOccurrence.TryGetValue(output.PaymentOrdinal!.Value, out var row)) continue;
             var amount = (row.Expected?.Add(row.Paid) ?? row.Unrealized ??
                 throw new MarketDataException("exercise_right", "An exercise right requires an assessed row amount.")).Ratio;
             var certain = IsCertain(contribution.Amount.States[0].Prices);
@@ -161,7 +162,7 @@ internal sealed class RetainedExerciseValuation
 
     internal static MarkScope Scope(RetainedGasInstrument instrument, MarketSnapshot snapshot, DateTimeOffset at, PhysicalCashState held)
     {
-        var rights = instrument.Rights;
+        ImmutableArray<ExerciseRight> rights = [..instrument.Rights.Select(right => right.Governed(held.Coverage))];
         var decisions = ExerciseDecisions.Resolve(rights, instrument.Members, held, snapshot, at);
         DateTimeOffset? firstEvent = null;
         void Boundary(DateTimeOffset boundary)
@@ -177,7 +178,7 @@ internal sealed class RetainedExerciseValuation
             Boundary(next);
         }
         foreach (var election in held.Elections) Boundary(election.EffectiveAt);
-        var entryDays = EntryQuantities.ForMembers(instrument.Members, held, rights: instrument.Rights);
+        var entryDays = EntryQuantities.ForMembers(instrument.Members, held, rights: rights);
         var used = new HashSet<(ExerciseGroupKey Group, CurveKey Curve, DateOnly Month)>();
         var lookupIndex = instrument.PriceLookups.ToLookup(l => (l.Market, l.Contract.DeliveryFrom, l.Contract.DeliveryTo));
         for (var slot = 0; slot < instrument.Members.Length; slot++)

@@ -9324,3 +9324,51 @@ Rejected. One settlement of a cut month on the head binding: it would settle
 the kept binding's days on the successor's terms. Treating a mid-month
 successor as a new term with an unassessed opening month: the account and its
 pool continue (D481), so its real imbalance would be dropped.
+
+## D495 — Exercise and daily quantity rights carry across a running amendment
+
+Extends D448, D457, D470 and D490. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an exercise right,
+a daily quantity right or a recorded election.
+
+Each binding keeps the exercise groups and swing days its coverage holds, with
+their elections, and is valued over them alone. A swing right with daily limits
+only carries: the kept binding keeps its days before the effective day, and the
+successor's restated right carries the days its own schedule derives from that
+day. An exercise group wholly before or wholly from the effective day carries;
+a daily group always does.
+
+The amendment refuses with `gas_amendment_rights` when a delivery-month
+exercise group, or a swing period coupled by a total or a changed-day count
+(the delivery month or the whole term), holds days on both sides of the
+effective day: one decision or one budget binds all of those days. It refuses
+with `gas_amendment_elected` when an election for a swing day on or after the
+effective day, or for an exercise group holding such a day, has not been
+withdrawn, that is when its latest revision states a quantity or an outcome.
+Withdrawing it lifts the refusal; earlier elections stay with the kept binding.
+The writer reads every recorded election; a pinned eligibility read reads those
+its knowledge cutoff holds, as for payments (D475).
+
+`security.record_gas_swing_elections` and
+`security.record_gas_exercise_elections` accept any binding of the head
+revision, as recorded payments and settlements do, and refuse a day or a group
+outside that binding's coverage (`swing_election` on `day`, `exercise_election`).
+An election command's reference to its trade revision names a binding of that
+revision, as a settlement's does; every existing command already names one.
+The exercise read, the ticket's exercise periods and a risk worker's read of
+rights terms accept any binding of the head revision; the ticket lists only the
+binding's own groups. Portfolio risk prepares the rights of each binding of a
+trade. The deal ticket offers the running amendment to a trade with a recorded
+swing election.
+
+Valuation refuses a binding whose coverage cuts an exercise group or a coupled
+swing period (`physical_lifecycle_coverage`) and otherwise values that
+binding's own groups and days. A payment over days on both sides contributes
+the share of the binding's days, as before (D470). A binding that governs none
+of a swing right's days refuses with the same code: no supported valuation
+states it.
+
+Rejected. Moving elections to the successor: an election is a recorded fact of
+the instrument it was made under. Dividing a coupled total or count between the
+bindings by days: the owner selected an explicit statement of each part, a
+later increment.

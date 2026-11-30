@@ -457,8 +457,18 @@ binding is a position, valued over its own days.
 
 Refused by name: a trade with a quantity recorded on or after the effective
 day, a payment, a cash determination for a day on or after it, delivery
-operations, facility or transport links, an exercise or quantity right, or an
-effective day inside a row of a retained charge.
+operations, facility or transport links, or an effective day inside a row of a
+retained charge.
+
+Exercise and daily quantity rights run on across an amendment (D495). Each
+binding keeps the exercise groups and swing days its coverage holds, with their
+elections, and records new elections only for them; the successor's restated
+right takes the days its own schedule derives from the effective day. A
+delivery-month exercise group, or a swing month or term coupled by a total or a
+changed-day count, that holds days on both sides of the effective day refuses
+the amendment (`gas_amendment_rights`). So does an election that has not been
+withdrawn for a swing day on or after the effective day or for an exercise
+group holding such a day (`gas_amendment_elected`).
 
 An imbalance cash-out runs on across an amendment (D490). Each binding values
 its own gas days from the statements of its obligation's service accounts,

@@ -111,6 +111,7 @@ internal static partial class GasSwingChecks
         RetainedQuantityScaling();
         RetainedSelectionAndCoverage(f, terms, instrument, marks);
         RetainedCashoutCoverage();
+        RetainedRightCoverage(f, marks);
         RetainedEndpointAccounting(f, instrument);
         Console.WriteLine("PASS retained quantity swing: exact Trade and Side scaling, mixed monthly strips, temporal selection, earned cash, withdrawal, incomplete coverage, risk and P&L");
     }
@@ -284,6 +285,35 @@ internal static partial class GasSwingChecks
             "An assessed balance clears only its own reason on the missing commercial day.");
 
         RetainedScenarioCoverage(f, instrument, terms, fact);
+    }
+
+    // D495: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
+    // of the cut, divide exactly, so complementary bindings add up to the uncut right. A cut coupled period refuses.
+    private static void RetainedRightCoverage(HeldFixture f, ExerciseMarks marks)
+    {
+        var days = f.Terms.Days;
+        var end = days[^1].Day.AddDays(1);
+        var monthly = QuantityTerms(f) with { Period = SwingQuantityRight.Month, ChangeCount = 1, CountRule = SwingQuantityRight.DiffersFromBase };
+        ImmutableArray<SwingElection> elections = [f.Elect(0, "1050")];
+        InstrumentValuation Value(SwingQuantityRight terms, DeliveryDayCoverage? coverage) =>
+            f.Inspect(f.State(elections, coverage: coverage), f.Before, Expanded(f, terms, marks: marks));
+        // Daily limits cut after the first day; monthly counts cut at 1 February, between their periods.
+        foreach (var (terms, cut) in new[] { (QuantityTerms(f), days[1].Day), (monthly, days[2].Day) })
+        {
+            var whole = Value(terms, null);
+            var kept = Value(terms, new(days[0].Day, cut));
+            var successor = Value(terms, new(cut, end));
+            Require(kept.PresentValue.Add(successor.PresentValue) == whole.PresentValue &&
+                kept.QuantitySwing!.Counted!.Add(successor.QuantitySwing!.Counted!) == whole.QuantitySwing!.Counted &&
+                kept.QuantitySwing.Days.Select(d => d.Day.Day).SequenceEqual(days.Select(d => d.Day).Where(d => d < cut)) &&
+                successor.QuantitySwing.Days.Select(d => d.Day.Day).SequenceEqual(days.Select(d => d.Day).Where(d => d >= cut)) &&
+                kept.QuantitySwing.Days[0].Election == elections[0],
+                "Each binding values its own swing days once; together they are worth the uncut right.");
+        }
+        Refuse("physical_lifecycle_coverage", () => Value(monthly, new(days[0].Day, days[1].Day)));
+        Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f) with { Upper = R(31, 10), TotalBasis = SwingQuantityRight.PerPeriod },
+            new(days[0].Day, days[2].Day)));
+        Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f), new(end, end.AddDays(3))));
     }
 
     private static void RetainedScenarioCoverage(GasImbalanceLifecycleChecks.CashoutValuationFixture f,

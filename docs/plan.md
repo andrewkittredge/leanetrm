@@ -15,7 +15,14 @@ D490 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
 accounts of its own obligation and those carried onto it, and a mid-month
 successor continues a month-to-date balance from the day before its first.
-Remaining, in order: exercise and swing rights.
+
+D495 carries exercise and daily quantity rights across a running amendment.
+Each binding keeps the exercise groups and swing days it governs, with their
+elections, and is valued over them. An exercise group or a swing period coupled
+by a total or a changed-day count that the effective day would cut still
+refuses, as does an election that has not been withdrawn from the days the new
+terms take over. Remaining: dividing a coupled swing period at the effective
+day, with each part stated explicitly.
 
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
@@ -89,8 +96,9 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D488 carries a charge cut between its
-rows, D489 shows a payment across a binding's edge and D490 carries an
-imbalance cash-out. Remaining: carrying rights across an amendment.
+rows, D489 shows a payment across a binding's edge, D490 carries an
+imbalance cash-out and D495 carries rights whose periods the effective day does
+not cut. Remaining: dividing a coupled swing period at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

@@ -173,7 +173,7 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                         throw PhysicalDeliveryQuantities.Invalid("Each reported quantity entry requires exactly its source's days and compatible delivery states.");
                 }
             }
-            var rights = retained.Rights;
+            ImmutableArray<ExerciseRight> rights = [..retained.Rights.Select(right => right.Governed(state.Coverage))];
             var decisions = rights.IsEmpty && state.Elections.IsEmpty ? null :
                 ExerciseDecisions.Resolve(rights, retained.Members, state, context.Snapshot, context.UnitEvaluation.CalculationAt);
             var cashAutomaticSlots = rights.Where(r => r.Settlement == ExerciseSettlement.CashAutomatic)
