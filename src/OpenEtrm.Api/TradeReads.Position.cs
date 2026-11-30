@@ -87,7 +87,7 @@ public sealed partial class TradeReads
             "delivery","custody",position.Physical.Text("custody_point_name"),[new("crude_delivery_cash_v1","Delivery & cash",true)],ct);
     Task<PhysicalDeliveryView> LngDelivery(NpgsqlConnection connection,TradingView view,LngPosition position,CancellationToken ct)=>
         PhysicalDeliveryViews.Contract(connection,database,view.CalculationFrame,position.Fact(),position.TotalQuantity,position.Head.Text("direction"),
-            "cargo","lng_custody",position.Physical.Text("discharge_custody_name"),[new("lng_actuals","Cargo actuals & reconciliation",false)],ct);
+            "cargo","lng_custody",position.Physical.Text("discharge_custody_name"),[new("lng_actuals","Cargo certificates & cash",position.Terms(Guid.Empty).Profile==OpenEtrm.MarketData.Lng.LngCargoCash.Profile)],ct);
     static string CrudeProfileName(CrudePosition position)=>PhysicalCrudeStore.ProfileName(
         position.Head.TryGetProperty("request",out var request)&&request.TryGetProperty("profile",out var profile)?profile.GetString():null);
     async Task<object> CrudeTerms(NpgsqlConnection connection,TradingView view,CrudePosition position,CancellationToken ct)
