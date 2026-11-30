@@ -1,5 +1,18 @@
 # Common physical delivery view (D343)
 
+## Current scope and schedule tables
+
+The [certified LNG cash profile](lng-certified-cash.md) now records custody
+certificates and cash separately from this retained-schedule projection.
+Forecast-only cargo bookings keep their original behavior. Broader logistics and
+in-term LNG valuation remain open.
+
+Cross-month table and pivot presentation from
+[#405](https://github.com/zerodrift/leanetrm/pull/405) and
+[#408](https://github.com/zerodrift/leanetrm/pull/408) is merged through
+[#409](https://github.com/zerodrift/leanetrm/pull/409). It changes inspection,
+not the underlying physical quantities or cash contracts.
+
 `PhysicalDeliveryView` is the managed read contract consumed by the operations
 grid. Gas, crude and LNG supply it through their existing authorized reads. It
 projects retained schedule geometry and source records; it adds no persistence
@@ -27,7 +40,7 @@ Unimplemented capabilities display TBD and create no operation buttons.
 | --- | --- | --- |
 | Gas | Retained gas-day quantity outputs, absolute booked membership scale, native operational projection and nominated/confirmed/scheduled/allocated heads | Existing manual workflow and its native permissions; live connectivity is TBD |
 | Crude | One retained whole-window standard-volume total; exact custody reference and independent physical direction | Existing receipt, inventory, dispatch and cash workflow remains separate below the grid |
-| LNG | One retained cargo window from loading start through discharge end, with the booked discharge-energy total and discharge custody reference | Delivery inspection; cargo actuals and reconciliation remain TBD |
+| LNG | One retained cargo window from loading start through discharge end, with the booked discharge-energy total and discharge custody reference | Forecast inspection plus separate certified-cargo Delivery/Billing operations; the grid does not replace forecast energy with actuals |
 
 `PhysicalDeliverySchedule.ReadLiteralQuantities` shares the extraction of exact
 retained quantity-output cells among these consumers. It applies the explicit
