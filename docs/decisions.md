@@ -9621,3 +9621,26 @@ observed product-stage arrival intervals, full-grid paint and ticket readiness.
 Performance and memory qualification must name the exact workload, artifacts,
 environment and limits; synthetic measurements do not establish hosted latency
 or concurrent-user capacity.
+
+## D496 — A delivery operations read states an undelivered day's balance unassessed
+
+Extends D480 and D481. Service terms may hold a gas day that their account's
+obligation does not deliver: an account opened on a side that starts later, or
+one whose obligation's binding does not govern the day. A delivery operations
+read states the balance of each visible account for the day it reads (D480).
+For such a day the account has no source, and the read now states its balance
+unassessed, with the refusal "The account's obligation delivers no gas on this
+day, so its balance is unassessed.", as it does for a missing statement.
+Before, the whole read refused with `gas_operations_scope` (or
+`gas_operations_binding`), including a read of another trade that only saw the
+account. `security.gas_service_day_source` answers the question: it proves
+authority over the obligation's trade as `security.gas_service_source` does,
+and returns no source when the obligation's binding of the head delivers nothing
+that day. Every operation still asks `security.gas_service_source` and refuses
+such a day.
+
+Rejected. Refusing service terms that run beyond the days their obligation
+delivers: the terms are the pipeline account's, which D481 carries across
+bindings. Limiting a read that names no binding to the trade's own accounts:
+D480 keeps that read unchanged, and an imbalance transfer may name a
+counterparty's account of another trade.

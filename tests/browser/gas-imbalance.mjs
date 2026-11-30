@@ -27,9 +27,14 @@ export async function run(actions){
  const saved=await evaluate('window.cashoutBooking');
  await check('the ticket books a complete cash-out pair','window.cashoutBooking.receipt.revision===1');
  const position=`#desk-positions [data-row-key="${saved.receipt.tradeId}:${saved.receipt.instrumentId}"] .desk-reference`;
+ // The booked trade opens in the Details pane. Its reference finds its row however many trades the Blotter holds: the grid draws only the rows in view.
+ const referenceControl='#position-details-head .side-panel-reference';
+ await wait(`document.querySelector(${q(referenceControl)})?.checkVisibility()&&`+idle,60000);
+ const reference=await evaluate(`document.querySelector(${q(referenceControl)}).textContent`);
  async function open(){
   await command('Page.navigate',{url});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);
-  await blotterAt(actions,ended);await wait(`!!document.querySelector(${q(position)})&&`+idle,30000);await click(position);await openBookedSchedules(actions);
+  await blotterAt(actions,ended);await set('#blotter-filters .table-search',reference);
+  await wait(`document.querySelector(${q(position)})?.checkVisibility()&&`+idle,30000);await click(position);await openBookedSchedules(actions);
   await wait(`document.querySelector(${q(bookedTicket+' [data-tab="imbalance"]')})?.checkVisibility()`,30000);
   await click(bookedTicket+' [data-tab="imbalance"]');
  }

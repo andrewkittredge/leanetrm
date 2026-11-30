@@ -495,6 +495,21 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 statement(after, trade_id, 2, own, d, balance)
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
         edge('a cash-out that starts on the effective day leaves its opening month unassessed', started_cashout)
+        # Service terms may hold a day their obligation does not deliver. A read of that day states the account's balance
+        # unassessed with its reason, and a read of another trade is not refused because of it (D496).
+        def undelivered_day():
+            early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}
+            gas = {**body['physicalSides'][0], 'deliveryFrom': '2021-01-03', 'deliveryTo': '2021-01-05'}
+            _, held = booked('daily_imbalance_v1', [early, gas])
+            own = account(second, held['tradeId'], 1, 'legal_entity', 'synthetic-undelivered-account', '2021-01-01', '2021-01-05', on='2021-01-03')
+            _, other = booked('daily_imbalance_v1')
+            for trade_id in [held['tradeId'], other['tradeId']]:
+                read = c.call('gas/operations/read', dict(context=second, tradeId=trade_id, day='2021-01-01'))
+                stated = [b for b in read['balances'] if b['accountId'] == own[0]]
+                assert len(stated) == 1 and stated[0]['amount'] is None and 'delivers no gas' in stated[0]['refusal'], (trade_id, read['balances'])
+            delivered = c.call('gas/operations/read', dict(context=second, tradeId=held['tradeId'], day='2021-01-03'))
+            assert next(b for b in delivered['balances'] if b['accountId'] == own[0])['refusal'] == 'A missing balance statement is unassessed, never zero.', delivered['balances']
+        edge('an account whose obligation delivers nothing on the day read is unassessed that day', undelivered_day)
         assert not edges, '\n'.join(edges)
     try:
         amendment_checks()
