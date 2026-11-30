@@ -2,12 +2,43 @@
 from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
+import json
+from contextlib import contextmanager
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
 
-def run_checks(url, query, manifest, *, run_worker):
+@contextmanager
+def browser_prices(query):
+    """Publish only the fixed synthetic assessment used by this owned browser run."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    from crude_fixture import CAT, REVISION
+    token=uuid4().hex
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args): pass
+        def do_POST(self):
+            if self.path!='/'+token or self.headers.get('Content-Length')!='2':
+                self.send_error(400);return
+            value=self.rfile.read(2).decode()
+            if value not in ('74','72'):
+                self.send_error(400);return
+            try:
+                query(f"""INSERT INTO market_data.observations SELECT catalog_id,gen_random_uuid(),definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
+                 source_code,source_event_id,'browser_{uuid4().hex}',role,'final',observed_at,clock_timestamp(),{value},id
+                 FROM market_data.observations o WHERE(catalog_id,definition_revision_id,series_id)=('{CAT}','{REVISION}','90000000-0000-0000-0000-000000000052')
+                 AND NOT EXISTS(SELECT 1 FROM market_data.observations n WHERE(n.catalog_id,n.corrects_id)=(o.catalog_id,o.id));""")
+                self.send_response(204);self.end_headers()
+            except Exception:
+                self.send_error(500)
+    server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+    thread=Thread(target=server.serve_forever,daemon=True);thread.start()
+    try:yield f'http://127.0.0.1:{server.server_port}/{token}'
+    finally:server.shutdown();server.server_close();thread.join(timeout=5)
+
+
+def run_checks(url, query, manifest, *, run_worker, run_browser=None, run_assistant=None):
     c = PreviewClient(url)
     c.bootstrap()
     c.call('profile', {'profile': 'trader'})
@@ -117,6 +148,22 @@ def run_checks(url, query, manifest, *, run_worker):
     final_document, _ = command('document', '2021-02-01', 'synthetic_final_invoice', determinationIds=[final['eventId']], adjusts=[document['eventId']])
     final_view = read()
     assert final_view['cash']['payable'] == '-16000'
+    allocations = [dict(determinationId=provisional['eventId'], amount='-15000'), dict(determinationId=final['eventId'], amount='-1000')]
+    payment_request = dict(context={**operating, 'effectiveOn': '2021-02-01'}, tradeId=booked['tradeId'], expectedRevision=1,
+                           expectedVersion=final_view['state']['version'], operationId=str(uuid4()), businessKey='synthetic_allocated_payment',
+                           profile='crude_indexed_receipt_cash_v1', effectiveAt='2021-02-01T15:00:00Z', evidence='Synthetic bank transfer',
+                           amount='-16000', allocations=allocations)
+    for invalid in [dict(amount='-15999.99'), dict(allocations=[allocations[0], allocations[0]]),
+                    dict(allocations=[dict(determinationId=str(uuid4()), amount='-16000')]),
+                    dict(allocations=[dict(determinationId=provisional['eventId'], amount='-16000')])]:
+        cash.call('crude/indexed/payment/preview', {**payment_request, **invalid}, expected=422)
+    foreign = query(f"SELECT id FROM trading.crude_indexed_determinations WHERE trade_id<>'{booked['tradeId']}' ORDER BY id LIMIT 1")
+    cash.call('crude/indexed/payment/preview', {**payment_request, 'allocations':[dict(determinationId=foreign,amount='-16000')]}, expected=422)
+    payment, payment_request = command('payment', '2021-02-01', 'synthetic_allocated_payment', amount='-16000', allocations=allocations)
+    paid_view = read()
+    assert (paid_view['cash']['payable'], paid_view['cash']['receivable'], paid_view['cash']['paid']) == ('0', '0', '-76000')
+    assert len(paid_view['state']['cashPayments']) == 2, 'One external payment must remain one bank fact'
+    assert len(paid_view['state']['cashPayments'][-1]['allocations']) == 2
     correction_ids = [str(uuid4()) for _ in range(31)]
     query('BEGIN;'+''.join(f"""INSERT INTO market_data.observations SELECT catalog_id,'{new}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
       source_code,source_event_id,'final_correction',role,'final',observed_at,clock_timestamp(),72,id FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{old}');"""
@@ -124,14 +171,15 @@ def run_checks(url, query, manifest, *, run_worker):
     correction, _ = command('determination', '2021-02-02', 'synthetic_correction', receiptId=receipt['eventId'], stage='final', dueAt='2021-02-10T00:00:00Z')
     assert Decimal(correction['calculation']['data']['contribution']) == 2000
     command('document', '2021-02-02', 'synthetic_credit_note', determinationIds=[correction['eventId']], adjusts=[final_document['eventId']])
-    command('payment', '2021-02-02', 'synthetic_remaining_payment', determinationId=provisional['eventId'], amount='-14000')
     before_credit = read('2021-02-02')
-    assert (before_credit['cash']['payable'], before_credit['cash']['receivable'], before_credit['cash']['paid']) == ('-2000', '2000', '-74000')
-    command('credit_application', '2021-02-02', 'synthetic_apply_credit_one', payableId=provisional['eventId'], receivableId=correction['eventId'], amount='1000')
-    command('credit_application', '2021-02-02', 'synthetic_apply_credit_two', payableId=final['eventId'], receivableId=correction['eventId'], amount='1000')
+    assert (before_credit['cash']['payable'], before_credit['cash']['receivable'], before_credit['cash']['paid']) == ('0', '2000', '-76000')
+    command('payment', '2021-02-02', 'synthetic_refund', determinationId=correction['eventId'], amount='2000')
     settled = read('2021-02-02')
     assert (settled['cash']['payable'], settled['cash']['receivable'], settled['cash']['paid']) == ('0', '0', '-74000')
     assert settled['physical'] == dict(accepted='1000', remaining='0', owned='1000')
+    if run_assistant:
+        run_assistant(body)
+        correction_ids = json.loads(query(f"SELECT jsonb_agg(id ORDER BY observed_at)::text FROM market_data.observations o WHERE(catalog_id,definition_revision_id,series_id)=('{CAT}','{REVISION}','{actual['seriesId']}') AND NOT EXISTS(SELECT 1 FROM market_data.observations n WHERE(n.catalog_id,n.corrects_id)=(o.catalog_id,o.id))"))
     # Historical reads keep the accepted price evidence even after all 31 sources are corrected.
     selected = cash.call('market/context', dict(effectiveOn=final_view['context']['effectiveOn'], knownAt=final_view['context']['knownAt'], mode='at', selection='latest_correction'))['context']
     historic = cash.call('crude/indexed/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), tradeId=booked['tradeId']))
@@ -141,6 +189,10 @@ def run_checks(url, query, manifest, *, run_worker):
     assert historic_workbench['indexedCash']['cash'] == historic['cash']
     assert historic_workbench['indexedCash']['state']['determinations'] == historic['state']['determinations']
     cash.call('crude/indexed/receipt', receipt_request, expected=422)
+    cash.call('market/current', {})
+    selected = cash.call('market/context', dict(effectiveOn=paid_view['context']['effectiveOn'], knownAt=paid_view['context']['knownAt'], mode='at', selection='latest_correction'))['context']
+    paid_history = cash.call('crude/indexed/read', dict(context=dict(convention=operating['convention'], effectiveOn=selected['effectiveOn'], knowledgeMode='retained', retained=selected), tradeId=booked['tradeId']))
+    assert paid_history['cash'] == paid_view['cash'] and paid_history['state']['cashPayments'] == paid_view['state']['cashPayments']
     cash.call('market/current', {})
     assert cash.call('crude/indexed/determination', provisional_request) == provisional
     same = {**provisional_request, 'operationId': str(uuid4()), 'dueAt': '2021-02-02T00:00:00.000000+00:00'}
@@ -192,6 +244,28 @@ def run_checks(url, query, manifest, *, run_worker):
     command('fee_payment', '2021-01-15', 'synthetic_fee_received', target=small, invoiceId=fees[1], amount='0.01')
     fee_state = read('2021-01-15', small)
     assert fee_state['fee']['paid'] == '0.01' and fee_state['cash']['paid'] == '0', 'Fixed fee cash must not settle indexed consideration'
+    # A separate native case retains reviewed credits after allocated external cash.
+    credit_trade=cash.call('crude/book',{**body,'operationId':str(uuid4())})['tradeId']
+    cr,_=command('receipt','2021-01-15','synthetic_credit_receipt',target=credit_trade,quantity='1000',titleTransferred=True)
+    cp,_=command('determination','2021-01-15','synthetic_credit_original',target=credit_trade,receiptId=cr['eventId'],stage='provisional',dueAt='2021-02-02T00:00:00Z')
+    cd,_=command('document','2021-01-15','synthetic_credit_invoice',target=credit_trade,determinationIds=[cp['eventId']],adjusts=[])
+    cf,_=command('determination','2021-02-01','synthetic_credit_final',target=credit_trade,receiptId=cr['eventId'],stage='final',dueAt='2021-02-05T00:00:00Z')
+    assert cf['calculation']['data']['contribution']=='1000'
+    command('document','2021-02-01','synthetic_credit_document',target=credit_trade,determinationIds=[cf['eventId']],adjusts=[cd['eventId']])
+    contenders=[]
+    for n in range(2):
+        client=PreviewClient(url);client.bootstrap();client.call('profile',{'profile':'trader'})
+        request={**payment_request,'tradeId':credit_trade,'operationId':str(uuid4()),'expectedVersion':read(target=credit_trade)['state']['version'],
+                 'businessKey':f'synthetic_cash_race_{n}','amount':'-74000','allocations':[dict(determinationId=cp['eventId'],amount='-74000')]}
+        request.pop('previewHash',None)
+        review=client.call('crude/indexed/payment/preview',request);contenders.append((client,{**request,'previewHash':review['previewHash']}))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes=list(pool.map(lambda contender:issue(contender,'payment'),contenders))
+    assert len([r for r in outcomes if r is not None])==1,outcomes
+    gross=read(target=credit_trade)['cash'];assert (gross['payable'],gross['receivable'],gross['paid'])==('-1000','1000','-74000')
+    command('credit_application','2021-02-01','synthetic_reviewed_credit',target=credit_trade,payableId=cp['eventId'],receivableId=cf['eventId'],amount='1000')
+    cleared=read(target=credit_trade)['cash'];assert (cleared['payable'],cleared['receivable'],cleared['paid'])==('0','0','-74000')
+    print('PASS indexed allocations: gross conservation, cross-trade refusal, concurrent payment fence, retained history and separate reviewed credit',flush=True)
     # Two distinct receipt determinations cannot both take the first zero-cent
     # contribution. The second reviewer must accept the new cumulative penny.
     race_trade = cash.call('crude/book', {**small_body, 'operationId': str(uuid4())})['tradeId']
@@ -223,6 +297,10 @@ def run_checks(url, query, manifest, *, run_worker):
       RAISE EXCEPTION 'mismatched_quote_accepted';EXCEPTION WHEN foreign_key_violation THEN NULL;END;END$probe$;""")
     # A preliminary terminal head blocks finalisation, even with an older final
     # and a fully populated forecast curve. Accepted history keeps its old pins.
+    if run_browser:
+        with browser_prices(query) as control:
+            run_browser(control)
+        correction_ids = json.loads(query(f"SELECT jsonb_agg(id ORDER BY observed_at)::text FROM market_data.observations o WHERE(catalog_id,definition_revision_id,series_id)=('{CAT}','{REVISION}','{actual['seriesId']}') AND NOT EXISTS(SELECT 1 FROM market_data.observations n WHERE(n.catalog_id,n.corrects_id)=(o.catalog_id,o.id))"))
     preliminary = str(uuid4())
     query(f"""INSERT INTO market_data.observations SELECT catalog_id,'{preliminary}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
       source_code,source_event_id,'preliminary_correction',role,'preliminary',observed_at,clock_timestamp(),73,id FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{correction_ids[0]}');""")
@@ -238,7 +316,7 @@ def run_checks(url, query, manifest, *, run_worker):
     refused = cash.call('crude/indexed/determination/preview', next_request, expected=422)
     assert refused['code'] == 'crude_assessment_conflicting_heads', refused
     cash.call('profile', {'profile': 'risk'})
-    cash.call('crude/indexed/payment', {**combined_request, 'operationId': str(uuid4())}, expected=403)
+    cash.call('crude/indexed/payment', {**payment_request, 'operationId': str(uuid4())}, expected=403)
     print('PASS indexed crude: native retained booking, exact reference relationships and reload', flush=True)
     return booked
 
