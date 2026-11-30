@@ -10,6 +10,7 @@ from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers_sql, futures_brokers
 
 CONVENTION = 'futures_option_premium_v1'
 # Public specification facts: currency per option contract per unit of premium, and the premium tick.
@@ -47,7 +48,7 @@ def run_checks(url, query, manifest):
 
     def body(option, lots, premium, **changes):
         return {'operationId': str(uuid4()), **context, 'bookId': book, 'series': option['series'], 'definitionRevisionId': option['definitionRevisionId'], **side_lots(lots), 'premium': premium,
-                'premiumPaymentDate': '2026-10-19', 'premiumStyle': 'premium_paid_up_front', 'memo': 'Synthetic option booking', **parties, **changes}
+                'premiumPaymentDate': '2026-10-19', 'premiumStyle': 'premium_paid_up_front', 'memo': 'Synthetic option booking', **parties, **futures_brokers(parties), **changes}
 
     def stored(trade):
         return query(f"""SELECT concat_ws('|',trim_scale(r.lots),trim_scale(r.premium),r.premium_style,o.series_code,trim_scale(r.premium_quantity),p.payment_date,
@@ -129,8 +130,8 @@ def run_checks(url, query, manifest):
                       f"'https://exchange-preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);")
         query(f"""BEGIN;{setup}SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token}');
           DO $$ BEGIN
-            PERFORM security.book_futures_option('{manifest['catalogId']}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',1,1.25,'2026-10-19',
-              'premium_paid_up_front','{valuation}',NULL,'{CONVENTION}',NULL,NULL,NULL,'{json.dumps(parties)}'::jsonb);
+            PERFORM security.book_futures_option_with_brokers('{manifest['catalogId']}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',1,1.25,'2026-10-19',
+              'premium_paid_up_front','{valuation}',NULL,'{CONVENTION}',NULL,NULL,NULL,'{json.dumps(parties)}'::jsonb,'{futures_brokers_sql(json.dumps(parties))}'::jsonb);
             RAISE EXCEPTION 'Expected rejection';
           EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'{code}' THEN RAISE;END IF;END $$;ROLLBACK;""")
     expiry = query(f"SELECT expiry_at FROM ref_data.futures_option_series WHERE (catalog_id,revision_id,code)=('{reference[0]}','{reference[1]}','{lo['series']}');")
@@ -294,7 +295,7 @@ def run_lifecycle_checks(url, query, manifest):
 
     def booked(option, lots):
         return c.call('options/book', {'operationId': str(uuid4()), **context, 'bookId': book, 'series': option['series'], 'definitionRevisionId': option['definitionRevisionId'], **side_lots(lots),
-                                       'premium': '0.125', 'premiumPaymentDate': '2026-10-19', 'premiumStyle': 'premium_paid_up_front', **parties})['tradeId']
+                                       'premium': '0.125', 'premiumPaymentDate': '2026-10-19', 'premiumStyle': 'premium_paid_up_front', **parties, **futures_brokers(parties)})['tradeId']
 
     def event(path, trade, expected=200, **fields):
         return c.call('options/' + path, {'operationId': str(uuid4()), **context, 'tradeId': trade, **fields}, expected=expected)

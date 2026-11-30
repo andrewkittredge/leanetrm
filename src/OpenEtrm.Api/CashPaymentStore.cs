@@ -36,17 +36,24 @@ internal static class CashPaymentStore
         if(instrument.Id!=row.Id("instrument_id"))throw Error("The native cash identifier must equal its exact currency and due terms.");
         return instrument;
     }
-    internal static async Task<ImmutableDictionary<MeasureBinding,RecordedCashValuation>> Read(NpgsqlConnection connection,Guid catalog,
+    // A held cash membership: its owner, its cash definition and the signed amount it holds.
+    internal sealed record Held(AccountingPositionKey Position,Instrument Instrument,Quantity Quantity);
+    internal static Task<ImmutableDictionary<MeasureBinding,RecordedCashValuation>> Read(NpgsqlConnection connection,Guid catalog,
         InputFrame frame,MarketSnapshot snapshot,ImmutableArray<Trade> trades,CancellationToken ct)
     {
-        if(trades.IsDefault||frame.ContextId is not {} contextId||snapshot.Knowledge?.ContextId!=contextId||snapshot.ValuationAt!=frame.At)
+        if(trades.IsDefault)throw Error("Cash state requires the exact retained frame, knowledge context and held memberships.");
+        return Read(connection,catalog,frame,snapshot,[..trades.SelectMany(t=>t.Instruments.Select(b=>new Held(new(t.Id,b.Id,t.BookId),b.Instrument,b.Quantity)))],ct);
+    }
+    internal static async Task<ImmutableDictionary<MeasureBinding,RecordedCashValuation>> Read(NpgsqlConnection connection,Guid catalog,
+        InputFrame frame,MarketSnapshot snapshot,ImmutableArray<Held> holdings,CancellationToken ct)
+    {
+        if(holdings.IsDefault||frame.ContextId is not {} contextId||snapshot.Knowledge?.ContextId!=contextId||snapshot.ValuationAt!=frame.At)
             throw Error("Cash state requires the exact retained frame, knowledge context and held memberships.");
         await RequireBoundContext(connection,catalog,contextId,frame.At,ct);
         var knowledge=(await new KnowledgeResolver(catalog).Read(connection,contextId,ct)).Context;
         var cutoff=SchedulePreview.ParseAt(knowledge.KnownAt);
         if(cutoff!=snapshot.Knowledge.KnownAt||DateWorkspace.Date(knowledge.EffectiveOn)!=frame.BusinessDate)
             throw Error("Cash state coordinates must match the authorized retained read.");
-        var holdings=trades.SelectMany(t=>t.Instruments.Select(b=>(Trade:t,Binding:b))).ToArray();
         if(holdings.Length==0)
         {
             await RequireBoundContext(connection,catalog,contextId,frame.At,ct);
@@ -63,20 +70,19 @@ internal static class CashPaymentStore
             LEFT JOIN trading.knowledge_receipts k ON(k.catalog_id,k.publication_order)=(p.catalog_id,p.publication_order)
             WHERE m.catalog_id=$1 AND(m.trade_id,m.binding_id) IN(SELECT * FROM unnest($2::uuid[],$3::uuid[]))
             ORDER BY m.trade_id,m.binding_id,p.allocation_id,p.revision
-            """,[catalog,holdings.Select(h=>h.Trade.Id).ToArray(),holdings.Select(h=>h.Binding.Id).ToArray()],ct);
+            """,[catalog,holdings.Select(h=>h.Position.TradeId).ToArray(),holdings.Select(h=>h.Position.BindingId).ToArray()],ct);
         var grouped=rows.ToLookup(r=>new MeasureBinding(r.Id("trade_id"),r.Id("binding_id")));
         var result=ImmutableDictionary.CreateBuilder<MeasureBinding,RecordedCashValuation>();
         foreach(var held in holdings)
         {
-            var key=new MeasureBinding(held.Trade.Id,held.Binding.Id);var selected=grouped[key].ToArray();
-            if(selected.Length==0||selected.Any(r=>r.Id("book_id")!=held.Trade.BookId||r.Id("instrument_id")!=held.Binding.Instrument.Id||
-                new ReferenceKey(new(r.Id("reference_catalog_id"),r.Id("reference_revision_id")),r.Text("currency_code"))!=held.Binding.Instrument.Currency))
+            var owner=held.Position;var key=new MeasureBinding(owner.TradeId,owner.BindingId);var selected=grouped[key].ToArray();
+            if(selected.Length==0||selected.Any(r=>r.Id("book_id")!=owner.BookId||r.Id("instrument_id")!=held.Instrument.Id||
+                new ReferenceKey(new(r.Id("reference_catalog_id"),r.Id("reference_revision_id")),r.Text("currency_code"))!=held.Instrument.Currency))
                 throw Error("Every cash projection requires its exact visible native trade, binding, book, instrument and currency.");
-            if(held.Binding.Instrument is not CashPaymentInstrument cash||Materialize(selected[0]).EconomicIdentity!=cash.EconomicIdentity)
+            if(held.Instrument is not CashPaymentInstrument cash||Materialize(selected[0]).EconomicIdentity!=cash.EconomicIdentity)
                 throw Error("The held cash definition must retain its exact native due terms.");
-            var owner=new AccountingPositionKey(held.Trade.Id,held.Binding.Id,held.Trade.BookId);
-            var flows=selected.Where(r=>r.OptionalId("allocation_id") is not null).Select(r=>Flow(r,owner,held.Binding.Instrument.Currency)).ToImmutableArray();
-            result.Add(key,new(held.Trade,held.Binding.Id,flows,RecordedCashValuation.Policy,contextId,cutoff));
+            var flows=selected.Where(r=>r.OptionalId("allocation_id") is not null).Select(r=>Flow(r,owner,held.Instrument.Currency)).ToImmutableArray();
+            result.Add(key,new(owner,held.Instrument,held.Quantity,flows,RecordedCashValuation.Policy,contextId,cutoff));
         }
         await RequireBoundContext(connection,catalog,contextId,frame.At,ct);
         return result.ToImmutable();
@@ -88,8 +94,10 @@ internal static class CashPaymentStore
         var rows=await PreviewDatabase.Rows(connection,"SELECT v::text FROM security.read_cash_payment_ledger($1,$2,$3,$4::uuid[],$5::uuid[]) v",
             [catalog,context,frame.At,books.ToArray(),(object?)trades?.ToArray()??DBNull.Value],ct);
         if(rows.Length>20000)throw new MarketDataException("pnl_ledger_capacity","Choose a smaller scope for the complete known cash history.");
+        // A payment on a commission's cash binding is a commission payment, kept apart from economic cash (D496).
         return [..rows.Select(row=>Flow(row,new(row.Id("trade_id"),row.Id("binding_id"),row.Id("book_id")),
-                new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("currency_code"))))
+                new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("currency_code")))
+                with{Kind=row.GetProperty("commission").GetBoolean()?AccountingFlowKind.Commission:AccountingFlowKind.EconomicCash})
             .GroupBy(f=>f.AllocationId).Select(g=>g.MaxBy(f=>f.Revision)!).OrderBy(f=>f.AllocationId)];
     }
     private static AccountingFlow Flow(JsonElement row,AccountingPositionKey owner,ReferenceKey currency)=>

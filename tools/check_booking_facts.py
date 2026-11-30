@@ -3,7 +3,7 @@ from synthetic_side_calendars import all_dates_policy
 from datetime import datetime, timezone
 from uuid import uuid4
 from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers, futures_brokers_sql
 
 
 def run_checks(url,query=None,manifest=None,client=None,administrator=None):
@@ -12,7 +12,7 @@ def run_checks(url,query=None,manifest=None,client=None,administrator=None):
     context={'snapshotId':frame['id'],'convention':'contract_lot_execution_pnl_v2','knowledgeMode':'current'}
     catalog=c.call('futures/catalog',context);contract=catalog['contracts'][0]
     parties={k:v for k,v in trade_booking().items() if k!='tradeDate'}
-    body={**context,**parties,'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'2','executionPrice':'3','memo':'Synthetic automatic booking facts'}
+    body={**context,**parties,**futures_brokers(parties),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'2','executionPrice':'3','memo':'Synthetic automatic booking facts'}
     before=datetime.now(timezone.utc);result=c.call('futures/book',body);after=datetime.now(timezone.utc)
     state=c.call('futures/editor',{'context':context,'tradeId':result['tradeId'],'revision':None})['state']
     executed=datetime.fromisoformat(state['executedAt'].replace('Z','+00:00'))
@@ -76,7 +76,7 @@ def run_checks(url,query=None,manifest=None,client=None,administrator=None):
             submitted={**parties,**({'tradeDate':patch['date']} if 'date' in patch else {})};booking=json.dumps(submitted).replace("'","''")
             query(f"""BEGIN;SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{issue()}');
              DO $$ BEGIN
-              PERFORM security.book_futures_with_parties('{manifest['catalogId']}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}','{body['curve']}','{body['contractId']}','2020-12-18T16:00:00Z',{patch.get('executed','NULL')},1,3,'contract_lot_execution_pnl_v2',{patch.get('trader','NULL')},NULL,NULL,'{booking}'::jsonb);
+              PERFORM security.book_futures_with_brokers('{manifest['catalogId']}','{uuid4()}','{body['bookId']}','{manifest['revisionId']}','{body['curve']}','{body['contractId']}','2020-12-18T16:00:00Z',{patch.get('executed','NULL')},1,3,'contract_lot_execution_pnl_v2',{patch.get('trader','NULL')},NULL,NULL,'{booking}'::jsonb,'{futures_brokers_sql(booking)}'::jsonb);
               RAISE EXCEPTION 'Forged booking facts accepted';
              EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'trade_booking_read_only' THEN RAISE;END IF;END $$;ROLLBACK;""")
         assert query("SELECT NOT has_table_privilege('preview_runtime','trading.booking_facts','UPDATE') AND NOT has_table_privilege('preview_runtime','security.request_contexts','UPDATE');")=='t'

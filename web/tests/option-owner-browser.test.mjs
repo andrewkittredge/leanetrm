@@ -6,7 +6,7 @@ test('a late earlier option status settles only its submitting actor and cannot 
  const result=await evaluate(`(async()=>{
   const {readOptionView}=await import('/futures-option-view.js');let actor='synthetic-a';const replies={},callbacks=[];
   for(const person of ['synthetic-a','synthetic-b'])sessionStorage.setItem('option-lifecycle-request:'+person+':synthetic-trade',JSON.stringify({operationId:person+'-operation',path:'options/exercise',body:{tradeId:'synthetic-trade',lots:'1'},uncertain:true}));
-  const api=async(path,body)=>path==='options/holding'?{tradeId:'synthetic-trade',lots:'2',openLots:'2',events:[]}:new Promise(resolve=>replies[actor]=resolve);
+  const api=async(path,body)=>path==='options/holding'?{tradeId:'synthetic-trade',lots:'2',openLots:'2',events:[],commissions:[]}:new Promise(resolve=>replies[actor]=resolve);
   const h={tradeId:'synthetic-trade',component:'option',tradeReference:'T-1',instrumentReference:'I-1',book:'Synthetic book',revision:'1',executedAt:'2026-11-04T00:00:00Z',booking:{tradeDate:'2026-11-04'},currency:'USD'};
   const mount=async()=>{const owner=actor,read=await readOptionView(api,{snapshotId:'synthetic-close'},h,{writes:()=>({enabled:true,reason:null}),actor:()=>actor,recorded:()=>callbacks.push(owner),surface:null});return read.view('UTC').termsContent(document.querySelector('#host'));};
   const tick=()=>new Promise(resolve=>setTimeout(resolve,0)),check=()=>document.querySelector('#option-lifecycle-status').click();

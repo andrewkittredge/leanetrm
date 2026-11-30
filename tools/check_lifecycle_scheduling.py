@@ -12,6 +12,7 @@ from check_reference_editing import main
 from check_futures_physical_delivery import fixture as physical_fixture, checks as physical_checks
 from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
 from close_session_fixture import sql_session
+from preview_fixture import futures_brokers_sql
 
 
 _PUBLIC_OIDS={}
@@ -215,8 +216,8 @@ def configured(query, manifest, setup):
         read_result(True);read_result(False)
     # Use another real held future so omitted terminal work would leak NEW
     # variation margin and a delivery obligation, rather than just a receipt.
-    second=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}',"
-        f"'nymex_ng','{setup['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])})::text;"))
+    second=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}',"
+        f"'nymex_ng','{setup['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
     adoption={**setup['adoption'],'operationId':str(uuid4()),'tradeId':second['tradeId'],'bindingId':second['bindingId'],
         'contextId':call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")}
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")

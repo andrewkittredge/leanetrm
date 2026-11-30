@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 from uuid import uuid4
 
-from preview_fixture import fixture, trading_fixture, trade_booking
+from preview_fixture import fixture, trading_fixture, trade_booking, futures_brokers_sql
 from close_session_fixture import sql_session
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -226,7 +226,7 @@ def main():
             frame=next(f for f in manifest['frames'] if f['at'].startswith('2020-12-18'))
             contract=frame['curveContracts']['future'][0]
             parts=json.loads(query(f"SELECT json_build_object('at','{frame['at']}','frozenObservationIds','[]'::json,'observationIds',(SELECT json_agg(id ORDER BY id) FROM market_data.observations WHERE catalog_id='{catalog}' AND definition_revision_id='{additional}' AND observed_at='{frame['at']}'),'curveContracts',json_build_object('additional_future',json_build_array('{contract}')))::text;"))
-            operation=lambda definition,curve,request=None:runtime(f"SELECT security.book_futures_with_parties('{catalog}','{request or uuid4()}','d1000000-0000-0000-0000-000000000001','{definition}','{curve}','{contract}','{frame['at']}',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;")
+            operation=lambda definition,curve,request=None:runtime(f"SELECT security.book_futures_with_brokers('{catalog}','{request or uuid4()}','d1000000-0000-0000-0000-000000000001','{definition}','{curve}','{contract}','{frame['at']}',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;")
             original_trade=json.loads(operation(revision,'future'))
             added_operation=str(uuid4());added_trade=json.loads(operation(additional,'additional_future',added_operation))
             managed_context=context()

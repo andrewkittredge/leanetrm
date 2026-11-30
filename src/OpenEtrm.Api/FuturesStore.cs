@@ -14,6 +14,7 @@ public sealed record FuturesReadRequest(Guid SnapshotId,string? Convention,strin
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record FuturesBookRequest(Guid OperationId,Guid SnapshotId,Guid BookId,string? Curve,Guid ContractId,
     string? Lots,string? ExecutionPrice,string? ExecutedAt,string? Convention,string? KnowledgeMode,Guid? TraderId=null,int? TraderRevision=null,string? Memo=null,string? TradeDate=null,Guid? LegalEntityId=null,int? LegalEntityRevision=null,Guid? CounterpartyId=null,int? CounterpartyRevision=null,
+    Guid? ClearingBrokerId=null,int? ClearingBrokerRevision=null,Guid? ExecutingBrokerId=null,int? ExecutingBrokerRevision=null,string? PositionEffect=null,
     [property:System.Text.Json.Serialization.JsonRequired] Guid DefinitionRevisionId=default);
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record FuturesStatusRequest(Guid OperationId);
@@ -171,6 +172,8 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         ImmutableArray<BlotterMeasure> Measures,ResolvedTrades Resolved)
     {
         internal ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)> Inputs{get;init;}=ImmutableDictionary<Guid,(PreviewData,InputFrame)>.Empty;
+        // Each held trade's commission line (D496), beside its execution P&L.
+        internal ImmutableDictionary<Guid,CommissionLines.Line> Commissions{get;init;}=ImmutableDictionary<Guid,CommissionLines.Line>.Empty;
     }
     internal async Task<ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)>> Inputs(NpgsqlConnection connection,
         InputFrame frame,ResolvedTrades resolved,ImmutableArray<(PreviewData Data,InputFrame Frame)> supplied,bool requirePinned,CancellationToken ct)
@@ -204,7 +207,9 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         // Risk and retained execution still require every source through the strict Inputs operation.
         var covered=frame.OriginCloseId is not null&&frame.SourceInputs is {} matrix
             ?resolved with{Sources=resolved.Sources.RemoveRange(resolved.Sources.Keys.Where(id=>!matrix.ContainsKey(id)))}:resolved;
-        return new(books,view,dimensions,measures,resolved){Inputs=await Inputs(connection,frame,covered,[(data,frame)],false,ct)};
+        var commissions=await CommissionLines.Read(connection,manifest.CatalogId,data,frame,
+            [..resolved.Rows.Select(r=>(Trade:r.Id("trade_id"),Revision:int.Parse(r.Text("revision"),CultureInfo.InvariantCulture))).Distinct()],ct);
+        return new(books,view,dimensions,measures,resolved){Inputs=await Inputs(connection,frame,covered,[(data,frame)],false,ct),Commissions=commissions};
     }
     private object Price(HeldScope scope)
     {
@@ -273,7 +278,8 @@ public sealed partial class FuturesStore(PreviewDatabase database)
                     lots=row.Text("lots"),quantity=p.Position.Quantity.Amount.ToString(),unit=Unit(p.Position.Quantity.Specification),
                     executedAt=row.Text("booked_at"),economicEffectiveAt=row.Text("effective_at"),
                     executionPrice=p.Execution.ExecutionPrice.Value.ToString(),mark=p.Holding?.Mark.Value.ToString(),markMinusPrice=p.Holding is {} held?held.Mark.Subtract(held.ExecutionPrice).Value.ToString():null,executionPnl=p.Holding?.ExecutionPnl.Amount.ToString(),
-                    currency=Currency(p.Position.Instrument.Currency),settlement="unprocessed",unavailableReason=p.Reason};
+                    currency=Currency(p.Position.Instrument.Currency),settlement="unprocessed",unavailableReason=p.Reason,
+                    commissions=CommissionLines.Wire(scope.Commissions[p.Trade.Id])};
             }).ToArray(),
             totals=positions.GroupBy(p=>(p.Trade.BookId,p.Position.Instrument.Currency)).Select(g=>new {bookId=g.Key.BookId,book=Name(g.Key.BookId),currencyReference=g.Key.Currency,currency=Currency(g.Key.Currency),
                 executionPnl=g.Where(p=>p.Holding is not null).Select(p=>p.Holding!.ExecutionPnl).Aggregate((Money?)null,(sum,value)=>sum?.Add(value)??value)?.Amount.ToString(),
@@ -328,10 +334,14 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         if(execution.ExecutedAt>frame.At || frame.At>=side.Contract.Expiry || frame.At<side.EligibleFrom)
             throw Error("futures_execution","Execution and selected market date must be in the retained trading interval, with execution no later than the market date.");
         TradeAnnotations.ValidateShape(body.TraderId,body.TraderRevision,body.Memo);
-        await using var command=ScheduleStore.Command(connection,"SELECT security.book_futures_with_parties($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb)::text",
+        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect).Json();
+        await using var command=ScheduleStore.Command(connection,"SELECT security.book_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb,$16::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.BookId,data.DefinitionRevision.RevisionId,body.Curve!,body.ContractId,frame.At,DBNull.Value,
-            execution.Lots(position.Quantity).ToString(),execution.ExecutionPrice.Value.ToString(),body.Convention!,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+            execution.Lots(position.Quantity).ToString(),execution.ExecutionPrice.Value.ToString(),body.Convention!,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        // The booking determines its commissions in the same transaction; a retry returns what the first one recorded.
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        return outcome;
     }
     public async Task<JsonElement> Status(NpgsqlConnection connection,Guid operation,CancellationToken ct)
     {

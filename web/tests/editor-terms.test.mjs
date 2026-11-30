@@ -18,12 +18,32 @@ const unit='USD/MMBtu (IT)';
 test('a future\'s terms are its booking facts, its position and the contract terms of the editor, each exact, and its price in its unit',()=>{
  const sections=tradeTerms(details.future,'UTC',formats,unit);
  assert.deepEqual(sections.map(s=>s.title),['Trade','Position','Contract']);
- assert.deepEqual(rowsOf(sections,'Trade'),{Trade:'TR-000001 · IN-000001',Revision:'1 · Booked',Book:'Synthetic portfolio · Book A',Trader:'Synthetic trader',Effective:'Dec 15, 2020, 4:00 PM','Trade date · when booked':'2026-10-24','Legal entity':'Synthetic entity 1',Counterparty:'Synthetic party 1','Executed · when booked':'Oct 24, 2026, 5:53 AM',Memo:'None'});
+ assert.deepEqual(rowsOf(sections,'Trade'),{Trade:'TR-000001 · IN-000001',Revision:'1 · Booked',Book:'Synthetic portfolio · Book A',Trader:'Synthetic trader',Effective:'Dec 15, 2020, 4:00 PM','Trade date · when booked':'2026-10-24','Legal entity':'Synthetic entity 1',Counterparty:'Synthetic party 1','Executed · when booked':'Oct 24, 2026, 5:53 AM',Memo:'None',
+  'Clearing broker':'Not recorded','Executing broker':'Not recorded','Position effect':'Not recorded'});
  assert.deepEqual(rowsOf(sections,'Position'),{Lots:'2','Execution price':'p:2.95 USD/MMBtu (IT)'});
  const contract=rowsOf(sections,'Contract');
  assert.equal(contract.Product,'Synthetic fixed-lot gas future');assert.equal(contract['Contract size'],'40 MMBtu (IT) per lot');assert.equal(contract['Generated price'],'m:3');
 });
 
+test('a future\'s terms name its recorded clearing and executing brokers and its stated position effect',()=>{
+ const detail=clone(details.future);
+ detail.state.brokers={clearingBroker:{id:'d5000000-0000-0000-0000-000000000002',revision:1,code:'party_2',name:'Synthetic party 2'},executingBroker:null,positionEffect:'close'};
+ const rows=rowsOf(tradeTerms(detail,'UTC',formats,unit),'Trade');
+ assert.deepEqual([rows['Clearing broker'],rows['Executing broker'],rows['Position effect']],['Synthetic party 2','None','Close']);
+});
+test('a future\'s terms state each commission the backend determined, or why it is unassessed',()=>{
+ const detail=clone(details.future);
+ detail.state.commissions=[
+  {kind:'clearing_commission',status:'determined',reason:null,exactAmount:'-1.245',amount:'-1.24',currency:'usd',currencyDisplay:'USD',paymentDate:'2026-12-15',
+   row:{id:'r1',revision:1,basis:'per_lot_per_side_v1',rate:'0.415'},cash:'c1',recordedAt:null},
+  {kind:'execution_commission',status:'unassessed',reason:'no_schedule_row',exactAmount:null,amount:null,currency:null,currencyDisplay:null,paymentDate:null,row:null,cash:null,recordedAt:null}];
+ assert.deepEqual(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions'),
+  {'Clearing commission':'−1.24 USD · due 2026-12-15','Execution commission':'Unassessed · no commission row covers its trade date'});
+ detail.state.commissions[1]={...detail.state.commissions[1],status:'undetermined',reason:null};
+ assert.equal(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions')['Execution commission'],'Not yet determined');
+ detail.state.commissions=[{...detail.state.commissions[0],amount:'0',exactAmount:'0',cash:null}];
+ assert.equal(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions')['Clearing commission'],'0 USD · due 2026-12-15 · no cash');
+});
 test('a future\'s executed time follows the user\'s zone, and a contract the catalog no longer offers is said to be unavailable',()=>{
  assert.equal(rowsOf(tradeTerms(details.future,'America/Chicago',formats,unit),'Trade')['Executed · when booked'],'Oct 24, 2026, 12:53 AM');
  const retained={...details.future,catalog:{...details.future.catalog,contracts:[]}};

@@ -1,5 +1,5 @@
 """Futures booking/holdings checks in the owned synthetic preview only."""
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 from datetime import datetime
@@ -28,7 +28,7 @@ def run_checks(Client, check):
     check('empty holdings are explicit without a fabricated zero portfolio value', baseline['holdings'] == [] and baseline['totals'] == [])
     context = trader.call('market/context', {'effectiveOn': '2020-12-18', 'mode': 'current', 'selection': 'latest_correction'})['context']
     trader.call('market/current', {})
-    request = {'operationId': str(uuid4()), **view, **trade_booking(), 'bookId': catalog['books'][0]['id'], 'curve': contract['curve'],
+    request = {'operationId': str(uuid4()), **view, **trade_booking(), **futures_brokers(trade_booking()), 'bookId': catalog['books'][0]['id'], 'curve': contract['curve'],
                'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '2', 'executionPrice': '2.9'}
     for field, value in [('contractSize', '80'), ('settlementMethod', 'physical'), ('quoteMultiplier', '100')]:
         trader.call('futures/book', {**request, field: value}, expected=400)
