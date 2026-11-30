@@ -8937,7 +8937,7 @@ obligation governs a day. Carrying an account onto a side restated at another
 point, pipeline or unit: it would mix two pools' balances and statements.
 
 
-## D482 — Route allocation choices are the trades their read can see
+## D483 — Route allocation choices are the trades their read can see
 
 Extends D481 and corrects the delivery workbench's route allocation choices.
 The choices of a route node were every booked obligation-day at the node's
