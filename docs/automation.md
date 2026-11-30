@@ -1,5 +1,16 @@
 # Jobs, workers and infrastructure
 
+## Close-driven sweep scope
+
+[#414](https://github.com/zerodrift/leanetrm/pull/414), merged through
+[#409](https://github.com/zerodrift/leanetrm/pull/409), adds a
+real lifecycle scheduler to interactive previews and explicit close-sweep
+enrollments for futures margin, option expiry and swap determination. Enrollments
+select books, close session, day window, action policies and physical-delivery
+participation. Jobs displays assessed occurrence outcomes; replaced closes and
+pending/retried children retain their explicit rules. Hosted Compose/Swarm
+scheduler installation remains separate from these merged preview capabilities.
+
 Jobs & Infrastructure manages scheduled jobs and, when registered, a risk
 worker pool. The pool has been exercised on a disposable three-VM Swarm,
 including drain and worker replacement. Target-host capacity and production

@@ -4,6 +4,17 @@ Status: local implementation with bounded synthetic qualification, extending
 checkout `ecac5a38fd48c01bb938a12a22a060e366400a0e`. This is not a production
 activation record. Existing fixed-price contracts retain their original behavior.
 
+## Commercial reconciliation and accounting boundary
+
+Provisional/final cash, documented obligations, explicit payment allocations,
+refund balances and reviewed credits are implemented. Their reconciliation does
+not calculate inventory cost, COGS or realised trading margin, and does not bridge
+a retained shadow P&L estimate to received external statements. Price corrections
+retain the accepted receipt quantity; they do not silently revise physical stock.
+The pre-delivery valuation boundary remains separate from these operating cash
+records. See [crude quantity/cost scope](physical-crude-operations.md#quantity-inventory-cost-and-pl-boundary)
+and [accounting coverage](accounting-policy-boundary.md#power-crude-and-lng-accounting-coverage).
+
 ## Selected contract
 
 One purchase receives a positive contractual quantity of one grade at one custody
@@ -94,10 +105,10 @@ replayed commands, corrected observations and revoked authority have independent
 checks. Payments and credit applications cannot change owned barrels.
 
 The existing pre-delivery valuation boundary remains in force. In-term physical
-value, inventory costing, generated closes, LNG actuals/cash, event-relative
-pricing, marine movements, pipeline operations and external invoice dispatch
-remain separately qualified work. The delivery sequence is indexed crude through
-cash, fixed-price LNG actuals/cash, then in-term valuation before richer logistics.
+value, inventory costing, generated closes, event-relative pricing, marine
+movements, pipeline operations and external invoice dispatch remain open.
+[Fixed-price certified LNG cash](lng-certified-cash.md) is separately implemented;
+in-term valuation and richer logistics are subsequent milestones.
 
 ## Operating workflow
 
@@ -185,5 +196,7 @@ python3 tools/run_preview.py --contract-observation-curve-check \
 
 The contract-observation curve regression passes independently. Use the pinned
 Node version on `PATH`, Python 3.13, and `CHROME_BIN` when running `npm --prefix
-web test`. Qualification is bounded to these contracts and synthetic cases;
-LNG actuals/cash, in-term valuation and production activation remain separate.
+web test`. Qualification is bounded to these contracts and synthetic cases.
+The separately implemented [certified LNG cash profile](lng-certified-cash.md)
+has its own qualification. In-term valuation and installation-specific production
+activation remain separate work.

@@ -1,5 +1,12 @@
 # Regional currency examples
 
+## Product boundary
+
+These examples demonstrate currency-specific prices, yield curves and discounted
+bookings, not FX translation. Quanto/compo payoffs and cross-currency settlement
+are unsupported; AECO is still a separate future product consumer. See the
+[currency capability boundary](currency-and-price-units.md#implemented-multi-currency-scope-and-fx-boundary).
+
 `regional_currency_examples_v1` is an explicitly selected, bounded synthetic
 preset. It extends the standard December 2020 example without replacing its USD
 sources, exact references, currency discount default or booked trades.

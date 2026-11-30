@@ -7,10 +7,12 @@ profile](physical-gas-side.md). That profile now has database booking and a
 are a separate implemented workflow. Composition booking now carries a selected
 multi-month term of up to 1200 operating days through exact monthly source
 coverage. Future amendments and indexed consideration have their own bounded
-contracts in the Side profile. The bounded
-[final daily cash consumer](gas-cash-billing.md) now determines fixed-price
-obligations and corrections. Broader physical completion, gas invoices and
-payment execution remain in the [commodity delivery plan](physical-commodity-test-plan.md).
+contracts in the Side profile. [Final daily billing](gas-cash-billing.md)
+supports fixed and indexed obligations and corrections; [monthly bills](gas-monthly-bills.md)
+cover one trade's daily determinations. Binding-specific payment recording and
+running amendments are described in the [gas contract](physical-gas-side.md).
+Rendered invoices, bank payment execution and broader physical completion remain
+separate work.
 
 `GasQuantitySchedule.Generate` consumes immutable `GasQuantityTerms`. The selected
 quantity specification and clock reference must belong to the same exact

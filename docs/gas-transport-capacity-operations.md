@@ -2,8 +2,10 @@
 
 Status: implemented operating contract with disposable local managed/native,
 upgrade and actual browser qualification. Integrated release remains separate.
-This operating increment does not enable a financial Transport trade or select
-missing transport prices, charges, firmness, title or interruption treatment.
+This operating contract does not itself book a financial trade or select prices,
+charges, firmness, title or interruption treatment. The separately implemented
+[financial Transport profile](gas-transport-financial.md) books a whole rights
+package with an explicitly adopted mark and independent fixed-fee cash.
 
 ## Scope and versions
 

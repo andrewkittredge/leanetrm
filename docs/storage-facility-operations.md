@@ -19,8 +19,9 @@ separately owns its entitlement, ratchets, plan and charges. Allocating its flow
 to a facility is still open. Adding a contract cannot increase physical capacity.
 
 The first consumer is storage physical operation under an explicitly complete
-facility scope. It does not install the full commercial Storage instrument or a
-Transport agreement. Opening physical inventory is dated evidence with revisions,
+facility scope. Commercial [Storage](gas-storage-contract.md) and
+[Transport](gas-transport-financial.md) are separately implemented contracts;
+this asset workflow neither books them nor expands their economic scope. Opening physical inventory is dated evidence with revisions,
 not a default copied to each contract. A physical observation or movement does not
 create an owned lot, commodity liability, contractual fulfillment or cash.
 
