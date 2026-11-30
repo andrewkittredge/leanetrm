@@ -283,12 +283,16 @@ cutoff it was recorded at, where its binding is the head's.
 | --- | --- |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 183 printed checks |
 | `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
-| `tools/check_all.py --group managed` | Passed, 2,995 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,999 printed checks |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks, before migration 0441 was merged and the last refusal fix |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks, before migration 0441 was merged and the last refusal fix |
-| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks, before migration 0441 was merged and the last refusal fix |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 112 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+
+These ran on the tree with migrations 0440 to 0443 and master at `d91d9427`.
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row
