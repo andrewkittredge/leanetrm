@@ -318,14 +318,28 @@ trades to the same database:
   finds the row by the trade's reference in the Blotter search, as the other
   gas browser checks do.
 - A delivery operations read failed whenever any visible account, on any
-  trade, had service terms on the day read that its obligation does not
-  deliver. The last case above opens such an account. The read now states that
-  account's balance unassessed (D496, migration 0442); operations still refuse
-  the day. A new case books a trade delivering 1 to 2 January on one side and
-  3 to 4 January on the other, opens an account on the later side from
-  1 January, and reads 1 January for that trade and for another: both state the
-  account unassessed with its reason. Before migration 0442 both reads
-  refused with `gas_operations_scope`.
+  trade, had service terms on the day read that the side of its obligation
+  does not deliver. The last case above opens such an account. The read now
+  states that account's balance unassessed (D496, migration 0442). A new case
+  books a trade delivering 1 to 2 January on one side and 3 to 4 January on the
+  other, opens an account on the later side from 1 January, and reads 1 January
+  for that trade and for another: both state the account unassessed with its
+  reason, and a 3 January read states its missing statement. A statement
+  previewed for 1 January still refuses with `gas_operations_scope`. Called
+  directly, `security.gas_service_day_source` answers no source for 1 January
+  at an instant when the trade is in effect, and refuses with
+  `gas_operations_scope` at an instant before it, so a source missing for
+  another reason still refuses. Before migration 0442 both reads refused with
+  `gas_operations_scope`. A first version of the migration returned no source
+  whenever none resolved; against it the case failed at the instant before
+  the trade was in effect.
+
+The pipeline outlook reads balances the same way, but only for accounts with a
+statement on the day, and recording a statement requires a source for its day,
+so no check reaches the new answer there. A day outside the binding of an
+account's obligation still refuses with `gas_operations_binding`; service terms
+lie within their binding and an amendment carries or refuses every account
+whose terms run into the effective day (D481), so no account reaches it either.
 
 The preview logged SQLSTATE 57014 in Blotter reads, which looked like a
 statement timeout. PostgreSQL's log, with every statement over 300 ms

@@ -9624,23 +9624,37 @@ or concurrent-user capacity.
 
 ## D496 — A delivery operations read states an undelivered day's balance unassessed
 
-Extends D480 and D481. Service terms may hold a gas day that their account's
-obligation does not deliver: an account opened on a side that starts later, or
-one whose obligation's binding does not govern the day. A delivery operations
-read states the balance of each visible account for the day it reads (D480).
-For such a day the account has no source, and the read now states its balance
-unassessed, with the refusal "The account's obligation delivers no gas on this
-day, so its balance is unassessed.", as it does for a missing statement.
-Before, the whole read refused with `gas_operations_scope` (or
-`gas_operations_binding`), including a read of another trade that only saw the
-account. `security.gas_service_day_source` answers the question: it proves
-authority over the obligation's trade as `security.gas_service_source` does,
-and returns no source when the obligation's binding of the head delivers nothing
-that day. Every operation still asks `security.gas_service_source` and refuses
-such a day.
+Extends D480 and D481. Service terms may hold a gas day that the side of their
+account's obligation does not deliver, as when the account is opened on a side
+that starts later. A delivery operations read states the balance of each
+visible account for the day it reads (D480). For such a day the account has no
+source, and the read now states its balance unassessed, with the refusal "The
+account's obligation delivers no gas on this day, so its balance is
+unassessed.", as it does for a missing statement. Before, the whole read
+refused with `gas_operations_scope`, including a read of another trade that
+only saw the account.
 
-Rejected. Refusing service terms that run beyond the days their obligation
-delivers: the terms are the pipeline account's, which D481 carries across
+`security.gas_service_day_source` answers the question. It proves authority
+over the obligation's trade as `security.gas_service_source` does, and returns
+no source only when the obligation's binding of the visible head governs the
+day, the head and the side's schedule are published, known and in effect at the
+read's instant, and that schedule states no quantity for the day. Any other
+missing source, such as a head or schedule not yet in effect, still refuses the
+read as `security.gas_service_source` refuses it. Every operation still asks
+`security.gas_service_source` and refuses an undelivered day.
+
+The pipeline outlook reads balances the same way, for the accounts with a
+statement on the day. Recording a statement requires a source for its day, so
+no recorded statement reaches this case today; one that did would show its
+account unassessed with this reason rather than refuse the outlook.
+
+A day outside the binding of the account's obligation still refuses with
+`gas_operations_binding`. No account reaches one: service terms must lie within
+their obligation's binding, and an amendment carries every account whose terms
+run into the effective day or refuses (D481).
+
+Rejected. Refusing service terms that run beyond the days their obligation's
+side delivers: the terms are the pipeline account's, which D481 carries across
 bindings. Limiting a read that names no binding to the trade's own accounts:
 D480 keeps that read unchanged, and an imbalance transfer may name a
 counterparty's account of another trade.
