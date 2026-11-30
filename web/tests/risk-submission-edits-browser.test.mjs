@@ -56,7 +56,7 @@ for(const mode of ['immediate','polled']){
   })()`);
   await evaluate('finish({})');
   assert.equal(await evaluate('risk.current().parts[0].report.work.unitPricerCalls'),3);
-  assert.match(await evaluate("document.querySelector('#risk-work').textContent"),/3 pricer calls/);
+  assert.equal(await evaluate("[...document.querySelectorAll('#risk-work dl>div')].find(d=>d.querySelector('dt').textContent==='Pricer calls')?.querySelector('dd').textContent"),'3');
   await evaluate(mode==='polled'?'finish({totalUnitPricerCalls:4})':'finish({preparationUnitPricerCalls:1})');
   if(mode==='immediate'){
    assert.deepEqual(await evaluate('failures'),['The risk work receipt has incomplete pricer call counts.']);
