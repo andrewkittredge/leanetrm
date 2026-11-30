@@ -9267,7 +9267,10 @@ stated allocation exactly against the amount, refusing with
 `gas_payment_input` no allocation, and with `gas_payment_occurrence` an
 occurrence the binding does not have or one stated twice. Both read only the
 named binding and carry the head revision the panel read; another head refuses
-with `gas_payment_conflict`, as recording does. Neither records anything; a
+with `gas_payment_conflict`. They compare it with the head of the read's view,
+while recording compares it with the latest head in a write context, so a
+latest revision not yet in effect at the view is accepted by a split or review
+and refused when the payment is recorded: nothing is recorded against it. Neither records anything; a
 payment is still recorded against one binding with the allocation the person
 states, and the panel offers it for recording only when the backend finds the
 allocation equal to the amount. The panel shows these figures and computes none
