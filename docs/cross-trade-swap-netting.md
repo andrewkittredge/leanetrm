@@ -256,5 +256,7 @@ review findings concerning admission, history and asynchronous UI behavior have
 been resolved. These checks do not qualify later margin phases or an expired
 swap amendment through the existing fresh-instrument booking pricer.
 
-Qualification is local. No live agreements, production migrations, external
-payments or margin models are activated by these changes.
+The [verification record](verification.md#cross-trade-swap-payment-netting-d494)
+records the final PostgreSQL 19 and repository checks. Qualification is local.
+No live agreements, production migrations, external payments or margin models
+are activated by these changes.
