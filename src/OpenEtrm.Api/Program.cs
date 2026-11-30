@@ -173,7 +173,7 @@ const string malformed="The request is incomplete or malformed.";
     // A missing or ended session is session_ended on the assistant's routes, which offer a reload; pages keep access_denied (§8).
     PreviewSessionEnded when apiPath.StartsWithSegments("/api/assistant") => (403,"session_ended",TurnStream.Refusal("session_ended")),
     PreviewDeniedException or PreviewSessionEnded => (403,"access_denied","The selected test identity cannot perform this operation."),
-    MarketDataException m when m.Code is "gas_location_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "gas_location_conflict" or "gas_payment_conflict" or "swap_conflict" or "ppa_conflict" or "pnl_save_conflict" => (409,m.Code,m.Message),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "cash_payment_conflict" or "cash_payment_revision"
         => (409,p.MessageText,"The payment revision or request changed. Reload the current allocation or retry the unchanged original request."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="cash_payment_input"
@@ -2581,6 +2581,10 @@ api.MapPost("/gas/quantities/record",(HttpContext c,GasDailyWriteRequest body)=>
 var gasPayments=new GasPaymentStore(database);
 api.MapPost("/gas/payments/read",(HttpContext c,GasPaymentReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Read(connection,view.CalculationFrame,body,view.Working,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/split",(HttpContext c,GasPaymentSplitRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Split(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/review",(HttpContext c,GasPaymentReviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Review(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/payments/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await gasPayments.Status(connection,body.OperationId,ct)),c.RequestAborted)));
 api.MapPost("/gas/payments/record",(HttpContext c,GasPaymentRecordRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
  if(body.Context is null)throw new MarketDataException("gas_payment_context","Supply the selected payment context.");

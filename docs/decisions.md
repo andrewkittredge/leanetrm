@@ -9273,3 +9273,103 @@ Benchmark reports identify distinct contracts, repeated bindings, native
 interval work, scenarios, memory and browser completion separately from
 transport timing. Single-request qualification does not establish concurrent-user
 capacity or cold-login latency.
+
+## D491 — A running amendment cuts a retained charge between its rows
+
+Extends D470. Policy selected by the owner on 2026-11-30: a running amendment
+tests each row of a retained charge rather than its whole term, and a charge it
+cuts must be stated again unchanged. The amendment refused
+`gas_amendment_charge` whenever the effective day fell inside a charge's term,
+so a capacity charge over the trade's whole term blocked every effective day.
+
+The refusal now applies only when one of the charge's retained payment rows
+holds the effective day. A capacity charge has a row for each calendar month it
+covers (D450), clipped to its term, so inside the term only the first day of a
+month starts a row. A lump sum's one row covers one gas day,
+so no effective day falls inside it: one before the effective day stays with
+the kept binding, and one on or after it is replaced by the stated terms, like
+every other term.
+
+A charge the effective day cuts between its rows is stated again under its
+code from that day, to the same end, with the same basis, direction, rate,
+daily quantity, payment day and convention, valuation assignment and clock
+side; otherwise the amendment refuses with `gas_amendment_charge_terms`. A cut
+charge clocked on a physical side that has ended by the effective day cannot be
+stated again, because that side is not, and refuses with
+`gas_amendment_charge_clock`; an effective day on or before that side's last
+gas day can still be chosen. The
+valuation assignment holds the quote, currency and clock, and the trade's
+definition revision is already retained (`gas_amendment_binding`). The
+calendar bindings are not compared: a capacity payment is not adjusted for
+holidays, so the restated charge is economically unchanged rather than
+identical. The kept binding keeps the rows before the effective day, valued and
+paid as booked; the successor holds the rows from it, with its own occurrence
+numbers. Together the bindings owe what the uncut charge owed.
+
+The ticket's amendment preview asks the amendment refusal, which knows only the
+retained terms and the effective day: a day inside a row and an ended clock side
+show there. Whether the stated terms carry a cut charge again is checked when
+the amendment is recorded, as whether they carry each running physical side
+again already was (`gas_amendment_term`). That check reads the successor's
+component terms, which exist only once the writer has derived them from the
+staged schedules; the preview neither writes nor repeats that derivation, so it
+can show a valuation of terms that recording then refuses by name.
+
+Rejected. Dividing a row that holds the effective day by days: it would invent a
+proration the charge does not state. Keeping such a row whole on one binding:
+the other binding would hold days the row's amount covers. Letting the stated
+terms drop or change a cut charge: the owner selected restatement only.
+
+
+## D489 — A payment occurrence is shown across the trade's bindings
+
+Extends D476. Policy selected by the owner on 2026-11-30. The payments panel
+showed one binding's occurrences, and the gas days a binding holds of an
+occurrence, the suggested split and the allocated total were worked out in the
+browser.
+
+`POST /api/gas/payments/read` now gives each occurrence of the binding the gas
+days it holds: its retained days inside the binding's coverage, with their
+count. Each occurrence also lists, from every other binding of the trade's head,
+that binding's occurrences of the same payment code whose retained gas days
+overlap the occurrence's. Each listed occurrence shows the gas days its own
+binding holds of it, which is that binding's whole held part of its own
+occurrence rather than its intersection with this occurrence, in its own
+currency and minor units, and what that binding's recorded payments allocate to
+it. Occurrences are paired by payment code and overlapping retained gas days
+because each binding numbers its own occurrences from its own schedule, so the
+pairing is symmetric: an occurrence cut mid-month lists the successor's, and the
+successor's lists it. `security.read_gas_payment_crossing` finds the bindings
+with a paired occurrence from their retained schedule rows, returning none of
+them, and reads only those through the payments read, so its authorization and
+knowledge view are that read's: a binding with a paired occurrence that cannot
+be read refuses the whole read rather than being left out, and a binding with
+none is never read. It reads no market data.
+What is still owed or overpaid stays the valuation's, as D476 states.
+
+`POST /api/gas/payments/split` suggests an allocation of an amount to chosen
+occurrences of one binding, in proportion to the gas days the binding holds of
+each, in whole minor units with the remainder on the last. It refuses with
+`gas_payment_split` an amount that is not exact in the currency, no chosen
+occurrence, an occurrence without held days, or a split that would give an
+occurrence nothing, and with `gas_payment_occurrence` an occurrence the binding
+does not have or one chosen twice. `POST /api/gas/payments/review` totals a
+stated allocation exactly against the amount, refusing with
+`gas_payment_amount` a figure that is not exact in the currency, with
+`gas_payment_input` no allocation, and with `gas_payment_occurrence` an
+occurrence the binding does not have or one stated twice. Both read only the
+named binding and carry the head revision the panel read; another head refuses
+with `gas_payment_conflict`. They compare it with the head of the read's view,
+while recording compares it with the latest head in a write context, so a
+latest revision not yet in effect at the view is accepted by a split or review
+and refused when the payment is recorded: nothing is recorded against it. Neither records anything; a
+payment is still recorded against one binding with the allocation the person
+states, and the panel offers it for recording only when the backend finds the
+allocation equal to the amount. The panel shows these figures and computes none
+of them.
+
+Rejected. Showing what is still owed per binding: it needs prices, so a missing
+price would stop the view, and it would duplicate the valuation. Pairing
+occurrences by payment instant: a successor's terms may pay on another day for
+the same gas days. Leaving out a binding the read cannot see: the view would
+look complete while missing another term's allocation.

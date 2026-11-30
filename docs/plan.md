@@ -3,6 +3,17 @@
 Operating facilities presentation (D412): the exact-version table and selected
 facility schematics expose saved limits. Live operating telemetry, optimized
 dispatch and plan comparison remain separate capabilities.
+D489 shows a gas payment occurrence across the trade's bindings: the days each
+binding holds of its own occurrence and what its payments allocate, in
+its currency, with the suggested split and the allocated total worked out in the
+backend. What is still owed stays in the valuation.
+
+D491 amends a running gas trade with a retained charge from the first day of a
+charge row: a capacity charge is cut between its calendar months and stated
+again unchanged from the effective day. The ticket's preview does not yet check
+the stated terms against a cut charge or a running physical side; recording
+refuses them by name. Remaining, in order: an imbalance cash-out across an
+amendment, then exercise and swing rights.
 
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
@@ -77,7 +88,7 @@ take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. Remaining, in order: a schedule view of
 a payment that crosses a binding's edge; and carrying rights and cash-out
-across an amendment.
+across an amendment. D491 carries a charge cut between its rows.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

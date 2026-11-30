@@ -8747,3 +8747,90 @@ This qualifies the sampled single-request workloads under the configured API
 budget. Concurrent-user capacity, deployment-host timings and cold-login latency
 remain unmeasured. The capped and native timings have different environments and
 must not be treated as an isolated cross-platform speed comparison.
+
+## A payment occurrence across bindings (D489)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
+0439. All data is synthetic. These are local results, not production activation.
+
+The gas billing check reads the payments of a trade amended twice, whose kept
+binding governs January of an occurrence over 1 January to 1 March. The kept
+binding holds 31 days of it. The binding from 1 to 15 February is listed with
+its occurrence over 1 February to 1 March, of which it holds 14 days, and the
+binding from 15 February with its occurrence over 15 February to 1 April, of
+which it holds 45, each in its currency. Each later binding lists the kept
+binding's occurrence in turn, and once a payment is recorded against the kept
+binding, its -1100 allocation. A trade amended before delivery from 10 January,
+with a payment recorded against each binding, shows each binding's occurrence
+and allocation in the other's view: 9 held days and -100 on the kept binding, 50
+and -200 on the successor, both in usd. A payment is recorded against a revision
+once a working read has certified its knowledge, so the check reads the trade's
+payments before recording them. The backend suggests a split, refusing an amount
+finer than the currency or with a trailing line break, no occurrence, an
+occurrence the binding does not have and a changed head revision. It totals a
+stated allocation, refusing an amount finer than the currency, no allocation
+(`gas_payment_input`), an occurrence the binding does not have and a changed head
+revision. A capacity charge's
+January and February rows, held for 31 and 28 days, receive -47.28 and -42.72 of
+-90. Without migration 0439 and the new endpoints the check fails on the first
+held-day field. The browser test shows the panel asking the backend for the
+split and the total under the read head revision, showing another binding's
+figures in their currency, offering for recording only an allocation the backend
+finds equal to the amount, and exporting no arithmetic.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks; without the change, 132 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check --browser-check` | Passed, 201 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 105 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2986 printed checks, including `OpenEtrm.Api.Checks --gas-payment-split` |
+| `node --test web/tests/gas-payments-browser.test.mjs` | Passed, 3 tests; without the change, the panel still exported its own split |
+
+`tools/check_all.py --group frontend` failed on ten deal ticket day-quantity entry
+tests that fail identically on the base commit; the payments tests passed.
+
+
+## Charges across a running gas amendment (D491)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
+0438. All data is synthetic. These are local results, not production activation.
+
+The gas billing check books a trade receiving 100 a day through January and
+February with a capacity charge of 10 a day at 0.5 over the same days, one row
+a month paid on the 5th of the next, and a lump sum of 40 for 31 January. At
+booking, before delivery starts, the trade owes 155 on 5 February, 140 on
+5 March and 40 on 1 February. An amendment from 10 February, inside February's
+row, refuses with `gas_amendment_charge`. From 1 February, terms that drop the
+charge, change its rate or end it on 15 February refuse with
+`gas_amendment_charge_terms`, as do terms that change its direction, daily
+quantity or payment day or end it on 15 March. Terms that state it again unchanged from
+1 February are made: the kept binding owes January's 155 and the lump sum, the
+successor February's 140, and together they owe what the uncut trade owed. Each
+binding's payment read lists only its own rows. A charge from 15 January has a
+short first row: an amendment from 20 January refuses with
+`gas_amendment_charge`, and amendments from 1 February and from 15 January are
+made. A charge clocked on a second side that ends with January refuses an
+amendment from 1 February with `gas_amendment_charge_clock`. Without migration
+0438 the first of the 1 February refusals is `gas_amendment_charge`, and 145
+checks pass before it fails. With the first version of 0438, which inferred a
+charge's rows from its basis and did not name an ended clock side, every check
+passed except the last, which received `gas_amendment_charge_terms`.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 146 printed checks; without 0438, 145 passed and the new check failed |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,968 printed checks |
+
+Not exercised: a capacity charge restated with another clock side or valuation
+assignment; a payment recorded on a kept charge row after the amendment, at a
+frame after delivery has started; and the ticket's preview, which, as for
+`gas_amendment_term`, does not run the check on the stated terms; recording the
+amendment does.
