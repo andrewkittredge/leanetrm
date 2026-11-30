@@ -32,6 +32,8 @@ internal static class GasBalanceQuantities
             var geometry = geometries[source];
             ImmutableArray<DateOnly> days = [..geometry.Days.Keys.Order()];
             var facts = state.Balances.SingleOrDefault(slot => slot.Slot == source);
+            // A source with no gas day this binding governs is another binding's: it reports nothing here (D490).
+            if (days.IsEmpty && facts is null) { selected.Add(source, []); continue; }
             if (facts is not null && (facts.AccountsOn is null || !facts.AccountsOn.Keys.ToHashSet().SetEquals(days) ||
                 facts.Balances.IsDefault || facts.MonthsWithTransfers is null || facts.Balances.Any(balance =>
                     balance is null || balance.Current is null || balance.Current.Specification != state.Quantity.Specification)))

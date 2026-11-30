@@ -16,6 +16,7 @@ internal static class GasImbalanceCashoutChecks
         ReferenceValues();
         CalendarDifferences();
         ContinuedMonth();
+        CoveredScheduleRows();
         AccountSelection();
         TransfersAndInvalidInputs();
         EntryTerms();
@@ -95,6 +96,20 @@ internal static class GasImbalanceCashoutChecks
         Refused(() => GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
             AccountNetting.NetAccounts, [], before with { Accounts = [Second] }));
         Console.WriteLine("PASS imbalance continued month: a mid-month continuation differences against the day before it, never an unassessed opening month");
+    }
+
+    // A started Side's schedule rows are the lifecycle rows of the occurrences its binding's coverage touches, in order.
+    private static void CoveredScheduleRows()
+    {
+        static int[]? Match((int? Ordinal, bool Touches)[] contributions, int[] rows) =>
+            SideScheduleInspection.MatchRows([..contributions], [..rows]);
+        Require(Match([(0, true), (1, true), (2, true)], [0, 1, 2]) is [0, 1, 2], "A whole binding has every occurrence's row.");
+        Require(Match([(0, true), (1, false), (2, false)], [0]) is [0], "A binding cut at its edge has rows only for the occurrences it touches.");
+        Require(Match([(0, false), (1, true), (2, true)], [1, 2]) is [1, 2], "A successor has rows from its first touched occurrence.");
+        Require(Match([(0, true), (1, true), (2, false)], [0]) is null, "A touched occurrence without its row refuses the schedule.");
+        Require(Match([(0, true)], [0, 5]) is null, "A row of no contribution refuses the schedule.");
+        Require(Match([(0, true), (1, true)], [1, 0]) is null, "Rows out of contribution order refuse the schedule.");
+        Console.WriteLine("PASS covered schedule rows: a partly governed binding shows the occurrences it touches and refuses a missing one");
     }
 
     private static void AccountSelection()

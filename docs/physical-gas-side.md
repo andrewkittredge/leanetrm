@@ -462,9 +462,12 @@ effective day inside a row of a retained charge.
 
 An imbalance cash-out runs on across an amendment (D490). Each binding values
 its own gas days from the statements of its obligation's service accounts,
-including an account the amendment carried onto it (D481). A successor that
-starts mid-month continues a month-to-date balance from the account's statement
-for the day before its first day, instead of leaving that month unassessed. A
+including an account the amendment carried onto it (D481). A successor
+continues a month-to-date balance from a carried account's statement for the
+day before its first day; without a carried account its opening month is
+unassessed, as for a mid-month term. A transfer on any day of a month-to-date
+month refuses that month on every binding, and a cash-out stated again on a
+running side keeps its statement basis (`gas_amendment_cashout_basis`). A
 month the effective day cuts is settled once by each binding, for its own days:
 `security.record_gas_cash_settlement` takes the `bindingId` of the binding it
 settles, which a trade with one binding may omit. Settled cash for a day on or
