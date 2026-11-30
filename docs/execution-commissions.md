@@ -74,14 +74,17 @@ or an explicitly selected open end.
   | `per_lot_per_side_v1` | rate × \|lots\| |
   | `flat_per_execution_v1` | rate |
   | `per_round_turn_open_v1` | rate × \|lots\| when the position effect is `open`; zero when `close`; unassessed (`position_effect_missing`) when not stated |
-  | `per_notional_v1` | rate × \|lots\| × the execution's resolved contract quantity × execution price × the product's quote multiplier |
+  | `per_notional_v1` | rate × \|lots\| × the execution's resolved contract quantity × execution price × the product's quote multiplier; unassessed (`notional_unavailable`) without a positive notional in the row's currency |
 
   Per-notional uses the futures lot resolution already retained for the
   execution, the same quantities as execution P&L. It applies to futures
   products only: an option has no selected notional definition (premium or
   underlying), so saving a per-notional option row is refused. Its currency
   must equal the product's price currency: saving a row that differs is
-  refused, and no FX conversion is inferred.
+  refused, and no FX conversion is inferred. An execution whose price, resolved
+  contract quantity or quote multiplier is not positive, or whose product
+  currency is not the row's, is booked with the fee unassessed
+  (`notional_unavailable`); no price sign is inferred.
 - **Due rule**, one of the following, all producing a UTC payment date under
   `utc_payment_day_v1`:
   - `trade_date_utc_v1`: due on the trade date;
@@ -139,6 +142,7 @@ outcome.
 - `no_broker_recorded`
 - `no_schedule_row`
 - `position_effect_missing`
+- `notional_unavailable`
 - `event_booked_future`
 
 **Determined amounts.** The rounded fee is payable: it is the opposite sign of
@@ -163,8 +167,8 @@ cancellation operation today; one added later must reverse the same way.
 (`src/OpenEtrm.Api/CommissionDeterminations.cs`) supplies each result; the
 native writer selects the row and recomputes the amount, and refuses any
 difference (`commission_determination`). They take the revision's effective
-time and, for a booking or amendment, its publication. `no_schedule_row` and
-`position_effect_missing` are recorded. `no_broker_recorded` and
+time and, for a booking or amendment, its publication. `no_schedule_row`,
+`position_effect_missing` and `notional_unavailable` are recorded. `no_broker_recorded` and
 `event_booked_future` are read-time states of a revision that recorded no
 brokers, so they need no write.
 

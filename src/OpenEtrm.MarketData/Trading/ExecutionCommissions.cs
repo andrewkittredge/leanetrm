@@ -70,12 +70,12 @@ public static class ExecutionCommission
     public const string Open = "open", Close = "close";
     public const string Determined = "determined", UnassessedStatus = "unassessed";
     public const string NoBrokerRecorded = "no_broker_recorded", NoScheduleRow = "no_schedule_row",
-        PositionEffectMissing = "position_effect_missing", EventBookedFuture = "event_booked_future";
+        PositionEffectMissing = "position_effect_missing", NotionalUnavailable = "notional_unavailable", EventBookedFuture = "event_booked_future";
 
     // A fee that cannot be determined is never zero: it carries its structured reason.
     public static CommissionDetermination Unassessed(string reason)
     {
-        if (reason is not (NoBrokerRecorded or NoScheduleRow or PositionEffectMissing or EventBookedFuture))
+        if (reason is not (NoBrokerRecorded or NoScheduleRow or PositionEffectMissing or NotionalUnavailable or EventBookedFuture))
             throw Error("commission_reason", "Name a supported reason for an unassessed commission.");
         return new(UnassessedStatus, reason, null, null, null, null);
     }
@@ -96,10 +96,10 @@ public static class ExecutionCommission
                 charge = execution.PositionEffect == Open ? row.Rate * lots : default;
                 break;
             default:
-                var notional = execution.Notional ?? throw Error("commission_execution", "A per-notional commission needs the execution's lot quantity, price and quote multiplier.");
-                if (notional.Currency != row.Currency || notional.LotQuantity.CompareTo(default) <= 0 || notional.Multiplier.CompareTo(default) <= 0 ||
-                    notional.ExecutionPrice.CompareTo(default) <= 0)
-                    throw Error("commission_execution", "A per-notional commission needs a positive notional in the row's currency; no FX conversion or price sign is inferred.");
+                // Without a positive notional in the row's currency the fee is unassessed: no FX conversion or price sign is inferred.
+                if (execution.Notional is not { } notional || notional.Currency != row.Currency || notional.LotQuantity.CompareTo(default) <= 0 ||
+                    notional.Multiplier.CompareTo(default) <= 0 || notional.ExecutionPrice.CompareTo(default) <= 0)
+                    return Unassessed(NotionalUnavailable);
                 charge = row.Rate * lots * notional.LotQuantity * notional.ExecutionPrice * notional.Multiplier;
                 break;
         }

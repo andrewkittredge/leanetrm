@@ -44,9 +44,11 @@ internal static class ExecutionCommissionChecks
         var notional = Row(ExecutionCommission.PerNotional, "0.0001", ExecutionCommission.TradeDateDue);
         Determined(ExecutionCommission.Determine(notional, Fill("-2", notional: new(ExactDecimal.Parse("10000"), ExactDecimal.Parse("312.5"), ExactDecimal.Parse("0.01"), usd))),
             "-6.25", "-6.25", trade);
-        Reject(() => ExecutionCommission.Determine(notional, Fill("2")));
-        Reject(() => ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("10000"), ExactDecimal.Parse("3.125"), ExactDecimal.Parse("1"), eur))));
-        Reject(() => ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("2500"), ExactDecimal.Parse("-0.25"), ExactDecimal.Parse("1"), usd))));
+        // Without a positive notional in the row's currency the fee is unassessed, never zero: no FX conversion or price sign is inferred.
+        Unassessed(ExecutionCommission.Determine(notional, Fill("2")), "notional_unavailable");
+        Unassessed(ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("10000"), ExactDecimal.Parse("3.125"), ExactDecimal.Parse("1"), eur))), "notional_unavailable");
+        Unassessed(ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("2500"), ExactDecimal.Parse("-0.25"), ExactDecimal.Parse("1"), usd))), "notional_unavailable");
+        Unassessed(ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("2500"), ExactDecimal.Parse("0"), ExactDecimal.Parse("1"), usd))), "notional_unavailable");
 
         // Zero decimal places still ties to even: 2.5 -> 2.
         Determined(ExecutionCommission.Determine(Row(ExecutionCommission.FlatPerExecution, "2.5", ExecutionCommission.TradeDateDue, places: 0), Fill("1")),

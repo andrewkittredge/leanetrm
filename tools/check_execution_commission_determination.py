@@ -25,6 +25,7 @@ def run_checks(url, query, manifest, client=None):
         return c.call('parties/save', {'operationId': str(uuid4()), 'kind': 'counterparty', 'id': None, 'expectedRevision': None,
                                        'code': code, 'name': 'Synthetic ' + code.replace('_', ' '), 'effectiveAt': '2020-01-01T00:00:00Z'})
     broker, executor = counterparty('determination_clearing_broker'), counterparty('determination_executing_broker')
+    notional_broker = counterparty('determination_notional_broker')
     schedule = c.call('commissions/schedule', {'context': {'snapshotId': frame['id'], 'convention': 'contract_lot_execution_pnl_v2', 'knowledgeMode': 'current'}})
     party = next(b for b in schedule['brokers'] if b['code'] == 'party_1')
     c.call('profile', {'profile': 'trader'})
@@ -86,6 +87,17 @@ JOIN trading.cash_payment_instruments i ON(i.catalog_id,i.instrument_id)=(m.cata
     closing = c.call('futures/book', {**body, 'operationId': str(uuid4()), 'positionEffect': 'close'})
     check('a closing execution\'s round-turn commission is a determined zero with no cash',
           (fees(closing['tradeId'])['execution_commission']['amount'], fees(closing['tradeId'])['execution_commission']['cash']) == ('0', None))
+
+    notional_row = save_row(kind='clearing_commission', brokerId=notional_broker['id'], brokerRevision=notional_broker['revision'], basis='per_notional_v1',
+                            rate='0.0001', dueRule='trade_date_utc_v1', dueParameter=None)
+    by_notional = {**body, 'clearingBrokerId': notional_broker['id'], 'clearingBrokerRevision': notional_broker['revision']}
+    negative = c.call('futures/book', {**by_notional, 'operationId': str(uuid4()), 'executionPrice': '-1'})
+    check('a per-notional row with no positive notional still books the trade and leaves its fee unassessed, never zero',
+          (fees(negative['tradeId'])['clearing_commission']['status'], fees(negative['tradeId'])['clearing_commission']['reason'],
+           fees(negative['tradeId'])['clearing_commission']['amount']) == ('unassessed', 'notional_unavailable', None))
+    positive = fees(c.call('futures/book', {**by_notional, 'operationId': str(uuid4())})['tradeId'])['clearing_commission']
+    check('the same row determines the fee of an execution with a positive price',
+          (positive['status'], positive['row']['id']) == ('determined', notional_row['id']))
 
     uncovered = c.call('futures/book', {**body, 'operationId': str(uuid4()), 'clearingBrokerId': executor['id'], 'clearingBrokerRevision': executor['revision']})
     check('a clearing broker without a covering row leaves its fee unassessed with its reason',

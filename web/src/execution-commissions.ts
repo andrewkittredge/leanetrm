@@ -2,7 +2,7 @@ import {minus} from './desk-model.js';
 
 // D484: a revision's broker commissions as the backend determined them. Amounts, dates and reasons are the backend's;
 // this module only words them.
-export type CommissionReason='no_broker_recorded'|'no_schedule_row'|'position_effect_missing'|'event_booked_future';
+export type CommissionReason='no_broker_recorded'|'no_schedule_row'|'position_effect_missing'|'notional_unavailable'|'event_booked_future';
 export type Commission={kind:'clearing_commission'|'execution_commission';status:'determined'|'unassessed'|'undetermined';reason:CommissionReason|null;
  exactAmount:string|null;amount:string|null;currency:string|null;currencyDisplay:string|null;paymentDate:string|null;
  row:{id:string;revision:number;basis:string;rate:string}|null;cash:string|null;recordedAt:string|null};
@@ -10,6 +10,7 @@ export type Commission={kind:'clearing_commission'|'execution_commission';status
 const kinds={clearing_commission:'Clearing commission',execution_commission:'Execution commission'} as const;
 const reasons:Record<CommissionReason,string>={no_broker_recorded:'no broker is recorded on this revision',
  no_schedule_row:'no commission row covers its trade date',position_effect_missing:'its round-turn row needs an open or close position effect',
+ notional_unavailable:'its per-notional row needs a positive notional in the row\'s currency',
  event_booked_future:'an option event booked this future; exercise and assignment fees are not supported'};
 
 /** One row per commission: a determined amount with its currency and due date, or why it is unassessed. */

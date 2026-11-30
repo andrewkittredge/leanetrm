@@ -9079,9 +9079,10 @@ key may not overlap. A row selects:
 - its rounding: per execution, to stated minor units, ties to even.
 
 The schedule row in force on the trade date is selected at the operation's
-knowledge time. Missing coverage, a missing broker or a missing position effect
-for a round-turn row leaves the fee unassessed with a structured reason. The
-booking proceeds, and an unassessed fee is never zero.
+knowledge time. Missing coverage, a missing broker, a missing position effect
+for a round-turn row, or no positive notional in the row's currency for a
+per-notional row leaves the fee unassessed with a structured reason. The booking
+proceeds, and an unassessed fee is never zero.
 
 Amendments reverse the prior fee and determine a revised one. Cancellation
 reverses. A determined fee is an ordinary trade-bound cash obligation. It is

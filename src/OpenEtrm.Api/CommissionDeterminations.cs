@@ -69,9 +69,10 @@ internal static class CommissionDeterminations
             if (Optional(brokerField) is not { } broker) continue;
             var row = ExecutionCommission.Select(rows, kind, Guid.Parse(broker), product, referenceCatalog, productCode, tradeDate);
             // The notional is the execution's own; its currency is compared with the row's by code within the same reference catalog.
-            var notional = row is not null && Optional("lotQuantity") is { } lotQuantity
-                ? new CommissionNotional(ExactDecimal.Parse(lotQuantity), ExactDecimal.Parse(Text("executionPrice")), ExactDecimal.Parse(Text("multiplier")),
-                    new ReferenceKey(row.Currency.Revision, Text("currency")))
+            // A missing lot quantity, multiplier or currency leaves no notional, so a per-notional fee is unassessed.
+            var notional = row is not null && Optional("lotQuantity") is { } lotQuantity && Optional("multiplier") is { } multiplier && Optional("currency") is { } currency
+                ? new CommissionNotional(ExactDecimal.Parse(lotQuantity), ExactDecimal.Parse(Text("executionPrice")), ExactDecimal.Parse(multiplier),
+                    new ReferenceKey(row.Currency.Revision, currency))
                 : null;
             var result = ExecutionCommission.Determine(row, new CommissionExecution(tradeDate, lots, Optional("positionEffect"), notional));
             managed.Add(new

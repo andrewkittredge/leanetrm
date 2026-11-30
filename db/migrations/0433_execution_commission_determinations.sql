@@ -14,7 +14,7 @@ CREATE TABLE settlement_data.execution_commission_determinations(
  kind text NOT NULL CHECK(kind IN('execution_commission','clearing_commission')),
  entry text NOT NULL CHECK(entry IN('determination','reversal')),
  status text NOT NULL CHECK(status IN('determined','unassessed')),
- reason text CHECK(reason IN('no_schedule_row','position_effect_missing')),
+ reason text CHECK(reason IN('no_schedule_row','position_effect_missing','notional_unavailable')),
  row_id uuid,row_revision integer,reverses_id uuid,
  lots ref_data.exact_number,position_effect text CHECK(position_effect IN('open','close')),
  lot_quantity ref_data.exact_number,execution_price ref_data.exact_number,multiplier ref_data.exact_number,
@@ -114,10 +114,12 @@ LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE charge numeric;exact numeric;scaled numeric;down numeric;rounded numeric;
 BEGIN
  IF r.basis='per_round_turn_open_v1' AND position_effect IS NULL THEN RETURN jsonb_build_object('status','unassessed','reason','position_effect_missing');END IF;
+ -- A per-notional fee needs a positive notional in the row's currency; no FX conversion or price sign is inferred.
+ IF r.basis='per_notional_v1' AND(currency IS DISTINCT FROM r.currency_code OR lot_quantity IS NULL OR lot_quantity<=0 OR multiplier IS NULL OR multiplier<=0
+  OR price IS NULL OR price<=0) THEN RETURN jsonb_build_object('status','unassessed','reason','notional_unavailable');END IF;
  charge=CASE r.basis WHEN 'per_lot_per_side_v1' THEN r.rate*abs(lots) WHEN 'flat_per_execution_v1' THEN r.rate
   WHEN 'per_round_turn_open_v1' THEN CASE WHEN position_effect='open' THEN r.rate*abs(lots) ELSE 0 END
-  ELSE CASE WHEN currency IS DISTINCT FROM r.currency_code OR lot_quantity IS NULL OR lot_quantity<=0 OR multiplier IS NULL OR multiplier<=0 OR price<=0
-   THEN NULL ELSE r.rate*abs(lots)*lot_quantity*price*multiplier END END;
+  ELSE r.rate*abs(lots)*lot_quantity*price*multiplier END;
  -- The same bound as the managed calculation: the value itself, not its declared scale, must fit 18 places.
  IF charge IS NULL OR scale(trim_scale(charge))>18 THEN RAISE EXCEPTION 'commission_determination' USING ERRCODE='P0001';END IF;
  exact=-charge;
