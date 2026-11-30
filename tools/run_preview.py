@@ -23,18 +23,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # The sessions of the 64 a scope keeps that this process leaves free once the page-assistant checks have run: the
 # browser checks' own and later suites'.
 SESSION_MARGIN = 10
-# How long an exiting worker, its pages already released, may take to become ready to be waited for.
-EXIT_GRACE_SECONDS = 5
-
-
-def exits_within(process, seconds):
-    if process.poll() is not None:
-        return True
-    try:
-        process.wait(timeout=seconds)
-    except subprocess.TimeoutExpired:
-        return False
-    return True
 
 
 def measure_worker(command, cwd, env, timeout):
@@ -63,12 +51,18 @@ def measure_worker(command, cwd, env, timeout):
             # A started process has no resident pages until it first runs: Linux
             # reports it runnable (R) or waiting on its image (D).
             starting = rss == 0 and first is None and state in ('R', 'D')
-            # Linux releases the pages before ps observes the exit state, and
-            # before the child can be waited for. Accept this final zero only
-            # when our child is confirmed to have exited; a continuing worker
-            # must still provide a valid measurement.
-            finished = (rss == 0 and not starting and state in ('R', 'D')
-                        and exits_within(process, min(EXIT_GRACE_SECONDS, remaining)))
+            # Linux can release the pages before ps observes the exit state.
+            # Accept this final zero only when our child has actually exited;
+            # a continuing worker must still provide a valid measurement.
+            finished = rss == 0 and state in ('R', 'D') and process.poll() is not None
+            if sample.returncode == 0 and first is not None and rss == 0 and state in ('R', 'D') and not finished:
+                # Pages may disappear just before waitpid can reap the child. Confirm
+                # exit within one second and the workload deadline; never skip a live lost sample.
+                try:
+                    process.wait(timeout=max(0, min(1, deadline-time.monotonic())))
+                    finished = True
+                except subprocess.TimeoutExpired:
+                    pass
             if sample.returncode or rss is None or (rss == 0 and not exiting and not starting and not finished):
                 raise RuntimeError(f'Invalid worker RSS sample for PID {process.pid}: '
                                    f'ps status {sample.returncode}, reading {reading!r}.')
@@ -149,7 +143,7 @@ def main():
     parser.add_argument('--ppa-check',action='store_true',help='Qualify isolated PPA quantity, normalization and location-reference consumers')
     parser.add_argument('--interval-curves-check',action='store_true',help='Qualify interval curves, shaping and resolution: storage, API and, with --browser-check, the screen')
     parser.add_argument('--interval-series-benchmark',action='store_true',help='Measure twenty-year interval series workloads in an owned fixture and print a JSON report')
-    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time the streamed Blotter against trading/workspace in the seeded standard example, then with one twenty-year hourly PPA, and write a JSON report to --output')
+    parser.add_argument('--blotter-stream-benchmark',action='store_true',help='Time standard, twenty-year and multiple-contract Blotter workloads; optionally measure the painted grid with --browser; write JSON to --output')
     parser.add_argument('--output',type=Path,help='The JSON report file of --blotter-stream-benchmark, outside the repository')
     parser.add_argument('--usage-benchmark',action='store_true',help='Measure a year of page-assistant usage at a stated volume in an owned fixture and print a JSON report')
     parser.add_argument('--index-fixing-check',action='store_true',help='Qualify published monthly and partially fixed daily index observations')
@@ -1670,7 +1664,7 @@ def main():
                 print(json.dumps(run_benchmark(url,query,dotnet,child.pid),indent=2),flush=True)
             elif args.blotter_stream_benchmark:
                 from benchmark_blotter_stream import run_benchmark as run_blotter_stream_benchmark
-                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve())
+                run_blotter_stream_benchmark(url,manifest,query,dotnet=dotnet,api_pid=child.pid,run_id=run_id,owned_root=temporary,output=args.output.resolve(),browser=args.browser)
             elif args.usage_benchmark:
                 from benchmark_usage import run_benchmark as run_usage_benchmark
                 print(json.dumps(run_usage_benchmark(url,query,psql,manifest,app_env,dotnet,child.pid),indent=2),flush=True)
@@ -1682,7 +1676,7 @@ def main():
                 check_close_risk(url,query,manifest,dotnet,temporary,app_env,psql,env)
             elif args.ppa_bookings_check:
                 from check_ppa_portfolio import run_checks as check_ppa_portfolio
-                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env)
+                check_ppa_portfolio(url,query,manifest,dotnet,temporary,app_env,psql,env)
                 from check_ppa_bookings_http import run_checks as check_ppa_bookings_http
                 check_ppa_bookings_http(url,query,manifest,benchmark=args.ppa_http_benchmark,api_pid=child.pid,dotnet=dotnet)
                 from check_ppa_ui_http import run_checks as check_ppa_ui_http
