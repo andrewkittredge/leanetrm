@@ -88,7 +88,7 @@ complete report in a job-status response. The typed operation
 chunk under the same retained source and current owner checks as the job. Its
 ordinary route is `/portfolio/risk/jobs/{id}/result/{digest}/{index}`. The client
 verifies and reconstructs the complete report outside this generic channel.
-See the [retained report contract](risk-engine.md#large-retained-reports-d498).
+See the [retained report contract](risk-engine.md#large-retained-reports-d499).
 This does not raise the per-response limit below.
 
 Each workbench page owns a stable random client ID. Separate tabs can read under
