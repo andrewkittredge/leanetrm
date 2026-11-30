@@ -597,6 +597,45 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 statement(after, trade_id, 2, own, d, balance)
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
         edge('a cash-out that starts on the effective day leaves its opening month unassessed', started_cashout)
+        # Service terms may hold a day their obligation's side does not deliver. A read of that day states the account's balance
+        # unassessed with its reason, and a read of another trade is not refused because of it. An operation on that day, and
+        # a source missing for any other reason, still refuse (D498).
+        def undelivered_day():
+            early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}
+            gas = {**body['physicalSides'][0], 'deliveryFrom': '2021-01-03', 'deliveryTo': '2021-01-05'}
+            _, held = booked('daily_imbalance_v1', [early, gas])
+            own = account(second, held['tradeId'], 1, 'legal_entity', 'synthetic-undelivered-account', '2021-01-01', '2021-01-05', on='2021-01-03')
+            _, other = booked('daily_imbalance_v1')
+            for trade_id in [held['tradeId'], other['tradeId']]:
+                read = c.call('gas/operations/read', dict(context=second, tradeId=trade_id, day='2021-01-01'))
+                stated = [b for b in read['balances'] if b['accountId'] == own[0]]
+                assert len(stated) == 1 and stated[0]['amount'] is None and 'delivers no gas' in stated[0]['refusal'], (trade_id, read['balances'])
+            delivered = c.call('gas/operations/read', dict(context=second, tradeId=held['tradeId'], day='2021-01-03'))
+            assert next(b for b in delivered['balances'] if b['accountId'] == own[0])['refusal'] == 'A missing balance statement is unassessed, never zero.', delivered['balances']
+            refused = c.call('gas/operations/preview', dict(context=second, tradeId=held['tradeId'], expectedRevision=1, day='2021-01-01', kind='statement',
+                details=dict(accountId=own[0], serviceVersionId=own[1], externalReference='synthetic-undelivered-statement', expectedPreviousId=None,
+                    balance='100', status='final', reportedAt='2021-01-02T00:00:00Z', includedMovementId=None, evidence='Synthetic statement')), expected=422)
+            assert refused['code'] == 'gas_operations_scope', refused
+            obligation = next(a['obligation_id'] for a in read['state']['accounts'] if a['id'] == own[0])
+            def day_source(as_of, flow_day="'2021-01-01'"):
+                return runtime_query(query, manifest, f"SELECT(security.gas_service_day_source('{cat}','{obligation}',{flow_day},'{as_of}') IS NULL)::text;", commit=False).splitlines()[-1]
+            # A missing native day is invalid, not evidence of no delivery.
+            try:
+                day_source('2021-01-05T08:00:00Z', 'NULL')
+            except RuntimeError as error:
+                assert 'gas_operations_scope' in str(error), str(error)
+            else:
+                raise AssertionError('A missing native flow day was answered as unassessed')
+            answered = day_source('2021-01-05T08:00:00Z')
+            assert answered == 'true', answered
+            # Before the trade's head is in effect the obligation has no source for any reason D498 names: it refuses as before.
+            try:
+                day_source('2020-01-01T00:00:00Z')
+            except RuntimeError as error:
+                assert 'gas_operations_scope' in str(error), str(error)
+            else:
+                raise AssertionError('A day source was answered before the head was in effect')
+        edge('an account whose obligation delivers nothing on the day read is unassessed that day', undelivered_day)
         assert not edges, '\n'.join(edges)
     try:
         amendment_checks()

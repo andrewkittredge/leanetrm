@@ -213,7 +213,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490 and D497 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497 and D498 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)
@@ -240,7 +240,7 @@ on macOS. They establish source qualification, not deployment:
 
 The real paid-option fixture passed seven reporting checks, including a charged
 option and an otherwise identical uncharged trade with equal economic P&L and
-period cash. The rollback-only 0445 upgrade proof passed over its paid fee and
+period cash. The rollback-only 0444 upgrade proof passed over its paid fee and
 ordinary premium: exact old ledger rows, helper identity/security, financial
 facts and sequences were preserved; commission flags distinguished the two
 bindings, and predecessor body/configuration/ACL drift refused. The native probe
@@ -265,8 +265,8 @@ seven reporting checks and the populated rollback-only ledger upgrade proof.
 All 108 native gas checks passed, including the independently calculated mixed
 carried/new-account case through the parallel Blotter: each binding appears
 once, retained assessed cash is 1520, and the successor's two days stay
-unassessed. Every owned API/database fixture was removed. Migrations 0001–0440
-remain unchanged; the only new migrations are 0441–0445. Independent merge and
+unassessed. Every owned API/database fixture was removed. At that earlier integration checkpoint, migrations 0001–0440
+remained unchanged and its new migrations were 0441–0445. Independent merge and
 public-diff review found no remaining blocker. Final current-master required CI
 is still a separate merge gate; these results do not establish hosted activation.
 
@@ -275,7 +275,7 @@ is still a separate merge gate; these results do not establish hosted activation
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, after migrations 0436
 to 0439. This change's migration was numbered 0440 for the first table below
-and 0441 for the second. All data is synthetic. These are local results, not
+and 0441 for the second; it is now 0445. All data is synthetic. These are local results, not
 production activation.
 
 The gas imbalance check books two trades receiving 1 to 4 January 2021 with a
@@ -324,7 +324,7 @@ the successor without a carried account assessed 400 on 4 January. With the
 first version of the continuation rule, which took any carried account, the
 last two cases assessed 400 on 4 January: 103 checks printed, the two cases
 failed, and the closing summary check did not print. Without
-migration 0441 at all, the first amendment refuses with `gas_amendment_cashout`.
+migration 0445 at all, the first amendment refuses with `gas_amendment_cashout`.
 The managed checks cover a continued month against the earlier day's balance,
 and a started Side's schedule that has rows only for the occurrences its
 coverage touches and refuses a missing one inside it.
@@ -351,9 +351,10 @@ fixed here:
 | `tools/run_preview.py --check --gas-in-term-check` | Passed, 115 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These runs used the migration under its earlier number, 0440. At that checkpoint it was numbered
-0441 because another change took 0440. The combined integration uses 0444,
-following execution-commission migrations 0441–0443. The renumbering changed only comments:
+These runs used the migration under its earlier number, 0440. It was numbered
+0441 because another change takes 0440, and is now 0445 because execution
+commissions take 0441 to 0444 (with D494 and D496, so this change's decisions
+are D497 and D498 and the operations-read migration is 0446). The renumbering changed only comments:
 the migration's header and the decision number in comments inside the function
 bodies it writes. After the continuation rule was narrowed, the affected
 suites were run again on the migration as 0441:
@@ -365,7 +366,57 @@ suites were run again on the migration as 0441:
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
 | `tools/check_all.py --group repository` | Failed only the two migration numbering checks, which require 0440; that migration belongs to another change not yet on this branch |
 
-At that branch checkpoint, not exercised: a statement withdrawn for the day before a successor's first
+With the browser check, the gas imbalance suite then failed: after booking a
+cash-out pair, the Blotter at the 5 January close never drew the new trade's
+row. Two defects caused it, both reached only because the new cases above add
+trades to the same database:
+
+- The Blotter grid draws only the rows in view. The new trade's row sorted
+  last, below the fold, though the Blotter had read it. The browser check now
+  finds the row by the trade's reference in the Blotter search, as the other
+  gas browser checks do.
+- A delivery operations read failed whenever any visible account, on any
+  trade, had service terms on the day read that the side of its obligation
+  does not deliver. The last case above opens such an account. The read now
+  states that account's balance unassessed (D498, migration 0446). A new case
+  books a trade delivering 1 to 2 January on one side and 3 to 4 January on the
+  other, opens an account on the later side from 1 January, and reads 1 January
+  for that trade and for another: both state the account unassessed with its
+  reason, and a 3 January read states its missing statement. A statement
+  previewed for 1 January still refuses with `gas_operations_scope`. Called
+  directly, `security.gas_service_day_source` answers no source for 1 January
+  at an instant when the trade is in effect, and refuses with
+  `gas_operations_scope` at an instant before it, so a source missing for
+  another reason still refuses. Before migration 0446 both reads refused with
+  `gas_operations_scope`. A first version of the migration returned no source
+  whenever none resolved; against it the case failed at the instant before
+  the trade was in effect.
+
+The pipeline outlook reads balances the same way, but only for accounts with a
+statement on the day, and recording a statement requires a source for its day,
+so no check reaches the new answer there. A day outside the binding of an
+account's obligation still refuses with `gas_operations_binding`; service terms
+lie within their binding and an amendment carries or refuses every account
+whose terms run into the effective day (D481), so no account reaches it either.
+
+The preview logged SQLSTATE 57014 in Blotter reads, which looked like a
+statement timeout. PostgreSQL's log, with every statement over 300 ms
+recorded, showed six cancellations by the client as the failed browser closed
+its page, no statement timeout, no lock wait, and no statement over 390 ms.
+
+These runs used this branch merged with master at `d91d9427`:
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 112 printed checks; before these fixes, 108 printed and the Blotter wait for the new row timed out after 30 seconds |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks; before migration 0446, 105 printed in a run with the browser check, which therefore did not start; the new case failed with `gas_operations_scope` and the closing summary check did not print |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,996 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+
+At that source-branch checkpoint, not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a
 carried account alongside a new one opened on the successor; a second amendment
 of the successor from a later day of the same month; and settlement through an

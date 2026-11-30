@@ -143,13 +143,13 @@ def checks(query, manifest, case):
         return json.loads(call(f"SELECT security.save_execution_commission_row('{catalog}','{uuid4()}',{literal(terms)})::text;"))
 
     # Install the exact published prefix before the new forward repair. Legacy
-    # requests above were accepted on 0440; fresh brokered facts below exist on 0445.
+    # requests above were accepted on 0440; fresh brokered facts below exist on 0446.
     migrations = Path(__file__).resolve().parents[1] / 'db/migrations'
-    for number in range(441, 446):
+    for number in range(441, 447):
         paths = list(migrations.glob(f'{number:04d}_*.sql'))
         assert len(paths) == 1, paths
         query(paths[0].read_text())
-    repair = migrations / '0446_execution_commission_contract_repairs.sql'
+    repair = migrations / '0447_execution_commission_contract_repairs.sql'
     assert query(f"SELECT count(*) FROM trading.execution_brokers WHERE(catalog_id,trade_id)=('{catalog}','{trade}');") == '0'
     if case != 'upgrade-retry':
         query(repair.read_text())
