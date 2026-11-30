@@ -1,6 +1,6 @@
 """Financial swap booking, retained history and independent side PV checks."""
 from synthetic_side_calendars import all_dates_policy
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -91,7 +91,7 @@ def run_checks(url):
     futures_context = {**context, 'convention': 'contract_lot_execution_pnl_v2'}
     future_catalog = c.call('futures/catalog', futures_context)
     future = future_catalog['contracts'][0]
-    future_body = {**futures_context, 'operationId': amend['operationId'], **trade_booking(), 'bookId': body['bookId'], 'curve': future['curve'], 'contractId': future['id'], 'definitionRevisionId': future['definitionRevisionId'], 'lots': '1', 'executionPrice': '2.9'}
+    future_body = {**futures_context, 'operationId': amend['operationId'], **trade_booking(), **futures_brokers(trade_booking()), 'bookId': body['bookId'], 'curve': future['curve'], 'contractId': future['id'], 'definitionRevisionId': future['definitionRevisionId'], 'lots': '1', 'executionPrice': '2.9'}
     c.call('futures/book', future_body, expected=409)
     future_body['operationId'] = str(uuid4())
     future_trade = c.call('futures/book', future_body)

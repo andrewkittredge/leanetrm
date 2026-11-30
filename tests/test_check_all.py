@@ -596,6 +596,26 @@ class CheckAllTests(unittest.TestCase):
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
 
+    def test_execution_commission_checks_gate_business_native_and_upgrade_behaviour(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--execution-commissions' in command]
+            self.assertEqual(managed, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--', '--execution-commissions']]
+                if group in ('all', 'managed') else [], group)
+            compatibility = [command for command in commands if '--execution-broker-compatibility' in command]
+            self.assertEqual(compatibility, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--', '--execution-broker-compatibility']]
+                if group in ('all', 'managed') else [], group)
+            previews = [command for command in commands if '--execution-commissions-check' in command]
+            self.assertEqual(len(previews), int(group in ('all', 'trading')), group)
+            regressions = [command for command in commands if 'tools/check_execution_commission_regressions.py' in command]
+            self.assertEqual(regressions, [[sys.executable, 'tools/check_execution_commission_regressions.py', '--pg-bin', '/pg']]
+                if group in ('all', 'trading') else [], group)
+
     def test_schedule_pivot_business_and_adapter_checks_run_once_in_managed(self):
         expected = {
             '--schedule-pivot': 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj',
@@ -620,7 +640,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
                           ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
-                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'],
+                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
         restores = [c for c in commands if 'restore' in c and c[c.index('restore') + 1] == market]
@@ -725,7 +745,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--execution-broker-compatibility', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',

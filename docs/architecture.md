@@ -12,6 +12,13 @@ policies (option expiry automatic; margin, swap determination and gas billing on
 review). Installed schemas and deployments still provision none of these. See
 [the preview scheduler](automation.md#local-preview-scheduler-d492).
 
+D494 selects [broker commissions](execution-commissions.md) on futures and
+futures-option executions as the first fee consumer. Clearing and optional
+executing brokers are named on each new revision. Versioned schedule rows select
+basis, due rule and rounding. An uncovered fee is unassessed, never zero. A
+determined fee is ordinary trade cash, outside instrument PV and risk.
+Implementation is in progress; the contract's status table is authoritative.
+
 D486 permits bounded PPA calculation workers within one admitted Blotter read.
 Database hydration and discount-provider evidence remain sequential. Workers
 own valuation sessions and retain each instrument's repeated bindings together;

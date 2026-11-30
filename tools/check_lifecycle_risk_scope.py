@@ -6,6 +6,7 @@ from check_futures_physical_delivery import fixture, checks as physical_checks
 from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
 from check_risk_jobs_db import provision_worker
 from role_fixture import hold_without, person
+from preview_fixture import futures_brokers_sql
 
 
 original_needs_gas=None
@@ -53,8 +54,8 @@ def checks(query, manifest):
     other_book=str(uuid4())
     query(f"BEGIN;INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
         f"INSERT INTO trading.books SELECT(jsonb_populate_record(NULL::trading.books,to_jsonb(b)||jsonb_build_object('id','{other_book}','name','Synthetic outside risk scope','publication_order',(SELECT max(publication_order)FROM trading.publications WHERE catalog_id='{catalog}')))).* FROM trading.books b WHERE(b.catalog_id,b.id)=('{catalog}','{book}');COMMIT;")
-    outside=json.loads(user(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{other_book}','{manifest['revisionId']}',"
-        f"'nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(parties)})::text;",'trader'))
+    outside=json.loads(user(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{other_book}','{manifest['revisionId']}',"
+        f"'nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;",'trader'))
     option_terms=json.loads(query(f"SELECT jsonb_build_object('series',s.code,'contract',c.id,'expiry',to_char(c.expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')) FROM ref_data.futures_option_series s JOIN market_data.contracts c ON(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code)=(s.catalog_id,s.revision_id,s.underlying_series_code) JOIN market_data.contracts o ON(o.catalog_id,o.revision_id,o.kind,o.futures_option_series_code)=(c.catalog_id,c.revision_id,'future_option',s.code) WHERE(c.catalog_id,c.revision_id,s.product_code,s.option_right)=('{catalog}','{manifest['revisionId']}','nymex_on','call') ORDER BY s.expiry_at,s.strike LIMIT 1;"))
     series=option_terms['series']
     existing=json.loads(query(f"SELECT jsonb_build_object('accountId',g.account_id,'actionPolicyId',g.action_policy_id,'actionPolicyRevision',g.action_policy_revision) FROM trading.gas_futures_delivery_terms g JOIN settlement_data.futures_margin_policies p ON(p.catalog_id,p.delivery_profile_id,p.delivery_profile_revision)=(g.catalog_id,g.profile_id,g.profile_revision) WHERE(p.catalog_id,p.id,p.revision)=('{catalog}','{policy}',{held['revision']});"))
@@ -69,8 +70,8 @@ def checks(query, manifest):
         occurrences=[dict(id=str(uuid4()),at=option_terms['expiry'],dueAt=option_terms['expiry'],phase='final')])
     user(f"SELECT settlement_data.save_futures_delivery_profile('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=at,profile=option_delivery))});",'trader')
     user(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=at,policy=option_policy))});",'editor')
-    option=json.loads(user(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19',"
-        f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(parties)})::text;",'trader'))
+    option=json.loads(user(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19',"
+        f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;",'trader'))
     action=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='manual',
         fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
     user(f"SELECT lifecycle.save_policy('{catalog}',{literal(action)});",'trader')

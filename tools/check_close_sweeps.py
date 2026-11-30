@@ -6,6 +6,7 @@ from uuid import uuid4
 from check_reference_editing import main
 from check_lifecycle_option_scheduling import fixture,prepare
 from lifecycle_schedule_fixture import process
+from preview_fixture import futures_brokers
 
 
 # The shared lifecycle helpers migration 0440 replaces, each guarded by the digest it was written against.
@@ -112,8 +113,8 @@ def checks(query,manifest):
     query("INSERT INTO security.role_permissions SELECT r.id,p FROM security.roles r CROSS JOIN unnest(ARRAY['AmendTrade','BookTrade','ReadGasOwnedHoldings','RecordGasOwnedHoldings'])p"
           " WHERE r.code='synthetic_pilot_operator' ON CONFLICT DO NOTHING;")
     def book_option():
-        return json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
-            f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])})::text;"))
+        return json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
+            f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])},{lit(futures_brokers(prepared['parties']))})::text;"))
     configured=book_option();unconfigured=book_option()
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(dict(operationId=str(uuid4()),tradeId=configured['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
     futures_policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='futures.margin',mode='review',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
@@ -236,8 +237,8 @@ def checks(query,manifest):
     # The real worker binary claims the sweep, dispatches through it and executes the child it dispatched.
     query(f"UPDATE automation.jobs SET state='paused' WHERE id='{financial}';")
     # The physical delivery profile belongs to the scenario's book, so the held call is booked there too.
-    held=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
-        f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])})::text;"))
+    held=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
+        f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])},{lit(futures_brokers(prepared['parties']))})::text;"))
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(dict(operationId=str(uuid4()),tradeId=held['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
     worker=enroll(option_enrollment(actions=['option.expiry'],futuresPolicyId=None,futuresPolicyRevision=None,dispatchLimit=8))['id']
     from scheduler_fixture import native
@@ -280,8 +281,8 @@ def regression_checks(query,manifest,case):
             futuresPolicyId=None,futuresPolicyRevision=None,swapDuePolicy=None,physicalDelivery=True,pageLimit=1,dispatchLimit=1,
             **{'from':day.isoformat(),'to':(day+timedelta(days=3)).isoformat()}))
     def second_option():
-        held=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
-            f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(prepared['parties'])})::text;"))
+        held=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
+            f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(prepared['parties'])},{literal(futures_brokers(prepared['parties']))})::text;"))
         call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=held['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
     def control(job,action):
         version=int(query(f"SELECT version FROM automation.jobs WHERE id='{job}';"))

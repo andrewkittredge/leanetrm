@@ -2,7 +2,7 @@
 from fractions import Fraction
 from uuid import uuid4
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 
 def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000):
@@ -16,7 +16,7 @@ def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000
     futures_context={**context,'convention':'contract_lot_execution_pnl_v2'}
     catalog=c.call('futures/catalog',futures_context)
     contract=next(p for p in catalog['contracts'] if p['curve']=='future')
-    future=c.call('futures/book',{**futures_context,**trade_booking(),'operationId':str(uuid4()),'bookId':book,'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'1','executionPrice':contract['mark']})
+    future=c.call('futures/book',{**futures_context,**trade_booking(),**futures_brokers(trade_booking()),'operationId':str(uuid4()),'bookId':book,'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'1','executionPrice':contract['mark']})
     view=dict(mode='trades',bookIds=[book],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
     blotter=c.call('trading/blotter',dict(context=context,view=view))
     row=next(p for p in blotter['holdings'] if p['tradeId']==receipt['tradeId'])

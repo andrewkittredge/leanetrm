@@ -153,6 +153,7 @@ if(args is ["--context-resolution"]){ContextResolutionChecks.Run();return;}
 if(args is ["--unified-catalogue"]){UnifiedCatalogueChecks.Run();return;}
 if(args is ["--curve-version-inputs"]){CurveVersionInputChecks.Run();return;}
 if(args is ["--schedule-pivots"]){SchedulePivotAdapterChecks.Run();return;}
+if(args is ["--execution-broker-compatibility"]){ExecutionBrokerCompatibilityChecks.Run();return;}
 if(args is ["--generic-schedules"]){await BookedScheduleReaderChecks.Run();return;}
 if(args is ["--delivery-setup-defaults"]){DeliverySetupDefaultsChecks.Run();return;}
 if(args is ["--market-calendar-demand"]){await MarketCalendarDemandChecks.Run();return;}

@@ -7,7 +7,7 @@ import time
 from uuid import uuid4
 from exact_values import fraction
 from preview_client import initial_frame
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 
 def original_physical_authority(client, query, manifest, selected):
@@ -178,7 +178,7 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     assert any(m['measure']=='operating_contractual_present_value' for m in risk['measures'])
     future_context=dict(snapshotId=frame,convention='contract_lot_execution_pnl_v2',knowledgeMode='current')
     future_contract=client.call('futures/catalog',future_context)['contracts'][0]
-    hedge=client.call('futures/book',dict(future_context,**trade_booking(),operationId=str(uuid4()),bookId=request['bookId'],
+    hedge=client.call('futures/book',dict(future_context,**trade_booking(),**futures_brokers(trade_booking()),operationId=str(uuid4()),bookId=request['bookId'],
         curve=future_contract['curve'],contractId=future_contract['id'],definitionRevisionId=future_contract['definitionRevisionId'],lots='1',executionPrice='2.9'))
     held_hedge=client.call('trading/position',dict(context=context,tradeId=hedge['tradeId'],bindingId=hedge['bindingId'],revision=1,instrumentType='future'))['holding']
     hedge_catalog=client.call('portfolio/risk/catalog',dict(context=context,bookIds=[request['bookId']],portfolioIds=[],tradeIds=[saved['tradeId'],hedge['tradeId']]))

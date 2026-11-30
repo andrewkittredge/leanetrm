@@ -8,6 +8,7 @@ import {bookingAllowed} from './new-trade.js';
 import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} from './pending-command.js';
 import type {DetailRead,TermSection} from './position-panel.js';
 import {tradeAnnotations,type PartyCatalog,type Trader} from './trade-annotations.js';
+import {executionBrokers} from './execution-brokers.js';
 
 // Listed futures options (D288): New trade's option ticket and the option position's lifecycle actions. Every series, value, rule and
 // refusal is the backend's; the page lays them out, one field per row, and sends what the person entered to the authorized operations.
@@ -64,7 +65,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
  const margined=new Option('Margined daily — Coming soon','futures_style_margin');margined.disabled=true;style.append(margined);
  execution.append(row('option-side','Buy / sell',side),row('option-lots','Lots',lots),row('option-premium','Premium',premium),row('option-premium-date','Premium payment date',paid),
   row('option-premium-style','Premium style',style));
- const executed=el('div');execution.append(executed,soon('Executing broker','Executing brokers are coming soon.'));
+ const executed=el('div'),brokerHost=el('div');execution.append(executed,brokerHost);
  const backend=section('Market terms'),settlement=fact('Settlement at this close'),multiplier=fact('Multiplier'),tick=fact('Premium tick'),range=fact('Premium range'),
   lot=fact('Delivery per lot'),lotPremium=fact('One-lot premium at settlement'),instructions=fact('Contrary instructions');
  backend.append(settlement.line,lot.line,lotPremium.line,multiplier.line,tick.line,range.line,instructions.line);
@@ -77,6 +78,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
  booking.append(submit,check,retry,said);
  fields.append(contract,execution,trade,backend,more);form.append(fields,booking);root.replaceChildren(status,form);
  const annotations=tradeAnnotations('option',o.zone,executed);
+ const brokers=executionBrokers('option',brokerHost);
  const pending=new PendingCommand(definite);
  let catalog:Catalog|undefined,pick:OptionPick={...noOptionPick},sending=false,requested:{series:string;definition:string}|undefined;
 
@@ -137,7 +139,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
   const allowed=bookingAllowed(catalog);if(!allowed.enabled){said.textContent=allowed.reason;return;}
   const chosen=optionChoices(catalog,pick).series;if(!chosen){said.textContent='Choose the exchange, commodity, underlying future, call or put and strike.';return;}
   if(!side.value){said.textContent='Choose buy or sell.';return;}
-  pending.begin('options/book',{...annotations.read(),snapshotId:o.source().snapshotId,convention:optionConvention,knowledgeMode:'current',bookId:(document.getElementById('option-book') as HTMLSelectElement).value,
+  pending.begin('options/book',{...annotations.read(),...brokers.read(),snapshotId:o.source().snapshotId,convention:optionConvention,knowledgeMode:'current',bookId:(document.getElementById('option-book') as HTMLSelectElement).value,
    definitionRevisionId:chosen.definitionRevisionId,series:chosen.series,side:side.value,lots:lots.value,premium:premium.value,premiumPaymentDate:paid.value||null,premiumStyle:style.value||null},undefined,'Futures option booking');
   retain();void send();
  };
@@ -167,6 +169,7 @@ export function setupOptionTicket(o:{api:Api;source:()=>{snapshotId:string};hist
    const books=document.getElementById('option-book') as HTMLSelectElement;
    books.replaceChildren(new Option('Choose…',''),...read.books.map(b=>new Option(publicText(`${displayName(b.portfolio)} · ${displayName(b.name)}`),b.id)));
    annotations.populate(read.bookingActor,read);
+   brokers.populate(read.counterparties,brokers.read());
    status.textContent=optionTicketStatus(read);
    // A booking whose outcome is unknown is shown as it was sent, to be checked or retried, never edited.
    const saved=restoreTradeRequest(requests.read());

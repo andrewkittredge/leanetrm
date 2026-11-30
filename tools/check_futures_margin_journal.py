@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from check_reference_editing import main
 from check_futures_margin_adoption import successor_grants
-from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
+from preview_fixture import catalogue_fixture, trade_booking, trading_fixture, futures_brokers_sql
 
 
 def checks(query, manifest):
@@ -41,9 +41,9 @@ def checks(query, manifest):
 
     contract = '50000000-0000-0000-0000-000000000001'
     book = 'd1000000-0000-0000-0000-000000000001'
-    booked = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    booked = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                              f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
-                             f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+                             f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     occurrences = [dict(id=str(uuid4()), at=at, dueAt=due, phase=phase) for at, due, phase in
                    [('2020-12-18T17:00:00Z', '2020-12-19T12:00:00Z', 'daily'),
                     ('2020-12-19T17:00:00Z', '2020-12-20T12:00:00Z', 'daily'),
@@ -110,9 +110,9 @@ def checks(query, manifest):
     earlier_policy['id'] = str(uuid4())
     earlier_policy['occurrences'] = [deepcopy(occurrences[0]),deepcopy(occurrences[2])]
     earlier_policy['occurrences'][0]['dueAt'] = occurrences[1]['dueAt']
-    earlier_booked = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    earlier_booked = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                     f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
-                                    f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+                                    f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({**saved,'operationId':str(uuid4()),'contextId':capture(),'policy':earlier_policy})});",'editor')
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':earlier_booked['tradeId'],'bindingId':earlier_booked['bindingId'],'policyId':earlier_policy['id'],'contextId':capture()})});")
     earlier_request = {**request,'operationId':str(uuid4()),'tradeId':earlier_booked['tradeId'],'bindingId':earlier_booked['bindingId'],
@@ -242,12 +242,12 @@ def checks(query, manifest):
     print(result.stdout.strip(),flush=True)
 
 
-    amended_trade = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    amended_trade = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                    f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:00:00Z',NULL,2,3,"
-                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
-    call(f"SELECT security.amend_futures_with_parties('{catalog}','{uuid4()}','{amended_trade['tradeId']}',1,'{book}',"
+                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
+    call(f"SELECT security.amend_futures_with_brokers('{catalog}','{uuid4()}','{amended_trade['tradeId']}',1,'{book}',"
          f"'{manifest['revisionId']}','future','{contract}','2020-12-18T16:30:00Z','2020-12-18T16:30:00Z',NULL,3,3,"
-         f"'Synthetic amended origin','contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{literal(trade_booking())});")
+         f"'Synthetic amended origin','contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb);")
     amended_policy = deepcopy(policy)
     amended_policy['id'] = str(uuid4())
     amended_policy['occurrences'] = [dict(id=str(uuid4()),at='2020-12-18T16:15:00Z',dueAt=occurrences[1]['dueAt'],phase='daily'),occurrences[2]]
@@ -271,9 +271,9 @@ def checks(query, manifest):
         raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
 
-    managed_trade = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    managed_trade = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                    f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
-                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':managed_trade['tradeId'],'bindingId':managed_trade['bindingId'],'contextId':capture()})});")
     managed_request = {**request,'operationId':str(uuid4()),'tradeId':managed_trade['tradeId'],'bindingId':managed_trade['bindingId'],'contextId':capture()}
     before_managed = query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")
@@ -294,9 +294,9 @@ def checks(query, manifest):
                 raise RuntimeError(result.stdout+result.stderr)
             print(result.stdout.strip(),flush=True)
 
-    reviewed_trade = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    reviewed_trade = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                     f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
-                                    f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+                                    f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':reviewed_trade['tradeId'],'bindingId':reviewed_trade['bindingId'],'contextId':capture()})});")
     reviewed_request = {**request,'operationId':str(uuid4()),'tradeId':reviewed_trade['tradeId'],'bindingId':reviewed_trade['bindingId'],'contextId':capture()}
     path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=reviewed_request,hashOnly=True))))
@@ -321,9 +321,9 @@ def checks(query, manifest):
 
     # Privileged fixture construction deliberately disagrees about accepted
     # trading/source prefixes. No immutable context or receipt is modified.
-    guarded_trade = json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}',"
+    guarded_trade = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                                    f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
-                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())})::text;"))
+                                   f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':guarded_trade['tradeId'],'bindingId':guarded_trade['bindingId'],'contextId':capture()})});")
     guarded_request = {**request,'operationId':str(uuid4()),'tradeId':guarded_trade['tradeId'],'bindingId':guarded_trade['bindingId'],'contextId':capture()}
     current_first = query(f"SELECT id FROM market_data.observations WHERE(catalog_id,source_event_id,source_revision_id)="
