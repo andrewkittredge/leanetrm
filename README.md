@@ -497,9 +497,15 @@ inventory but are not yet claims about master or the hosted release.
   refuses a running amendment. Each binding values and settles its own gas days
   of a cut month; a month-to-date balance continues only through a carried
   account of our legal entity from a side that ran month-to-date the day before,
-  and a changed statement basis refuses. Swing and exercise rights still refuse.
-  See [gas contracts](docs/physical-gas-side.md) and
+  and a changed statement basis refuses. See [gas contracts](docs/physical-gas-side.md) and
   [#420](https://github.com/zerodrift/leanetrm/pull/420).
+- **Gas rights across running amendments:** daily exercise and daily-only swing
+  rights carry; each binding keeps and values its own groups and swing days with
+  their elections. An election from the effective day onward refuses until its
+  withdrawal is in force, and an exercise group or coupled swing period the
+  effective day would cut still refuses. Stacked on #420. See
+  [gas contracts](docs/physical-gas-side.md) and
+  [#425](https://github.com/zerodrift/leanetrm/pull/425).
 
 ## In progress
 
