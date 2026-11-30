@@ -9489,7 +9489,7 @@ report and an end-of-day status view are later work. See
 [jobs and workers](automation.md#close-triggered-lifecycle-sweeps-d493) and the
 [design](superpowers/specs/2026-11-29-close-lifecycle-sweep-design.md).
 
-## D494 — Ticket catalogs and bounded prepared Blotter pricing
+## D495 — Ticket catalogs and bounded prepared Blotter pricing
 
 Opening a new futures ticket reads the existing authorized `futures/catalog`
 operation. It does not request a combined portfolio valuation. Ticket choices

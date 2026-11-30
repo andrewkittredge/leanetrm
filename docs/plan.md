@@ -2873,7 +2873,7 @@ and corrected historical timezone check pass. This single-request qualification
 does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
 
-D494 adds catalog-only futures entry and bounded prepared gas/swap pricing.
+D495 adds catalog-only futures entry and bounded prepared gas/swap pricing.
 Gas summary reads omit inspection-only schedule projections. Shared exact swap
 units retain one evaluation, and sequential hydration/publication surrounds at
 most two pricing workers. PPA frame choices and discount evidence use compact

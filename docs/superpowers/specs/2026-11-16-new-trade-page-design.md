@@ -2,7 +2,7 @@
 
 Status: implemented by D421. Live browser checks run in CI.
 
-Historical read-path note: D494 supersedes this design's whole-Blotter read on
+Historical read-path note: D495 supersedes this design's whole-Blotter read on
 Future selection with the existing authorized futures catalog operation. See
 [the current contract](../../blotter-workbench.md).
 

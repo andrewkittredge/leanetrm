@@ -245,7 +245,7 @@ positions and native booking operations remain in the common Blotter.
   here, where its position opens. The pop-out Blotter, which has no sidebar,
   keeps new futures and swaps in its details pane.
 - A new future reads the authorized `futures/catalog` operation without rerunning
-  the portfolio valuation (D494). Its catalog cannot relabel held values. On the
+  the portfolio valuation (D495). Its catalog cannot relabel held values. On the
   main New trade page, current entry authority and the draft curve cache are
   separate from the held Blotter. Stale or incomplete catalog responses cannot
   open a ticket; current access denial clears protected data.
@@ -286,7 +286,7 @@ positions and native booking operations remain in the common Blotter.
   calculations while preserving row order and exact valuation inputs. Cancellation
   joins all workers before the read closes. Gas summaries omit inspection-only
   schedule projections; full trade inspection retains them. See
-  [D494](decisions.md#d494--ticket-catalogs-and-bounded-prepared-blotter-pricing)
+  [D495](decisions.md#d495--ticket-catalogs-and-bounded-prepared-blotter-pricing)
   and the [repeatable benchmark](hosted-journey-benchmark.md).
 - A failed valuation keeps the toolbar usable and shows the reason and a
   Retry in the grid area. A failed count of the positions, read beside the

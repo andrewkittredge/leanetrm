@@ -1,6 +1,6 @@
 # New Trade Page and Grouped Instrument Chooser Implementation Plan
 
-Historical plan: D494 later replaces the whole-Blotter read on Future selection
+Historical plan: D495 later replaces the whole-Blotter read on Future selection
 with the authorized futures catalog. See [the current contract](../../blotter-workbench.md).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.

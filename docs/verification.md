@@ -1,6 +1,6 @@
 # Local verification and continuous integration
 
-## Futures entry, bounded Blotter pricing and PPA responses (D494)
+## Futures entry, bounded Blotter pricing and PPA responses (D495)
 
 On 30 November 2026, the synthetic mixed-product benchmark compared master
 `7bfd16db` with this change. Both API builds used .NET SDK 10.0.402 Release and

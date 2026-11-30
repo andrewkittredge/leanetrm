@@ -411,7 +411,7 @@ statement reconciliation and financial-accounting work for each.
   choices and discount receipts avoid repeating dense market inputs. The
   [automated journey benchmark](docs/hosted-journey-benchmark.md) measures fresh
   sign-in, complete grid paint, curve rendering and booking-form readiness;
-  [synthetic results](docs/verification.md#futures-entry-bounded-blotter-pricing-and-ppa-responses-d494)
+  [synthetic results](docs/verification.md#futures-entry-bounded-blotter-pricing-and-ppa-responses-d495)
   do not establish hosted latency or concurrent-user capacity. Filters, pivots, saved views,
   charts, exports, docked trade details,
   pop-out, maximize/restore for every pane, shared portfolio/book selectors, personal
