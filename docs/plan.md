@@ -2776,6 +2776,14 @@ and corrected historical timezone check pass. This single-request qualification
 does not establish concurrent-user capacity, hosted timings or cold-login latency.
 Compression or another wire format requires a measured transfer bottleneck.
 
+D494 adds catalog-only futures entry and bounded prepared gas/swap pricing.
+Gas summary reads omit inspection-only schedule projections. Shared exact swap
+units retain one evaluation, and sequential hydration/publication surrounds at
+most two pricing workers. PPA frame choices and discount evidence use compact
+identity-preserving projections. The owned mixed-stage benchmark and fresh-login
+browser runner provide repeatable measurements; release qualification must still
+establish the actual hosted timing and the deployment's memory limit.
+
 Blotter preparation now reuses each projected scheduled swap's exact retained
 unit valuation within its authorized read, applying each position's quantity
 separately under D146. Settlement lifecycle remains specific to each binding.

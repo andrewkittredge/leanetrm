@@ -374,16 +374,7 @@ internal sealed class TradingPnlReport(PreviewDatabase database)
             return new{label=step.Label,kind=step.Kind,amount=step.Amount is null?null:Money(step.Amount),start=Money(start),end=Money(cumulative),unavailableEstimates=step.Unavailable};
         }).ToArray();
     }
-    // One endpoint's discount evidence: each rate-curve definition once, and for each payment its factor and pillars
-    // with the identities of its curve mapping and market snapshot. The snapshot's own inputs are the endpoint's sources.
-    internal static object DiscountEvidence(ImmutableArray<PortfolioDiscountEvidence> payments)=>new
-    {
-        curves=payments.Where(p=>p.Input.Definition is not null).GroupBy(p=>p.Input.MappingId).Select(mapping=>
-            mapping.Select(p=>(p.Input.Definition!.DefinitionId,p.Input.Definition.DefinitionVersion)).Distinct().Count()==1?new{MappingId=mapping.Key,mapping.First().Input.Definition}:
-                throw Error("pnl_discount_evidence","One discount mapping resolved to more than one rate-curve definition at an endpoint.")).ToArray(),
-        payments=payments.Select(p=>new{p.InstrumentId,p.Payment,p.Ppa,p.SettlementDeterminationId,
-            input=new{p.Input.Enabled,p.Input.Factor,p.Input.MappingId,p.Input.Currency,p.Input.PaymentDate,snapshotId=p.Input.Snapshot.Id,p.Input.Pillars,p.Input.RateNumericalPolicy}})
-    };
+    internal static object DiscountEvidence(ImmutableArray<PortfolioDiscountEvidence> payments)=>DiscountEvidenceProjection.Create(payments,"pnl_discount_evidence");
     private static void RequireScope(Endpoint endpoint,PnlAccountingPoint point)
     {
         var trades=endpoint.Trades.Select(t=>t.TradeId).ToHashSet();

@@ -11,6 +11,7 @@ from exact_values import fraction
 def run_checks(url, query, manifest, **_):
     client=PreviewClient(url);client.bootstrap();client.call('profile',{'profile':'trader'});client.bootstrap()
     frames=client.call('ppa/frames')
+    assert frames and all(not {'observationIds','curveContracts','swapMarketSelections'} & f.keys() for f in frames), 'PPA discovery exposes exact selection metadata, not dense market inputs'
     base_close=manifest['frames'][0]['closeId']
     frame,=(f['id'] for f in frames if f.get('originCloseId')==base_close and not f.get('ppaBundle'))
     catalog=client.call('ppa/catalog',{'snapshotId':frame})

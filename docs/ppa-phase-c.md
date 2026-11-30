@@ -8,6 +8,13 @@ qualified by these synthetic checks.
 
 ## Implemented capability
 
+`ppa/frames` returns exact selection metadata: identity, label, instant, business
+date, optional context and close metadata, and the retained PPA bundle. Dense
+observation pins, curve-contract memberships and swap market selections stay on
+the original server-side frame. Every authorized frame remains in the same order,
+including distinct bundles at the same instant; discovery and final authority
+checks still inspect the full frame. The existing 8-MiB response limit is unchanged.
+
 The authorized `ppa/catalog` operation exposes `ppa_capabilities_v1`, exact
 reference/definition metadata, five composition templates, explicit policies,
 work/response limits and unsupported-feature names. Semantic validation remains

@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D494 separates futures ticket choices from portfolio valuation and permits at
+most two prepared gas or swap calculations within one admitted Blotter stage.
+Database reads and publication remain sequential. Gas Blotter uses the same
+Instrument valuation without building inspection-only schedules. PPA choices
+and discount receipts project bounded, exact evidence rather than repeating
+complete market frames. See the [decision](decisions.md#d494--ticket-catalogs-and-bounded-prepared-blotter-pricing).
+
 D493: a close-triggered lifecycle sweep dispatches the due futures margin, listed-option
 expiry and swap period occurrences of its books at each recorded close in force for one
 session, under each trade's saved policy. SQL lists, assesses and dispatches every page;
