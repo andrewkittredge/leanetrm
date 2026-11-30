@@ -1,3 +1,4 @@
+import {openOperatingFacility} from './operating-facilities.mjs';
 import {readFile,copyFile,mkdtemp} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -28,7 +29,7 @@ export async function run(driver){
  await sideCards(driver,'[data-operating-side-composition]',original,{label:'saved operating-right inspector exposes exact independent native Side occurrences and roles',retained:true,bindings:[original.bindingId],roles:original.sides.map(side=>'Operating-right '+side.name.replaceAll('_',' '))});
  await sidePhone(driver,'[data-operating-side-composition]','operating-right-sides-mobile');
  if(original.resourceKind!=='battery')throw Error('The native new-booking browser example requires the explicitly qualified synthetic battery.');
- await enter(physical,'Saved operating facility version',target.operating.facilityId+'/'+target.operating.facilityVersion);
+ await openOperatingFacility(driver,target.operating.facilityId,target.operating.facilityVersion);
  for(const [title,value]of Object.entries({'First operating date':'2031-01-02','First native interval (one-based)':'1','Valuation':'fixed','One complete resource-right quantity for valuation':original.terms.plan.valuation.rightQuantityCode,'Valuation currency':original.terms.plan.valuation.currencyCode,'Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted'}))await enter(physical,title,value);
  await press(physical,'Use battery sale/purchase payment preset');
  const sideControl=async(index,title)=>evaluate(`(()=>{const side=document.querySelectorAll('#physical-power-page [data-operating-side]')[${index}],label=[...side.querySelectorAll('label')].find(n=>n.firstChild?.textContent===${JSON.stringify(title)}),field=label?.querySelector('input,select');if(!field)throw Error('Missing operating Side control');field.setAttribute('data-owned-trading-side',${JSON.stringify(index+':'+title)});return '#physical-power-page [data-owned-trading-side='+JSON.stringify(${JSON.stringify(index+':'+title)})+']';})()`);

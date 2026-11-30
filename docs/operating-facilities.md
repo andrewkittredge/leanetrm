@@ -13,6 +13,22 @@ right, the supplied plan and hedge trades remain separate. Thermal generation,
 battery storage and solar output rights share common Side valuation while their
 physical calculations retain separate implementations.
 
+## Finding and inspecting a facility
+
+The directory shows one row per exact saved version, including future-effective
+versions known in the selected context. Search, column filters, sorting and
+25-row pages help inspect the records without choosing from a dropdown. Columns
+show facility, operating kind, version, UTC effective bounds, clock and interval.
+Selecting a row preserves the table's filters and reads that exact version.
+
+The overview draws the battery charge/storage/discharge relationship, thermal
+fuel/generation/output relationship or solar production/right/delivery
+relationship. Tiles and the complete parameter table show the saved values.
+Solar capacity and live output are not inferred from its measurement stage.
+Expand **Edit operating parameters** to author a revision; **Enter supplied
+plan** opens the existing hypothetical-plan workflow. Switching facilities asks
+before discarding unsaved work and refuses while a command is unresolved.
+
 ## Saved identity and history
 
 Migration [0342](../db/migrations/0342_power_operating_facilities.sql) stores

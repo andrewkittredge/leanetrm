@@ -1,5 +1,9 @@
 # Delivery plan and acceptance criteria
 
+Operating facilities presentation (D412): the exact-version table and selected
+facility schematics expose saved limits. Live operating telemetry, optimized
+dispatch and plan comparison remain separate capabilities.
+
 D480 records gas delivery operations on each binding of an amended trade,
 through the operation's obligation, and counts facility allocations on each
 binding in the facility ledger. D481 amends a trade that already has

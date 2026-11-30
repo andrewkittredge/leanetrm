@@ -40,7 +40,7 @@ test('operating Side cards start empty and preserve repeated sources, independen
   const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
   const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title)?.querySelector('input,select,textarea');
   const set=(parent,title,value)=>{const n=field(parent,title);if(!n)throw Error('Missing '+title);n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));};
-  set(host,'Saved operating facility version','facility/1');await last;set(host,'Valuation','fixed');
+  while(!host.querySelector('.operating-facility-directory .tabulator-row'))await new Promise(r=>setTimeout(r,10));host.querySelector('.operating-facility-directory .tabulator-row').click();await last;set(host,'Valuation','fixed');
   const click=async(parent,title)=>{const n=[...parent.querySelectorAll('button')].find(n=>n.textContent===title);if(!n)throw Error('Missing '+title);n.click();await last;};
   const add=[...host.querySelectorAll('button')].find(n=>n.textContent==='Add Side');if(!add)return {addPresent:false};
   const cards=()=>[...host.querySelectorAll('[data-operating-side]')];const initiallyEmpty=cards().length===0;await click(host,'Add Side');

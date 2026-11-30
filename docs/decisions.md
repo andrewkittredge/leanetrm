@@ -5643,6 +5643,15 @@ qualified consumers. See [Park and Loan contracts](gas-park-loan.md).
 
 ## D412 — Operating-facility versions and supplied-plan previews
 
+Presentation refinement, 2026-11-29: Operating facilities lists all authorized
+known versions in a searchable, sortable table with column filters and 25-row
+pages. Opening a row requests that exact version. A selected facility shows a
+physical relationship schematic, saved operating limits and the inputs needed
+for a supplied plan. These are retained parameters, not live availability,
+measured state or optimized dispatch. No new calculations or persistence are
+introduced. Unsaved edits require an explicit discard before changing facility;
+unconfirmed requests remain recoverable under their original identity.
+
 Status: decided 2026-11-16. The supplied-plan capability was checked in an
 isolated worktree on the current master base. The continuation adds saved trading,
 shared-scenario hedge reporting, standalone REC forwards and durable manual REC

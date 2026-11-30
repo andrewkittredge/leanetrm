@@ -3347,3 +3347,21 @@ header>div:first-child{flex:1 1 160px}
 .indexed-crude-table{max-width:100%;overflow:auto;max-height:28rem}
 .indexed-crude-table table{width:100%}
 .indexed-crude-table td{max-width:28rem;overflow-wrap:anywhere}
+
+/* Operating facilities show retained limits separately from hypothetical plans. */
+.operating-facility-directory{min-width:0;margin-block:1rem}
+.operating-facility-insight header>p:first-child{font-size:.75rem;letter-spacing:.1em;color:var(--text-2)}
+.operating-insight-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.5rem;align-items:center}
+.operating-insight-layout figure{margin:0;min-width:0}
+.operating-insight-layout svg{width:100%;height:auto;display:block}
+.operating-insight-layout figcaption{color:var(--text-2);font-size:.85rem}
+.operating-flow-node{fill:var(--surface-2);stroke:var(--accent);stroke-width:1.5}
+.operating-flow-label{fill:var(--text);font-size:14px;font-weight:600}
+.operating-flow-value{fill:var(--text-2);font-size:12px}
+.operating-flow-arrow{fill:none;stroke:var(--accent);stroke-width:2}
+.operating-limit-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0}
+.operating-limit-tiles>div{padding:1rem;border:1px solid var(--border);border-radius:10px}
+.operating-limit-tiles dt{font-size:.8rem;color:var(--text-2)}
+.operating-limit-tiles dd{margin:.4rem 0 0;font-size:1.4rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.operating-parameter-table{width:100%;margin-top:1rem}.operating-parameter-table th{text-align:left}
+@media(max-width:900px){.operating-insight-layout{grid-template-columns:1fr}}

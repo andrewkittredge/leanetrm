@@ -13,6 +13,26 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480 and D481 checks below qualify committed capability
 that was not yet deployed there.
 
+## Operating facilities directory and saved-parameter overview (D412)
+
+Run on 29 November 2026 on macOS with Node 24.22.3, .NET SDK 10.0.402,
+stock PostgreSQL 19.0 and Chrome for Testing 158. All examples are synthetic.
+
+| Check | Result |
+| --- | --- |
+| Frontend and API builds | Passed |
+| `web/tests/structured-power*.test.mjs` | 28 passed, no skips. Includes exact-version row selection, retained filters, 25-row pagination, discarded edits, pending requests, stale responses after identity reset, refused reads, precise saved limits and a narrow viewport |
+| `tools/run_preview.py --structured-power-check --browser-check` | Passed, 158 printed checks including 16 operating-facility and 19 structured-trading browser checks |
+| Desktop and phone render inspection | Checked the facility directory, selected battery schematic and saved limits; the interactive preview contains battery, thermal and solar records in the same table |
+
+Regression checks first failed without the directory and the corrected edit
+guards. Saving operating parameters preserves an unsaved supplied plan;
+confirmed Refresh, Add and row changes discard plan and trading inputs together.
+The diagram displays saved parameters without computing dispatch, availability
+or live state. Directory pagination is over the existing authorized all-version
+read. Server-side directory paging, live telemetry, optimization and plan
+comparison are not part of this change. The full repository suite was not run.
+
 ## Delivery operations carried across a running gas amendment (D481)
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
