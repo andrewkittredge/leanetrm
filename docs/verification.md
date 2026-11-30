@@ -10,26 +10,26 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483 and D484 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483 and D486 checks below qualify committed capability
 that was not yet deployed there.
 
-## Route allocation choices and knowledge (D484)
+## Route allocation choices and knowledge (D486)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0431 and
-0432. All data is synthetic. These are local results, not production activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 and
+0437. All data is synthetic. These are local results, not production activation.
 
 The gas billing check captures a knowledge view after the route allocations of
 the running amendment checks and reads a daily route's allocation choices in it.
 It then books another trade at the route's receipt point, delivering on the
-route's claimed day. Without migration 0432 the earlier view's second read is
+route's claimed day. Without migration 0437 the earlier view's second read is
 refused with `gas_quantity_trade`, because the new trade has no revision in that
 view. With it, the new trade is offered in a current view and the earlier view
 offers exactly what it offered before.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0432, 144 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0437, 144 passed and the new check failed |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
 | `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |

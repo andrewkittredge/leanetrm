@@ -9101,7 +9101,7 @@ wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
 
-## D484 — Route allocation choices are the trades their read can see
+## D486 — Route allocation choices are the trades their read can see
 
 Extends D481 and corrects the delivery workbench's route allocation choices.
 The choices of a route node were every booked obligation-day at the node's
