@@ -9153,7 +9153,7 @@ interval work, scenarios, memory and browser completion separately from
 transport timing. Single-request qualification does not establish concurrent-user
 capacity or cold-login latency.
 
-## D489 — Broker commissions are the first execution fee consumer
+## D494 — Broker commissions are the first execution fee consumer
 
 Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
 broker commissions on exchange-traded futures and futures-option executions.
@@ -9193,9 +9193,9 @@ instrument PV, risk or margin.
 Schedule rows are maintained under `ManageAgreements`. See
 [execution commissions](execution-commissions.md).
 
-## D494 — A commission line states unpaid and paid commission beside gross P&L
+## D496 — A commission line states unpaid and paid commission beside gross P&L
 
-Decided by the owner, 2026-11-30. D489 reports a determined commission as its own
+Decided by the owner, 2026-11-30. D494 reports a determined commission as its own
 line beside gross execution P&L. This selects what that line states and when an
 amount enters it.
 
@@ -9210,7 +9210,7 @@ amount enters it.
   from its paid time. Each counts only once the read's knowledge cutoff knows
   it. A due date alone neither adds nor removes an amount.
 - An amendment shows the net live fee: the line nets each reversal with the fee
-  it reverses. A paid fee that is reversed leaves a receivable, as D489 states.
+  it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
 - A line is incomplete while any applicable commission of the trade's head
   revision is unassessed or not yet determined. It says which and why, and never
   shows them as zero.

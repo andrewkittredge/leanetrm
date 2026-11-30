@@ -503,7 +503,7 @@ def trade_booking():
 
 
 def futures_brokers(parties):
-    """Broker choices for a futures or futures-option booking or amendment (D489): the booking's own counterparty version
+    """Broker choices for a futures or futures-option booking or amendment (D494): the booking's own counterparty version
     clears it, with no executing broker and no stated position effect. `parties` holds counterpartyId and
     counterpartyRevision, as a mapping or its JSON text, so the choice exists in every fixture's own party ids."""
     import json

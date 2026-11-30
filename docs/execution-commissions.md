@@ -1,6 +1,6 @@
 # Execution commissions on exchange-traded futures and options
 
-D489 selects the first fee consumer that D92 waited for: broker commissions on
+D494 selects the first fee consumer that D92 waited for: broker commissions on
 exchange-traded futures and futures-option executions. This document is the
 contract. The **Status** section at the end separates what is implemented
 from what is still to build.
@@ -180,7 +180,7 @@ uses the same mechanism as an option premium or a futures margin adjustment.
 Payments use the shared recorded-cash operation. Fees never enter futures or
 option PV, price sensitivities or margin.
 
-**Commission line (D494).** A futures trade's holding row, and a futures-option
+**Commission line (D496).** A futures trade's holding row, and a futures-option
 trade's option row, state the trade's commission line:
 
 - `complete`: whether every applicable commission of the head revision is
@@ -232,11 +232,11 @@ by book or in the Blotter's pivots.
 
 | Part | State |
 |---|---|
-| Owner-selected policies (D489) | Decided 2026-11-29 |
+| Owner-selected policies (D494) | Decided 2026-11-29 |
 | Commission calculation (bases, due rules, rounding, unassessed reasons) | Implemented: `src/OpenEtrm.MarketData/Trading/ExecutionCommissions.cs`; `tests/OpenEtrm.MarketData.Checks/ExecutionCommissionChecks.cs` (`--execution-commissions`) |
-| Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0437_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the entry points without brokers are closed to the runtime), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`--execution-brokers-check`) |
-| Commission schedule rows, save/withdraw and reads | Implemented: `db/migrations/0438_execution_commission_rows.sql`, `src/OpenEtrm.Api/CommissionSchedule.cs`, the **Broker commissions** card on the Parties page (`web/src/broker-commissions.ts`); `tools/check_execution_commission_schedule.py` |
-| Determination at booking and amendment; Determine commissions | Implemented: `db/migrations/0439_execution_commission_determinations.sql`, `src/OpenEtrm.Api/CommissionDeterminations.cs`, the futures editor's **Commissions** section and **Determine commissions** action; `tools/check_execution_commission_determination.py`. Run all three checks with `--execution-commissions-check` |
-| Cash obligation, value and P&L line | Implemented (D494): each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. `src/OpenEtrm.Api/CommissionLines.cs` reads each trade's line for futures reads (`FuturesStore`) and option rows (`FuturesOptionBlotter`), and the Blotter's totals (`TradingBlotter`); `ExecutionCommission.Line` and `Totals` calculate them; `web/src/execution-commissions.ts` words them in the summary strip, the Commissions column and the position summary. Checks: `--execution-commissions` (managed), `tools/check_execution_commission_value.py` (futures in `--execution-commissions-check`, options in `--exchange-check`), `web/tests/execution-commissions.test.mjs`. The trading P&L report states commission payments apart from economic P&L (`TradingPnlAccounting`, ledger marked by migration 0444; `--trading-pnl` and the option check's P&L oracle); it refuses futures holdings |
+| Broker and position-effect fields on futures and option revisions | Implemented: `db/migrations/0441_execution_brokers.sql` (`trading.execution_brokers`, brokered booking and amendment functions; the entry points without brokers are closed to the runtime), `src/OpenEtrm.Api/ExecutionBrokers.cs`, the futures and option tickets and the futures amendment editor (`web/src/execution-brokers.ts`); close-out drafts repeat a position's recorded brokers; `tools/check_execution_brokers.py` (`--execution-brokers-check`) |
+| Commission schedule rows, save/withdraw and reads | Implemented: `db/migrations/0442_execution_commission_rows.sql`, `src/OpenEtrm.Api/CommissionSchedule.cs`, the **Broker commissions** card on the Parties page (`web/src/broker-commissions.ts`); `tools/check_execution_commission_schedule.py` |
+| Determination at booking and amendment; Determine commissions | Implemented: `db/migrations/0443_execution_commission_determinations.sql`, `src/OpenEtrm.Api/CommissionDeterminations.cs`, the futures editor's **Commissions** section and **Determine commissions** action; `tools/check_execution_commission_determination.py`. Run all three checks with `--execution-commissions-check` |
+| Cash obligation, value and P&L line | Implemented (D496): each nonzero determined fee owns a trade cash membership on its payment date, payable through recorded cash. `src/OpenEtrm.Api/CommissionLines.cs` reads each trade's line for futures reads (`FuturesStore`) and option rows (`FuturesOptionBlotter`), and the Blotter's totals (`TradingBlotter`); `ExecutionCommission.Line` and `Totals` calculate them; `web/src/execution-commissions.ts` words them in the summary strip, the Commissions column and the position summary. Checks: `--execution-commissions` (managed), `tools/check_execution_commission_value.py` (futures in `--execution-commissions-check`, options in `--exchange-check`), `web/tests/execution-commissions.test.mjs`. The trading P&L report states commission payments apart from economic P&L (`TradingPnlAccounting`, ledger marked by migration 0444; `--trading-pnl` and the option check's P&L oracle); it refuses futures holdings |
 | Ticket, schedule editor and agent tools | Partial: futures and option tickets name brokers and position effect; the schedule editor is on the Parties page; the futures editor and the option holding view show commissions, and only the futures editor offers **Determine commissions**. Agent futures bookings and amendments, after approval, use the same operations and so name brokers and determine commissions, and agents' Blotter reads carry the commission line; no agent tool reads or edits schedule rows or runs Determine commissions |
 | Exercise/assignment fees (lifecycle hook) | Out of scope |

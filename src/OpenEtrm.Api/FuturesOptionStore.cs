@@ -177,7 +177,7 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
     private static MarketDataException LifecycleRequired()=>new("lifecycle_configuration_required","Configure and review the option action in Lifecycle before recording its event.");
 
     // One option holding at the read's knowledge: its booked and open lots, the events known by then and its revision's
-    // commissions (D489).
+    // commissions (D494).
     public async Task<object> Holding(NpgsqlConnection connection,Guid trade,CancellationToken ct)
     {
         await using var command=ScheduleStore.Command(connection,

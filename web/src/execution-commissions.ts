@@ -1,6 +1,6 @@
 import {minus,signOf,signedText,stripSign,type Format,type StripItem} from './desk-model.js';
 
-// D489: a revision's broker commissions as the backend determined them. Amounts, dates and reasons are the backend's;
+// D494: a revision's broker commissions as the backend determined them. Amounts, dates and reasons are the backend's;
 // this module only words them.
 export type CommissionReason='no_broker_recorded'|'no_schedule_row'|'position_effect_missing'|'notional_unavailable'|'event_booked_future';
 export type Commission={kind:'clearing_commission'|'execution_commission';status:'determined'|'unassessed'|'undetermined';reason:CommissionReason|null;
@@ -23,7 +23,7 @@ export function commissionRows(list:readonly Commission[]):[string,string][]{
 }
 
 /**
- * D494: a trade's commission line as a read states it: whether every applicable commission is determined, each one's state, and per
+ * D496: a trade's commission line as a read states it: whether every applicable commission is determined, each one's state, and per
  * currency what of its commission cash is unpaid and what is paid, beside the trade's value and never part of it.
  */
 export type CommissionLine={complete:boolean;kinds:Pick<Commission,'kind'|'status'|'reason'>[];

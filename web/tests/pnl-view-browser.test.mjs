@@ -372,7 +372,7 @@ test('ledger cash of a trade held at neither close reads as ledger cash',browser
 }));
 test('commissions paid are stated beside P&L, never in it, in a column of their own only where one was paid, and its row is listed',browser,()=>page(async evaluate=>{
  await evaluate(setup);
- // D494: the backend states commission payments apart; the page shows them and adds nothing.
+ // D496: the backend states commission payments apart; the page shows them and adds nothing.
  await evaluate("report.totals[0].values.commissions=money(-1);for(const p of report.positions)p.values.commissions=money(0);"+
   "report.positions.push({position:{tradeId:'charged',bindingId:'fee',bookId:'book'},tradeReference:null,instrumentReference:null,state:'cash_only',"+
   "values:{...report.positions[1].values,openingValue:money(0),closingValue:money(0),valueMovement:money(0),cash:money(0),commissions:money(-1),economicPnl:money(0),explained:money(0),residual:money(0),unavailableEstimates:0},contributions:[]})");

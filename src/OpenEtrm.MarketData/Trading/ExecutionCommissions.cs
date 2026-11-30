@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace OpenEtrm.MarketData.Trading;
 
-// D489: the terms of one commission schedule row revision. Selection of the row
+// D494: the terms of one commission schedule row revision. Selection of the row
 // in force (broker, product, trade date, knowledge time) happens before this.
 public sealed record CommissionRate
 {
@@ -61,7 +61,7 @@ public sealed record CommissionScheduleRow(CommissionRate Terms, Guid BrokerId, 
 
 public sealed record CommissionDetermination(string Status, string? Reason, CommissionRate? Row, Money? ExactAmount, Money? Amount, DateOnly? PaymentDate);
 
-// D494: one applicable commission of a trade's head revision as a read sees it: determined in its row's currency, unassessed
+// D496: one applicable commission of a trade's head revision as a read sees it: determined in its row's currency, unassessed
 // with its reason, or not yet determined.
 public sealed record CommissionKindState(string Kind, string Status, string? Reason, ReferenceKey? Currency);
 
@@ -156,7 +156,7 @@ public static class ExecutionCommission
         return covering.SingleOrDefault()?.Terms;
     }
 
-    // D494: a trade's line nets every commission cash obligation the read sees (determined fees and the reversals an amendment
+    // D496: a trade's line nets every commission cash obligation the read sees (determined fees and the reversals an amendment
     // recorded) per currency, so it states the live fee. A determined fee's currency always reads, zero for a determined zero,
     // which owns no cash. A currency no determined fee states reads only while its unpaid or paid amount is not zero.
     public static TradeCommissions Line(IEnumerable<CommissionKindState> kinds, IEnumerable<CommissionCash> cash)

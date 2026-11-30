@@ -31,7 +31,7 @@ export type Holding={unassessedDays?:number;incomplete?:boolean;priceUnitReferen
   measure?:string;measureLabel?:string;discounting?:string;completePv?:string|null;overdueKnown?:string|null;overdueEstimated?:string|null;pendingActuals?:string;coverage?:{from:string;to:string};
   /** For a scheduled swap whose periods project from several curves: the markets together, as the backend keys and names them. */
   marketKey?:string|null;marketLabel?:string|null;projectionCurves?:string[]|null;
-  /** A future's, or an option row's, trade commission line (D494); other positions state none. */
+  /** A future's, or an option row's, trade commission line (D496); other positions state none. */
   commissions?:CommissionLine}&Partial<OptionFacts>;
 /**
  * What a futures option trade's two rows state (D288): the option on its series, for its open lots, and the premium paid up front as

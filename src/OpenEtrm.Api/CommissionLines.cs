@@ -7,7 +7,7 @@ using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 
-// D494: each trade's commission line at a read's business and knowledge time, beside gross execution P&L and never inside
+// D496: each trade's commission line at a read's business and knowledge time, beside gross execution P&L and never inside
 // instrument PV, risk or margin. A determined fee or reversal counts from the effective time of the revision that recorded
 // it, a recorded payment from its paid time, and each only once the read's knowledge cutoff knows it. The line nets every
 // fee and reversal of the trade, so after an amendment it states the live fee.

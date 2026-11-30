@@ -1,4 +1,4 @@
--- D489: broker commission schedule rows. Each row is keyed by commission kind, broker and futures or futures-option product,
+-- D494: broker commission schedule rows. Each row is keyed by commission kind, broker and futures or futures-option product,
 -- covers a half-open range of trade dates and selects its basis, rate, currency, rounding and due rule. A revision is an
 -- immutable fact with its own knowledge time; the current heads of one key never overlap while active.
 BEGIN;

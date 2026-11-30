@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D494 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
+D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
 option value, never added to them. A fee or its reversal counts from its
 revision's effective time and a payment from its paid time, under the read's
@@ -8,7 +8,7 @@ knowledge cutoff. An amendment shows the net live fee, and a fee that is not
 determined leaves the line incomplete, never zero. The trading P&L report states
 commission payments apart from economic P&L.
 
-D489 selects [broker commissions](execution-commissions.md) on futures and
+D494 selects [broker commissions](execution-commissions.md) on futures and
 futures-option executions as the first fee consumer. Clearing and optional
 executing brokers are named on each new revision. Versioned schedule rows select
 basis, due rule and rounding. An uncovered fee is unassessed, never zero. A

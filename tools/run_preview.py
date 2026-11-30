@@ -204,7 +204,7 @@ def main():
     parser.add_argument('--cash-pnl-check',action='store_true',help='Qualify currency cash and two-close P&L in an owned exchange fixture')
     parser.add_argument('--with-exchange',action='store_true',help='Publish the independent exchange futures dataset in this newly owned database')
     parser.add_argument('--party-check', action='store_true', help='Run party-editor integration checks in an owned fixture')
-    parser.add_argument('--execution-commissions-check', action='store_true', help='Qualify D489 brokers, commission schedule rows and determinations')
+    parser.add_argument('--execution-commissions-check', action='store_true', help='Qualify D494 brokers, commission schedule rows and determinations')
     parser.add_argument('--identity-check', action='store_true', help='Run economic-key integration checks in the owned standard fixture, then clean up')
     parser.add_argument('--provider-adapters-check',action='store_true',help='Qualify additional provider routing and billing through HTTP Test in an owned fixture')
     parser.add_argument('--assistant-browser-check',action='store_true',help='Run assistant settings and panel browser regressions with an owned provider fixture; requires --browser')

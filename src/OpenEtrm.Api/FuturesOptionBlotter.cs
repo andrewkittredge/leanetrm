@@ -9,7 +9,7 @@ namespace OpenEtrm.Api;
 
 // Each option trade's option and premium cash rows, valued together as one unit. An option the close cannot value keeps
 // its structured reason and no value; its premium cash is still valued. The option row states the trade's commission line
-// (D494), which is never part of either row's value.
+// (D496), which is never part of either row's value.
 internal static class FuturesOptionBlotter
 {
     internal static async Task<OptionRun> Run(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,InputFrame frame,

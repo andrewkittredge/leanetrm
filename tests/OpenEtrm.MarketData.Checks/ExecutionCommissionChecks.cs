@@ -1,7 +1,7 @@
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
 
-// Hand-computed synthetic oracles for D489 broker commissions.
+// Hand-computed synthetic oracles for D494 broker commissions.
 internal static class ExecutionCommissionChecks
 {
     internal static void Run()
@@ -82,7 +82,7 @@ internal static class ExecutionCommissionChecks
         Lines(usd, eur);
     }
 
-    // D494: a trade's commission line nets every commission cash obligation the read sees, by currency, into what is unpaid
+    // D496: a trade's commission line nets every commission cash obligation the read sees, by currency, into what is unpaid
     // and what is paid, and says whether every applicable commission of the head revision is determined.
     static void Lines(ReferenceKey usd, ReferenceKey eur)
     {

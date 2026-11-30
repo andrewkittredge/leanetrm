@@ -62,7 +62,7 @@ function hero(report:Report,total:Total,rows:number,shown:Shown){
 
 function metrics(values:Values){
  const cards=node('div');cards.className='pnl-metrics';
- // Commissions paid are stated beside P&L and are no part of it (D494).
+ // Commissions paid are stated beside P&L and are no part of it (D496).
  for(const [label,money] of [['PV movement',values.valueMovement],['Period cash',values.cash],['Available Greek effects',values.explained],['Residual',values.residual],
   ...(values.commissions?[['Commission payments, not in P&L',values.commissions] as const]:[])] as const){
   const card=node('div');card.append(node('span',label),money?amount(money):unavailable());cards.append(card);
@@ -132,7 +132,7 @@ function positionsSection(report:Report,all:Position[]){
  const paging=node('div'),previous=node('button','Previous rows'),next=node('button','Next rows'),range=node('span');
  const books=new Map(report.scope.books.map(b=>[b.id,b.name])),factors=new Map(report.factors.map(f=>[f.axis,f.label]));
  const still=(p:Position)=>!p.values.incomplete&&[p.values.valueMovement,p.values.cash,p.values.economicPnl,...(p.values.commissions?[p.values.commissions]:[])].every(isZero),quiet=all.filter(still).length;
- // Commission payments sit only on a commission's own cash row, so their column shows when this currency has one (D494).
+ // Commission payments sit only on a commission's own cash row, so their column shows when this currency has one (D496).
  const paid=all.some(p=>p.values.commissions&&!isZero(p.values.commissions)),shownColumns=columns.filter(([,key])=>key!=='commissions'||paid);
  const name=(p:Position)=>p.tradeReference&&p.instrumentReference?`${p.tradeReference} · ${p.instrumentReference}`:'Ledger cash',identity=(p:Position)=>p.position.tradeId+'/'+p.position.bindingId;
  const pricedOn=(axes:string[],between:string)=>factorName(axes.map(axis=>factors.get(axis)??axis).join(between));

@@ -1,4 +1,4 @@
-"""Commission lines in futures and option reads and the Blotter (D494). A trade's line states, per currency, what of its
+"""Commission lines in futures and option reads and the Blotter (D496). A trade's line states, per currency, what of its
 commission cash is unpaid and what is paid, beside gross execution P&L and never inside it or an option's value. A
 determined fee counts from the effective time of the revision that recorded it, a payment from its paid time, both under
 the read's knowledge cutoff; an amendment's reversal nets with the fee it reverses."""

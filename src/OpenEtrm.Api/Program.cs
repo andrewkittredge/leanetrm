@@ -3173,7 +3173,7 @@ api.MapPost("/futures/commissions/determine",(HttpContext c,CommissionDetermineR
     return database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await CommissionDeterminations.Determine(connection,
         database.Manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Determination,ct)),c.RequestAborted);
 }));
-// D489 broker commission schedule rows, maintained under the contracts officer's permission and read with the trades they price.
+// D494 broker commission schedule rows, maintained under the contracts officer's permission and read with the trades they price.
 api.MapPost("/commissions/schedule",(HttpContext c,CommissionScheduleRead body)=>TradingRead(c,
     body.Context??throw new MarketDataException("commission_context","Supply the selected context."),
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,async()=>await CommissionSchedule.Directory(connection,database.Manifest,view,ct),ct)));

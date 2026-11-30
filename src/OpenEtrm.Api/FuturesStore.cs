@@ -172,7 +172,7 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         ImmutableArray<BlotterMeasure> Measures,ResolvedTrades Resolved)
     {
         internal ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)> Inputs{get;init;}=ImmutableDictionary<Guid,(PreviewData,InputFrame)>.Empty;
-        // Each held trade's commission line (D494), beside its execution P&L.
+        // Each held trade's commission line (D496), beside its execution P&L.
         internal ImmutableDictionary<Guid,CommissionLines.Line> Commissions{get;init;}=ImmutableDictionary<Guid,CommissionLines.Line>.Empty;
     }
     internal async Task<ImmutableDictionary<Guid,(PreviewData Data,InputFrame Frame)>> Inputs(NpgsqlConnection connection,

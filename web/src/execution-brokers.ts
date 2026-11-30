@@ -1,6 +1,6 @@
 import {partyChoices,partyValue,type PartyChoice} from './trade-annotations.js';
 
-// D489: the clearing broker, optional executing broker and optional position effect of a futures or futures-option
+// D494: the clearing broker, optional executing broker and optional position effect of a futures or futures-option
 // execution. The backend requires the clearing broker and validates every choice; nothing here is inferred.
 export type PositionEffect='open'|'close';
 export type BrokerParty={id:string;revision:number;code:string;name:string};

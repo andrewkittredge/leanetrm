@@ -17,7 +17,7 @@ test('a per-notional fee without a positive notional in its row\'s currency says
   [['Clearing commission','Unassessed · its per-notional row needs a positive notional in the row\'s currency']]);
 });
 
-// D494: a trade's commission line and the Blotter's totals, worded from the backend's exact amounts. A plain formatter keeps
+// D496: a trade's commission line and the Blotter's totals, worded from the backend's exact amounts. A plain formatter keeps
 // these checks about the words, not the display precision.
 const usd={revision:{catalogId:'c',revisionId:'r'},code:'usd'},eur={...usd,code:'eur'};
 const money=value=>value;

@@ -10,7 +10,7 @@ export type GreekEffect={amount:Money|null;unavailableEstimates:number};
 export type Step=GreekEffect&{label:string;kind:'greek'|'residual'|'cash'|'adjustment';start:Money;end:Money};
 // What opening Greeks explain has no amount when none of the estimates is available; unavailableEstimates counts the missing ones.
 export type Values={openingUnassessedDays?:number;closingUnassessedDays?:number;incomplete?:boolean;openingValue:Money;closingValue:Money;valueMovement:Money;cash:Money;priorCash:Money;transfers:Money;economicPnl:Money;
- /** Commission payments recognized between the dates, apart from economic P&L (D494). A report saved before D494 states none. */
+ /** Commission payments recognized between the dates, apart from economic P&L (D496). A report saved before D496 states none. */
  commissions?:Money;explained:Money|null;residual:Money;
  unavailableEstimates:number};
 // A price factor of the opening holdings. It has no closing price, and so no change, when the closing endpoint states none.

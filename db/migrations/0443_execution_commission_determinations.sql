@@ -1,4 +1,4 @@
--- D489: commission determinations. A booking or amendment determines each applicable commission of the revision it wrote,
+-- D494: commission determinations. A booking or amendment determines each applicable commission of the revision it wrote,
 -- in the same transaction; Determine commissions determines a revision's fees later. The managed calculation supplies each
 -- result and this writer selects the row and recomputes the amount independently. A determined nonzero fee owns ordinary
 -- trade cash; earlier revisions' determined fees are reversed, in the book they were charged to, at their payment dates.

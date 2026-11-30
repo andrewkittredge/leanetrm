@@ -1,4 +1,4 @@
--- D494: the trading P&L ledger states which recorded payments are on a commission's cash binding, so the report keeps them
+-- D496: the trading P&L ledger states which recorded payments are on a commission's cash binding, so the report keeps them
 -- apart from economic cash. A commission binding is one written in the same publication as the determination citing it, so
 -- its kind is fixed when it becomes known: whether a payment is a commission depends on no business time, and both
 -- endpoints of a report agree on it.

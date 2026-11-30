@@ -94,7 +94,7 @@ internal static class CashPaymentStore
         var rows=await PreviewDatabase.Rows(connection,"SELECT v::text FROM security.read_cash_payment_ledger($1,$2,$3,$4::uuid[],$5::uuid[]) v",
             [catalog,context,frame.At,books.ToArray(),(object?)trades?.ToArray()??DBNull.Value],ct);
         if(rows.Length>20000)throw new MarketDataException("pnl_ledger_capacity","Choose a smaller scope for the complete known cash history.");
-        // A payment on a commission's cash binding is a commission payment, kept apart from economic cash (D494).
+        // A payment on a commission's cash binding is a commission payment, kept apart from economic cash (D496).
         return [..rows.Select(row=>Flow(row,new(row.Id("trade_id"),row.Id("binding_id"),row.Id("book_id")),
                 new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("currency_code")))
                 with{Kind=row.GetProperty("commission").GetBoolean()?AccountingFlowKind.Commission:AccountingFlowKind.EconomicCash})

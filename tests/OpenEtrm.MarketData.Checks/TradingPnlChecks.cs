@@ -70,7 +70,7 @@ internal static class TradingPnlChecks
         Console.WriteLine("PASS generic trading P&L reconciles settlement, new holdings, prior-cash revisions and exact interval boundaries.");
         Commissions(opening,closing,Cash,Point);
     }
-    // D494: a commission payment is stated apart, as the change in commission payments recognized between the endpoints, and
+    // D496: a commission payment is stated apart, as the change in commission payments recognized between the endpoints, and
     // never enters period cash, prior-cash corrections or economic P&L.
     private static void Commissions(DateTimeOffset opening,DateTimeOffset closing,
         Func<string,DateTimeOffset,DateTimeOffset,AccountingFlow> cash,Func<DateTimeOffset,string?,ImmutableArray<AccountingFlow>,PnlAccountingPoint> point)

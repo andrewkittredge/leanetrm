@@ -23,9 +23,9 @@ Cash corrections affecting the opening balance are separate from cash effective
 in the comparison interval, which is open at the opening instant and closed at
 the closing instant. Non-earning transfer movements are subtracted from value
 and economic-cash movement rather than reported as profit. A broker commission
-payment (D494) is neither: it is stated apart as `commissions`, the change in
+payment (D496) is neither: it is stated apart as `commissions`, the change in
 commission payments recognized between the two dates, and is no part of
-economic P&L or its bridge. A report saved before D494 states no such figure.
+economic P&L or its bridge. A report saved before D496 states no such figure.
 
 A complete point explicitly attests remaining-value, cash and transfer coverage.
 Missing accounting capability is a structured refusal, not an empty cash ledger.
