@@ -5,6 +5,89 @@ and acceptance contract. It adds no accounting engine, journal persistence,
 standards-compliance claim, posting permission or production accounting policy.
 Proposed object and method names below are not implemented APIs.
 
+Financial accounting is part of the intended [front-to-back product scope](front-to-back-coverage.md),
+not a permanent external-system-only exclusion. Proposed
+[parcel/cargo cost accounting](parcel-cargo-accounting.md),
+[ISO settlement modules](iso-settlement-charges.md),
+[margin/collateral workflows](cross-trade-netting-margin-design.md) and
+[multi-currency accounting](currency-and-price-units.md#front-to-back-currency-workflows)
+need separate supported consumers and reviewed policies. An external GL adapter
+can be useful without standing in for recognition, posting and reconciliation.
+
+## Current gas accounting coverage
+
+Gas accounting spans several workflows with different levels of implementation.
+The current commercial and valuation foundations do not implement the proposed
+financial-accounting engine below.
+
+| Practitioner workflow | Implemented scope | Remaining boundary |
+| --- | --- | --- |
+| Physical quantity accounting | Contract, nominated, confirmed, scheduled and allocated quantities; selected-source evidence; owned lots, reservations, consumption, operator balances and commodity-loan returns. | Quantity/title records do not establish historical inventory cost or journal recognition. |
+| Expected cash and operational accruals | Explicitly opted-in delivery quantities feed supported gas valuation and payment/usage-fee cash. Ended-day accruals and recorded payments remain separate. | A source revision can change an estimate; it does not itself issue a bill, reconcile a statement or post an accounting adjustment. |
+| Commercial settlement | Supported fixed/indexed final daily determinations, corrections, monthly documents and binding-specific payment records; contractual/scheduled/final quantity comparisons. | Indexed billing requires reviewed fixing selection. Bills are not reconciled to valuation accruals, and payment-to-document matching remains unimplemented. |
+| Shadow P&L | Quantity-adjusted valuation and expected/accrued cash provide part of an estimate based on expected physical performance. | A retained P&L estimate mapped to anticipated and received physical statements, with monetary matching and quantity/price/charge variance reconciliation, remains open. |
+| WACOG and inventory margins | Owned-gas quantities and market-mark valuation are implemented separately. | WACOG (weighted average cost of gas), inventory cost pools, withdrawal/COGS allocation and cost-based realized margins are not implemented. |
+| Economic MTM and P&L | Supported holdings use remaining value, economic cash, prior-cash corrections and non-earning transfers. | Whole-book two-date P&L refuses independently owned gas; cross-clock Transport/custody comparisons also need unimplemented continuations. Supported trade-specific P&L is a narrower scope. |
+| Financial accounting | D337 defines the proposed book, policy, reference, period and journal responsibilities below. | No implemented double-entry posting engine, accounting-period close, financial statements or qualified US GAAP/FASB/hedge-accounting policy. |
+
+WACOG is the gas-specific weighted-average inventory-cost concern previously
+identified as “weighted inventory-cost” in the
+[daily quantity contract](physical-gas-daily-quantities.md). The owned-gas ledger
+has no acquisition-cost or cost-pool state. An implementation needs explicit
+pool boundaries, admitted costs, averaging conventions and correction treatment;
+none can be inferred from a lot's current market mark.
+
+Accrual accounting and mark-to-market are not a single mutually exclusive mode
+switch. Recognition, measurement and posting require an explicit book and
+approved policy. Existing accrued unsettled cash is an economic estimate, and
+MTM is a valuation result; neither establishes the accounting treatment of a
+contract or compliance with a reporting framework. FASB's Codification is the
+authoritative source for nongovernmental US GAAP; a reference to that authority
+does not qualify this application's policies. See the
+[official FASB standards overview](https://www.fasb.org/standards).
+
+Current consumer details are in [daily quantities](physical-gas-daily-quantities.md),
+[owned holdings](gas-owned-holdings.md), [daily billing](gas-cash-billing.md),
+[monthly bills](gas-monthly-bills.md) and [economic P&L](trading-pnl.md).
+Crude's provisional/final cash corrections and LNG's certified-cargo cash are
+also commercial ledgers, not financial-accounting postings; see
+[indexed crude cash](indexed-crude-cash.md) and [LNG cash](lng-certified-cash.md).
+
+## Power, crude and LNG accounting coverage
+
+The commodities have different operating and cash consumers. In particular,
+crude and certified LNG already allocate recorded payments to invoices or
+documented obligations; gas's missing payment-to-monthly-document matching must
+not be generalized to them.
+
+| Practitioner workflow | Implemented scope | Remaining boundary |
+| --- | --- | --- |
+| PPA quantities, value and cash estimates | Declared asset forecasts/meters or contractual profiles drive native interval valuation. Future/held value, known and estimated overdue cash, and realised delivery value are separate measures. Fixed/indexed physical monthly cash previews consume certified final meter evidence. | Payment states stop at projected or delivered-unsettled. Any overdue row makes complete PV unavailable, even when balances offset. Preview is not accepted cash, an invoice or a payment; no full statement-matched shadow P&L workflow. |
+| Physical power price reconciliation | Supported forward-to-captured-LMP valuation and a bounded fixed-contract close comparison separate fixing, forward marks and capture corrections. | Captured prices do not establish ISO settlement finality. The bridge holds quantities/terms fixed; it does not reconcile ISO statements, charge codes, uplift, resettlements or changing physical quantities. |
+| Power interval delivery value | Submitted MW/MWh quantities can be valued at captured DA/RT interval prices with retained source/cutoff evidence in the response. | This is an unsaved calculation, not an accepted obligation, invoice, payment or ISO statement reconciliation. |
+| Thermal, battery, solar and RECs | Supplied-plan operating-right valuation, price-hedge comparisons and evidence-backed REC quantity ownership, transfers and retirement. | Saved operating-right and REC-forward valuation is pre-delivery. Their missing cash lifecycles, inventory costs and operating actuals are not supplied by a plan or certificate receipt. Hedge comparison is not hedge-accounting designation. |
+| Crude receipts, inventory and cash | Certified standard-volume receipts with title, owned lots and allocations to sales; dispatch-backed fixed-price sales invoices and collections. Indexed purchases add provisional/final price determinations, corrections, documented obligations, payment allocations and explicit credits. | Receipts are capped by the booked zero-tolerance quantity; a short receipt does not waive the contractual remainder. No inventory cost pool, cost allocation/COGS, cost-based realised margin or valuation after delivery starts. Commercial balances are not a retained shadow P&L reconciled to external statements. |
+| LNG cargo evidence and cash | Separate load/discharge certificates; selected certified energy determines fixed cargo consideration and handling, with independent fixed freight. Actual energy may exceed the unchanged forecast. Documents, payment allocations, credits and correction balances are retained. | No valuation after loading starts, titled cargo/terminal inventory ledger, cost recognition, boil-off/loss attribution or full statement-matched shadow P&L. Title clauses and cargo cash do not supply inventory accounting. |
+
+PPA `RealisedDeliveryValue` names delivered market value under its valuation
+classification. It is not booked revenue, collected cash or accounting profit.
+Similarly, a crude final-price adjustment and an LNG certificate correction are
+commercial cash changes; neither calculates inventory margin or a journal.
+
+Financial-accounting books, recognition/measurement policies, journals,
+accounting-period close and qualified reporting-framework treatment remain
+proposed for all of these commodities. Any future shadow P&L consumer needs to
+retain the estimate and its quantity/price/charge sources, match the applicable
+external statements and explain monetary variances; existing cash reconciliation
+does not by itself supply that end-to-end workflow.
+
+See [PPA measures](ppa-phase-c.md), [PPA cash previews](settlement-preview.md),
+[power close comparisons](power-booked-roll.md),
+[interval delivery value](power-preview.md#collected-interval-delivery-value),
+[structured power and certificates](structured-power-trading.md),
+[crude operations](physical-crude-operations.md),
+[indexed crude cash](indexed-crude-cash.md) and [certified LNG cash](lng-certified-cash.md).
+
 ## Scope and existing foundations
 
 Keep three responsibilities distinct:
@@ -30,7 +113,7 @@ Reuse the [physical lifecycle contract](physical-lifecycle-design.md),
 
 | Existing mechanism | Reuse boundary |
 | --- | --- |
-| [Final gas input selection](../src/OpenEtrm.MarketData/Gas/GasDailyQuantitySelection.cs) | Resolves exact accepted quantity/evidence under a declared policy. It does not determine cash, recognize delivery or replace existing contractual PV. |
+| [Gas input selection](../src/OpenEtrm.MarketData/Gas/GasDailyQuantitySelection.cs) | Resolves quantity/evidence under a declared policy. Final-billing selection alone does not determine cash or recognize delivery. The separate opted-in valuation selector replaces contractual quantity for supported consumers under D445; neither selector supplies inventory costing or journals. |
 | [Swap determinations](../src/OpenEtrm.MarketData/Trading/SettlementDetermination.cs) | Existing original/predecessor and rounded-restatement invariants are useful evidence. Whole swap-period coverage is not a qualified partial gas coverage adapter. |
 | [Crude cash ledger](../src/OpenEtrm.MarketData/Crude/CrudeCashLedger.cs) | Reuse exact arithmetic, retained allocation/predecessor and reconciliation behavior where semantics agree. Keep crude's selected nonnegative-price and invoice-allocation contracts intact. |
 | [Bitemporal ranges](../src/OpenEtrm.Shared/Temporal/BitemporalRange.cs) | Reuse effective/knowledge coordinates and exact contextual selection. An accounting posting period is an additional explicit business reference. |
@@ -71,7 +154,7 @@ Public starting points for reference metadata:
 - [IFRS standards directory](https://www.ifrs.org/issued-standards/list-of-standards/)
   identifies standards; editions and amendments have their own effective and
   transition requirements. Framework membership does not determine applicability.
-- [FASB standards](https://fasb.org/Page/PageContent?PageId=%2Fstaticpages%2Fstandards.html)
+- [FASB standards](https://www.fasb.org/standards)
   distinguishes the Codification's authority for nongovernmental US GAAP from
   update documents that communicate amendments; SEC requirements are separately
   applicable to relevant registrants. Retain the applicable authoritative locator
@@ -153,11 +236,14 @@ Source-head checks follow that approved determination/correction chain and its
 declared freshness policy. A later unaccepted measurement/allocation revision
 does not silently replace or erase the approved cash source; its eligibility
 effects require that explicit policy and, where needed, a commercial correction.
-The [D338 gas commercial consumer](gas-cash-billing.md) now qualifies one
+The original [D338 gas commercial consumer](gas-cash-billing.md) qualified one
 completed native day/fixed-delivery component and its final-source corrections.
-It adds no invoice issuance or accounting policy. Existing gas quantity selection
-alone is not a cash determination; the accounting adapter must consume the exact
-approved D338 result within its separately qualified accounting scope.
+Later commercial consumers add supported fixed/indexed billing,
+[monthly documents](gas-monthly-bills.md) and recorded payments. They add no
+accounting policy or postings. Quantity selection alone is not a cash
+determination; the proposed first accounting adapter consumes the exact approved
+fixed daily result within its separately qualified scope. Extending that adapter
+to newer commercial profiles needs explicit acceptance coverage.
 
 Synthetic baseline: one buyer, one supplier, one January claim and a March
 correction in the same calendar year. Select USD with two decimal places and

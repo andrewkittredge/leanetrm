@@ -83,9 +83,13 @@ reconstruction checks. Parallel/bucket selection does not invent unprepared matu
 The UI filters offered descriptors, collects explicit amounts and bucket dates,
 and displays backend results. It performs no selection or shock arithmetic.
 
-Frozen observations cannot receive primitive quote shifts. Relative shifts,
-rate/volatility/correlation shocks and arbitrary contract attribute changes are
-unsupported. A future valuation regime needs a typed, versioned contract and a
+Frozen observations cannot receive primitive quote shifts. This quote-curve
+scenario contract does not itself supply relative, rate, volatility or correlation
+shocks, or arbitrary contract attribute changes. Separate typed volatility inputs
+support explicit shifts for qualified consumers including listed options, gas
+exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base calibrated
+volatility and do not resample an analytical smile. Correlation shocks and general
+surface-driven portfolio risk remain unsupported. A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
 

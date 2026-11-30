@@ -1,8 +1,10 @@
 # Responsive page assistance and application knowledge
 
-Status: proposed implementation (P45), 2026-11-28. Active scope is page control
-and application knowledge. Browser and Python research is deferred to separate
-work; the earlier execution-boundary notes below are retained as proposals only.
+Status updated 2026-11-30: page-control/application-help work (P45) continues,
+and assistant/agent browser and Python-terminal tools are now in progress as a
+separate execution workstream. This supersedes the 2026-11-28 deferral. The
+execution-boundary notes below remain proposed contracts, not evidence of a
+merged runtime, installed profile or completed qualification.
 [D468](assistant-workspace.md#page-identity-and-observation-d468) records the
 implemented reporting corrections and the coverage audit. The observation,
 receipt and help contracts below remain proposals, not enabled capabilities.
@@ -145,7 +147,8 @@ installation's diagnostic policy.
 
 ## Where tools run
 
-Deferred research notes; outside the current page-control/application-help work.
+Proposed execution boundaries for the browser/Python workstream, separate from
+the attached-tab page-control/application-help work.
 
 | Capability | Execution location | Initial boundary |
 | --- | --- | --- |
@@ -347,11 +350,11 @@ new browser or Python work.
 3. Add release-bound help and configuration diagnostics. Qualify answers against
    implemented operations, absent guidance, unsupported products and historical
    data requirements. Compare correct outcomes and citations, not prose style.
-4. Deferred: implement the optional execution admission/cleanup path with a synthetic
+4. Execution workstream: implement the optional execution admission/cleanup path with a synthetic
    worker before running arbitrary code. Prove disabled-policy denial, aggregate
    limits, lost launch acknowledgments, replacement fencing, API/worker restarts,
    cancellation and orphan cleanup on owned disposable resources.
-5. Deferred: qualify Python's chart/CSV consumer, then public-source browser research. Test
+5. Execution workstream: qualify Python's chart/CSV consumer, then public-source browser research. Test
    source revocation after export and values embedded in generated code from an
    earlier read, malicious artifacts, resource exhaustion,
    egress bypass, prompt injection and attempted private-data disclosure. Browser

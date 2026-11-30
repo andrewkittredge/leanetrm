@@ -1,5 +1,14 @@
 # Heat-rate call option (D431)
 
+## Extrinsic modeling in progress
+
+Broader heat-rate/toll extrinsic modeling is in progress as of 2026-11-30.
+The current daily European spread-call strip already prices option time value
+using power/fuel volatility and correlation. The separately booked thermal toll
+values a supplied feasible operating plan. Neither establishes a stochastic
+optimized toll with intertemporal dispatch/start constraints. New model scope,
+calibration and qualification remain to be documented with its implementation.
+
 Open **New trade → Structured → Heat-rate call option** to book the daily strip.
 Record spread marks through the API, then open the booked trade in the Blotter
 to inspect its exercises and valuation. Select an exercise delivery day under **Underlying
