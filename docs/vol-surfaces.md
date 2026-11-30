@@ -1,5 +1,19 @@
 # Volatility surfaces
 
+## Fitting and valuation capability boundary
+
+Implemented fitting calibrates listed series to their settlements and fits one
+quadratic log-moneyness smile per expiry, with residual diagnostics, term/3D views,
+background fit jobs and stored per-series Greeks. The fit is analytical; ordinary
+booked-option PV continues to use each series' own calibration.
+
+A price shock under `option_implied_volatility_held_v1` keeps that calibrated
+volatility. It does not re-sample the fitted smile at changed moneyness, refit the
+surface or select sticky-delta dynamics. An explicit Options strategy volatility
+shift is a different operation. Automatic surface-driven valuation, richer smile
+dynamics and skew attribution remain open. See [scenario policy](futures-options.md)
+and [P&L explain](trading-pnl.md#current-explain-and-volatility-policy).
+
 Status: local implementation, verified as recorded in
 [verification](verification.md#volatility-surfaces-d304). This is not a production
 activation record. The decision is [D304](decisions.md); D356 keys each surface to
@@ -492,9 +506,12 @@ observations, not a performance qualification; see
 
 - **Valuing options from the surface.** No interpolated value for an unsettled
   series, and no change to option valuation, Risk or close.
-- **Volatility in Risk.** The stored vega is the option model's own figure for
-  the Options page. Volatility shocks, vega and VaR on volatility in Risk reports
-  remain.
+- **Broader volatility risk.** Explicit joint scenarios can shift supported
+  declared volatility inputs, including listed-option implied volatilities.
+  Ordinary price shocks hold those volatilities. Stored vega on the Options page
+  does not establish a general portfolio vega report, volatility-history VaR or
+  separate volatility/skew P&L attribution; these remain open. Surface-driven
+  smile resampling is also unimplemented.
 - **Scheduled fitting** after each close: a fit triggered by a close being recorded,
   for an explicitly configured, versioned list of products and model per session,
   run as a named service principal. A session with nothing configured fits nothing.

@@ -11,6 +11,18 @@ mark source and currency. Operator accounts additionally identify the exact
 operator counterparty. Title and evidenced loss use explicit versioned policies.
 Reference and mark relationships use exact native foreign keys.
 
+## Inventory quantities versus inventory cost
+
+Owned lots retain title, quantity, availability, reservations and consumption.
+They do not retain an acquisition-cost pool or calculate WACOG (weighted average
+cost of gas), cost allocations to withdrawals/COGS or cost-based realized margin.
+Mark-to-market valuation uses selected market marks; it does not establish a
+historical inventory cost. Cost-pool boundaries, admitted costs, averaging and
+correction policies remain unspecified implementation work. See
+[accounting coverage](accounting-policy-boundary.md#current-gas-accounting-coverage).
+
+## Holdings and evidence
+
 | Native interest | Financial meaning | Discharge |
 |---|---|---|
 | Owned stock | Positive gas to which title was accepted | Identified, physically available stock is delivered, returned or lost under accepted evidence. Reservations consume availability, not ownership or PV. |
@@ -75,7 +87,10 @@ independent owners by the selected books. A book with owned gas cannot return a
 complete valuation without that policy. A selected-trades request has its own
 scope and cannot also select whole-book gas ownership. A two-date P&L run over
 whole books selects no such policy and proves the absence at each date,
-including a date that holds no trades (D452). The loader retains exact
+including a date that holds no trades (D452). In practical terms, whole-book
+two-date P&L refuses if either endpoint contains independently owned gas; use
+supported named trades for the narrower report. Inventory-inclusive gas P&L
+remains open. The loader retains exact
 native owner/binding identities, source bundles and surviving cash; it never
 finds inventory through an originating trade. Future cash and currency-carried
 claims consume the selected currency discount mapping and pinned rate inputs.

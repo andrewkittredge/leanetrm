@@ -1,5 +1,55 @@
 # Trading P&L and attribution
 
+## Current explain and volatility policy
+
+P&L explain is incomplete. Current reporting reconciles endpoint value, cash and
+adjustments, estimates opening primitive-price delta/gamma and selected mixed
+price effects, and provides the explicitly selected time diagnostic. Unavailable
+estimates stay unavailable and unexplained changes remain in the residual.
+Separate cross-close volatility level, skew/smile, correlation, rate, fixing,
+model and state contributions are not a completed attribution decomposition.
+Stored option vega/theta on the Options page does not establish those P&L components.
+
+For listed options, each series is calibrated from the pinned unshocked base.
+Ordinary curve up/down PV uses that held volatility; it neither recalibrates to
+a shocked settlement nor samples a fitted smile at the new moneyness. A new base
+close can have a new calibration, so volatility movement can affect actual
+close-to-close P&L without being separately explained. Dedicated volatility
+shifts for supported declared inputs, including listed options, gas rights and
+heat-rate calls, are explicit scenarios, not automatic smile movement. Their
+existence does not supply general portfolio
+volatility/skew attribution. See [listed options](futures-options.md),
+[surfaces](vol-surfaces.md) and [heat-rate marks](heat-rate-call-option.md#marks).
+
+## Physical gas and accounting boundaries
+
+Supported gas trades can use explicitly selected delivery quantities for
+valuation, expected cash and accrued unsettled cash. Quantity revisions can
+therefore change economic P&L; they do not yet have a separate quantity-attribution
+component. This provides part of a shadow P&L estimate based on expected physical
+performance rather than booked notional alone. Retaining that estimate against
+anticipated and received statements, matching monetary lines and explaining
+quantity/price/charge variances remains open. Final billing's quantity comparisons
+do not reconcile bills to valuation accruals. See
+[daily quantities](physical-gas-daily-quantities.md#selected-quantity-valuation-d445)
+and [billing](gas-cash-billing.md).
+
+Whole-book two-date P&L refuses when independently owned gas is present at either
+endpoint; callers must select supported trades explicitly. Whole-book owned-gas
+mark-to-market valuation is a separate supported calculation, not an
+inventory-inclusive P&L or WACOG/COGS report. Cross-clock Transport and custody
+P&L also refuse without their unimplemented continuation contracts. See
+[owned holdings](gas-owned-holdings.md).
+
+The report's accounting contract reconciles economic value, cash and non-earning
+transfers. It is not a general ledger or an accounting-policy election. An
+operational accrual does not create an accrual-accounting journal, and an MTM
+number does not establish fair-value accounting or US GAAP compliance. Those
+book/policy, posting and period-control contracts remain proposed in
+[the accounting design](accounting-policy-boundary.md).
+
+## Economic value and cash contract
+
 The Risk report compares two explicitly retained close contexts over one portfolio,
 book and trade scope. It must use the common Instrument/Side PV and immutable
 scenario contracts, independently of instrument family or pricing model.

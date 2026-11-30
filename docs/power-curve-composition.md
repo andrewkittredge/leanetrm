@@ -1,5 +1,21 @@
 # Physical power curves and hourly settlement
 
+## ISO product boundary
+
+The implemented power curves and LMP captures below are inputs to supported
+physical/PPA valuation. They do not implement a complete FTR product. FTR
+booking, valuation, risk and settlement are not qualified by these checks;
+performance is not established as the only missing gate. INC/DEC bids, ISO
+virtual supply/demand and point-to-point transmission/congestion products also
+remain unsupported. Virtual PPAs are a different, supported contract.
+Transmission scheduling and dispatch remain in the [Scheduling roadmap](scheduling-roadmap.md).
+
+ISO/RTO charge codes, billing determinants, shadow estimates, resettlements,
+disputes and statement/payment reconciliation are planned front-to-back scope
+through [market-specific settlement modules](iso-settlement-charges.md).
+Their absence here is a current implementation boundary, not a permanent product
+exclusion. The price and PV consumers below do not implement those workflows.
+
 D376–D381 implement a bounded forward-to-actual power valuation path. Prices
 are synthetic in the executable examples; delivery dates, time zones, TOU masks
 and averaging conventions remain explicit. The [booked close comparison](power-booked-roll.md)

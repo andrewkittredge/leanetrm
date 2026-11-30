@@ -143,6 +143,26 @@ choices. Update the decision record when a decision changes.
   overwrite. Reads resolve revisions by knowledge time under an explicit
   policy, never by row or insertion order.
 
+## Documentation in every pull request
+
+- Review documentation impact in every PR. Update the relevant Markdown files in
+  the same PR as a feature, bug fix, contract, workflow, API, setup or operational
+  change. A README entry alone does not replace the owning feature documentation.
+- Update `README.md` when capability or user-visible scope changes, the owning
+  `docs/*.md` contracts and guides when behavior changes, and `docs/plan.md` when
+  work completes or remaining scope changes. Update decisions when a decision
+  changes, and verification records only with checks actually performed.
+- Search related guides for superseded claims and fix contradictory status,
+  limitations, examples and navigation. Preserve dated historical evidence as
+  history, clearly distinguished from current behavior.
+- Distinguish implemented on the PR branch, merged, deployed and proposed work.
+  Label any referenced outstanding PR as pending; on integration reconcile that
+  status and remove obsolete blockers. Do not claim qualification from a design.
+- The PR description must list documentation updated and the remaining limitations.
+  If no documentation changes are needed, explain why in the PR description;
+  do not make a token Markdown edit to satisfy the requirement. Reviewers check
+  documentation alongside code before merge.
+
 ## Verification and review
 
 - Use isolated disposable resources and synthetic data. Do not operate on

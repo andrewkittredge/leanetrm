@@ -104,11 +104,22 @@ Full-repricing scenario loss remains available independently of Greek stability.
 `joint` under `portfolio_instrument_repricing_v1`. Its discriminator is
 `portfolio_joint_risk_v1`, with exactly one non-null `scenarios` or `derivatives`
 contract and explicit empty `bumps`. Named sets supply identity/version, labels
-and signed shifts. Derivative requests supply selected positive bump axes,
+and signed curve shifts, with optional shifts of supported declared volatility
+inputs. Volatility-only scenarios admit an empty curve-shift list; at least one
+price or volatility shift is required. Listed options, gas rights and heat-rate
+calls consume their declared inputs through the same scenario valuation contract.
+Ordinary price-only scenarios keep those inputs fixed; they do not resample a
+smile or recalibrate implied volatility. See [volatility scope](vol-surfaces.md).
+
+The HTTP derivative contract remains price-axis-only, even though the shared
+calculation engine has typed volatility sensitivity support. It does not expose
+a general portfolio vega or rate-risk report. Derivative requests supply selected
+positive bump axes,
 explicit delta/gamma tolerances and selected mixed pairs with their tolerances.
 No default magnitudes, pairs, tolerances or probability model are introduced.
 
-The HTTP bounds are 32 named scenarios, 16 shifts per scenario, 16 selected axes
+The HTTP bounds are 32 named scenarios, 16 combined price/volatility shifts per
+scenario, 16 selected axes
 and 16 mixed pairs. Admission checks aggregate base/sample tuple width against
 250,000, PPA row-scenario work against the existing bound, and solved-option
 nonterminal rollback work against a 100 million node bound. The catalog
