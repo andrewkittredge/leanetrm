@@ -1,6 +1,7 @@
 import {dealFormatEditor} from './deal-format-editor.js';
 import {tradeAnnotations,bookingRows,historyBooking,type PartyCatalog,type Trader,type Annotation} from './trade-annotations.js';
 import {executionBrokers,brokerFields,brokerRows,type ExecutionBrokers} from './execution-brokers.js';
+import {commissionRows,determinable,type Commission} from './execution-commissions.js';
 import {futuresInstrumentEditor,futuresTermRows} from './futures-instrument-editor.js';
 import {publicText,displayInstant,timeLabels,displayName} from './market-view.js';
 import {futuresContractKey,futuresSelectionKey,type FuturesContract} from './futures-contract.js';
@@ -9,7 +10,7 @@ import {trackEdits} from './edit-tracking.js';
 import {minus,priceUnit,type Holding,type HoldingFormats} from './desk-model.js';
 import type {AmendState,DetailRead,DetailView,TermSection} from './position-panel.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
-type TradeState=Annotation&{brokers:ExecutionBrokers;definitionRevisionId:string;tradeReference:string;instrumentReference:string;tradeId:string;revision:number;bookId:string;bindingId:string;instrumentId:string;curve:string;contractId:string;lots:string;executionPrice:string;executedAt:string;effectiveAt:string;recordedAt:string;kind:string;reason:string;settlement:string};
+type TradeState=Annotation&{brokers:ExecutionBrokers;commissions?:Commission[];definitionRevisionId:string;tradeReference:string;instrumentReference:string;tradeId:string;revision:number;bookId:string;bindingId:string;instrumentId:string;curve:string;contractId:string;lots:string;executionPrice:string;executedAt:string;effectiveAt:string;recordedAt:string;kind:string;reason:string;settlement:string};
 type Detail={state:TradeState;history:TradeState[];catalog:PartyCatalog&{bookingActor:Trader;books:{id:string;name:string;portfolio:string}[];contracts:FuturesContract[]};asOf:string;canAmend:boolean;amendUnavailableReason:string|null;amendmentConvention:string};
 export type TradeDetail=Detail;
 type Preview={before:{quantity:string;unit:string;currency:string;executionPnl:string};after:{quantity:string;unit:string;currency:string;executionPnl:string};change:string};
@@ -43,6 +44,7 @@ export function tradeTerms(detail:Detail,zone:string,formats:HoldingFormats,unit
   {title:'Trade',rows:[['Trade',`${s.tradeReference} · ${s.instrumentReference}`],['Revision',`${s.revision} · ${s.kind==='booked'?'Booked':'Amended'}`],['Book',book?`${displayName(book.portfolio)} · ${displayName(book.name)}`:'Unavailable book'],...bookingRows(s,zone),...brokerRows(s.brokers)]},
   {title:'Position',rows:[['Lots',minus(s.lots)],['Execution price',`${minus(formats.price(s.executionPrice))} ${unit}`]]},
   {title:'Contract',rows:contract?futuresTermRows(contract,zone,value=>formats.mark(value)):[['Contract terms','Retained contract terms are unavailable in this selectable catalog.']]},
+  ...(s.commissions?[{title:'Commissions',rows:commissionRows(s.commissions)}]:[]),
  ];
 }
 /** What the position panel's Terms and History tabs show of a trade revision: the same read the editor makes. */
@@ -118,6 +120,7 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   field('trade-lots').value=state.lots;field('trade-price').value=state.executionPrice;field('trade-reason').value='';amendEdits.clear();
   text('trade-editor-mode',detail.canAmend?`Current revision ${state.revision} · unprocessed futures`:detail.amendUnavailableReason??'Read-only trade revision');
   text('trade-effective',`Amendment effective time: ${displayInstant(detail.asOf,options.zone())} · ${options.zone()}. Earlier revisions remain unchanged.`);
+  get('trade-determine-commissions').hidden=!detail.canAmend||!determinable(state.commissions);
   terms();invalidate();
  }
  /** Opens a position's trade at one of its revisions, the latest for none, in the host. The read must hold the position's binding. */
@@ -138,6 +141,16 @@ export function setupTradeEditor(options:{api:Api;act:(work:()=>Promise<void>)=>
   void (async()=>{if(await options.leave())await options.act(()=>open(at,revision()));else field('trade-revision').value=String(detail?.state.revision??'');})();
  }
  get('trade-reload').onclick=()=>replacing(()=>null);
+ // Determine commissions retries a fee no row covered when the revision was booked. One operation identity per trade and revision,
+ // so a retried click returns the first outcome.
+ let determining:{key:string;operationId:string}|undefined;
+ get('trade-determine-commissions').onclick=()=>void options.act(()=>safe(async()=>{
+  if(!detail||!selection)return;
+  const at=selection.position,key=`${detail.state.tradeId}:${detail.state.revision}`;
+  if(determining?.key!==key)determining={key,operationId:crypto.randomUUID()};
+  await options.api('futures/commissions/determine',{context:options.context(),tradeId:detail.state.tradeId,operationId:determining.operationId});
+  determining=undefined;await open(at,null);
+ }));
 
  get<HTMLFormElement>('trade-amend-form').addEventListener('input',invalidate);
  field('trade-contract').onchange=()=>{invalidate();terms();};

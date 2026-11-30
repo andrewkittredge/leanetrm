@@ -73,7 +73,8 @@ public sealed partial class FuturesStore
         var codes=inputs.Data.Definitions["curves"].Select(c=>c.Text("code")).ToHashSet(StringComparer.Ordinal);
         var catalog=new{kind="priced_contracts",directory.Books,directory.BookingActor,directory.LegalEntities,directory.Counterparties,
             contracts=Contracts(inputs.Data,inputs.Frame,codes,await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(inputs.Data),ct)),convention=manifest.FuturesConvention};
-        return new{lifecycleEligible,state=State(state),history=rows.OrderBy(Revision).Select(State),catalog,amendmentConvention=AmendmentConvention};
+        return new{lifecycleEligible,state=await CommissionDeterminations.WithState(connection,manifest.CatalogId,tradeId,selected,State(state),ct),
+            history=rows.OrderBy(Revision).Select(State),catalog,amendmentConvention=AmendmentConvention};
     }
 
     private sealed record AmendmentPlan(Trade Before,Trade After,DateTimeOffset EffectiveAt,string Reason);
@@ -157,6 +158,9 @@ public sealed partial class FuturesStore
             ExactDecimal.Parse(Text(body.ExecutionPrice)).ToString(),Text(body.Reason).Trim(),body.Convention!,body.AmendmentConvention??"",DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),
             Brokers(body).Json());
         if(body.KnowledgeMode!="current")throw Error("futures_amendment","Amendments require current working data.");
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        // The amendment reverses earlier fees and determines the new revision's, in the same transaction.
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Amendment,ct);
+        return outcome;
     }
 }

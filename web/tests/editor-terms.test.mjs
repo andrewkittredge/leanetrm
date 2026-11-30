@@ -31,6 +31,19 @@ test('a future\'s terms name its recorded clearing and executing brokers and its
  const rows=rowsOf(tradeTerms(detail,'UTC',formats,unit),'Trade');
  assert.deepEqual([rows['Clearing broker'],rows['Executing broker'],rows['Position effect']],['Synthetic party 2','None','Close']);
 });
+test('a future\'s terms state each commission the backend determined, or why it is unassessed',()=>{
+ const detail=clone(details.future);
+ detail.state.commissions=[
+  {kind:'clearing_commission',status:'determined',reason:null,exactAmount:'-1.245',amount:'-1.24',currency:'usd',currencyDisplay:'USD',paymentDate:'2026-12-15',
+   row:{id:'r1',revision:1,basis:'per_lot_per_side_v1',rate:'0.415'},cash:'c1',recordedAt:null},
+  {kind:'execution_commission',status:'unassessed',reason:'no_schedule_row',exactAmount:null,amount:null,currency:null,currencyDisplay:null,paymentDate:null,row:null,cash:null,recordedAt:null}];
+ assert.deepEqual(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions'),
+  {'Clearing commission':'−1.24 USD · due 2026-12-15','Execution commission':'Unassessed · no commission row covers its trade date'});
+ detail.state.commissions[1]={...detail.state.commissions[1],status:'undetermined',reason:null};
+ assert.equal(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions')['Execution commission'],'Not yet determined');
+ detail.state.commissions=[{...detail.state.commissions[0],amount:'0',exactAmount:'0',cash:null}];
+ assert.equal(rowsOf(tradeTerms(detail,'UTC',formats,unit),'Commissions')['Clearing commission'],'0 USD · due 2026-12-15 · no cash');
+});
 test('a future\'s executed time follows the user\'s zone, and a contract the catalog no longer offers is said to be unavailable',()=>{
  assert.equal(rowsOf(tradeTerms(details.future,'America/Chicago',formats,unit),'Trade')['Executed · when booked'],'Oct 24, 2026, 12:53 AM');
  const retained={...details.future,catalog:{...details.future.catalog,contracts:[]}};

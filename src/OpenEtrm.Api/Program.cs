@@ -88,6 +88,7 @@ const string malformed="The request is incomplete or malformed.";
 (int Status,string Code,string Message) Failure(Exception e,PathString apiPath,HttpContext context)=>e switch
 {
     MarketDataException m when m.Code=="desk_profile_changed"=>(409,m.Code,m.Message),
+    PostgresException p when p.SqlState=="42501" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)=>(403,p.MessageText,"Your current authority does not allow this commission operation."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)
         =>(p.MessageText is "commission_stale" or "commission_request_conflict"?409:422,p.MessageText,CommissionSchedule.Error(p.MessageText)),
     PostgresException p when p.MessageText.StartsWith("desk_",StringComparison.Ordinal)
@@ -3132,6 +3133,11 @@ var optionStore=new FuturesOptionStore(database);
 api.MapPost("/options/catalog",(HttpContext c,FuturesReadRequest body)=>FuturesRead(c,body,optionStore.Catalog,expectedConvention:FuturesOptionStore.Convention));
 api.MapPost("/options/listings",(HttpContext c,OptionListingsRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("option_context","Supply the selected context."),
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>OptionListings.Read(connection,database,view,body,ct),ct),expectedConvention:FuturesOptionStore.Convention));
+api.MapPost("/futures/commissions/determine",(HttpContext c,CommissionDetermineRequest body)=>Locked(c,session=>{
+    if(session.MarketContext is not null||body.Context?.KnowledgeMode!="current")throw new MarketDataException("historical_read_only","Return to working data before determining commissions.");
+    return database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await CommissionDeterminations.Determine(connection,
+        database.Manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Determination,ct)),c.RequestAborted);
+}));
 // D484 broker commission schedule rows, maintained under the contracts officer's permission and read with the trades they price.
 api.MapPost("/commissions/schedule",(HttpContext c,CommissionScheduleRead body)=>TradingRead(c,
     body.Context??throw new MarketDataException("commission_context","Supply the selected context."),

@@ -333,7 +333,10 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         await using var command=ScheduleStore.Command(connection,"SELECT security.book_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb,$16::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.BookId,data.DefinitionRevision.RevisionId,body.Curve!,body.ContractId,frame.At,DBNull.Value,
             execution.Lots(position.Quantity).ToString(),execution.ExecutionPrice.Value.ToString(),body.Convention!,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        // The booking determines its commissions in the same transaction; a retry returns what the first one recorded.
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        return outcome;
     }
     public async Task<JsonElement> Status(NpgsqlConnection connection,Guid operation,CancellationToken ct)
     {

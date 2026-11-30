@@ -76,6 +76,41 @@ internal static class ExecutionCommissionChecks
         Reject(() => ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue), Fill("0")));
         Reject(() => ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue), Fill("1", "both")));
         Console.WriteLine("PASS execution commissions: four bases, three due rules, ties-to-even rounding, unassessed reasons and refused terms");
+        Selection(usd);
+    }
+
+    // The row in force: the current head of each row, active, of the same kind, broker and product, whose half-open
+    // trade-date range covers the trade date.
+    static void Selection(ReferenceKey usd)
+    {
+        var broker = Guid.NewGuid(); var catalog = Guid.NewGuid(); var first = Guid.NewGuid(); var second = Guid.NewGuid();
+        CommissionScheduleRow Revision(Guid id, int revision, string from, string? to, string rate, string status = "active",
+            string kind = ExecutionCommission.Clearing, Guid? by = null, string code = "synthetic_future", Guid? reference = null) =>
+            new(new(id, revision, kind, ExecutionCommission.Futures, ExecutionCommission.PerLotPerSide, ExactDecimal.Parse(rate), usd, 2,
+                ExecutionCommission.Rounding, ExecutionCommission.TradeDateDue, null), by ?? broker, reference ?? catalog, code,
+                DateOnly.Parse(from), to is null ? null : DateOnly.Parse(to), status);
+        CommissionRate? On(string day, IEnumerable<CommissionScheduleRow> rows) =>
+            ExecutionCommission.Select(rows, ExecutionCommission.Clearing, broker, ExecutionCommission.Futures, catalog, "synthetic_future", DateOnly.Parse(day));
+        var rows = new[]
+        {
+            Revision(first, 1, "2020-01-01", null, "1"),           // superseded: its head ends earlier
+            Revision(first, 2, "2020-01-01", "2021-01-01", "1.5"),
+            Revision(second, 1, "2021-01-01", null, "2"),
+            Revision(Guid.NewGuid(), 1, "2020-01-01", null, "9", kind: ExecutionCommission.Execution),
+            Revision(Guid.NewGuid(), 1, "2020-01-01", null, "9", by: Guid.NewGuid()),
+            Revision(Guid.NewGuid(), 1, "2020-01-01", null, "9", code: "other_future"),
+            Revision(Guid.NewGuid(), 1, "2020-01-01", null, "9", reference: Guid.NewGuid()),
+        };
+        Equal(On("2020-06-30", rows)!.Rate.ToString(), "1.5");
+        Equal(On("2020-12-31", rows)!.Rate.ToString(), "1.5");
+        Equal(On("2021-01-01", rows)!.Rate.ToString(), "2");
+        if (On("2019-12-31", rows) is not null) throw new Exception("A date before every row has no row in force.");
+        var withdrawn = rows.Append(Revision(second, 2, "2021-01-01", null, "2", "withdrawn")).ToArray();
+        if (On("2021-06-01", withdrawn) is not null) throw new Exception("A withdrawn head covers nothing.");
+        var overlapping = rows.Append(Revision(Guid.NewGuid(), 1, "2021-06-01", null, "3")).ToArray();
+        try { On("2021-07-01", overlapping); throw new Exception("Two active heads covering one date are ambiguous."); }
+        catch (MarketDataException e) when (e.Code == "commission_schedule_ambiguous") { }
+        Console.WriteLine("PASS execution commissions: the head row in force by kind, broker, product and half-open trade dates; withdrawn and superseded revisions cover nothing");
     }
 
     static void Determined(CommissionDetermination result, string exact, string rounded, DateOnly payment)

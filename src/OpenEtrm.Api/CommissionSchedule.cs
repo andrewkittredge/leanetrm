@@ -66,6 +66,8 @@ internal static class CommissionSchedule
         "commission_overlap" => "Another active row for this broker, commission kind and product already covers part of these trade dates.",
         "commission_stale" => "The row changed. Reload its latest revision before saving.",
         "commission_request_conflict" => "This request identity already saved different terms.",
+        "commission_determination" => "The commission inputs or result do not match the retained trade and schedule; nothing was recorded.",
+        "commission_schedule_ambiguous" => "More than one active commission row covers this trade date.",
         _ => "Select an available broker version, a product and currency of the reference data, and supported commission terms."
     };
 

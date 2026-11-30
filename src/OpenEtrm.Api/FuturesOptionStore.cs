@@ -150,7 +150,9 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
             manifest.CatalogId,body.OperationId,body.BookId,(await MarketInputSelection.ReadTerms(database,connection,body.DefinitionRevisionId,ct)).DefinitionRevision.RevisionId,body.Series,lots.ToString(),ExactDecimal.Parse(body.Premium).ToString(),
             paymentDate,body.PremiumStyle,frame.At,DBNull.Value,Convention,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,
             TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        return outcome;
     }
 
     public async Task<JsonElement> Status(NpgsqlConnection connection,Guid operation,CancellationToken ct)

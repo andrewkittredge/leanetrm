@@ -1987,6 +1987,8 @@ def main():
                 check_execution_brokers(url,query,manifest)
                 from check_execution_commission_schedule import run_checks as check_execution_commission_schedule
                 check_execution_commission_schedule(url,query,manifest)
+                from check_execution_commission_determination import run_checks as check_execution_commission_determination
+                check_execution_commission_determination(url,query,manifest)
             elif args.party_check:
                 from check_party_editors import run_checks as check_parties
                 check_parties(url)

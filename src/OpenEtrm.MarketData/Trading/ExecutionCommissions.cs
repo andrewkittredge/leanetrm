@@ -53,6 +53,10 @@ public sealed record CommissionNotional(ExactDecimal LotQuantity, ExactDecimal E
 
 public sealed record CommissionExecution(DateOnly TradeDate, ExactDecimal Lots, string? PositionEffect, CommissionNotional? Notional);
 
+// One revision of a schedule row: its terms, broker identity, product and half-open trade-date range.
+public sealed record CommissionScheduleRow(CommissionRate Terms, Guid BrokerId, Guid ReferenceCatalogId, string ProductCode,
+    DateOnly ValidFrom, DateOnly? ValidTo, string Status);
+
 public sealed record CommissionDetermination(string Status, string? Reason, CommissionRate? Row, Money? ExactAmount, Money? Amount, DateOnly? PaymentDate);
 
 public static class ExecutionCommission
@@ -103,6 +107,21 @@ public static class ExecutionCommission
         var increment = ExactDecimal.Parse(row.DecimalPlaces == 0 ? "1" : "0." + new string('0', row.DecimalPlaces - 1) + "1");
         var rounded = exact.Round(new(row.Currency, increment, CashTieRule.ToEven, CashRoundingStage.PaymentTotal), CashRoundingStage.PaymentTotal);
         return new(Determined, null, row, exact, rounded, row.PaymentDate(execution.TradeDate));
+    }
+
+    // The row in force for one commission: of each row's current head, the active one of this kind, broker and product whose
+    // half-open trade-date range covers the trade date. Current heads of one key never overlap; if they did, nothing is chosen.
+    public static CommissionRate? Select(IEnumerable<CommissionScheduleRow> revisions, string kind, Guid broker, string product,
+        Guid referenceCatalog, string productCode, DateOnly tradeDate)
+    {
+        var covering = revisions.GroupBy(r => r.Terms.Id).Select(g => g.MaxBy(r => r.Terms.Revision)!)
+            .Where(r => r.Status == "active" && r.Terms.Kind == kind && r.BrokerId == broker && r.Terms.Product == product &&
+                r.ReferenceCatalogId == referenceCatalog && r.ProductCode == productCode &&
+                r.ValidFrom <= tradeDate && (r.ValidTo is null || tradeDate < r.ValidTo))
+            .Take(2).ToArray();
+        if (covering.Length > 1)
+            throw Error("commission_schedule_ambiguous", "More than one active commission row covers this trade date.");
+        return covering.SingleOrDefault()?.Terms;
     }
 
     internal static MarketDataException Error(string code, string message) => new(code, message);
