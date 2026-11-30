@@ -1,3 +1,4 @@
+import {setProfileValue} from './known-at.mjs';
 import {copyFile,mkdtemp} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -16,14 +17,14 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await wait("!document.querySelector('#physical-power-page').hidden&&operatingPowerReads.some(r=>r.path.endsWith('/catalog')&&r.status===200)&&"+idle);
  await check('operating facilities are listed under Trading and leave the existing facility workspace intact',"document.querySelector('#page-section').textContent==='TRADING'&&document.querySelectorAll('#nav-facilities').length===1&&document.querySelectorAll('#nav-group-scheduling').length===1&&!document.querySelector('#nav-group-physical')");
  const control=async title=>evaluate(`(()=>{const host=document.getElementById('physical-power-page'),label=[...host.querySelectorAll('label')].find(n=>n.firstChild?.textContent===${JSON.stringify(title)}),field=label?.querySelector('input,select,textarea');if(!field)throw Error('Missing operating control '+${JSON.stringify(title)});field.setAttribute('data-owned-operating-control',${JSON.stringify(title)});return '#physical-power-page [data-owned-operating-control='+JSON.stringify(${JSON.stringify(title)})+']';})()`);
- const enter=async(title,value)=>{await set(await control(title),value);await wait(idle);};
+ const enter=async(title,value)=>{await setProfileValue({evaluate,set},await control(title),value);await wait(idle);};
  const press=async title=>{const selector=await evaluate(`(()=>{const host=document.getElementById('physical-power-page'),b=[...host.querySelectorAll('button')].find(n=>n.textContent===${JSON.stringify(title)});if(!b)throw Error('Missing operating action '+${JSON.stringify(title)});b.id='owned-operating-action';return '#owned-operating-action';})()`);await click(selector);};
  const existing=await evaluate("operatingPowerReads.filter(r=>r.path.endsWith('/list')&&r.status===200).at(-1).result.filter(r=>r.terms.facilityCode==='test_facility_a'&&r.terms.kind==='battery').sort((a,b)=>b.version-a.version)[0]??null");
  if(existing)await enter('Saved operating facility version',existing.id+'/'+existing.version);else await press('Add operating parameters');
  await enter('Operating kind','battery');
- for(const [title,value] of Object.entries({'Existing facility location':'test_facility_a','Operating clock':'test_utc','Native interval':'60','Power quantity (MW)':'test_power_megawatt','Energy quantity (MWh)':'test_power_quantity','Effective from (UTC, ending in Z)':'2031-01-01T00:00:00Z','Effective to (UTC, ending in Z)':'2032-01-01T00:00:00Z'}))await enter(title,value);
+ for(const [title,value] of Object.entries({'Existing facility location':'test_facility_a','Operating clock':'test_utc','Native interval':'60','Power quantity (MW)':'test_power_megawatt','Energy quantity (MWh)':'test_power_quantity','Effective from':'2031-01-01T00:00:00Z','Effective to':'2032-01-01T00:00:00Z'}))await enter(title,value);
  const parameters={maximumChargeMw:'10.000000000001',maximumDischargeMw:'10',minimumStoredMwh:'0',maximumStoredMwh:'10',chargeEfficiency:'0.9',dischargeEfficiency:'0.9',meterBoundary:'grid_side_ac',lossPolicy:'zero_auxiliary_and_self_discharge',capacityPolicy:'fixed',simultaneousPolicy:'prohibited',chargingOrigin:'grid',throughputPolicy:'uncapped'};
- for(const [key,value] of Object.entries(parameters))await set('#physical-power-page [data-field='+key+']',value);
+ for(const [key,value] of Object.entries(parameters))await setProfileValue({evaluate,set},'#physical-power-page [data-field='+key+']',value);
  await evaluate("(()=>{const forms=document.querySelectorAll('#physical-power-page form');forms[0].id='owned-operating-facility-form';forms[1].id='owned-operating-preview-form';})()");
  await check('unsupported operating parameters stay disabled after busy updates',"[...document.querySelectorAll('#owned-operating-facility-form input[placeholder=\"Coming soon\"]')].length===3&&[...document.querySelectorAll('#owned-operating-facility-form input[placeholder=\"Coming soon\"]')].every(n=>n.disabled)");
  await submit('#owned-operating-facility-form');
@@ -36,7 +37,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
  await press('Use battery sale/purchase payment preset');
  await check('the backend partitions agreement fields and every independent Side editor explicitly',"JSON.stringify([...document.querySelectorAll('#physical-power-page [data-field-layout-group]')].map(group=>group.dataset.fieldLayoutGroup))===JSON.stringify(['valuation','sides'])&&[...document.querySelectorAll('#physical-power-page [data-operating-side]')].every(card=>card.closest('[data-field-layout-group]')?.dataset.fieldLayoutGroup==='sides')");
  for(const index of [0,1])for(const [title,value]of Object.entries({'Pricing':'fixed','Fixed-price quote':'test_power_outright','Fixed price':index===0?'100':'20','Monthly payment convention':'monthly_calendar_unadjusted','Payment days after delivery month':'18'}))await enterSide(index,title,value);
- for(const [key,value] of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'}))await set('#physical-power-page [data-field='+key+']',value);
+ for(const [key,value] of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'}))await setProfileValue({evaluate,set},'#physical-power-page [data-field='+key+']',value);
  await enter('Supplied interval plan','10,0,1\n0,8.1,1');
  await check('every supplied-plan field is complete before native preview submission',"document.querySelector('#owned-operating-preview-form').checkValidity()","[...document.querySelector('#owned-operating-preview-form').elements].filter(n=>n.willValidate&&!n.validity.valid).map(n=>({label:n.closest('label')?.firstChild?.textContent,value:n.value,message:n.validationMessage,disabled:n.disabled}))");
  await submit('#owned-operating-preview-form');

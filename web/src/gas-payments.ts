@@ -1,7 +1,9 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {zonedField} from './user-time.js';
+import {userTime} from './user-time-display.js';
+import {displayPaymentDate} from './payment-date.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Occurrence={slot:number;code:string;role:string;occurrence:number;deliveryFrom:string;deliveryTo:string;paymentAt:string;currency:string;minorUnits:number;recorded:string|null};
@@ -40,7 +42,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  <form class="billing-form"><fieldset><legend>Payment</legend><div class="schedule-fields">
  <label>Payment<select data-payments="slot" required></select><small>The payment of this binding the cash settles.</small></label>
  <label>Payment reference<input data-payments="key" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9_.:/-]*"><small>Your remittance reference. Recording it again with other values makes a new revision.</small></label>
- <label>Paid at (UTC)<input data-payments="paid" required placeholder="2021-01-14T12:00:00Z" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"><small>When the cash moved, in UTC.</small></label>
+ <label>Paid at<input data-payments="paid" type="datetime-local" step="1" required><small>When the cash moved.</small></label>
  <label>Amount<input data-payments="amount" required inputmode="decimal"><small>Signed as the payment's direction: negative for cash we pay.</small></label></div></fieldset>
  <fieldset><legend>Allocation</legend><p>State the amount each occurrence receives. Their sum is the payment.</p><div data-payments="allocations"></div>
  <div class="operations-form-actions"><button type="button" class="secondary" data-payments="split">Suggest split by days</button><p data-payments="sum"></p></div></fieldset>
@@ -51,6 +53,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  host.append(root);
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
  const form=root.querySelector('form')!,message=get('message'),confirm=get<HTMLButtonElement>('confirm');
+ const paidTime=zonedField(get<HTMLInputElement>('paid'),o.zone,o.api);
  const owner=o.actor(),workflow=o.workflow;
  let view:View|undefined,reviewed:Record<string,unknown>|undefined,busy=false,generation=0,disposed=false;
  const edits=trackEdits(form,[tableFilterControls],()=>workflow?.changed());
@@ -91,15 +94,15 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    select.replaceChildren(new Option('Choose…',''),...slots.map(([slot,code])=>new Option(code,String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
    drawAllocations();
    renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Payment due','Currency','Recorded'],
-    data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,6],()=>busy);
+    data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,displayPaymentDate(x.paymentAt),x.currency,x.recorded??'']),[1,6],()=>busy);
    const code=(slot:number)=>data.occurrences.find(x=>x.slot===slot)?.code??String(slot);
    renderRegularTable(get('payments'),'gas-payments:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Reference','Revision','Paid at','Amount','Currency','Allocation'],
-    data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
+    data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),userTime(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite?'Choose a payment, state the cash and its allocation, then review.':'Payments are read only in this context.';
   }catch(error){if(!disposed&&epoch===generation){view=undefined;message.textContent=String(error);}}
   finally{busy=false;if(!disposed)sync();}
  }
- function changed(){reviewed=undefined;get('reviewed').hidden=true;total();sync();}
+ function changed(){generation++;reviewed=undefined;get('reviewed').hidden=true;total();sync();}
  form.addEventListener('input',changed);form.addEventListener('change',event=>{if(event.target===get('slot')){for(const i of inputs())i.value='';drawAllocations();}changed();});
  get('split').onclick=()=>{
   const chosen=slotOccurrences().filter(x=>root.querySelector<HTMLInputElement>(`[data-choose="${x.occurrence}"]`)?.checked);
@@ -113,10 +116,15 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   const slot=slotOccurrences()[0],allocations=inputs().filter(i=>i.value.trim()).map(i=>({occurrence:Number(i.dataset.occurrence),amount:i.value.trim()}));
   if(!slot||!allocations.length){message.textContent='Allocate the payment to at least one occurrence.';return;}
   const body={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view.expectedRevision,slot:slot.slot,
-   businessKey:get<HTMLInputElement>('key').value.trim(),paidAt:get<HTMLInputElement>('paid').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
-  reviewed=body;const review=get('reviewed');review.hidden=false;
-  review.textContent=`${slot.code} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
-  confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';sync();
+   businessKey:get<HTMLInputElement>('key').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
+  const token=generation,zone=o.zone();busy=true;sync();
+  void(async()=>{try{
+   const paidAt=await paidTime.instant();
+   if(token!==generation||!writable()||zone!==o.zone()||JSON.stringify(body.context)!==JSON.stringify(o.context()))throw Error('The payment or context changed while resolving its paid time. Review it again.');
+   reviewed={...body,paidAt};const review=get('reviewed');review.hidden=false;
+   review.replaceChildren(userTime(paidAt,o.zone(),`${slot.code} · ${body.businessKey} · paid `,`\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n')));
+   confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';
+  }catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed)sync();}})();
  };
  confirm.onclick=()=>{
   if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;
@@ -124,7 +132,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   busy=true;sync();
   void(async()=>{try{await workflow.queue(command);}catch(error){if(!disposed)message.textContent=String(error);}finally{busy=false;if(!disposed){reviewed=undefined;get('reviewed').hidden=true;sync();}}})();
  };
- function refresh(discard:boolean){if(discard){form.reset();edits.clear();}changed();return read();}
+ function refresh(discard:boolean){if(discard){form.reset();paidTime.clear();edits.clear();}changed();return read();}
  get('refresh').onclick=()=>{if(busy||workflow?.busy()||workflow?.pending())return;void refresh(edits.edited());};
  if(workflow?.pending())message.textContent='A trade request awaits its original outcome. Use Check status or Retry above this workspace.';
  void read();

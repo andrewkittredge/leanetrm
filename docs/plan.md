@@ -1945,7 +1945,12 @@ Deliver:
   revision tables stay behind the scenes. Typed locations support exact supplied
   GPS points; pipeline routes, region boundaries and topology are later scope.
 - User profiles for time zone and extensible remembered presentation preferences;
-  compact minute-level context labels preserve exact selected versions. D302
+  compact minute-level context labels preserve exact selected versions. Manual
+  publication, certificate, operating-state, exercise and payment instants use the
+  managed resolver in the profile zone; open trade forms and readable receipt
+  instants refresh with profile changes. Contractual dates, source interchange
+  and declared market clocks retain their own conventions. See
+  [time and schedules](time-and-schedules.md). D302
   implements the bounded authenticated presentation contract; broader profile
   fields and live cross-window preference synchronization remain work.
 - A historical environment selector that propagates one resolved context through

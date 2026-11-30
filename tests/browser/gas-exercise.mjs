@@ -1,3 +1,4 @@
+import {setProfileValue} from './known-at.mjs';
 import {scheduleCells} from './position-schedules.mjs';
 import {newTrade} from './new-trade.mjs';
 import {blotterAt,bookedTicket,closeOn,decemberClose,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
@@ -88,7 +89,7 @@ export async function run(actions){
  };
  const selectPeriod=async(date,outcome)=>{
   await set(bookInput('right'),'0');await set(bookInput('firstPeriod'),date);await set(bookInput('lastPeriod'),date);
-  await set(bookInput('outcome'),outcome);await set(bookInput('effectiveAt'),'2020-12-18T16:00:00Z');
+  await set(bookInput('outcome'),outcome);await setProfileValue({evaluate,set},bookInput('effectiveAt'),'2020-12-18T16:00:00Z');
   await set(bookInput('evidence'),'Synthetic browser election '+date);
  };
  const submit=()=>click(form+' .ticket-submit-exercise');

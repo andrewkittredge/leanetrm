@@ -195,7 +195,11 @@ recorded in [the plan](docs/plan.md).
   [walkthrough limits](docs/assistant-walkthroughs.md)
 - **Operating settings and profiles:** versioned assistant/access policies under
   separate administration permissions, account-owned display preferences, explicit
-  process/connection budgets, and server-supplied risk/request limits. Gas, crude
+  process/connection budgets, and server-supplied risk/request limits. Timestamp
+  displays and manual instant entry use the profile timezone, including knowledge
+  cutoffs, trade tickets and physical views; contractual dates and market clocks
+  retain their own meaning. See [time and schedules](docs/time-and-schedules.md).
+  Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 

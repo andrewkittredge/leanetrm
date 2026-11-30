@@ -1,3 +1,4 @@
+import {setProfileValue} from './known-at.mjs';
 // Real controls and business responses against the runner-owned captured-price fixture.
 import {selectPublication} from './publication-library.mjs';
 export async function run({command,evaluate,wait,click,set,persona,check,shot,idle,url}){
@@ -16,7 +17,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
  await check('captured inspection requires explicit source, market, dates and cutoff',"!document.querySelector('#price-publications-power').hidden&&['source','market','from','through','known'].every(id=>document.querySelector('#power-publication-'+id).value==='')");
  await click('#power-publication-load-sources');
  await set('#power-publication-index',fixture.index);await set('#power-publication-source',fixture.source);await set('#power-publication-market','DA');
- await set('#power-publication-from','2021-03-14');await set('#power-publication-through','2021-03-14');await set('#power-publication-known',fixture.knownAt);
+ await set('#power-publication-from','2021-03-14');await set('#power-publication-through','2021-03-14');await setProfileValue({evaluate,set},'#power-publication-known',fixture.knownAt);
  await click('#power-publication-check');
  await check('reader inspects all 23 real DST hours from the existing source with unqualified status and correction lineage',"document.querySelector('#power-publication-result').textContent.includes('23 expected intervals · 0 missing')&&document.querySelector('#power-publication-result').textContent.includes('not qualified final settlements')&&document.querySelectorAll('#power-publication-result tbody tr').length===23&&document.querySelector('#power-publication-result tbody tr td:nth-child(3)').textContent==='-9'&&document.querySelector('#error').hidden");
  await set('#power-publication-market','RT');
@@ -40,7 +41,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
  await click('#power-publication-load-sources');await click('#power-publication-load-products');
  await check('product inspection requires explicit hours and averaging and identifies current-definition diagnostics',"['product','block','averaging'].every(id=>document.querySelector('#power-publication-'+id).value==='')&&document.querySelector('#price-publications-power').textContent.includes('current published product definition')");
  await set('#power-publication-index',productFixture.index);await set('#power-publication-source',fixture.source);await set('#power-publication-market','DA');
- await set('#power-publication-from','2020-12-18');await set('#power-publication-through','2020-12-19');await set('#power-publication-known',productFixture.knownAt);
+ await set('#power-publication-from','2020-12-18');await set('#power-publication-through','2020-12-19');await setProfileValue({evaluate,set},'#power-publication-known',productFixture.knownAt);
  await set('#power-publication-product',productFixture.product);await set('#power-publication-block','off');await set('#power-publication-averaging','duration_weighted_price_mean_v1');
  await click('#power-publication-check-product');
  await check('native product mean uses historical Friday and Saturday hours and keeps the nonfinal boundary',`document.querySelector('#power-publication-result').textContent.includes('Selected-product coverage · 32 expected intervals · 0 missing')&&document.querySelector('#power-publication-result').textContent.includes(${JSON.stringify('Native-hour average · 36 '+productFixture.unitLabel)})&&document.querySelector('#power-publication-result').textContent.includes('not an official monthly exchange fixing')&&document.querySelector('#error').hidden`);

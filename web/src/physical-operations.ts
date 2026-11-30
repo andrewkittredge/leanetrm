@@ -2,7 +2,7 @@ import {cloneRead,retainedKnowledge} from './read-references.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle,type GridLayout} from './data-grid.js';
 import {readPhysicalDelivery,type PhysicalDeliveryView} from './physical-delivery.js';
 import {renderPhysicalDeliveryGrid,renderDeliveryCapabilities} from './physical-delivery-grid.js';
-import {physicalProduct,physicalTabs,physicalTradeKey,physicalTradeGrid,operationsTag} from './physical-operations-grid.js';
+import {physicalProduct,physicalTabs,physicalTradeKey,physicalTradeGrid,physicalBoundary,operationsTag} from './physical-operations-grid.js';
 import {crudeInstrumentSections,type CrudeInstrumentFacts} from './crude-trade-view.js';
 import {lngInstrumentSections,type LngInstrumentFacts} from './lng-trade-view.js';
 import {facilityAllocationTrack} from './facility-allocation-track.js';
@@ -44,6 +44,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
  let tabStrip:ReturnType<typeof setupTabs>|undefined;
  let positions:PositionFact[]=[],selected:PositionFact|undefined,tab:Tab='overview',generation=0,reading=false,identity='',asking:AbortController|undefined;
  let directoryContext:Record<string,unknown>|undefined;
+ let displayZone=o.zone();
  let gas:ReturnType<typeof setupGasOperations>|undefined,billing:ReturnType<typeof setupGasBilling>|undefined,bills:ReturnType<typeof setupGasBills>|undefined,payments:ReturnType<typeof setupGasPayments>|undefined,dispose:(()=>void)|undefined;
  const pending=new PendingCommand(knownTradeRejection),transports=new Map<string,ReturnType<typeof actorTransport<RequestCommand>>>();
  function transport(){const actor=o.identity();let t=transports.get(actor);if(!t)transports.set(actor,t=actorTransport<RequestCommand>(()=>'physical-operations-request:'+actor,()=>sessionStorage));return t;}
@@ -60,7 +61,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
  const lngCash=setupLngCashOperations({api:o.api,act:o.act,busy,context:o.context,retained:()=>directoryContext,actor:o.identity,zone:o.zone,queue,pending:()=>pending.command,host:()=>content,changed:o.changed});
  function clearWidgets(){deliveryGrid?.destroy();deliveryGrid=undefined;dispose?.();dispose=undefined;gas?.destroy();gas=undefined;billing?.destroy();billing=undefined;bills?.destroy();bills=undefined;payments?.destroy();payments=undefined;crude.reset();indexedCrude.reset();lngCash.reset();content.replaceChildren();}
  function clearInstrument(){get('instrument').hidden=true;for(const name of ['family','reference','market','book','period'])get(name).textContent='';clearTabs(get('tabs'),content);get('tabs').hidden=true;}
- function sync(){restore();gas?.sync();billing?.sync();bills?.sync();payments?.sync();crude.sync();indexedCrude.sync();lngCash.sync();const blocked=busy()||!!pending.command;tradeHost.inert=blocked;get<HTMLButtonElement>('refresh').disabled=blocked;
+ function sync(){if(displayZone!==o.zone()){displayZone=o.zone();if(grid){clearGrid(true);drawTrades();if(selected)grid?.selectRow(positions.indexOf(selected));}showPeriod();}restore();gas?.sync();billing?.sync();bills?.sync();payments?.sync();crude.sync();indexedCrude.sync();lngCash.sync();const blocked=busy()||!!pending.command;tradeHost.inert=blocked;get<HTMLButtonElement>('refresh').disabled=blocked;
   get('pending').hidden=!pending.command;if(pending.command)get('pending-text').textContent=retainedText(pending.command);
   const allowed=pending.command&&retryAllowed(pending.command.path,{canAmendTrades:o.permission('AmendTrade'),canConfigureGasServices:o.permission('ReadGasOperations')&&o.permission('ConfigureGasServices'),canRecordGasOperations:o.permission('ReadGasOperations')&&o.permission('RecordGasOperations')&&o.permission('AmendTrade')});
   get<HTMLButtonElement>('retry').disabled=busy()||!pending.command||!allowed||!writableContext();get<HTMLButtonElement>('status').disabled=busy()||!pending.command;
@@ -79,12 +80,13 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
   if(selected===next)return true;if(!await leave()||!current(epoch,actor))return false;
   selected=next;tab='overview';await mount();if(actor!==o.identity()||selected!==next)return false;grid?.selectRow(index);return true;
  }
- function drawTrades(){const trades=positions,model=physicalTradeGrid(trades);
+ function drawTrades(){const trades=positions,model=physicalTradeGrid(trades,o.zone());
   grid=renderDataGrid(tradeHost,'physical-operations-trades',o.identity(),model.headers,model.rows,model.numeric,()=>busy()||!!pending.command,{
    keys:model.keys,rowKeys:model.rowKeys,displayRows:model.displayRows,initial:filters,layout,onLayout:next=>layout=next,onRowOpen:chooseTrade,onRowSelect:chooseTrade,
    cells:(row,column)=>column===1?operationsTag(model.rows[row][1],physicalProduct(trades[row].instrumentType).tone):column===8?operationsTag(model.rows[row][8],'neutral'):null,
   });
  }
+ function showPeriod(){get('period').textContent=selected?.deliveryFrom&&selected.deliveryTo?`${physicalBoundary(selected.deliveryFrom,o.zone())} → ${physicalBoundary(selected.deliveryTo,o.zone())} · exclusive`:'Not available';}
  function tabs(){const available=physicalTabs(selected?.instrumentType);if(!available.some(([id])=>id===tab))tab='overview';tabStrip=setupTabs(get('tabs'),available,{label:'Physical instrument operations',panel:content,selected:tab,select:id=>{tabStrip?.mark(tab);void(async()=>{const epoch=generation,actor=o.identity();if(busy()||!await leave()||!current(epoch,actor))return;tab=id as Tab;await mount();})();}});}
  function showDelivery(value:unknown,p:PositionFact){
   const view=readPhysicalDelivery(value,{tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision});
@@ -93,7 +95,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
   deliveryGrid=renderPhysicalDeliveryGrid(section.querySelector('[data-delivery=rows]')!,'physical-delivery-intervals',o.identity(),view,o.zone(),busy,{layout:emptyGridLayout(),onLayout(){}});
  }
  async function mount(businessDate?:string){clearWidgets();o.changed();if(!selected){clearInstrument();message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
-  tabs();get('tabs').hidden=false;get('instrument').hidden=false;get('family').textContent=physicalProduct(selected.instrumentType).label;get('reference').textContent=selected.tradeReference;get('market').textContent=selected.marketLabel??'';get('book').textContent=selected.book;get('period').textContent=selected.deliveryFrom&&selected.deliveryTo?`${selected.deliveryFrom} → ${selected.deliveryTo} · exclusive`:'Not available';
+  tabs();get('tabs').hidden=false;get('instrument').hidden=false;get('family').textContent=physicalProduct(selected.instrumentType).label;get('reference').textContent=selected.tradeReference;get('market').textContent=selected.marketLabel??'';get('book').textContent=selected.book;showPeriod();
   const p=selected,epoch=++generation,actor=o.identity();message.textContent='';reading=true;sync();
   try{const context=cloneRead(o.context());if(tab==='delivery'&&p.instrumentType==='physical_gas'){gas=setupGasOperations(content,{api:o.api,context:gasContext,tradeId:p.tradeId,bindingId:p.bindingId,actor:o.identity,zone:o.zone,workflow});const allocations=await o.api<{facilityAllocations:FacilityAllocationTrack[]}>('trading/gas',{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});if(current(epoch,actor)&&allocations.facilityAllocations?.length)gas.afterFlowHost.append(facilityAllocationTrack(allocations.facilityAllocations));}
    else if(tab==='cash'&&p.instrumentType==='physical_gas'){const widget={api:o.api,context:gasContext,tradeId:p.tradeId,actor:o.identity,zone:o.zone,workflow};billing=setupGasBilling(content,widget);bills=setupGasBills(content,widget);payments=setupGasPayments(content,{...widget,bindingId:p.bindingId});}

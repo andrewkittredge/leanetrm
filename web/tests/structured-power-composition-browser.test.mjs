@@ -37,9 +37,9 @@ test('the operating workspace preserves the selected display zone in its saved S
 test('operating Side cards start empty and preserve repeated sources, independent payments and exact ordered transport',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(markup,async evaluate=>{
  const result=await evaluate(`(async()=>{
   const {setupStructuredPower}=await import('/structured-power-view.js');const host=document.getElementById('physical-power-page');host.hidden=false;let last=Promise.resolve();
-  const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async path=>path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
+  const widget=setupStructuredPower(host,{zone:()=> 'UTC',api:async(path,body)=>path==='time/inspect'?{candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]}:path.endsWith('/catalog')?${JSON.stringify(catalog)}:path.endsWith('/list')?[${JSON.stringify(facility)}]:${JSON.stringify(facility)},act:work=>last=work(),busy:()=>false,source:()=>({snapshotId:'frame',contextKey:'working'}),identity:()=> 'synthetic:alpha'});await widget.load();
   const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title)?.querySelector('input,select,textarea');
-  const set=(parent,title,value)=>{const n=field(parent,title);if(!n)throw Error('Missing '+title);n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));};
+  const set=(parent,title,value)=>{const n=field(parent,title);if(!n)throw Error('Missing '+title);n.value=n.type==='datetime-local'?value.replace(/Z$/,''):value;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));};
   set(host,'Saved operating facility version','facility/1');await last;set(host,'Valuation','fixed');
   const click=async(parent,title)=>{const n=[...parent.querySelectorAll('button')].find(n=>n.textContent===title);if(!n)throw Error('Missing '+title);n.click();await last;};
   const add=[...host.querySelectorAll('button')].find(n=>n.textContent==='Add Side');if(!add)return {addPresent:false};
@@ -50,8 +50,8 @@ test('operating Side cards start empty and preserve repeated sources, independen
   set(second,'Side key','fee_b');set(second,'Side name','Other throughput fee');set(second,'Payment days after delivery month','7');set(second,'Pricing','selected_contract_flat_v1');set(second,'Market contract',JSON.stringify(['synthetic_curve','january']));
   await click(second,'Move Side up');await click(host,'Add Side');await click(cards()[2],'Remove Side');
   for(const [title,value]of Object.entries({'First operating date':'2031-01-01','First native interval (one-based)':'1','One complete resource-right quantity for valuation':'right','Valuation currency':'usd','Perspective':'resource_right_holder_v1','Value measure':'remaining_operating_value_v1','Discounting':'undiscounted','Supplied interval plan':'0,0,1'}))set(host,title,value);
-  for(const [key,value]of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'})){const n=host.querySelector('[data-field='+key+']');n.value=value;n.dispatchEvent(new Event('input',{bubbles:true}));}
-  const request=widget.plan();return {addPresent:true,initiallyEmpty,blank,differentKeys,request,groups:[...host.querySelectorAll('[data-field-layout-group]')].map(group=>group.dataset.fieldLayoutGroup),grouped:cards().every(card=>card.closest('[data-field-layout-group]')?.dataset.fieldLayoutGroup==='sides')};
+  for(const [key,value]of Object.entries({at:'2031-01-01T00:00:00Z',storedMwh:'0',cumulativeGridThroughputMwh:'0',terminalMinimumMwh:'0',terminalMaximumMwh:'0'})){const n=host.querySelector('[data-field='+key+']');n.value=n.type==='datetime-local'?value.replace(/Z$/,''):value;n.dispatchEvent(new Event('input',{bubbles:true}));}
+  const request=await widget.plan();return {addPresent:true,initiallyEmpty,blank,differentKeys,request,groups:[...host.querySelectorAll('[data-field-layout-group]')].map(group=>group.dataset.fieldLayoutGroup),grouped:cards().every(card=>card.closest('[data-field-layout-group]')?.dataset.fieldLayoutGroup==='sides')};
  })()`);
  assert.equal(result.addPresent,true,'the actual operating form must expose arbitrary Side entry');
  assert.equal(result.initiallyEmpty,true,'loading a facility or enabling valuation must not apply a preset');
@@ -70,7 +70,7 @@ test('explicit presets leave price/payment choices blank and a delivery Side car
   const widget=setupOperatingSideCards(host,{catalog:()=>(${JSON.stringify(catalog)}),context:()=>({kind:'battery',energy:'mwh',fuel:'',right:'right',currency:'usd'}),changed:()=>changes++});widget.setEnabled(true);
   const before=host.querySelectorAll('[data-operating-side]').length;
   const click=title=>[...host.querySelectorAll('button')].find(n=>n.textContent===title).click();click('Use battery sale/purchase payment preset');
-  const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title).querySelector('input,select');const set=(parent,title,value)=>{const n=field(parent,title);n.value=value;n.dispatchEvent(new Event('change',{bubbles:true}));};
+  const field=(parent,title)=>[...parent.querySelectorAll('label')].find(n=>n.firstChild.textContent===title).querySelector('input,select');const set=(parent,title,value)=>{const n=field(parent,title);n.value=n.type==='datetime-local'?value.replace(/Z$/,''):value;n.dispatchEvent(new Event('change',{bubbles:true}));};
   const [delivery,payment]=host.querySelectorAll('[data-operating-side]');
   const unselected=[delivery,payment].every(c=>['Pricing','Fixed-price quote','Fixed price','Monthly payment convention','Payment days after delivery month'].every(title=>field(c,title).value===''));
   for(const c of [delivery,payment]){set(c,'Pricing','fixed');set(c,'Fixed-price quote','energy');set(c,'Fixed price','5');set(c,'Monthly payment convention','monthly_calendar_unadjusted');set(c,'Payment days after delivery month','18');}
@@ -97,7 +97,7 @@ test('changing to a payment-only source clears a prior delivery kind without cho
  const result=await evaluate(`(async()=>{
   const {setupOperatingSideCards}=await import('/structured-power-sides-view.js');const host=document.getElementById('host');
   const widget=setupOperatingSideCards(host,{catalog:()=>(${JSON.stringify(choices)}),context:()=>({kind:'battery',energy:'mwh',fuel:'',right:'right',currency:'usd'}),changed:()=>{}});widget.setEnabled(true);[...host.querySelectorAll('button')].find(n=>n.textContent==='Add Side').click();
-  const field=title=>[...host.querySelectorAll('label')].find(n=>n.firstChild.textContent===title).querySelector('select'),set=(title,value)=>{const n=field(title);n.value=value;n.dispatchEvent(new Event('change',{bubbles:true}));};
+  const field=title=>[...host.querySelectorAll('label')].find(n=>n.firstChild.textContent===title).querySelector('select'),set=(title,value)=>{const n=field(title);n.value=n.type==='datetime-local'?value.replace(/Z$/,''):value;n.dispatchEvent(new Event('change',{bubbles:true}));};
   set('Quantity source','discharging_energy');set('Side kind','delivery');set('Quantity source','horizon_right');const kind=field('Side kind');
   return {value:kind.value,options:[...kind.options].map(n=>n.value)};
  })()`);

@@ -1,3 +1,4 @@
+import {userZone} from './user-time-display.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 export function localTimeValue(instant:string,zone:string,seconds=false){
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(instant));
@@ -14,7 +15,7 @@ export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
   offsets.addEventListener('change',()=>{exact=undefined;});
   function set(instant:string){exact=instant;displayZone=zone();input.value=localTimeValue(instant,displayZone,input.step==='1');display=input.value;clearOffset();}
   function clear(){exact=undefined;input.value='';display='';displayZone=zone();clearOffset();}
-  const control={set,clear,refresh(){if(displayZone===zone())return;if(exact)set(exact);else clear();},async instant(){
+  const control={set,clear,resolved(){if(exact&&input.value===display&&displayZone===zone())return exact;throw Error('Resolve the current local time before using this request.');},refresh(){if(displayZone===zone())return;if(exact)set(exact);else clear();},async instant(){
     if(exact&&input.value===display&&displayZone===zone())return exact;
     const local=input.value,selectedZone=zone(),key=JSON.stringify([local,selectedZone]);
     const result=await api<{candidates:{instant:string;offset:string}[]}>('time/inspect',{localTime:local,timeZone:selectedZone});
@@ -28,6 +29,14 @@ export function zonedInput(input:HTMLInputElement,zone:()=>string,api:Api){
   }};
   input.addEventListener('user-time-change',()=>control.refresh());
   return control;
+}
+
+// Existing form labels own these controls. Local entry uses the same managed
+// resolver as the header, including its explicit repeated-hour choice.
+export function zonedField(input:HTMLInputElement,zone:()=>string,api:Api){
+  input.type='datetime-local';input.step='1';
+  input.before(' · ',userZone(zone()));
+  return zonedInput(input,zone,api);
 }
 
 export function resolvedUtcInstant(value:string){if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|\+00:00)$/.test(value))throw Error('Resolve the local time to an exact UTC instant first.');return value.replace(/\+00:00$/,'Z');}

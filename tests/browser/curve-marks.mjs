@@ -1,3 +1,4 @@
+import {setProfileValue} from './known-at.mjs';
 import assert from 'node:assert/strict';
 
 const q=JSON.stringify;
@@ -25,7 +26,7 @@ async function source(actions){
  const first=await actions.evaluate("document.querySelector('[name=markSource]').options[1].value");
  await actions.set(field('markSource'),first);
  await actions.set(field('markDate'),'2020-12-18');
- await actions.set(field('markAsOf'),'2020-12-18T16:00:00Z');
+ await setProfileValue(actions,field('markAsOf'),'2020-12-18T16:00:00Z');
  await actions.submit(mark('clock-form'));
  await actions.wait("!mark('clock-panel').open&&!mark('selector').hidden&&mark('curves').querySelectorAll('input').length");
 }

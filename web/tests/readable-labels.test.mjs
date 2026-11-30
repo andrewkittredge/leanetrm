@@ -51,8 +51,8 @@ test('calendar labels use actual publication facts and keep otherwise identical 
  const {calendarChoiceLabels}=await import('../dist/side-calendar.js');
  const make=(id,knownFrom)=>({value:id,label:'All Days',reference:{revision:{catalogId:'00000000-0000-0000-0000-000000000001',revisionId:id},code:'all_days'},coverageFrom:'2026-01-01',coverageTo:'2027-01-01',publication:{knownFrom,eventOrder:2,catalogId:'00000000-0000-0000-0000-000000000001'}});
  const a=make('00000000-0000-0000-0000-000000000002','2026-01-01T12:00:00.000001Z'),b=make('00000000-0000-0000-0000-000000000003','2026-01-01T12:00:00.000002Z');
- const first=calendarChoiceLabels([a,b]);assert.notEqual(first.get(a.value),first.get(b.value));assert.match(first.get(a.value),/000001/);assert.match(first.get(b.value),/000002/);
- const c={...b,publication:{...a.publication}},collision=calendarChoiceLabels([a,c]),reverse=calendarChoiceLabels([c,a]);
+ const first=calendarChoiceLabels([a,b],'UTC');assert.notEqual(first.get(a.value),first.get(b.value));assert.match(first.get(a.value),/000001/);assert.match(first.get(b.value),/000002/);
+ const c={...b,publication:{...a.publication}},collision=calendarChoiceLabels([a,c],'UTC'),reverse=calendarChoiceLabels([c,a],'UTC');
  assert.notEqual(collision.get(a.value),collision.get(c.value));assert.equal(collision.get(a.value),reverse.get(a.value));
  for(const label of collision.values()){assert.match(label,/Choice/);assert.doesNotMatch(label,/version [12]|00000000-|all_days/i);}
  assert.equal(a.reference.revision.revisionId,a.value);

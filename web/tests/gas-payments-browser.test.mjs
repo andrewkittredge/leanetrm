@@ -20,14 +20,14 @@ test('a suggested split follows held gas days in whole minor units, the remainde
 
 test('the binding\'s occurrences and payments are shown, and recording sends exactly the reviewed payment with its binding',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}
-  const calls=[],queued=[];const api=async(path,body)=>{calls.push({path,body});return ${JSON.stringify(view)};};
+  const calls=[],queued=[];const api=async(path,body)=>{calls.push({path,body});if(path==='time/inspect')return {candidates:[{instant:'2021-02-12T00:00:00Z',offset:'-06:00'}]};return ${JSON.stringify(view)};};
   const workflow={busy:()=>false,pending:()=>undefined,queue:async command=>{queued.push(command);},changed(){}};
-  window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+  window.panel=setupGasPayments(document.querySelector('#host'),{api,context:()=>({snapshotId:'frame',knowledgeMode:'current'}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'America/Chicago',workflow});await tick();
   const root=document.querySelector('.gas-payments');${set}
   const read=calls[0];
   await set('slot','1');
   const labels=[...root.querySelectorAll('[data-payments=allocations] label')].map(l=>l.textContent);
-  await set('key','synthetic-remittance');await set('paid','2021-02-12T00:00:00Z');await set('amount','-410');
+  await set('key','synthetic-remittance');await set('paid','2021-02-11T18:00');await set('amount','-410');
   root.querySelector('[data-payments=split]').click();await tick();
   const suggested=[...root.querySelectorAll('input[data-occurrence]')].map(i=>i.value);
   // A suggestion is only a starting point: the stated allocation is what is recorded.
@@ -49,6 +49,8 @@ test('the binding\'s occurrences and payments are shown, and recording sends exa
  assert.match(result.scope,/2 periods; this binding governs its first gas days before 2021-02-11/);
  assert.deepEqual(result.labels.map(l=>l.replace(/\s+/g,' ')),['Occurrence 0 · gas days 2021-01-01 to 2021-02-01 · 31 held','Occurrence 1 · gas days 2021-02-01 to 2021-03-01 · 10 held']);
  assert.deepEqual(result.suggested,['-310','-100']);
+ assert.match(result.review,/paid Feb 11, 2021, 6:00 PM CST/);
+ assert.equal(result.occurrences[0][4],'Feb 2, 2021');
  assert.match(result.review,/Occurrence 0: -300\nOccurrence 1: -110/);
  assert.equal(result.withdrawn,true);assert.equal(result.sentEarly,0);assert.deepEqual(result.kept,['-300','-110']);
  assert.equal(result.queued.length,1);const sent=result.queued[0];
@@ -62,7 +64,7 @@ test('the binding\'s occurrences and payments are shown, and recording sends exa
 test('a read-only context records nothing',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<div id="host"></div>',async evaluate=>{
  const result=await evaluate(`(async()=>{${mount}
   const api=async()=>(${JSON.stringify({...view,canWrite:false})}),workflow={busy:()=>false,pending:()=>undefined,queue:async()=>{throw Error('queued');},changed(){}};
-  setupGasPayments(document.querySelector('#host'),{api,context:()=>({}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'UTC',workflow});await tick();
+  setupGasPayments(document.querySelector('#host'),{api,context:()=>({}),tradeId:'trade',bindingId:'kept',actor:()=> 'operator',zone:()=> 'America/Chicago',workflow});await tick();
   const root=document.querySelector('.gas-payments');
   return {message:root.querySelector('[data-payments=message]').textContent,disabled:[...root.querySelectorAll('form input,form select,form button')].every(c=>c.disabled)};
  })()`);

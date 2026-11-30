@@ -1,4 +1,5 @@
-import {evidenceText} from './evidence-display.js';
+import {evidenceView} from './evidence-display.js';
+import {zonedField} from './user-time.js';
 import {userTime} from './user-time-display.js';
 import {authoringLabel,latestPublications,publicationVersion,utcMicrosecondText} from './price-authoring-model.js';
 import {authoringSession,button,choices,element,field,group,help,input,resultTable,rules,select,type PriceAuthoringOptions} from './price-authoring-ui.js';
@@ -49,15 +50,15 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
  const occurrenceSession=authoringSession(previewSection,o,'price-publications/occurrences/save');
  previewSection.append(element('h3','Publication dates'),help('Enter a resolved publisher-calendar occurrence. These dates are checked by the server; saving a definition does not invent holidays or release times.'));
  const assessmentDate=input('price-publications-assessment-date','date'),assessmentFrom=input('price-publications-assessment-from'),assessmentTo=input('price-publications-assessment-to'),release=input('price-publications-release');
- [assessmentFrom,assessmentTo,release].forEach(i=>{i.placeholder='YYYY-MM-DDTHH:mm:ssZ';i.spellcheck=false;});
  const periods=element('div');periods.id='price-publications-periods';const addPeriod=button('Add covered period',()=>{periodRow();occurrenceSession.mark();resolved.replaceChildren();},'price-publications-add-period');
  const preview=button('Check coverage and release',()=>void o.act(previewOccurrence),'price-publications-preview');
  const saveOccurrence=button('Save publication date',()=>void o.act(async()=>{
   if(!selected||session.unsaved()||!catalog?.canEdit||o.historical())throw Error('Save the publication definition first, then add dates to that exact version.');
-  await occurrenceSession.save({snapshotId:o.snapshot(),id:crypto.randomUUID(),occurrence:occurrence(selected.key)},`${displayName(selected.name)} · ${assessmentDate.value} publication date`);
+  await occurrenceSession.save({snapshotId:o.snapshot(),id:crypto.randomUUID(),occurrence:await occurrence(selected.key)},`${displayName(selected.name)} · ${assessmentDate.value} publication date`);
  }),'price-publications-save-occurrence');
  const savedOccurrences=element('div');savedOccurrences.id='price-publications-occurrences';
- previewSection.append(group(field('Assessment label date',assessmentDate),field('Assessment opens · UTC',assessmentFrom),field('Assessment closes · UTC',assessmentTo),field('Expected release · UTC',release)),help('Period ends are exclusive. A weekend package lists each covered flow day. A monthly index lists the complete delivery month.'),periods,group(addPeriod,preview,saveOccurrence),savedOccurrences);host.append(previewSection);
+ previewSection.append(group(field('Assessment label date',assessmentDate),field('Assessment opens',assessmentFrom),field('Assessment closes',assessmentTo),field('Expected release',release)),help('Period ends are exclusive. A weekend package lists each covered flow day. A monthly index lists the complete delivery month.'),periods,group(addPeriod,preview,saveOccurrence),savedOccurrences);host.append(previewSection);
+ const occurrenceTimes=[assessmentFrom,assessmentTo,release].map(input=>zonedField(input,o.zone,o.api));
  const resolved=element('div');resolved.id='price-publications-preview-result';resolved.setAttribute('role','status');host.append(resolved);
  const releases=element('div');releases.id='price-publications-releases';host.append(element('h3','Received prices'),help('Recent releases visible in the selected market and knowledge context. Each correction retains its original observation history.'),releases);
  const capturedHost=element('section');capturedHost.id='price-publications-power';host.append(capturedHost);
@@ -210,17 +211,19 @@ export function setupPricePublications(host:HTMLElement,o:PriceAuthoringOptions)
    commodities:catalog.commodities.filter(c=>commodityCodes().includes(c.reference.code)).map(c=>c.reference),indices,calendar:catalog.calendars.find(c=>c.reference.code===calendar.value)!.reference,clock:catalog.clocks.find(c=>c.reference.code===clock.value)!.reference};
  }
  async function savePublication(){if(!catalog?.canEdit||o.historical())throw Error('Return to working data with publication editing permission.');const d=definition();await session.save({snapshotId:o.snapshot(),expectedVersion:selected?.key.version??0,definition:d},d.name);}
- function occurrence(publication:Key):Occurrence{
-  if(!assessmentDate.value||![assessmentFrom,assessmentTo,release].every(i=>i.value.endsWith('Z')))throw Error('Enter the assessment date and explicit UTC instants ending in Z.');
-  return {publication,assessmentDate:assessmentDate.value,assessmentFrom:assessmentFrom.value,assessmentTo:assessmentTo.value,expectedReleaseAt:release.value,periods:Array.from(periods.children).map(row=>({from:row.querySelector<HTMLInputElement>('[data-period="from"]')!.value,to:row.querySelector<HTMLInputElement>('[data-period="to"]')!.value}))};
+ async function occurrence(publication:Key):Promise<Occurrence>{
+  if(!assessmentDate.value||![assessmentFrom,assessmentTo,release].every(i=>i.value))throw Error('Enter the assessment date and each publication time.');
+  const valid=session.ticket(),occurrenceValid=occurrenceSession.ticket(),zone=o.zone(),[from,to,expectedReleaseAt]=await Promise.all(occurrenceTimes.map(t=>t.instant()));
+  if(!valid()||!occurrenceValid()||zone!==o.zone())throw Error('The publication dates changed while resolving their times. Review the current form.');
+  return {publication,assessmentDate:assessmentDate.value,assessmentFrom:from,assessmentTo:to,expectedReleaseAt,periods:Array.from(periods.children).map(row=>({from:row.querySelector<HTMLInputElement>('[data-period="from"]')!.value,to:row.querySelector<HTMLInputElement>('[data-period="to"]')!.value}))};
  }
  async function previewOccurrence(){
   const d=selected&&!session.unsaved()?selected:definition(),valid=session.ticket(),occurrenceValid=occurrenceSession.ticket();
-  const response=await o.api<{coveredPeriods?:{from:string;to:string}[];expectedReleaseAt?:string}>('price-publications/preview',{snapshotId:o.snapshot(),definition:d,occurrence:occurrence(d.key)});if(!valid()||!occurrenceValid())return;
+  const response=await o.api<{coveredPeriods?:{from:string;to:string}[];expectedReleaseAt?:string}>('price-publications/preview',{snapshotId:o.snapshot(),definition:d,occurrence:await occurrence(d.key)});if(!valid()||!occurrenceValid())return;
   resolved.replaceChildren(element('h3','Publication check'));
   if(response.coveredPeriods){const table=element('div');resultTable(table,['Covered from','Covered to · exclusive'],response.coveredPeriods.map(p=>[p.from,p.to]));resolved.append(table);}
   if(response.expectedReleaseAt){const release=help('');release.append(userTime(response.expectedReleaseAt,o.zone(),'Expected release · '));resolved.append(release);}
-  const details=element('details');details.append(element('summary','Resolved schedule and fixing bindings'),element('pre',evidenceText(response)));resolved.append(details);
+  const details=element('details');details.append(element('summary','Resolved schedule and fixing bindings'),evidenceView(response,o.zone));resolved.append(details);
  }
  // Reads the catalogue again. Asked for a publication, it opens that one at its latest version, whichever publisher was listed.
  async function load(open?:string){

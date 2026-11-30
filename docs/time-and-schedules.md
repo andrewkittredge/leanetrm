@@ -134,8 +134,17 @@ retain their exact source instant separately from the displayed text. A profile
 zone change reformats those labels and their table filters and exports without
 rereading business facts. Structured-power and certificate valuation rows expose
 their existing `ValueTiming` (`Instant` or `UtcPaymentDay`) explicitly so the
-browser preserves contractual payment dates. Exact source evidence and machine
-interchange fields keep their original UTC representation.
+browser preserves contractual payment dates. Readable receipts format known
+instant fields in the profile zone; literal evidence, exact authorization
+payloads and machine interchange fields keep their original representation.
+
+Manual instant controls for publication cutoffs, assessments, REC delivery and
+inventory, operating states, hedge buckets, curve marks, exercise notices and
+recorded payments use the profile zone and the managed time resolver. Repeated
+local times require an explicit offset choice. A profile change redraws retained
+instants, including open trade and exercise tickets; unresolved local entries
+must be entered again. Resolution never changes contractual business, operating
+or payment dates, and a late response cannot submit an edited request.
 
 Clock rules, calendar versions, TOU definitions and source mappings are retained
 reference data selected under the same historical context as other inputs. Pin
