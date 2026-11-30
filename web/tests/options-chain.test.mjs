@@ -56,10 +56,10 @@ test('significant figures are kept by half-even rounding of the exact text, for 
   ['1.988','0.001634','-0.004120','123457','0','1.000','12.34','-0.00001234']);
 });
 
-test('a missing measure is explained in words, and an unknown code is shown as it is',()=>{
+test('a missing measure is explained in words, and an unknown code has a readable fallback',()=>{
  assert.match(measureReason('option_at_intrinsic'),/intrinsic/);
  assert.match(measureReason('sensitivity_unstable'),/agree/);
- assert.equal(measureReason('some_new_code'),'some_new_code');
+ assert.equal(measureReason('some_new_code'),'Some New Code');
 });
 
 test('contracts sharing an expiry keep their own call, put and at-the-money strike',()=>{

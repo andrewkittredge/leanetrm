@@ -78,7 +78,7 @@ public sealed partial class StorageFacilityStore(PreviewDatabase database)
         RequireSource(facts,context,at,id);
         var coverage=facts.GetProperty("coverage");
         var measured=coverage.ValueKind==JsonValueKind.Null?null:StorageFacilityAssessments.Measured(facts,coverage);
-        return new{id,label=entry.Text("label"),versionId=entry.Id("versionId"),revision=entry.GetProperty("revision").GetInt32(),summary=Summary(facts,measured),unavailable=(string?)null};
+        return new{id,label=entry.Text("label"),versionId=entry.Id("versionId"),revision=entry.GetProperty("revision").GetInt32(),summary=Summary(facts,measured,await Labels(c,facts,measured,ct)),unavailable=(string?)null};
     }
     public async Task<object> Read(NpgsqlConnection c,FacilityOperationsReadRequest request,ScheduleContext? selected,CancellationToken ct)
     {
@@ -96,7 +96,7 @@ public sealed partial class StorageFacilityStore(PreviewDatabase database)
         return new{facilityId=request.FacilityId,sourceSearch=query,sourceChoicesTruncated=choices.SourcesTruncated,ownerId=await contexts.Owner(c,ct),context=scope.Context,at=scope.At,facts,assessments=new{measured},forms=forms.Forms,configuration=forms.Configuration,
             canRecord=scope.Working&&await PreviewDatabase.HasPermission(c,"RecordFacilityQuantities",ct),
             canConfigure=scope.Working&&await PreviewDatabase.HasPermission(c,"ConfigureFacilityLimits",ct),historical=!scope.Working,
-            overviewSections=sections,tables,allocationLinks=links,summary=Summary(facts,measured),drawing=Drawing(facts,measured)};
+            overviewSections=sections,tables,allocationLinks=links,summary=Summary(facts,measured,await Labels(c,facts,measured,ct)),drawing=Drawing(facts,measured)};
     }
     internal static void RequireSource(JsonElement facts,ScheduleContext context,DateTimeOffset at,Guid facility)
     {

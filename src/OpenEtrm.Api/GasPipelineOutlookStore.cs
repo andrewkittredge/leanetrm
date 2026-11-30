@@ -120,7 +120,12 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
                 tables=GasTransportCapacityPresentation.Tables(assessment,facts,null)};
         }
         var balances=await Balances(c,from,to,scope.At,operatingDays,ct);
-        return new{context=scope.Context,scope.At,balances,entitlements,capacity,pipelines=GasPipelineOutlook.Summarize(rows,request.Period,byPipeline:true),rows=GasPipelineOutlook.Summarize(rows,request.Period),sources};
+        // Display metadata is separate from GasOutlookPath, whose equality defines financial aggregation.
+        var pathLabels=positions.SelectMany(p=>p.Physical.Where(InWindow)).Select(m=>new{
+            referenceCatalogId=m.Id("reference_catalog_id"),referenceRevisionId=m.Id("reference_revision_id"),
+            pipeline=m.Text("pipeline_code"),zone=m.Text("zone_code"),point=m.Text("point_code"),product=m.Text("product_code"),
+            pipelineName=m.Text("pipeline_name"),zoneName=m.Text("zone_name"),pointName=m.Text("point_name"),productName=m.Text("product_name")}).Distinct().ToArray();
+        return new{context=scope.Context,scope.At,balances,pathLabels,entitlements,capacity,pipelines=GasPipelineOutlook.Summarize(rows,request.Period,byPipeline:true),rows=GasPipelineOutlook.Summarize(rows,request.Period),sources};
     }
     async Task<List<object>> Balances(NpgsqlConnection c,DateOnly from,DateOnly to,DateTimeOffset at,HashSet<(Guid Obligation,DateOnly Day)> operatingDays,CancellationToken ct)
     {
@@ -139,11 +144,12 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
               UNION SELECT account_id,day FROM statements
             )
             SELECT row_to_json(x)::text FROM (
-             SELECT e.day,a.id,a.trade_id,a.external_reference,a.pipeline_code,a.reference_catalog_id,a.reference_revision_id,u.symbol,
+             SELECT e.day,a.id,a.trade_id,a.external_reference,a.pipeline_code,a.reference_catalog_id,a.reference_revision_id,u.symbol,pipeline.name pipeline_name,
                     s.account_id IS NOT NULL AS reported
              FROM eligible e JOIN trading.gas_service_accounts a ON(a.catalog_id,a.id)=($1,e.id)
              JOIN ref_data.quantity_specifications q ON(q.catalog_id,q.revision_id,q.code)=(a.reference_catalog_id,a.reference_revision_id,a.quantity_code)
              JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
+             LEFT JOIN ref_data.locations pipeline ON(pipeline.catalog_id,pipeline.revision_id,pipeline.code)=(a.reference_catalog_id,a.reference_revision_id,a.pipeline_code)
              LEFT JOIN statements s ON(s.account_id,s.day)=(e.id,e.day)
              ORDER BY e.day,a.external_reference,a.id
             ) x
@@ -157,7 +163,7 @@ internal sealed class GasPipelineOutlookStore(PreviewDatabase database)
             foreach(var pair in accounts)
             {
                 var account=pair.Value;var balance=balances.SingleOrDefault(b=>b.AccountId==pair.Key);
-                result.Add(new{day=group.Key.Day,pipeline=account.Text("pipeline_code"),account=account.Text("external_reference"),accountId=pair.Key,
+                result.Add(new{day=group.Key.Day,pipeline=account.Text("pipeline_code"),pipelineName=account.Text("pipeline_name"),account=account.Text("external_reference"),accountId=pair.Key,
                     referenceCatalogId=account.Id("reference_catalog_id"),referenceRevisionId=account.Id("reference_revision_id"),unit=account.Text("symbol"),
                     amount=balance?.Amount,reason=balance?.Refusal??(!statements.Contains(pair.Key)?"Awaiting service-account statement.":balance is null?"Service terms unavailable for this day.":null),statementId=balance?.StatementId,movementId=balance?.MovementId});
             }

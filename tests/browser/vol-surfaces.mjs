@@ -93,7 +93,7 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
    `document.querySelector('#page-title').textContent==='Vol surfaces'&&document.querySelector('#page-section').textContent==='MARKETS'&&
     document.querySelector('.vol-hero .vol-eyebrow').textContent==='Working snapshot'&&/2026/.test(document.querySelector('#vol-here').textContent)&&
     [...document.querySelectorAll('.vol-product-card')].map(c=>c.dataset.product).sort().join()==='nymex_lo,nymex_on'&&!document.querySelector('.vol-product-card[aria-pressed=true]')&&
-    !!document.querySelector('#vol-placeholder').offsetParent&&document.querySelector('#vol-model').textContent===${q(model)}&&!document.querySelector('#vol-model').matches('input,select')`,
+    !!document.querySelector('#vol-placeholder').offsetParent&&document.querySelector('#vol-model').textContent==='Quadratic log-moneyness smile · version 1'&&!document.querySelector('#vol-model').matches('input,select')`,
    `[document.querySelector('#page-title').textContent,document.querySelector('.vol-hero').textContent,${cards},document.querySelector('#vol-model')?.textContent]`);
   // The HTTP checks left nymex_on calibrated at this working snapshot, and nymex_lo only at earlier ones.
   await check('each product card says whether it is calibrated here, or where it last was, calibrated here first',

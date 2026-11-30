@@ -86,7 +86,7 @@ export function setupStructuredPower(host:HTMLElement,o:Options){
  facilitySummary.hidden=profileHost.hidden=true;
  previewCard.append(facilitySummary,profileHost,previewForm);
  note(previewCard,'Plans and state are hypothetical assumptions under the selected market. They do not update physical operation, certify historical forecasts or create a trade.');
- const previewFields=grid();previewForm.append(previewFields);const operatingDate=input(previewFields,'First operating date','date'),firstInterval=input(previewFields,'First native interval (one-based)','number');firstInterval.min='1';firstInterval.step='1';
+ const previewFields=grid();previewForm.append(previewFields);const operatingDate=input(previewFields,'First operating date','date'),firstInterval=input(previewFields,'First delivery interval (starting at 1)','number');firstInterval.min='1';firstInterval.step='1';
  enterPlan.onclick=()=>{
   previewCard.scrollIntoView({block:'start'});
   const profile=profileHost.querySelector('select');

@@ -139,3 +139,8 @@ test('a covered singleton is visible without any market stalk', {skip:!browserAv
    drawing.dispose();return dots>0;
   })()`),true);
  }));
+
+ test('volatility model and product labels do not show implementation identifiers',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+ const result=await evaluate(`(async()=>{${fixture}await view.open('p');const text=document.querySelector('#vol-surfaces-page').innerText;view.leave();return text;})()`);
+ assert.match(result,/Quadratic log-moneyness smile/);assert.doesNotMatch(result,/smile_quadratic_log_moneyness_v1/);
+ }));

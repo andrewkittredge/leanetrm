@@ -1,7 +1,7 @@
 import {cloneRead} from './read-references.js';
 import {renderRegularTable,tableFilterControls} from './regular-table.js';
 import {trackEdits} from './edit-tracking.js';
-import {displayInstant} from './market-view.js';
+import {displayInstant,friendly,distinctChoices} from './market-view.js';
 import type {GasBillingWorkflow} from './gas-billing.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Occurrence={slot:number;code:string;role:string;occurrence:number;deliveryFrom:string;deliveryTo:string;paymentAt:string;currency:string;minorUnits:number;recorded:string|null};
@@ -52,6 +52,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
  const form=root.querySelector('form')!,message=get('message'),confirm=get<HTMLButtonElement>('confirm');
  const owner=o.actor(),workflow=o.workflow;
+ let paymentLabels=new Map<string,string>();
  let view:View|undefined,reviewed:Record<string,unknown>|undefined,busy=false,generation=0,disposed=false;
  const edits=trackEdits(form,[tableFilterControls],()=>workflow?.changed());
  function writable(){return !disposed&&o.actor()===owner&&!!view?.canWrite&&!!workflow&&!workflow.pending();}
@@ -88,13 +89,14 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
    view=data;
    get('scope').textContent=data.bindings>1?`This trade holds terms for ${data.bindings} periods; this binding governs ${data.coverageFrom?'gas days from '+data.coverageFrom:'its first gas days'}${data.coverageTo?' before '+data.coverageTo:' onward'}.`:'';
    const select=get<HTMLSelectElement>('slot'),previous=select.value,slots=[...new Map(data.occurrences.map(x=>[x.slot,x.code])).entries()];
-   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot,code])=>new Option(code,String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
+   paymentLabels=new Map(distinctChoices(slots.map(([slot,code])=>({value:String(slot),label:friendly(code)}))).map(c=>[c.value,c.label]));
+   select.replaceChildren(new Option('Choose…',''),...slots.map(([slot])=>new Option(paymentLabels.get(String(slot)),String(slot))));if(slots.some(([slot])=>String(slot)===previous))select.value=previous;
    drawAllocations();
    renderRegularTable(get('occurrences'),'gas-payment-occurrences:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Occurrence','Gas days from','Gas days to','Payment due','Currency','Recorded'],
-    data.occurrences.map(x=>[x.code,String(x.occurrence),x.deliveryFrom,x.deliveryTo,displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,6],()=>busy);
-   const code=(slot:number)=>data.occurrences.find(x=>x.slot===slot)?.code??String(slot);
+    data.occurrences.map(x=>[paymentLabels.get(String(x.slot))!,String(x.occurrence),x.deliveryFrom,x.deliveryTo,displayInstant(x.paymentAt,o.zone()),x.currency,x.recorded??'']),[1,6],()=>busy);
+   const label=(slot:number)=>paymentLabels.get(String(slot))??`Payment ${slot}`;
    renderRegularTable(get('payments'),'gas-payments:'+o.tradeId+':'+o.bindingId,o.tradeId,['Payment','Reference','Revision','Paid at','Amount','Currency','Allocation'],
-    data.payments.map(p=>[code(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
+    data.payments.map(p=>[label(p.slot),p.businessKey,String(p.revision),displayInstant(p.paidAt,o.zone()),p.amount,p.currency,p.allocations.map(a=>`${a.occurrence}: ${a.amount}`).join(', ')]),[2,4],()=>busy);
    if(!workflow?.pending())message.textContent=data.canWrite?'Choose a payment, state the cash and its allocation, then review.':'Payments are read only in this context.';
   }catch(error){if(!disposed&&epoch===generation){view=undefined;message.textContent=String(error);}}
   finally{busy=false;if(!disposed)sync();}
@@ -115,7 +117,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   const body={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view.expectedRevision,slot:slot.slot,
    businessKey:get<HTMLInputElement>('key').value.trim(),paidAt:get<HTMLInputElement>('paid').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
   reviewed=body;const review=get('reviewed');review.hidden=false;
-  review.textContent=`${slot.code} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
+  review.textContent=`${paymentLabels.get(String(slot.slot))} · ${body.businessKey} · paid ${body.paidAt}\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n');
   confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';sync();
  };
  confirm.onclick=()=>{

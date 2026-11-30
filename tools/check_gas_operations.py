@@ -194,6 +194,9 @@ def run_checks(url, query, manifest):
     monthly=c.call('gas/pipeline-outlook',{'context':operating,'from':day,'to':'2021-01-02','period':'month'})
     assert monthly['sources']==original['sources'], 'Monthly summaries must retain every authorized booked daily record'
     print('PASS monthly pipeline totals retain all booked daily source records')
+    assert original['pathLabels']
+    assert all(label['pipelineName'] and label['pointName'] and label['productName'] for label in original['pathLabels'])
+    assert all(balance['pipelineName'] for balance in original['balances'])
     before_renomination=original['context']['knownAt']
     waiting=next(b for b in original['balances'] if b['accountId']==accounts[0]['id'])
     assert waiting['amount'] is None and 'Awaiting' in waiting['reason']
