@@ -33,7 +33,7 @@ public sealed record SwingPeriodReport(DateOnly From,DateOnly Through,int Days,s
         var pending=period.Days.Where(d=>d.Election is null && d.Day.ExerciseAt>period.AssessmentAt).ToArray();
         var planned=plan is null || period.MissingCoupledPeriod?null:pending.Where(d=>plan.ContainsKey(d.Day.Day)).Select(d=>plan[d.Day.Day]).ToArray();
         return new(period.Days[0].Day.Day,period.Days[^1].Day.Day,period.Days.Length,period.Right.Period,
-            period.Right.TotalBasis,period.Right.ChangeCount,period.Right.CountRule,Amount(period.AppliedLower),Amount(period.AppliedUpper),
+            period.Right.TotalBasis,period.ChangeLimit,period.Right.CountRule,Amount(period.AppliedLower),Amount(period.AppliedUpper),
             Amount(period.AppliedLower-period.Elected),Amount(period.AppliedUpper-period.Elected),Amount(period.Elected)!,
             period.ChangedDays,period.AvailableChanges,Amount(period.RemainingMinimum)!,Amount(period.RemainingMaximum)!,
             period.Days.Count(d=>d.Election is null&&d.Day.ExerciseAt<=period.AssessmentAt),period.MissingCoupledPeriod?pending.Length:0,

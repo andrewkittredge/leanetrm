@@ -9662,6 +9662,7 @@ counterparty's account of another trade.
 ## D497 — Exercise and daily quantity rights carry across a running amendment
 
 Extends D448, D457, D470 and D494. Policy selected by the owner on 2026-11-30.
+D500 replaces the refusal of a cut swing period with a stated split of it.
 A running amendment no longer refuses a trade because it has an exercise right,
 a daily quantity right or a recorded election.
 
@@ -9716,3 +9717,56 @@ Remaining: a whole replacement of an unstarted trade does not refuse a recorded
 exercise instruction, which stays on the instrument it retires; such an
 instruction no longer refuses a running amendment, but it is left with no
 binding.
+
+## D500 — A running amendment divides a cut swing period by the limits each binding states
+
+Extends D457 and D497. Policy selected by the owner on 2026-11-30. A swing
+period coupled by a per-period total or a changed-day count that the effective
+day cuts, the delivery month or the whole term, no longer refuses a running
+amendment. The amendment states each binding's own limits for its days of that
+period, and each binding elects and is valued under them alone.
+
+The binding the amendment keeps states its limits in `keptSwingPeriod`: the
+period's first day it holds, and exactly the per-period totals and the
+changed-day count the right limits that period with, totals as exact native
+quantities. The successor states its first period's own totals and count in its
+restated right (`firstPeriod`) when that right limits a delivery month that
+starts after the month's first day; a successor limiting its whole term states
+its share through its own term limits. A per-day total is the contract's daily
+figure times the gas days a binding holds of the period, so it is never stated;
+a changed-day count always is. A missing, unexpected or malformed statement
+refuses with `gas_amendment_swing_split`, naming its field, as do paired totals
+less than one planning step apart on either side (D457).
+
+`trading.gas_swing_kept_limits` records the kept binding's share with the
+amendment's revision, as fractions of its reference quantity like the right's
+own totals. A later amendment that cuts the period again records the next
+share. A binding applies the latest share recorded at or before the head
+revision its read resolves, so a read at an earlier knowledge cutoff applies the
+limits in force then. The successor's limits are columns of its immutable right
+(`first_total_minimum`, `first_total_maximum`, `first_change_count`), which its
+admission and booking work apply to its first period.
+
+Election feasibility (`trading.require_gas_swing_completion`) and the managed
+budget (`SwingFeasibility`) cover the days the binding holds, each period under
+its stated limits where it has them and the right's own elsewhere. The kept
+binding's recorded elections must remain feasible within its share at every
+effective-time boundary, as for an election command; otherwise the amendment
+refuses with `gas_amendment_swing_feasibility`. Valuation refuses a binding
+whose coverage cuts such a period without its share (`physical_lifecycle_coverage`).
+
+`POST /api/tickets/amend-split` describes the period the effective day cuts:
+its first and last held days, the days before the effective day and in all,
+and the limits the binding applies to it. It names the statements each binding
+owes for the stated terms and, for per-period totals, suggests the kept share
+in proportion to its gas days of the period, rounded half-even to the 18-place
+wire precision, with the remainder on the successor. It records nothing and
+never suggests a changed-day count. The ticket shows that period, a field for
+each statement and a button that fills the suggested totals for review; the
+amendment carries what the person enters (`swingSplit`).
+
+Rejected. A shared budget across bindings: each binding keeps its own budget,
+and a shared ledger is a later increment. Dividing a total by days without a
+statement, and suggesting a changed-day count: the owner selected explicit
+statements. A separate override of a successor's term limits: a term right's
+own limits already apply to all its days and to nothing else.

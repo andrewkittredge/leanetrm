@@ -506,6 +506,14 @@ inventory but are not yet claims about master or the hosted release.
   effective day would cut still refuses. Stacked on #420. See
   [gas contracts](docs/physical-gas-side.md) and
   [#425](https://github.com/zerodrift/leanetrm/pull/425).
+- **Swing periods cut by running amendments:** a swing month or term coupled by
+  a per-period total or a changed-day count no longer refuses an amendment that
+  cuts it. The amendment states each binding's own limits for its days of the
+  period, which its elections and valuation use, and the ticket fills a pro rata
+  suggestion of the totals for review. A per-day total needs no statement; a
+  budget shared across bindings remains future work. Stacked on #425. See
+  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D500 in
+  [decisions](docs/decisions.md).
 
 ## In progress
 

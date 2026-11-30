@@ -145,6 +145,7 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     assert terms(saved) == [dict(ordinal=0, physical_slot=0, slots=[0, 1], holder='us',
         daily_minimum=[7,10], daily_maximum=[11,10], planning_step=[1,10], total_minimum=[3,1], total_maximum=[31,10],
         quantity_policy=right['quantityPolicy'], limit_period='term',total_basis='per_period_v1',change_count=None,count_rule=None,
+        first_total_minimum=None,first_total_maximum=None,first_change_count=None,
         plan_rule=right['planRule'],time_rule=right['deadlineRule'],lead_hours=6,model=pricing['model'],day_count=pricing['dayCount'],
         numerical_policy=pricing['numericalPolicy'],marks_convention=pricing['marksConvention'],
         days=[dict(day=str(first+timedelta(days=n)),
@@ -314,7 +315,9 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         position = dict(context={**context,'snapshotId':january['id'],'convention':'trading_workspace_v1'},
             tradeId=outside_saved['tradeId'],bindingId=outside_saved['instrumentId'],revision=1,instrumentType='physical_gas')
         cashout_reference = client.call('trading/position',position)['holding']['tradeReference']
-        try:browse(dict(optionalTrade=optional,coverageTrade=coverage,cashoutTrade={**outside_saved,'tradeReference':cashout_reference}))
+        from check_gas_rights_amendment import split_trade
+        split=split_trade(client.url,context,base)
+        try:browse(dict(optionalTrade=optional,coverageTrade=coverage,cashoutTrade={**outside_saved,'tradeReference':cashout_reference},splitTrade=split))
         except Exception as error:browser_failure=error
     writer.call('volatility-marks/record',dict(context=context,definitionRevisionId=body['definitionRevisionId'],
         operationId=str(uuid4()),reason='Synthetic February coverage check',curve='synthetic_swing_long_location',
