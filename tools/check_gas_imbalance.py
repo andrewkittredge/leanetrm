@@ -454,8 +454,10 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             preview = c.call('gas/operations/preview', proposal)
             path = 'gas/operations/configure' if kind == 'service' else 'gas/operations/record'
             return c.call(path, dict(preview=proposal, operationId=str(uuid4()), previewHash=preview['previewHash']))
-        def booked(basis, sides=None):
+        def booked(basis, sides=None, book_id=None):
             terms = deepcopy(body)
+            if book_id is not None:
+                terms['bookId'] = book_id
             terms['operationId'] = str(uuid4())
             terms['imbalanceCashouts'][0]['statementBasis'] = basis
             if sides is not None:
@@ -555,7 +557,12 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
         edge('a successor without a carried account leaves its opening month unassessed', not_carried)
         def mixed_opening_accounts():
-            terms, held = booked('month_to_date_balance_v1')
+            # This oracle values exactly the two started bindings, not the unrelated
+            # transfer/refusal and amendment fixtures accumulated in the other books.
+            book = str(uuid4())
+            query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic mixed opening accounts',publication_order,effective_at "
+                  f"FROM trading.books WHERE(catalog_id,id)=('{cat}','{body['bookId']}');")
+            terms, held = booked('month_to_date_balance_v1', book_id=book)
             trade_id = held['tradeId']
             carried = account(second, trade_id, 1, 'legal_entity', 'synthetic-mixed-carried', '2021-01-01', '2021-01-05')
             amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03'))
@@ -570,9 +577,10 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
             # The Blotter must preserve the same policy when preparing multiple started bindings together.
             # Kept cash is 300 x 3 + 200 x 3.10 = 1520; neither successor day has an assessed cash amount.
-            holdings = [row for row in c.call('trading/blotter', dict(context={**after, 'convention': 'trading_workspace_v1'}, view=VIEW))['holdings']
-                        if row['tradeId'] == trade_id]
-            assert len(holdings) == 2 and held['instrumentId'] != amended['instrumentId'], holdings
+            holdings = c.call('trading/blotter', dict(context={**after, 'convention': 'trading_workspace_v1'},
+                view={**VIEW, 'bookIds': [book]}))['holdings']
+            assert len(holdings) == 2 and all(row['tradeId'] == trade_id for row in holdings), (len(holdings), sorted({row['tradeId'] for row in holdings}))
+            assert held['instrumentId'] != amended['instrumentId'], holdings
             assert all(row['unavailableReason'] is None and row['measure'] == 'gas_lifecycle_value_v1' for row in holdings), holdings
             assert {row['bindingId']: (Fraction(row['presentValue']), row['unassessedDays'], row['incomplete']) for row in holdings} == {
                 held['instrumentId']: (1520, 0, False), amended['instrumentId']: (0, 2, True)}, holdings
