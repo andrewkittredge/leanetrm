@@ -1,3 +1,5 @@
+import {lngCashLabel,lngQuantityLabels,lngQuantityKey} from './lng-cash-labels.js';
+import {friendly,distinctChoices} from './market-view.js';
 import {cloneRead} from './read-references.js';
 import {paymentDateInput,displayPaymentDate} from './payment-date.js';
 import {zonedInput} from './user-time.js';
@@ -36,16 +38,17 @@ export function setupLngCashOperations(o:{api:Api;act:(f:()=>Promise<void>)=>Pro
  const scope=()=>{try{return JSON.stringify([key(),field('businessDate').value,o.context(),o.retained()]);}catch{return '';}};
  const historical=()=>{try{return o.context().knowledgeMode==='retained';}catch{return true;}};
  const label=(id:unknown,rows:LngCashRow[])=>String(rows.find(r=>r.id===id)?.business_key??id);
- function offer(name:string,values:[string,string][]){const target=field(name) as HTMLSelectElement;target.replaceChildren(...target.multiple?[]:[new Option('Choose…','')],...values.map(([value,text])=>new Option(text,value)));}
+ function offer(name:string,values:[string,string][]){const target=field(name) as HTMLSelectElement;target.replaceChildren(...target.multiple?[]:[new Option('Choose…','')],...distinctChoices(values.map(([value,label])=>({value,label}))).map(({value,label})=>new Option(label,value)));}
  function invalidate(){generation++;dirty=true;reviewed=undefined;get('[data-preview]').replaceChildren();sync();o.changed();}
  function context(){if(historical()){const header=o.context(),retained=o.retained();if(!retained||retained.contextId!==header.contextId)throw Error('Reload the exact selected historical context.');return{effectiveOn:retained.effectiveOn,knowledgeMode:'retained',retained:cloneRead(retained),convention:'facility_business_date_end_utc_v1'};}
   if(!field('businessDate').value)throw Error('Choose the operating business date.');return{effectiveOn:field('businessDate').value,knowledgeMode:'current',retained:null,convention:'facility_business_date_end_utc_v1'};}
  function certificateChoices(){if(!detail)return;const stage=field('stage').value,head=detail.state.certificates.filter(r=>r.stage===stage&&!detail!.state.certificates.some(l=>l.previous_id===r.id));
   offer('previous',[['none','No preceding certificate · first revision'],...head.map(r=>[String(r.id),`${r.business_key} · revision ${r.revision}`] as [string,string])]);
-  offer('quantitySpec',detail.quantityOptions.filter(q=>stage==='discharge'||stage==='load'&&q.conversion_code===null).map(q=>[JSON.stringify([q.code,q.conversion_code]),`${q.code} · ${q.symbol}${q.conversion_code?' · '+q.conversion_code+' · '+q.energy_per_mass:''}`]));
+  const labels=lngQuantityLabels(detail.quantityOptions,detail.display.quantityUnit);
+  offer('quantitySpec',detail.quantityOptions.filter(q=>stage==='discharge'||stage==='load'&&q.conversion_code===null).map(q=>[lngQuantityKey(q),labels.get(lngQuantityKey(q))!]));
  }
  function componentChoices(){if(!detail)return;const {state:s,cash,display}=detail,slot=Number(field('slot').value),component=s.components.find(c=>c.slot===slot),balances=cash.components.find(c=>c.slot===slot)?.balances??[];
-  offer('certificate',s.certificates.filter(r=>r.stage===component?.stage&&!s.certificates.some(l=>l.previous_id===r.id)).map(r=>[String(r.id),`${r.business_key} · revision ${r.revision} · ${r.gross_energy} ${display.quantityUnit} · ${r.quality}`]));
+  offer('certificate',s.certificates.filter(r=>r.stage===component?.stage&&!s.certificates.some(l=>l.previous_id===r.id)).map(r=>[String(r.id),`${r.business_key} · revision ${r.revision} · ${r.gross_energy} ${display.quantityUnit} · ${friendly(r.quality)}`]));
   offer('determinations',balances.filter(b=>!b.documentId).map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · ${b.amount} ${display.currency}`]));
   offer('adjusts',s.documents.filter(d=>d.slot===slot).map(d=>[String(d.id),String(d.business_key)]));
   const open=balances.filter(b=>b.documentId&&b.open!=='0').map(b=>[b.determinationId,`${label(b.determinationId,s.determinations)} · open ${b.open} ${display.currency}`] as [string,string]);
@@ -53,7 +56,7 @@ export function setupLngCashOperations(o:{api:Api;act:(f:()=>Promise<void>)=>Pro
   get('[data-allocations]').replaceChildren(...open.map(([id,text])=>{const label=document.createElement('label'),input=document.createElement('input');label.textContent=text;input.dataset.allocation=id;input.inputMode='decimal';input.setAttribute('aria-label',text+' allocation');label.append(input);return label;}));
  }
  function render(){if(!detail)return;renderSummary();offer('kind',kinds.filter(([kind])=>mode==='delivery'?kind==='certificate':kind!=='certificate').map(([value,text])=>[value,text]));
-  offer('slot',detail.state.components.map(c=>[String(c.slot),`${c.role} · ${c.stage} · ${c.basis}`]));certificateChoices();componentChoices();}
+  offer('slot',detail.state.components.map(c=>[String(c.slot),`${friendly(c.role)} · ${lngCashLabel('billableStage',c.stage)} · ${lngCashLabel('basis',c.basis)}`]));certificateChoices();componentChoices();}
  function sync(){
   if(readScope&&readScope!==scope()){generation++;detail=undefined;reviewed=undefined;readScope='';clearSummary();get('[data-preview]').replaceChildren();get('[data-message]').textContent='Read certificates and cash in the selected context again.';}
   if(zone!==o.zone()){zone=o.zone();effective.refresh();completed.refresh();generation++;reviewed=undefined;get('[data-preview]').replaceChildren();if(detail)renderSummary();}
@@ -89,13 +92,13 @@ export function setupLngCashOperations(o:{api:Api;act:(f:()=>Promise<void>)=>Pro
   const preview=await o.api<{previewHash:string;calculation:{data:LngCashRow;unchanged:boolean}}>('lng/cash/'+kind+'/preview',body);if(g!==generation||started!==scope()||selectedZone!==o.zone())return;
   reviewed={...body,previewHash:preview.previewHash};const d=preview.calculation.data,host=get('[data-preview]');host.replaceChildren();
   const lines:[string,string][]=[['Review',kinds.find(k=>k[0]===kind)![1]],['Reference',body.businessKey],['Evidence',body.evidence]];
-  for(const [key,name] of [['stage','Certificate stage'],['revision','Certificate revision'],['originalQuantity','Original quantity'],['grossEnergy','Gross energy'],['quality','Quality'],['roundedTotal','Full component entitlement'],['contribution','Signed adjustment'],['amount','External cash / credit amount']] as const)if(d[key]!==undefined)lines.push([name,String(d[key])]);
+  for(const [key,name] of [['stage','Certificate stage'],['revision','Certificate revision'],['originalQuantity','Original quantity'],['grossEnergy','Gross energy'],['quality','Quality'],['roundedTotal','Full component entitlement'],['contribution','Signed adjustment'],['amount','External cash / credit amount']] as const)if(d[key]!==undefined)lines.push([name,key==='stage'?lngCashLabel('billableStage',d[key]):key==='quality'?friendly(d[key]):String(d[key])]);
   if(d.dueAt)lines.push(['Due date',displayPaymentDate(String(d.dueAt))]);if(d.certificateId)lines.push(['Selected certificate',label(d.certificateId,detail.state.certificates)]);
   if(d.allocations)for(const a of d.allocations as LngCashRow[])lines.push(['Allocation',`${label(a.determinationId,detail.state.determinations)} · ${a.amount} ${detail.display.currency}`]);
   if(preview.calculation.unchanged)lines.push(['Existing fact','Identical business fact already recorded.']);
   for(const [name,value] of lines){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=name;dd.textContent=value;host.append(dt,dd);}sync();o.changed();
  });};
- get<HTMLButtonElement>('[data-record]').onclick=()=>void o.act(async()=>{sync();if(!reviewed)throw Error('Review the current operation first.');const body=reviewed,g=generation,started=scope();try{await o.queue({path:'lng/cash/'+field('kind').value,operationId:String(body.operationId),body,label:'LNG '+field('kind').value});}
+ get<HTMLButtonElement>('[data-record]').onclick=()=>void o.act(async()=>{sync();if(!reviewed)throw Error('Review the current operation first.');const body=reviewed,g=generation,started=scope();try{await o.queue({path:'lng/cash/'+field('kind').value,operationId:String(body.operationId),body,label:'LNG '+kinds.find(k=>k[0]===field('kind').value)![1]});}
   catch(error){if(g===generation&&started===scope()&&['lng_cash_conflict','lng_cash_context','lng_cash_preview_changed'].includes((error as {code?:string}).code??'')){reviewed=undefined;get('[data-message]').textContent='The reviewed certificate or cash changed. Read the current operating date and review again.';sync();o.changed();}throw error;}});
  return{async open(id:string,businessDate?:string,view:'delivery'|'cash'='delivery'){trade=id;mode=view;generation++;readScope='';detail=undefined;reviewed=undefined;dirty=false;root.hidden=false;o.host().append(root);get('[data-title]').textContent=mode==='delivery'?'LNG custody certificates':'LNG billing and corrections';get<HTMLFormElement>('[data-command]').reset();effective.clear();completed.clear();due.clear();get('[data-preview]').replaceChildren();clearSummary();field('businessDate').value=historical()?String(o.retained()?.effectiveOn??''):businessDate??dates.get(key())??'';sync();if(field('businessDate').value)await refresh();else get('[data-message]').textContent='Choose an operating business date to read certificates and cash.';},
   reset(){clearSummary();generation++;readScope='';detail=undefined;reviewed=undefined;dirty=false;root.hidden=true;document.getElementById('editor-shelf')!.append(root);},sync,businessDate:()=>!root.hidden&&detail&&readScope===scope()?String(detail.context.effectiveOn):undefined,unsaved:()=>dirty||!!reviewed};

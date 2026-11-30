@@ -1,6 +1,6 @@
+import {displayExactInstant,displayName} from './market-view.js';
 import type {PositionFact} from './position-facts.js';
 import type {GasQuantityRow} from './gas-daily-quantities.js';
-import {displayExactInstant} from './market-view.js';
 
 const products={
  physical_gas:{label:'Natural gas',tone:'gas',workflow:'Manual operations'},
@@ -27,5 +27,5 @@ export function physicalBoundary(value:string,zone:string){return value.includes
 export function physicalTradeGrid(positions:readonly PositionFact[],zone:string){
  const rows=positions.map(p=>[p.tradeReference,physicalProduct(p.instrumentType).label,p.book,p.deliveryFrom??'',p.deliveryTo??'',p.marketLabel??'',p.bookedQuantity??'',p.bookedUnit??'',physicalProduct(p.instrumentType).workflow]);
  return{keys:['trade','commodity','book','from','to','market','quantity','unit','workflow'],headers:['Trade','Commodity','Book','Delivery from','Delivery to · exclusive','Pricing reference','Quantity','Unit','Workflow'],rows,
-  displayRows:rows.map((r,i)=>r.map((v,c)=>c===6&&positions[i].bookedQuantity===null?'By side':(c===3||c===4)&&v?physicalBoundary(v,zone):v||'—')),rowKeys:positions.map(physicalTradeKey),numeric:[6]};
+  displayRows:rows.map((r,i)=>r.map((v,c)=>c===6&&positions[i].bookedQuantity===null?'By side':(c===3||c===4)&&v?physicalBoundary(v,zone):(c===2||c===5)?displayName(v)||'—':v||'—')),rowKeys:positions.map(physicalTradeKey),numeric:[6]};
 }

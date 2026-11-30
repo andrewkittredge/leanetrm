@@ -66,7 +66,7 @@ test('leg figures show the analysed volatility and delta, or a dash that says wh
  assert.deepEqual(figures.get('p3'),{impliedVolatility:{text:'—',missing:'option_at_intrinsic'},delta:{text:'—',missing:'option_at_intrinsic'}});
  assert.equal(strategyReason('option_at_intrinsic'),'Valued at intrinsic, so it has no sensitivities');
  assert.equal(strategyReason('scenario_volatility'),'The shifted volatility is outside what the option model prices');
- assert.equal(strategyReason('synthetic_unknown_code'),'synthetic_unknown_code');
+ assert.equal(strategyReason('synthetic_unknown_code'),'Synthetic Unknown Code');
 });
 
 test('the analysis card states the premium, the extremes and the breakevens as the backend gives them, signed and labelled',()=>{

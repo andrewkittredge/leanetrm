@@ -6,7 +6,7 @@ import {trackEdits} from './edit-tracking.js';
 import {setupMultiSelect} from './scope-picker.js';
 import type {Context} from './date-editor.js';
 
-type Api=<T>(path:string,body?:unknown)=>Promise<T>;
+type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 export type FacilityContext={effectiveOn:string;knowledgeMode:'current'|'retained';retained:Context|null;convention:'facility_business_date_end_utc_v1'};
 type Choice={obligationId:string;tradeId:string;tradeRevision:number;pointCode:string;point:string;commodity:string;day:string;sideCode:string;book:string;portfolio:string;counterparty:string;unit:string;direction:string;maximum:string;start:string;end:string};
 type Header={id:string;facility:string;point:string;commodity:string;unit:string;legal_entity:string;day:string};

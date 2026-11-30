@@ -293,8 +293,9 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
     internal Task<object> Inspect(NpgsqlConnection connection,InputFrame frame,PpaInspectRequest request,CancellationToken ct)
     {
         if(request.Offset<0 || request.Limit is <1 or >128)throw PpaCompiler.Error("ppa_limit","Schedule inspection requires an explicit page of 1 through 128 rows.");
-        if(request.Preview is not {Scope:"trades",SelectedIds:{Length:1},DetailMonths:{Length:1}} || request.BindingId==Guid.Empty || request.SideId==Guid.Empty)
-            throw PpaCompiler.Error("ppa_scope","Inspect one explicitly selected stored trade, binding, side and detail month.");
+        var stored=request.Preview is {Scope:"trades",SelectedIds:{Length:1},DetailMonths:{Length:1}} && request.BindingId is {} binding && binding!=Guid.Empty && request.SideId is {} side && side!=Guid.Empty && request.DraftSide is null;
+        var draft=request.Preview is {Scope:"draft",DetailMonths:{Length:1},Terms:not null} && request.BindingId is null && request.SideId is null && request.DraftSide is not null;
+        if(!stored&&!draft)throw PpaCompiler.Error("ppa_scope","Inspect one retained binding and Side, or an explicit draft Side role and ordinal, for one detail month.");
         return Preview(connection,frame,request.Preview,ct,request);
     }
     internal async Task<object> Legs(NpgsqlConnection connection,InputFrame frame,PpaLegsRequest request,CancellationToken ct)
@@ -320,7 +321,7 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
             mismatch.Select(b=>b.Id("reference_catalog_id")).Concat(declared.Select(r=>r.Id("reference_catalog_id"))).Append(referenceCatalog).Distinct().ToArray());
     }
     internal async Task<object> Preview(NpgsqlConnection connection,InputFrame frame,PpaPreviewRequest request,CancellationToken ct,PpaInspectRequest? inspection=null,Guid? retainedContext=null,Action<Guid,InstrumentValuation,ExactDecimal>? inspectValues=null,
-        Action<PpaPrepared,ImmutableArray<PpaBinding>,ImmutableArray<ValueMeasureSet>>? capture=null)
+        Action<PpaPrepared,ImmutableArray<PpaBinding>,ImmutableArray<ValueMeasureSet>>? capture=null,SchedulePivotSpec? pivotSpec=null)
     {
         var watch=Stopwatch.StartNew();var allocated=GC.GetTotalAllocatedBytes(false);var process=Process.GetCurrentProcess();
         if(request.SelectedIds is null || request.DetailMonths is null || request.DetailMonths.Length>12 || request.DetailMonths.Distinct().Count()!=request.DetailMonths.Length)throw PpaCompiler.Error("ppa_limit","Supply bounded explicit selection and detail arrays.");
@@ -344,7 +345,7 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         if(refusal is not null)return refusal;
         var envelopes=new Dictionary<Guid,JsonElement>();
         foreach(var id in stored.Select(r=>r.Id("instrument_id")).Distinct())envelopes.Add(id,await StoredTerms(connection,id,ct));
-        if(inspection is not null)
+        if(inspection is {DraftSide:null})
         {
             var binding=stored.SingleOrDefault(b=>b.Id("binding_id")==inspection.BindingId);
             if(binding.ValueKind==JsonValueKind.Undefined || !envelopes[binding.Id("instrument_id")].GetProperty("sideIds").EnumerateArray().Any(s=>s.Id("sideId")==inspection.SideId))
@@ -385,6 +386,7 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
                 bindings.Add(new(row.Id("trade_id"),row.GetProperty("revision").GetInt32(),row.Id("binding_id"),i,new(row.Instant("coverage_from"),row.Instant("coverage_to")),row.Number("quantity")));
             }
         }
+        var pivot=pivotSpec is null?null:new SchedulePivot(pivotSpec,PivotDimensions,SideSchedulePivot.Measures);
         var selected=bindings.ToImmutable();foreach(var instrument in selected.Select(b=>b.Instrument).DistinctBy(i=>i.Id))await PpaCompiler.ValidateDefinitions(connection,data,instrument,ct);PpaCompiler.Work(selected.Select(b=>(b.Instrument,b.Coverage)),detail,i=>PpaQuantitiesStore.Clock(data,i.Delivery.Clock.Code));
         if(selected.IsEmpty)throw PpaCompiler.Error("ppa_scope","The selected revision has no retained binding to value.");
         if(selected.Select(b=>b.Instrument.Currency).Distinct().Count()!=1)throw PpaCompiler.Error("ppa_currency","The bounded preview requires one exact currency.");
@@ -395,13 +397,19 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         foreach(var b in selected)
         {
             ct.ThrowIfCancellationRequested();var value=session.Value(b.Instrument,b.Coverage,prepared.Discounting[b.Instrument.Id],ct);var measures=ValueMeasures.From(value).Scale(b.Mw);totals.Add(measures);
-            if(inspection is not null && b.BindingId==inspection.BindingId)
+            if(inspection is not null && (inspection.DraftSide is not null || b.BindingId==inspection.BindingId))
             {
                 inspectValues?.Invoke(b.BindingId,value,b.Mw);
-                var side=value.Sides.Single(s=>s.SideId==inspection.SideId);var rows=((IntervalSideValuation)side.Value).Measures.Scale(side.Coefficient,b.Mw).Rows;
-                detailPage=new{b.BindingId,inspection.SideId,month=request.DetailMonths[0],total=rows.Length,inspection.Offset,inspection.Limit,hasMore=(long)inspection.Offset+inspection.Limit<rows.Length,
+                var side=inspection.DraftSide is {} draftSlot
+                    ?value.Sides.SingleOrDefault(s=>((IntervalSideValuation)s.Value).Receipt.Slot==new SideSlot(PpaCompiler.Role(draftSlot.Role),draftSlot.Ordinal))??throw PpaCompiler.Error("ppa_scope","The inspected draft Side must belong to the supplied terms.")
+                    :value.Sides.Single(s=>s.SideId==inspection.SideId);
+                var rows=((IntervalSideValuation)side.Value).Measures.Scale(side.Coefficient,b.Mw).Rows;
+                detailPage=new{b.BindingId,side.SideId,inspection.DraftSide,month=request.DetailMonths[0],total=rows.Length,inspection.Offset,inspection.Limit,hasMore=(long)inspection.Offset+inspection.Limit<rows.Length,
                     rows=rows.Skip(inspection.Offset).Take(inspection.Limit).Select(InspectionRow).ToArray()};
             }
+            if(pivot is not null)foreach(var side in value.Sides){var leg=(IntervalSideValuation)side.Value;var slot=leg.Receipt.Slot;
+                PivotPeriods(pivot,leg.Measures.Scale(side.Coefficient,b.Mw),b.BindingId.ToString(),$"Binding {selected.IndexOf(b)+1}",
+                    $"{b.BindingId}:{side.SideId}",$"{PpaCompiler.Role(slot.Role)} · {slot.Ordinal+1}",ct);}
             values.Add(new{b.TradeId,b.Revision,b.BindingId,instrumentId=b.Instrument.Id,identity=DefinitionIdentity.For(b.Instrument).Digest,quantity=b.Mw.ToString(),coverage=b.Coverage,measures=Measures(measures,false),sides=value.Sides.Select(s=>{
                 var leg=(IntervalSideValuation)s.Value;var slot=leg.Receipt.Slot;
                 return new{sideId=s.SideId,role=PpaCompiler.Role(slot.Role),slot.Ordinal,coefficient=s.Coefficient.ToString(),measures=Measures(leg.Measures.Scale(s.Coefficient,b.Mw),rows:inspection is null),receipt=ScopeReceipt(leg.Receipt)};})});
@@ -410,12 +418,13 @@ internal sealed partial class PpaStore(PreviewDatabase database,TouProductStore 
         await Authority(connection,heads.Select(r=>r.Id("reference_catalog_id")).Append(data.ReferenceRevision.CatalogId),ct);
         await MarketBundle.Require(connection,SelectedManifest(frame),ct);
         capture?.Invoke(prepared,selected,[..totals]);
+        var pivotResult=pivot is null?null:await SchedulePivotLabels.Read(connection,pivot.Finish(),ct);
         var contractQuantities=selected.Select(b=>b.Instrument.UnitQuantity.Specification).Distinct().ToArray();
         return new{currency=selected[0].Instrument.Currency,contractQuantitySpecification=contractQuantities.Length==1?contractQuantities[0]:(ReferenceKey?)null,contractQuantitySpecifications=contractQuantities,scope=new{product="ppa",request.Scope,request.SelectedIds,request.ExplicitSubset},measure="ValueExcludingOverdue",measureLabel=ValueMeasureSet.Label,
             valueExcludingOverdue=Sum(totals.Select(m=>m.ValueExcludingOverdue)),completePv=totals.Any(m=>m.HasOverdue)?null:Sum(totals.Select(m=>m.ValueExcludingOverdue)),
             overdueKnownBalance=Sum(totals.Select(m=>m.OverdueKnownBalance)),overdueEstimated=Sum(totals.Select(m=>m.OverdueEstimated)),unavailableReason=totals.Any(m=>m.HasOverdue)?"due_cash_policy_required":null,bindings=values,
             classes=totals.SelectMany(m=>m.Classes).GroupBy(p=>p.Key).OrderBy(g=>g.Key).Select(g=>new{kind=g.Key.ToString(),amount=Sum(g.Select(p=>p.Value))}),
-            coverages=totals.SelectMany(m=>m.Coverages).GroupBy(p=>p.Key).OrderBy(g=>g.Key).Select(g=>new{kind=g.Key.ToString(),amount=Sum(g.Select(p=>p.Value))}),detail=detailPage,
+            pivot=pivotResult,coverages=totals.SelectMany(m=>m.Coverages).GroupBy(p=>p.Key).OrderBy(g=>g.Key).Select(g=>new{kind=g.Key.ToString(),amount=Sum(g.Select(p=>p.Value))}),detail=detailPage,
             receipt=InputReceipt(prepared,knowledge,request.PendingActuals),
             work=new{session.RowEvaluations,session.GraphEvaluatedNodes,session.GraphReusedReads,session.UniqueSideCalculations,session.UnitValuations,session.ReusedUnitValues,prepared.Inputs.SeriesValidations,prepared.Inputs.SeriesSelections},
             measurement=new{admissionAndDefinitionReadsSeconds=readsAt,readsAndPreparationSeconds=preparedAt-readsAt,valuationAndConstructionSeconds=valuedAt-preparedAt,throughResultConstructionSeconds=watch.Elapsed.TotalSeconds,allocatedBytes=GC.GetTotalAllocatedBytes(false)-allocated,peakWorkingSetBytes=process.PeakWorkingSet64}};

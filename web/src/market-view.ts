@@ -45,6 +45,11 @@ const businessLabels:Readonly<Record<string,string>>={
  HoldingValue:'Holding value',OverdueBalance:'Overdue balance',OverdueEstimate:'Estimated overdue balance',
  DeliveredValue:'Delivered value',UnpaidCashPresentValue:'Unpaid cash present value',
  due_cash_policy_required:'Complete PV is unavailable with overdue cash',
+ option_settlement_at_intrinsic_v1:'Settlement at intrinsic value · Version 1',
+ option_settlement_at_discounted_intrinsic_v1:'Settlement at discounted intrinsic value · Version 1',
+ american_futures_option_crr_v1:'Cox–Ross–Rubinstein tree · Version 1',
+ american_futures_option_leisen_reimer_v1:'Leisen–Reimer tree · Version 1',
+ european_futures_option_black76_v1:'Black 76 · Version 1',
 };
 const abbreviations:Readonly<Record<string,string>>={openai:'OpenAI',xai:'xAI',ai:'AI',api:'API',id:'ID',ids:'IDs',ppa:'PPA',pv:'PV',pnl:'P&L',rec:'REC',lng:'LNG',ngl:'NGL',tou:'TOU',utc:'UTC',iso:'ISO',mw:'MW',mwh:'MWh',mmbtu:'MMBtu'};
 // Format identifier-valued labels only. Exact symbols, formulas, URLs, free text
@@ -53,7 +58,7 @@ export function friendly(code:unknown):string{
  const value=publicText(code);if(Object.hasOwn(businessLabels,value))return businessLabels[value];
  if(Object.hasOwn(abbreviations,value.toLowerCase()))return abbreviations[value.toLowerCase()];
  if(/^[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)+$/.test(value))return value;
- return value.replace(/^test_/,'').replace(/_v(\d+)$/,' · Version $1').split('_')
+ return value.replace(/^test_/,'').replace(/_v(\d+)$/,' · Version $1').replace(/([A-Za-z_])\.([A-Za-z_])/g,'$1 · $2').split('_')
   .map(word=>abbreviations[word.toLowerCase()]??word.replace(/([a-z\d])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')).join(' ')
   .replace(/\b[A-Za-z]+/g,word=>abbreviations[word.toLowerCase()]??word[0].toUpperCase()+word.slice(1));
 }
@@ -76,7 +81,7 @@ export function distinctChoices<T extends {value:string;label:string}>(rows:read
 // A clock as people read it: its time zone, or its fixed offset from UTC; its code is never shown.
 export type ClockRow={code:string;kind?:string;iana_zone?:string|null;fixed_offset_seconds?:number|string|null};
 export function clockLabel(clock:ClockRow):string{
-  if(clock.iana_zone)return clock.iana_zone;
+  if(clock.iana_zone)return clock.iana_zone.replaceAll('_',' ');
   if(clock.kind!=='fixed_offset'||clock.fixed_offset_seconds==null)return friendly(clock.code);
   const seconds=Number(clock.fixed_offset_seconds);if(seconds===0)return 'UTC';
   const minutes=Math.abs(seconds)/60,pad=(n:number)=>String(n).padStart(2,'0');
@@ -150,7 +155,7 @@ export function displayInstant(value:string,zone:string,seconds=false){return fo
 // including sub-millisecond text, and its UTC offset. Business/operating dates stay dates.
 export function displayExactInstant(value:string,zone:string){
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)||!Number.isFinite(Date.parse(value)))throw Error('The instant is invalid.');
- if(/T\d{2}:\d{2}:00(?:Z|[+-]\d{2}:\d{2})$/.test(value))
+ if(/T\d{2}:\d{2}:00(?:\.0{1,7})?(?:Z|[+-]\d{2}:\d{2})$/.test(value))
   return formatter({year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:zone,timeZoneName:'short'}).format(new Date(value));
  const parts=formatter({year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZone:zone,timeZoneName:'longOffset'}).formatToParts(new Date(value));
  const part=(type:string)=>parts.find(p=>p.type===type)!.value;
@@ -200,8 +205,15 @@ export function quoteUnit(quoteCode:string,workspace:Workspace){
   const currency=exactRow(refs.currencies,'code',val(quote,'currency_code')),unit=exactRow(refs.units,'code',val(quantity,'unit_code'));
   return `${val(currency,'display_code')} / ${val(unit,'symbol')}${quote.multiplier==='1'?'':` × ${val(quote,'multiplier')}`}`;
 }
-export const fieldNames:Record<string,string>={eligible_from:'Trading eligibility from',qualification_source_code:'Qualification source',source_series_code:'Source contract code',usage_policy:'Usage policy',execution_venue:'Execution venue',eligibility_rule:'Eligibility rule',eligibility_offset_seconds:'Eligibility offset (seconds)',eligibility_tzdb_version:'Eligibility time-zone release',latitude:'Latitude (°)',longitude:'Longitude (°)',day_count:'Day count',compounding:'Compounding',display_code:'Code',display_minor_units:'Decimal places',code:'Name',name:'Description',symbol:'Symbol',dimension_code:'Measurement',commodity_code:'Commodity',basis_code:'Measurement basis',unit_code:'Unit',quantity_code:'Quantity',currency_code:'Currency',multiplier:'Price multiplier',trading_tick:'Trading tick',clearing_increment:'Settlement increment',minimum:'Minimum',maximum:'Maximum',kind:'Type',numerator_quantity_code:'Input quantity',denominator_quantity_code:'Output quantity',location_code:'Location',profile_code:'Delivery pattern',clock_code:'Market clock',calendar_code:'Calendar',type_code:'Location type',delivery_from:'Delivery starts',delivery_to:'Delivery ends',event_at:'Date and time',event_date:'Date',milestone:'Event',value_state:'Availability',definition_state:'Status',product_code:'Product',series_code:'Contract',series_label:'Contract month',exchange_code:'Exchange',source_code:'Source',lot_unit_code:'Contract unit',contract_size:'Contract size',lot_basis:'Quantity basis',quote_currency_code:'Price currency',quote_unit_code:'Price unit',quote_multiplier:'Price multiplier',outright_tick_size:'Trading tick',market_clock_code:'Market clock',trading_calendar_code:'Trading calendar',delivery_calendar_code:'Delivery calendar',settlement_calendar_code:'Settlement calendar',settlement_method:'Settlement method',clearing_house_code:'Clearing house',numerator:'Numerator',denominator:'Denominator',increment:'Rounding increment',tie_rule:'Rounding method',stage:'Applies to',retrieved_at:'Retrieved',locator:'Source',evidence:'Evidence',index_a_code:'First index',index_b_code:'Second index',quantity_basis:'Quantity basis',interval_minutes:'Interval (minutes)',utc_offset_minutes:'UTC offset (minutes)',zone_name:'Time zone',iana_zone:'Time zone',tzdb_version:'tzdb release',fixed_offset_seconds:'Fixed offset (seconds)',weekend_mask:'Weekend mask (bit 0 = Monday)',coverage_from:'Covers from',coverage_to:'Covers until (excluded)',peak_start_hour:'Peak starts (hour beginning)',peak_end_hour:'Peak ends (hour beginning, excluded)',peak_saturday:'Saturday peak',business_date:'Date',date:'Date',is_business_day:'Business day'};
-export function publicColumns(rows:Row[]){return rows.length?Object.keys(rows[0]).filter(k=>!k.endsWith('_id')&&k!=='id'&&k!=='implementation'&&!rows.some(r=>typeof r[k]==='string'&&String(r[k]).match(UUID)!==null)).map(key=>({key,name:fieldNames[key]??friendly(key)})):[];}
+// The stored Monday-first calendar flags, rendered as day names without changing the mask.
+export function weekendDays(value:unknown):string{
+ const mask=Number(value);
+ if((typeof value!=='number'&&typeof value!=='string')||value===''||!Number.isInteger(mask)||mask<0||mask>127)throw Error('The calendar weekend days are unavailable.');
+ const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].filter((_,i)=>(mask&(1<<i))!==0);
+ return days.length?days.join(', '):'None';
+}
+export const fieldNames:Record<string,string>={eligible_from:'Trading eligibility from',qualification_source_code:'Qualification source',source_series_code:'Source contract code',usage_policy:'Usage policy',execution_venue:'Execution venue',eligibility_rule:'Eligibility rule',eligibility_offset_seconds:'Eligibility offset (seconds)',eligibility_tzdb_version:'Eligibility time-zone release',latitude:'Latitude (°)',longitude:'Longitude (°)',day_count:'Day count',compounding:'Compounding',display_code:'Code',display_minor_units:'Decimal places',code:'Name',name:'Description',symbol:'Symbol',dimension_code:'Measurement',commodity_code:'Commodity',basis_code:'Measurement basis',unit_code:'Unit',quantity_code:'Quantity',currency_code:'Currency',multiplier:'Price multiplier',trading_tick:'Trading tick',clearing_increment:'Settlement increment',minimum:'Minimum',maximum:'Maximum',kind:'Type',numerator_quantity_code:'Input quantity',denominator_quantity_code:'Output quantity',location_code:'Location',profile_code:'Delivery pattern',clock_code:'Market clock',calendar_code:'Calendar',type_code:'Location type',delivery_from:'Delivery starts',delivery_to:'Delivery ends',event_at:'Date and time',event_date:'Date',milestone:'Event',value_state:'Availability',definition_state:'Status',product_code:'Product',series_code:'Contract',series_label:'Contract month',exchange_code:'Exchange',source_code:'Source',lot_unit_code:'Contract unit',contract_size:'Contract size',lot_basis:'Quantity basis',quote_currency_code:'Price currency',quote_unit_code:'Price unit',quote_multiplier:'Price multiplier',outright_tick_size:'Trading tick',market_clock_code:'Market clock',trading_calendar_code:'Trading calendar',delivery_calendar_code:'Delivery calendar',settlement_calendar_code:'Settlement calendar',settlement_method:'Settlement method',clearing_house_code:'Clearing house',numerator:'Numerator',denominator:'Denominator',increment:'Rounding increment',tie_rule:'Rounding method',stage:'Applies to',retrieved_at:'Retrieved',locator:'Source',evidence:'Evidence',index_a_code:'First index',index_b_code:'Second index',quantity_basis:'Quantity basis',interval_minutes:'Interval (minutes)',utc_offset_minutes:'UTC offset (minutes)',zone_name:'Time zone',iana_zone:'Time zone',tzdb_version:'tzdb release',fixed_offset_seconds:'Fixed offset (seconds)',weekend_mask:'Weekend days',quantity_dimension_code:'Quantity measurement',icon_code:'Icon',coverage_from:'Covers from',coverage_to:'Covers until (excluded)',peak_start_hour:'Peak starts (hour beginning)',peak_end_hour:'Peak ends (hour beginning, excluded)',peak_saturday:'Saturday peak',business_date:'Date',date:'Date',is_business_day:'Business day'};
+export function publicColumns(rows:Row[]){return rows.length?Object.keys(rows[0]).filter(k=>!k.endsWith('_id')&&k!=='id'&&k!=='implementation'&&k!=='icon_code'&&!rows.some(r=>typeof r[k]==='string'&&String(r[k]).match(UUID)!==null)).map(key=>({key,name:fieldNames[key]??friendly(key)})):[];}
 
 const summaryOf=(result:Pick<CurveResult,'summary'>)=>result.summary??(()=>{throw Error('This curve has no summary. Refresh and try again.');})();
 /** The summary tiles of a selected curve, from the backend's summary; the browser neither counts points nor reads the first one. */

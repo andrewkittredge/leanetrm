@@ -35,7 +35,7 @@ export async function run(actions){
  const host='#position-details .ticket-grid',inspector=host+' .side-schedule-inspection';
  await wait(`!!document.querySelector(${q(inspector+' .inspection-calculation')})`);
  await check('the selected Side uses its one grid without an extra disclosure, Side choice or grouping',
-  `document.querySelectorAll('#position-details .ticket-grid .tabulator').length===1&&!!document.querySelector(${q(inspector+' .inspection-rows .tabulator')})&&!document.querySelector(${q(inspector+' :is(summary,[role=tab],.inspection-group)')})&&__scheduleReads.every(r=>r.position.context.knowledgeMode==='retained'&&r.position.context.contextId===__ticketRead.context.contextId)`);
+  `(()=>{const root=document.querySelector(${q(inspector)}),grid=root.querySelector('.inspection-rows');return document.querySelectorAll('#position-details .ticket-grid .tabulator').length===1&&!!grid?.getClientRects().length&&[...grid.querySelectorAll('.tabulator-row')].some(r=>r.getClientRects().length)&&!grid.closest('details:not([open])')&&!root.querySelector('.schedule-pivot.active,[role=tab],.inspection-group')&&[...root.querySelectorAll('summary')].every(s=>s.closest('.schedule-pivot-menu'))&&__scheduleReads.every(r=>r.position.context.knowledgeMode==='retained'&&r.position.context.contextId===__ticketRead.context.contextId);})()`);
  await click('#position-details .ticket-tab[data-tab="floating-1"]');await wait(`!!document.querySelector(${q(inspector+' .inspection-calculation')})`);
  // Booked now, the composition compiles the started-delivery lifecycles (D360): before delivery each cash day is remaining and due
  // on the tenth of the following month under its payment convention.

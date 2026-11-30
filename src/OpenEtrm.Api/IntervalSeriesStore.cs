@@ -59,13 +59,50 @@ public sealed partial class IntervalSeriesStore(PreviewDatabase database)
         // Choices come from the workspace's reference revision, the pin every definition records. Known at
         // is the database's clock, the clock every read compares its cutoff with.
         await using var command=ScheduleStore.Command(connection,"""
+            WITH refs AS MATERIALIZED(
+             SELECT $2::uuid catalog_id,$3::uuid revision_id
+             UNION SELECT reference_catalog_id,reference_revision_id FROM market_data.interval_series WHERE catalog_id=$1
+            ), specifications AS MATERIALIZED(
+             SELECT q.catalog_id,q.revision_id,'additive_price_shape' kind,q.code,
+              co.name||' · '||CASE WHEN q.kind='basis' THEN 'Basis' ELSE 'Outright' END||' · '||cu.display_code||'/'||u.symbol||CASE WHEN q.multiplier=1 THEN '' ELSE ' × '||q.multiplier::text END label,
+              cu.display_code||'/'||u.symbol||CASE WHEN q.multiplier=1 THEN '' ELSE ' × '||q.multiplier::text END unit,n.basis_code basis
+             FROM refs r JOIN ref_data.quote_specifications q USING(catalog_id,revision_id)
+             JOIN ref_data.quantity_specifications n ON(n.catalog_id,n.revision_id,n.code)=(q.catalog_id,q.revision_id,q.quantity_code)
+             JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(n.catalog_id,n.revision_id,n.unit_code)
+             JOIN ref_data.currencies cu ON(cu.catalog_id,cu.revision_id,cu.code)=(q.catalog_id,q.revision_id,q.currency_code)
+             JOIN ref_data.commodities co ON(co.catalog_id,co.revision_id,co.code)=(q.catalog_id,q.revision_id,q.commodity_code)
+             UNION ALL
+             SELECT q.catalog_id,q.revision_id,'metered_energy',q.code,co.name||' · '||u.symbol,u.symbol,q.basis_code
+             FROM refs r JOIN ref_data.quantity_specifications q USING(catalog_id,revision_id)
+             JOIN ref_data.units u ON(u.catalog_id,u.revision_id,u.code)=(q.catalog_id,q.revision_id,q.unit_code)
+             JOIN ref_data.commodities co ON(co.catalog_id,co.revision_id,co.code)=(q.catalog_id,q.revision_id,q.commodity_code)
+             WHERE q.dimension_code='energy'
+             UNION ALL
+             SELECT v.catalog_id,v.revision_id,k.kind,v.code,'Factor · '||v.minimum::text||' to '||v.maximum::text,'Unitless',NULL::text
+             FROM refs r JOIN ref_data.value_specifications v USING(catalog_id,revision_id)
+             CROSS JOIN (VALUES('multiplicative_price_shape'),('capacity_factor_forecast')) k(kind)
+             WHERE v.kind='dimensionless'
+            ), clocks AS MATERIALIZED(
+             SELECT k.catalog_id,k.revision_id,k.code,
+              CASE WHEN k.kind='iana' THEN k.iana_zone WHEN k.fixed_offset_seconds=0 THEN 'UTC'
+               ELSE 'UTC'||CASE WHEN k.fixed_offset_seconds<0 THEN '-' ELSE '+' END||
+                lpad((abs(k.fixed_offset_seconds)/3600)::text,2,'0')||':'||lpad((abs(k.fixed_offset_seconds)%3600/60)::text,2,'0')||
+                CASE WHEN k.fixed_offset_seconds%60=0 THEN '' ELSE ':'||lpad((abs(k.fixed_offset_seconds)%60)::text,2,'0') END END label
+             FROM refs r JOIN ref_data.clock_rules k USING(catalog_id,revision_id)
+            )
             SELECT jsonb_build_object(
              'knownAt',to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
              'series',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',s.id,'code',s.code,'name',s.name,'kind',s.kind,
                'specification',coalesce(s.quote_code,s.value_code,s.quantity_code),'clock',s.clock_code,'intervalMinutes',s.interval_minutes,
+               'specificationLabel',(SELECT l.label FROM specifications l WHERE(l.catalog_id,l.revision_id,l.kind,l.code)=(s.reference_catalog_id,s.reference_revision_id,s.kind,coalesce(s.quote_code,s.value_code,s.quantity_code))),
+               'specificationBasis',(SELECT l.basis FROM specifications l WHERE(l.catalog_id,l.revision_id,l.kind,l.code)=(s.reference_catalog_id,s.reference_revision_id,s.kind,coalesce(s.quote_code,s.value_code,s.quantity_code))),
+               'unit',(SELECT l.unit FROM specifications l WHERE(l.catalog_id,l.revision_id,l.kind,l.code)=(s.reference_catalog_id,s.reference_revision_id,s.kind,coalesce(s.quote_code,s.value_code,s.quantity_code))),
+               'clockLabel',(SELECT k.label FROM clocks k WHERE(k.catalog_id,k.revision_id,k.code)=(s.reference_catalog_id,s.reference_revision_id,s.clock_code)),
                'head',(SELECT coalesce(max(r.revision),0) FROM market_data.interval_series_revisions r WHERE(r.catalog_id,r.series_id)=(s.catalog_id,s.id)))
               ORDER BY s.code),'[]') FROM market_data.interval_series s WHERE s.catalog_id=$1),
              'choices',jsonb_build_object(
+              'specificationLabels',(SELECT coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'code',l.code,'label',l.label,'unit',l.unit,'basis',l.basis) ORDER BY l.kind,l.code),'[]') FROM specifications l WHERE(l.catalog_id,l.revision_id)=($2,$3)),
+              'clockLabels',(SELECT coalesce(jsonb_agg(jsonb_build_object('code',k.code,'label',k.label) ORDER BY k.code),'[]') FROM clocks k WHERE(k.catalog_id,k.revision_id)=($2,$3)),
               'clocks',(SELECT coalesce(jsonb_agg(k.code ORDER BY k.code),'[]') FROM ref_data.clock_rules k WHERE(k.catalog_id,k.revision_id)=($2,$3)),
               'specifications',jsonb_build_object(
                'additive_price_shape',(SELECT coalesce(jsonb_agg(q.code ORDER BY q.code),'[]') FROM ref_data.quote_specifications q WHERE(q.catalog_id,q.revision_id)=($2,$3)),
@@ -80,7 +117,7 @@ public sealed partial class IntervalSeriesStore(PreviewDatabase database)
         var offered=listed.RootElement.GetProperty("choices");
         return new{knownAt=listed.RootElement.GetProperty("knownAt").GetString(),
             series=listed.RootElement.GetProperty("series").Clone(),
-            choices=new{clocks=offered.GetProperty("clocks").Clone(),specifications=offered.GetProperty("specifications").Clone(),resolutions=IntervalSeriesGrid.Resolutions},
+            choices=new{clockLabels=offered.GetProperty("clockLabels").Clone(),specificationLabels=offered.GetProperty("specificationLabels").Clone(),clocks=offered.GetProperty("clocks").Clone(),specifications=offered.GetProperty("specifications").Clone(),resolutions=IntervalSeriesGrid.Resolutions},
             canDefine=await PreviewDatabase.HasPermission(connection,"WriteMarketDefinitions",ct),
             canRevise=await PreviewDatabase.HasPermission(connection,"ImportObservations",ct)};
     }

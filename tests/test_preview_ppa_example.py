@@ -13,6 +13,7 @@ class PpaExampleTests(unittest.TestCase):
         with patch.object(sys, 'argv', ['run_preview.py', '--pg-bin', '/synthetic/pg',
                 '--dotnet', '/synthetic/dotnet', '--no-build', '--with-ppa']), \
              patch('check_standalone.main'), patch.object(Path, 'is_file', return_value=True), \
+             patch('scheduler_fixture.stale_worker_assemblies', return_value=[]), \
              patch.object(run_preview.signal, 'signal'), \
              patch.object(run_preview.subprocess, 'run', side_effect=RuntimeError('startup reached')):
             with self.assertRaisesRegex(RuntimeError, 'startup reached'):

@@ -1,5 +1,6 @@
 """Explicit synthetic dates, compiled before any demo instrument is rendered."""
 import json
+import re
 import subprocess
 from pathlib import Path
 from uuid import UUID, uuid5
@@ -44,6 +45,14 @@ def schedule_sql(plan,catalog):
         lines.append("INSERT INTO market_data.date_schedule_versions(catalog_id,schedule_id,version,generation,state,definition,selection,effective_from,effective_to,engine_version,publication_order,published_at,publication_xid) VALUES("+
             f"'{catalog}','{s['id']}',1,1,'published',{quoted(json.dumps(s['definition']))}::jsonb,'absolute_index','2020-01-01','2022-01-01','date_schedule_v3',{s['publicationOrder']},clock_timestamp(),pg_current_xact_id());")
     return '\n'.join(lines)
+
+
+CONTRACT_ROWS=re.compile(r"INSERT INTO market_data\.contracts VALUES ?\('[^']+','[^']+','([^']+)'")
+
+
+def declare_outside_plan(manifest, sql):
+    """Declare, by id, each contract a fixture's own SQL inserts with its own dates rather than the demo date plan's."""
+    manifest['contractsOutsideDatePlan']=[*manifest.get('contractsOutsideDatePlan',[]),*CONTRACT_ROWS.findall(sql)]
 
 
 def verify_instrument_dates(query, plan, catalog, revision, outside_plan=()):
