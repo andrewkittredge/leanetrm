@@ -248,6 +248,40 @@ exercised. Each is fixed, with a check.
 Not exercised natively: the race between an amendment and a payment (both
 writers take the catalog write lock).
 
+## Side schedules with every Side and row at once (D482, local)
+
+Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
+Homebrew PostgreSQL 18.7, Node 24.22.3 and Chrome for Testing 158. All data is
+synthetic. These are local results, not a CI run. The browser scenarios and the
+web suite were run again on this change merged with master through D479.
+
+| Check | Result |
+| --- | --- |
+| `tests/OpenEtrm.MarketData.Checks -- --schedule-totals` | Passed. Totals read every page of a 132-row Side; delivery quantity 195, amount 130/3 and present value -65/2 + 23/4 match independent sums; mixed units or currencies and missing values give their reasons, never zero |
+| `tests/OpenEtrm.Api.Checks -- --generic-schedules` | Passed. A page asked for its totals carries them from the same evaluation; directory and calculation reads refuse the flag |
+| `tools/run_preview.py --check --ppa-bookings-check` | Passed, 270 printed checks. A PPA window's totals equal the exact sums of its 25 native rows across the DST change |
+| `tools/run_preview.py --check --gas-indexed-check --browser-check` | Passed, 102 printed checks. A physical gas Side's totals equal the exact sums of its 59 rows; the ticket's Side tab reads to its last row without being asked |
+| `--gas-charges-check`, `--gas-pricing-check`, `--gas-delivery-quantity-check`, `--gas-imbalance-check`, `--gas-exercise-check`, `--gas-in-term-check`, each with `--browser-check` | Passed: 118, 105, 102, 103, 128 and 122 printed checks |
+| `--facility-quantity-check`, `--unified-trading-check`, `--demo-instruments-check`, `--scheduled-swap-check`, `--live-calculation-check`, `--draft-check`, each with `--browser-check` | Passed: 139, 157, 180, 252, 131 and 288 printed checks. The demo PPA opens on All Sides and a month from its month row reads all its rows in bounded pages |
+| Web Side schedule tests (`side-schedule-rows`, `side-schedule-inspection-browser`) | Passed, 35 tests, including a 4,096-row automatic read limit per Side, a failing Side that leaves the others read, a month opened while other months are still being totalled, filters kept while rows arrive and while grouping, Side tabs side by side or one above another and kept for the next trade of the kind, and Side panes kept in sight inside a maximized page pane |
+| Web suite (`npm test`) | 2,504 of 2,514 passed on the merged tree. The ten failures are the deal ticket's typed day-quantity cases, which fail here on untouched master too |
+
+An independent adversarial review found that a month row without a total
+broke numeric sorting, that one failing Side stopped every other Side, that
+redrawing the whole grid at every page grew quadratically, that the status was
+announced at every page, and that the totals' wording claimed more than the
+rows show. Each is fixed with a check. Reviewing the running page also showed
+that the grid was rebuilt at every draw, losing the person's filters, that
+grouped rows repeated the totals under each group, and that a maximized Blotter
+pane hid the Side panes of a dock inside it; each is fixed.
+
+Not exercised: the full `tools/check_all.py` (the installed Node is 24.22.3,
+while `.node-version` pins 24.22.0); a position whose Side exceeds 4,096 rows
+against the real backend (exercised with synthetic stand-in reads); the cost of
+reading a long operating Side, which evaluates the Side once per 128-row page.
+The interactive `--with-gas-basis-demo` and `--with-ppa` previews fail while
+seeding, independently of this change.
+
 ## Running gas amendment ticket and screens (D472)
 
 Run on 28 November 2026 in a Linux container limited to four processors, with

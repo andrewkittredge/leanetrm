@@ -36,5 +36,5 @@ export async function run(actions){
  const rows='#position-details .side-schedule-inspection .inspection-rows';
  await wait(`document.querySelector(${q(rows)})?.textContent.includes('Overpaid')`,30000);
  await check('cash retains the full overpaid balance and explains the selected quantity basis',
-  `(()=>{const text=document.querySelector(${q(rows)}).textContent;return text.includes('2,940')&&text.includes('follows selected delivery quantity')&&text.includes('Contract: -4,000')&&text.includes('selected ratio: 0.475');})()`);
+  `(()=>{const text=document.querySelector(${q(rows)}).textContent;return text.includes('2,940')&&text.includes('follows selected delivery quantity')&&text.includes('-4,000 · 0.475');})()`);
 }
