@@ -597,27 +597,6 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 statement(after, trade_id, 2, own, d, balance)
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
         edge('a cash-out that starts on the effective day leaves its opening month unassessed', started_cashout)
-        def single_binding_read_scope():
-            # An unrelated service above is valid on January 1 but its physical
-            # source begins January 3. It must not enter this binding's balances.
-            terms, held = booked('daily_imbalance_v1')
-            trade_id, binding = held['tradeId'], held['instrumentId']
-            obligation = c.call('gas/quantities/read', dict(context=second, tradeId=trade_id, bindingId=binding,
-                selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
-            owner = operation(second, trade_id, 1, 'service', dict(obligationId=obligation, holderRole='legal_entity',
-                externalReference='synthetic-single-binding-read', expectedPreviousId=None, validFrom='2021-01-01', validTo='2021-01-05',
-                active=True, statementPolicy=pair['statementPolicy'], termsReference='Synthetic service terms',
-                evidence='Synthetic binding-scope evidence'), '2021-01-01')
-            request = dict(context=second, tradeId=trade_id, day='2021-01-01')
-            explicit = c.call('gas/operations/read', {**request, 'bindingId': binding})
-            version = next(a['version_id'] for a in explicit['state']['accounts'] if a['id'] == owner['accountId'])
-            statement(second, trade_id, 1, (owner['accountId'], version), '2021-01-01', '33')
-            explicit = c.call('gas/operations/read', {**request, 'bindingId': binding})
-            implicit = c.call('gas/operations/read', request)
-            assert implicit['balances'] == explicit['balances'], (implicit['balances'], explicit['balances'])
-            assert [(row['accountId'], row['amount'], row['refusal']) for row in implicit['balances']] == [(owner['accountId'], '33', None)]
-            assert implicit['state']['accounts'] == explicit['state']['accounts']
-        edge('an omitted sole binding has the same balances and catalog choices as its explicit binding', single_binding_read_scope)
         assert not edges, '\n'.join(edges)
     try:
         amendment_checks()

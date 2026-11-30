@@ -7,30 +7,6 @@ SET LOCAL lock_timeout='5s';
 SELECT pg_advisory_xact_lock(730849102);
 SELECT 1 FROM security.epoch FOR UPDATE;
 
--- Refuse drift in every predecessor before changing a definition, privilege or name.
-DO $guard$ DECLARE f record;p pg_proc;BEGIN
- FOR f IN SELECT * FROM(VALUES
- ('security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb)','792c1d33bad4f47969eaf0c951e0b43111c4b8dbd666aa57e2f1666018a2b336','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner}'),
- ('security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb)','6bd4cfb4dedeaf72aa708b1d63a4346e6a226d141e74b49a0dbab2784e60db31','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner}'),
- ('security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb)','d9d7c998ce892e38d65a316907b4b2e1d28b1292bfad77e7f71185156392d62e','{openetrm_security_owner=X/openetrm_security_owner,openetrm_runtime=X/openetrm_security_owner}'))v(signature,digest,acl) LOOP
-  SELECT * INTO STRICT p FROM pg_proc WHERE oid=f.signature::regprocedure;
-  IF encode(sha256(convert_to(pg_get_functiondef(p.oid),'UTF8')),'hex')<>f.digest
-   OR p.proowner<>'openetrm_security_owner'::regrole OR p.proacl::text IS DISTINCT FROM f.acl
-   OR NOT p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']
-   OR p.proisstrict OR p.proleakproof OR p.provolatile<>'v' OR p.proparallel<>'u'
-  THEN RAISE EXCEPTION 'execution_brokers_upgrade: unexpected helper %',p.oid::regprocedure;END IF;
- END LOOP;
-END$guard$;
-
--- The original writers remain private; new brokered operations and validated legacy retries share them.
-ALTER FUNCTION security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb) RENAME TO book_futures_before_execution_brokers;
-ALTER FUNCTION security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb) RENAME TO amend_futures_before_execution_brokers;
-ALTER FUNCTION security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) RENAME TO book_futures_option_before_execution_brokers;
-REVOKE ALL ON FUNCTION security.book_futures_before_execution_brokers(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb),
- security.amend_futures_before_execution_brokers(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb),
- security.book_futures_option_before_execution_brokers(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) FROM PUBLIC,openetrm_runtime;
-
-
 CREATE TABLE trading.execution_brokers(
  catalog_id uuid NOT NULL,trade_id uuid NOT NULL,revision integer NOT NULL CHECK(revision>0),
  product text NOT NULL CHECK(product IN('futures','futures_option')),
@@ -121,7 +97,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE outcome jsonb;
 BEGIN
  PERFORM security.require_execution_brokers(catalog,brokers,valuation);
- outcome=security.book_futures_before_execution_brokers(catalog,operation,book,revision,curve,contract,valuation,executed,lots,execution,implementation,trader,trader_revision,memo,booking);
+ outcome=security.book_futures_with_parties(catalog,operation,book,revision,curve,contract,valuation,executed,lots,execution,implementation,trader,trader_revision,memo,booking);
  PERFORM security.record_execution_brokers(catalog,operation,'futures',brokers);
  RETURN outcome;
 END$$;
@@ -144,7 +120,7 @@ BEGIN
    (brokers->>'executingBrokerRevision')::integer,brokers->>'positionEffect');
  -- A change of brokers alone is a change the amendment records; the amendment reads this only inside this call.
  PERFORM set_config('openetrm.execution_brokers_changed',changed::text,true);
- outcome=security.amend_futures_before_execution_brokers(catalog,operation,trade,expected,book,definition,curve,contract,valuation,effective,executed,lots,execution,
+ outcome=security.amend_futures_with_parties(catalog,operation,trade,expected,book,definition,curve,contract,valuation,effective,executed,lots,execution,
   reason,implementation,convention,trader,trader_revision,memo,booking);
  PERFORM set_config('openetrm.execution_brokers_changed','false',true);
  PERFORM security.record_execution_brokers(catalog,operation,'futures',brokers);
@@ -157,7 +133,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE outcome jsonb;
 BEGIN
  PERFORM security.require_execution_brokers(catalog,brokers,valuation);
- outcome=security.book_futures_option_before_execution_brokers(catalog,operation,book,revision,series,lots,premium,payment,style,valuation,executed,convention,trader,trader_revision,memo,booking);
+ outcome=security.book_futures_option(catalog,operation,book,revision,series,lots,premium,payment,style,valuation,executed,convention,trader,trader_revision,memo,booking);
  PERFORM security.record_execution_brokers(catalog,operation,'futures_option',brokers);
  RETURN outcome;
 END$$;
@@ -178,66 +154,18 @@ GRANT EXECUTE ON FUNCTION security.require_execution_brokers(uuid,jsonb,timestam
 
 -- An amendment that changes only its brokers is not a refused no-change amendment.
 DO $patch$DECLARE signature regprocedure;definition text;before text;after text;BEGIN
- signature='security.amend_futures_before_execution_brokers(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb)'::regprocedure;
+ signature='security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb)'::regprocedure;
  definition=pg_get_functiondef(signature);before=E'\n THEN RAISE EXCEPTION \'futures_no_change\'';
  after=E'\n AND current_setting(\'openetrm.execution_brokers_changed\',true) IS DISTINCT FROM \'true\''||before;
  IF length(definition)-length(replace(definition,before,''))<>length(before) THEN RAISE EXCEPTION 'execution_brokers_upgrade: unexpected amendment text' USING ERRCODE='55000';END IF;
  EXECUTE replace(definition,before,after);
 END$patch$;
 
--- Legacy entry points reconcile accepted pre-broker commands only. Admission happens before the
--- operation lookup; the private original still validates the retained actor and complete request.
-CREATE FUNCTION security.require_legacy_execution_replay(catalog uuid,operation uuid,product text,is_amendment boolean) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE target record;permission text=CASE WHEN is_amendment THEN 'AmendTrade' ELSE 'BookTrade' END;
-BEGIN
- IF security.trading_access(catalog,'ReadTrades') IS NOT TRUE OR security.trading_access(catalog,permission) IS NOT TRUE
- THEN RAISE EXCEPTION 'No execution replay access' USING ERRCODE='42501';END IF;
- IF security.current_write_context() IS NOT TRUE THEN RAISE EXCEPTION 'historical_read_only' USING ERRCODE='P0001';END IF;
- PERFORM pg_advisory_xact_lock(730849102);
- IF security.trading_access(catalog,'ReadTrades') IS NOT TRUE OR security.trading_access(catalog,permission) IS NOT TRUE
- THEN RAISE EXCEPTION 'Execution replay access expired' USING ERRCODE='42501';END IF;
- IF product='futures' THEN
-  SELECT r.trade_id,r.revision INTO target FROM trading.trade_revisions r WHERE(r.catalog_id,r.operation_id)=(catalog,operation);
- ELSIF product='futures_option' AND NOT is_amendment THEN
-  SELECT r.trade_id,r.revision INTO target FROM trading.futures_option_trade_revisions r WHERE(r.catalog_id,r.operation_id)=(catalog,operation);
- ELSE RAISE EXCEPTION 'execution_brokers' USING ERRCODE='P0001';END IF;
- IF target.trade_id IS NULL OR(is_amendment AND target.revision=1) OR(NOT is_amendment AND target.revision<>1)
- THEN RAISE EXCEPTION 'execution_brokers' USING ERRCODE='P0001';END IF;
- IF EXISTS(SELECT 1 FROM trading.execution_brokers b WHERE(b.catalog_id,b.trade_id,b.revision)=(catalog,target.trade_id,target.revision))
- THEN RAISE EXCEPTION '%',CASE product WHEN 'futures_option' THEN 'option_conflict' ELSE 'futures_conflict' END USING ERRCODE='P0001';END IF;
-END$$;
-
-CREATE FUNCTION security.book_futures_with_parties(catalog uuid, operation uuid, book uuid, revision uuid, curve text, contract uuid, valuation timestamp with time zone, executed timestamp with time zone, lots numeric, execution numeric, implementation text, trader uuid, trader_revision integer, memo text, booking jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM security.require_legacy_execution_replay(catalog,operation,'futures',false);
- RETURN security.book_futures_before_execution_brokers(catalog,operation,book,revision,curve,contract,valuation,executed,lots,execution,implementation,trader,trader_revision,memo,booking);
-END$$;
-
-CREATE FUNCTION security.amend_futures_with_parties(catalog uuid, operation uuid, trade uuid, expected integer, book uuid, definition uuid, curve text, contract uuid, valuation timestamp with time zone, effective timestamp with time zone, executed timestamp with time zone, lots numeric, execution numeric, reason text, implementation text, convention text, trader uuid, trader_revision integer, memo text, booking jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM security.require_legacy_execution_replay(catalog,operation,'futures',true);
- RETURN security.amend_futures_before_execution_brokers(catalog,operation,trade,expected,book,definition,curve,contract,valuation,effective,executed,lots,execution,reason,implementation,convention,trader,trader_revision,memo,booking);
-END$$;
-
-CREATE FUNCTION security.book_futures_option(catalog uuid, operation uuid, book uuid, revision uuid, series text, lots numeric, premium numeric, premium_payment_date date, premium_style text, valuation timestamp with time zone, executed timestamp with time zone, implementation text, trader uuid, trader_revision integer, memo text, booking jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM security.require_legacy_execution_replay(catalog,operation,'futures_option',false);
- RETURN security.book_futures_option_before_execution_brokers(catalog,operation,book,revision,series,lots,premium,premium_payment_date,premium_style,valuation,executed,implementation,trader,trader_revision,memo,booking);
-END$$;
-
-ALTER FUNCTION security.require_legacy_execution_replay(uuid,uuid,text,boolean) OWNER TO openetrm_security_owner;
-ALTER FUNCTION security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb) OWNER TO openetrm_security_owner;
-ALTER FUNCTION security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb) OWNER TO openetrm_security_owner;
-ALTER FUNCTION security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) OWNER TO openetrm_security_owner;
-REVOKE ALL ON FUNCTION security.require_legacy_execution_replay(uuid,uuid,text,boolean),
- security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb),
+-- The entry points without brokers stay for the wrappers above and close to every other caller.
+REVOKE ALL ON FUNCTION security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb),
  security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb),
- security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) FROM PUBLIC;
+ security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) FROM PUBLIC,openetrm_runtime;
 GRANT EXECUTE ON FUNCTION security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb),
  security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb),
- security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) TO openetrm_runtime;
+ security.book_futures_option(uuid,uuid,uuid,uuid,text,numeric,numeric,date,text,timestamptz,timestamptz,text,uuid,integer,text,jsonb) TO openetrm_security_owner;
 COMMIT;

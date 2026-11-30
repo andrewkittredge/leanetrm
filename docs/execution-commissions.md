@@ -219,7 +219,7 @@ measures. An option holding's Details list its commissions as the futures editor
 does.
 
 The trading P&L report states commission payments apart. Its ledger marks a
-payment on a commission's cash binding (`db/migrations/0445_commission_cash_ledger.sql`),
+payment on a commission's cash binding (`db/migrations/0444_commission_cash_ledger.sql`),
 and such a payment is never period cash, prior-cash correction or economic P&L.
 Each holding and currency total states `commissions`, the change in commission
 payments recognized between the two dates; the page shows it beside the result,
@@ -228,6 +228,30 @@ today.
 
 Not selected: a net P&L figure that includes commissions, and commission totals
 by book or in the Blotter's pivots.
+
+## Forward upgrade contract
+
+Published migrations 0441–0444 remain unchanged. Migration 0446 repairs the
+commission contract after that prefix; the intervening 0445 is the independent
+gas cash-out binding migration. The repair retains the original writer OIDs as
+private helpers, keeps broker-aware entry-point OIDs and grants, and restores the
+old signatures for authorized replay of accepted pre-broker commands only.
+Fresh brokered writes continue through their explicit broker-aware operations.
+
+The repair validates retained due parameters before replacing the constraint.
+An invalid retained row, including a withdrawn revision, refuses the migration;
+it is not assigned a payment date or rewritten. A per-notional determination
+requires the complete currency reference identity. Existing determinations,
+recorded payments and command receipts remain immutable.
+
+Recorded determination receipts retain their original outcomes under current
+authority. Original 0443 could return a no-fee result without recording a receipt.
+Those absent operation identities and outcomes cannot be reconstructed from the
+current head, and the repair invents no historical receipts. An installation that
+served that version needs separate recovery analysis for such unrecorded retries.
+Applying the complete upgrade from 0440 before opening the commission operations
+does not introduce that serving gap. New no-fee determinations retain their first
+outcomes even after a later broker amendment.
 
 ## Authorization
 

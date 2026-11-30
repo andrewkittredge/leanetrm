@@ -219,7 +219,7 @@ that was not yet deployed there.
 ## Commission reporting integration (D494 and D496)
 
 This source retains broker commissions in migrations 0441–0443 and
-adds the reader-only `0445_commission_cash_ledger.sql` after gas migration 0444.
+adds the reader-only `0444_commission_cash_ledger.sql` before gas migration 0445.
 Isolated checks used stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3
 on macOS. They establish source qualification, not deployment:
 
@@ -373,7 +373,7 @@ API or screen, which records through `security.record_gas_cash_settlement` only.
 
 ### Combined integration qualification
 
-The integrated source uses D497 and `0444_gas_cashout_bindings.sql`. On macOS
+The integrated source uses D497 and `0445_gas_cashout_bindings.sql`. On macOS
 with stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3:
 
 - The full managed runner passed, including 814 managed core checks and its
