@@ -49,9 +49,9 @@ public sealed class GasPaymentStore(PreviewDatabase database)
 
     // The binding's payment occurrences, with the gas days it holds of each and what its recorded payments allocate to each,
     // and those payments: the latest known revision of each business key. Each occurrence also carries, from every other
-    // binding whose coverage overlaps its retained gas days, that binding's occurrences of the same payment over overlapping
-    // gas days, with the days that binding holds of each, its currency and its allocations (D489). What is still owed is the
-    // valuation's; this read needs no market data.
+    // binding, that binding's occurrences of the same payment over overlapping retained gas days, with the days that binding
+    // holds of each, its currency and its allocations (D489). What is still owed is the valuation's; this read needs no
+    // market data.
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasPaymentReadRequest body, bool working, CancellationToken ct)
     {
         var data = await Crossing(c, frame, body.TradeId, body.BindingId, others: true, ct);

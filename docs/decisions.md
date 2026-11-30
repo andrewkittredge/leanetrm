@@ -9114,7 +9114,7 @@ proration the charge does not state. Keeping such a row whole on one binding:
 the other binding would hold days the row's amount covers. Letting the stated
 terms drop or change a cut charge: the owner selected restatement only.
 
-## D489 — A payment occurrence is shown across the bindings that hold its days
+## D489 — A payment occurrence is shown across the trade's bindings
 
 Extends D476. Policy selected by the owner on 2026-11-30. The payments panel
 showed one binding's occurrences, and the gas days a binding holds of an
@@ -9123,19 +9123,21 @@ browser.
 
 `POST /api/gas/payments/read` now gives each occurrence of the binding the gas
 days it holds: its retained days inside the binding's coverage, with their
-count. Each occurrence also lists, from every other binding of the trade's head
-whose coverage overlaps the occurrence's retained gas days, that binding's
-occurrences of the same payment code whose retained gas days overlap the
-occurrence's. Each listed occurrence shows the gas days its own binding holds of
-it, which is that binding's whole held part of its own occurrence rather than
-its intersection with this occurrence, in its own currency and minor units, and
-what that binding's recorded payments allocate to it. Occurrences are paired by
-payment code and overlapping retained gas days because each binding numbers its
-own occurrences from its own schedule; a binding that holds none of an
-occurrence's days is not consulted for it. `security.read_gas_payment_crossing`
-reads every binding it consults through the payments read, so its authorization
-and knowledge view are that read's: a binding it must consult and cannot read
-refuses the whole read rather than being left out. It reads no market data.
+count. Each occurrence also lists, from every other binding of the trade's head,
+that binding's occurrences of the same payment code whose retained gas days
+overlap the occurrence's. Each listed occurrence shows the gas days its own
+binding holds of it, which is that binding's whole held part of its own
+occurrence rather than its intersection with this occurrence, in its own
+currency and minor units, and what that binding's recorded payments allocate to
+it. Occurrences are paired by payment code and overlapping retained gas days
+because each binding numbers its own occurrences from its own schedule, so the
+pairing is symmetric: an occurrence cut mid-month lists the successor's, and the
+successor's lists it. `security.read_gas_payment_crossing` finds the bindings
+with a paired occurrence from their retained schedule rows, returning none of
+them, and reads only those through the payments read, so its authorization and
+knowledge view are that read's: a binding with a paired occurrence that cannot
+be read refuses the whole read rather than being left out, and a binding with
+none is never read. It reads no market data.
 What is still owed or overpaid stays the valuation's, as D476 states.
 
 `POST /api/gas/payments/split` suggests an allocation of an amount to chosen

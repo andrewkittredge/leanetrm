@@ -1,9 +1,9 @@
--- D489: a gas payment occurrence across the bindings that hold its days. Each occurrence of one binding carries the gas days
--- the binding holds of it and, from each other binding of the trade's head whose coverage overlaps the occurrence's retained
--- gas days, that binding's occurrences of the same payment code whose retained gas days overlap them, each with the gas days
--- that binding holds of its own occurrence. It reads each binding through the payments read, so its authorization and view
--- are that read's: a binding it must consult and cannot read refuses the read. It needs no market data: what is still owed
--- stays the valuation's. Without others, it reads the one binding only.
+-- D489: a gas payment occurrence across the trade's bindings. Each occurrence of one binding carries the gas days the binding
+-- holds of it and, from each other binding of the trade's head, that binding's occurrences of the same payment code whose
+-- retained gas days overlap it, each with the gas days that binding holds of its own occurrence. The pairing is symmetric. A
+-- binding is read only when its retained schedule has such an occurrence, and then through the payments read, so its
+-- authorization and view are that read's: a binding it must read and cannot refuses the read, and an unrelated one is never
+-- read. It needs no market data: what is still owed stays the valuation's. Without others, it reads the one binding only.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -23,8 +23,16 @@ DECLARE own jsonb;peers jsonb='[]';other record;BEGIN
  own=security.read_gas_payment_occurrences(catalog,trade,binding,context,as_of);
  FOR other IN SELECT x.instrument_id FROM trading.gas_revision_bindings x
   WHERE others AND(x.catalog_id,x.trade_id,x.revision)=(catalog,trade,(own->>'revision')::integer) AND x.instrument_id<>binding
-   AND EXISTS(SELECT 1 FROM jsonb_array_elements(own->'occurrences') o
-    WHERE(x.coverage_to IS NULL OR(o.value->>'delivery_from')::date<x.coverage_to) AND(x.coverage_from IS NULL OR x.coverage_from<(o.value->>'delivery_to')::date))
+   -- Only a binding whose retained payment rows inside its coverage pair with one of this binding's occurrences: the same
+   -- rows the payments read lists, decided here without returning any of them.
+   AND EXISTS(SELECT 1 FROM trading.gas_component_terms m
+    JOIN trading.instrument_side_schedules s ON(s.catalog_id,s.instrument_id,s.slot)=(m.catalog_id,m.instrument_id,m.slot)
+    JOIN trading.side_schedule_rows r ON(r.catalog_id,r.schedule_id)=(s.catalog_id,s.schedule_id)
+    JOIN jsonb_array_elements(own->'occurrences') o ON o.value->>'code'=m.code
+     AND r.delivery_from<(o.value->>'delivery_to')::date AND(o.value->>'delivery_from')::date<r.delivery_to
+    WHERE(m.catalog_id,m.instrument_id)=(catalog,x.instrument_id) AND m.role IN('consideration','fee','indexed_consideration','charge')
+     AND r.operation='output_guard' AND r.grid_ordinal IS NULL AND r.local_key='payment/'||r.payment_ordinal||'/value'
+     AND(x.coverage_to IS NULL OR r.delivery_from<x.coverage_to) AND(x.coverage_from IS NULL OR x.coverage_from<r.delivery_to))
   ORDER BY x.ordinal LOOP
   peers=peers||jsonb_build_array(security.read_gas_payment_occurrences(catalog,trade,other.instrument_id,context,as_of)||jsonb_build_object('binding',other.instrument_id));
  END LOOP;
@@ -34,9 +42,7 @@ DECLARE own jsonb;peers jsonb='[]';other record;BEGIN
       ||jsonb_build_object('binding',v.value->'binding','coverage_from',v.value->'coverageFrom','coverage_to',v.value->'coverageTo') ORDER BY v.ordinality,p.ordinality),'[]'::jsonb)
     FROM jsonb_array_elements(peers) WITH ORDINALITY v CROSS JOIN LATERAL jsonb_array_elements(v.value->'occurrences') WITH ORDINALITY p
     WHERE p.value->>'code'=o.value->>'code'
-     AND(p.value->>'delivery_from')::date<(o.value->>'delivery_to')::date AND(o.value->>'delivery_from')::date<(p.value->>'delivery_to')::date
-     AND(v.value->>'coverageTo' IS NULL OR(o.value->>'delivery_from')::date<(v.value->>'coverageTo')::date)
-     AND(v.value->>'coverageFrom' IS NULL OR(v.value->>'coverageFrom')::date<(o.value->>'delivery_to')::date)))
+     AND(p.value->>'delivery_from')::date<(o.value->>'delivery_to')::date AND(o.value->>'delivery_from')::date<(p.value->>'delivery_to')::date))
    ORDER BY o.ordinality),'[]'::jsonb) FROM jsonb_array_elements(own->'occurrences') WITH ORDINALITY o));
 END$$;
 

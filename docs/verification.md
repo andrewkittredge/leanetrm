@@ -24,18 +24,19 @@ binding governs January of an occurrence over 1 January to 1 March. The kept
 binding holds 31 days of it. The binding from 1 to 15 February is listed with
 its occurrence over 1 February to 1 March, of which it holds 14 days, and the
 binding from 15 February with its occurrence over 15 February to 1 April, of
-which it holds 45, each in its currency. The kept binding is not consulted for
-the middle binding's February occurrence, and neither earlier binding for the
-latest binding's. The backend suggests a split, refusing an amount finer than
-the currency or with a trailing line break, no occurrence, an occurrence the
-binding does not have and a changed head revision, and totals a stated
-allocation with the same refusals. A capacity charge's January and February
-rows, held for 31 and 28 days, receive -47.28 and -42.72 of -90. Without
-migration 0439 and the new endpoints the check fails on the first held-day
-field. The browser test shows the panel asking the backend for the split and
-the total under the read head revision, showing another binding's figures in
-their currency, offering for recording only an allocation the backend finds
-equal to the amount, and exporting no arithmetic.
+which it holds 45, each in its currency. Each later binding lists the kept
+binding's occurrence in turn, and once a payment is recorded against the kept
+binding, its -1100 allocation; before the pairing chose the bindings to read,
+the middle binding's view did not list the kept binding. The backend suggests a split,
+refusing an amount finer than the currency or with a trailing line break, no
+occurrence, an occurrence the binding does not have and a changed head revision,
+and totals a stated allocation with the same refusals. A capacity charge's
+January and February rows, held for 31 and 28 days, receive -47.28 and -42.72 of
+-90. Without migration 0439 and the new endpoints the check fails on the first
+held-day field. The browser test shows the panel asking the backend for the
+split and the total under the read head revision, showing another binding's
+figures in their currency, offering for recording only an allocation the backend
+finds equal to the amount, and exporting no arithmetic.
 
 | Check | Result |
 | --- | --- |
@@ -51,6 +52,11 @@ checks, which need the stacked branches' migrations 0434 to 0438.
 `tools/check_all.py --group frontend` failed on ten deal ticket day-quantity entry
 tests that fail identically on the base commit; the payments tests passed.
 
+
+Not exercised: a payment recorded against both bindings of an occurrence cut
+mid-month. A trade booked in the running amendment check is not payable at the
+mid-January frame, so a second binding's allocation is shown only from the kept
+binding's payment.
 ## Charges across a running gas amendment (D485)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with

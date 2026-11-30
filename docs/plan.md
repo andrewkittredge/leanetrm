@@ -1,7 +1,7 @@
 # Delivery plan and acceptance criteria
 
-D489 shows a gas payment occurrence across the bindings that hold its days: the
-days each binding holds of its own occurrence and what its payments allocate, in
+D489 shows a gas payment occurrence across the trade's bindings: the days each
+binding holds of its own occurrence and what its payments allocate, in
 its currency, with the suggested split and the allocated total worked out in the
 backend. What is still owed stays in the valuation.
 

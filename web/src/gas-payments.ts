@@ -32,7 +32,7 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
  <div class="operations-form-actions"><button data-payments="review">Review payment</button><p>Review the allocation before recording.</p></div></form>
  <p data-payments="message" role="status"></p><pre class="operation-review" data-payments="reviewed" hidden></pre><button type="button" data-payments="confirm" hidden></button>
  <section class="operations-activity"><header><h3>Payment occurrences</h3><p>This binding's occurrences and what its recorded payments allocate to each. What is still owed is in the trade's valuation.</p></header><div data-payments="occurrences"></div></section>
- <section class="operations-activity"><header><h3>Occurrences shared with other terms</h3><p>For each occurrence, the same payment's occurrences over overlapping gas days in the trade's other terms that hold some of its days: the gas days those terms hold of their own occurrence, and what their payments allocate, in their currency.</p></header><div data-payments="crossing"></div></section>
+ <section class="operations-activity"><header><h3>Occurrences shared with other terms</h3><p>For each occurrence, the same payment's occurrences over overlapping gas days in the trade's other terms: the gas days those terms hold of their own occurrence, and what their payments allocate, in their currency.</p></header><div data-payments="crossing"></div></section>
  <section class="operations-activity"><header><h3>Payments</h3><p>The latest revision of each recorded payment.</p></header><div data-payments="payments"></div></section>`;
  host.append(root);
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-payments="${name}"]`)!;
