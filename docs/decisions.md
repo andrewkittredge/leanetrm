@@ -8993,7 +8993,7 @@ binding and Side at a time. Operating Sides do not declare delivery
 windows, so their interval rows are read as one run until a month boundary
 policy for them is chosen. See [side schedules](side-schedules.md).
 
-## D483 — Route allocation choices are the trades their read can see
+## D484 — Route allocation choices are the trades their read can see
 
 Extends D481 and corrects the delivery workbench's route allocation choices.
 The choices of a route node were every booked obligation-day at the node's
