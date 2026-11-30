@@ -133,6 +133,11 @@ async function run(a){
   "document.querySelectorAll('.facility-insight svg.storage-chart').length===3&&document.querySelectorAll('.facility-insight .storage-breach').length>0&&"+
   "facilitySource.drawing.measured.intervals.some(i=>i.breach)&&facilitySource.drawing.plan.intervals.length>0;})()",
   "({summary:facilitySource.summary,drawing:facilitySource.drawing,insight:document.querySelector('.facility-insight')?.textContent})");
+ await check('facility names come from retained references and tiles keep the declared unit symbol',
+  "(()=>{const s=facilitySource.summary,tiles=document.querySelector('.facility-tiles').textContent;return s.quantity==='test_gas_quantity'&&s.quantityName==='Synthetic gas'&&s.unit==='MMBtu (IT)'&&s.basis==='test_gas_energy'&&tiles.includes('1200 MMBtu (IT)')&&!tiles.includes('test_gas_quantity')&&"+
+  "JSON.stringify(s.pointLabels.map(p=>p.label).sort())===JSON.stringify(['Synthetic pipeline A / Synthetic delivery location A','Synthetic pipeline B / Synthetic delivery location C'])&&"+
+  "s.pointLabels.every(p=>{const key=JSON.parse(p.value);return key[0]===facilitySource.facts.version.reference_catalog_id&&key[1]===facilitySource.facts.version.reference_revision_id;});})()",
+  "({summary:facilitySource.summary,tiles:document.querySelector('.facility-tiles').textContent})");
  await check('the open facility\'s directory row states the same closing level and breaches as its read',
   `(()=>{const row=document.querySelector(${q(recordRow('facility-ops',asset))});return !!row&&row.textContent.includes('1200')&&/breach/.test(row.textContent)&&row.getAttribute('aria-selected')==='true';})()`,
   `document.querySelector('[data-facility-ops=directory]')?.textContent`);

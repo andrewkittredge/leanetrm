@@ -124,9 +124,9 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
 | `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
 | `gas_amendment_cashout_basis` | The stated terms carry a cash-out on a side still running at the effective day with another statement basis (D494) |
-| `gas_amendment_charge` | The effective day falls inside a row of a retained charge (D488; the first increment refused a day inside the charge's whole period) |
-| `gas_amendment_charge_clock` | A retained charge the effective day cuts is clocked on a physical side that has ended by that day (D488) |
-| `gas_amendment_charge_terms` | The stated terms do not carry a retained charge cut between its rows again, unchanged, from the effective day to its end (D488) |
+| `gas_amendment_charge` | The effective day falls inside a row of a retained charge (D491; the first increment refused a day inside the charge's whole period) |
+| `gas_amendment_charge_clock` | A retained charge the effective day cuts is clocked on a physical side that has ended by that day (D491) |
+| `gas_amendment_charge_terms` | The stated terms do not carry a retained charge cut between its rows again, unchanged, from the effective day to its end (D491) |
 | `gas_amendment_payment_period` | A recorded payment's kept days straddle the effective day, without Amend behind settlement (D475; the first increment refused any payment) |
 | `gas_amendment_paid` | A recorded payment settles only days on or after the effective day (D475) |
 | `gas_amendment_retained` | A whole replacement (`future_gas_composition_replace_v1`) of a trade that retains earlier terms |
@@ -134,7 +134,7 @@ Each is a structured refusal that changes nothing.
 A retained charge wholly before the effective day stays in force. One wholly
 on or after it is replaced by the stated terms, like every other term. One the
 effective day cuts between its rows keeps its earlier rows and is stated again,
-unchanged, from that day (D488).
+unchanged, from that day (D491).
 
 `future_gas_composition_replace_v1` is unchanged for a trade with one binding
 that has not started.

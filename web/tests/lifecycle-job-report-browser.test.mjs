@@ -17,3 +17,17 @@ test('gas scope reports distinguish assessed pages from executed cash without a 
  await evaluate(`(async()=>{const {setupLifecycleJobReport}=await import('/lifecycle-job-report.js');window.view=setupLifecycleJobReport(document.querySelector('#host'),{api:async()=>(${JSON.stringify(gas)}),identity:()=>'actor',instant:v=>v,busy:()=>false,act:async w=>w()});await view.load('job');})()`);
  const text=await evaluate("document.querySelector('#host').textContent");assert.match(text,/Scan in progress/);assert.match(text,/Executed bills: 1/);assert.match(text,/waiting for final: 4/i);assert.doesNotMatch(text,/Executed under the saved policy/);
 }));
+test('close sweep reports show readable session, task and dispatch reasons without changing the retained reply',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<section id="host"></section>',async evaluate=>{
+ const reasons=['owner_quota','dispatch_limit','lifecycle_schedule_settings','lifecycle_schedule_source','lifecycle_profile_revision','lifecycle_swap_occurrence'];
+ const sweep={job:{id:'job',name:'Close sweep futures.margin',state:'active'},close:null,definition:{kind:'lifecycle_close_sweep'},results:[],
+  sweep:{source:{session:'synthetic_close',from:'2026-10-01',to:'2026-12-01',actions:['futures.margin'],physicalDelivery:false},sweptThrough:null,inProgress:'close',
+   scans:[{closeId:'close',businessDate:'2026-11-02',items:6,dispatched:0,backpressure:true,recordedAt:'2026-11-02T18:00:00Z',
+    dispatch:reasons.map((reason,i)=>({action:'futures.margin',tradeId:'trade'+i,bindingId:'binding'+i,occurrenceId:'occurrence'+i,assessment:'ready',state:i<2?'deferred':'refused',reason,jobId:null}))}]}};
+ await evaluate(`(async()=>{const {setupLifecycleJobReport}=await import('/lifecycle-job-report.js');window.reply=${JSON.stringify(sweep)};
+  const view=setupLifecycleJobReport(document.querySelector('#host'),{api:async()=>reply,identity:()=>'actor',instant:v=>v,busy:()=>false,act:async w=>w()});await view.load('job');})()`);
+ const text=await evaluate("document.querySelector('#host').textContent");
+ assert.match(text,/Close sweep · Futures margin/);assert.match(text,/session Synthetic Close/);
+ for(const label of ['Job limit reached','Page dispatch limit reached','Lifecycle settings need review','Lifecycle source needs review','Lifecycle configuration needs review','Swap period needs review'])assert.ok(text.includes(label),label);
+ assert.doesNotMatch(text,/synthetic_close|futures\.margin|owner_quota|dispatch_limit|lifecycle_schedule_|lifecycle_profile_revision|lifecycle_swap_occurrence/);
+ assert.deepEqual(await evaluate('reply'),sweep);
+}));

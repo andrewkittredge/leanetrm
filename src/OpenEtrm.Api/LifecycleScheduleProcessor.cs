@@ -22,6 +22,14 @@ public sealed class LifecycleScheduleProcessor(NpgsqlDataSource scheduler,Npgsql
         await using(var bind=ScheduleStore.Command(connection,"SELECT security.use_context($1)",token))await bind.ExecuteNonQueryAsync(ct);
         await using(var limits=ScheduleStore.Command(connection,"SET LOCAL statement_timeout='30s';SET LOCAL lock_timeout='5s'"))await limits.ExecuteNonQueryAsync(ct);
         var retained=await LifecycleNative.Read(connection,"SELECT automation.capture_lifecycle_source()::text",ct);
+        if(retained.TryGetProperty("sweep",out _))
+        {
+            await using var sweepDatabase=new PreviewDatabase(manifest,runtime);
+            using var sweepAdmission=sweepDatabase.OwnReadTransaction(connection,transaction);
+            await CloseSweepJobs.Process(connection,ct);
+            await sweepAdmission.Commit(ct);
+            return;
+        }
         if(retained.TryGetProperty("discovery",out _))
         {
             await using var scopeDatabase=new PreviewDatabase(manifest,runtime);

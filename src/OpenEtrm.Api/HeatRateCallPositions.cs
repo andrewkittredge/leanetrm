@@ -9,7 +9,7 @@ using OpenEtrm.MarketData.Power;
 namespace OpenEtrm.Api;
 
 // One booked heat-rate call option as retained: its trade facts, terms and dated exercises.
-internal sealed record HeatRateCallPosition(JsonElement Head,JsonElement Book,JsonElement Terms,JsonElement Exercises)
+internal sealed record HeatRateCallPosition(JsonElement Head,JsonElement Book,JsonElement Terms,JsonElement Exercises,string PowerName,string FuelName)
 {
     internal Guid Trade=>Head.Id("trade_id");
     internal Guid Binding=>Head.Id("instrument_id");
@@ -18,7 +18,7 @@ internal sealed record HeatRateCallPosition(JsonElement Head,JsonElement Book,Js
     internal string To=>Terms.Text("delivery_to");
     internal string PowerCurve=>Terms.Text("power_curve_code");
     internal string FuelCurve=>Terms.Text("fuel_curve_code");
-    internal string MarketLabel=>$"{PowerCurve} vs {FuelCurve} · heat rate {Terms.Text("heat_rate")}";
+    internal string MarketLabel=>$"{PowerName} vs {FuelName} · heat rate {Terms.Text("heat_rate")}";
     internal ReferenceRevision Reference=>new(Terms.Id("reference_catalog_id"),Terms.Id("reference_revision_id"));
     internal ReferenceKey Capacity=>new(Reference,Terms.Text("capacity_quantity_code"));
     internal ReferenceKey Currency=>new(Reference,Terms.Text("currency_code"));
@@ -63,7 +63,22 @@ internal static class HeatRateCallPositions
         var rows=await PreviewDatabase.Rows(connection,"SELECT value::text FROM jsonb_array_elements(security.read_heat_rate_call_positions($1,$2::uuid[],$3::uuid[],$4::uuid[]))",arguments,ct);
         var heads=rows.Select(r=>r.GetProperty("head")).ToImmutableArray();PositionInventory.Require(inventory,heads,Missing);
         if(position is not null)position.Require(heads);
-        var result=rows.Select(row=>new HeatRateCallPosition(row.GetProperty("head"),selected[row.GetProperty("head").Id("book_id")],row.GetProperty("terms"),row.GetProperty("exercises"))).ToImmutableArray();
+        // Labels belong to each admitted position's retained definition, including historical reads.
+        var definitions=heads.Select(h=>h.Id("definition_revision_id")).Distinct().ToArray();
+        var names=definitions.Length==0?[]:await PreviewDatabase.Rows(connection,"""
+            SELECT row_to_json(x)::text FROM (
+             SELECT revision_id,code,name FROM market_data.curves
+             WHERE catalog_id=$1 AND revision_id=ANY($2::uuid[])
+              AND code=ANY($3::text[])
+            ) x
+            """,[manifest.CatalogId,definitions,rows.SelectMany(r=>new[]{r.GetProperty("terms").Text("power_curve_code"),r.GetProperty("terms").Text("fuel_curve_code")}).Distinct().ToArray()],ct);
+        var labels=names.ToDictionary(n=>(n.Id("revision_id"),n.Text("code")),n=>n.Text("name"));
+        string Name(Guid definition,string code)=>labels.TryGetValue((definition,code),out var name)&&!string.IsNullOrWhiteSpace(name)?name:throw Missing();
+        var result=rows.Select(row=>{
+            var head=row.GetProperty("head");var terms=row.GetProperty("terms");var definition=head.Id("definition_revision_id");
+            return new HeatRateCallPosition(head,selected[head.Id("book_id")],terms,row.GetProperty("exercises"),
+                Name(definition,terms.Text("power_curve_code")),Name(definition,terms.Text("fuel_curve_code")));
+        }).ToImmutableArray();
         foreach(var item in result)AsyncReadVisibility.Bundle(manifest with{RevisionId=item.Definition,ReferenceCatalogId=item.Reference.CatalogId,ReferenceRevisionId=item.Reference.RevisionId});
         return result;
     }

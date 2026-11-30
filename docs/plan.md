@@ -1,16 +1,5 @@
 # Delivery plan and acceptance criteria
 
-D489 shows a gas payment occurrence across the trade's bindings: the days each
-binding holds of its own occurrence and what its payments allocate, in
-its currency, with the suggested split and the allocated total worked out in the
-backend. What is still owed stays in the valuation.
-
-D488 amends a running gas trade with a retained charge from the first day of a
-charge row: a capacity charge is cut between its calendar months and stated
-again unchanged from the effective day. The ticket's preview does not yet check
-the stated terms against a cut charge or a running physical side; recording
-refuses them by name.
-
 D494 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
 accounts of its own obligation and those carried onto it. A mid-month successor
@@ -19,6 +8,33 @@ a carried account of our legal entity whose terms span that day, from a side
 that delivered the day before with a month-to-date cash-out; otherwise its
 opening month is unassessed, as for a term that starts mid-month.
 Remaining, in order: exercise and swing rights.
+
+Operating facilities presentation (D412): the exact-version table and selected
+facility schematics expose saved limits. Live operating telemetry, optimized
+dispatch and plan comparison remain separate capabilities.
+D489 shows a gas payment occurrence across the trade's bindings: the days each
+binding holds of its own occurrence and what its payments allocate, in
+its currency, with the suggested split and the allocated total worked out in the
+backend. What is still owed stays in the valuation.
+
+D491 amends a running gas trade with a retained charge from the first day of a
+charge row: a capacity charge is cut between its calendar months and stated
+again unchanged from the effective day. The ticket's preview does not yet check
+the stated terms against a cut charge or a running physical side; recording
+refuses them by name. Remaining, in order: an imbalance cash-out across an
+amendment, then exercise and swing rights.
+
+D493 implements the close-triggered lifecycle sweep: an enrolled close session's
+recorded closes dispatch due futures margin, option expiry and swap determination
+children in explicit books, with a Jobs form, a swept-close report and native, real
+worker and browser qualification. Book- or desk-level policies, a missing-close report
+and an end-of-day status view across sessions are the next steps.
+
+D492 turns on the lifecycle scheduler in the interactive preview: the real
+worker claims saved lifecycle tasks for the baseline and exchange catalogs under
+explicit demo policies, and a native check runs a scheduled automatic option
+expiry through the worker binary. D493 adds the close-triggered sweep; an
+end-of-day status view and hosted scheduler enablement remain later steps.
 
 D484 closes the indexed crude payment, stale-review and assistant entry gaps.
 One external transfer can explicitly allocate to several open obligations.
@@ -49,7 +65,7 @@ day refuse, and its service accounts continue on the successor binding in the
 same pool. Statements, facility adoptions, route allocation plans, route
 allocations on a kept binding and nomination batches for a carried account are
 exercised across an amendment. Extending an account opened after an amendment
-to the trade's other binding remains. D487 offers a route's allocation choices
+to the trade's other binding remains. D490 offers a route's allocation choices
 only for trades its read can see, so a later booking no longer refuses an
 earlier view's read.
 
@@ -91,7 +107,7 @@ trade and refuse an amended trade by name.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. D488 carries a charge cut between its
+position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge and D494 carries an
 imbalance cash-out. Remaining: carrying rights across an amendment.
 
@@ -775,6 +791,13 @@ terms and par policy need source-bound typed adapters before assisted filling;
 no financial defaults or generic DOM automation are admitted. Numerical overview
 digests can still refuse oversized results and take the underlying pricing time;
 controls mode is not numerical evidence. Model round trips remain part of latency.
+
+D487 makes physical delivery records and Gas outlook Booked Sides paginated
+tables, retaining the daily sources under monthly summaries. PPA workbench
+periods and native detail show all server-declared months and Sides with bounded
+automatic reads, explicit continuation and the selected pending-actuals policy.
+The browser performs no schedule or financial aggregation. See
+[physical schedule tables](physical-workspace.md#physical-schedule-tables-d487).
 
 D353 consolidates position schedule reads behind the required managed Side
 inspection contract and a registered native source. PPA and ordinary, monthly,
@@ -1713,6 +1736,12 @@ The next observation-price integration starts with the
 [commodity and forward/settlement acceptance matrix](observation-price-scenarios.md).
 Qualify explicit source combinations before adding booking/pricing behavior;
 existing component tests do not establish end-to-end support.
+
+Schedule tables now offer managed row/column pivots (D488), sharing the Blotter
+field builder. They cover the Side inspector, native PPA details, physical
+intervals and Booked Sides in Gas day position. Saved schedule pivot views,
+charts, subtotals and cell drill-through remain follow-ups; long-term generic
+windowed Side pivot performance needs separate qualification.
 
 ## Milestone 0 — Record and review the design
 

@@ -60,7 +60,7 @@ test('each expiry, strike and right is a value, a gap with its reason, or not li
   assert.match(at(0,'2','call').reasons.join(),/Missing option settlement/);
   assert.deepEqual(at(0,'2','put'),{row:0,strike:'2',right:'put',kind:'unlisted',series:undefined,reasons:[]});
   // A solved series of an expiry without a fit is a gap for its expiry's reason; an unsolved one gives both reasons.
-  assert.equal(at(1,'1','call').kind,'gap');assert.match(at(1,'1','call').reasons.join(),/vol_fit_insufficient_strikes/);
+  assert.equal(at(1,'1','call').kind,'gap');assert.match(at(1,'1','call').reasons.join(),/Too few solved strikes/);
   assert.deepEqual(at(1,'2','put').reasons.length,2);
   assert.equal(at(1,'1','put').kind,'unlisted');
 });

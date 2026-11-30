@@ -97,6 +97,28 @@ internal static class PpaPreparationChecks
                 side.Receipt.Factors[0].DiscountFactor!=ExactDecimal.Parse("0.9") || !side.Receipt.Factors[0].Snapshot.HasSameInputs(market.Snapshot))
                 throw new Exception("Summary-only valuation must retain the scope and exact discount factors when detailed rows are omitted.");
         });
+        Check("month inspection reuses a summary valuation and preserves exact native signed rows across DST",()=>{
+            var instrument=f.Physical();var original=f.Prepare(market,[instrument]);
+            var inputs=IntervalValuationInputs.Prepare(original.Reference,original.Read,[instrument],market.Build,original.KnownAt,original.KnowledgeContext,IntervalKnowledgePolicy.ResolvedCutoff,original.Policy,"ppa_coverage_v1",[],Full(instrument));
+            var session=inputs.Session(market.Build);var cached=session.Value(instrument,new(f.From,f.To),discount);
+            var native=original.Session(market.Build).Value(instrument,new(f.From,f.To),discount);
+            DateTimeOffset Boundary(DateOnly day)=>new(day.ToDateTime(TimeOnly.MinValue),TimeSpan.Zero);
+            foreach(var pair in cached.Sides.Zip(native.Sides))
+            {
+                var side=(IntervalSideValuation)pair.First.Value;
+                var coefficient=new OpenEtrm.Shared.Numerics.SignedRatio(pair.First.Coefficient.ScaledValue,ExactDecimal.WorkingScale);
+                var manifest=ScheduleDefinitionCompiler.Generate(instrument.Memberships.Single(m=>m.Side.Id==side.SideId).Side).Manifest;
+                var actual=side.InspectMonth(manifest,ExactDecimal.Parse("2"),coefficient,f.Month,Boundary);
+                var expected=pair.Second.Value.InspectSchedule(manifest,ExactDecimal.Parse("2"),coefficient,Boundary);
+                if(!side.Rows.IsEmpty||actual.Read(0,1).Total!=721)throw new Exception("An uncaptured DST month must project all 721 native rows from the retained valuation.");
+                for(var offset=0;offset<721;offset+=128)
+                    if(System.Text.Json.JsonSerializer.Serialize(actual.Read(offset,128))!=System.Text.Json.JsonSerializer.Serialize(expected.Read(offset,128)))
+                        throw new Exception("Reused month rows must equal independently inspected native rows including signs, units, lifecycle and timing.");
+                if(side.InspectMonth(manifest,ExactDecimal.Parse("2"),coefficient,f.Month.AddMonths(1),Boundary).Read(0,1).Total!=0)
+                    throw new Exception("Another month must not reuse the prior month rows.");
+            }
+            if(session.UnitValuations!=1)throw new Exception("Reading windows must not revalue the instrument.");
+        });
         Check("indexed capacity payment consumes its linked MW-day period quantity",()=>{
             var original=f.CapacityAgreement();
             var members=original.Memberships.Select(m=>m.Slot.Role==PpaRole.CapacityPayment?

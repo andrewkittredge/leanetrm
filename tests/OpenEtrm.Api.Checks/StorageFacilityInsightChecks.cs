@@ -8,6 +8,7 @@ internal static class StorageFacilityInsightChecks
 {
     private static readonly DateTimeOffset From=DateTimeOffset.Parse("2032-03-14T08:00:00.000000Z");
     private static readonly ReferenceKey Unit=new(new(Guid.NewGuid(),Guid.NewGuid()),"synthetic_quantity");
+    private static readonly StorageFacilityStore.DisplayLabels Labels=new("Synthetic gas","E_A","synthetic_measured_basis",[new("point-a","Northern pipeline / Storage entry")]);
     private static Quantity Q(string value)=>new(ExactDecimal.Parse(value),Unit);
 
     internal static void Run()
@@ -51,7 +52,7 @@ internal static class StorageFacilityInsightChecks
     }
 
     private static JsonElement Summary(JsonElement facts,StorageFacilityAssessmentRead? measured)=>
-        JsonSerializer.SerializeToElement(StorageFacilityStore.Summary(facts,measured),GasOwnedOperations.Json);
+        JsonSerializer.SerializeToElement(StorageFacilityStore.Summary(facts,measured,Labels),GasOwnedOperations.Json);
 
     private static void Expect(bool condition,string message){if(!condition)throw new Exception(message);}
     private static string? Text(JsonElement row,string name)=>row.GetProperty(name).ValueKind==JsonValueKind.Null?null:row.GetProperty(name).ToString();
@@ -64,6 +65,8 @@ internal static class StorageFacilityInsightChecks
         Expect(Text(within,"fillPercent")=="15","150 of a 0 to 1000 range is 15% full.");
         Expect(Text(within,"quantity")=="synthetic_quantity"&&Text(within,"minimum")=="0"&&Text(within,"maximum")=="1000","The row states its exact quantity basis and range, without the column's trailing zeros.");
         Expect(within.GetProperty("points").EnumerateArray().Select(p=>p.GetString()).SequenceEqual(["SYN-PIPE / STOR-A","SYN-PIPE / STOR-B"]),"The row names each pipeline point once, in order.");
+        Expect(Text(within,"quantityName")=="Synthetic gas"&&Text(within,"unit")=="E_A"&&Text(within,"basis")=="synthetic_measured_basis"&&within.GetProperty("pointLabels")[0].Text("value")=="point-a",
+            "Readable names and the exact declared unit accompany, rather than replace, the quantity and point identities.");
         Expect(Text(within,"measuredThrough")=="2032-03-14T09:00:00.000000Z","The row states when its measured window ends.");
         Expect(Text(within,"plan")=="none"&&Text(within,"source")=="exact"&&Text(within,"reason") is null,"Without a plan or a corrected source, the row says so and gives no reason.");
 
@@ -135,7 +138,7 @@ internal static class StorageFacilityInsightChecks
         Expect(bare.GetProperty("measured").ValueKind==JsonValueKind.Null&&bare.GetProperty("plan").ValueKind==JsonValueKind.Null,"Without an assessment or plan no path is drawn.");
         Expect(bare.GetProperty("ratchets").GetProperty("rulesRevision").GetInt32()==3,"Without an assessment the current definition's bands are drawn.");
         var missing=Rules("0","1000","25");
-        try{StorageFacilityStore.Summary(Facts("0","1000",[]),Measured(missing,"100",null));throw new Exception("A measured assessment whose rule version is not retained must be refused, not drawn against another version.");}
+        try{StorageFacilityStore.Summary(Facts("0","1000",[]),Measured(missing,"100",null),Labels);throw new Exception("A measured assessment whose rule version is not retained must be refused, not drawn against another version.");}
         catch(MarketDataException error)when(error.Code=="storage_facility_source"){}
     }
 }

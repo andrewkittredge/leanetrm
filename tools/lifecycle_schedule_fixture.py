@@ -60,9 +60,27 @@ def admit(query,manifest,call,*,execution_permission,extra_permissions,expected_
     return None
 
 
-def process(query,manifest,call,job,*,mode='automatic',refusal=None,dotnet=None):
+def _run(query,job):
+    """The job's single run, in a claim's shape, with the state and login it finished with; empty when nothing claimed it."""
+    return query("SELECT jsonb_build_object('id',r.id,'jobId',r.job_id,'operation',j.operation,'fence',r.fence,'workerId',r.worker_id,"
+        "'leaseUntil',r.lease_until,'deadlineAt',r.deadline_at,'dueAt',r.due_at,'intervalSeconds',j.interval_seconds,'profile',NULL,"
+        f"'state',r.state,'login',r.worker_login)::text FROM automation.runs r JOIN automation.jobs j ON j.id=r.job_id WHERE r.job_id='{job}';")
+
+
+def process(query,manifest,call,job,*,mode='automatic',refusal=None,dotnet=None,scheduler=None):
     """Run the next due job, which must be this one. A run refused by name records no result; it is finished with that
-    code and its job cancelled, as a worker leaves a refused occurrence."""
+    code and its job cancelled, as a worker leaves a refused occurrence. `scheduler`, a (login, run once) pair, runs the
+    real worker process instead of a fixture claim."""
+    if scheduler is not None:
+        assert refusal is None,'A refused occurrence is qualified through the fixture claim'
+        login,run_once=scheduler;run_once()
+        run=_run(query,job)
+        assert run,f'The real scheduler claimed no run of job {job}'
+        claim=json.loads(run)
+        assert (claim['state'],claim['login'])==('succeeded',login),claim
+        _outcome(query,claim,mode)
+        print(f'PASS the real scheduler process claims and completes this {mode} occurrence under its own service identity',flush=True)
+        return claim
     claim=_claim(query)
     assert claim['jobId']==job and claim['operation']=='lifecycle_action_v1',(claim,job)
     host=query('SHOW unix_socket_directories;');path=Path(host)/('scheduled-'+claim['id']+'.json')
@@ -75,13 +93,17 @@ def process(query,manifest,call,job,*,mode='automatic',refusal=None,dotnet=None)
         if query(f"SELECT state FROM automation.jobs WHERE id='{job}';")=='active':_cancel(query,call,job)
         return claim
     if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
-    assert query(f"SELECT mode||'|'||(command_id IS NOT DISTINCT FROM CASE mode WHEN 'automatic' THEN run_id END)::text FROM automation.lifecycle_results WHERE run_id='{claim['id']}';")==mode+'|true'
-    assert query(f"SELECT count(*) FROM lifecycle.commands WHERE operation_id='{claim['id']}';")==('1' if mode=='automatic' else '0')
+    _outcome(query,claim,mode)
     print(checked.stdout.strip(),flush=True)
     return claim
 
 
-def execute(query,manifest,call,*,execution_permission,extra_permissions,expected_admission_error=None,terminal_boundary=False,dotnet=None,**definition):
+def _outcome(query,claim,mode):
+    assert query(f"SELECT mode||'|'||(command_id IS NOT DISTINCT FROM CASE mode WHEN 'automatic' THEN run_id END)::text FROM automation.lifecycle_results WHERE run_id='{claim['id']}';")==mode+'|true'
+    assert query(f"SELECT count(*) FROM lifecycle.commands WHERE operation_id='{claim['id']}';")==('1' if mode=='automatic' else '0')
+
+
+def execute(query,manifest,call,*,execution_permission,extra_permissions,expected_admission_error=None,terminal_boundary=False,dotnet=None,scheduler=None,**definition):
     if expected_admission_error is not None:
         return admit(query,manifest,call,execution_permission=execution_permission,extra_permissions=extra_permissions,
             expected_admission_error=expected_admission_error,**definition)
@@ -108,4 +130,4 @@ def execute(query,manifest,call,*,execution_permission,extra_permissions,expecte
             _cancel(query,call,job['id'])
         print('PASS scheduled '+action+' omitted-result and early-constraint probes roll back native financial effects and causal provenance together',flush=True)
     admitted=admit(query,manifest,call,execution_permission=execution_permission,extra_permissions=extra_permissions,**definition)
-    return process(query,manifest,call,admitted['id'],dotnet=dotnet)
+    return process(query,manifest,call,admitted['id'],dotnet=dotnet,scheduler=scheduler)

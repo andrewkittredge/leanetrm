@@ -1,5 +1,6 @@
 """Heat-rate call option over HTTP: managed booking, shared spread marks and the valued position."""
 from copy import deepcopy
+import json
 from uuid import uuid4
 from fractions import Fraction
 from preview_client import initial_frame
@@ -62,6 +63,9 @@ def run_checks(client, query, manifest):
     selected = dict(context=context, tradeId=saved['tradeId'])
     held = client.call('heat-rate-calls/get', selected, timeout=60)
     position, exercises = held['position'], held['exercises']
+    curve_names = json.loads(query(f"SELECT jsonb_object_agg(code,name)::text FROM market_data.curves WHERE catalog_id='{manifest['catalogId']}' AND revision_id='{position['definitionRevisionId']}' AND code IN('local_power','local_gas');"))
+    assert position['marketLabel'] == f"{curve_names['local_power']} vs {curve_names['local_gas']} · heat rate 7.5", position['marketLabel']
+    assert position['marketKey'] == 'local_power/local_gas' and position['heatRate'] == '7.5'
     assert (position['instrumentType'], position['quantity'], position['unit'], position['heatRate'], position['strike'], position['direction']) == \
         ('heat_rate_call', '50', 'MW', '7.5', '3', 'buy'), position
     assert [(row['delivery_day'], row['energy_per_unit']) for row in exercises] == [(f'2021-02-0{day}', '24') for day in (1, 2, 3)], exercises

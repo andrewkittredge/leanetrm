@@ -596,6 +596,21 @@ class CheckAllTests(unittest.TestCase):
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
 
+    def test_schedule_pivot_business_and_adapter_checks_run_once_in_managed(self):
+        expected = {
+            '--schedule-pivot': 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj',
+            '--schedule-pivots': 'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj',
+        }
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+            for flag, project in expected.items():
+                selected = [command for command in commands if flag in command]
+                self.assertEqual(selected, [['/sdk', 'run', '--no-restore', '--project', project, '--', flag]]
+                                 if group in ('all', 'managed') else [], (group, flag))
+
     def test_futures_option_checks_run_in_the_gate(self):
         commands = []
         run_checks(Path('/stock postgres/bin'), Path('/managed sdk/dotnet'), Path('/browser executable'),
@@ -605,7 +620,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
                           ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
-                          ['--', '--hybrid-monte-carlo-risk'],
+                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
         restores = [c for c in commands if 'restore' in c and c[c.index('restore') + 1] == market]
@@ -710,7 +725,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',

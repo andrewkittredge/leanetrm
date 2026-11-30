@@ -1,4 +1,5 @@
 """Project-authored synthetic data for a newly owned local preview cluster."""
+from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import json
@@ -301,7 +302,8 @@ def fixture(root, current_schema=True, fixing_frames=False, date_plan=None, wind
                         emitted.add(oid)
             frames.append({'at':at,'observationIds':pins,'frozenObservationIds':[],'curveContracts':{code:[identity('5',month*5+n) for month in range(6)] for code,n in curves}})
         partial=next(frame for frame in frames if frame['at']=='2021-01-15T08:00:00Z')
-        frames.append({**partial,'at':'2021-01-15T09:00:00Z'})
+        # A copy owns its pins and members, so a fixture that adds to every frame adds to this one once.
+        frames.append({**deepcopy(partial),'at':'2021-01-15T09:00:00Z'})
     if window_frames:
         # Closes either side of the 202102 last trading day (2021-01-28), for curve windows that roll with the selected
         # close. They repeat 18 December's prices; only their dates are read.

@@ -533,7 +533,7 @@ at another point, pipeline or unit and the account's terms run into the new
 terms, the amendment refuses (`gas_amendment_service_pool`). An account opened
 after an amendment stays on its own binding.
 
-A retained charge is cut only between its rows (D488). A capacity charge's rows
+A retained charge is cut only between its rows (D491). A capacity charge's rows
 are its calendar months, clipped to its term, so an effective day inside its
 term must be the first day of a month (`gas_amendment_charge` otherwise). The
 stated terms carry a cut charge again under its code from the effective day, to

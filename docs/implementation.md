@@ -2120,7 +2120,10 @@ context controls while a request is pending and never retries mutations.
 Ctrl+C stops only the owned child process and cluster and removes their directory.
 Uncertain database startup/cleanup retains its private directory instead of deleting
 potentially live files. Build output stays in ignored directories. `--no-build`
-reuses existing managed/client output. No native builds, container images, existing
+reuses existing managed/client output. Interactive standard previews,
+`--regional-seed-startup-check` and `--scheduler-check` also need a built
+`src/OpenEtrm.Worker` matching the API build, because they run the lifecycle
+scheduler (D492). No native builds, container images, existing
 applications, production resources or external DNS are involved.
 
 ### Verification
