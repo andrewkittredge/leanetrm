@@ -197,7 +197,62 @@ def run_checks(url,query,manifest,dotnet=None):
     operation_checks(c,query,manifest,trade,old,newest,running,rows,path['deliveryPoint'])
     carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running)
     gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,running,before)
+    charge_checks(c,terms,policy,amendment,amend,refused,before)
     return dict(tradeId=trade,bindings=[old,new,newest])
+
+
+def charge_checks(c,terms,policy,amendment,amend,refused,before):
+    """A charge's rows before the effective day stay with the kept binding; a charge it cuts at a row boundary is stated again."""
+    # Capacity of 10 a day at 0.5 from 1 January to 1 March, one row a month paid on the 5th of the next; a lump sum of 40 for
+    # 31 January, paid at the start of 1 February.
+    capacity=dict(code='capacity',basis='capacity',direction='pay',price='0.5',clockSide='gas',dailyQuantity='10',paymentAt=None,paymentDay=5,
+        **{'from':'2021-01-01','to':'2021-03-01'},calendarPolicy=policy(True))
+    lump=dict(code='premium',basis='lump_sum',direction='pay',price='40',clockSide='gas',dailyQuantity=None,paymentAt='2021-02-01T00:00:00Z',paymentDay=None,
+        **{'from':None,'to':None},calendarPolicy=policy(True))
+    def book():return c.call('gas/composition/book',{**terms,'chargeSides':[capacity,lump],'operationId':str(uuid4())})
+    # Valued at booking, before delivery starts: the stated terms take effect from a day that has not started.
+    def ticket(trade,binding,revision):
+        return c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=binding,revision=revision))
+    def change(saved,draft,day,revision=1):return {**amendment(saved,draft,day,revision=revision),'context':before}
+    # The stated terms from a day: delivery, its payment and the capacity charge start on it; the lump sum's day is before it.
+    def stated(draft,day,**changes):
+        draft=deepcopy(draft);draft['sides']=[s for s in draft['sides'] if s['code']!='premium']
+        for side in draft['sides']:
+            for name in('delivery_from','cash_start','charge_start'):
+                if name in side['values']:side['values'][name]=day
+        next(s for s in draft['sides'] if s['code']=='capacity')['values'].update(changes)
+        return draft
+    def cash(trade,binding,revision):
+        expected={}
+        for x in ticket(trade,binding,revision)['measures']['expectedCash']:
+            expected[x['dueAt'][:10]]=expected.get(x['dueAt'][:10],0)+Fraction(x['amount'])
+        return expected
+    def occurrences(trade,binding):
+        read=c.call('gas/payments/read',dict(context=before,tradeId=trade,bindingId=binding))
+        return [(o['code'],o['deliveryFrom'],o['deliveryTo']) for o in read['occurrences'] if o['code']!='payment']
+    saved=book();trade,old=saved['tradeId'],saved['instrumentId']
+    draft=ticket(trade,old,1)['draft']
+    whole=cash(trade,old,1)
+    assert whole['2021-02-05']==-155 and whole['2021-03-05']==-140 and whole['2021-02-01']==-40,whole
+    # A day inside a monthly row would divide it: refused by name.
+    refused(change(saved,stated(draft,'2021-02-10'),'2021-02-10'),'gas_amendment_charge')
+    # From 1 February, a row boundary, the cut charge is stated again from that day with the same terms to its end; dropping
+    # it, changing its rate or ending it earlier refuses by name.
+    omitted=stated(draft,'2021-02-01');omitted['sides']=[s for s in omitted['sides'] if s['code']!='capacity']
+    refused(change(saved,omitted,'2021-02-01'),'gas_amendment_charge_terms')
+    refused(change(saved,stated(draft,'2021-02-01',charge_price='0.6'),'2021-02-01'),'gas_amendment_charge_terms')
+    refused(change(saved,stated(draft,'2021-02-01',charge_end='2021-02-15'),'2021-02-01'),'gas_amendment_charge_terms')
+    new=amend(change(saved,stated(draft,'2021-02-01'),'2021-02-01'))['instrumentId']
+    # January's row and the lump sum stay with the kept binding, February's row is the successor's, and together they owe
+    # what the uncut trade owed.
+    kept,later=cash(trade,old,2),cash(trade,new,2)
+    assert kept['2021-02-05']==-155 and kept['2021-02-01']==-40 and '2021-03-05' not in kept,kept
+    assert later['2021-03-05']==-140 and '2021-02-05' not in later and '2021-02-01' not in later,later
+    assert {d:kept.get(d,0)+later.get(d,0) for d in whole}==whole and set(kept)|set(later)==set(whole),(kept,later,whole)
+    assert occurrences(trade,old)==[('capacity','2021-01-01','2021-02-01'),('premium','2021-01-31','2021-02-01')],occurrences(trade,old)
+    assert occurrences(trade,new)==[('capacity','2021-02-01','2021-03-01')],occurrences(trade,new)
+    print('PASS charges across a running amendment: a day inside a monthly row refuses; from a row boundary the charge is stated again unchanged, '
+        'its earlier row and an earlier lump sum stay with the kept binding, and the bindings owe together what the trade owed',flush=True)
 
 
 def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
