@@ -9081,3 +9081,35 @@ view's answer. Catching every refusal of the trade check or the facility
 target: only `gas_quantity_trade` is caught, and any other refusal still
 refuses the read. A day whose facility target is missing or ambiguous was
 already skipped before this decision and still is.
+
+## D485 — A running amendment cuts a retained charge between its rows
+
+Extends D470. Policy selected by the owner on 2026-11-30: a running amendment
+tests each row of a retained charge rather than its whole term, and a charge it
+cuts must be stated again unchanged. The amendment refused
+`gas_amendment_charge` whenever the effective day fell inside a charge's term,
+so a capacity charge over the trade's whole term blocked every effective day.
+
+A capacity charge has a row for each calendar month it covers (D450), so an
+effective day that is the first day of a month starts a row. The refusal now
+applies only when the effective day falls inside a row: inside the charge's
+term and not the first day of a month. A lump sum's one row covers one gas day,
+so no effective day falls inside it: one before the effective day stays with
+the kept binding, and one on or after it is replaced by the stated terms, like
+every other term.
+
+A charge the effective day cuts between its rows is stated again under its
+code from that day, to the same end, with the same basis, direction, rate,
+daily quantity, payment day and convention, valuation assignment and clock
+side; otherwise the amendment refuses with `gas_amendment_charge_terms`. The
+valuation assignment holds the quote, currency and clock, and the trade's
+definition revision is already retained (`gas_amendment_binding`). The
+calendar bindings are not compared: a capacity payment is not adjusted for
+holidays. The kept binding keeps the rows before the effective day, valued and
+paid as booked; the successor holds the rows from it, with its own occurrence
+numbers. Together the bindings owe what the uncut charge owed.
+
+Rejected. Dividing a row that holds the effective day by days: it would invent a
+proration the charge does not state. Keeping such a row whole on one binding:
+the other binding would hold days the row's amount covers. Letting the stated
+terms drop or change a cut charge: the owner selected restatement only.

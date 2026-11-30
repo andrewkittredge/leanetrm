@@ -1,5 +1,11 @@
 # Delivery plan and acceptance criteria
 
+D485 amends a running gas trade with a retained charge from the first day of a
+charge row: a capacity charge is cut between its calendar months and stated
+again unchanged from the effective day. Remaining, in order: a backend view of
+a payment across a binding's edge, an imbalance cash-out across an amendment,
+then exercise and swing rights.
+
 D483 lists the operating consumers' records (physical facilities, transport
 capacity, route plans and delivery scopes) in a searchable, sortable table in
 place of a drop-down, and gives each storage facility a backend summary of its
@@ -60,7 +66,7 @@ take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. Remaining, in order: a schedule view of
 a payment that crosses a binding's edge; and carrying rights and cash-out
-across an amendment.
+across an amendment. D485 carries a charge cut between its rows.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

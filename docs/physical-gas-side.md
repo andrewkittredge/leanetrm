@@ -458,7 +458,7 @@ binding is a position, valued over its own days.
 Refused by name: a trade with a quantity recorded on or after the effective
 day, a payment, a cash determination for a day on or after it, delivery
 operations, facility or transport links, an exercise or quantity right, an
-imbalance cash-out, or a charge whose period holds the effective day.
+imbalance cash-out, or an effective day inside a row of a retained charge.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves
@@ -515,6 +515,13 @@ account continues only onto the same pool: when the successor restates its side
 at another point, pipeline or unit and the account's terms run into the new
 terms, the amendment refuses (`gas_amendment_service_pool`). An account opened
 after an amendment stays on its own binding.
+
+A retained charge is cut only between its rows (D485). A capacity charge's rows
+are its calendar months, so an effective day inside its term must be the first
+day of a month (`gas_amendment_charge` otherwise). The stated terms carry a cut
+charge again under its code from the effective day, to the same end and with
+the same terms (`gas_amendment_charge_terms` otherwise); its earlier rows stay
+with the kept binding. A lump sum covers one gas day and is never cut.
 
 Any read that names an amended trade without a binding refuses it. A retained
 binding's schedule view is not drawn, and it still needs market inputs for the
