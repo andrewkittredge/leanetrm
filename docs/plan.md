@@ -34,6 +34,11 @@ source identities with the replacement, including unchanged price values.
 The native browser path covers final adjustment, allocated payment, lost-response
 retry, correction and refund.
 
+Indexed crude entry now reports missing published clock captures before loading
+dates and offers only captured publication clocks. Installations whose selected
+sealed reference revisions lack captures still require a separately qualified
+successor publication; the UI fix does not enable those dates by itself.
+
 D485 implements the bounded [fixed-price LNG actuals and cash slice](lng-certified-cash.md),
 including separate custody certificates, fixed freight and energy handling,
 Delivery/Billing entry and the N06 correction. Initial payment dates cannot

@@ -16,6 +16,20 @@ dates and equal observation weights are retained at booking. Missing, preliminar
 or conflicting due evidence cannot determine final cash. Financial reads retain
 the requested business time and knowledge cutoff and enforce current authority.
 
+Assessment entry offers only clocks with published captures in the exact pricing
+reference revision. Present captures are validated; duplicate or malformed captures
+still refuse. When no captures exist, the ticket explains the missing reference
+publication and disables loading dates. It never substitutes installed timezone
+rules or chooses a clock on the operator's behalf. Fixed-price crude delivery
+clock eligibility is unchanged.
+
+A sealed reference revision cannot be repaired by appending captures. Enabling
+assessment entry for such an installation requires a new, complete reference
+publication with explicit clock coverage, compatible successor market definitions
+and reviewed source selections. Existing bookings and historical contexts retain
+their original exact revisions. The entry correction itself performs no reference
+publication or installation upgrade.
+
 Delivery mappings retain their exact setup and reference versions. Grade,
 facility and custody refer to the delivery catalog. Quote, currency and pricing
 quantity refer to the pricing catalog. Their saved standard-volume equivalence

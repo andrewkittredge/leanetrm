@@ -29,6 +29,13 @@ test('physical selection sends no user-provided curve or binding override',()=>{
 test('the clock list offers only the clocks the crude profile admits, each named by its time',()=>{
  assert.deepEqual(crudeChoices(refs,profileClocks).clock,[{value:'utc',label:'UTC'}]);
 });
+test('equal delivery clock labels remain distinguishable without changing exact choices',()=>{
+ const clocks=[...profileClocks,{...profileClocks[0],code:'other_utc'}];
+ const choices=crudeChoices(refs,clocks).clock;
+ assert.equal(new Set(choices.map(c=>c.label)).size,2);
+ assert.deepEqual(choices.map(c=>c.value),['utc','other_utc']);
+ assert.deepEqual(crudeChoices(refs,[...clocks].reverse()).clock,[...choices].reverse());
+});
 test('a standard temperature reads in degrees, and a scale the crude contract does not name is refused',()=>{
  assert.equal(standardTemperature('60','fahrenheit'),'60 °F');
  assert.throws(()=>standardTemperature('15','rankine'),/temperature scale/);
