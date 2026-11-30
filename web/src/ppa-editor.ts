@@ -82,7 +82,9 @@ export function setupPpa(options:Options){
   const parts=refusalParts(error),host=get('ppa-error'),message=document.createElement('p');
   message.textContent=parts.message;host.replaceChildren(message);
   if(parts.trades.length){const table=document.createElement('div'),advice=document.createElement('p');advice.textContent=parts.advice;host.append(table,advice);
-   renderRegularTable(table,'ppa-refusal-trades','ppa',['Trade','Why it was refused'],parts.trades,[],()=>false);}
+   // A trade without a readable reference is named by its exact identifier. Table text hides identifiers, so each name is its own element.
+   const rows=parts.trades.map(([name,why])=>{const trade=document.createElement('span');trade.textContent=name;return [trade,why];});
+   renderRegularTable(table,'ppa-refusal-trades','ppa',['Trade','Why it was refused'],rows,[],()=>false,{noColumnFilter:[0]});}
  }
  async function safe(work:()=>Promise<void>){show('ppa-error',false);try{await work();}catch(e){const error=e as Error&{details?:Record<string,unknown>;code?:string};if(error.code==='access_denied')reset();else clearResults();showRefusal(error.details??error);show('ppa-error',true);throw e;}}
  const act=(work:()=>Promise<void>)=>void options.act(()=>safe(work));
