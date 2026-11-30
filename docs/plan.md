@@ -1428,10 +1428,12 @@ booking terms. Future multi-side editors align corresponding fields; delivery
 start/end and currency may initialize only unset counterpart fields during entry,
 without a copy button. Each value stays editable and later changes do not overwrite
 the other side. Fixed/floating entry is implemented; persistent cross-side linking is not.
-Fee implementation is deferred: individual-execution and grouped-position fees
-need explicit calculation scope, periods, netting, tiers and allocation. Expected
-charges, statement evidence, adjustments and payments remain distinct; missing fee
-coverage is unknown. No unsupported fee controls or assumed rates are exposed.
+D484 selects broker commissions on futures and futures-option executions as the
+first fee consumer ([execution commissions](execution-commissions.md)); its
+status table records what is built. Other fees remain deferred: grouped-position
+fees need explicit calculation scope, periods, netting, tiers and allocation.
+Expected charges, statement evidence, adjustments and payments remain distinct;
+missing fee coverage is unknown. No unsupported fee controls or assumed rates are exposed.
 Reconciliation reporting and published closes follow supported financial/lifecycle
 contracts. Existing execution-P&L diagnostics remain gross and exclude fees.
 

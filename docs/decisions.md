@@ -9051,3 +9051,42 @@ Paths are drawn one step per assessed interval, so unequal intervals are equally
 wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
+
+## D484 — Broker commissions are the first execution fee consumer
+
+Decided by the owner, 2026-11-29. This takes up D92 for one bounded scope:
+broker commissions on exchange-traded futures and futures-option executions.
+Everything else D92 deferred stays deferred: exchange, clearing-house and
+regulatory fees; exercise, assignment, expiry and delivery fees; tiers; minimum
+and maximum charges; grouped-position fees; and overrides.
+
+Each new futures or futures-option booking or amendment names its clearing
+broker. An executing broker is optional. An open or close position effect is
+optional and stated explicitly, never inferred. Earlier revisions are not
+backfilled.
+
+A versioned commission schedule row is keyed by:
+- kind (execution or clearing commission);
+- broker;
+- product.
+
+Each row covers a half-open range of trade dates, and the current heads for one
+key may not overlap. A row selects:
+- its basis: per lot per side, flat per execution, per round turn charged on
+  opening lots, or per notional (futures only, in the product's price currency);
+- its due rule: on the trade date, day N of the next month, or N calendar days
+  after the trade date;
+- its rounding: per execution, to stated minor units, ties to even.
+
+The schedule row in force on the trade date is selected at the operation's
+knowledge time. Missing coverage, a missing broker or a missing position effect
+for a round-turn row leaves the fee unassessed with a structured reason. The
+booking proceeds, and an unassessed fee is never zero.
+
+Amendments reverse the prior fee and determine a revised one. Cancellation
+reverses. A determined fee is an ordinary trade-bound cash obligation. It is
+reported as its own line beside gross execution P&L and never enters
+instrument PV, risk or margin.
+
+Schedule rows are maintained under `ManageAgreements`. See
+[execution commissions](execution-commissions.md).

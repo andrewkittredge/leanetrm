@@ -17,6 +17,7 @@ if(args is ["--gas-rights-side"]){GasRightsSideChecks.Run();return;}
 if(args is ["--calendar-policy"]){CalendarPolicyChecks.Run();RetainedPowerQuantityChecks.Run();ClockCompletionChecks.Run();PublishedTouCalendarChecks.Run();IntervalCalendarAdmissionChecks.Run();return;}
 if(args is ["--interval-calendar-admission"]){IntervalCalendarAdmissionChecks.Run();return;}
 if(args is ["--payment-date-policy"]){PaymentDatePolicyChecks.Run();return;}
+if(args is ["--execution-commissions"]){ExecutionCommissionChecks.Run();return;}
 if(args is ["--side-composition"]){SideCompositionChecks.Run();return;}
 
 if(args is ["--physical-option"]){PhysicalOptionChecks.Run();return;}
@@ -218,6 +219,7 @@ if (args.Length > 0)
 
 GenericScheduleChecks.Run();
 CrudeReceiptCashChecks.Run();
+ExecutionCommissionChecks.Run();
 CrudeIndexedCashChecks.Run();
 CrudeAssessmentSideChecks.Run();
 DeliveryBehaviorChecks.Run();

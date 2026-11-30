@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D484 selects [broker commissions](execution-commissions.md) on futures and
+futures-option executions as the first fee consumer. Clearing and optional
+executing brokers are named on each new revision. Versioned schedule rows select
+basis, due rule and rounding. An uncovered fee is unassessed, never zero. A
+determined fee is ordinary trade cash, outside instrument PV and risk.
+Implementation is in progress; the contract's status table is authoritative.
+
 D481: a gas service account is one pipeline pool for its trade's life; an
 amendment records its continuation onto the successor obligation in the same
 pool, or refuses, and the head's bindings decide which of its obligations acts

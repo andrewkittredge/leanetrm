@@ -1,0 +1,98 @@
+using OpenEtrm.MarketData;
+using OpenEtrm.MarketData.Trading;
+
+// Hand-computed synthetic oracles for D484 broker commissions.
+internal static class ExecutionCommissionChecks
+{
+    internal static void Run()
+    {
+        var usd = new ReferenceKey(new(Guid.NewGuid(), Guid.NewGuid()), "usd");
+        var eur = usd with { Code = "eur" };
+        var trade = new DateOnly(2026, 11, 30);
+        CommissionRate Row(string basis, string rate, string due, int? parameter = null, int places = 2,
+            string product = ExecutionCommission.Futures, ReferenceKey? currency = null, string kind = ExecutionCommission.Clearing,
+            string rounding = ExecutionCommission.Rounding) =>
+            new(Guid.NewGuid(), 1, kind, product, basis, ExactDecimal.Parse(rate), currency ?? usd, places, rounding, due, parameter);
+        CommissionExecution Fill(string lots, string? effect = null, CommissionNotional? notional = null, DateOnly? on = null) =>
+            new(on ?? trade, ExactDecimal.Parse(lots), effect, notional);
+
+        // Per lot per side ignores the execution's direction and rounds once, ties to even: 0.415 x 3 = 1.245 -> 1.24.
+        var perLot = ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "0.415", ExecutionCommission.TradeDateDue), Fill("-3"));
+        Determined(perLot, "-1.245", "-1.24", trade);
+        Determined(ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "0.415", ExecutionCommission.TradeDateDue), Fill("3")),
+            "-1.245", "-1.24", trade);
+
+        // Flat per execution ignores lots; day 15 of the next month crosses a year end.
+        Determined(ExecutionCommission.Determine(Row(ExecutionCommission.FlatPerExecution, "7.5", ExecutionCommission.NextMonthDayDue, 15), Fill("40")),
+            "-7.5", "-7.5", new(2026, 12, 15));
+        Determined(ExecutionCommission.Determine(Row(ExecutionCommission.FlatPerExecution, "7.5", ExecutionCommission.NextMonthDayDue, 28),
+            Fill("1", on: new(2026, 12, 31))), "-7.5", "-7.5", new(2027, 1, 28));
+
+        // Calendar days after the trade date, without business-day adjustment.
+        Determined(ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDatePlusDaysDue, 30), Fill("2")),
+            "-2", "-2", new(2026, 12, 30));
+
+        // Round turn charges opening lots only and needs an explicit position effect.
+        var roundTurn = Row(ExecutionCommission.PerRoundTurnOpen, "1.1", ExecutionCommission.TradeDateDue);
+        Determined(ExecutionCommission.Determine(roundTurn, Fill("-5", ExecutionCommission.Open)), "-5.5", "-5.5", trade);
+        var closing = ExecutionCommission.Determine(roundTurn, Fill("5", ExecutionCommission.Close));
+        Determined(closing, "0", "0", trade);
+        Unassessed(ExecutionCommission.Determine(roundTurn, Fill("5")), ExecutionCommission.PositionEffectMissing);
+
+        // Per notional: |lots| x lot quantity x price x quote multiplier x rate.
+        // 2 x 10,000 x 312.5 cents x 0.01 = 62,500; x 0.0001 = 6.25.
+        var notional = Row(ExecutionCommission.PerNotional, "0.0001", ExecutionCommission.TradeDateDue);
+        Determined(ExecutionCommission.Determine(notional, Fill("-2", notional: new(ExactDecimal.Parse("10000"), ExactDecimal.Parse("312.5"), ExactDecimal.Parse("0.01"), usd))),
+            "-6.25", "-6.25", trade);
+        Reject(() => ExecutionCommission.Determine(notional, Fill("2")));
+        Reject(() => ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("10000"), ExactDecimal.Parse("3.125"), ExactDecimal.Parse("1"), eur))));
+        Reject(() => ExecutionCommission.Determine(notional, Fill("2", notional: new(ExactDecimal.Parse("2500"), ExactDecimal.Parse("-0.25"), ExactDecimal.Parse("1"), usd))));
+
+        // Zero decimal places still ties to even: 2.5 -> 2.
+        Determined(ExecutionCommission.Determine(Row(ExecutionCommission.FlatPerExecution, "2.5", ExecutionCommission.TradeDateDue, places: 0), Fill("1")),
+            "-2.5", "-2", trade);
+
+        // Missing coverage is unassessed, never zero.
+        var uncovered = ExecutionCommission.Determine(null, Fill("1"));
+        Unassessed(uncovered, ExecutionCommission.NoScheduleRow);
+        Unassessed(ExecutionCommission.Unassessed(ExecutionCommission.NoBrokerRecorded), ExecutionCommission.NoBrokerRecorded);
+        Unassessed(ExecutionCommission.Unassessed(ExecutionCommission.EventBookedFuture), ExecutionCommission.EventBookedFuture);
+        Reject(() => ExecutionCommission.Unassessed("missing"));
+
+        // Row terms are explicit and supported, or refused.
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "-0.01", ExecutionCommission.TradeDateDue));
+        Reject(() => Row("per_lot_v0", "1", ExecutionCommission.TradeDateDue));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, 1));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.NextMonthDayDue));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.NextMonthDayDue, 29));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDatePlusDaysDue, 0));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDatePlusDaysDue, 367));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, places: 13));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, rounding: "currency_minor_units_away_v1"));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, kind: "exchange_fee"));
+        Reject(() => Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, product: "swap"));
+        Reject(() => Row(ExecutionCommission.PerNotional, "0.0001", ExecutionCommission.TradeDateDue, product: ExecutionCommission.FuturesOption));
+        Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue, product: ExecutionCommission.FuturesOption);
+        Reject(() => ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue), Fill("0")));
+        Reject(() => ExecutionCommission.Determine(Row(ExecutionCommission.PerLotPerSide, "1", ExecutionCommission.TradeDateDue), Fill("1", "both")));
+        Console.WriteLine("PASS execution commissions: four bases, three due rules, ties-to-even rounding, unassessed reasons and refused terms");
+    }
+
+    static void Determined(CommissionDetermination result, string exact, string rounded, DateOnly payment)
+    {
+        Equal(result.Status, ExecutionCommission.Determined);
+        if (result.Reason is not null) throw new Exception("A determined fee has no unassessed reason.");
+        Equal(result.ExactAmount!.Amount.ToString(), exact);
+        Equal(result.Amount!.Amount.ToString(), rounded);
+        if (result.PaymentDate != payment) throw new Exception($"Expected payment {payment}, got {result.PaymentDate}");
+    }
+    static void Unassessed(CommissionDetermination result, string reason)
+    {
+        Equal(result.Status, ExecutionCommission.UnassessedStatus);
+        Equal(result.Reason!, reason);
+        if (result.Amount is not null || result.ExactAmount is not null || result.PaymentDate is not null)
+            throw new Exception("An unassessed fee has no amount or payment date.");
+    }
+    static void Equal(string actual, string expected) { if (actual != expected) throw new Exception($"Expected {expected}, got {actual}"); }
+    static void Reject(Action action) { try { action(); } catch (MarketDataException) { return; } throw new Exception("Expected a commission refusal"); }
+}
