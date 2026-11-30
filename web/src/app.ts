@@ -1439,7 +1439,7 @@ function explainDeliveriesHeld(){
 // An exact delivery opened from another page, on its trade's desk. A held desk is explained here, before this page is left.
 async function openNativeDelivery(target:Parameters<typeof physicalOperations.open>[0]){
   if(busy)return;
-  const desk=({physical_gas:'gas',physical_crude:'crude'} as const)[target.instrumentType];
+  const desk=({physical_gas:'gas',physical_crude:'crude',physical_lng:'lng'} as const)[target.instrumentType];
   if(deliveriesHeld(desk)){explainDeliveriesHeld();return;}
   if(!await mayLeave('page'))return;
   await act(async()=>{
@@ -1882,7 +1882,7 @@ function pageState():PageState{
     case 'parties':return {page,kind:select('party-kind').value};
     case 'futures':return {page,...futures.report()};
     case 'lifecycle':return {page};
-    case 'physical-operations':return {page,physical:physicalOperations.shown(),desk:physicalOperations.desk()};
+    case 'physical-operations':return {page,physical:physicalOperations.shown(),desk:physicalOperations.desk(),businessDate:physicalOperations.businessDate()};
     case 'rec-inventory':{const businessDate=recInventory.businessDate();return {page,...(businessDate?{businessDate}:{})};}
     case 'physical-power':return {page};
     case 'facilities':return {page,businessDate:$<HTMLInputElement>('date-context-on').value,facilityLedger:facilities.selected(),facilitySection:facilities.section()};
@@ -1901,6 +1901,7 @@ function pageState():PageState{
 function pageContext():PageContext{
   if(contextDirty)return {mode:'unapplied'};
   const chosen=select('snapshot').value,shown=chosen?navigation?.frames.find(f=>f.id===chosen):undefined,frameLabel=shown?instant(shown.at):null,view=historicalContext();
+  if(page==='physical-operations'&&physicalOperations.businessDate()){const businessDate=physicalOperations.businessDate()!;return view?{mode:'retained',contextId:view.contextId!,effectiveOn:view.effectiveOn,knownAtLabel:instant(view.knownAt!),frameId:null,frameLabel:null}:{mode:'current',businessDate,frameId:null,frameLabel:null};}
   if(page==='rec-inventory'&&!view){const businessDate=recInventory.businessDate();return {mode:'current',...(businessDate?{businessDate}:{}),frameId:null,frameLabel:null};}
   if(page==='facilities'||page==='rec-inventory')return view?{mode:'retained',contextId:view.contextId!,effectiveOn:view.effectiveOn,knownAtLabel:instant(view.knownAt!),frameId:null,frameLabel:null}
     :{mode:'current',businessDate:$<HTMLInputElement>('date-context-on').value,frameId:null,frameLabel:null};

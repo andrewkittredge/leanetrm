@@ -78,10 +78,15 @@ internal static class RetainedInstrumentSidePresentation
 
     internal static InstrumentSideGroup Lng(LngPosition position,ImmutableArray<RetainedSideProgram> programs)
     {
-        if(programs.Length!=2)throw Invalid();
-        var labels=programs.Select(program=>Label(program.Slot,program.Slot==0?"LNG cargo":"Fixed consideration",program.Slot==0?"Contractual cargo delivery":"Contractual cash consideration",
-            Sign(position.Head.Text(program.Slot==0?"direction":"cash_direction")),program.Slot==0,position.Quantity,position.Currency)).ToImmutableArray();
-        return Compose(position.Binding,position.Quantity,position.Currency,programs,[..programs.Select(program=>new Membership(program.Slot,ExactDecimal.Parse(position.Head.Text(program.Slot==0?"direction":"cash_direction"))))],labels,"Retained LNG contract composition");
+        var terms=position.Terms(Guid.Empty);
+        var contract=terms.Profile==PhysicalLngStore.Profile&&terms.CertifiedCash is null?null:PhysicalLngStore.CashContract(terms);
+        if(programs.Length!=2+(contract?.Fees.Length??0))throw Invalid();
+        var members=programs.Select(p=>new Membership(p.Slot,PhysicalLngStore.MemberDirection(terms,p.Slot),
+            contract?.Ratio(p.Slot,new(position.TotalQuantity,position.Quantity)))).ToImmutableArray();
+        var labels=programs.Select(program=>Label(program.Slot,program.Slot switch{0=>"LNG cargo",1=>"Fixed consideration",_=>terms.CertifiedCash!.Fees[program.Slot-2].Role},
+            program.Slot==0?"Contractual cargo delivery":"Contractual cash "+(program.Slot==1?"consideration":terms.CertifiedCash!.Fees[program.Slot-2].Role),
+            Sign(members[program.Slot].Coefficient.ToString()),program.Slot==0,position.Quantity,position.Currency)).ToImmutableArray();
+        return Compose(position.Binding,position.Quantity,position.Currency,programs,members,labels,"Retained LNG contract composition");
     }
 
     internal static InstrumentSideGroup Operating(OperatingPosition position,ImmutableArray<RetainedSideProgram> programs)

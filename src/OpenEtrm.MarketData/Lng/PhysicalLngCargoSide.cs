@@ -146,7 +146,7 @@ public sealed record PhysicalLngInstrument : SidedInstrument
         if (quantity is null || quantity.Specification != UnitQuantity.Specification || quantity.Amount.CompareTo(default) <= 0)
             throw new MarketDataException("lng_quantity", "Bind one positive exact total discharge-energy quantity.");
     }
-    private static ImmutableArray<SideMembership> Compose(PhysicalLngCargoSide cargo, FixedSide cash, ExactDecimal physicalDirection, ExactDecimal cashDirection)
+    internal static ImmutableArray<SideMembership> Compose(PhysicalLngCargoSide cargo, FixedSide cash, ExactDecimal physicalDirection, ExactDecimal cashDirection)
     {
         static bool Sign(ExactDecimal value) => value == ExactDecimal.Parse("1") || value == ExactDecimal.Parse("-1");
         if (cargo is null || cash is null || !Sign(physicalDirection) || !Sign(cashDirection) || cash.Price is not FlatPrice ||
