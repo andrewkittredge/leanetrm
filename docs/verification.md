@@ -10,14 +10,14 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 to D485 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486 and D487 checks below qualify committed capability
 that was not yet deployed there.
 
-## Charges across a running gas amendment (D485)
+## Charges across a running gas amendment (D487)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0431 to
-0433. All data is synthetic. These are local results, not production activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 to
+0438. All data is synthetic. These are local results, not production activation.
 
 The gas billing check books a trade receiving 100 a day through January and
 February with a capacity charge of 10 a day at 0.5 over the same days, one row
@@ -35,14 +35,14 @@ short first row: an amendment from 20 January refuses with
 `gas_amendment_charge`, and amendments from 1 February and from 15 January are
 made. A charge clocked on a second side that ends with January refuses an
 amendment from 1 February with `gas_amendment_charge_clock`. Without migration
-0433 the first of the 1 February refusals is `gas_amendment_charge`, and 145
-checks pass before it fails. With the first version of 0433, which inferred a
+0438 the first of the 1 February refusals is `gas_amendment_charge`, and 145
+checks pass before it fails. With the first version of 0438, which inferred a
 charge's rows from its basis and did not name an ended clock side, every check
 passed except the last, which received `gas_amendment_charge_terms`.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 146 printed checks; without 0433, 145 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 146 printed checks; without 0438, 145 passed and the new check failed |
 | `tools/run_preview.py --check --gas-charges-check` | Passed, 103 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
@@ -56,23 +56,23 @@ frame after delivery has started; and the ticket's preview, which, as for
 `gas_amendment_term`, does not run the check on the stated terms; recording the
 amendment does.
 
-## Route allocation choices and knowledge (D484)
+## Route allocation choices and knowledge (D486)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0431 and
-0432. All data is synthetic. These are local results, not production activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0436 and
+0437. All data is synthetic. These are local results, not production activation.
 
 The gas billing check captures a knowledge view after the route allocations of
 the running amendment checks and reads a daily route's allocation choices in it.
 It then books another trade at the route's receipt point, delivering on the
-route's claimed day. Without migration 0432 the earlier view's second read is
+route's claimed day. Without migration 0437 the earlier view's second read is
 refused with `gas_quantity_trade`, because the new trade has no revision in that
 view. With it, the new trade is offered in a current view and the earlier view
 offers exactly what it offered before.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0432, 144 passed and the new check failed |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 145 printed checks; without 0437, 144 passed and the new check failed |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 101 printed checks |
 | `tools/run_preview.py --check --facility-quantity-check --gas-daily-quantity-check` | Passed, 97 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 99 printed checks |
@@ -91,7 +91,7 @@ rolls back.
 
 Run on 29 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with
-migration 0431. All data is synthetic. These are local results, not production
+migration 0436. All data is synthetic. These are local results, not production
 activation. Each path below passed on the code as merged when the preview held
 only these checks' trades.
 
@@ -100,7 +100,7 @@ catalog, the delivery workbench read of a route timed out (`57014`): its
 allocation choices resolved a facility target for every obligation-day at the
 route node's point, across every trade and day. A choice is compatible only when
 the obligation-day's native interval equals a claim interval at the node, so
-migration 0431 skips days more than two days from every claim at the node, in the
+migration 0436 skips days more than two days from every claim at the node, in the
 route plans the read considers, before resolving any target. The choices are unchanged; the delivery workbench checks,
 which compare them, pass.
 
@@ -150,6 +150,132 @@ Not exercised: the batch's own database scope refusal
 which acts on another obligation of the same trade; such an account cannot be
 configured, since terms cannot run past the binding they are recorded on and an
 account carries only onto its own successor.
+
+## Crude/LNG cash with Side schedule tables (D482, D484–D485)
+
+On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
+with Side schedule tables at `1a9a9749` and master through `cd081c93`.
+The LNG editor retains readable reference labels and certified cash entry.
+The cash decisions are D484 and D485; D482 remains the schedule-table decision.
+
+Using stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13
+and Chrome for Testing 158.0.8127.88 on macOS arm64:
+
+- API and web builds pass; the managed core suite reports 813 checks passed.
+- Targeted LNG/crude command, assistant workspace, instrument Side presentation
+  and generic schedule reader checks pass.
+- All 73 focused web tests pass with no skips, including Side schedule tables,
+  retained context, cash forms and uncertain-command recovery.
+- Both complete native preview runs pass on separate owned disposable
+  databases: `--lng-cargo-check --browser-check` includes 51 browser checks;
+  `--indexed-crude-check --browser-check` includes 25. These runs also cover
+  populated upgrades, historical admission, current authority, retained worker
+  valuation, assistant commands and cash corrections.
+- The repository verification group passes. No full combined CI run is
+  represented by these local results.
+
+Integration review added the shared filterable history grids with 25-row pages,
+record evidence and separate document/payment child rows. A browser regression
+first failed on the missing filter controls, then on nonnumeric amount filters;
+it now passes paging through 55 certificates, filtering to one record, opening
+its evidence and selecting an allocation by an exact numeric range. All 39
+cash-focused web checks pass. The physical schedule check also requests backend
+totals for each Side, comparing them with the exact signed rows in the retained
+context. Native LNG/crude runs, including their 51/25 browser checks, pass with
+these integration checks. Desktop and phone screenshots were inspected, and
+the independent review's findings are resolved.
+
+## Certified LNG cargo cash and operating screens (D485)
+
+Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock
+PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. All database and browser resources are
+owned, disposable and synthetic. These results do not activate production.
+
+- The managed core suite passes 812 printed checks. New LNG cases independently
+  calculate the 980-to-982-tonne correction: 49,100 MMBtu, cargo −491,000,
+  unchanged freight −20,000, handling −4,910 and total adjustment −1,010.
+  New and retained four-Side instruments both value to 24,100 before loading;
+  fixed freight retains the literal 20,000 and an exact 1/49,000 membership.
+- Typed command, assistant workspace and saved-Side presentation checks pass.
+  Direct-energy certificate discovery permits an explicitly null conversion;
+  saved fee Sides retain their independent signs and rational quantity ratios.
+- Native populated upgrades preserve legacy rows, retained program bytes,
+  original booking responses and pre-upgrade historical reads. Altered
+  predecessor definitions, owners, configuration or privileges refuse.
+- Native actuals and cash checks cover separate load/discharge revision chains,
+  the N06 invoice/payment/correction path, a load-billed 500,000 sale with a
+  different discharge certificate, preserved forecast quantity, quality refusal,
+  historical reads, current authority and first-outcome replay. Concurrent
+  payment commands admit exactly one outcome; stale certificates, foreign
+  component allocations and later attachment of document children refuse.
+  Opposing 500 obligations remain gross until an explicit credit application
+  clears them, without changing external cash.
+- Both legacy and certified LNG instruments pass ordinary portfolio repricing,
+  selected-trade risk, independent symmetric shocks, immutable stress and queued
+  worker replay. Saved programs execute without the normalized term readers;
+  a later ambiguous mapping blocks new booking without changing the old pins.
+- The real assistant path with a synthetic provider passes typed discovery,
+  captured operating date/cutoff, preview, proposal, approval and exact retry.
+  Historical write preparation refuses, and a certificate published after the
+  question's cutoff invalidates the captured review.
+- All 49 native browser checks pass: 20 legacy booking/inspection checks and
+  29 certified cash checks. The latter book independent fees, record both custody
+  certificates, issue and pay three components, recover a lost payment response,
+  record the correction and show gross outstanding cash. Desktop and phone
+  screenshots were inspected. The 38 focused web checks and repository
+  verification group also pass.
+- The indexed-crude native regression passes after extraction of the shared
+  documented-cash ledger, raw command binder and operating-context reader.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --lng-certified-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --instrument-side-presentation`
+and `tools/run_preview.py --lng-cargo-check` with explicit stock PostgreSQL and
+SDK paths. Add `--browser-check --browser PATH` for the two owned browser suites.
+The native suite and browser assertions were qualified in separate runs.
+
+The [selected contract](lng-certified-cash.md) still bounds every initial
+payment date to the discharge-end UTC date or later. It does not implement
+completion-relative payment rules, off-spec acceptance, event pricing, in-term
+PV, inventory costing or shipping. Independent adversarial review covered
+authorization, temporal admission, immutable publication, numerical composition
+and the operating UI; the resulting publication and form-validation fixes have
+regression coverage.
+
+## Indexed crude transfers and assistant entry (D484)
+
+Local checks on 29 November 2026 extend checkout
+`41e1ad484982dc72c858ec3a5614296a62d520dc`. The owned disposable environment uses
+stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. These results do not activate production.
+
+- Managed indexed cash checks cover exact multi-obligation payment conservation,
+  duplicate targets, sign, currency, over-allocation and unchanged legacy cash.
+- Typed API and assistant workspace checks cover required/unknown fields,
+  exact decimal strings, mandatory approval, operating-date/cutoff scope and
+  preservation of the reviewed command identity.
+- Native checks cover one 16,000 transfer clearing the original 15,000 remainder
+  and 1,000 adjustment, cross-trade refusal, competing payments, separate credit
+  application, retained payment history and cash-neutral physical quantity.
+- Populated upgrades retain fixed-price and indexed payment rows, immutable
+  program bytes and raw pre-upgrade command outcomes, including uppercase UUIDs
+  and numeric JSON amounts. Guard probes refuse changed predecessor bodies,
+  owners, configuration, privileges and execution flags atomically.
+- The real assistant provider fixture runs typed discovery, a captured working
+  preview, proposal, approval, retry and a historical write refusal. A source
+  correction published after capture stays out of the preview and prevents
+  recording the old review.
+- Five focused browser tests pass. The full native browser workflow passes
+  25 checks covering Scheduling, stale first-final source evidence, allocated
+  payment, lost response recovery, correction and refund.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-cash`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --crude-indexed-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --assistant-workspace` and
+`tools/run_preview.py --indexed-crude-check --browser-check` with explicit
+stock PostgreSQL, SDK and browser paths. The latter includes the populated
+upgrade and actual assistant tool path.
 
 ## Operating records as tables and storage facility overview (D483, local)
 

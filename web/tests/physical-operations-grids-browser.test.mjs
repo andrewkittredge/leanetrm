@@ -9,14 +9,17 @@ const trades=[trade('b','Beta book'),trade('a','Alpha book'),trade('c','Crude bo
 const facts={context:{contextId:'certificate',effectiveOn:'2021-01-15',knownAt:'2026-11-06T00:00:00Z'},asOf:'2021-01-15T08:00:00Z',positions:trades,total:3,nextOffset:null};
 const billing={expectedRevision:1,canWrite:true,profile:'gas_final_daily_fixed_cash_v1',roundingPolicy:'currency_minor_units_to_even_v1',quantityPolicies:['final_allocated_billing_v1'],correctionReasons:[],claims:[],determinations:[]};
 
-test('a cargo exposes retained delivery windows and explicit TBD capabilities through the common grid',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+test('a forecast-only cargo exposes retained delivery windows without enabling certified cash operations',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
  const cargo={...trades[0],instrumentType:'physical_lng',bookedQuantity:'49000',bookedUnit:'MMBtu'};
  const {delivery}=await import('./physical-interval-fixture.mjs');
  const cargoDelivery={...delivery,tradeId:cargo.tradeId,bindingId:cargo.bindingId,periodLabel:'Delivery window',tracks:[],attributes:[],selectionPolicy:'contractual_schedule_v1',capabilities:[{code:'lng_actuals',label:'Cargo actuals & reconciliation',implemented:false}],rows:delivery.rows.map(r=>({...r,heads:[],attributes:{},selected:r.contractual,selectedTrack:'contractual',sourceStatus:'contractual'}))};
- await evaluate(`(async()=>{const {setupPhysicalOperations}=await import('/physical-operations.js');const api=async path=>path==='physical/operations/directory'?${JSON.stringify({...facts,positions:[cargo],total:1})}:{head:{},physical:{},delivery:${JSON.stringify(cargoDelivery)}};
- window.desk=setupPhysicalOperations(document.querySelector('#host'),{api,act:async f=>f(),busy:()=>false,identity:()=> 'operator',context:()=>({snapshotId:'header',convention:'trading_workspace_v1',knowledgeMode:'current'}),zone:()=> 'UTC',permission:()=>true,changed(){}});await desk.load();document.querySelector('#physical-operations-tabs-delivery').click();await new Promise(r=>setTimeout(r,80));${settle}})()`);
+ await evaluate(`(async()=>{const {setupPhysicalOperations}=await import('/physical-operations.js');const api=async path=>{if(path==='physical/operations/directory')return ${JSON.stringify({...facts,positions:[cargo],total:1})};if(path==='trading/lng')return {head:{request:{profile:'fixed_gross_discharge_energy_v1'}},delivery:${JSON.stringify(cargoDelivery)}};throw Error('Unexpected read: '+path);};
+ window.desk=setupPhysicalOperations(document.querySelector('#host'),{api,act:async f=>f(),busy:()=>false,identity:()=> 'operator',context:()=>({snapshotId:'header',convention:'trading_workspace_v1',knowledgeMode:'current'}),zone:()=> 'UTC',permission:()=>true,changed(){}});await desk.open(${JSON.stringify({tradeId:cargo.tradeId,bindingId:cargo.bindingId,revision:cargo.revision,instrumentType:cargo.instrumentType,tab:'delivery'})});
+ const deadline=performance.now()+20000;while(document.querySelectorAll('[data-delivery=rows] .tabulator-row[data-row-key]').length!==2){if(performance.now()>deadline)throw Error(document.querySelector('#physical-operations-message').textContent||'Cargo rows did not draw.');await new Promise(r=>setTimeout(r,20));}})()`);
  assert.equal(await evaluate("document.querySelectorAll('[data-delivery=rows] .tabulator-row[data-row-key]').length"),2);
  assert.equal(await evaluate("document.querySelector('[data-delivery=capabilities]').textContent.includes('Cargo actuals & reconciliation · TBD')&&!document.querySelector('[data-operation]')"),true);
+ assert.equal(await evaluate("document.querySelector('#physical-operations-message').textContent"),'');
+ assert.equal(await evaluate("document.querySelector('#lng-cash-operations').hidden"),true);
 }));
 
 test('trade sorting and filtering keep exact identity, unfinished edits and header context',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async(evaluate,command)=>{
