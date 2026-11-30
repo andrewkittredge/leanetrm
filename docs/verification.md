@@ -49,6 +49,14 @@ binding had no lifecycle row for an occurrence outside its coverage
 | Check | Result |
 | --- | --- |
 | `tools/run_preview.py --check --gas-imbalance-check` | Passed, 101 printed checks; without 0440, 99 passed and the new check failed |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 2,987 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 149 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-charges-check` | Passed, 105 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 103 printed checks |
+| `tools/run_preview.py --check --gas-in-term-check` | Passed, 115 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
 Not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a
