@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 from uuid import uuid4
 from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 TRADES = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
 MONEY_BY_BOOK = {**TRADES, 'mode': 'pivot', 'groupBy': ['book'], 'measures': ['presentValue', 'executionPnl', 'tradeCount'],
@@ -61,7 +61,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql, data
     frame = next(f for f in client.call('workspace')['frames'] if f['at'].startswith('2020-12-15') and not f.get('ppaBundle'))
     context = {'snapshotId': frame['id'], 'convention': 'contract_lot_execution_pnl_v2', 'knowledgeMode': 'current'}
     contract = client.call('futures/catalog', context)['contracts'][0]
-    future = client.call('futures/book', {**context, **trade_booking(), 'operationId': str(uuid4()),
+    future = client.call('futures/book', {**context, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()),
         'bookId': book, 'curve': contract['curve'], 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '1', 'executionPrice': '2.9'})
 
     def runtime(sql):

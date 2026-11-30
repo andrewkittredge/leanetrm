@@ -14,6 +14,7 @@ from math import exp, sqrt
 from uuid import uuid4
 from preview_client import PreviewClient
 from check_futures_option_lifecycle import side_lots
+from preview_fixture import futures_brokers
 
 OPTION = 'futures_option_premium_v1'
 TRADING = 'trading_workspace_v1'
@@ -78,11 +79,11 @@ def run_checks(url, query, manifest, *, run_worker):
     def book_option(option, lots, premium, into=book, paid=PAYMENT_DATE):
         return action_clients[option['product']].call('options/book', {'operationId': str(uuid4()), **booking, 'convention': OPTION, 'bookId': into, 'series': option['series'], 'definitionRevisionId': option['definitionRevisionId'],
                                        **side_lots(lots), 'premium': premium, 'premiumPaymentDate': paid,
-                                       'premiumStyle': 'premium_paid_up_front', **parties})
+                                       'premiumStyle': 'premium_paid_up_front', **parties, **futures_brokers(parties)})
     futures_context = {**booking, 'convention': 'contract_lot_execution_pnl_v2'}
     crude = next(k for k in c.call('futures/catalog', futures_context)['contracts'] if k['curve'] == 'nymex_cl' and k['deliveryFrom'] == '2026-12-01')
     future = c.call('futures/book', {'operationId': str(uuid4()), **futures_context, 'bookId': book, 'curve': 'nymex_cl',
-                                     'contractId': crude['id'], 'definitionRevisionId': crude['definitionRevisionId'], 'lots': '1', 'executionPrice': crude['mark'], **parties})
+                                     'contractId': crude['id'], 'definitionRevisionId': crude['definitionRevisionId'], 'lots': '1', 'executionPrice': crude['mark'], **parties, **futures_brokers(parties)})
     held = {'on': (book_option(on, '3', '0.125'), on, 3), 'lo': (book_option(lo, '-2', '1.25'), lo, -2), 'deep': (book_option(deep, '1', '1.000'), deep, 1)}
     # Another independent live series exercises the ordinary calibration scope.
     lapsing = next(o for o in catalog['options'] if o['product'] == 'nymex_lo' and o['right'] == 'call' and o['underlyingSeries'] == 'nymex_cl_20270201')

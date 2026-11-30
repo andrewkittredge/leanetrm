@@ -8,7 +8,7 @@ from assistant_context import Contexts, holding, waiting
 from assistant_fixture import Fixture
 from fake_model_provider import recording, stream, tool_use
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
+from preview_fixture import trade_booking, futures_brokers
 
 
 def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
@@ -250,7 +250,7 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
     trading = {'snapshotId': frame['id'], 'convention': 'contract_lot_execution_pnl_v2', 'knowledgeMode': 'current'}
     offer = owner.call('futures/catalog', trading)
     contract = next(c for c in offer['contracts'] if c['curve'] == 'future')
-    booked = owner.call('futures/book', {**trading, **trade_booking(), 'operationId': str(uuid4()), 'bookId': offer['books'][0]['id'],
+    booked = owner.call('futures/book', {**trading, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()), 'bookId': offer['books'][0]['id'],
         'curve': 'future', 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '2', 'executionPrice': '3.1', 'memo': 'Synthetic approved-format check'})
     format_command = {'operation': 'trade-formats.save_v1', 'inputJson': json.dumps({'body': {'tradeId': booked['tradeId'], 'role': 'trade',
         'expectedRevision': 0, 'format': {'money': 2, 'price': 4, 'quantity': 3, 'factor': 6}}, 'parameters': {}})}
@@ -327,7 +327,7 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
     first_correction = owner.call('assistant/actions/authorize', correction_reference)
     check('retrying a correction replays the observation and frame identities', owner.call('assistant/actions/authorize', correction_reference) == first_correction)
 
-    owner.call('futures/book', {**trading, **trade_booking(), 'operationId': str(uuid4()), 'bookId': offer['books'][0]['id'],
+    owner.call('futures/book', {**trading, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()), 'bookId': offer['books'][0]['id'],
         'curve': 'future', 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '4', 'executionPrice': '3.2', 'memo': 'Synthetic post-pin fact'})
     owner.call(f"assistant/turns/{digest_turn['id']}/view", {'selection': 'latest_correction'})
     try:

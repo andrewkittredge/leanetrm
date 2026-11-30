@@ -88,6 +88,9 @@ const string malformed="The request is incomplete or malformed.";
 (int Status,string Code,string Message) Failure(Exception e,PathString apiPath,HttpContext context)=>e switch
 {
     MarketDataException m when m.Code=="desk_profile_changed"=>(409,m.Code,m.Message),
+    PostgresException p when p.SqlState=="42501" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)=>(403,p.MessageText,"Your current authority does not allow this commission operation."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)
+        =>(p.MessageText is "commission_stale" or "commission_request_conflict"?409:422,p.MessageText,CommissionSchedule.Error(p.MessageText)),
     PostgresException p when p.MessageText.StartsWith("desk_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "desk_stale" or "desk_request_conflict"?409:422,p.MessageText,BilateralDesk.Error(p.MessageText)),
     PostgresException p when apiPath.StartsWithSegments("/api/desk") && (p.SqlState.StartsWith("22",StringComparison.Ordinal)||p.SqlState.StartsWith("23",StringComparison.Ordinal))
@@ -360,6 +363,7 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("futures_",StringComparison.Ordinal) => (422,p.MessageText,"The trade request does not meet its explicit book, contract or execution terms."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "trade_booking_read_only" or "booking_human_required" => (422,p.MessageText,"Booking facts are server-owned and require the authenticated human workspace user."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="trade_party" => (422,p.MessageText,"Select available exact legal entity/counterparty versions."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText=="execution_brokers" => (422,p.MessageText,"Select a clearing broker version, an executing broker with its version or none, and open, close or no position effect."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="trade_annotation" => (422,p.MessageText,"Choose an available exact trader version; memo is limited to 4000 characters."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="historical_read_only" => (422,"historical_read_only","Return to working data before booking or amending."),
     TemporalException t when t.Code is "date_definition_conflict" or "schedule_conflict" => (409,t.Code,t.Message),
@@ -3185,6 +3189,21 @@ var optionStore=new FuturesOptionStore(database);
 api.MapPost("/options/catalog",(HttpContext c,FuturesReadRequest body)=>FuturesRead(c,body,optionStore.Catalog,expectedConvention:FuturesOptionStore.Convention));
 api.MapPost("/options/listings",(HttpContext c,OptionListingsRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("option_context","Supply the selected context."),
     (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>OptionListings.Read(connection,database,view,body,ct),ct),expectedConvention:FuturesOptionStore.Convention));
+api.MapPost("/futures/commissions/determine",(HttpContext c,CommissionDetermineRequest body)=>Locked(c,session=>{
+    if(session.MarketContext is not null||body.Context?.KnowledgeMode!="current")throw new MarketDataException("historical_read_only","Return to working data before determining commissions.");
+    return database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await CommissionDeterminations.Determine(connection,
+        database.Manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Determination,ct)),c.RequestAborted);
+}));
+// D494 broker commission schedule rows, maintained under the contracts officer's permission and read with the trades they price.
+api.MapPost("/commissions/schedule",(HttpContext c,CommissionScheduleRead body)=>TradingRead(c,
+    body.Context??throw new MarketDataException("commission_context","Supply the selected context."),
+    (connection,view,ct)=>tradeReads.ReadBound(connection,view,async()=>await CommissionSchedule.Directory(connection,database.Manifest,view,ct),ct)));
+api.MapPost("/commissions/schedule/save",(HttpContext c,CommissionRowCommand body)=>Locked(c,session=>{
+    if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before saving a commission row.");
+    var row=CommissionSchedule.Submission(body.Row,database.Manifest.ReferenceCatalogId,database.Manifest.ReferenceRevisionId);
+    return database.WithIdentity(Profile(session),"ManageAgreements",async(connection,ct)=>Results.Ok(await LifecycleNative.Read(connection,
+        "SELECT security.save_execution_commission_row($1,$2,$3::jsonb)::text",ct,database.Manifest.CatalogId,body.OperationId,row)),c.RequestAborted);
+}));
 // Option bookings and lifecycle events, written by a human under the booking authority; no agent tool writes them.
 Task<IResult> OptionWrite(HttpContext c,Guid snapshot,Func<NpgsqlConnection,InputFrame,CancellationToken,Task<JsonElement>> write)=>Locked(c,async session=>
 {

@@ -20,7 +20,7 @@ from assistant_fixture import Fixture
 from check_provider_tests import HOLDERS, KEY, Worker, released
 from fake_model_provider import recording, stream, tool_use
 from preview_client import initial_frame
-from preview_fixture import REV, trade_booking
+from preview_fixture import REV, trade_booking, futures_brokers
 
 ASK, STOP, GRANTS = 'assistant/turns/ask', 'assistant/turns/stop', 'assistant/grants'
 INPUTS = 'SELECT count(*) FROM assistant.turns WHERE input_known_at IS NOT NULL;'
@@ -224,7 +224,7 @@ def run_checks(url, query, psql, manifest, environment, log, fake, trap, admin, 
     trading = {'snapshotId': frame['id'], 'convention': FUTURES, 'knowledgeMode': 'current'}
     booking = trader.call('futures/catalog', trading)
     contract = next(c for c in booking['contracts'] if c['curve'] == 'future')
-    booked = trader.call('futures/book', {**trading, **trade_booking(), 'operationId': str(uuid4()), 'bookId': booking['books'][0]['id'],
+    booked = trader.call('futures/book', {**trading, **trade_booking(), **futures_brokers(trade_booking()), 'operationId': str(uuid4()), 'bookId': booking['books'][0]['id'],
                                           'curve': 'future', 'contractId': contract['id'], 'definitionRevisionId': contract['definitionRevisionId'], 'lots': '2', 'executionPrice': '3.1',
                                           'memo': 'Synthetic tool check trade'})['tradeId']
     swapping = {**trading, 'convention': SWAPS}

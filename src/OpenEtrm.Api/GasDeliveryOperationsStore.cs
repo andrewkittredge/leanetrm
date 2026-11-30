@@ -63,7 +63,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         await using var q = ScheduleStore.Command(c, "SELECT security.gas_service_source($1,$2,$3,$4)::text", database.Manifest.CatalogId, obligation, day, at);
         return JsonSerializer.Deserialize<JsonElement>((string)(await q.ExecuteScalarAsync(ct))!);
     }
-    // A balance has no source on a day its account's obligation does not deliver (D496).
+    // A balance has no source on a day its account's obligation does not deliver (D498).
     async Task<JsonElement> DaySource(NpgsqlConnection c, Guid obligation, DateOnly day, DateTimeOffset at, CancellationToken ct)
     {
         await using var q = ScheduleStore.Command(c, "SELECT security.gas_service_day_source($1,$2,$3,$4)::text", database.Manifest.CatalogId, obligation, day, at);

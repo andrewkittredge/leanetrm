@@ -11,6 +11,7 @@ public sealed record FuturesEditorRequest(FuturesReadRequest Context,Guid TradeI
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record FuturesAmendRequest(Guid OperationId,Guid SnapshotId,Guid TradeId,int ExpectedRevision,Guid BookId,string? Curve,Guid ContractId,
     string? Lots,string? ExecutionPrice,string? ExecutedAt,string? EffectiveAt,string? Reason,string? Convention,string? AmendmentConvention,string? KnowledgeMode,Guid? TraderId=null,int? TraderRevision=null,string? Memo=null,string? TradeDate=null,Guid? LegalEntityId=null,int? LegalEntityRevision=null,Guid? CounterpartyId=null,int? CounterpartyRevision=null,
+    Guid? ClearingBrokerId=null,int? ClearingBrokerRevision=null,Guid? ExecutingBrokerId=null,int? ExecutingBrokerRevision=null,string? PositionEffect=null,
     [property:System.Text.Json.Serialization.JsonRequired] Guid DefinitionRevisionId=default);
 
 public sealed partial class FuturesStore
@@ -18,14 +19,14 @@ public sealed partial class FuturesStore
     public const string AmendmentConvention="unprocessed_futures_booking_amendment_v1";
     private async Task<ImmutableArray<JsonElement>> RevisionRows(NpgsqlConnection connection,Guid? trade,bool history,CancellationToken ct,ImmutableHashSet<Guid>? trades=null)
     {
-        var rows=await PreviewDatabase.Rows(connection,"""
+        var rows=await PreviewDatabase.Rows(connection,$"""
             WITH selected AS(
               SELECT r.*,row_number() OVER(PARTITION BY r.trade_id ORDER BY r.revision DESC) AS position
               FROM trading.trade_revisions r WHERE r.catalog_id=$1 AND($2::uuid IS NULL OR r.trade_id=$2)
             )
             SELECT row_to_json(value)::text FROM(
               SELECT t.catalog_id,t.id AS trade_id,facts.booker_id,facts.booker_version,facts.booker_name,facts.booker_login,facts.executed_at AS booked_at,facts.trade_date AS booking_date,facts.implementation AS booking_implementation,facts.label_captured_at AS booker_label_captured_at,p.book_id,p.binding_id,p.instrument_id,p.lots,p.execution_price,p.execution_at AS effective_at,p.settlement_state,
-                p.trade_date,p.legal_entity_id,p.legal_entity_revision,p.counterparty_id,p.counterparty_revision,le.code AS legal_entity_code,le.name AS legal_entity_name,cp.code AS counterparty_code,cp.name AS counterparty_name,p.trader_id,p.trader_revision,p.memo,trdr.code AS trader_code,trdr.name AS trader_name,tr.reference_number AS trade_reference,ir.reference_number AS instrument_reference,p.revision,p.previous_revision,p.event_id,p.event_schema,p.event_kind,p.effective_at AS revision_effective_at,p.reason,k.known_from AS recorded_at,
+                p.trade_date,p.legal_entity_id,p.legal_entity_revision,p.counterparty_id,p.counterparty_revision,le.code AS legal_entity_code,le.name AS legal_entity_name,cp.code AS counterparty_code,cp.name AS counterparty_name,{ExecutionBrokers.Columns},p.trader_id,p.trader_revision,p.memo,trdr.code AS trader_code,trdr.name AS trader_name,tr.reference_number AS trade_reference,ir.reference_number AS instrument_reference,p.revision,p.previous_revision,p.event_id,p.event_schema,p.event_kind,p.effective_at AS revision_effective_at,p.reason,k.known_from AS recorded_at,
                 s.market_binding_id AS side_id,1 AS coefficient,s.definition_revision_id,s.curve_code,s.contract_id,s.implementation,s.reference_catalog_id,s.reference_revision_id,s.series_code,
                 t.publication_order AS trade_publication,p.publication_order AS binding_publication
               FROM selected p JOIN trading.trades t ON(t.catalog_id,t.id)=(p.catalog_id,p.trade_id)
@@ -33,6 +34,7 @@ public sealed partial class FuturesStore
               LEFT JOIN trading.legal_entities le ON(le.catalog_id,le.id,le.revision)=(p.catalog_id,p.legal_entity_id,p.legal_entity_revision)
               LEFT JOIN trading.counterparties cp ON(cp.catalog_id,cp.id,cp.revision)=(p.catalog_id,p.counterparty_id,p.counterparty_revision)
               LEFT JOIN trading.traders trdr ON(trdr.catalog_id,trdr.id,trdr.revision)=(p.catalog_id,p.trader_id,p.trader_revision)
+              {ExecutionBrokers.Joins("p")}
               JOIN trading.trade_references tr ON(tr.catalog_id,tr.trade_id)=(t.catalog_id,t.id)
               JOIN trading.instrument_references ir ON(ir.catalog_id,ir.instrument_id)=(p.catalog_id,p.instrument_id)
               JOIN trading.instruments i ON(i.catalog_id,i.id)=(p.catalog_id,p.instrument_id)
@@ -47,9 +49,11 @@ public sealed partial class FuturesStore
         return rows;
     }
 
+    private static ExecutionBrokerSubmission Brokers(FuturesAmendRequest body)=>
+        new(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect);
     private static int Revision(JsonElement row)=>int.Parse(row.Text("revision"),System.Globalization.CultureInfo.InvariantCulture);
     private object State(JsonElement row)=>new{
-        booking=TradeParties.State(manifest.CatalogId,row),bookingFacts=TradeAnnotations.Facts(row),traderId=row.Id("booker_id"),traderRevision=int.Parse(row.Text("booker_version"),System.Globalization.CultureInfo.InvariantCulture),trader=row.Text("booker_name"),traderCode=row.Text("booker_login"),memo=row.OptionalText("memo"),tradeId=row.Id("trade_id"),tradeReference=TradingReference.Trade(row),instrumentReference=TradingReference.Instrument(row),revision=Revision(row),bookId=row.Id("book_id"),bindingId=row.Id("binding_id"),instrumentId=row.Id("instrument_id"),canonicalInstrumentId=ContractIdentity.Futures(new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("series_code"))),
+        booking=TradeParties.State(manifest.CatalogId,row),brokers=ExecutionBrokers.State(row),bookingFacts=TradeAnnotations.Facts(row),traderId=row.Id("booker_id"),traderRevision=int.Parse(row.Text("booker_version"),System.Globalization.CultureInfo.InvariantCulture),trader=row.Text("booker_name"),traderCode=row.Text("booker_login"),memo=row.OptionalText("memo"),tradeId=row.Id("trade_id"),tradeReference=TradingReference.Trade(row),instrumentReference=TradingReference.Instrument(row),revision=Revision(row),bookId=row.Id("book_id"),bindingId=row.Id("binding_id"),instrumentId=row.Id("instrument_id"),canonicalInstrumentId=ContractIdentity.Futures(new(new(row.Id("reference_catalog_id"),row.Id("reference_revision_id")),row.Text("series_code"))),
         definitionRevisionId=row.Id("definition_revision_id"),curve=row.Text("curve_code"),contractId=row.Id("contract_id"),lots=row.Text("lots"),executionPrice=row.Text("execution_price"),
         executedAt=row.Text("booked_at"),economicEffectiveAt=row.Text("effective_at"),effectiveAt=row.Text("revision_effective_at"),recordedAt=row.Text("recorded_at"),
         eventId=row.Id("event_id"),eventSchema=row.Text("event_schema"),kind=row.Text("event_kind"),reason=row.Text("reason"),settlement=row.Text("settlement_state")};
@@ -69,7 +73,8 @@ public sealed partial class FuturesStore
         var codes=inputs.Data.Definitions["curves"].Select(c=>c.Text("code")).ToHashSet(StringComparer.Ordinal);
         var catalog=new{kind="priced_contracts",directory.Books,directory.BookingActor,directory.LegalEntities,directory.Counterparties,
             contracts=Contracts(inputs.Data,inputs.Frame,codes,await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(inputs.Data),ct)),convention=manifest.FuturesConvention};
-        return new{lifecycleEligible,state=State(state),history=rows.OrderBy(Revision).Select(State),catalog,amendmentConvention=AmendmentConvention};
+        return new{lifecycleEligible,state=await CommissionDeterminations.WithState(connection,manifest.CatalogId,tradeId,selected,State(state),ct),
+            history=rows.OrderBy(Revision).Select(State),catalog,amendmentConvention=AmendmentConvention};
     }
 
     private sealed record AmendmentPlan(Trade Before,Trade After,DateTimeOffset EffectiveAt,string Reason);
@@ -105,7 +110,8 @@ public sealed partial class FuturesStore
         if(execution.ExecutedAt>effective)throw Error("futures_execution","Execution must be no later than the amendment's effective instant.");
         await TradeAnnotations.Validate(connection,manifest.CatalogId,body.TraderId,body.TraderRevision,body.Memo,execution.ExecutedAt,ct);
         var booking=await TradeParties.Resolve(connection,manifest.CatalogId,TradeParties.Payload(body.TradeDate,body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),execution.ExecutedAt,ct);
-        if(body.BookId==before.BookId&&same&&execution.Lots(position.Quantity)==priorExecution.Lots(prior.Quantity)&&execution.ExecutionPrice==priorExecution.ExecutionPrice&&execution.ExecutedAt==priorExecution.ExecutedAt&&TradeAnnotations.Same(current,body.TraderId,body.TraderRevision,body.Memo)&&TradeParties.Same(current,TradeParties.Payload(body.TradeDate,body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision)))
+        await Brokers(body).Validate(connection,manifest.CatalogId,execution.ExecutedAt,ct);
+        if(body.BookId==before.BookId&&same&&execution.Lots(position.Quantity)==priorExecution.Lots(prior.Quantity)&&execution.ExecutionPrice==priorExecution.ExecutionPrice&&execution.ExecutedAt==priorExecution.ExecutedAt&&TradeAnnotations.Same(current,body.TraderId,body.TraderRevision,body.Memo)&&TradeParties.Same(current,TradeParties.Payload(body.TradeDate,body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision))&&Brokers(body).Same(current))
             throw Error("futures_no_change","Change at least one supported booking term before previewing an amendment.");
         return new(before,new(before.Id,body.BookId,[position],booking),effective,body.Reason.Trim());
     }
@@ -146,11 +152,15 @@ public sealed partial class FuturesStore
         TradeAnnotations.RequireServerFacts(body.ExecutedAt,body.TraderId,body.TraderRevision,body.TradeDate);
         Convention(body.Convention);
         await using var command=ScheduleStore.Command(connection,
-            "SELECT security.amend_futures_with_parties($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::numeric,$13::numeric,$14,$15,$16,$17,$18,$19,$20::jsonb)::text",
+            "SELECT security.amend_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::numeric,$13::numeric,$14,$15,$16,$17,$18,$19,$20::jsonb,$21::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.TradeId,body.ExpectedRevision,body.BookId,data.DefinitionRevision.RevisionId,Text(body.Curve),body.ContractId,
             frame.At,SchedulePreview.ParseAt(body.EffectiveAt),DBNull.Value,ExactDecimal.Parse(Text(body.Lots)).ToString(),
-            ExactDecimal.Parse(Text(body.ExecutionPrice)).ToString(),Text(body.Reason).Trim(),body.Convention!,body.AmendmentConvention??"",DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
+            ExactDecimal.Parse(Text(body.ExecutionPrice)).ToString(),Text(body.Reason).Trim(),body.Convention!,body.AmendmentConvention??"",DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),
+            Brokers(body).Json());
         if(body.KnowledgeMode!="current")throw Error("futures_amendment","Amendments require current working data.");
-        return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
+        // The amendment reverses earlier fees and determines the new revision's, in the same transaction.
+        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Amendment,ct);
+        return outcome;
     }
 }

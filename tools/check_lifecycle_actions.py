@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 from check_reference_editing import main
 from exchange_fixture import fixture as exchange
-from preview_fixture import catalogue_fixture, trade_booking, fixture as baseline
+from preview_fixture import catalogue_fixture, trade_booking, fixture as baseline, futures_brokers_sql
 from check_futures_margin_adoption import successor_grants
 
 
@@ -121,7 +121,7 @@ def checks(query,manifest):
     for role,table in [('legalEntity','legal_entities'),('counterparty','counterparties')]:
         row=query(f"SELECT id::text||'|'||revision::text FROM trading.{table} WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;").split('|')
         parties[role+'Id'],parties[role+'Revision']=row[0],int(row[1])
-    booked=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
     mark=query(f"SELECT c.id FROM market_data.contracts c JOIN market_data.curve_members cm ON(cm.catalog_id,cm.revision_id,cm.contract_id)=(c.catalog_id,c.revision_id,c.id) WHERE(c.catalog_id,c.revision_id,cm.curve_code)=('{catalog}','{manifest['revisionId']}','nymex_ng') ORDER BY c.expiry_at DESC LIMIT 1;")
     delivery_from,delivery_to=query(f"SELECT delivery_from::text||'|'||delivery_to::text FROM market_data.contracts WHERE(catalog_id,revision_id,id)=('{catalog}','{manifest['revisionId']}','{future}');").split('|')
     # This synthetic template explicitly selects UTC delivery boundaries and
@@ -242,7 +242,7 @@ def checks(query,manifest):
                       dueAt=(first_daily+timedelta(microseconds=i)).isoformat().replace('+00:00','Z'),phase='daily') for i in range(16383)]
     large={**margin,'id':str(uuid4()),'occurrences':occurrences+margin['occurrences']}
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{lit({**save,'operationId':str(uuid4()),'policy':large})});",'editor')
-    budget=json.loads(call(f"SELECT security.book_futures_option('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',5,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)})::text;"))
+    budget=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',5,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit({**profile,'operationId':str(uuid4()),'tradeId':budget['tradeId'],'marginPolicyId':large['id']})});")
     for version in range(5):
         partial={**request,'operationId':str(uuid4()),'context':{**request['context'],'contextId':capture()},

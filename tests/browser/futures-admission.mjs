@@ -25,7 +25,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   const source=await evaluate('window.__sourceFirstTrading');
   await check('a supplied actual first-trading instant is displayed as its own source fact',`(()=>{const rows=[...document.querySelectorAll('#futures-contract-terms .side-term')];return rows.find(row=>row.querySelector('dt').textContent.startsWith('Actual first trading'))?.querySelector('dd').textContent===${JSON.stringify(displayInstant(source,'UTC'))}&&rows.some(row=>row.querySelector('dt').textContent.startsWith('Trading eligibility from'));})()`);
   await set('#futures-lots','1');await set('#futures-execution','2.9');
-  await evaluate("for(const id of ['futures-book','futures-legal-entity','futures-counterparty']){const choice=document.getElementById(id);choice.selectedIndex=1;choice.dispatchEvent(new Event('input',{bubbles:true}));}window.__rejectAdmissionBooking=true");
+  await evaluate("for(const id of ['futures-book','futures-legal-entity','futures-counterparty','futures-clearing-broker']){const choice=document.getElementById(id);choice.selectedIndex=1;choice.dispatchEvent(new Event('input',{bubbles:true}));}window.__rejectAdmissionBooking=true");
   await submit('#futures-form');
   await check('a definitive admission rejection does not create an uncertain booking retry',"window.__admissionBookCommands.length===1&&!document.querySelector('#error').hidden&&document.querySelector('#error').textContent.includes('Trading eligibility')&&document.querySelector('#futures-pending').hidden");
   await evaluate('window.__unknownBookingOutcome=true');await submit('#futures-form');

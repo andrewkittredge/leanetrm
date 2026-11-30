@@ -1,4 +1,4 @@
--- D497: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
+-- D499: a running amendment carries exercise and daily quantity rights. Each binding keeps the exercise groups and swing
 -- days its coverage holds and records elections only for them. The amendment refuses an exercise group, or a swing period
 -- coupled by a total or a changed-day count, that holds days on both sides of the effective day, and an election that is
 -- not withdrawn, with the withdrawal in force at the amendment's instant, for a day or group the new terms would take over.
@@ -23,7 +23,7 @@ END$keys$;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
-  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','bd7423ee16c4bb69a3d190150e451eb1f6743c3f554d1bf7331f5ec84fcc5361',jsonb_build_array(
+  ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','073a68ba4b0a0667e80f86dc82291af8b0901bc363e6484327fedbe4e3b7c3a7',jsonb_build_array(
     jsonb_build_array($b$ IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b WHERE
    EXISTS(SELECT 1 FROM trading.gas_exercise_rights x WHERE(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)) OR
    EXISTS(SELECT 1 FROM trading.gas_swing_rights x WHERE(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)))
@@ -31,7 +31,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
   OR EXISTS(SELECT 1 FROM trading.gas_swing_elections e WHERE(e.catalog_id,e.trade_id)=(catalog,trade))
  THEN RETURN 'gas_amendment_rights';END IF;
 $b$,
-     $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D497). One exercise decision, and one
+     $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D499). One exercise decision, and one
  -- swing total or changed-day count, binds every day of its period, so a period with days on both sides cannot be divided.
  IF EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b
    JOIN trading.gas_exercise_groups g ON(g.catalog_id,g.instrument_id)=(b.catalog_id,b.instrument_id)

@@ -42,7 +42,7 @@ public sealed record SwingQuantityRight(
     [IdentityField] public ImmutableArray<SwingPeriodLimits> Stated { get; init; } = [];
     internal bool StatesPeriods => HasTotal && TotalBasis == PerPeriod || ChangeCount.HasValue;
 
-    // The days a binding governs (D497), or none of the right when it holds none of its days. A period its coverage cuts
+    // The days a binding governs (D499), or none of the right when it holds none of its days. A period its coverage cuts
     // takes the binding's stated share (D500); one coupled by a per-period total or a changed-day count refuses without it.
     public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage, ImmutableArray<SwingPeriodLimits> shares = default)
     {

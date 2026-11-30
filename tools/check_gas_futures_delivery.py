@@ -6,6 +6,7 @@ from uuid import uuid4
 from check_reference_editing import main
 from check_futures_physical_delivery import fixture, checks as physical_checks
 from check_lifecycle_actions import upgrade_checks as common_upgrade_checks
+from preview_fixture import futures_brokers_sql
 
 
 def upgrade_checks(query,migration):
@@ -196,8 +197,8 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     booking=dict(legalEntityId=account_row['legal_entity_id'],legalEntityRevision=account_row['legal_entity_revision'],counterpartyId=party,counterpartyRevision=1)
     profile=json.loads(query(f"SELECT to_jsonb(p) FROM settlement_data.futures_delivery_profiles p WHERE(catalog_id,id,revision)=('{catalog}','{link['profile_id']}',{link['profile_revision']});"))
-    booked=json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{account_row['book_id']}','{manifest['revisionId']}',"
-        f"'nymex_ng','{profile['contract_id']}','2026-10-16T14:00:00Z',NULL,-2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)})::text;"))
+    booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{account_row['book_id']}','{manifest['revisionId']}',"
+        f"'nymex_ng','{profile['contract_id']}','2026-10-16T14:00:00Z',NULL,-2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     adoption=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,policyId=link['policy_id'],policyRevision=link['policy_revision'],
         contextId=capture('2026-10-16'),asOf='2026-10-16T16:00:00.000000Z',adoption='native_execution_inception_v1')
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")

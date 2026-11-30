@@ -118,7 +118,7 @@ public sealed partial class TradingBlotter(PreviewDatabase database,FuturesStore
   [..summaries.Select(summary=>new Summary(summary,Groups(summary,rows)))];
  internal sealed record Work(int SwapTrades,int SwapValuations,int SupplementalMarketLoads);
  private sealed record Report(FuturesBlotterView View,string PivotNumericalPolicy,List<JsonObject> Groups,
-  List<JsonObject> Holdings,int EvaluatedContracts,JsonNode? Totals,Work Work,bool HasSwaps,string Convention,int UnvaluedPositions);
+  List<JsonObject> Holdings,int EvaluatedContracts,JsonNode? Totals,Work Work,bool HasSwaps,string Convention,int UnvaluedPositions,object Commissions);
  // D220: valuation measures add only positions the selected close values; booked facts count every position.
  private static bool Valuation(string measure)=>measure is "presentValue" or "executionPnl"||PriceMeasures.TryGetValue(measure,out var price)&&price.Field=="mark";
  private static string? Text(JsonObject row,string key)=>row[key]?.GetValue<string>();
@@ -140,7 +140,7 @@ public sealed partial class TradingBlotter(PreviewDatabase database,FuturesStore
  private static int Unvalued(IEnumerable<JsonObject> selected)=>selected.Where(r=>!Valued(r)).Select(r=>Text(r,"tradeId")).Distinct().Count();
  internal static object Project(FuturesBlotterView view,List<JsonObject> rows,int evaluatedContracts,JsonNode? totals,Work work)=>
   new Report(view,"typed_partitioned_trade_totals_v1",view.Mode=="pivot"?Groups(view,rows):[],rows,evaluatedContracts,totals,work,
-   rows.Any(r=>Text(r,"instrumentType")=="financial_swap"),Convention,Unvalued(rows));
+   rows.Any(r=>Text(r,"instrumentType")=="financial_swap"),Convention,Unvalued(rows),CommissionLines.Totals(rows,Json));
  internal static List<JsonObject> Groups(FuturesBlotterView view,List<JsonObject> rows)
  {
   var groups=new List<JsonObject>();

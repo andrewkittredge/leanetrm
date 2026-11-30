@@ -462,7 +462,7 @@ retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
 
-An imbalance cash-out runs on across an amendment (D494). Each binding values
+An imbalance cash-out runs on across an amendment (D497). Each binding values
 its own gas days from the statements of its obligation's service accounts,
 including an account the amendment carried onto it (D481). A successor
 continues a month-to-date balance from a carried account's statement for the
@@ -475,7 +475,7 @@ month the effective day cuts is settled once by each binding, for its own days:
 settles, which a trade with one binding may omit. Settled cash for a day on or
 after the effective day refuses the amendment as any recorded payment does.
 
-Exercise and daily quantity rights run on across an amendment (D497). Each
+Exercise and daily quantity rights run on across an amendment (D499). Each
 binding keeps the exercise groups and swing days its coverage holds, with their
 elections, and records new elections only for them; the successor's restated
 right takes the days its own schedule derives from the effective day. A

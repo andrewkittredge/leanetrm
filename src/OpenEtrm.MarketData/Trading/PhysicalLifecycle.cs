@@ -101,7 +101,7 @@ public sealed record DeliveryDayCoverage
     public bool Contains(DateOnly day)=>From<=day&&day<To;
     // Whether the half-open gas days [from, to) lie on both sides of an edge of the coverage.
     internal bool Cuts(DateOnly from,DateOnly to)=>from<To&&From<to&&(from<From||To<to);
-    // One exercise decision, or one swing total or changed-day count, binds all the days of its period (D497).
+    // One exercise decision, or one swing total or changed-day count, binds all the days of its period (D499).
     internal static MarketDataException CutRight()=>new("physical_lifecycle_coverage",
         "A binding governs whole exercise groups and whole swing periods coupled by a total or a changed-day count.");
 }

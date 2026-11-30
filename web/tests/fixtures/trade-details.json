@@ -1,6 +1,7 @@
 {
  "future": {
   "state": {
+   "brokers": null,
    "booking": {
     "tradeDate": "2026-10-24",
     "legalEntityId": "d4000000-0000-0000-0000-000000000001",

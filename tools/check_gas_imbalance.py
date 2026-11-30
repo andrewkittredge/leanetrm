@@ -273,7 +273,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         pnl_checks()
     except (AssertionError, RuntimeError, KeyError) as error:
         failures.append('cash-out P&L: ' + str(error))
-    # A running amendment carries the cash-out (D494): each binding values and settles its own days of the month.
+    # A running amendment carries the cash-out (D497): each binding values and settles its own days of the month.
     def amendment_checks():
         from check_gas_running_amendment import RUNNING
         second = {**before, 'snapshotId': initial_frame(c.call('workspace'), '2021-01-02')['id']}
@@ -497,7 +497,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         edge('a cash-out that starts on the effective day leaves its opening month unassessed', started_cashout)
         # Service terms may hold a day their obligation's side does not deliver. A read of that day states the account's balance
         # unassessed with its reason, and a read of another trade is not refused because of it. An operation on that day, and
-        # a source missing for any other reason, still refuse (D496).
+        # a source missing for any other reason, still refuse (D498).
         def undelivered_day():
             early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}
             gas = {**body['physicalSides'][0], 'deliveryFrom': '2021-01-03', 'deliveryTo': '2021-01-05'}
@@ -519,7 +519,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                 return runtime_query(query, manifest, f"SELECT(security.gas_service_day_source('{cat}','{obligation}','2021-01-01','{as_of}') IS NULL)::text;", commit=False).splitlines()[-1]
             answered = day_source('2021-01-05T08:00:00Z')
             assert answered == 'true', answered
-            # Before the trade's head is in effect the obligation has no source for any reason D496 names: it refuses as before.
+            # Before the trade's head is in effect the obligation has no source for any reason D498 names: it refuses as before.
             try:
                 day_source('2020-01-01T00:00:00Z')
             except RuntimeError as error:
