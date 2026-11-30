@@ -1,10 +1,14 @@
 # Delivery plan and acceptance criteria
 
+D488 shows a gas payment occurrence across every binding it touches: the days
+each binding holds and what its payments allocate, with the suggested split and
+the allocated total worked out in the backend. What is still owed stays in the
+valuation.
+
 D485 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
-again unchanged from the effective day. Remaining, in order: a backend view of
-a payment across a binding's edge, an imbalance cash-out across an amendment,
-then exercise and swing rights.
+again unchanged from the effective day. Remaining, in order: an imbalance
+cash-out across an amendment, then exercise and swing rights.
 
 D483 lists the operating consumers' records (physical facilities, transport
 capacity, route plans and delivery scopes) in a searchable, sortable table in

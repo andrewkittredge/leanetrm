@@ -2544,6 +2544,10 @@ api.MapPost("/gas/quantities/record",(HttpContext c,GasDailyWriteRequest body)=>
 var gasPayments=new GasPaymentStore(database);
 api.MapPost("/gas/payments/read",(HttpContext c,GasPaymentReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Read(connection,view.CalculationFrame,body,view.Working,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/split",(HttpContext c,GasPaymentSplitRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Split(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
+api.MapPost("/gas/payments/review",(HttpContext c,GasPaymentReviewRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_payment_context","Supply the selected payment context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasPayments.Review(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
 api.MapPost("/gas/payments/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>Results.Ok(await gasPayments.Status(connection,body.OperationId,ct)),c.RequestAborted)));
 api.MapPost("/gas/payments/record",(HttpContext c,GasPaymentRecordRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
  if(body.Context is null)throw new MarketDataException("gas_payment_context","Supply the selected payment context.");
