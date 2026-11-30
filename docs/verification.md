@@ -13,6 +13,132 @@ workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) recor
 deployment evidence; the newer D470–D472, D475 to D477, D480, D481 and D483 checks below qualify committed capability
 that was not yet deployed there.
 
+## Crude/LNG cash with Side schedule tables (D482, D484–D485)
+
+On 29 November 2026, integration commit `3b57d3a1` combines the cash changes
+with Side schedule tables at `1a9a9749` and master through `cd081c93`.
+The LNG editor retains readable reference labels and certified cash entry.
+The cash decisions are D484 and D485; D482 remains the schedule-table decision.
+
+Using stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13
+and Chrome for Testing 158.0.8127.88 on macOS arm64:
+
+- API and web builds pass; the managed core suite reports 813 checks passed.
+- Targeted LNG/crude command, assistant workspace, instrument Side presentation
+  and generic schedule reader checks pass.
+- All 73 focused web tests pass with no skips, including Side schedule tables,
+  retained context, cash forms and uncertain-command recovery.
+- Both complete native preview runs pass on separate owned disposable
+  databases: `--lng-cargo-check --browser-check` includes 51 browser checks;
+  `--indexed-crude-check --browser-check` includes 25. These runs also cover
+  populated upgrades, historical admission, current authority, retained worker
+  valuation, assistant commands and cash corrections.
+- The repository verification group passes. No full combined CI run is
+  represented by these local results.
+
+Integration review added the shared filterable history grids with 25-row pages,
+record evidence and separate document/payment child rows. A browser regression
+first failed on the missing filter controls, then on nonnumeric amount filters;
+it now passes paging through 55 certificates, filtering to one record, opening
+its evidence and selecting an allocation by an exact numeric range. All 39
+cash-focused web checks pass. The physical schedule check also requests backend
+totals for each Side, comparing them with the exact signed rows in the retained
+context. Native LNG/crude runs, including their 51/25 browser checks, pass with
+these integration checks. Desktop and phone screenshots were inspected, and
+the independent review's findings are resolved.
+
+## Certified LNG cargo cash and operating screens (D485)
+
+Local checks on 29 November 2026 extend D484 at `bb8db2a4`, using stock
+PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. All database and browser resources are
+owned, disposable and synthetic. These results do not activate production.
+
+- The managed core suite passes 812 printed checks. New LNG cases independently
+  calculate the 980-to-982-tonne correction: 49,100 MMBtu, cargo −491,000,
+  unchanged freight −20,000, handling −4,910 and total adjustment −1,010.
+  New and retained four-Side instruments both value to 24,100 before loading;
+  fixed freight retains the literal 20,000 and an exact 1/49,000 membership.
+- Typed command, assistant workspace and saved-Side presentation checks pass.
+  Direct-energy certificate discovery permits an explicitly null conversion;
+  saved fee Sides retain their independent signs and rational quantity ratios.
+- Native populated upgrades preserve legacy rows, retained program bytes,
+  original booking responses and pre-upgrade historical reads. Altered
+  predecessor definitions, owners, configuration or privileges refuse.
+- Native actuals and cash checks cover separate load/discharge revision chains,
+  the N06 invoice/payment/correction path, a load-billed 500,000 sale with a
+  different discharge certificate, preserved forecast quantity, quality refusal,
+  historical reads, current authority and first-outcome replay. Concurrent
+  payment commands admit exactly one outcome; stale certificates, foreign
+  component allocations and later attachment of document children refuse.
+  Opposing 500 obligations remain gross until an explicit credit application
+  clears them, without changing external cash.
+- Both legacy and certified LNG instruments pass ordinary portfolio repricing,
+  selected-trade risk, independent symmetric shocks, immutable stress and queued
+  worker replay. Saved programs execute without the normalized term readers;
+  a later ambiguous mapping blocks new booking without changing the old pins.
+- The real assistant path with a synthetic provider passes typed discovery,
+  captured operating date/cutoff, preview, proposal, approval and exact retry.
+  Historical write preparation refuses, and a certificate published after the
+  question's cutoff invalidates the captured review.
+- All 49 native browser checks pass: 20 legacy booking/inspection checks and
+  29 certified cash checks. The latter book independent fees, record both custody
+  certificates, issue and pay three components, recover a lost payment response,
+  record the correction and show gross outstanding cash. Desktop and phone
+  screenshots were inspected. The 38 focused web checks and repository
+  verification group also pass.
+- The indexed-crude native regression passes after extraction of the shared
+  documented-cash ledger, raw command binder and operating-context reader.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --lng-certified-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --instrument-side-presentation`
+and `tools/run_preview.py --lng-cargo-check` with explicit stock PostgreSQL and
+SDK paths. Add `--browser-check --browser PATH` for the two owned browser suites.
+The native suite and browser assertions were qualified in separate runs.
+
+The [selected contract](lng-certified-cash.md) still bounds every initial
+payment date to the discharge-end UTC date or later. It does not implement
+completion-relative payment rules, off-spec acceptance, event pricing, in-term
+PV, inventory costing or shipping. Independent adversarial review covered
+authorization, temporal admission, immutable publication, numerical composition
+and the operating UI; the resulting publication and form-validation fixes have
+regression coverage.
+
+## Indexed crude transfers and assistant entry (D484)
+
+Local checks on 29 November 2026 extend checkout
+`41e1ad484982dc72c858ec3a5614296a62d520dc`. The owned disposable environment uses
+stock PostgreSQL 19.0, .NET SDK 10.0.402, Node 24.22.0, Python 3.13 and Chrome for
+Testing 158.0.8127.88 on macOS arm64. These results do not activate production.
+
+- Managed indexed cash checks cover exact multi-obligation payment conservation,
+  duplicate targets, sign, currency, over-allocation and unchanged legacy cash.
+- Typed API and assistant workspace checks cover required/unknown fields,
+  exact decimal strings, mandatory approval, operating-date/cutoff scope and
+  preservation of the reviewed command identity.
+- Native checks cover one 16,000 transfer clearing the original 15,000 remainder
+  and 1,000 adjustment, cross-trade refusal, competing payments, separate credit
+  application, retained payment history and cash-neutral physical quantity.
+- Populated upgrades retain fixed-price and indexed payment rows, immutable
+  program bytes and raw pre-upgrade command outcomes, including uppercase UUIDs
+  and numeric JSON amounts. Guard probes refuse changed predecessor bodies,
+  owners, configuration, privileges and execution flags atomically.
+- The real assistant provider fixture runs typed discovery, a captured working
+  preview, proposal, approval, retry and a historical write refusal. A source
+  correction published after capture stays out of the preview and prevents
+  recording the old review.
+- Five focused browser tests pass. The full native browser workflow passes
+  25 checks covering Scheduling, stale first-final source evidence, allocated
+  payment, lost response recovery, correction and refund.
+
+Run `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --crude-indexed-cash`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --crude-indexed-commands`,
+`dotnet run --project tests/OpenEtrm.Api.Checks -- --assistant-workspace` and
+`tools/run_preview.py --indexed-crude-check --browser-check` with explicit
+stock PostgreSQL, SDK and browser paths. The latter includes the populated
+upgrade and actual assistant tool path.
+
 ## Operating records as tables and storage facility overview (D483, local)
 
 Run on 29 November 2026 on macOS (Apple silicon) with .NET SDK 10.0.402,
@@ -8189,7 +8315,7 @@ was not checked by running each suite under delay.
 
 ## Bounded PPA pricing parallelism (2026-11-29, local)
 
-D484 overlaps independent Side-row preparation and assigns distinct instruments
+D486 overlaps independent Side-row preparation and assigns distinct instruments
 to at most four valuation sessions, capped further by the runtime's processor
 count. Largest admitted instrument workloads are assigned first; all bindings
 of one instrument stay together. Database reads, quantity preparation and
@@ -8222,7 +8348,21 @@ premise assertions, replacing its future-date assumption. Independent review
 covered mutable state, exact authority, context identity, cancellation, memory
 ownership, admission and the browser measurement protocol.
 
-The native comparison used unmodified master `ecf827e2` and frozen D484 Release
+Integration with master `785ca94f` preserves D484–D485 and their migrations.
+The Release build, targeted managed checks and 219 repository checks passed.
+The stock PostgreSQL 19 LNG upgrade, browser, cash and retained-worker suite
+also passed. Added transport checks require the independent 49,000 legacy and
+24,100 four-Side certified LNG values, comparing the complete ordinary,
+progressive and streamed workspaces at one retained context.
+
+A CI worker-memory sampler race was reproduced with failing checks: Linux can
+release resident pages before the child's exit status becomes available. The
+sampler now waits at most one second, within the existing workload deadline,
+to confirm exit after a positive sample followed by zero runnable memory. A
+still-live child, missing positive measurement or unsuccessful exit still
+fails qualification. All 15 sampler/oracle checks and independent review passed.
+
+The native comparison used unmodified master `ecf827e2` and frozen D486 Release
 binaries, .NET SDK 10.0.402/runtime 10.0.13, PostgreSQL 19.0 and Chrome
 158.0.8127.89. Client, API and database ran on one macOS 27.2.1 arm64 machine with
 14 logical processors and 48 GiB RAM. Both API processes used

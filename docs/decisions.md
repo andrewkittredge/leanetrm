@@ -4,6 +4,55 @@ Status: design record, not implementation evidence.
 The architecture is in [architecture.md](architecture.md); delivery scope is in
 [plan.md](plan.md).
 
+## D485 — Fixed-price certified LNG cargo cash
+
+Select the bounded [certified LNG cash contract](lng-certified-cash.md) alongside
+unchanged legacy forecast cargoes. Load and discharge certificates have separate
+revision chains; billable stage, explicit due instants, title/risk stage clauses,
+quantity policy and rounding are retained independently. Only conforming gross
+energy can determine cash. Valid other quality measurements remain facts.
+
+Cargo consideration, fixed freight and energy-based handling are independently
+signed Sides. Fixed freight uses an exact rational normalization to the unchanged
+booked forecast. Each certified component replaces its full entitlement and
+contributes the difference between successive rounded totals. Documents,
+conserved external-payment allocations and explicit credit applications reuse
+the documented cash rules established for indexed crude.
+
+Initial payment dates remain on or after the discharge-end UTC date, including
+load-billed sales, under the shared payment-date policy.
+Completion-relative due dates, title-driven inventory, event pricing and in-term
+PV are not selected by this contract. Certificate reads and cash operations use
+an explicit operating date/certified cutoff, immutable original-publication
+facts, first-outcome replay and current authority through ordinary UI/assistant
+operations. A changed certificate or operating head invalidates reviewed work.
+
+## D484 — Indexed crude transfers and reviewed assistant commands
+
+An external payment can allocate its signed amount to several documented open
+obligations of one trade's consideration Side. Each allocation has the payment's
+sign and currency, uses currency minor units, and cannot exceed its obligation.
+The nonzero allocations sum exactly to the external amount. Native admission
+records the parent and children in one publication; immutable relationship and
+conservation guards prevent later attachment. An allocated payment is one bank
+fact, while a credit application remains a separate noncash fact.
+
+Legacy single-target payments and raw command outcomes remain unchanged. New
+typed entry points validate closed fields after first-outcome lookup, so changing
+JSON binding cannot invalidate a previously accepted request.
+
+The assistant exposes the same read, preview and command operations with typed
+contracts. A physical cash question pins an explicit operating date without
+requiring a pricing frame. A working preview uses that exact captured knowledge
+cutoff; historical turns cannot prepare writes. Commands require approval and a
+fresh native comparison with the reviewed preview. Approval preserves the reviewed
+operation identity because it is part of that preview's digest.
+
+After a stale rejection, the screen retains the rejected preview solely to
+explain changed source identities when reviewing again. Any input, account,
+trade or context change clears that comparison. Equal price values with different
+source revisions remain visible changes. No browser calculation allocates money.
+
 Numbering note: two retained records use D271: the Blotter page-report layout in
 the requirements table (see [Blotter workbench](blotter-workbench.md)) and the
 later [fixed-volume physical crude decision](#d271--fixed-volume-physical-crude).
@@ -9052,7 +9101,7 @@ wide; each step's tooltip states its exact window. Allocations, the facility
 quantity ledger's own choice of ledger, and the gas day position are not yet
 tables. See [storage facility operations](storage-facility-operations.md).
 
-## D484 — Bounded PPA pricing workers within one admitted Blotter read
+## D486 — Bounded PPA pricing workers within one admitted Blotter read
 
 Selected 2026-11-29. Independent PPA calculation work may overlap after its
 authorized inputs have been read at the exact selected context. Database reads,

@@ -63,7 +63,7 @@ const entryPages={rec:'blotter_new_rec',none:'blotter_new_trade',futures:'blotte
 export function pageReport(state:PageState):PageReport{
   switch(state.page){
     case 'lifecycle':return {page:'lifecycle',selection:{}};
-    case 'physical-operations':return {page:'physical_operations',selection:{...(state.desk?{desk:state.desk}:{}),...state.physical}};
+    case 'physical-operations':return {page:'physical_operations',...(state.businessDate?{businessDate:state.businessDate}:{}),selection:{...(state.desk?{desk:state.desk}:{}),...state.physical}};
     case 'facilities':return state.facilitySection&&state.facilitySection!=='quantities'?{page:facilityPages[state.facilitySection],selection:{}}:
       {page:'facility_quantities',selection:state.businessDate?{ledgerId:state.facilityLedger??null}:{},...(state.businessDate?{businessDate:state.businessDate}:{})};
     case 'curve-definitions':return {page:'curve_definitions',selection:{}};

@@ -309,6 +309,8 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState is "23505" or "40001" && apiPath.StartsWithSegments("/api/tou-products") => (409,"tou_conflict","This TOU product changed or its code already exists. Reload before editing."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="ppa_conflict" => (409,p.MessageText,"The trade or operation changed. Reconcile its original request or current head."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("ppa_",StringComparison.Ordinal) => (422,p.MessageText,"The PPA operation does not meet its explicit terms, pins, coverage or limits."),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "lng_cash_conflict" or "lng_cash_context" or "lng_cash_preview_changed" => (409,p.MessageText,"The reviewed LNG certificate or cash head changed. Read the operating date again and review the current evidence."),
+    PostgresException p when p.SqlState is "23505" or "23514" or "23503" or "22P02" or "22003" or "22007" or "22008" or "P0002" && apiPath.StartsWithSegments("/api/lng/cash") => (422,"lng_cash_input","Supply complete supported certificate and cash fields with exact owned source identities."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="lng_conflict" => (409,p.MessageText,"This LNG operation already belongs to different terms or ownership."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("lng_",StringComparison.Ordinal) => (422,p.MessageText,"The LNG operation requires compatible exact physical, pricing, quantity and Incoterms terms. Preview the complete current terms again."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="crude_conflict" => (409,p.MessageText,"This crude operation already belongs to different terms or ownership."),
@@ -2347,18 +2349,44 @@ api.MapPost("/crude/book",(HttpContext c,PhysicalCrudeWriteRequest body)=>Locked
  },c.RequestAborted);
 }));
 
+var lngCash=new LngCargoCashStore(database);
+api.MapPost("/lng/cash/read",(HttpContext c,LngCashReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+ async(connection,ct)=>Results.Ok(await lngCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
+api.MapPost("/lng/cash/status",(HttpContext c,FuturesStatusRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",
+ async(connection,ct)=>Results.Ok(await lngCash.Status(connection,body.OperationId,ct)),c.RequestAborted)));
+MapLngCash<LngCertificateCommand>("certificate");
+MapLngCash<LngCashDeterminationCommand>("determination");
+MapLngCash<LngCashDocumentCommand>("document");
+MapLngCash<LngCashPaymentCommand>("payment");
+MapLngCash<LngCashCreditCommand>("credit_application");
+void MapLngCash<T>(string kind) where T:LngCashCommand
+{
+ api.MapPost("/lng/cash/"+kind+"/preview",(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>{body.Validate();return Results.Ok(await lngCash.Preview(connection,body.Raw,kind,session.MarketContext,ct));},c.RequestAborted)));
+ api.MapPost("/lng/cash/"+kind,(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+  if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
+  return Results.Ok(await lngCash.Save(connection,body.Raw,kind,ct,body.Validate));
+ },c.RequestAborted)));
+}
+
 var crudeLifecycle=new CrudeLifecycleStore(database);
 var crudeIndexedCash=new CrudeIndexedCashStore(database);
 api.MapPost("/crude/indexed/read",(HttpContext c,CrudeIndexedReadRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Read(connection,body,session.MarketContext,ct)),c.RequestAborted)));
-foreach(var indexedKind in new[]{"receipt","determination","document","payment","credit_application","fee_invoice","fee_payment"})
+MapCrudeIndexed<CrudeIndexedReceiptCommand>("receipt");
+MapCrudeIndexed<CrudeIndexedDeterminationCommand>("determination");
+MapCrudeIndexed<CrudeIndexedDocumentCommand>("document");
+MapCrudeIndexed<CrudeIndexedPaymentCommand>("payment");
+MapCrudeIndexed<CrudeIndexedCreditCommand>("credit_application");
+MapCrudeIndexed<CrudeIndexedFeeInvoiceCommand>("fee_invoice");
+MapCrudeIndexed<CrudeIndexedFeePaymentCommand>("fee_payment");
+void MapCrudeIndexed<T>(string kind) where T:CrudeIndexedCommand
 {
- var kind=indexedKind;
- api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
-  async(connection,ct)=>Results.Ok(await crudeIndexedCash.Preview(connection,body,kind,session.MarketContext,ct)),c.RequestAborted)));
- api.MapPost("/crude/indexed/"+kind,(HttpContext c,JsonElement body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
+ api.MapPost("/crude/indexed/"+kind+"/preview",(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadTrades",
+  async(connection,ct)=>{body.Validate();return Results.Ok(await crudeIndexedCash.Preview(connection,body.Raw,kind,session.MarketContext,ct));},c.RequestAborted)));
+ api.MapPost("/crude/indexed/"+kind,(HttpContext c,ReviewedCashRequest<T> body)=>Locked(c,session=>database.WithIdentity(Profile(session),"AmendTrade",async(connection,ct)=>{
   if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording operational facts.");
-  return Results.Ok(await crudeIndexedCash.Save(connection,body,kind,ct));
+  return Results.Ok(await crudeIndexedCash.Save(connection,body.Raw,kind,ct,body.Validate));
  },c.RequestAborted)));
 }
 api.MapPost("/crude/operations/read",(HttpContext c,PhysicalCrudeEditorRequest body)=>TradingRead(c,body.Context,
