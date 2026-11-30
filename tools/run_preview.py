@@ -25,6 +25,16 @@ ROOT = Path(__file__).resolve().parents[1]
 SESSION_MARGIN = 10
 
 
+def reserve_port(requested):
+    """Return the API's loopback port and the socket the caller closes when it launches the API. A port chosen here
+    (requested 0) stays bound until then, so a fixture's listener started in between cannot be given it."""
+    reservation = socket.socket()
+    if requested == 0:
+        reservation.bind(('127.0.0.1', 0))
+        requested = reservation.getsockname()[1]
+    return requested, reservation
+
+
 def measure_worker(command, cwd, env, timeout):
     """Return the first and peak sampled worker RSS in KiB, and reap the owned process."""
     first = None
@@ -1060,11 +1070,7 @@ def main():
             # The fixture's rolling average consumes 12 contracts on 20 sample dates.
             limits=json.loads(limits_file.read_text());limits['previewRecipeSampleReferences']=12*20
             limits_file.write_text(json.dumps(limits))
-        port=args.port
-        if port==0:
-            with socket.socket() as reservation:
-                reservation.bind(('127.0.0.1',0))
-                port=reservation.getsockname()[1]
+        port,reservation=reserve_port(args.port)
         url=f'http://127.0.0.1:{port}'
         # Retained portfolio reads include exact schedules and current authority.
         # Give their SQL commands a bounded 30 s on shared CI runners; connection
@@ -1101,6 +1107,7 @@ def main():
                                                       apiVersion='2022-11-28',connectSeconds=2,responseSeconds=10,maximumResponseBytes=2097152)))
             tracker_config.chmod(0o600)
             api_env={**api_env,'OPENETRM_ISSUE_TRACKER_CONFIG':str(tracker_config),'OPENETRM_ISSUE_TRACKER_CHECK_ENDPOINT':issue_tracker.url}
+        reservation.close()
         child=subprocess.Popen([str(dotnet),str(frozen_dll),'--local-preview'],cwd=ROOT,env=api_env,stdout=log,stderr=subprocess.STDOUT)
         deadline=time.monotonic()+20
         while time.monotonic()<deadline:
