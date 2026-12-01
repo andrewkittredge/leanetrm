@@ -294,6 +294,15 @@ newly booked row through the real Blotter search. Financial assertions and
 browser deadlines were retained. Owned browser/database resources were removed.
 Repository checks also passed with the pinned Node 24.22.0 toolchain.
 
+The preceding protected [timezone CI run](https://github.com/zerodrift/leanetrm/actions/runs/46532681583)
+passed all twenty groups. Its gas group took 87 minutes 3 seconds of the existing
+90-minute limit, while gas-browser took 22 minutes 57 seconds. The expanded
+cash-out native/browser workflow now runs unchanged in that existing gas-browser
+group. All twenty required groups, command arguments, assertions and deadlines
+are retained. A runner regression first failed the old placement; all 55 runner
+checks then passed, including full-gate exactly-once coverage. The destination's
+wall time remains for final CI to establish.
+
 These are local source results. Final updated-base required CI, exact master
 publication, artifact qualification and coordinated hosted deployment remain
 separate gates.
