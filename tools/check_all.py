@@ -35,8 +35,11 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--curve-mark-editor',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--historical-risk',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--monte-carlo-risk',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--risk-report-encoding',)),
     ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--position-adjustment',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--hybrid-monte-carlo-risk',)),
+    ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--execution-commissions',)),
+    ('tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', ('--execution-broker-compatibility',)),
 )
 
 
@@ -203,6 +206,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         ('check_gas_operator_upgrade','operator source upgrades retain exact predecessor execution metadata and privileges'),
         ('check_gas_operator_native_upgrade','native operator continuation retains exact dependencies, function identities and privileges')):
         check(label,[sys.executable,f'tools/{helper}.py','--pg-bin',str(pg_bin)],suite='gas-native')
+    check('populated cash-out binding upgrade and legacy settlement replay',
+          [sys.executable, 'tools/check_gas_cashout_upgrade.py', '--pg-bin', str(pg_bin), '--dotnet', str(dotnet)], suite='gas-native')
     for helper,label in (
         ('check_gas_operator_physical_value','corrected operator stock and debt through complete economic workers'),
         ('check_gas_operator_ordinary_value','ordinary and zero operator corrections retain exact owners through economic workers'),
@@ -310,7 +315,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     preview_check('gas payment entries, named index pricing and exercise rights', [*preview, '--gas-exercise-check', '--gas-pricing-check', '--browser-check', '--browser', str(browser)], suite='gas')
     preview_check('independent gas charges, payment admission and browser', [*preview, '--gas-charges-check', '--browser-check', '--browser', str(browser)], suite='gas')
     preview_check('gas swing periods, continuous elections, risk and browser', [*preview, '--gas-swing-check', '--browser-check', '--browser', str(browser)], suite='gas')
-    preview_check('gas imbalance cash-out, statement authority and browser', [*preview, '--gas-imbalance-check', '--browser-check', '--browser', str(browser)], suite='gas')
+    preview_check('gas imbalance cash-out, statement authority and browser', [*preview, '--gas-imbalance-check', '--browser-check', '--browser', str(browser)], suite='gas-browser')
     preview_check('selected gas delivery quantities, temporal evidence and retained risk', [*preview, '--gas-delivery-quantity-check', '--browser-check', '--browser', str(browser)], suite='gas')
     preview_check('future gas amendments, immutable revisions and ticket recovery', [*preview, '--gas-amendments-check', '--browser-check', '--browser', str(browser)], suite='gas')
     preview_check('daily indexed gas payments, shared Side inspection and retained risk', [*preview, '--gas-indexed-check', '--browser-check', '--browser', str(browser)], suite='gas')
@@ -347,6 +352,10 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     preview_check('close sessions and bounded observation reads', [*preview, '--regional-closes-check'], suite='reference')
     preview_check('positions a close cannot value', [*preview, '--valuation-status-check', '--browser-check', '--browser', str(browser)], suite='portfolio')
     preview_check('Blotter commodity, swap direction, mark minus price, summaries and curve shapes', [*preview, '--desk-fields-check'], suite='portfolio')
+    check('commission upgrade retries, no-op receipts, native due rules and exact currency identity',
+          [sys.executable, 'tools/check_execution_commission_regressions.py', '--pg-bin', str(pg_bin)], suite='trading')
+    preview_check('brokered futures execution, commission schedules and native/managed determination',
+                  [*preview, '--execution-commissions-check'], suite='trading')
     preview_check('isolated exchange futures, option reference storage, option booking and browser', [*preview, '--exchange-check', '--browser-check', '--browser', str(browser)], suite='exchange')
     preview_check('isolated hosted authentication and browser', [*preview, '--hosted-check', '--browser-check', '--browser', str(browser)])
     preview_check('isolated jobs and infrastructure browser', [*preview, '--jobs-check', '--historical-pool-check', '--browser-check', '--browser', str(browser)])
@@ -357,6 +366,8 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
         '--dotnet',str(dotnet),'--no-build','--regional-seed-startup-check'],suite='trading')
     preview_check('isolated reference metadata editor',[*preview,'--reference-check','--browser-check','--browser',str(browser)], suite='reference')
     preview_check('isolated nested risk and durable workers', [*preview, '--risk-jobs-check', '--browser-check', '--browser', str(browser)], suite='risk')
+    preview_check('large retained report custody and exact reconstruction', [*preview, '--risk-report-check', '--browser-check', '--browser', str(browser)], suite='risk')
+    preview_check('active worker scope authority and concurrent risk workload', [*preview, '--risk-pool-workload-check'], suite='risk')
     preview_check('Monte Carlo full-PV and hybrid VaR/ES, explicit consent, custody and graphical reports', [*preview, '--with-exchange', '--monte-carlo-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('historical full-PV VaR/ES, custody and graphical reports', [*preview, '--historical-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')
     preview_check('parametric VaR/ES, retained history custody and graphical reports', [*preview, '--parametric-risk-check', '--browser-check', '--browser', str(browser)], suite='risk')

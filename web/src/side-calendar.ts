@@ -13,12 +13,12 @@ export type SideCalendarChoice={value:string;label:string;reference:ReferenceKey
 export const referenceCalendarChoices=(rows:{reference:ReferenceKey;code:string;coverageFrom?:string;coverageTo?:string;weekendMask?:number;exceptions?:{date:string;open:boolean}[]}[]):SideCalendarChoice[]=>rows.map(row=>({...row,value:calendarKey(row.reference),label:friendly(row.code)}));
 // Publication facts distinguish saved calendars without exposing their storage
 // identifiers. A collision number names a choice, never an invented version.
-export function calendarChoiceLabels(rows:readonly SideCalendarChoice[]):Map<string,string>{
+export function calendarChoiceLabels(rows:readonly SideCalendarChoice[],zone:string):Map<string,string>{
  const described:{value:string;label:string}[]=[],groups=new Map<string,SideCalendarChoice[]>();
  for(const row of rows){const name=displayName(row.label);groups.set(name,[...groups.get(name)??[],row]);}
  for(const [name,group] of groups){
   described.push(...group.map(row=>({value:row.value,label:name+(group.length>1?
-   `${row.coverageFrom&&row.coverageTo?' · '+displayDate(row.coverageFrom)+' to '+displayDate(row.coverageTo)+' (end excluded)':''}${row.publication?' · Published '+displayExactInstant(row.publication.knownFrom,'UTC'):''}`:'')})));
+   `${row.coverageFrom&&row.coverageTo?' · '+displayDate(row.coverageFrom)+' to '+displayDate(row.coverageTo)+' (end excluded)':''}${row.publication?' · Published '+displayExactInstant(row.publication.knownFrom,zone):''}`:'')})));
  }
  return new Map(distinctChoices(described).map(row=>[row.value,row.label]));
 }
@@ -55,13 +55,13 @@ export class SideCalendarPolicySelection{
  }
 }
 
-export function sideCalendar(options:{id:string;choices:()=>SideCalendarChoice[];purposes:()=>CalendarPurposes;locked?:()=>CalendarLocks;changed:()=>void}){
+export function sideCalendar(options:{id:string;zone:()=>string;choices:()=>SideCalendarChoice[];purposes:()=>CalendarPurposes;locked?:()=>CalendarLocks;changed:()=>void}){
  const selection=new SideCalendarPolicySelection(),element=document.createElement('fieldset'),legend=document.createElement('legend'),note=document.createElement('p');
  element.dataset.ownControls='';element.className='side-calendar';legend.textContent='Schedule calendars';note.id=options.id+'-note';note.className='field-help';note.setAttribute('role','status');element.append(legend);
  const locks=()=>options.locked?.()??{},controls={} as Record<CalendarPurpose,HTMLSelectElement>,details={} as Record<CalendarPurpose,HTMLElement>;
- const labelFor=(ref:ReferenceKey)=>{const rows=options.choices(),row=rows.find(c=>same(c.reference,ref));return row?calendarChoiceLabels(rows).get(row.value)!:friendly(ref.code)+' · saved calendar unavailable';};
+ const labelFor=(ref:ReferenceKey)=>{const rows=options.choices(),row=rows.find(c=>same(c.reference,ref));return row?calendarChoiceLabels(rows,options.zone()).get(row.value)!:friendly(ref.code)+' · saved calendar unavailable';};
  const populate=(control:HTMLSelectElement,selected?:ReferenceKey)=>{
-  const rows=options.choices(),labels=calendarChoiceLabels(rows);control.replaceChildren(new Option('Choose…',''),...rows.map(c=>new Option(labels.get(c.value)!,c.value)));
+  const rows=options.choices(),labels=calendarChoiceLabels(rows,options.zone());control.replaceChildren(new Option('Choose…',''),...rows.map(c=>new Option(labels.get(c.value)!,c.value)));
   if(selected&&!rows.some(c=>same(c.reference,selected))){const unavailable=new Option('Unavailable · '+labelFor(selected),calendarKey(selected));unavailable.disabled=true;control.append(unavailable);}
   control.value=selected?calendarKey(selected):'';
  };

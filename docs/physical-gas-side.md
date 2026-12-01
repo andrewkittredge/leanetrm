@@ -456,10 +456,39 @@ day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
-the effective day, unsupported exercise/quantity rights, imbalance cash-out and
-cuts inside retained charge rows. Payments and operational links are not blanket refusals:
+the effective day, exercise groups or coupled swing periods the effective day
+would cut, and cuts inside retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
+
+An imbalance cash-out runs on across an amendment (D497). Each binding values
+its own gas days from the statements of its obligation's service accounts,
+including an account the amendment carried onto it (D481). A successor
+continues a month-to-date balance from a carried account's statement for the
+day before its first day; without a carried account its opening month is
+unassessed, as for a mid-month term. If a mid-month successor has a new account without its eligible opening
+balance alongside a carried account, the successor's whole opening month stays
+unassessed even after consecutive balances become available. A missing preceding
+statement on an eligible carried account remains a first-day gap; the following
+month still uses its ordinary month-to-date reset. A transfer on any day of a month-to-date
+month refuses that month on every binding, and a cash-out stated again on a
+running side keeps its statement basis (`gas_amendment_cashout_basis`). A
+month the effective day cuts is settled once by each binding, for its own days:
+`security.record_gas_cash_settlement` takes the `bindingId` of the binding it
+settles, which a trade with one binding may omit. Settled cash for a day on or
+after the effective day refuses the amendment as any recorded payment does.
+
+Exercise and daily quantity rights run on across an amendment (D500). Each
+binding keeps the exercise groups and swing days its coverage holds, with their
+elections, and records new elections only for them; the successor's restated
+right takes the days its own schedule derives from the effective day. A
+delivery-month exercise group, or a swing month or term coupled by a total or a
+changed-day count, that holds days on both sides of the effective day refuses
+the amendment (`gas_amendment_rights`). So does an election recorded for a
+swing day on or after the effective day or for an exercise group holding such a
+day (`gas_amendment_elected`), until a withdrawal of it is in force at the
+amendment's instant. A kept binding that governs none of a swing right's days holds
+nothing of it.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves

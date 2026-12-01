@@ -1,16 +1,16 @@
 # Listed options on futures
 
-## Broker commissions pending merge
+## Execution broker commissions
 
-As of 2026-11-30, [#415](https://github.com/zerodrift/leanetrm/pull/415) adds
-execution broker references, versioned commission schedules, determination and
-fee cash for futures and listed futures-option executions. Missing schedule or
-required input leaves a fee unassessed with a reason. Commission inclusion in
-option/futures holdings, Blotter and P&L, and exercise/assignment fees, remain
-follow-up work. [Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417)
-combines this with the profile-timezone work and adds commission retry/upgrade
-compatibility fixes; it also remains pending. This does not implement margined
-option premiums.
+Futures and listed futures-option executions name broker references and use
+versioned commission schedules, determination and fee cash. Missing schedule or
+required input leaves a fee unassessed with a reason. Holdings and the Blotter
+state unpaid and paid commissions by exact currency; the trading P&L report
+states commission payments separately from economic P&L and still refuses futures
+holdings. Net P&L, commission totals by book or pivot, and exercise/assignment
+fees remain outside scope. The [commission contract](execution-commissions.md)
+records retry/upgrade compatibility and supported consumers. This does not
+implement margined option premiums or establish hosted activation.
 
 Status: local implementation, verified as recorded in
 [verification](verification.md#listed-american-futures-options-d288) and, for European

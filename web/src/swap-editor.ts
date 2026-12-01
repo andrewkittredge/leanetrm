@@ -269,7 +269,7 @@ function renderSchedules(host:HTMLElement,value:Valuation,c:ScheduleContext){
   widget.show(sideScheduleData(side.payments,JSON.stringify(side),unitOf(i),(amount,kind)=>c.text(amount,kind,side.kind)));
   const source=c.sourceOf(side);
   renderSwapPricingRows(section,'swap',side,source?{currency:source.currency,unit:source.unit,quoteMultiplier:source.quoteMultiplier}:swapPaymentQuote(side,[]),c.zone,c.busy,(amount,kind,role)=>c.text(amount,kind,role));
-  const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),evidenceBody=document.createElement('pre');evidenceLabel.textContent='Exact price lookups, observation lineage and discount inputs';evidenceBody.className='swap-evidence';evidenceBody.textContent=evidenceText(side.payments.map(p=>({paymentDate:p.paymentDate,discountMappingId:p.discountMappingId,discountCurve:p.discountCurve,discountPolicy:p.discountPolicy,pillars:p.pillars,resets:p.resets.map(r=>({from:r.from,to:r.to,spread:r.spread,lookup:r.lookup,lineage:r.lineage,fixingState:r.fixingState,fixing:r.fixing}))})));evidence.append(evidenceLabel,evidenceBody);section.append(evidence);
+  const evidence=document.createElement('details'),evidenceLabel=document.createElement('summary'),evidenceBody=document.createElement('pre');evidenceLabel.textContent='Exact price lookups, observation lineage and discount inputs';evidenceBody.className='swap-evidence';evidenceBody.textContent=evidenceText(side.payments.map(p=>({paymentDate:p.paymentDate,discountMappingId:p.discountMappingId,discountCurve:p.discountCurve,discountPolicy:p.discountPolicy,pillars:p.pillars,resets:p.resets.map(r=>({from:r.from,to:r.to,spread:r.spread,lookup:r.lookup,lineage:r.lineage,fixingState:r.fixingState,fixing:r.fixing}))})),{timeZone:c.zone});evidence.append(evidenceLabel,evidenceBody);section.append(evidence);
  }
  return widgets;
 }
@@ -369,7 +369,7 @@ export function setupSwapEditor(options:{api:Api;act:(work:()=>Promise<void>)=>P
  const calendarChoices=(side:string)=>referenceCalendarChoices(selectedIndex(side==='first'?'first':'floating')?catalog!.sideCalendars:[]);
  const sideCalendars:Record<string,SideCalendar>={};
  for(const side of ['fixed','first','floating']){
-  const calendar=sideCalendar({id:`swap-${side}-holiday-calendar`,choices:()=>calendarChoices(side),purposes:()=>({delivery:true,observation:side!=='fixed',payment:true}),changed:()=>{edits.mark();invalidate();if(side!=='fixed')void options.act(()=>safe(refreshObservations));}});
+  const calendar=sideCalendar({zone:options.zone,id:`swap-${side}-holiday-calendar`,choices:()=>calendarChoices(side),purposes:()=>({delivery:true,observation:side!=='fixed',payment:true}),changed:()=>{edits.mark();invalidate();if(side!=='fixed')void options.act(()=>safe(refreshObservations));}});
   sideCalendars[side]=calendar;
   const card=get(`swap-${side}-editor`).querySelector<HTMLElement>('.aligned-side-card')!;
   let row=card.querySelector<HTMLElement>('[data-side-row=product]');

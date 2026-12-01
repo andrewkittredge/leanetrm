@@ -77,9 +77,9 @@ def run_checks(url, query, manifest, client=None):
     check('a knowledge view before the amendment reads revision one\'s brokers',
           detail(first['tradeId'], None, retained)['state']['brokers'] == initial['state']['brokers'])
 
-    signatures = ['security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb)',
-                  'security.amend_futures_with_parties(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb)']
-    check('the runtime can no longer book or amend futures without brokers',
+    signatures = ['security.book_futures_before_execution_brokers(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb)',
+                  'security.amend_futures_before_execution_brokers(uuid,uuid,uuid,integer,uuid,uuid,text,uuid,timestamptz,timestamptz,timestamptz,numeric,numeric,text,text,text,uuid,integer,text,jsonb)']
+    check('the runtime cannot invoke the private unbrokered writers',
           query('SELECT string_agg(has_function_privilege(\'preview_runtime\',p::regprocedure,\'EXECUTE\')::text,\',\') FROM unnest(ARRAY['
                 + ','.join(f"'{s}'" for s in signatures) + ']) p;') == 'false,false')
     check('only a reader of trades in a request context learns whether a broker version exists',

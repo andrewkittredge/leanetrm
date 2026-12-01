@@ -15,6 +15,10 @@ internal static class GasImbalanceCashoutChecks
     {
         ReferenceValues();
         CalendarDifferences();
+        ContinuedMonth();
+        MixedOpeningMonth();
+        DatedOpeningAccountScope();
+        CoveredScheduleRows();
         AccountSelection();
         TransfersAndInvalidInputs();
         EntryTerms();
@@ -68,6 +72,120 @@ internal static class GasImbalanceCashoutChecks
         Require(partial[0].Reason == "partial_first_month", "A mid-month term states its missing opening basis.");
         Check(partial[^2], "assessed", 40, 0); Check(partial[^1], "assessed", 0, 30);
         Console.WriteLine("PASS imbalance calendar differences: consecutive-day evidence, gap recovery, month reset and partial first month");
+    }
+
+    // A binding that continues a running trade from a mid-month gas day reads the account's balance on the day before it.
+    private static void ContinuedMonth()
+    {
+        var first = new DateOnly(2027, 1, 10);
+        var days = Range(first, 3);
+        ImmutableArray<AccountDayBalance> balances = [Balance(First, first, "200"), Balance(First, days[1], "600"), Balance(First, days[2], "600")];
+        var before = new PrecedingDay(first.AddDays(-1), [First], [Balance(First, first.AddDays(-1), "500")]);
+        var continued = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before);
+        Check(continued[0], "assessed", 0, 300); Check(continued[1], "assessed", 400, 0); Check(continued[2], "assessed", 0, 0);
+        Require(continued[0].Evidence.Select(e => e.RevisionId).ToHashSet().SetEquals([before.Balances[0].StatementId, balances[0].StatementId]),
+            "A continued month-to-date difference retains the earlier day's exact statement revision.");
+        var missing = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Balances = [] });
+        Check(missing[0], "unassessed", null, null); Check(missing[1], "assessed", 400, 0);
+        Require(missing[0].Reason == "preceding_day_unavailable", "A continued month without the earlier day's statement states that gap.");
+        var daily = GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.DailyImbalance,
+            AccountNetting.NetAccounts, [], before);
+        Check(daily[0], "assessed", 200, 0);
+        Refused(() => GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Day = first.AddDays(-2) }));
+        Refused(() => GasImbalanceCashout.Days(days, _ => true, _ => [First], balances, StatementBasis.MonthToDateBalance,
+            AccountNetting.NetAccounts, [], before with { Accounts = [Second] }));
+        Console.WriteLine("PASS imbalance continued month: a mid-month continuation differences against the day before it, never an unassessed opening month");
+    }
+
+    private static void MixedOpeningMonth()
+    {
+        var first = new DateOnly(2027, 1, 3);
+        var days = Range(first, 30); // Through February 1: the next month has its own opening balance.
+        var before = new PrecedingDay(first.AddDays(-1), [First], [Balance(First, first.AddDays(-1), "500")]);
+        ImmutableArray<AccountDayBalance> balances = [..days.SelectMany(day => new[]
+        {
+            Balance(First, day, day.Month == 2 ? "7" : day == first ? "200" : "600"),
+            Balance(Second, day, day.Month == 2 ? "11" : day == first ? "100" : "150")
+        })];
+        foreach (var netting in new[] { AccountNetting.NetAccounts, AccountNetting.EachAccount })
+        {
+            var mixed = GasImbalanceCashout.Days(days, _ => true, _ => [First, Second], balances,
+                StatementBasis.MonthToDateBalance, netting, [], before);
+            // A is carried, but B has no opening basis. Consecutive statements on January 3/4
+            // cannot establish B's missing opening balance for any part of that opening month.
+            Check(mixed[0], "unassessed", null, null);
+            Check(mixed[1], "unassessed", null, null);
+            foreach (var day in mixed.Where(day => day.Day.Month == 1)) Check(day, "unassessed", null, null);
+            Check(mixed[^1], "assessed", 18, 0);
+        }
+        Console.WriteLine("PASS imbalance mixed opening month: a new account leaves the whole opening month unassessed, then the next month resets");
+    }
+
+    private static void DatedOpeningAccountScope()
+    {
+        var first = new DateOnly(2027, 1, 3);
+        var days = Range(first, 30); // January 3 through February 1.
+        var before = new PrecedingDay(first.AddDays(-1), [First], [Balance(First, first.AddDays(-1), "500")]);
+        foreach (var netting in new[] { AccountNetting.NetAccounts, AccountNetting.EachAccount })
+        {
+            foreach (var joining in new[] { first.AddDays(1), new DateOnly(2027, 1, 31), new DateOnly(2027, 2, 1) })
+            {
+                ImmutableArray<Guid> Scope(DateOnly day) => day < joining ? [First] : [First, Second];
+                ImmutableArray<AccountDayBalance> balances = [..days.SelectMany(day => Scope(day).Select(account =>
+                    Balance(account, day, day.Month == 2 ? account == First ? "7" : "11" : account == First ? "600" : "100")))];
+                var result = GasImbalanceCashout.Days(days, _ => true, Scope, balances,
+                    StatementBasis.MonthToDateBalance, netting, [], before);
+                if (joining.Month == 1)
+                {
+                    foreach (var day in result.Where(day => day.Day.Month == 1))
+                    {
+                        Check(day, "unassessed", null, null);
+                        Require(day.Reason == "partial_first_month", "A later new account leaves even earlier days of the partial opening month unassessed.");
+                    }
+                }
+                else
+                {
+                    Check(result[0], "assessed", 100, 0);
+                    foreach (var day in result.Skip(1).Where(day => day.Day.Month == 1)) Check(day, "assessed", 0, 0);
+                }
+                Check(result[^1], "assessed", 18, 0);
+            }
+
+            // A binding starting on the first of a month uses that month's ordinary reset.
+            // A subsequent account addition has its own first-day evidence gap, not a missing partial-month opening.
+            var monthStart = new DateOnly(2027, 1, 1);
+            var monthDays = Range(monthStart, 3);
+            var earlier = new PrecedingDay(monthStart.AddDays(-1), [First], [Balance(First, monthStart.AddDays(-1), "500")]);
+            ImmutableArray<Guid> MonthScope(DateOnly day) => day == monthStart ? [First] : [First, Second];
+            ImmutableArray<AccountDayBalance> monthBalances = [Balance(First, monthDays[0], "7"),
+                Balance(First, monthDays[1], "10"), Balance(Second, monthDays[1], "100"),
+                Balance(First, monthDays[2], "14"), Balance(Second, monthDays[2], "130")];
+            var reset = GasImbalanceCashout.Days(monthDays, _ => true, MonthScope, monthBalances,
+                StatementBasis.MonthToDateBalance, netting, [], earlier);
+            Check(reset[0], "assessed", 7, 0);
+            Check(reset[1], "unassessed", null, null);
+            Require(reset[1].Reason == "preceding_day_unavailable", "Month-start reset preserves the separate later account evidence gap.");
+            Check(reset[2], "assessed", 34, 0);
+        }
+        Console.WriteLine("PASS imbalance opening account scope: later opening-month additions block the whole partial month; following-month additions and first-of-month reset remain independent");
+    }
+
+    // A started Side's schedule rows are the lifecycle rows of the occurrences its binding's coverage touches, in order.
+    private static void CoveredScheduleRows()
+    {
+        static int[]? Match((int? Ordinal, bool Touches)[] contributions, int[] rows) =>
+            SideScheduleInspection.MatchRows([..contributions], [..rows]);
+        Require(Match([(0, true), (1, true), (2, true)], [0, 1, 2]) is [0, 1, 2], "A whole binding has every occurrence's row.");
+        Require(Match([(0, true), (1, false), (2, false)], [0]) is [0], "A binding cut at its edge has rows only for the occurrences it touches.");
+        Require(Match([(0, false), (1, true), (2, true)], [1, 2]) is [1, 2], "A successor has rows from its first touched occurrence.");
+        Require(Match([(0, true), (1, true), (2, false)], [0]) is null, "A touched occurrence without its row refuses the schedule.");
+        Require(Match([(0, true)], [0, 5]) is null, "A row of no contribution refuses the schedule.");
+        Require(Match([(0, true), (1, false)], [0, 1]) is null, "A row for an occurrence outside the coverage refuses the schedule.");
+        Require(Match([(0, true), (1, true)], [1, 0]) is null, "Rows out of contribution order refuse the schedule.");
+        Console.WriteLine("PASS covered schedule rows: a partly governed binding shows the occurrences it touches and refuses a missing one");
     }
 
     private static void AccountSelection()

@@ -96,6 +96,11 @@ public sealed record DeliveryDayCoverage
         From=from;To=to;
     }
     public bool Contains(DateOnly day)=>From<=day&&day<To;
+    // Whether the half-open gas days [from, to) lie on both sides of an edge of the coverage.
+    internal bool Cuts(DateOnly from,DateOnly to)=>from<To&&From<to&&(from<From||To<to);
+    // One exercise decision, or one swing total or changed-day count, binds all the days of its period (D500).
+    internal static MarketDataException CutRight()=>new("physical_lifecycle_coverage",
+        "A binding governs whole exercise groups and whole swing periods coupled by a total or a changed-day count.");
 }
 
 public sealed record MissingDayAssessment(int SourceSlot, DateOnly Day, string Owner, int OwnerOrdinal, string Reason);
@@ -389,7 +394,7 @@ public static class PhysicalLifecycle
                 if(!ownsDays&&!follows&&Enumerable.Range(0,termDays).Select(n=>geometry.Quantities[termFrom.AddDays(n)]).Distinct().Count()!=1)
                     throw new MarketDataException("physical_lifecycle_quantity","Whole-day accrual of a multi-day payment requires equal daily contract quantities.");
                 var ended=covered.Count(day=>days[day]==DeliveryState.Ended);var started=covered.Any(day=>days[day]!=DeliveryState.NotStarted);
-                var swing = !entryDays.IsDefaultOrEmpty && entryDays[0].SwingState is not null;
+                var swing = !entryDays.IsDefault && entryDays.Any(d => d.SwingState is not null);
                 var term = follows ? entryDays.Where(d => d.Day >= termFrom && d.Day < termTo).ToArray() : [];
                 var selection = follows ? term.Where(d => coverage?.Contains(d.Day) != false).ToArray() : [];
                 ImmutableArray<MissingDayAssessment> missingDays = swing ? [..selection.Select(d => d.Missing).OfType<MissingDayAssessment>()] : [];

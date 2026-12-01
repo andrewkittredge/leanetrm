@@ -38,9 +38,9 @@ recorded in [the plan](docs/plan.md).
 
 ## Feature inventory
 
-Inventory checked against master and open PRs on **2026-11-30**. Implemented
-capabilities are grouped below; pending merges follow separately. The hosted
-release may lag both. Each linked guide defines the supported contract and limits.
+Inventory checked against this source tree on **2026-11-30**. Implemented
+capabilities are grouped below. Hosted activation is qualified separately; each
+linked guide defines the supported contract and limits.
 
 [Integration PR #409](https://github.com/zerodrift/leanetrm/pull/409) is merged:
 schedule tables/pivots, facility diagrams, gas amendment/payment extensions,
@@ -68,6 +68,13 @@ are included in the implemented inventory.
   margin, final settlement and qualified physical-delivery handoffs have explicit
   lifecycle policies. See [exchange futures](docs/exchange-futures.md) and
   [delivery and settlement](docs/lifecycle-delivery.md).
+- **Execution commissions:** clearing/executing broker references, versioned fee
+  schedules and determined fee cash for futures and listed futures-option
+  executions. Missing coverage is explicitly unassessed. Holdings and the Blotter
+  state unpaid and paid commissions by exact currency; trading P&L states
+  commission payments separately from economic P&L and still refuses futures
+  holdings. Net P&L, book/pivot commission totals and exercise/assignment fees
+  remain outside scope. See [execution commissions](docs/execution-commissions.md).
 - **Scheduled swaps:** persistent booking, amendments and inspection of up to 120
   monthly periods per side, with explicit quantities, observations, payment rules
   and discounting. Running amendments lock started months and change eligible
@@ -102,7 +109,10 @@ are included in the implemented inventory.
   independent physical and payment forecasts; started trades retain remaining
   value, accrued unsettled cash and payments under the selected policy. Running
   amendments preserve earlier bindings and facts, and eligible service accounts
-  carry forward within their pool. Retained charges can be cut between payment
+  carry forward within their pool. Imbalance cash-out values and settles each
+  binding's own days; an eligible carried account continues month-to-date. Any new
+  account lacking its eligible opening balance leaves the whole mid-month opening
+  month unassessed. Retained charges can be cut between payment
   rows when successor economics are unchanged. Later operations, rights and cuts
   inside charge rows constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
@@ -262,7 +272,8 @@ are included in the implemented inventory.
   **Scheduling**, which lists one desk at a time: Gas, Power, Crude or LNG.
   Gas, crude and LNG share a read-only delivery grid with native
   intervals, quantities and source status. LNG certificate and billing actions
-  are available only for bookings under the certified cargo cash profile.
+  are available only for bookings under the certified cargo cash profile; legacy
+  bookings retain forecast-only terms.
   The delivery workbench links chosen gas routes to booked delivery quantities and
   can prepare reviewed batches of manual nominations. See [physical operations](docs/physical-workspace.md),
   the [delivery grid](docs/physical-delivery-view.md) and the [workbench](docs/delivery-workbench.md).
@@ -402,12 +413,16 @@ statement reconciliation and financial-accounting work for each.
   and [mark boundaries](docs/curve-marks-editor.md).
 - **Risk jobs and Docker Swarm mini-grid:** queue mixed-book runs, apply nested
   stresses, inspect retained results or cancel work. A registered pool runs one or
-  two workers on eligible Swarm nodes, with heartbeats, diagnostics, drain controls
-  and worker replacement/retry. Workers process independent complete runs; one
-  calculation is not split across the grid. Multi-node behavior has bounded
-  synthetic qualification. Further refinement and performance work are in progress;
-  large-portfolio throughput and target-host capacity remain qualification gates.
-  See [risk execution](docs/risk-engine.md) and [the mini-grid](docs/managed-risk-pool.md).
+  two workers on eligible nodes, with heartbeats, diagnostics, drain controls and
+  replacement/retry. Node details explain unavailable controls; a searchable
+  console shows authorized worker events and scheduled jobs offer run history.
+  Node cards show owners their active risk method and admitted books, with a link
+  to the retained job. Workers process complete runs; one calculation is not split
+  across the grid. Queued reports above the former 30 MB limit use verified chunks
+  and reconstruct complete results for inspection/export. Specific multi-minute,
+  two-node synthetic workloads are qualified; general capacity remains unqualified.
+  See [risk execution](docs/risk-engine.md), [measured grid workloads](docs/managed-risk-pool.md#target-grid-workload-evidence-2026-11-30)
+  and [adding a worker node](docs/managed-risk-pool.md#adding-a-worker-node).
 
 ### Workbench, history and access
 
@@ -478,32 +493,32 @@ statement reconciliation and financial-accounting work for each.
   and real-time price collection; see [private pilot operations](docs/hosted-pilot.md)
 - **Operating settings and profiles:** versioned assistant/access policies under
   separate administration permissions, account-owned display preferences, explicit
-  process/connection budgets, and server-supplied risk/request limits. Gas, crude
+  process/connection budgets, and server-supplied risk/request limits. Timestamp
+  displays and manual instant entry use the profile timezone, including knowledge
+  cutoffs, trade tickets and physical views. Repeated local hours require an
+  explicit offset choice, while contractual dates and market clocks
+  retain their own meaning. See [time and schedules](docs/time-and-schedules.md).
+  Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
 ## Pending merge
 
-Open PR scope checked on **2026-11-30**. These features are included in the delivery
-inventory but are not yet claims about master or the hosted release.
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
-#415 and #416, including commission retry/upgrade compatibility fixes.
+Open PR scope checked on **2026-12-01**. These features are not yet claims about
+master or the hosted release.
 
-- **Execution commissions:** clearing/executing broker references, versioned fee
-  schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
-  the Blotter and P&L, plus exercise/assignment fees, remains follow-up work.
-  [#415](https://github.com/zerodrift/leanetrm/pull/415).
-- **Profile timezone completion:** remaining instant controls and evidence labels
-  use the selected profile timezone while preserving exact API instants. Ambiguous
-  repeated hours require an explicit choice; contractual dates and market clocks
-  keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
-  and [#416](https://github.com/zerodrift/leanetrm/pull/416).
+- **Gas rights across running amendments:** daily exercise and daily-only swing
+  rights carry; each binding keeps and values its own groups and swing days with
+  their elections. An election from the effective day onward refuses until its
+  withdrawal is in force, and an exercise group or coupled swing period the
+  effective day would cut still refuses. See
+  [gas contracts](docs/physical-gas-side.md) and
+  [#425](https://github.com/zerodrift/leanetrm/pull/425).
 
 ## In progress
 
 Development status as of **2026-11-30**; these workstreams are separate from the
-open PRs above and do not establish merged or deployed capabilities.
+implemented inventory above and do not establish deployed capabilities.
 
 - **Assistant/agent browser and Python terminal:** execution tools are in progress,
   separate from the existing page reads, typed navigation and reviewed business

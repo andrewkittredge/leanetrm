@@ -9,6 +9,14 @@ namespace OpenEtrm.Api;
 internal sealed record ExecutionBrokerSubmission(Guid? ClearingBrokerId, int? ClearingBrokerRevision, Guid? ExecutingBrokerId,
     int? ExecutingBrokerRevision, string? PositionEffect)
 {
+    internal bool IsAbsent => ClearingBrokerId is null && ClearingBrokerRevision is null &&
+        ExecutingBrokerId is null && ExecutingBrokerRevision is null && PositionEffect is null;
+
+    // Old commands retain their exact payload; the native legacy signatures accept retained receipts only.
+    internal Npgsql.NpgsqlCommand Command(Npgsql.NpgsqlConnection connection, string replaySql, string brokeredSql, params object[] arguments) =>
+        IsAbsent ? ScheduleStore.Command(connection, replaySql, arguments)
+                 : ScheduleStore.Command(connection, brokeredSql, [.. arguments, Json()]);
+
     internal string Json()
     {
         if (ClearingBrokerId is null || ClearingBrokerId == Guid.Empty || ClearingBrokerRevision is null or <= 0 ||

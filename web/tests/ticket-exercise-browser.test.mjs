@@ -10,15 +10,15 @@ test(`a lost ${kind} refusal releases its exact retry after ${code}`,{skip:!brow
    const {setupExerciseAction}=await import('/ticket-exercise-action.js');
    const base={allowed:true,tradeId:'trade',instrumentId:'binding',expectedRevision:1,readContextId:'held',label:'Record',
     preparePath:'/api/gas/'+kind+'/prepare',recordPath:'/api/gas/'+kind+'/record'};
-   const action=kind==='exercise'?{...base,periods:[{right:0,from:day,to:day,exerciseAt:day,previousId:null}],outcomes:[{value:'exercised',label:'Exercised'}]}:
-    {...base,right:0,days:[{day,exerciseAt:day,state:'undecided',head:null,effectiveRevision:null,evidence:null,electedQuantity:null}],
+   const action=kind==='exercise'?{...base,periods:[{right:0,from:day,to:day,exerciseAt:day+'T12:00:00Z',previousId:null}],outcomes:[{value:'exercised',label:'Exercised'}]}:
+    {...base,right:0,days:[{day,exerciseAt:day+'T12:00:00Z',state:'undecided',head:null,effectiveRevision:null,evidence:null,electedQuantity:null}],
      periods:[],planningStep:'1',dailyMinimum:'0',dailyMaximum:'2',referenceQuantity:'1',
      decisions:[{value:'elect',label:'Elect'}],parties:[{value:'us',label:'Us'}]};
    const host=document.querySelector('main'),writes=[];
    let editor,reads=0;
    function mount(){
-    editor=setupExerciseAction({kind,context:()=>ctx,current:()=>true,signal:new AbortController().signal,owner:'actor',tradeId:'trade',bindingId:'binding',revision:1,
-     writable:true,reread:async()=>{reads++;editor.select(action,ctx,'MMBtu');},api:async(path,body)=>{
+    editor=setupExerciseAction({zone:()=> 'UTC',kind,context:()=>ctx,current:()=>true,signal:new AbortController().signal,owner:'actor',tradeId:'trade',bindingId:'binding',revision:1,
+     writable:true,reread:async()=>{reads++;editor.select(action,ctx,'MMBtu');},api:async(path,body)=>{if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
       if(path.endsWith('/prepare'))return {command:{...body,...kind==='exercise'?{right:undefined,elections:[{right:0,fromDate:day}]}:
        {expectedHeads:[{day,revisionId:null}],elections:[{day,quantity:'0'}]}}};
       writes.push(body);
@@ -33,7 +33,7 @@ test(`a lost ${kind} refusal releases its exact retry after ${code}`,{skip:!brow
    const values=kind==='exercise'?{right:'0',firstPeriod:day,lastPeriod:day,outcome:'exercised'}:
     {firstDay:day,lastDay:day,decision:'elect',quantity:'0',exercisingParty:'us',submittedAt:'2041-01-01T00:00:00Z'};
    for(const [key,val] of Object.entries({...values,effectiveAt:'2041-01-01T00:00:00Z',evidence:'Synthetic notice'})){
-    const ctrl=form.elements.namedItem(key);ctrl.value=val;ctrl.dispatchEvent(new Event('change'));
+    const ctrl=form.elements.namedItem(key);ctrl.value=ctrl.type==='datetime-local'?val.replace(/Z$/,''):val;ctrl.dispatchEvent(new Event('change'));
    }
    form.requestSubmit();await tick();mount();const retry=()=>host.querySelector('.ticket-retry-'+kind);
    retry().click();await tick();const deniedPending=editor.pending()&&!!retry();
@@ -75,7 +75,7 @@ for(const failure of ['write','removal'])test(`election recovery survives a tick
      tradeId:opened.tradeId,instrumentId:opened.bindingId,expectedRevision:opened.revision,readContextId:'retained-exercise-cutoff',
      periods:[{right:0,from:'2041-02-01',to:'2041-02-02',exerciseAt:'2041-01-31T16:00:00Z',previousId:null,previousOutcome:null}],
      outcomes:[{value:'exercised',label:'Exercised'}]};
-    const api=async(path,body)=>{
+    const api=async(path,body)=>{if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
      if(path==='tickets/description')return description;
      if(path==='tickets/trade')return {draft:{product,version:1,trade:{},sides:[]},schedule:null,summaries:null,
       groups:[{right:0,from:'2041-02-01',to:'2041-02-02',state:'exercised',forwardSum:'2000',counted:'2000',inputs:null}],currency:'EUR',
@@ -100,7 +100,7 @@ for(const failure of ['write','removal'])test(`election recovery survives a tick
    };
    window.mount=mount;
    await mount();find(record).click();
-   const form=find('.ticket-exercise-action'),fill=(name,value)=>{const control=form.elements.namedItem(name);control.value=value;control.dispatchEvent(new Event('change'));};
+   const form=find('.ticket-exercise-action'),fill=(name,value)=>{const control=form.elements.namedItem(name);control.value=control.type==='datetime-local'?value.replace(/Z$/,''):value;control.dispatchEvent(new Event('change'));};
    for(const [name,value] of Object.entries({right:'0',firstPeriod:'2041-02-01',lastPeriod:'2041-02-01',outcome:'exercised',
     effectiveAt:'2041-01-01T16:00:00Z',evidence:'Synthetic retained election'}))fill(name,value);
    form.requestSubmit();await until(()=>!!find(retry));
@@ -133,9 +133,9 @@ test('an explicit reread clears a stale exercise message and a recorded reread k
     tradeId:'trade',instrumentId:'binding',expectedRevision:1,readContextId:'read',
     periods:[{right:0,from:day,to:'2041-02-02',exerciseAt:'2041-01-31T16:00:00Z'}],outcomes:[{value:'exercised',label:'Exercised'}]};
    let stale=true;
-   const controller=setupExerciseAction({context:()=>context,current:()=>true,signal:new AbortController().signal,owner:'owner',
+   const controller=setupExerciseAction({zone:()=> 'UTC',context:()=>context,current:()=>true,signal:new AbortController().signal,owner:'owner',
     tradeId:'trade',bindingId:'binding',revision:1,writable:true,reread:async()=>controller.select(action,context),
-    api:async(path,body)=>{
+    api:async(path,body)=>{if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
      if(path.endsWith('/prepare'))return {command:{...body,elections:[{right:0,fromDate:day}]}};
      if(stale){stale=false;throw Object.assign(Error('Synthetic conflicting instruction'),{code:'exercise_election_conflict'});}
      return {...body,elections:[{right:0,fromDate:day,revisionId:'recorded'}]};
@@ -146,7 +146,7 @@ test('an explicit reread clears a stale exercise message and a recorded reread k
     find('.ticket-record-exercise').click();
     const form=find('form');
     for(const [key,value] of Object.entries({right:'0',firstPeriod:day,lastPeriod:day,outcome:'exercised',evidence:'Synthetic notice',effectiveAt:'2041-01-01T00:00:00Z'})){
-     const input=form.elements.namedItem(key);input.value=value;input.dispatchEvent(new Event('change'));
+     const input=form.elements.namedItem(key);input.value=input.type==='datetime-local'?value.replace(/Z$/,''):value;input.dispatchEvent(new Event('change'));
     }
     form.requestSubmit();await new Promise(resolve=>setTimeout(resolve,0));
    }
@@ -179,8 +179,8 @@ test(firstRefusal?'a first swing payload refusal allows editing and recording a 
    const writes=[],prepares=[],host=document.querySelector('#host');
    const until=async f=>{for(let i=0;i<200&&!f();i++)await new Promise(r=>setTimeout(r,10));if(!f())throw Error('Missing election control');};
    const mount=()=>{
-    const editor=setupExerciseAction({kind:'swing',owner:'actor',tradeId:'trade',bindingId:'binding',revision:1,context:()=>context,current:()=>true,
-     writable:true,signal:new AbortController().signal,reread:async()=>{},api:async(path,body)=>{
+    const editor=setupExerciseAction({zone:()=> 'UTC',kind:'swing',owner:'actor',tradeId:'trade',bindingId:'binding',revision:1,context:()=>context,current:()=>true,
+     writable:true,signal:new AbortController().signal,reread:async()=>{},api:async(path,body)=>{if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
       if(path==='gas/swing/prepare'){
        if(body.lastDay<body.firstDay)throw Object.assign(Error('Reversed range'),{details:{field:'lastDay',termRow:0}});
        prepares.push(body);return {command:{context,tradeId:'trade',instrumentId:'binding',expectedRevision:1,
@@ -194,7 +194,7 @@ test(firstRefusal?'a first swing payload refusal allows editing and recording a 
    };
    mount();host.querySelector('.ticket-record-swing').click();
    const form=host.querySelector('form'),empty=[...form.elements].filter(c=>c.tagName==='SELECT'||c.tagName==='INPUT').every(c=>c.value==='');
-   const fill=(k,v)=>{const c=host.querySelector('form').elements.namedItem(k);c.value=v;c.dispatchEvent(new Event('change'));};
+   const fill=(k,v)=>{const c=host.querySelector('form').elements.namedItem(k);c.value=c.type==='datetime-local'?v.replace(/Z$/,''):v;c.dispatchEvent(new Event('change'));};
    const values={firstDay:days[0].day,lastDay:days[1].day,decision:'elect',quantity:'0',exercisingParty:'us',
     submittedAt:'2041-01-01T16:00:00Z',effectiveAt:'2041-01-02T16:00:00Z',evidence:'Synthetic range'};
    for(const [k,v] of Object.entries(values))fill(k,v);

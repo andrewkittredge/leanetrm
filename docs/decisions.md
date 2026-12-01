@@ -1,19 +1,5 @@
 # Decisions and unresolved choices
 
-## D497 — Initial FX development scope
-
-Scope selected by the owner, 2026-11-30: FX market curves and reporting-currency
-P&L first, with explicitly synthetic zero cross-currency basis and currency
-discount curves. Bookable FX hedges follow later; observed-forward/basis
-calibration and cross-currency commodity settlement are separate consumers.
-Preserve D496's gross P&L and separate unpaid/paid commission reconciliation.
-Coverage must inventory every populated currency and index.
-
-The numerical, value-basis, fixing/bundle, carry and calendar policies are now
-selected separately in D499 below. The local implementation branch contains
-managed FX consumers and checks; persistence and public reporting integration
-remain unfinished. No deployed capability is established. The
-[FX design](fx-reporting-design.md) records contracts and acceptance cases.
 
 ## D498 — Original and restated native P&L contexts
 
@@ -9663,7 +9649,9 @@ amount enters it.
   it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
 - A line is incomplete while any applicable commission of the trade's head
   revision is unassessed or not yet determined. It says which and why, and never
-  shows them as zero.
+  shows them as zero. A known fee or reversal with an unreadable required cash
+  membership or definition refuses the read; it cannot disappear into a complete
+  zero line.
 - The Blotter adds trades' lines per currency, never across currencies, and
   counts the trades whose line is incomplete. Futures and futures-option trades
   both contribute; an option's line is on its option row, and its premium row
@@ -9677,3 +9665,223 @@ payment is a commission follows from its binding, which is fixed when the
 binding becomes known, so both dates of a report agree on it.
 
 See [execution commissions](execution-commissions.md#cash-value-and-pl).
+
+## D497 — An imbalance cash-out carries across a running amendment
+
+Extends D454, D470, D475 and D481. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an imbalance
+cash-out pair or a recorded cash settlement; `gas_amendment_cashout` is retired.
+
+Each binding values its own gas days. `security.read_gas_valuation_balances`
+accepts any binding of the head revision and reads the service accounts of that
+binding's obligations, including an account a running amendment carried onto
+one of them (D481), under the read's knowledge cutoff. Each cash-out
+occurrence is one gas day, so a binding values the days its coverage holds and
+the lifecycle leaves the others to the other binding. Valuation no longer
+refuses a partly governed instrument with a cash-out pair
+(`physical_lifecycle_coverage`); it still refuses one with a quantity or
+exercise right. A cash-out side with no gas day in the binding's coverage
+reports nothing on that binding. A started Side's schedule shows the binding's
+own lifecycle rows: every occurrence whose days meet the binding's coverage has
+its row, matched to its contribution in order, and an occurrence outside the
+coverage has none. A missing row for an occurrence inside the coverage still
+refuses the schedule.
+
+Further policy selected by the owner on 2026-11-30:
+
+- A daily-imbalance statement splits by day. A month-to-date balance continues
+  across the effective day only when all of these hold: the amendment carried
+  an account onto the successor's obligation from that day (D481); the account
+  is held by the trade's legal entity, as every account the cash-out reads is;
+  its current terms hold both that day and the day before; and the obligation
+  it was carried from delivered the day before with a month-to-date cash-out.
+  The successor then reads the carried accounts' statements for the day before
+  its first day and takes its first day's difference against them. A missing
+  statement for that earlier day leaves the first day unassessed with
+  `preceding_day_unavailable`, as a gap does inside a term. Otherwise the
+  successor keeps D454's unassessed opening month (`partial_first_month`): a
+  cash-out, or a side, that starts on the effective day starts there, as a term
+  that starts mid-month does, and a counterparty's carried account does not
+  continue our balance.
+  If a mid-month successor combines carried and new accounts, any account in its
+  opening month without that eligible preceding-day account scope leaves the
+  whole opening month unassessed (`partial_first_month`), even when later
+  consecutive balances are available. This policy was selected by the owner
+  on 2026-11-30. A qualified carried account whose preceding statement is missing
+  instead retains the first-day `preceding_day_unavailable` gap described above.
+  The following month's ordinary month-to-date reset is unchanged.
+- An accepted transfer on an account on any day of a month-to-date month refuses
+  that month's assessment on every binding the account reports for
+  (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each
+  binding reads its accounts' movements for every day of the months it assesses,
+  under the read's knowledge cutoff.
+- A cash-out on a physical side still running at the effective day keeps its
+  statement basis when the stated terms carry one on that side again. Changing
+  it refuses the amendment with `gas_amendment_cashout_basis`. Like the other
+  stated-terms checks it is applied when the amendment is recorded, not in the
+  ticket's preview.
+
+A cash-out month the effective day cuts is settled once by each binding, for its
+own days. `security.record_gas_cash_settlement` takes an optional `bindingId`:
+a trade with one binding may omit it, and one with several must name the
+binding (`gas_settlement_binding`). The month must hold some of that binding's
+days, and each allocated occurrence must be the binding's (`gas_payment_occurrence`,
+D475). A settlement row now references the trade revision's binding rather
+than its head instrument. A settlement retried under the same operation id
+after an amendment returns its first outcome; the same settlement under a new
+operation id against the amended revision must name its binding and refuses
+without one (`gas_settlement_binding`).
+
+Cash already settled keeps D475's payment rules, because a settlement records
+ordinary gas cash payments: one allocated only to days on or after the
+effective day refuses with `gas_amendment_paid`, and one that keeps days before
+it stays with its binding. A balance statement on or after the effective day
+still refuses with `gas_amendment_operations` (D481).
+
+Rejected. One settlement of a cut month on the head binding: it would settle
+the kept binding's days on the successor's terms. Treating a successor whose
+account was carried as a new term with an unassessed opening month: the account
+and its pool continue (D481), so its real imbalance would be dropped. Inferring
+a continued balance from a successor's start alone: an account opened on the
+successor has no earlier balance to continue. Ignoring a transfer on the other
+binding's days: the account's month-to-date balance includes it.
+
+## D498 — A delivery operations read states an undelivered day's balance unassessed
+
+Extends D480 and D481. Service terms may hold a gas day that the side of their
+account's obligation does not deliver, as when the account is opened on a side
+that starts later. A delivery operations read states the balance of each
+visible account for the day it reads (D480). For such a day the account has no
+source, and the read now states its balance unassessed, with the refusal "The
+account's obligation delivers no gas on this day, so its balance is
+unassessed.", as it does for a missing statement. Before, the whole read
+refused with `gas_operations_scope`, including a read of another trade that
+only saw the account.
+
+`security.gas_service_day_source` answers the question. It proves authority
+over the obligation's trade as `security.gas_service_source` does, and returns
+no source only when the obligation's binding of the visible head governs the
+day, the head and the side's schedule are published, known and in effect at the
+read's instant, and that schedule states no quantity for the day. Any other
+missing source, such as a head or schedule not yet in effect, still refuses the
+read as `security.gas_service_source` refuses it. A missing native day also
+refuses; it is not evidence of an undelivered day. Every operation still asks
+`security.gas_service_source` and refuses an undelivered day.
+
+The pipeline outlook reads balances the same way, for the accounts with a
+statement on the day. Recording a statement requires a source for its day, so
+no recorded statement reaches this case today; one that did would show its
+account unassessed with this reason rather than refuse the outlook.
+
+A day outside the binding of the account's obligation still refuses with
+`gas_operations_binding`. No account reaches one: service terms must lie within
+their obligation's binding, and an amendment carries every account whose terms
+run into the effective day or refuses (D481).
+
+Rejected. Refusing service terms that run beyond the days their obligation's
+side delivers: the terms are the pipeline account's, which D481 carries across
+bindings. Limiting a read that names no binding to the trade's own accounts:
+D480 keeps that read unchanged, and an imbalance transfer may name a
+counterparty's account of another trade.
+
+## D499 — Retain large risk reports in verified, attempt-owned chunks
+
+Selected 2026-11-30. The implemented format requires the coordinated schema
+and worker rollout described in the retained-report contract.
+The current consumer is queued full-PV Monte Carlo with complete source,
+generation and scenario evidence exceeding the former 30 MB report limit.
+
+Keep small reports inline up to 8 MiB and admit complete retained UTF-8 reports
+up to 256 MiB in at most 256 private 1 MiB chunks. Preserve exact financial
+content and the existing numerical, history and request limits. PostgreSQL
+owns storage and compression. Do not raise the generic 16 MiB async-read limit.
+
+Each chunk belongs to an exact running attempt under its current lease and
+service authority. Identical staging retries are no-ops. Atomic completion
+validates ordered lengths and hashes; unpublished bytes remain unreadable and
+failed/cancelled/replaced attempts discard staging. Keep heartbeat renewal alive
+through serialization and publication. An exact private completion receipt
+reconciles lost acknowledgements, including overlapping retries, under current
+owner and worker authority without permitting a new write under an old lease.
+
+Job status carries a bounded manifest and policy/availability summary. Each
+chunk read uses current exact-owner permissions and retained source coordinates.
+The client verifies the entire sequence, reconstructs UTF-8, and exposes a result
+only after complete parsing under an unchanged account/context. Storage bounds
+are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
+unit PV reuse and subsequent declared quantity application remain unchanged.
+See [the retained report contract](risk-engine.md#large-retained-reports-d499)
+and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).
+
+## D500 — Exercise and daily quantity rights carry across a running amendment
+
+Extends D448, D457, D470 and D497. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an exercise right,
+a daily quantity right or a recorded election.
+
+Each binding keeps the exercise groups and swing days its coverage holds, with
+their elections, and is valued over them alone. A swing right with daily limits
+only carries: the kept binding keeps its days before the effective day, and the
+successor's restated right carries the days its own schedule derives from that
+day. An exercise group wholly before or wholly from the effective day carries;
+a daily group always does.
+
+The amendment refuses with `gas_amendment_rights` when a delivery-month
+exercise group, or a swing period coupled by a total or a changed-day count
+(the delivery month or the whole term), holds days on both sides of the
+effective day: one decision or one budget binds all of those days. It refuses
+with `gas_amendment_elected` when an election is recorded on an instrument the
+trade still holds, for a swing day on or after the effective day or for an
+exercise group holding such a day, unless its latest revision is a withdrawal
+in force at the amendment's instant. An election that takes effect later, or a
+withdrawal not yet in force, would act on a day the binding no longer governs,
+so it refuses too. Earlier elections stay with the kept binding. The writer reads
+every recorded election; a pinned eligibility read reads those its knowledge
+cutoff holds, as for payments (D475).
+
+`security.record_gas_swing_elections` and
+`security.record_gas_exercise_elections` accept any binding of the head
+revision, as recorded payments and settlements do, and refuse a day or a group
+outside that binding's coverage (`swing_election` on `day`, `exercise_election`).
+An election command's reference to its trade revision names a binding of that
+revision, as a settlement's does; every existing command already names one.
+The exercise read, the ticket's exercise periods and a risk worker's read of
+rights terms accept any binding of the head revision; the ticket lists only the
+binding's own groups, and its swing action only the binding's own days and the
+budget of their periods, with no action for a binding that governs none. Portfolio risk prepares the rights of each binding of a
+trade. The deal ticket offers the running amendment to a trade with a recorded
+swing election.
+
+Valuation refuses a binding whose coverage cuts an exercise group or a coupled
+swing period (`physical_lifecycle_coverage`) and otherwise values that
+binding's own groups and days. A payment over days on both sides contributes
+the share of the binding's days, as before (D470). A binding that governs none
+of a swing right's days, such as the kept binding of a trade whose swing source
+starts on the effective day, holds nothing of that right: it contributes zero,
+exactly. An exercise occurrence without a lifecycle row refuses unless the
+binding's coverage excludes it.
+
+Rejected. Moving elections to the successor: an election is a recorded fact of
+the instrument it was made under. Dividing a coupled total or count between the
+bindings by days: the owner selected an explicit statement of each part, a
+later increment.
+
+Remaining: a whole replacement of an unstarted trade does not refuse a recorded
+exercise instruction, which stays on the instrument it retires; such an
+instruction no longer refuses a running amendment, but it is left with no
+binding.
+
+## D502 — Initial FX development scope
+
+Scope selected by the owner, 2026-11-30: FX market curves and reporting-currency
+P&L first, with explicitly synthetic zero cross-currency basis and currency
+discount curves. Bookable FX hedges follow later; observed-forward/basis
+calibration and cross-currency commodity settlement are separate consumers.
+Preserve D496's gross P&L and separate unpaid/paid commission reconciliation.
+Coverage must inventory every populated currency and index.
+
+The numerical, value-basis, fixing/bundle, carry and calendar policies are now
+selected separately in D504 below. The local implementation branch contains
+managed FX consumers and checks; persistence and public reporting integration
+remain unfinished. No deployed capability is established. The
+[FX design](fx-reporting-design.md) records contracts and acceptance cases.

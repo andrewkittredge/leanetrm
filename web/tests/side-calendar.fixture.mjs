@@ -18,7 +18,7 @@ export async function sideCalendarChecks(){
  const template={role:'energy',ordinal:1,sideKind:'energy',sideKinds:['energy'],linkedSlots:[],quantityKinds:['profile','slots'],linkRoles:['energy']};
  const member={role:'energy',ordinal:1,coefficient:'1',side:{calendarPolicy:policy('alpha',null,'alpha'),kind:'energy',location:'synthetic_hub',quantity,paymentRule:payment,fixedPrice:null,indexPrice:null,attribute:null}};
  let ordinal=20;
- const mount=(initial,composition)=>{const card=document.createElement('section');host.append(card);const editor=componentEditor(card,catalog,template,ordinal++,()=>{},initial,composition);return{card,editor,calendar:card.querySelector('[data-side-calendar]')};};
+ const mount=(initial,composition)=>{const card=document.createElement('section');host.append(card);const editor=componentEditor(card,catalog,template,ordinal++,()=>{},()=>'UTC',initial,composition);return{card,editor,calendar:card.querySelector('[data-side-calendar]')};};
  const preset=mount(structuredClone(member));change(preset.calendar,calendarKey(ref('beta')));
  let submitted=preset.editor.read(quantity);
  check('PPA delivery changes leave payment binding independent',submitted.side.calendarPolicy.delivery.calendar.code==='beta'&&submitted.side.calendarPolicy.payment.calendar.code==='alpha');

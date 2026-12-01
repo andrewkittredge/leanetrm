@@ -113,6 +113,8 @@ public static class RiskWorker
         var fits=VolSurfaceStore.Fits(job);
         try
         {
+        try
+        {
             // A fit reads its pinned inputs and then solves, all under the calculation timeout.
             if(fits)fit=await VolSurfaceStore.Fit(source,job,id,lease,calculation.Token);
             else serializedReport=await Report(source,job,id,lease,settings,calculation.Token);
@@ -132,7 +134,6 @@ public static class RiskWorker
             foreach(var location in PreviewFailureDiagnostics.Codes(e))
                 Console.Error.WriteLine($"RISK_FAILURE_CODE {location}");
         }
-        finally{heartbeatStop.Cancel();await heartbeat;}
         // Calculation has stopped. A late cancellation may be acknowledged only
         // for this exact attempt; a replacement token still fences the old worker.
         if(leaseLost||stopping.IsCancellationRequested&&!cancellationRequested)
@@ -157,7 +158,15 @@ public static class RiskWorker
         await using var finish=Completion();
         try
         {
-            var state=await finish.ExecuteScalarAsync(CancellationToken.None);
+            object? state;
+            try{state=await finish.ExecuteScalarAsync(CancellationToken.None);}
+            catch(NpgsqlException e) when(e is not PostgresException&&failure is null&&serializedReport is not null&&serializedReport.Contains("\"reportStorage\"",StringComparison.Ordinal))
+            {
+                // The first commit may have succeeded. Repeat only this exact
+                // artifact publication; its private receipt returns that outcome.
+                await using var retry=Completion();using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                state=await retry.ExecuteScalarAsync(deadline.Token);
+            }
             if(Equals(state,"cancellation_requested"))
             {
                 await using var acknowledge=source.CreateCommand("SELECT risk.acknowledge_cancel($1,$2)");
@@ -166,14 +175,14 @@ public static class RiskWorker
             }
             Console.WriteLine($"RISK_JOB {id} {state}");
         }
-        catch(PostgresException p) when(p.SqlState=="P0001"&&failure is null&&(fits?VolSurfaceStore.Refusal(p.MessageText):p.MessageText is "risk_result_limit" or "risk_job_input"))
+        catch(PostgresException p) when(p.SqlState=="P0001"&&failure is null&&(fits?VolSurfaceStore.Refusal(p.MessageText):p.MessageText is "risk_result_limit" or "risk_job_input" or "risk_report_manifest"))
         {
             // A deterministic publication limit or recording refusal must not become a reclaim loop.
             try
             {
                 await using var rejected=source.CreateCommand("SELECT risk.finish($1,$2,NULL,$3)");
                 rejected.Parameters.AddWithValue(id);rejected.Parameters.AddWithValue(lease);
-                rejected.Parameters.AddWithValue(fits?p.MessageText:"risk_result_limit");
+                rejected.Parameters.AddWithValue(fits||p.MessageText=="risk_report_manifest"?p.MessageText:"risk_result_limit");
                 var state=await rejected.ExecuteScalarAsync(CancellationToken.None);
                 if(Equals(state,"cancellation_requested"))await AcknowledgeStopped(source,id,lease);
                 else Console.WriteLine($"RISK_JOB {id} {state}");
@@ -194,6 +203,8 @@ public static class RiskWorker
         }
         catch(PostgresException p) when(p.SqlState is "42501" or "P0001")
         {await AcknowledgeStopped(source,id,lease);}
+        }
+        finally{heartbeatStop.Cancel();await heartbeat;}
     }
 
     private static async Task AcknowledgeStopped(NpgsqlDataSource source,Guid id,Guid lease)
@@ -220,14 +231,27 @@ public static class RiskWorker
         {throw new MarketDataException("risk_input_timeout","The retained inputs could not be loaded within the worker's bounded authority window.");}
         loading.CancelAfter(Timeout.InfiniteTimeSpan);
         var value=await Task.Run(()=>prepared.Calculate(calculation),calculation);
-        var report=JsonSerializer.SerializeToNode(value,RiskJobs.Json)!.AsObject();
+        var report=value as JsonObject??JsonSerializer.SerializeToNode(value,RiskJobs.Json)!.AsObject();
         report["context"]=JsonSerializer.SerializeToNode(prepared.Context,RiskJobs.Json);
         report["asOf"]=JsonSerializer.SerializeToNode(prepared.At,RiskJobs.Json);
         report["engineVersion"]=RiskJobs.EngineVersion;
-        var serialized=report.ToJsonString(RiskJobs.Json);
-        if(System.Text.Encoding.UTF8.GetByteCount(serialized)>30_000_000)
-            throw new MarketDataException("risk_result_limit","The retained result exceeds the supported serialized report size.");
-        return serialized;
+        var encoded=RiskReportEncoding.Serialize(report,(part,bytes)=>
+        {
+            using var command=source.CreateCommand("SELECT risk.stage_report_chunk($1,$2,$3,$4,$5)");
+            command.Parameters.AddWithValue(id);command.Parameters.AddWithValue(lease);command.Parameters.AddWithValue(part.Index);
+            command.Parameters.AddWithValue(bytes.ToArray());command.Parameters.AddWithValue(part.Sha256);
+            command.ExecuteScalarAsync(calculation).GetAwaiter().GetResult();
+        },calculation);
+        if(encoded.Inline is {} inline)return inline;
+        // Only fields used by retained-job status/policy summaries live beside
+        // the manifest. The complete financial report is in the verified chunks.
+        var summary=new JsonObject{["inputs"]=new JsonObject{["pricingPolicy"]=report["inputs"]?["pricingPolicy"]?.DeepClone()}};
+        foreach(var kind in new[]{"parametric","historical","monteCarlo"})
+            if(report[kind] is {} study)
+                summary[kind]=new JsonObject{["result"]=new JsonObject{["available"]=study["result"]?["available"]?.DeepClone()},
+                    ["hybrid"]=study["hybrid"] is {} hybrid?new JsonObject{["appliedMethod"]=hybrid["appliedMethod"]?.DeepClone(),
+                        ["fallbackApplied"]=hybrid["fallbackApplied"]?.DeepClone(),["approximate"]=hybrid["approximate"]?.DeepClone()}:null};
+        return new JsonObject{["reportStorage"]=JsonSerializer.SerializeToNode(encoded.Artifact,RiskJobs.Json),["summary"]=summary}.ToJsonString(RiskJobs.Json);
     }
 
     private static async Task<Loaded> Load(NpgsqlDataSource source,JsonObject job,Guid id,Guid lease,CancellationToken ct)
@@ -289,7 +313,7 @@ public static class RiskWorker
             var sources=markets.Select(m=>m.Data).Append(data).ToDictionary(m=>m.DefinitionRevision.RevisionId);
             historical=[..values.GroupBy(r=>r.Id("definition_revision_id")).SelectMany(g=>PortfolioRiskPreview.ReadHistoryEvidence(sources[g.Key],[..g],ct))];
         }
-        var prepared=await new PortfolioRiskPreview(database).Prepare(connection,data,frame,request,ct,markets.ToImmutable(),new(connected,excluded),historyPlan,historical);
+        var prepared=await new PortfolioRiskPreview(database).Prepare(connection,data,frame,request,ct,markets.ToImmutable(),new(connected,excluded),historyPlan,historical,retainedReport:true);
         RiskJobs.RequireEconomicFrame(job["frame"]!["economicLifecycle"],prepared.Economic);
         var axes=job["frame"]!["scenarioAxes"]?.Deserialize<ImmutableArray<RetainedRiskAxis>>(RiskJobs.Json)
             ??throw new MarketDataException("risk_graph_manifest","The retained job must include its exact resolved scenario coordinates.");

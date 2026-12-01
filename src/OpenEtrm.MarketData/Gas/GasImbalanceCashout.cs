@@ -31,6 +31,12 @@ public sealed record ReportedBalanceFollow([property: IdentityField] string Prof
 public sealed record AccountDayBalance(Guid AccountId, DateOnly Day, ExactQuantity Current,
     Guid StatementId, string Status, string Evidence);
 
+// The account balances of the gas day before a binding's first, when the binding continues a running trade from a
+// mid-month day (D497): an account of our legal entity carried onto it, whose terms span that day, from a side that
+// delivered the day before with a month-to-date cash-out. A month-to-date difference on its first day reads them
+// instead of leaving the month unassessed.
+public sealed record PrecedingDay(DateOnly Day, ImmutableArray<Guid> Accounts, ImmutableArray<AccountDayBalance> Balances);
+
 public sealed record ImbalanceDay(DateOnly Day, string State, SignedRatio? OwedToUs,
     SignedRatio? OwedByUs, ImmutableArray<DeliveryQuantityEvidence> Evidence)
 {
@@ -43,7 +49,7 @@ public static class GasImbalanceCashout
 
     public static ImmutableArray<ImbalanceDay> Days(ImmutableArray<DateOnly> days, Func<DateOnly, bool> ended,
         Func<DateOnly, ImmutableArray<Guid>> accountsOn, ImmutableArray<AccountDayBalance> balances,
-        StatementBasis basis, AccountNetting netting, ImmutableHashSet<DateOnly> monthsWithTransfers)
+        StatementBasis basis, AccountNetting netting, ImmutableHashSet<DateOnly> monthsWithTransfers, PrecedingDay? preceding = null)
     {
         if (days.IsDefaultOrEmpty || days[0] == default || ended is null || accountsOn is null || balances.IsDefault ||
             basis is not (StatementBasis.DailyImbalance or StatementBasis.MonthToDateBalance) ||
@@ -51,10 +57,21 @@ public static class GasImbalanceCashout
             monthsWithTransfers.Any(month => month == default || month.Day != 1) ||
             days.Where((day, index) => day.DayNumber != days[0].DayNumber + index).Any())
             throw Invalid("Supply consecutive gas days, dated accounts and explicit statement basis and account netting.");
+        if (preceding is not null && (preceding.Day != days[0].AddDays(-1) || preceding.Accounts.IsDefault || preceding.Balances.IsDefault))
+            throw Invalid("A continued binding supplies the accounts and balances of the gas day before its first.");
 
         var accounts = days.ToDictionary(day => day, accountsOn);
-        RequireBalanceFacts(accounts, balances);
-        var facts = balances.ToDictionary(balance => (balance.AccountId, balance.Day));
+        var scope = new Dictionary<DateOnly, ImmutableArray<Guid>>(accounts);
+        if (preceding is not null) scope[preceding.Day] = preceding.Accounts;
+        var known = preceding is null ? balances : [..balances, ..preceding.Balances];
+        RequireBalanceFacts(scope, known);
+        var facts = known.ToDictionary(balance => (balance.AccountId, balance.Day));
+        var openingMonth = new DateOnly(days[0].Year, days[0].Month, 1);
+        // A carried account cannot supply a new account's opening basis. Every account
+        // used in the successor's opening month must have eligible preceding-day scope.
+        var openingAccounts = accounts.Where(entry => entry.Key.Year == openingMonth.Year && entry.Key.Month == openingMonth.Month)
+            .SelectMany(entry => entry.Value);
+        var openingContinues = preceding is not null && openingAccounts.All(account => preceding.Accounts.Contains(account));
         var result = ImmutableArray.CreateBuilder<ImbalanceDay>(days.Length);
         foreach (var day in days)
         {
@@ -66,7 +83,7 @@ public static class GasImbalanceCashout
             var evidence = ImmutableArray.CreateBuilder<DeliveryQuantityEvidence>();
             var figures = new List<SignedRatio>();
             string? reason=accounts[day].IsEmpty?"no_account":
-                basis == StatementBasis.MonthToDateBalance && days[0].Day != 1 && month <= days[0]?"partial_first_month":null;
+                basis == StatementBasis.MonthToDateBalance && !openingContinues && days[0].Day != 1 && month == openingMonth?"partial_first_month":null;
             var complete=reason is null;
             foreach (var account in accounts[day])
             {

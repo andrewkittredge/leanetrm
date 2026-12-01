@@ -114,8 +114,8 @@ test('stored walkthrough events are closed, deduplicated and hidden with their a
 test('a walkthrough ending at Review still needs the separate Authorize click',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
   await withBrowserPage('<div id="page"></div>',async evaluate=>{
     await evaluate(`(async()=>{window.commands=[];
-      const actions=(await import('/assistant-actions.js')).setupAssistantActions({identity:()=> 'synthetic',changed:async()=>{},api:async(path,body)=>{
-        commands.push(path);if(path.endsWith('/review'))return {operation:'synthetic_command',body:{memo:'Synthetic'},parameters:{},context:{mode:'operational'},status:'awaiting_user_approval'};return {status:'saved'};}});
+      const actions=(await import('/assistant-actions.js')).setupAssistantActions({zone:()=> 'UTC',identity:()=> 'synthetic',changed:async()=>{},api:async(path,body)=>{
+        commands.push(path);if(path.endsWith('/review'))return {operation:'synthetic_command',body:{memo:'Synthetic'},parameters:{},context:{mode:'operational',cutoff:null},status:'awaiting_user_approval'};return {status:'saved'};}});
       window.runner=(await import('/assistant-walkthroughs.js')).setupWalkthrough({identity:()=> 'synthetic',context:()=> 'pin',verify:async()=>true,
         perform:async()=>{await actions.review({turnId:'71000000-0000-4000-8000-000000000001',step:2});return document.querySelector('dialog');}});
       await runner.start({agentLabel:'Synthetic guide',ordinal:3,plan:{pageReport:{page:'blotter',selection:{}},context:{},steps:[{kind:'open',page:'blotter',pane:'review',target:null,proposalStep:2}]}});
@@ -157,9 +157,9 @@ test('prose tables without source bindings have no Keep action or store',{skip:!
 test('a deferred Review cannot open after its expected page changes',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
   await withBrowserPage('<div id="page"></div>',async evaluate=>{
     await evaluate(`(async()=>{window.currentPage='blotter';
-      const actions=(await import('/assistant-actions.js')).setupAssistantActions({identity:()=> 'synthetic',changed:async()=>{},api:async()=>new Promise(resolve=>window.releaseReview=resolve)});
+      const actions=(await import('/assistant-actions.js')).setupAssistantActions({zone:()=> 'UTC',identity:()=> 'synthetic',changed:async()=>{},api:async()=>new Promise(resolve=>window.releaseReview=resolve)});
       window.opening=actions.review({turnId:'71000000-0000-4000-8000-000000000001',step:2},undefined,()=>currentPage==='blotter').catch(()=>{});
-      currentPage='curves';releaseReview({operation:'synthetic',body:{},parameters:{},context:{mode:'operational'},status:'awaiting_user_approval'});await opening;
+      currentPage='curves';releaseReview({operation:'synthetic',body:{},parameters:{},context:{mode:'operational',cutoff:null},status:'awaiting_user_approval'});await opening;
     })()`);
     assert.equal(await evaluate("document.querySelectorAll('dialog').length"),0,'a stale page must not receive the Review dialog');
   });
@@ -212,7 +212,7 @@ test('inline controls track their control and Stop releases stale highlights',{s
 
 test('a native Review dialog leaves guide controls usable without approving a change',{skip:!browserAvailable,timeout:browserTestTimeout},async()=>{
   await withBrowserPage('<link rel="stylesheet" href="/app.css"><main id="host"></main>',async(evaluate,command)=>{
-    await evaluate(`(async()=>{window.commands=[];const actions=(await import('/assistant-actions.js')).setupAssistantActions({identity:()=> 'synthetic',changed:async()=>{},api:async(path)=>{commands.push(path);return {operation:'synthetic_command',body:{},parameters:{},context:{mode:'operational'},status:'awaiting_user_approval'};}});
+    await evaluate(`(async()=>{window.commands=[];const actions=(await import('/assistant-actions.js')).setupAssistantActions({zone:()=> 'UTC',identity:()=> 'synthetic',changed:async()=>{},api:async(path)=>{commands.push(path);return {operation:'synthetic_command',body:{},parameters:{},context:{mode:'operational',cutoff:null},status:'awaiting_user_approval'};}});
       window.runner=(await import('/assistant-walkthroughs.js')).setupWalkthrough({identity:()=> 'synthetic',context:()=> 'pin',verify:async()=>true,perform:async()=>{await actions.review({turnId:'71000000-0000-4000-8000-000000000001',step:2});return document.querySelector('dialog');}});
       void runner.start({agentLabel:'Synthetic guide',ordinal:1,plan:{pageReport:{page:'blotter',selection:{}},context:{},steps:[{kind:'open',page:'blotter',pane:'review',target:null,proposalStep:2},{kind:'pause',page:'blotter'},{kind:'say',page:'blotter',text:'You review this.'},{kind:'pause',page:'blotter'}]}});
       await new Promise(r=>setTimeout(r,450));})()`);

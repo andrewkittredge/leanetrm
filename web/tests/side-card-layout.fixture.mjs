@@ -37,7 +37,7 @@ export async function sideCardLayoutChecks() {
  const catalog={sideCalendars:[],references:{locations:[],quantityGroups:{contract:[],energy:[],capacity:[],certificate:[]},units:[],calendars:[],priceIndices:[]},priceKinds:['flat','escalated','stepped'],definitionsMetadata:{priceCurves:[],volumeSources:[],generationAssets:[]},authoringPolicies:{escalationBases:[],certificateEligibility:[],certificateHolding:[],certificateDisposition:[],capacityRules:[],quantityStages:[],hourMemberships:[]},paymentOptions:{frequencies:[],rules:[],dayBases:[],shortMonths:[],adjustments:[]},contextTouVersions:[]};
  for(const [index,kind] of ['energy','fixed','indexed'].entries()){
   const card=document.createElement('section');deck.append(card);
-  componentEditor(card,catalog,{role:kind,ordinal:1,sideKind:kind,sideKinds:[kind],linkedSlots:[],quantityKinds:['volume'],linkRoles:[]},index,()=>{},undefined,{delivery:()=>({clock:'synthetic',cadence:'60'}),links:()=>[]});
+  componentEditor(card,catalog,{role:kind,ordinal:1,sideKind:kind,sideKinds:[kind],linkedSlots:[],quantityKinds:['volume'],linkRoles:[]},index,()=>{},()=> 'UTC',undefined,{delivery:()=>({clock:'synthetic',cadence:'60'}),links:()=>[]});
  }
  // The normal PPA editor prepares this deck; this fixture mounts its components directly.
  const {prepareSideDeck}=await import('/side-card.js');prepareSideDeck(deck);

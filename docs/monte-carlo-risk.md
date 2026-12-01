@@ -117,8 +117,11 @@ archive functions without new tables or raw observation grants.
 
 Bounds are 128 factors, 16,384 paths, two million generated shock values,
 two million covariance sample-products, 4,096 native exposures, 250,000 retained
-base/sample values and a 30 MB complete report. Source/generation receipts alone
-must fit the report bound before scenario PV. Existing PPA row and 100 million
+base/sample values. Direct reports remain bounded at 30 MB. Queued reports use the [bounded retained chunk contract](risk-engine.md#large-retained-reports-d499)
+up to 256 MiB; source/generation evidence must fit that bound before scenario PV.
+The calculation still retains every source, draw and exact result. The history
+read's own 32 MiB evidence bound and numerical work limits are unchanged.
+Existing PPA row and 100 million
 option rollback-node guards include the frozen base and every path. These are
 refusal bounds, not throughput claims. Ordinary named-scenario and historical
 limits remain unchanged.

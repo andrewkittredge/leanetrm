@@ -305,7 +305,7 @@ export function setupEconomicRisk(host:HTMLElement,resultHost:HTMLElement,o:Opti
   const graph=()=>{const partition=r.economic[Number(selected.value)];renderChart(plot,{title:'Economic loss distribution · '+currencyName(partition.currency),subtitle:'Complete backend full-revaluation loss observations',axis:'category',categoryTitle:'Economic loss interval',unit:'Paths',kind:'bar',series:[{id:'economic-losses',name:'Paths',points:partition.histogram.map((b,i)=>({x:String(i),label:`${amountText(b.lower,'money')} to ${amountText(b.upper,'money')}`,y:String(b.count),text:String(b.count)}))}]});};
   selected.onchange=graph;resultHost.append(selected,plot);graph();
   const evidence=node('details'),data=node('pre');evidence.append(node('summary','Captured policies and event-source evidence'),data);
-  const captured=report;evidence.ontoggle=()=>{if(evidence.open&&!data.textContent)data.textContent=evidenceText({request:captured.request,horizon:captured.horizon,products:captured.products,optionCalibrations:captured.optionCalibrations});};resultHost.append(evidence);
+  const captured=report;evidence.ontoggle=()=>{if(evidence.open&&!data.textContent)data.textContent=evidenceText({request:captured.request,horizon:captured.horizon,products:captured.products,optionCalibrations:captured.optionCalibrations},{timeZone:o.zone()});};resultHost.append(evidence);
  }
  function schedule(){stop();if(!job||!['queued','running','cancellation_requested'].includes(job.state))return;const actor=o.identity(),id=job.id;timer=setTimeout(()=>{
   if(actor!==o.identity()||job?.id!==id)return;if(o.busy()){schedule();return;}void o.act(()=>openJob(id)).catch(()=>undefined);
