@@ -176,6 +176,19 @@ monthly successor whose swing source starts on the 1st of a month inside a
 term in question; the ticket's split section for a chain amendment in the
 browser; and the booking work of a stated first period near its numerical
 limits.
+## Access log (D504, local)
+
+Verified on 1 December 2026 in a Linux x86-64 container with .NET SDK 10.0.115
+(the container's available SDK; the repository pins 10.0.402), Node 22 and stock
+PostgreSQL 19.0, with synthetic accounts only.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --hosted-check` | Passed, 136 printed checks with migration 0455, including the access log's refused and accepted password sign-ins and sign-outs in order, 403 for a member without access administration, paging 620 added entries whole across 500-entry pages, recorded period reads, refusals of unknown, POSIX and NUL zones, reversed, overlong and malformed ranges and partial or malformed cursors, a repeated local midnight (America/Havana, 1 November 2026) starting the day at its first occurrence, and a principal's sign-ins kept to its hosted account's workspace |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed |
+| Frontend build and checks (`npm test --prefix web`) | 2,693 passed, 11 failed. Ten are the deal-ticket day-quantity browser checks that fail the same way on unmodified master in this container; one could not overwrite a screenshot an earlier run left in `/tmp` under another account |
+
+Not run here: the hosted browser suite and the full CI groups.
 
 ## Curve shock defaults (D502, local)
 

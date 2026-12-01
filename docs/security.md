@@ -38,6 +38,17 @@ test identities and is loopback-only; see the
 External authentication integrations, broader credential lifecycle and production
 qualification remain work.
 
+## Access log (D504)
+
+Holders of `ManageIdentities` and `ManageAccess` read the workspace's access log
+for explicit days in a named zone through `security.access_audit`: sign-in
+events of the workspace's members, administrative account changes and the log's
+own reads (each period read from its start is recorded with its reader), in one
+keyset order, 500 entries a page, for at most 366 days. A sign-in belongs to the
+workspace of its hosted account, whatever other memberships its principal holds. Users & access shows it and exports the whole
+period as CSV with exact UTC instants. Attempts that name no member, such as an
+unknown login, are in no workspace's log.
+
 ## Principals and login kinds
 
 Humans, services and agents have separate stable principal IDs. Identity bindings
