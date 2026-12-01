@@ -163,8 +163,22 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
     for(const [id,text] of Object.entries({'dates-name':d.name,'dates-symbol':d.symbol,'dates-first':d.firstMonth,'dates-last':d.lastMonth,'dates-anchor':d.anchor,'dates-day':d.day===null?'':String(d.day),'dates-short':d.shortMonth,'dates-adjustment':d.adjustment}))set(id,text);
     clearDates();versionLabel();calendarNote();
   }
+  function syncDatePairs(){
+    const pair=(fromId:string,toId:string,strict:boolean,label:string)=>{
+      const a=input(fromId) as HTMLInputElement,b=input(toId) as HTMLInputElement;
+      b.min=a.value||'';
+      const bad=!b.disabled&&!!a.value&&!!b.value&&(strict?b.value<=a.value:b.value<a.value);
+      b.setCustomValidity(bad?label:'');
+    };
+    pair('dates-effective-from','dates-effective-to',true,'Effective until must be after Effective from.');
+    pair('dates-daily-first','dates-daily-last',false,'Last date must be on or after first date.');
+    pair('dates-first','dates-last',false,'Last month must be on or after first month.');
+  }
+  for(const id of ['dates-effective-from','dates-effective-to','dates-daily-first','dates-daily-last','dates-first','dates-last']){
+    input(id).addEventListener('input',syncDatePairs);input(id).addEventListener('change',syncDatePairs);
+  }
   function open(version:Version){
-    selected=version;dateEdits.clear();set('dates-calendar',version.calendar?calendarKey(version.calendar):'');fill(version.definition);set('dates-selection',version.selection);set('dates-effective-from',version.effectiveFrom);set('dates-effective-to',version.effectiveTo);versionLabel();
+    selected=version;dateEdits.clear();set('dates-calendar',version.calendar?calendarKey(version.calendar):'');fill(version.definition);set('dates-selection',version.selection);set('dates-effective-from',version.effectiveFrom);set('dates-effective-to',version.effectiveTo);syncDatePairs();versionLabel();
   }
   function showDates(result:SavedDates){
     calendar(result.definition.name,result.dates.map(d=>({date:d.date,label:result.definition.symbol,kind:'date',detail:'Anchor: '+displayDate(d.unadjusted)})),'generator');
@@ -230,7 +244,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
   const previewVersion=(v:Version)=>v.calendar?api<SavedDates>('date-schedules/preview',{definition:v.definition,calendar:v.calendar}):api<SavedDates>('schedules/dates/preview',v.definition);
   form.onsubmit=e=>{e.preventDefault();void run(async()=>{clearDates();showDates(await api<SavedDates>('date-schedules/preview',{definition:definition(),calendar:selectedCalendar()}));});};
   get('dates-calendar').addEventListener('change',calendarNote);
-  get('dates-keep').onclick=()=>{if(isBusy()||!form.reportValidity())return;void run(async()=>{
+  get('dates-keep').onclick=()=>{syncDatePairs();if(isBusy()||!form.reportValidity())return;void run(async()=>{
     clearDates();const saved=await api<Version>('date-schedules/save',{id:selected?.id??null,version:selected?.version??null,generation:selected?.generation??null,expectedState:selected?.state??null,definition:definition(),calendar:selectedCalendar(),selection:value('dates-selection'),effectiveFrom:value('dates-effective-from'),effectiveTo:value('dates-effective-to')});
     selected=saved;await load();open(saved);
   });};

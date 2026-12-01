@@ -37,8 +37,14 @@ public static partial class StructuredPowerPreview
         var operatingClock=PowerClock.FromRule(ReferenceClockJson.Read(clock),TimeZoneDatabase.Installed());
         if(terms.Kind=="solar"?terms.PowerQuantityCode is not null:terms.PowerQuantityCode is null)throw Union();
         var power=terms.PowerQuantityCode is {} powerCode?Quantity(data,powerCode):null;var energy=Quantity(data,terms.EnergyQuantityCode);
+        var powerCommodities=data.References.TryGetValue("quantity_specifications",out var quantityRows)
+            ?quantityRows.Where(r=>r.OptionalText("unit_code")=="megawatt"&&r.OptionalText("dimension_code")=="power")
+                .Select(r=>r.OptionalText("commodity_code")).Where(c=>c is not null).ToHashSet(StringComparer.Ordinal)
+            :new HashSet<string?>(StringComparer.Ordinal);
         if(energy.Unit.Code!="megawatt_hour"||energy.Dimension.Code!="energy"||power is {} selectedPower&&(selectedPower.Key==energy.Key||selectedPower.Unit.Code!="megawatt"||selectedPower.Dimension.Code!="power"||selectedPower.Commodity!=energy.Commodity))
             throw Error("structured_power_reference","Select distinct compatible MW/MWh quantities.");
+        if(powerCommodities.Count>0&&!powerCommodities.Contains(energy.Commodity.Code))
+            throw Error("structured_power_reference","Select a power-commodity MWh energy quantity.");
         var asset=new AssetVersionKey(new(data.DefinitionRevision,terms.FacilityCode),effectiveFrom);
         var locationKey=new ReferenceKey(data.ReferenceRevision,terms.FacilityCode);var clockKey=new ReferenceKey(data.ReferenceRevision,terms.ClockCode);
         BatteryResource? battery=null;BatteryThroughputConstraint? throughput=null;ThermalFacilityParameters? thermal=null;QuantitySpecification? fuel=null;QuantityStage? stage=null;

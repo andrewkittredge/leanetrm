@@ -440,10 +440,17 @@ export function setupAiSettings(options:{api:Api;act:(work:()=>Promise<void>)=>P
     if(!models||!providers)throw Error('Refresh AI settings to confirm your current access before making a change.');
     holder.begin(path,body);store(holder);await send(holder);
   }
-  async function interval(from:typeof priceFrom,to:typeof priceTo,fromId:string,end:string,subject:'price'|'withdrawal'){
+  async function interval(from:typeof priceFrom,to:typeof priceTo,fromId:string,toId:string,end:string,subject:'price'|'withdrawal'){
     if(!input(fromId).value)throw Error(`Enter when the ${subject} takes effect.`);
     const open=endChoice(choice(end),subject);
-    return {effectiveFrom:await from.instant(),effectiveTo:open?null:await to.instant()};
+    if(!open&&!input(toId).value)throw Error(`Enter when the ${subject} ends.`);
+    let effectiveFrom:string,effectiveTo:string|null=null;
+    try{effectiveFrom=await from.instant();}catch(error){throw Error(`Effective from: ${error instanceof Error?error.message:String(error)}`);}
+    if(!open){
+      try{effectiveTo=await to.instant();}catch(error){throw Error(`Effective to: ${error instanceof Error?error.message:String(error)}`);}
+      if(Date.parse(effectiveTo)<=Date.parse(effectiveFrom))throw Error('Effective to must be after Effective from.');
+    }
+    return {effectiveFrom,effectiveTo};
   }
 
   for(const tab of aiTabNames)get('ai-tab-'+tab).onclick=()=>{
@@ -464,11 +471,11 @@ export function setupAiSettings(options:{api:Api;act:(work:()=>Promise<void>)=>P
     const terms=priceTerms({currency:chosen&&{catalogId:chosen.catalogId,revisionId:chosen.revisionId,code:chosen.code},cacheReadRequired:m.cacheReadRequired,
       rates:Object.fromEntries(dimensions.map(d=>[d,{value:input('ai-rate-'+d).value,notOffered:d==='cacheRead'||d==='cacheWrite'?input('ai-none-'+d).checked:false}])) as PriceEntry['rates'],
       tier:choice('ai-price-tier'),threshold:input('ai-tier-threshold').value,tierRates:Object.fromEntries(dimensions.map(d=>[d,input('ai-tier-'+d).value])) as PriceEntry['tierRates']});
-    const when=await interval(priceFrom,priceTo,'ai-price-from','ai-price-end','price');
+    const when=await interval(priceFrom,priceTo,'ai-price-from','ai-price-to','ai-price-end','price');
     await change(pending,'settings/ai/models/price',{modelId:m.id,expectedSequence:m.priceSequence,...terms,...when});
   });};
   form('ai-withdraw-form').onsubmit=event=>{event.preventDefault();void options.act(async()=>{
-    const m=current(),when=await interval(withdrawFrom,withdrawTo,'ai-withdraw-from','ai-withdraw-end','withdrawal');
+    const m=current(),when=await interval(withdrawFrom,withdrawTo,'ai-withdraw-from','ai-withdraw-to','ai-withdraw-end','withdrawal');
     await change(pending,'settings/ai/models/withdraw',{modelId:m.id,expectedSequence:m.priceSequence,...when});
   });};
   form('ai-capability-form').onsubmit=event=>{event.preventDefault();void options.act(async()=>{

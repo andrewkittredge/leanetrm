@@ -36,7 +36,7 @@ const latest=(rows:Row[])=>rows.reduce<Row|undefined>((head,r)=>!head||Number(r.
 
 /** A trade's manual desk. Stage and form definitions are presentation only;
  * native operations resolve calendar bounds, account capacity, cash and acceptance. */
-export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Record<string,unknown>;tradeId:string;bindingId:string;actor:()=>string;zone:()=>string;readOnly?:boolean;workflow?:GasBillingWorkflow}){
+export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Record<string,unknown>;tradeId:string;bindingId:string;actor:()=>string;zone:()=>string;readOnly?:boolean;canReadOperations?:boolean;workflow?:GasBillingWorkflow}){
  const root=document.createElement('section');root.className='gas-operations';root.dataset.ownControls='true';
  root.innerHTML=`<header class="operations-section-heading"><div><h3>Delivery workspace</h3><p>Every contract day and physical side, with its independent quantity tracks.</p><p class="operations-mode">Manual entry <span>Live pipeline connection · TBD</span></p></div><button class="secondary" type="button" data-ops="refresh">Refresh delivery rows</button></header>
  <section class="operations-deliveries" aria-label="Delivery rows"><div data-ops="rows"></div><p class="operations-grid-note">Quantities are native interval totals. A blank track has no record; withdrawn records stay identified. Times use <span data-ops="zone"></span>.</p></section>
@@ -176,10 +176,18 @@ export function setupGasOperations(host:HTMLElement,o:{api:Api;context:()=>Recor
   // Removing a focused input can emit a final change. Start the new read after cleanup.
   form.replaceChildren();edits.clear();const epoch=++generation;get('editor').hidden=!kind;get('review').textContent='';get('review').hidden=true;sync();return epoch;
  }
- async function loadOperations(epoch:number){try{
-  const operations=await o.api<View>('gas/operations/read',{context:o.context(),tradeId:o.tradeId,bindingId:o.bindingId,day:day()});if(!valid(epoch))return;view=operations;history();if(kind)draw();else message.textContent=writable()?'Choose an action in this stage.':'This delivery history is read only in the selected context.';
- }catch(error){if(valid(epoch)){view=undefined;message.textContent=String(error);
-  readRefusal=(error as {code?:string}).code==='access_denied'?'Your roles do not permit gas operations for this delivery.':'Gas operations for this day did not load. Refresh delivery rows to try again.';}}}
+ async function loadOperations(epoch:number){
+  if(o.canReadOperations===false){
+   view=undefined;
+   readRefusal='Your roles do not permit gas operations for this delivery.';
+   message.textContent=readRefusal;
+   return;
+  }
+  try{
+   const operations=await o.api<View>('gas/operations/read',{context:o.context(),tradeId:o.tradeId,bindingId:o.bindingId,day:day()});if(!valid(epoch))return;view=operations;history();if(kind)draw();else message.textContent=writable()?'Choose an action in this stage.':'This delivery history is read only in the selected context.';
+  }catch(error){if(valid(epoch)){view=undefined;message.textContent=String(error);
+   readRefusal=(error as {code?:string}).code==='access_denied'?'Your roles do not permit gas operations for this delivery.':'Gas operations for this day did not load. Refresh delivery rows to try again.';}}
+ }
  async function read(){
   if(disposed||o.actor()!==owner)return;daily=undefined;clearRows();const epoch=beginRead();workflow?.changed();
   try{const data=await o.api<GasQuantityView>('gas/quantities/read',{context:o.context(),tradeId:o.tradeId,bindingId:o.bindingId,selectionPolicy:'operational_projection_v1',includeHistory:false});if(!valid(epoch))return;
