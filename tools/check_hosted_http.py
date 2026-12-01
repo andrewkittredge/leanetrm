@@ -18,6 +18,8 @@ from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPCookieProcessor, HTTPSHandler, HTTPRedirectHandler, Request
 from uuid import uuid4
 from check_hosted_assistant import run_checks as check_hosted_assistant
+from check_hosted_access_log import run_checks as check_access_log
+from check_hosted_access_review import run_checks as check_access_review
 from check_provider_tests import HOLDERS, released
 from check_request_refusals import is_refusal, one_message_per_code, unreadable
 from fake_model_provider import FakeProvider, Trap
@@ -241,6 +243,13 @@ def run_checks(root, manifest, query, dotnet, dll, environment, browser=None, co
         # assistant/login scenarios. Keep the added sign-ins within that real limit.
         from check_hosted_async_reads import run_checks as check_hosted_async
         check_hosted_async(Client,provision,query,origin,ssl.create_default_context(cafile=str(cert)),password,psql,psql_environment)
+        def restart():
+            # Each restart begins a fresh native sign-in rate window.
+            nonlocal api
+            api.terminate();api.wait(timeout=10);api=start()
+        check_access_log(Client,query,restart,'admin_human','second_human',password)
+        check_access_review(Client,query,'admin_human','second_human',password)
+        client.bootstrap()
         # An empty installation publishes an empty catalogue. Existing native
         # close visibility is independent of the deployment's definition revision.
         empty_catalog,empty_revision=str(uuid4()),str(uuid4())
