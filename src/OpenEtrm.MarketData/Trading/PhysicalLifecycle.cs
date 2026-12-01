@@ -19,7 +19,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public Guid BindingId { get; }
     public Guid? BookId { get; }
     public Quantity Quantity { get; }
-    public ImmutableArray<CashOccurrencePayment> Payments { get; }
+    public ImmutableArray<CashOccurrencePayment> Payments { get; private set; }
     public ImmutableArray<HeldDayQuantity> OwnerDays { get; }
     public ImmutableArray<ExerciseElection> Elections { get; }
     public ImmutableArray<SwingElection> SwingElections { get; }
@@ -29,6 +29,10 @@ public sealed class PhysicalCashState:IBindingValuationState
     public DeliveryDayCoverage? Coverage { get; }
     // The binding's stated limits for swing periods its coverage cuts (D503).
     public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
+    // The swing periods whose right's own limits this binding shares with other bindings of the trade (D504), and those
+    // bindings' retained instruments and held facts, each without peers of its own.
+    public ImmutableArray<SharedSwingPeriod> SharedSwing { get; }
+    public ImmutableArray<SwingPeer> SwingPeers { get; private set; } = [];
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.
     public DateTimeOffset? NextElectionEffectiveAt { get; }
@@ -36,7 +40,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public PhysicalCashState(Guid tradeId,Guid bindingId,Quantity quantity,Guid? bookId,ImmutableArray<CashOccurrencePayment> payments,string policy,
         ImmutableArray<HeldDayQuantity> ownerDays=default,ImmutableArray<ExerciseElection> elections=default,DateTimeOffset? nextElectionEffectiveAt=null,
         ImmutableArray<SlotBalances> balances=default, ImmutableArray<SwingElection> swingElections=default, DateTimeOffset? nextSwingElectionEffectiveAt=null,
-        DeliveryDayCoverage? coverage=null, ImmutableArray<SwingPeriodLimits> swingPeriods=default)
+        DeliveryDayCoverage? coverage=null, ImmutableArray<SwingPeriodLimits> swingPeriods=default, ImmutableArray<SharedSwingPeriod> sharedSwing=default)
     {
         if(bookId==Guid.Empty||policy!=Policy||tradeId==Guid.Empty||bindingId==Guid.Empty||quantity is null||quantity.Amount==default||payments.IsDefault||
             payments.Any(p=>p is null||p.Id==Guid.Empty||p.Slot<0||p.Occurrence<0||p.Amount is null||!Supported(p.PaidAt)||!Supported(p.KnownAt))||
@@ -58,6 +62,31 @@ public sealed class PhysicalCashState:IBindingValuationState
         Balances = balances.IsDefault ? [] : balances;
         Coverage = coverage;
         SwingPeriods = swingPeriods.IsDefault ? [] : swingPeriods;
+        SharedSwing = sharedSwing.IsDefault ? [] : sharedSwing;
+        if (SharedSwing.Any(s => s is null || s.Through < s.From || s.Days < 2 || s.Bindings.IsDefault || !s.Bindings.Contains(bindingId) ||
+                s.Bindings.Length < 2 || s.Bindings.Distinct().Count() != s.Bindings.Length))
+            throw new MarketDataException("swing_election", "A shared swing period names its days and every binding that governs them, this one included.");
+    }
+
+    // The binding's facts with the other bindings of its shared swing periods (D504). Every one of them is supplied once, of
+    // this trade, with no shared periods' peers of its own.
+    public PhysicalCashState WithSwingPeers(ImmutableArray<SwingPeer> peers)
+    {
+        var expected = SharedSwing.SelectMany(s => s.Bindings).Where(b => b != BindingId).ToHashSet();
+        if (peers.IsDefault || peers.Any(p => p is null || p.State.TradeId != TradeId || p.State.BindingId != p.Instrument.Id || !p.State.SwingPeers.IsEmpty) ||
+            !peers.Select(p => p.State.BindingId).ToHashSet().SetEquals(expected) || peers.Length != expected.Count)
+            throw new MarketDataException("swing_election", "Supply every other binding of each shared swing period exactly once, from this trade.");
+        var copy = (PhysicalCashState)MemberwiseClone();
+        copy.SwingPeers = peers;
+        return copy;
+    }
+
+    // The same facts without recorded payments: a hypothetical exercise selects gross obligations.
+    internal PhysicalCashState Gross()
+    {
+        var copy = (PhysicalCashState)MemberwiseClone();
+        copy.Payments = [];
+        return copy;
     }
     // Paid is only ever recorded against cash that has started to accrue: there is no prepayment.
     // Returns the visible paid total and the latest visible payment instant.

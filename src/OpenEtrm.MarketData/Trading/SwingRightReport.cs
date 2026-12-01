@@ -19,6 +19,8 @@ public sealed record SwingQuantityRightValue(SwingQuantityRight Terms, ExactQuan
     SwingPlanComparison? Comparison, SwingUnitEstimate Estimate, SwingUnitWork Work, ImmutableArray<SwingForwardInput> ForwardInputs, DateTimeOffset KnownAt)
 {
     internal int UnassessedDays => Days.Count(d => d.State is RetainedSwingQuantityValuation.Missing or RetainedSwingQuantityValuation.Blocked);
+    // Each shared period this binding holds days of, valued once, and the share of it Counted includes (D504).
+    public ImmutableArray<SharedSwingValue> Shared { get; init; } = [];
 }
 
 public sealed record SwingPeriodReport(DateOnly From,DateOnly Through,int Days,string LimitPeriod,string? TotalBasis,int? ChangeCount,
@@ -47,12 +49,15 @@ public sealed record SwingDayReport(DateOnly Day,DateTimeOffset ExerciseAt,strin
     string? Forward,string? PhysicalPerUnit,string? FixedPerUnit,string? PlannedQuantity);
 public sealed record SwingOperatingRecord(string Kind,string Status,string Quantity,DeliveryQuantityEvidence Evidence);
 public sealed record SwingPlanReport(string Model,string Scope,int PlannedDays,int UnassessedDays,string Amount);
+// A shared period's whole value and this binding's exact share of it, by the gas days it governs of the period (D504).
+public sealed record SwingSharedReport(DateOnly From,DateOnly Through,int Days,int PeriodDays,string? Counted,string? Attributed);
 public sealed record SwingRightReport(int Right,int PhysicalSlot,ImmutableArray<int> Slots,string Holder,string QuantityPolicy,
     string ReferenceQuantity,ReferenceKey QuantityUnit,string DailyMinimum,string DailyMaximum,string PlanningStep,
     ImmutableArray<SwingPeriodReport> Periods,DateTimeOffset? NextDeadline,string Scope,int ModeledDays,int UnassessedDays,string? Counted,
     SwingPlanReport? Comparison,SwingPricingBinding Pricing,ImmutableArray<SwingVolatilityValue> Marks,ImmutableArray<SwingDayReport> Days,
     SwingUnitEstimate Estimate,SwingUnitWork Work,ImmutableArray<SwingForwardInput> ForwardInputs,DateTimeOffset KnownAt)
 {
+    public ImmutableArray<SwingSharedReport> Shared {get;init;}=[];
     public static SwingRightReport FromValue(SwingQuantityRightValue value)
     {
         var right=value.Terms;
@@ -66,6 +71,7 @@ public sealed record SwingRightReport(int Right,int PhysicalSlot,ImmutableArray<
             [..value.Days.Select(d=>new SwingDayReport(d.Day.Day,d.Day.ExerciseAt,d.State,d.CommercialRevision?.Quantity?.ToExactString(),d.SelectedQuantity?.ToExactString(),
                 d.CommercialRevision?.RevisionId,d.CommercialRevision?.Evidence,d.Evidence,[..d.OperationalRecords.Select(o=>new SwingOperatingRecord(o.Kind,o.Status,o.Quantity.ToExactString(),o.Evidence))],
                 d.Forward,d.UnitPayoff is {} u?ExactNumberText.Format(u.PhysicalToUs):null,d.UnitPayoff is {} f?ExactNumberText.Format(f.FixedToUs):null,
-                d.PlannedQuantity?.ToExactString()))],value.Estimate,value.Work,value.ForwardInputs,value.KnownAt);
+                d.PlannedQuantity?.ToExactString()))],value.Estimate,value.Work,value.ForwardInputs,value.KnownAt)
+            {Shared=[..value.Shared.Select(s=>new SwingSharedReport(s.From,s.Through,s.Days,s.PeriodDays,s.Counted?.ToExactString(),s.Attributed?.ToExactString()))]};
     }
 }

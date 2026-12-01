@@ -204,7 +204,8 @@ export async function run(actions){
 }
 
 // D503: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
-// shows the period the backend describes, fills the backend's pro rata totals for review and sends the split as entered.
+// asks how the period is held, with neither way chosen (D504); once statements are chosen it shows the period the backend
+// describes, fills the backend's pro rata totals for review and sends the split as entered.
 async function splitAmendment(actions,trade){
  const {evaluate,wait,set,click,check,idle}=actions;
  const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
@@ -224,8 +225,13 @@ async function splitAmendment(actions,trade){
  await set('#gas-ticket [data-role=effective-day]','2021-01-16');
  await set(helpers.control('gas','delivery_from'),'2021-01-16');await set(helpers.control('strike','cash_start'),'2021-01-16');
  await helpers.until(at(section)+'?.checkVisibility()&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("15 of 31")');
+ const budget=section+' [data-role=swing-split-budget] input';
+ await check('the ticket asks how the cut January is held, with neither way chosen and no limits to enter yet',
+  all(budget)+'.map(i=>i.value+":"+i.checked).join()==="stated:false,shared:false"&&'+all(section+' input:not([type=radio])')+'.length===0');
+ await click(budget+'[value=stated]');
+ await helpers.until(all(section+' input:not([type=radio])')+'.length===6');
  await check('the ticket names the cut January and every limit each binding states, none entered',
-  all(section+' input')+'.length===6&&'+all(section+' input')+'.every(i=>!i.value)&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("minimum 29000")');
+  all(section+' input:not([type=radio])')+'.length===6&&'+all(section+' input:not([type=radio])')+'.every(i=>!i.value)&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("minimum 29000")');
  await click(section+' [data-role=swing-split-suggest]');
  const suggested={kept:{totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},
   successor:{totalMinimum:'14967.741935483870967742',totalMaximum:'16516.129032258064516129'}};

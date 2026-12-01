@@ -45,11 +45,18 @@ class Trades:
         got = self.amend(request, expected=422)
         assert got['code'] == code, (code, got)
 
-    def value(self, trade, binding, revision):
-        holding = self.c.call('trading/position', dict(context=self.shared, tradeId=trade, bindingId=binding, revision=revision,
+    def holding(self, trade, binding, revision):
+        return self.c.call('trading/position', dict(context=self.shared, tradeId=trade, bindingId=binding, revision=revision,
             instrumentType='physical_gas'))['holding']
+
+    def value(self, trade, binding, revision):
+        holding = self.holding(trade, binding, revision)
         assert holding['presentValue'] is not None, holding
         return Fraction(holding['presentValue'])
+
+    def swing(self, trade, binding, revision):
+        """The binding's valued swing right, as its position reports it."""
+        return self.holding(trade, binding, revision)['swingRights'][0]
 
 
 def swing_body(base, first, last, price='3', daily=True):
@@ -104,8 +111,9 @@ def swing_checks(url, context, base, run_worker):
 
     # A monthly total couples every January day: the month is cut only by the limits each binding states for it (D503).
     monthly = t.book(body('2021-01-01', '2021-02-01', daily=False))
-    t.refused(t.amendment(monthly, '2021-01-16'), 'gas_amendment_swing_split')
+    t.refused(t.amendment(monthly, '2021-01-16'), 'gas_amendment_swing_budget')
     split_checks(c, t, base, body, elect, ids, context, run_worker)
+    shared_checks(c, t, base, command, elect, ids, context, run_worker)
     # A withdrawal that takes effect only after the amendment's instant leaves the election in force: it still refuses.
     pending = t.book(body('2021-01-01', '2021-02-01'))
     elect(ids(pending), 1, ('2021-01-20', '1050'))
@@ -202,7 +210,8 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     saved = t.book(coupled('2021-01-01', '2021-02-01'))
     elect(ids(saved), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'))
     request = t.amendment(saved, '2021-01-16', '3.05')
-    refused(request, 'gas_amendment_swing_split', 'keptSwingPeriod')
+    # The amendment chooses stated shares or one shared budget for the cut January (D504); it names neither here.
+    refused(request, 'gas_amendment_swing_budget', 'swingBudget')
     # The backend describes the cut January and suggests each binding's share of its totals by gas days; it records nothing.
     split = c.call('tickets/amend-split', request)
     cut = split['cut']
@@ -215,7 +224,8 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
         expected[key] = (share, half_even(total - Fraction(Decimal(share))))
     assert {k: (split['suggestion']['kept'][k], split['suggestion']['successor'][k]) for k in expected} == expected, split['suggestion']
     assert expected['totalMaximum'] == ('15483.870967741935483871', '16516.129032258064516129'), expected
-    refused(request, 'gas_amendment_swing_split', 'keptSwingPeriod')
+    assert split['budgets'] == ['stated', 'shared'] and split['cut']['shared'] is False, split
+    refused(request, 'gas_amendment_swing_budget', 'swingBudget')
     kept_share = dict(totalMinimum='14000', totalMaximum='16500', changeCount='3')
     first_share = dict(totalMinimum='15000', totalMaximum='16000', changeCount='7')
     def stated(kept=kept_share, first=first_share, period='2021-01-01'):
@@ -268,6 +278,173 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     print(f'PASS split of a cut swing period (D503): a coupled January refuses without each binding\'s statement and with an incomplete, '
           f'unspaced or infeasible one; the suggestion is {split_text(expected)}; each binding elects and is valued under its own limits '
           f'as its twin ({values[kept]}, {values[successor]}) in base, up and down risk; a per-day total needs no statement', flush=True)
+
+
+def shared(request, period='2021-01-01', **statements):
+    """The amendment keeps the cut period's own limits as one budget across the bindings (D504)."""
+    return {**request, 'swingSplit': dict(periodFrom=period, shared=True, **statements)}
+
+
+def shared_checks(c, t, base, command, elect, ids, context, run_worker):
+    """D504: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
+    across both bindings. The shared right is valued once over every January day, as an uncut twin is, and each binding is
+    attributed the share of that value its gas days bear to January's 31, in base, up and down risk alike. Elections on
+    either binding draw on the one budget."""
+    def refused(request, code, field=None):
+        got = t.amend(request, expected=422)
+        assert (got['code'], got.get('field') if field else None) == (code, field), (code, field, got)
+    def read(saved, binding, at=context):
+        return c.call('gas/swing/read', dict(context=at, tradeId=saved['tradeId'], instrumentId=binding))
+    def periods(saved, binding, revision=2):
+        return [(p['from'], p['through'], p['appliedLower'], p['appliedUpper'], p['changeCount'], p['changesUsed'])
+                for p in t.ticket(saved['tradeId'], binding, revision)['actions']['recordSwing']['periods']]
+    def right(saved, binding, revision=2):
+        return t.swing(saved['tradeId'], binding, revision)
+    saved = t.book(coupled_january(base))
+    elect(ids(saved), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'))
+    pinned = {**context, 'knowledgeMode': 'retained', 'contextId': read(saved, saved['instrumentId'])['context']['contextId']}
+    # The new terms restate the January terms from 16 January unchanged, so one uncut twin holds every day of both.
+    request = t.amendment(saved, '2021-01-16')
+    refused(request, 'gas_amendment_swing_budget', 'swingBudget')
+    refused(shared(request, kept=dict(changeCount='3'), successor=dict(changeCount='7')), 'gas_amendment_swing_budget', 'sharedSwingPeriod')
+    refused(shared(request, '2021-01-02'), 'gas_amendment_swing_split', 'sharedSwingPeriod.periodFrom')
+    assert c.call('tickets/amend-split', request)['budgets'] == ['stated', 'shared']
+    amendment = {**shared(request), 'operationId': str(uuid4())}
+    amended = c.call('tickets/amend', amendment)
+    assert c.call('tickets/amend', amendment) == amended and amended['revision'] == 2, amended
+    kept, successor = saved['instrumentId'], amended['instrumentId']
+    # Both bindings apply the right's own January limits to every January day, with the elections of both.
+    assert periods(saved, kept) == periods(saved, successor) == [('2021-01-01', '2021-01-31', '29000', '32000', 10, 2)], \
+        (periods(saved, kept), periods(saved, successor))
+    assert [(s['right'], s['from'], s['through'], s['days'], sorted(s['bindings'])) for s in read(saved, successor)['shared']] == \
+        [(0, '2021-01-01', '2021-01-31', 31, sorted([kept, successor]))], read(saved, successor)['shared']
+    # A read pinned before the amendment sees the uncut revision: one binding over January, no shared budget.
+    assert read(saved, kept, pinned)['shared'] == []
+    elect(ids(saved, successor), 2, ('2021-01-20', '900'))
+    twin = t.book(coupled_january(base))
+    elect(ids(twin), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'), ('2021-01-20', '900'))
+    whole = Fraction(right(twin, twin['instrumentId'], 1)['counted'])
+    reports = {kept: right(saved, kept), successor: right(saved, successor)}
+    for binding, days in ((kept, 15), (successor, 16)):
+        assert [(s['from'], s['through'], s['days'], s['periodDays'], Fraction(s['counted'])) for s in reports[binding]['shared']] == \
+            [('2021-01-01', '2021-01-31', days, 31, whole)], reports[binding]['shared']
+        assert Fraction(reports[binding]['counted']) == whole * Fraction(days, 31), (binding, reports[binding]['counted'], whole)
+    assert Fraction(reports[kept]['counted']) + Fraction(reports[successor]['counted']) == whole != 0
+    values = {kept: t.value(saved['tradeId'], kept, 2), successor: t.value(saved['tradeId'], successor, 2)}
+    assert values[kept] + values[successor] == t.value(twin['tradeId'], twin['instrumentId'], 1), values
+    held = c.call('trading/position', dict(context={**pinned, 'convention': 'trading_workspace_v1'}, tradeId=saved['tradeId'],
+        bindingId=kept, revision=1, instrumentType='physical_gas'))['holding']
+    early_twin = t.book(coupled_january(base))
+    elect(ids(early_twin), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'))
+    assert Fraction(held['presentValue']) == t.value(early_twin['tradeId'], early_twin['instrumentId'], 1) != values[kept], held
+    rows = worker_rows(c, context, run_worker, saved['tradeId'], twin['tradeId'])
+    for scenario in range(3):
+        assert rows[(saved['tradeId'], kept)][scenario] + rows[(saved['tradeId'], successor)][scenario] == \
+            rows[(twin['tradeId'], twin['instrumentId'])][scenario], rows
+    # Without elections each binding is worth exactly its share by days of the one valuation, base, up and down.
+    bare = t.book(coupled_january(base))
+    split = t.amend(shared(t.amendment(bare, '2021-01-16')))
+    bare_twin = t.book(coupled_january(base))
+    rows = worker_rows(c, context, run_worker, bare['tradeId'], bare_twin['tradeId'])
+    whole_rows = rows[(bare_twin['tradeId'], bare_twin['instrumentId'])]
+    assert whole_rows[1] != whole_rows[2], whole_rows
+    assert rows[(bare['tradeId'], bare['instrumentId'])] == tuple(v * Fraction(15, 31) for v in whole_rows), rows
+    assert rows[(bare['tradeId'], split['instrumentId'])] == tuple(v * Fraction(16, 31) for v in whole_rows), rows
+
+    # Elections on either binding draw on the one count of ten: three changed days are elected, seven more fill it.
+    elect(ids(saved, kept), 2, ('2021-01-04', '1100'), ('2021-01-05', '1100'), ('2021-01-06', '1100'), ('2021-01-07', '1100'))
+    filled = command(ids(saved, successor), 2, ('2021-01-21', '900'), ('2021-01-22', '900'), ('2021-01-23', '900'))
+    first_outcome = c.call('gas/swing/record', filled)
+    assert c.call('gas/swing/record', filled) == first_outcome
+    for binding, day in ((kept, '2021-01-08'), (successor, '2021-01-24')):
+        over = elect(ids(saved, binding), 2, (day, '1100'), expected=422)
+        assert over['code'] == 'swing_feasibility', over
+    assert periods(saved, kept)[0][5] == periods(saved, successor)[0][5] == 10
+    shared_review_checks(c, t, base)
+    print(f'PASS shared swing budget (D504): a cut January refuses without a choice and with both; kept as one budget it is valued '
+          f'once over 31 days as its uncut twin ({whole}), each binding attributed exactly its 15 or 16 of 31 days in base, up and '
+          f'down risk; elections on either binding draw on the one count; a read pinned before the amendment has no shared budget',
+          flush=True)
+
+
+def shared_review_checks(c, t, base):
+    """D504 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
+    shared later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
+    extension refuse as for a split."""
+    def refused(request, code, field=None):
+        got = t.amend(request, expected=422)
+        assert (got['code'], got.get('field') if field else None) == (code, field), (code, field, got)
+    def again(saved, binding, revision, day):
+        ticket = t.ticket(saved['tradeId'], binding, revision)
+        return dict(context=t.context, draft=restate(ticket['draft'], day), tradeId=saved['tradeId'], bindingId=binding,
+            expectedRevision=revision, definitionRevisionId=ticket['definitionRevisionId'], reason='Synthetic later terms',
+            policy=RUNNING, effectiveDay=day)
+    def counted(saved, binding, revision):
+        return Fraction(t.swing(saved['tradeId'], binding, revision)['counted'])
+    kept_share = dict(totalMinimum='14000', totalMaximum='16500', changeCount='3')
+    first_share = dict(totalMinimum='15000', totalMaximum='16000', changeCount='7')
+    # Cut again from 20 January, the shared January stays one budget: stated shares refuse, and so does no choice.
+    saved = t.book(coupled_january(base))
+    first = t.amend(shared(t.amendment(saved, '2021-01-16')))
+    request = again(saved, first['instrumentId'], 2, '2021-01-20')
+    described = t.c.call('tickets/amend-split', request)
+    assert described['budgets'] == ['shared'] and described['cut']['shared'] is True, described
+    refused(request, 'gas_amendment_swing_budget', 'swingBudget')
+    refused(Chain.split(request, dict(totalMinimum='3800', totalMaximum='4200', changeCount='2'), first_share, '2021-01-16'),
+            'gas_amendment_swing_budget', 'keptSwingPeriod')
+    third = t.amend(shared(request, '2021-01-16'))
+    whole = counted(twin := t.book(coupled_january(base)), twin['instrumentId'], 1)
+    parts = [counted(saved, binding, 3) for binding in (saved['instrumentId'], first['instrumentId'], third['instrumentId'])]
+    assert parts == [whole * Fraction(days, 31) for days in (15, 4, 12)] and sum(parts) == whole, (parts, whole)
+    # A January an earlier amendment divided by statements is not shared later.
+    stated = t.book(coupled_january(base))
+    divided = t.amend(Chain.split(t.amendment(stated, '2021-01-16'), kept_share, first_share))
+    request = again(stated, divided['instrumentId'], 2, '2021-01-20')
+    assert t.c.call('tickets/amend-split', request)['budgets'] == ['stated']
+    refused(shared(request, '2021-01-16'), 'gas_amendment_swing_shared', 'sharedSwingPeriod')
+    # A successor shares the budget only by restating the right unchanged over every remaining January day.
+    held = t.book(coupled_january(base))
+    reshaped = t.amendment(held, '2021-01-16')
+    reshaped['draft']['swingRights'][0].update(swing_total_max='31000')
+    refused(shared(reshaped), 'gas_amendment_swing_shared')
+    dropped = t.amendment(held, '2021-01-16')
+    dropped['draft'].pop('swingRights')
+    refused(shared(dropped), 'gas_amendment_swing_shared')
+    short = t.amendment(held, '2021-01-16')
+    Chain.side_from(short['draft'], 'short', '2021-01-16', '2021-01-25')
+    refused(shared(short), 'gas_amendment_swing_shared')
+    # A per-day total alone couples nothing, so nothing is shared.
+    daily = swing_body(base, '2021-01-01', '2021-02-01', daily=False)
+    for key in ('changeCount', 'countRule'): daily['swingRights'][0].pop(key)
+    refused(shared(t.amendment(t.book(daily), '2021-01-16')), 'gas_amendment_swing_split', 'sharedSwingPeriod')
+    # A term the new terms extend refuses before any choice.
+    term = coupled_january(base)
+    term['swingRights'][0]['limitPeriod'] = 'term'
+    extended = t.amendment(t.book(term), '2021-01-16')
+    Chain.past_january(extended['draft'])
+    refused(shared(extended), 'gas_amendment_swing_extension')
+    # A shared budget belongs to a running amendment that cuts a period: a new booking and its preview refuse it.
+    booking = {**coupled_january(base), 'sharedSwingPeriod': dict(periodFrom='2021-01-01')}
+    for route in ('gas/composition/book', 'gas/composition/preview'):
+        assert t.c.call(route, {**booking, 'operationId': str(uuid4())}, expected=422)['code'] == 'gas_amendment_swing_split', route
+
+
+def worker_rows(c, context, run_worker, *trades):
+    """The risk worker's base, up and down values of every binding of the given trades."""
+    risk = PreviewClient(c.url); risk.bootstrap(); risk.call('profile', dict(profile='risk'))
+    scope = dict(context={**context, 'convention': 'trading_workspace_v1'}, bookIds=[], portfolioIds=[], tradeIds=sorted(trades))
+    catalog = risk.call('portfolio/risk/catalog', scope)
+    assert not catalog['excludedPositions'], catalog['excludedPositions']
+    request = {**scope, 'context': {**scope['context'], 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']},
+               'detail': 'holdings', 'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'],
+               'pricingPolicy': catalog['pricingPolicy'], 'stress': [],
+               'bumps': [dict(factor=catalog['factors'][0]['factor'], size='0.1', convention=catalog['bumpConvention'])]}
+    job = risk.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
+    run_worker()
+    done = risk.call('portfolio/risk/jobs/' + job['id'])
+    assert done['state'] == 'completed', done
+    return {(p['tradeId'], p['bindingId']): tuple(Fraction(p['values'][k]) for k in ('base', 'up', 'down'))
+            for p in done['result']['factors'][0]['positions']}
 
 
 def split_review_checks(c, t, base):
@@ -616,21 +793,7 @@ def unshared_source(c, t, context, base, body, run_worker):
 
 def worker_values(c, context, run_worker, *pairs):
     """The risk worker values each binding of an amended trade, base, up and down, as it values the binding's twin."""
-    risk = PreviewClient(c.url); risk.bootstrap(); risk.call('profile', dict(profile='risk'))
-    trades = sorted({p[0] for p in pairs} | {p[2] for p in pairs})
-    scope = dict(context={**context, 'convention': 'trading_workspace_v1'}, bookIds=[], portfolioIds=[], tradeIds=trades)
-    catalog = risk.call('portfolio/risk/catalog', scope)
-    assert not catalog['excludedPositions'], catalog['excludedPositions']
-    request = {**scope, 'context': {**scope['context'], 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']},
-               'detail': 'holdings', 'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'],
-               'pricingPolicy': catalog['pricingPolicy'], 'stress': [],
-               'bumps': [dict(factor=catalog['factors'][0]['factor'], size='0.1', convention=catalog['bumpConvention'])]}
-    job = risk.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
-    run_worker()
-    done = risk.call('portfolio/risk/jobs/' + job['id'])
-    assert done['state'] == 'completed', done
-    rows = {(p['tradeId'], p['bindingId']): tuple(Fraction(p['values'][k]) for k in ('base', 'up', 'down'))
-            for p in done['result']['factors'][0]['positions']}
+    rows = worker_rows(c, context, run_worker, *({p[0] for p in pairs} | {p[2] for p in pairs}))
     for trade, binding, twin_trade, twin_binding in pairs:
         assert rows[(trade, binding)] == rows[(twin_trade, twin_binding)], (rows[(trade, binding)], rows[(twin_trade, twin_binding)])
         assert rows[(trade, binding)][1] != rows[(trade, binding)][2], rows[(trade, binding)]

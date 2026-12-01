@@ -99,6 +99,8 @@ public sealed class UnitValuationContext
     private readonly UnitPricingContract? declaration;
     private readonly CancellationToken cancellation;
     internal CancellationToken Cancellation=>cancellation;
+    // A unit valuation inside a prepared market, as risk and portfolio reads run it; the direct read route has none.
+    internal bool Priced=>pricing is not null&&declaration is not null;
     private readonly SideValuationContexts sideContexts;
     public IBindingValuationState? BindingState{get;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

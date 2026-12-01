@@ -68,6 +68,7 @@ public sealed record GasCompositionRequest(Guid SnapshotId,string Convention,str
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasImbalanceCashoutRequest>? ImbalanceCashouts {get;init;}
  [JsonConverter(typeof(GasSwingRightsJson)),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasSwingRightRequest>? SwingRights {get;init;}
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public GasSwingKeptPeriodRequest? KeptSwingPeriod {get;init;}
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public GasSwingSharedPeriodRequest? SharedSwingPeriod {get;init;}
 }
 internal sealed record GasCompositionRow(int Slot,string Code,string Role,int Direction,ExactRatio Ratio,ExactRatio Receipt,string? Source,string? Stage,string? Formula,string? Fraction,GasPhysicalRequest? Physical,GasCashRequest? Cash,ImmutableArray<GasValuationAssignment> Assignments,GasDayClock Clock,string? QuantityPolicy=null,ExactDecimal? Share=null,QuantityPart? Part=null,OwnedQuantity? Owned=null,ReportedBalanceFollow? Balance=null)
 {
@@ -260,7 +261,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   }
   var rights=(body.ExerciseRights??[]).Select(r=>r is null?throw Invalid("Supply each exercise right explicitly."):
    new GasExerciseRight(r.Entries,Period(r.Period),Holder(r.Holder),Settlement(r.Settlement),r.LeadHours)).ToImmutableArray();
-  var (components,bindings)=GasSwingBooking.Resolve(body.SwingRights,body.PhysicalSides);
+  var (components,bindings)=GasSwingBooking.Resolve(body.SwingRights,body.PhysicalSides,body.SharedSwingPeriod is not null);
   var instrument=new GasCompositionInstrument(Guid.NewGuid(),physical.ToImmutable(),cash.ToImmutable(),rights,owning.ToImmutable(),components,bindings,at);var members=ImmutableArray.CreateBuilder<GasCompositionRow>();
   for(var n=0;n<physical.Count;n++){var p=body.PhysicalSides[n];members.Add(new(n,p.Code,"physical",Sign(p.Direction,true),instrument.Sides[n].QuantityRatio!,instrument.ReceiptRatios[n],p.Link?.Source,null,p.Link?.Formula,p.Link?.Fraction,p,null,assignments[n],clocks[n],p.QuantityPolicy));}
   for(var n=0;n<cash.Count;n++){var p=cashRequests[n];var source=body.PhysicalSides.Select((v,i)=>(v,i)).Single(x=>x.v.Code==p.Source).i;members.Add(new(physical.Count+n,p.Code,cash[n].Role,Sign(p.Direction,false),instrument.Sides[physical.Count+n].QuantityRatio!,instrument.Sides[physical.Count+n].QuantityRatio!,p.Source,p.Stage,null,null,null,p,assignments[source],clocks[source],Share:cash[n].Share,Part:cash[n].Part,Balance:cash[n].Balance));}
@@ -434,9 +435,6 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   var rights=held?.Rights??draft!.ResolveRights();
   var swings=held?.SwingRights??(draft!.QuantityRight is {} choice ? [choice] : ImmutableArray<SwingQuantityRight>.Empty);
   var pricing=held?.SwingPricingBindings??draft!.SwingPricingBindings;
-  var deps=PhysicalLifecycle.PriceDependencies(programs.Select(p=>p.Program),dated,snapshot);
-  var prepared=await CustomCurves.PrepareMarket(c,database,data,frame,snapshot,knowledge,[],deps,CustomCurves.MarketPreparation.ValuationDependencies,ct,
-   activePrices:PhysicalLifecycle.ActivePrices(programs.Select(p=>p.Program),dated),preparationScope:preparationScope,savedVersions:savedVersions);
   // Started delivery: the trade's value is unrealized plus realized unsettled, with its recorded cash.
   var state=unrecorded;
   // An older program has no lifecycle state to hold the days a binding governs.
@@ -446,6 +444,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    if(held.Members.Length!=members.Length)throw Invalid("Started-delivery valuation requires every member of the held trade.");
    if(held.Terms.Discounting!=false)throw Invalid("A held gas composition requires its explicit no-discounting selection.");
    state=await GasCashPaymentStore.Read(c,database,held,held.Terms.BookId,new(quantity,members[0].Assignment.Quote.Quantity),GasCashPaymentStore.LatestKnownRevision,snapshot.ValuationAt,ct);
+   state=await WithSwingPeers(c,data,frame,held,state,snapshot.ValuationAt,ct);
   }
   else if(!rights.IsEmpty||!swings.IsEmpty||members.Any(m=>m.QuantityPolicy is not null||m.Part is not null||m.Balance is not null||m.Owned is not null))
   {
@@ -453,6 +452,13 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    state=new(unrecorded?.TradeId??Guid.NewGuid(),unrecorded?.BindingId??draft!.Id,new(quantity,members[0].Assignment.Quote.Quantity),null,[],PhysicalCashState.Policy,
     selected?.Days??default);
   }
+  // The binding prices its peers' days of a shared swing period with their own Sides, so their price inputs are prepared too (D504).
+  var peers=state?.SwingPeers.Select(p=>p.Instrument).ToArray()??[];
+  var deps=PhysicalLifecycle.PriceDependencies(programs.Select(p=>p.Program),dated,snapshot).Concat(peers.SelectMany(p=>
+   PhysicalLifecycle.PriceDependencies(p.Members.Select(m=>m.Program),p.PriceLookups,snapshot))).Distinct().ToImmutableArray();
+  var prepared=await CustomCurves.PrepareMarket(c,database,data,frame,snapshot,knowledge,[],deps,CustomCurves.MarketPreparation.ValuationDependencies,ct,
+   activePrices:[..PhysicalLifecycle.ActivePrices(programs.Select(p=>p.Program),dated).Concat(peers.SelectMany(p=>p.ActivePrices)).Distinct()],
+   preparationScope:preparationScope,savedVersions:savedVersions);
   var instrument=GasCompositionExecution.BuildInstrument(held?.InstrumentId??draft!.Id,members,programs,dated,rights,swings,pricing);
   if(!rights.IsEmpty||!swings.IsEmpty)instrument=await new CurveMarkStore(database.Manifest.CatalogId).Bind(c,instrument,snapshot,state,ct);
   return new(unit,programs,rights,state,instrument,prepared);
@@ -576,11 +582,11 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  {
   if(body.PreviewTradeId is {} trade)
   {
-   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null || body.EffectiveDay is not null || body.KeptSwingPeriod is not null)
+   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null || body.EffectiveDay is not null || body.KeptSwingPeriod is not null || body.SharedSwingPeriod is not null)
     throw Invalid("A held preview selects its saved composition without amendment terms.");
    var execution=await Load(c,data,frame,trade,ct);
    static GasCompositionRequest Terms(GasCompositionRequest request)=>request with{SnapshotId=Guid.Empty,OperationId=Guid.Empty,Convention="",KnowledgeMode="",
-    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,EffectiveDay=null,PreviewTradeId=null,PreviewContextId=null,KeptSwingPeriod=null};
+    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,EffectiveDay=null,PreviewTradeId=null,PreviewContextId=null,KeptSwingPeriod=null,SharedSwingPeriod=null};
    if(JsonSerializer.Serialize(Terms(body),Json)!=JsonSerializer.Serialize(Terms(execution.Terms),Json))
     throw Invalid("A held preview requires the exact saved terms; operational records cannot price a changed draft.");
    return await Value(c,data,frame,execution,ct);
@@ -705,6 +711,23 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    ..body.CashSides.Select((s,n)=>new GasCompositionRow(n+1,s.Code,s.Role,Sign(s.Direction,false),whole,whole,s.Source,s.Stage,null,null,null,null,m.Assignments,m.Clock))];
   var programs=await new RetainedScheduleStore(database).LoadPrograms(c,instrument,frame.ContextId,frame.ContextId is null?null:frame.At,ct);
   return new(trade,body,instrument,members,Number(physical.Quantity!),programs);
+ }
+ // The other bindings of the swing periods a held binding shares (D504), read under the same frame and context as the binding:
+ // their retained instruments and held facts, without peers of their own.
+ internal async Task<PhysicalCashState> WithSwingPeers(NpgsqlConnection c,PreviewData data,InputFrame frame,GasCompositionExecution held,
+  PhysicalCashState state,DateTimeOffset valuationAt,CancellationToken ct)
+ {
+  if(state.SharedSwing.IsEmpty)return state;
+  var peers=ImmutableArray.CreateBuilder<SwingPeer>();
+  foreach(var position in (await GasPositions.Read(c,database.Manifest,[],[],ct,trade:held.TradeId))
+   .Where(p=>p.Binding!=held.InstrumentId&&state.SharedSwing.Any(s=>s.Bindings.Contains(p.Binding))))
+  {
+   var execution=await Load(c,data,frame,position,ct);
+   var instrument=execution.Instrument([..execution.Programs.SelectMany(p=>BookedScheduleLookups.Dated(data,p.Program)).Distinct()]);
+   peers.Add(new(instrument,await GasCashPaymentStore.Read(c,database,execution,position.Book.Id("id"),new(execution.Quantity,position.Quantity),
+    GasCashPaymentStore.LatestKnownRevision,valuationAt,ct)));
+  }
+  return state.WithSwingPeers(peers.ToImmutable());
  }
  // The valuation of a loaded trade, as its reads value it. A read valuing several trades shares its saved custom curve versions.
  internal Task<GasCompositionValue> Value(NpgsqlConnection c,PreviewData data,InputFrame frame,GasCompositionExecution execution,CancellationToken ct,
