@@ -66,9 +66,12 @@ of outstanding; realized/unrealized transfers do not add economic profit. New
 trades and contractual changes require separate bridge contributions. Forecast
 transitions, discount carry, corrections and rounding stay visible.
 
-Backend limits exclude invoices, bank dispatch, accounting integration, cross-trade
-netting, FX settlement, overdue interest, write-offs, disputes, backdated rewrites
-of settled periods, physical cost accounting, option lifecycle and fee engines.
+The S1–S6 and D216 contracts below are single-trade settlement. D501 separately
+adds [cross-trade swap payment netting](cross-trade-swap-netting.md) with explicit
+agreement membership, group review/recording, allocation repairs and reversal.
+Invoices, bank dispatch, accounting integration, FX settlement, overdue interest,
+write-offs, disputes, backdated settled-period rewrites, physical cost accounting,
+option lifecycle and fee engines remain outside these swap contracts.
 
 ## Implemented local capabilities
 
@@ -133,9 +136,11 @@ per instrument is retained; book results stay partitioned by currency. First
 accepted determination enrolls the trade under the explicit policy versions.
 Inspection alone creates no obligation or silent enrollment.
 
-Single-contribution cash entry remains available. Multiple-target settlement
-requires the explicit D216 contract below; cross-trade netting is unavailable. Effective-dated writes
+Single-contribution cash entry remains available. Multiple-target settlement on
+one trade uses D216 below; allocations across trades use the separate
+[D501 agreement and workflow](cross-trade-swap-netting.md). Effective-dated writes
 cannot precede a later recorded settlement command or their determination.
+Cross-trade attributions must be repaired or reversed as a group in that workspace.
 Amendments preserve unchanged determined contributions; explicit source-changing
 continuity mappings and settled-period rewrites are not supported.
 
@@ -190,10 +195,11 @@ by these checks.
 `explicit_same_due_swap_net_v1` requires two to 256 explicitly selected distinct
 gross determination/adjustment contributions, one trade, identical exact legal
 parties, currency revision, adopted precision, lifecycle policy versions and due
-instant. The MVP uses exact due-instant equality; broader date compatibility and
-cross-trade/currency netting are unsupported. Allocation amounts retain their
-outstanding direction, cannot exceed a gross balance and sum exactly to the
-entered signed cash amount. There is no inferred allocation priority.
+instant. This policy uses exact due-instant equality and stays single-trade;
+[D501](cross-trade-swap-netting.md) supplies the separate cross-trade policy.
+Broader date compatibility and cross-currency netting remain unsupported.
+Allocation amounts retain their outstanding direction, cannot exceed a gross
+balance and sum exactly to the entered signed cash amount. There is no inferred allocation priority.
 
 A −300 payable and +350 receivable can clear through a +50 cash header and
 allocations −300/+350. A partial −100/+120 allocation records +20 cash and leaves

@@ -1,17 +1,24 @@
 # Delivery plan and acceptance criteria
 
-D500 carries exercise and daily quantity rights across a running amendment.
-Each binding keeps the exercise groups and swing days it governs, with their
-elections, and is valued over them. An exercise group that the effective day
-would cut still refuses, as does an election that has not been withdrawn from
-the days the new terms take over.
-
 D502 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
 its days of the period, which its elections and valuation use, and the backend
 suggests the totals pro rata by gas days for review. A per-day total needs no
 statement. Remaining: a budget shared across bindings, a share of a term whose successor
 runs past its end, and dividing an exercise group.
+
+D501 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
+with a Lifecycle workspace using shared filterable tables, row details,
+explicit allocation review and settlement repair/reversal. Deployment
+remains a separate step.
+The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
+margin, collateral operations and cleared-account margin as later phases.
+
+D500 carries exercise and daily quantity rights across a running amendment.
+Each binding keeps the exercise groups and swing days it governs, with their
+elections, and is valued over them. An exercise group that the effective day
+would cut still refuses, as does an election that has not been withdrawn from
+the days the new terms take over.
 
 ## Front-to-back coverage work
 
@@ -89,14 +96,13 @@ FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
 curve support does not establish those contracts or a performance-only blocker.
 See [power scope](power-curve-composition.md#iso-product-boundary).
-Cross-trade netting and cross-margining remain proposed in the linked design
-and implementation plan below.
-
-Proposed extension: [cross-trade netting and cross-margining](cross-trade-netting-margin-plan.md)
-delivers payment netting, bilateral margin and cleared-account margin in separate
-phases. Its [design](cross-trade-netting-margin-design.md) records the policy choices
-and acceptance examples; no agreement, margin model or runtime capability is
-activated by the proposal.
+[Cross-trade swap payment netting](cross-trade-swap-netting.md) is implemented
+under D497. Bilateral assessments, margin calls/collateral and
+cleared-account margin remain separate proposed phases in the
+[delivery plan](cross-trade-netting-margin-plan.md). The
+[design](cross-trade-netting-margin-design.md) distinguishes the selected payment
+contract from later financial-policy choices. Deployment and live adoption
+remain separate from implementation.
 
 D497 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
@@ -2583,9 +2589,10 @@ through S1–S6 (D215), with bounded local implementation and executable gates
 recorded there. Futures have a bounded [native margin and delivery lifecycle](lifecycle-delivery.md).
 Broader physical settlement remains open.
 D216 adds bounded closing-context new-trade/future-amendment reconciliation and
-explicit same-trade gross/net allocations. Broader transformations and cross-trade
-netting remain unsupported; capability and verification records are in the
-settlement document.
+explicit same-trade gross/net allocations. D497 adds the separate
+[cross-trade swap payment-netting contract](cross-trade-swap-netting.md), retaining
+D216's original scope. Broader transformations and cross-currency netting remain
+unsupported; bilateral and cleared cross-margining are separate proposed phases.
 
 Extend only after the baseline contracts are demonstrated:
 

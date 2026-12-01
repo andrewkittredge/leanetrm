@@ -9832,6 +9832,29 @@ exercise instruction, which stays on the instrument it retires; such an
 instruction no longer refuses a running amendment, but it is left with no
 binding.
 
+## D501 — Explicit cross-trade swap payment netting
+
+Select `explicit_cross_trade_swap_net_v1` for due financial-swap obligations
+under explicit versioned agreement membership, identical exact legal parties,
+currency and due terms. Retain signed, bounded gross allocations and one external
+observed cash identity. Full, partial and zero-cash discharge are supported.
+Allocation amendments preserve external cash and reverse/apply native deltas
+atomically; group reversal derives current applications. Legacy writers share
+the same lock and sequences and cannot reverse a single group attribution.
+
+Native admission independently validates eligibility, source coverage, current
+heads and exact amounts. Immutable receipts and deferred original-authority
+checks apply to new writes, acknowledgements and retries. Historical reads retain
+business/effective time and knowledge cutoff. Two opt-in roles separate agreement
+setup and net settlement recording. As human trade-reader roles, both also carry
+`ReadPhysical`, `ReadRecInventory` and `ReadGasOwnedHoldings` under D444/D460.
+They receive no corresponding mutation permissions. No existing principal gains
+the new roles.
+
+The [implemented contract](cross-trade-swap-netting.md) records API, UI, numerical
+examples and bounded correction behavior. Cross-margining, collateral and
+close-out netting remain proposed in the [broader design](cross-trade-netting-margin-design.md).
+
 ## D502 — A running amendment divides a cut swing period by the limits each binding states
 
 Extends D457 and D500. Policy selected by the owner on 2026-11-30, with the

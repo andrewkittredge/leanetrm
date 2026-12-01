@@ -501,11 +501,15 @@ Migration 0411 gives the three owned gas permissions to roles people hold
 and record permissions and no role held the setup permission, so on an
 installation no person could use owned gas, and no agent could either, because
 an agent acts only within what its delegating person also holds.
+Migration 0445 also gives `ReadGasOwnedHoldings` to the two opt-in netting roles
+under D497, following the human trade-reader rule. They receive no owned-gas
+record/configure capability and are not assigned to any principal automatically.
 
 - **Read.** `ReadGasOwnedHoldings` is held by every human role that reads
   trades: Trader, Risk analyst, Facility operations, Facility operating
   limits, Gas delivery operations, Gas service setup, Contracts administration,
-  Counterparty credit, Trade confirmations and Trade supervisor. A holder reads
+  Counterparty credit, Trade confirmations, Trade supervisor, Netting agreement
+  setup and Net settlement operations. A holder reads
   owned gas accounts, their setup choices and park and loan agreements. Once a
   book holds a park and loan agreement, a trade reader without the read is
   refused the whole Blotter and position read of that book
