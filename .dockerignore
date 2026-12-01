@@ -1,0 +1,13 @@
+.git/
+.local/
+.cache/
+.env
+.env.*
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/coverage/
+**/__pycache__/
+*.user
+*.tsbuildinfo
