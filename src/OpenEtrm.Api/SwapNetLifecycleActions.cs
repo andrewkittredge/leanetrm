@@ -144,7 +144,7 @@ internal sealed class SwapNetLifecycleActions(PreviewDatabase database,Func<Guid
                         return new LifecycleInputChoice(d.Id("id").ToString(),$"Side {occurrence.Text("membership_ordinal")} · {occurrence.Text("delivery_from")} to {occurrence.Text("delivery_to")} · {amount.Subtract(applied).ToExactString()} {currency.Code.ToUpperInvariant()} outstanding");
                     })]);
                     var eligibleIds=eligibleDeterminations.Select(d=>d.Id("id")).ToHashSet();
-                    choices=choices.Add("reversesId",[..state.GetProperty("payments").EnumerateArray().Where(payment=>payment.OptionalId("reverses_id") is null&&
+                    choices=choices.Add("reversesId",[..state.GetProperty("payments").EnumerateArray().Where(payment=>payment.OptionalId("group_settlement_id") is null&&payment.OptionalId("reverses_id") is null&&
                         payment.Id("reference_catalog_id")==currency.Revision.CatalogId&&payment.Id("reference_revision_id")==currency.Revision.RevisionId&&payment.Text("currency_code")==currency.Code&&
                         state.GetProperty("allocations").EnumerateArray().Where(a=>a.Id("payment_id")==payment.Id("id")).All(a=>a.Text("allocation_policy")==p.Text("net_policy")&&eligibleIds.Contains(a.Id("determination_id")))&&
                         !state.GetProperty("payments").EnumerateArray().Any(other=>other.OptionalId("reverses_id")==payment.Id("id"))&&

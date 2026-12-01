@@ -50,14 +50,33 @@ export function splitBumps<T>(bumps:T[],limit:number):T[][]{
   return parts;
 }
 
-/** The bumps of a preset: each target shocked by the size entered for its price unit, which every unit needs. */
-export function presetRequest(targets:ScenarioTarget[],sizes:Record<string,string>,convention:string):ScenarioShift[]{
-  const entered=new Map(sizesByUnit(targets).map(unit=>{
+// D502: the default shock the catalog states for a target from the curves that publish it. Only a configured one has a size.
+const shockStatuses=new Set(['configured','missing','conflict','invalid']);
+function curveDefault(target:ScenarioTarget):string|null{
+  const offered=target.shockDefault;
+  if(!offered||!shockStatuses.has(offered.status)||(offered.status==='configured')!==(typeof offered.size==='string'&&offered.size!==''))throw Error(inconsistent);
+  return offered.status==='configured'?offered.size:null;
+}
+
+/**
+ * Which of a preset's targets are shocked by their curves' default sizes, when the person runs with them, and which take the size
+ * entered for their price unit: a target whose curves have no default, or defaults that do not agree, always takes an entered size.
+ */
+export function presetSizing(targets:ScenarioTarget[],useDefaults:boolean):{defaulted:ScenarioTarget[];entered:ScenarioTarget[]}{
+  if(!useDefaults)return {defaulted:[],entered:targets};
+  const defaulted=targets.filter(target=>curveDefault(target)!==null);
+  return {defaulted,entered:targets.filter(target=>!defaulted.includes(target))};
+}
+
+/** The bumps of a preset: each target shocked by its curves' default or by the size entered for its price unit, which those units need. */
+export function presetRequest(targets:ScenarioTarget[],sizes:Record<string,string>,convention:string,useDefaults:boolean):ScenarioShift[]{
+  const sizing=presetSizing(targets,useDefaults);
+  const entered=new Map(sizesByUnit(sizing.entered).map(unit=>{
     const size=Object.hasOwn(sizes,unit)?sizes[unit].trim():'';
     if(!size)throw Error(`Enter a shock size for ${unit}.`);
     return [unit,size] as const;
   }));
-  return targets.map(target=>scenarioShift(target,entered.get(target.unit)!,convention));
+  return targets.map(target=>scenarioShift(target,sizing.defaulted.includes(target)?curveDefault(target)!:entered.get(target.unit)!,convention));
 }
 
 /**

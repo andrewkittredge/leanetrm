@@ -456,8 +456,9 @@ day is recorded there too; `gas/quantities/read` takes a `bindingId`. Each
 binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
-the effective day, exercise groups or coupled swing periods the effective day
-would cut, and cuts inside retained charge rows. Payments and operational links are not blanket refusals:
+the effective day, exercise groups the effective day would cut, a cut coupled
+swing period without each binding's stated limits (D503), and cuts inside
+retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
 
@@ -482,13 +483,60 @@ Exercise and daily quantity rights run on across an amendment (D500). Each
 binding keeps the exercise groups and swing days its coverage holds, with their
 elections, and records new elections only for them; the successor's restated
 right takes the days its own schedule derives from the effective day. A
-delivery-month exercise group, or a swing month or term coupled by a total or a
-changed-day count, that holds days on both sides of the effective day refuses
-the amendment (`gas_amendment_rights`). So does an election recorded for a
+delivery-month exercise group that holds days on both sides of the effective
+day refuses the amendment (`gas_amendment_rights`). So does an election recorded for a
 swing day on or after the effective day or for an exercise group holding such a
 day (`gas_amendment_elected`), until a withdrawal of it is in force at the
 amendment's instant. A kept binding that governs none of a swing right's days holds
 nothing of it.
+
+A swing month or term coupled by a total or a changed-day count that the
+effective day cuts is divided by the limits each binding states for its own
+days of it (D503). The amendment states the kept binding's share
+(`keptSwingPeriod`, from the period's first day) and, in the restated right,
+the successor's first period (`firstPeriod`) when it limits delivery months and
+its swing source starts after the 1st inside any period in question; a successor
+limiting its whole term states its share in its own term limits. The successor
+may restate the right in another shape, under its own limits, and the shares
+need not add up to the original limits. A later amendment follows the period,
+not the binding that happens to reach its day: amending again from the same day
+before the successor starts, or from a later day of the period after a
+successor that dropped the right or whose source started later, leaves earlier
+bindings their shares, and the new successor states its own first period. One
+from an earlier day of the period cuts the kept binding's share again by a new
+statement. Any coupled period that an earlier binding governs and that runs on into
+the new terms counts, not only the one named: a successor whose source starts
+inside the remainder of a term kept by an earlier amendment states its first
+period too, and one running past such a term's end refuses. A per-day total
+alone couples nothing. A month in question ends on the binding's last swing day
+in it, not the calendar month's end: with a source of 1 to 24 January cut at
+20 January, a successor's new monthly right on a side from 27 January governs
+days the original never did and holds its own full January limits for 27 to
+31 January, with no statement. Each states exactly the per-period totals and the
+changed-day count the right has; a per-day total covers the days each binding
+holds and is never stated. For a January of 29,000 to 32,000 with 10 changed
+days cut at 16 January, the kept binding might state 14,000 to 16,500 with 3
+changes for 1 to 15 January and the successor 15,000 to 16,000 with 7 for
+16 to 31 January. Each binding elects and is valued under its own limits. A
+missing, unexpected or malformed statement, or paired totals less than one
+planning step apart, refuses with `gas_amendment_swing_split`, as does a
+statement on a new booking or its preview. A kept share that admits no feasible completion,
+alone or with the elections it already holds, refuses with
+`gas_amendment_swing_feasibility`. A cut term whose successor's swing source runs
+past the term's last day refuses with `gas_amendment_swing_extension`, naming that day. `tickets/amend-split` describes the cut
+period and suggests the totals pro rata by gas days, the kept share rounded
+half-even to 18 places and the remainder on the successor (only when the
+successor limits the period the same way and holds all its remaining days, and
+not for a side whose rounded totals would be less than one planning step apart,
+which the answer names; none when the period was cut before or the kept binding
+holds a stated share, with the reason, and none for a successor that states no
+first period): here
+14,032.258064516129032258 and 15,483.870967741935483871 kept. It records
+nothing and suggests no changed-day count. The ticket shows the period, a field
+for each statement and a button that fills the suggested totals for review. A
+booked successor reopens in the ticket without its stated first period, which a
+later amendment states afresh; its swing action shows each period's applied
+limits.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves

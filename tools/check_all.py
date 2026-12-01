@@ -14,6 +14,7 @@ CHECK_PROJECTS = (
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--exercise-rights',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--gas-swing',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--vol-surface',)),
+    ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--curve-shock-defaults',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--calendar-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--payment-date-policy',)),
     ('tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', ('--schedule-pivot',)),
@@ -143,6 +144,7 @@ def run_checks(pg_bin, dotnet, browser, *, group='all', run=subprocess.run):
     for helper,label in (
         ('check_lifecycle_actions','shared lifecycle actions and native option history'),
         ('check_lifecycle_swaps','shared swap settlement, netting and exact task sources'),
+        ('check_cross_trade_netting','cross-trade payment conservation, source identity, admission and shared-writer guards'),
         ('check_futures_physical_delivery','physical futures final margin and delivery obligation'),
         ('check_futures_delivery_settings','bounded retained physical delivery settings'),
         ('check_selected_physical_authority','selected physical action authority'),

@@ -127,8 +127,9 @@ def run_checks(url, query, manifest):
 
     def save(body, who=editor, expected=200):
         return who.call('curve-definitions/save', {'snapshotId': close(who, '2021-01-15'), **body}, expected=expected)
-    def publish(receipt, who=approver, expected=200, request=None):
-        return who.call('curve-definitions/publish', {'requestId': request or str(uuid4()), **{k: receipt[k] for k in ('id', 'version', 'generation')}}, expected=expected)
+    def publish(receipt, who=approver, expected=200, request=None, shock=None):
+        body = {'requestId': request or str(uuid4()), **{k: receipt[k] for k in ('id', 'version', 'generation')}}
+        return who.call('curve-definitions/publish', {**body, 'shockDefault': shock} if shock else body, expected=expected)
     def listed(who=viewer):
         return who.call('curve-definitions')['definitions']
 
@@ -171,13 +172,27 @@ def run_checks(url, query, manifest):
     assert save(stale_inline, expected=409)['code'] == 'contract_date_conflict'
     current = save(edit(widened, 'draft', definition={**rates, 'contracts': {**rates['contracts'], 'count': 3}},
                         mapping={**mapping_edit, 'version': 2, 'generation': settings['generation'], 'expectedState': 'draft'}))
+    # D502: an interest-rate curve takes no price shock default.
+    assert publish(current, shock={'basis': 'absolute', 'amount': '0.01', 'ticks': None}, expected=422)['code'] == 'curve_definition'
     final = publish(current)
     assert final['state'] == 'published' and mapping_state(2) == 'published', 'Publishing the curve must publish its mapping draft first'
     assert [m['label'] for m in preview({**rates, 'contracts': {**rates['contracts'], 'mappingVersion': 2, 'count': 3}})['maturities']] == ['1D', '3M', '6M']
 
+    # D502: a contract curve is published only with its default price shock.
     # A contract curve round-trips too; another curve pinned to an earlier mapping version is unchanged.
     gas = save({'requestId': str(uuid4()), 'definition': future})
-    assert publish(gas)['state'] == 'published'
+    assert publish(gas, expected=422)['code'] == 'curve_shock_default_required'
+    assert publish(gas, shock={'basis': 'trading_ticks', 'amount': None, 'ticks': 0}, expected=422)['code'] == 'curve_shock_default'
+    gas_shock = {'basis': 'trading_ticks', 'amount': None, 'ticks': 2}
+    gas_request = str(uuid4())
+    assert publish(gas, shock=gas_shock, request=gas_request)['state'] == 'published'
+    assert publish(gas, shock=gas_shock, request=gas_request)['state'] == 'published', 'A retried publication returned another outcome'
+    assert publish(gas, shock=gas_shock)['state'] == 'published', 'Publishing a version again with its default is the existing fact'
+    assert publish(gas, shock={'basis': 'absolute', 'amount': '0.02', 'ticks': None}, expected=409)['code'] == 'curve_shock_default_publication'
+    assert query(f"""SELECT json_build_array(revision,basis,ticks,effective_at IS NULL,reason)::text FROM market_data.curve_shock_defaults
+        WHERE(catalog_id,owner_kind,definition_id,definition_version)=('{cat}','defined_curve','{gas['id']}',1);""") == \
+        '[1, "trading_ticks", 2, true, "Published with the curve version."]', 'A contract curve version must be published with its first default'
+    print('PASS D502 contract curves are published with their default price shock from the version start; rate curves take none')
     assert next(d for d in listed() if d['id'] == saved['id'] and d['version'] == 1)['definition']['contracts']['mappingVersion'] == 1
     # A knowledge view captured before these publications cannot see them.
     assert not any(d['id'] in (saved['id'], gas['id']) for d in historical.call('curve-definitions')['definitions'])
@@ -337,7 +352,7 @@ def run_checks(url, query, manifest):
     assert admit_contracts(future_admit) == admitted_future, 'A retry after sealing returned a different receipt'
     admit_contracts({**future_admit, 'requestId': str(uuid4())}, expected=422)
     # A forward has no exchange series; it settles to its index and is marked by its own role.
-    forward_receipt = publish(save({'requestId': str(uuid4()), 'definition': forward}))
+    forward_receipt = publish(save({'requestId': str(uuid4()), 'definition': forward}), shock=gas_shock)
     forward_revision = draft_revision()
     assert [c['futuresSeries'] for c in admit_contracts(contract_admission(forward_receipt, forward_revision))['contracts']] == [None, None, None]
     assert [row[2] for row in members(forward_revision, 'test_gas_forward')] == ['forward', 'forward', 'forward']
@@ -356,15 +371,15 @@ def run_checks(url, query, manifest):
     assert admit_contracts(contract_admission(published, draft_revision()), expected=422)['code'] == 'contract_curve_admission'
     assert editor.call('curve-definitions/admit', {**admit, 'requestId': str(uuid4()), 'revisionId': draft_revision(), 'definitionId': gas['id'], 'version': 1}, expected=422)['code'] == 'rate_admission'
     # A curve keeps one display name across revisions: a renamed version is refused by name, and a version restoring the name is admitted.
-    renamed = publish(pending_gas)
+    renamed = publish(pending_gas, shock=gas_shock)
     assert admit_contracts(contract_admission(renamed, draft_revision()), expected=409)['code'] == 'contract_curve_admission_name'
-    restored = publish(save(edit(renamed, 'published', definition=future)))
+    restored = publish(save(edit(renamed, 'published', definition=future)), shock=gas_shock)
     assert admit_contracts(contract_admission(restored, draft_revision()))['code'] == 'test_gas_curve'
     generated = editor.call('date-schedules/contracts/save', {'requestId': str(uuid4()), 'code': 'curve_generated', 'name': 'Synthetic generated expiry', 'context': context('2021-01-15'),
         'contracts': [{'label': 'Month 1', 'start': 'oe.curve_starts[0]', 'end': 'oe.curve_starts[1]', 'lastTrading': 'oe.rate_days + 1bd', 'cutoffUtc': '15:30'}]})
     approver.call('date-schedules/contracts/publish', {'requestId': str(uuid4()), **{k: generated[k] for k in ('id', 'version', 'generation')}})
     offset_receipt = publish(save({'requestId': str(uuid4()), 'definition': {**forward, 'code': 'test_gas_offset', 'name': 'Synthetic offset forward',
-        'contracts': {'mappingId': generated['id'], 'mappingVersion': 1, 'count': 1}}}))
+        'contracts': {'mappingId': generated['id'], 'mappingVersion': 1, 'count': 1}}}), shock=gas_shock)
     offset_revision = draft_revision()
     assert admit_contracts(contract_admission(offset_receipt, offset_revision), expected=422)['code'] == 'contract_materialization'
     assert query(f"SELECT count(*) FROM market_data.curves WHERE catalog_id='{cat}' AND revision_id='{offset_revision}';") == '0', 'A refused admission left a curve'

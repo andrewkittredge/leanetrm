@@ -16,7 +16,9 @@ public sealed record CurveMappingEdit(Guid Id,int Version,int Generation,string 
 public sealed record CurveDefinitionSaveRequest(Guid RequestId,CurveDefinitionDraft Definition,Guid? SnapshotId,CurveMappingEdit? Mapping=null,
     Guid? Id=null,int? Version=null,int? Generation=null,string? ExpectedState=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CurveDefinitionPublishRequest(Guid RequestId,Guid Id,int Version,int Generation);
+// A futures or forward curve is published with its default price shock (D502); an interest-rate curve states none.
+public sealed record CurveDefinitionPublishRequest(Guid RequestId,Guid Id,int Version,int Generation,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] OpenEtrm.MarketData.Risk.CurveShockDefault? ShockDefault=null);
 public sealed record CurveDefinitionCommandReceipt(Guid RequestId,Guid Id,int Version,int Generation,string State);
 public sealed record CurveDefinitionVersion(Guid Id,int Version,int Generation,string State,CurveDefinitionDraft Definition,int MappingGeneration,
     ScheduleContext Context,int? PublicationOrder,DateTimeOffset? PublishedAt);
@@ -133,6 +135,7 @@ SELECT v.definition_id,v.version,v.generation,v.state,d.code,v.name,v.kind,v.map
             if(!Equals(await access.ExecuteScalarAsync(ct),true))throw new PreviewDeniedException();
         if(await Replay(connection,body.RequestId,"publish",payload,"SealMarketDefinitions",ct) is {} replay)return replay;
         var value=(await Read(connection,ct)).SingleOrDefault(v=>v.Id==body.Id&&v.Version==body.Version)??throw Conflict();
+        var shock=ShockDefault(value.Definition.ContractKind,body.ShockDefault);
         var window=value.Definition.Contracts!;
         var mapping=(await mappings.ReadVersion(connection,window.MappingId,window.MappingVersion,ct)).Single();
         // The pinned mapping draft publishes first; the curve's own publication below fails the whole transaction if it is stale.
@@ -142,9 +145,19 @@ SELECT v.definition_id,v.version,v.generation,v.state,d.code,v.name,v.kind,v.map
             await mappings.Publish(connection,new(MappingRequest(body.RequestId),mapping.Id,mapping.Version,mapping.Generation),ct);
         }
         await using(var command=ScheduleStore.Command(connection,"SELECT security.publish_curve_definition($1,$2,$3,$4)",catalog,body.Id,body.Version,body.Generation))await command.ExecuteScalarAsync(ct);
+        if(shock is not null)
+            await CurveShockDefaultStore.PublishInitial(connection,catalog,new OpenEtrm.MarketData.Risk.DefinedCurveShockOwner(catalog,body.Id,body.Version),shock,body.RequestId,ct);
         var receipt=Receipt(body.RequestId,(await Read(connection,ct)).Single(v=>v.Id==body.Id&&v.Version==body.Version));
         await Record(connection,body.RequestId,"publish",payload,receipt,"SealMarketDefinitions",ct);return receipt;
     }
+
+    // D502: the default a contract curve is published with, stated explicitly; an interest-rate curve has no price shock.
+    static OpenEtrm.MarketData.Risk.CurveShockDefault? ShockDefault(string? kind,OpenEtrm.MarketData.Risk.CurveShockDefault? stated)=>kind switch
+    {
+        "interest_rate"=>stated is null?null:throw Invalid("An interest-rate curve takes no default price shock."),
+        _=>stated?.Normalize()??throw new MarketDataException("curve_shock_default_required",
+            "State the curve's default price shock: an absolute amount in its price unit or a number of trading ticks.")
+    };
 
     static CurveDefinitionCommandReceipt Receipt(Guid requestId,CurveDefinitionVersion value)=>new(requestId,value.Id,value.Version,value.Generation,value.State);
     static async Task Lock(NpgsqlConnection connection,CancellationToken ct)

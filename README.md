@@ -78,9 +78,16 @@ are included in the implemented inventory.
   quantity ratio, including heat-rate swaps. Each Side keeps its own observation
   calendar, projection, spread and payment dates. Units are converted explicitly;
   no cross-currency payment is inferred. See [factor swaps](docs/factor-swaps.md).
-- **Swap settlement:** opt-in immutable determinations, corrections, gross/net
-  allocations, manual cash recording, reversals and a closing-context P&L bridge;
-  see [the bounded lifecycle](docs/swap-settlement.md)
+- **Swap settlement:** opt-in immutable determinations, corrections, same-trade
+  gross/net allocations, manual cash recording, reversals and a closing-context
+  P&L bridge; see [the bounded lifecycle](docs/swap-settlement.md).
+- **Cross-trade swap netting:** explicit versioned
+  agreements combine eligible obligations into one observed settlement, including
+  partial and zero-net discharge, allocation repair and group reversal.
+  **Lifecycle → Cross-trade netting** uses shared filterable, sortable tables for
+  agreements, obligations and settlement history, with paging and row details.
+  See the [implemented contract and workflow](docs/cross-trade-swap-netting.md).
+  Deployment remains separate.
 - **Futures margin:** the explicitly selected native-margin profile retains
   determinations, corrections, variation-margin cash, partial payments and remaining
   value; see [the bounded lifecycle](docs/lifecycle-delivery.md)
@@ -107,8 +114,12 @@ are included in the implemented inventory.
   binding's own days; an eligible carried account continues month-to-date. Any new
   account lacking its eligible opening balance leaves the whole mid-month opening
   month unassessed. Retained charges can be cut between payment
-  rows when successor economics are unchanged. Later operations, rights and cuts
-  inside charge rows constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
+  rows when successor economics are unchanged. Exercise and daily quantity rights
+  carry across an amendment: each binding keeps and values its own exercise groups
+  and swing days with their elections; an election from the effective day onward
+  refuses until its withdrawal is in force, and an exercise group or a coupled
+  swing period the effective day would cut refuses. Later operations and cuts
+  inside charge rows also constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
 - **Gas exercise and swing rights:** physical exercise elections and automatic
   cash exercise over selected gas entries, plus bounded daily quantity elections
@@ -362,6 +373,13 @@ statement reconciliation and financial-accounting work for each.
   trade-specific reports remain available. Cross-clock Transport and custody
   comparisons also require continuations that are not yet supported. See
   [physical P&L limits](docs/trading-pnl.md#physical-gas-and-accounting-boundaries).
+- **Curve shock defaults:** a curve owns the default size of its price shock, an
+  amount in its price unit or a number of trading ticks. Futures and forward curve
+  definitions and custom curves are published with one; seeded curves receive one
+  by dated revision. The risk catalog states each target's default or why it has
+  none, and the Risk view's presets can run with them while every request still
+  states its sizes. Close risk, volatility and rate defaults are not yet covered. See
+  [curve shock defaults](docs/risk-engine.md#curve-shock-defaults-d502).
 - **Joint stresses and cross-gamma:** named scenarios move multiple factors
   together, with book/holding P&L and loss. Selected finite differences calculate
   delta, gamma and mixed-factor gamma at half, nominal and double steps, retaining
@@ -501,13 +519,15 @@ statement reconciliation and financial-accounting work for each.
 Open PR scope checked on **2026-12-01**. These features are not yet claims about
 master or the hosted release.
 
-- **Gas rights across running amendments:** daily exercise and daily-only swing
-  rights carry; each binding keeps and values its own groups and swing days with
-  their elections. An election from the effective day onward refuses until its
-  withdrawal is in force, and an exercise group or coupled swing period the
-  effective day would cut still refuses. See
-  [gas contracts](docs/physical-gas-side.md) and
-  [#425](https://github.com/zerodrift/leanetrm/pull/425).
+- **Swing periods cut by running amendments:** a swing month or term coupled by
+  a per-period total or a changed-day count no longer refuses an amendment that
+  cuts it. The amendment states each binding's own limits for its days of the
+  period, which its elections and valuation use, and the ticket fills a pro rata
+  suggestion of the totals for review. A per-day total needs no statement; a
+  budget shared across bindings and a term extended past its end remain future
+  work. See
+  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D503 in
+  [decisions](docs/decisions.md).
 
 ## In progress
 
@@ -569,14 +589,14 @@ separate volatility, correlation and rate effects in P&L explain remain open.
 See [currency scope](docs/currency-and-price-units.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).
 
-**Cross-trade netting and cross-margining are being specified.** The proposed
-sequence is cross-trade swap payment netting, bilateral margin/collateral, then
-cleared-account portfolio margin. Existing same-trade swap net settlement and
-futures variation margin are implemented; they do not provide cross-trade netting,
-initial margin or clearing-account offsets. See the
-[design](docs/cross-trade-netting-margin-design.md) and
-[implementation plan](docs/cross-trade-netting-margin-plan.md). These are proposed
-contracts, with no committed completion date.
+**Cross-margining remains planned in separate bilateral and cleared phases.**
+Swap payment netting is implemented; it creates no margin
+assessment, margin call or collateral account. Bilateral work covers complete
+exposure, internal assessments, calls and cash collateral. Cleared work covers
+account/program eligibility, internal assessments and external requirement
+reconciliation. See the [design](docs/cross-trade-netting-margin-design.md) and
+[phased plan](docs/cross-trade-netting-margin-plan.md). Later methods, permitted
+cross-account offsets and collateral extensions have separate qualification gates.
 SPAN, **SPAN 2 (SPAN2)**, ICE IRM methods, bilateral SIMM/standardized schedules,
 broker add-ons, operational margin calls and collateral reconciliation are not
 implemented. Proposed [methodology adapters](docs/cross-trade-netting-margin-design.md#margin-methodology-adapters)
@@ -659,6 +679,11 @@ NYC and UK closes plus working GBP, EUR and CAD swaps with independent discount
 curves. The preset uses explicitly synthetic 2020 history and preserves the
 original USD examples.
 
+For swap payment netting, follow the [workspace walkthrough](docs/cross-trade-swap-netting.md#workspace-walkthrough).
+It requires explicit netting-role grants, an agreement, recorded swap determinations
+and a financial snapshot covering settlement time. Standard sample trades are not
+automatically enrolled or ready to net.
+
 ## Docs
 
 - [Default public page and checks](site/README.md)
@@ -690,6 +715,7 @@ original USD examples.
 - [Description-driven deal ticket (physical gas)](docs/deal-ticket.md)
 - [Scheduled financial swaps](docs/financial-swap-quantities.md)
 - [Financial swap settlement and P&L](docs/swap-settlement.md)
+- [Cross-trade swap payment netting and shared-table workflow](docs/cross-trade-swap-netting.md)
 - [PPA and heat-rate portfolio consumers](docs/demo-instruments.md)
 - [Heat-rate call options](docs/heat-rate-call-option.md) and [commercial gas storage](docs/gas-storage-contract.md)
 - [Structured power operating rights, hedges and REC inventory](docs/structured-power-trading.md)

@@ -38,7 +38,7 @@ def upgrade_checks(query,migration):
 def fixture(root):return baseline(root,fixing_frames=True)
 
 
-def checks(query,manifest,economic_worker=None,*,schedule_only=False):
+def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade_checks=None):
     catalog,tenant,workspace=(manifest[k] for k in ('catalogId','tenantId','workspaceId'))
     query(trading_fixture(catalog))
     query(f"SELECT security.initialize_operating_policies('{tenant}','{workspace}');")
@@ -100,6 +100,9 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False):
     packet=dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',
                     context=dict(contextId=source,asOf='2021-01-15T08:00:00Z',businessDate='2021-01-15',snapshotId=snapshot),
                     target=dict(handler='financial_swap',scopeId=booked['tradeId'],bindingId=binding))
+    if cross_trade_checks is not None:
+        cross_trade_checks(query,manifest,call,managed,booking,profile,policy,snapshot,calendar_source)
+        return
     if schedule_only:
         scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot)
         return

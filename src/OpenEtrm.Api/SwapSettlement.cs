@@ -327,7 +327,7 @@ public sealed partial class SwapStore
             cashMovements=state.GetProperty("payments").EnumerateArray().Select(p=>new{id=p.Id("id"),determinationId=p.OptionalId("determination_id"),recordKind=p.Text("record_kind"),
                 allocations=state.GetProperty("allocations").EnumerateArray().Where(a=>a.Id("payment_id")==p.Id("id")).Select(a=>new{determinationId=a.Id("determination_id"),amount=a.Text("amount")}),
                 amount=p.Text("amount"),reversalAmount=Exact(ExactMoney.Parse(p.Text("amount"),result.Instrument.Currency).Scale(ExactDecimal.Parse("-1"))),
-                effectiveAt=p.Text("cash_at"),reference=p.Text("reference"),canReverse=p.GetProperty("reverses_id").ValueKind==JsonValueKind.Null&&
+                effectiveAt=p.Text("cash_at"),reference=p.Text("reference"),groupSettlementId=p.OptionalId("group_settlement_id"),canReverse=p.OptionalId("group_settlement_id") is null&&p.GetProperty("reverses_id").ValueKind==JsonValueKind.Null&&
                     !state.GetProperty("payments").EnumerateArray().Any(other=>other.OptionalId("reverses_id")==p.Id("id"))}),
             decimalPlaces=int.Parse(One(data.References["currencies"].Where(c=>c.Text("code")==result.Instrument.Currency.Code)).Text("display_minor_units"),CultureInfo.InvariantCulture),
             roundingPolicy=SwapSettlementRounding.Implementation,completionPolicy=SwapPeriodCompletion.Policy,request.DuePolicy,request.RecognitionPolicy};

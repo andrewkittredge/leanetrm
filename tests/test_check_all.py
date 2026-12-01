@@ -17,7 +17,7 @@ from check_all import ALL_GROUPS, GROUPS, run_checks
 import check_all
 
 LIFECYCLE_NATIVE={f'tools/{name}.py' for name in (
-    'check_lifecycle_actions','check_lifecycle_swaps','check_futures_physical_delivery','check_futures_delivery_settings',
+    'check_lifecycle_actions','check_lifecycle_swaps','check_cross_trade_netting','check_futures_physical_delivery','check_futures_delivery_settings',
     'check_selected_physical_authority','check_physical_delivery_authority','check_physical_margin_qualification',
     'check_lifecycle_option_scheduling','check_lifecycle_option_expiries',
     'check_lifecycle_scheduling','check_lifecycle_scheduled_bookings',
@@ -703,7 +703,7 @@ class CheckAllTests(unittest.TestCase):
         runs = [c for c in commands if '--project' in c and c[c.index('--project') + 1] == market]
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
-                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
+                          ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--curve-shock-defaults'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
                           ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])

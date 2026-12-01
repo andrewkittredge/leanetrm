@@ -1,12 +1,24 @@
 # Delivery plan and acceptance criteria
 
+D503 divides a swing period coupled by a per-period total or a changed-day count
+that the effective day cuts: the amendment states each binding's own limits for
+its days of the period, which its elections and valuation use, and the backend
+suggests the totals pro rata by gas days for review. A per-day total needs no
+statement. Remaining: a budget shared across bindings, a share of a term whose successor
+runs past its end, and dividing an exercise group.
+
+D501 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
+with a Lifecycle workspace using shared filterable tables, row details,
+explicit allocation review and settlement repair/reversal. Deployment
+remains a separate step.
+The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
+margin, collateral operations and cleared-account margin as later phases.
+
 D500 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
-elections, and is valued over them. An exercise group or a swing period coupled
-by a total or a changed-day count that the effective day would cut still
-refuses, as does an election that has not been withdrawn from the days the new
-terms take over. Remaining: dividing a coupled swing period at the effective
-day, with each part stated explicitly.
+elections, and is valued over them. An exercise group that the effective day
+would cut still refuses, as does an election that has not been withdrawn from
+the days the new terms take over.
 
 ## Front-to-back coverage work
 
@@ -84,14 +96,13 @@ FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
 curve support does not establish those contracts or a performance-only blocker.
 See [power scope](power-curve-composition.md#iso-product-boundary).
-Cross-trade netting and cross-margining remain proposed in the linked design
-and implementation plan below.
-
-Proposed extension: [cross-trade netting and cross-margining](cross-trade-netting-margin-plan.md)
-delivers payment netting, bilateral margin and cleared-account margin in separate
-phases. Its [design](cross-trade-netting-margin-design.md) records the policy choices
-and acceptance examples; no agreement, margin model or runtime capability is
-activated by the proposal.
+[Cross-trade swap payment netting](cross-trade-swap-netting.md) is implemented
+under D497. Bilateral assessments, margin calls/collateral and
+cleared-account margin remain separate proposed phases in the
+[delivery plan](cross-trade-netting-margin-plan.md). The
+[design](cross-trade-netting-margin-design.md) distinguishes the selected payment
+contract from later financial-policy choices. Deployment and live adoption
+remain separate from implementation.
 
 D497 carries an imbalance cash-out across a running amendment. Each binding
 values and settles its own gas days of a month the effective day cuts, from the
@@ -212,8 +223,9 @@ take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
-imbalance cash-out and D500 carries rights whose periods the effective day does
-not cut. Remaining: dividing a coupled swing period at the effective day.
+imbalance cash-out, D500 carries rights whose periods the effective day does
+not cut and D503 divides a cut swing period by the limits each binding states.
+Remaining: dividing an exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
@@ -2577,9 +2589,10 @@ through S1–S6 (D215), with bounded local implementation and executable gates
 recorded there. Futures have a bounded [native margin and delivery lifecycle](lifecycle-delivery.md).
 Broader physical settlement remains open.
 D216 adds bounded closing-context new-trade/future-amendment reconciliation and
-explicit same-trade gross/net allocations. Broader transformations and cross-trade
-netting remain unsupported; capability and verification records are in the
-settlement document.
+explicit same-trade gross/net allocations. D497 adds the separate
+[cross-trade swap payment-netting contract](cross-trade-swap-netting.md), retaining
+D216's original scope. Broader transformations and cross-currency netting remain
+unsupported; bilateral and cleared cross-margining are separate proposed phases.
 
 Extend only after the baseline contracts are demonstrated:
 
@@ -3120,6 +3133,27 @@ contract, not arbitrary future portfolios or tail accuracy. See the
    retained exports. Preserve no-look-ahead holdings, observations and corrections;
    report sample limitations. Recurring execution requires explicit configuration
    through the existing automation boundary.
+
+### Curve-owned shock defaults (D502)
+
+Implemented on the PR branch, not merged: a curve owns the default size of its
+price shock ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and
+forward curve definitions and custom curves are published with one, seeded curves
+receive one by dated revision, the risk catalog states each target's default, and
+the Risk view's presets can run with them. Remaining, each its own increment with
+its own checks:
+
+1. **Generated-close risk.** A close policy that sizes each factor by its curve's
+   default at the close, refusing and listing a factor without one rather than
+   falling back to the shared tick count. The risk worker then reads defaults.
+2. **Volatility defaults.** Absolute volatility points, and relative bumps for
+   volatility only, on curves that carry volatility marks and on listed option
+   products, with a relative-volatility sensitivity axis. The option analytics'
+   fixed volatility bump is the first consumer. Portfolio volatility Greeks and
+   parallel rate risk are separate increments that would consume these defaults.
+3. **Other consumers.** Saved risk run definitions, the trading P&L report's
+   opening Greeks and the joint-risk editor's derivative axes keep request-level
+   sizes until they read defaults explicitly.
 
 **EWMA calibration** remains a separate explicit estimator increment with its own
 weighting/initialization and qualification contract. It is not silently bundled

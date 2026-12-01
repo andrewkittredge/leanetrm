@@ -1,8 +1,20 @@
 # Cross trade netting and cross margining implementation plan
 
-Status: proposed, 2026-11-30. Implements the
-[design](cross-trade-netting-margin-design.md) in separate bilateral and cleared
-phases. This plan adds no runtime capability and selects no live financial terms.
+Status: the bounded [cross-trade swap payment-netting workflow](cross-trade-swap-netting.md)
+is implemented under D501. Bilateral and cleared cross-margining remain
+separate planned deliveries. This plan tracks delivery of the
+[design](cross-trade-netting-margin-design.md); local checks do not authorize
+publication or production deployment.
+
+| Phase | Current status |
+| --- | --- |
+| A — Executable contracts | Payment-netting policy selected; bilateral, collateral and clearing terms remain proposed. |
+| B — Cross-trade swap payment ledger | Implemented: exact agreements, native allocations, repairs, reversals and idempotent receipts. |
+| C — Settlement workspace | Implemented: shared-table inspection, agreement authoring, review/record/status and existing trade-ledger attribution. Broader reporting and release qualification remain work. |
+| D — Bilateral assessments | Planned. No margin-set calculation or internal IM assessment is installed. |
+| E — Calls and cash collateral | Planned. No call/transfer/collateral workflow is installed. |
+| F — Cleared accounts | Planned. No account-level cross-margining or external requirement reconciliation is installed. |
+| G — Qualified methods and extensions | Planned; requires selected contractual methods, authorized inputs and independent reference results. |
 
 The intended front-to-back scope includes recognized margin methodologies through
 [qualified adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
@@ -22,85 +34,81 @@ flowchart TD
     F --> G[Qualified official methods and additional products]
 ```
 
-Payment netting can ship independently after C. Bilateral assessment is useful
-after D but does not claim operational collateral management until E. Cleared
-internal estimates and statement reconciliation at F are separate from official
-method reproduction at G. No step silently enables the next capability.
+Payment netting has an independent release boundary after its C qualification.
+Bilateral assessment at D will not imply operational collateral management before
+E. Cleared estimates and statement reconciliation at F will remain distinct from
+official method reproduction at G. No step silently enables the next capability.
 
-## Phase A Resolve the executable contracts
+## Phase A Executable contracts — payment policy selected
 
-Record the selected first payment scope, same-due rule, agreement eligibility
-assessment, amendment behavior, exact currency and explicit allocations.
-For bilateral margin, select exposure measure, VM versus IM separation,
-directional thresholds, MTA equality/order, rounding, call clocks, pending-call
-behavior, collateral return and interest terms. For cleared accounts, select the
-first account/program, supported product set and requirement source.
+D501 selects `explicit_cross_trade_swap_net_v1`: explicit agreement membership,
+one exact party pair, identical currency revision and due instant, signed gross
+allocations, native rounding, full/partial/zero settlement and forward-only
+corrections. The [implemented contract](cross-trade-swap-netting.md) is authoritative
+for the current numerical and temporal bounds.
 
-Deliver a finite synthetic scenario profile and the hand-calculated examples in
-the design. Keep all live contractual and regulatory method choices unresolved
-until supplied; do not seed an executable default agreement or margin model.
-Record accepted decisions in `docs/decisions.md` before their implementation.
+Before implementing bilateral margin, select its exposure measure, directional
+VM/IM terms, thresholds, minimum transfer amount equality/order, rounding, call
+clocks, pending-call behavior and collateral return/interest treatment. Cleared
+work needs its own account/program, supported products and requirement source.
+The finite synthetic examples in the design remain proposed acceptance cases;
+no executable margin model or live agreement is seeded.
 
-Gate: each proposed behavior has typed inputs, refusal cases and an independent
-expected result. Internal stress assessment is explicitly distinguished from
-contractual/official margin. The affected product adapters and source policies are
-enumerated; unrelated future tables are excluded.
+Gate for each later consumer: typed terms, refusal cases and independent expected
+results; record accepted choices in `docs/decisions.md` before implementation.
+Internal stress assessment must be identified separately from official margin.
 
-## Phase B Agreement membership and atomic payment netting
+## Phase B Atomic swap payment netting — implemented
 
-Implement a vertical slice for two existing financial swap trades.
+The vertical slice now includes:
 
-1. Write failing managed checks for cross-trade eligibility, exact signed
-   allocations, native rounding and the design's full/partial/zero examples.
-2. Add small managed agreement and netting contracts beside
-   `src/OpenEtrm.MarketData/Trading/SwapNetSettlement.cs`. Extract shared allocation
-   arithmetic only after equivalence checks; preserve the original policy.
-3. Add immutable agreement versions, typed trade/binding memberships, settlement
-   headers and swap application relations in new migrations. Use exact native
-   FKs, sealed accepted membership and explicit expected heads.
-4. Extend native swap outstanding-balance reads and all existing payment/netting/
-   reversal writers to participate in one serialization contract. Do not create
-   a second writable gross balance.
-5. Add managed API preview/record/reverse/amend-applications/status operations next to
-   `SwapNetSettlement.cs`, `SwapNetLifecycleActions.cs` and
-   `SettlementCommandReplay.cs`, retaining the existing operation/review pattern.
+- `CrossTradeSwapNetting` beside the retained same-trade `SwapNetSettlement` policy.
+- Migrations 0451/0452 with exact agreement/trade memberships, one observed payment
+  identity, immutable application revisions and native per-trade attributions.
+- Shared serialization and sequence fences with existing determination, payment,
+  netting and reversal writers; group attributions cannot be reversed individually.
+- `CrossTradeNettingStore` and `/api/swaps/netting/read`, `/preview`, `/record` and
+  `/status`. Agreement, new payment, repair and reversal use explicit operation
+  kinds through the same review/record contract.
+- Original request replay, same-fact acknowledgment, knowledge-time history and
+  original authority/source/deadline checks through commit.
 
-Native tests race two group payments, group versus old single-trade payment,
-reversal versus payment, agreement withdrawal and member addition against review.
-They exercise all-or-nothing rollback, request replay, same-fact acknowledgment,
-late corrections and populated-upgrade preservation of existing cash/PV. Repair
-allocations under the same observed payment identity; verify one +50 header
-survives a -300/+350 to -200/+250 application amendment. Race amendment against
-payment reversal and old-request replay; neither may restore an obsolete head.
-Refuse a reversal before its original payment and a late payment preceding later
-accepted balance activity; test equal-instant causal ordering independently.
+Managed and disposable native checks exercise independent full/partial/zero cash
+examples, allocation conservation, repairs, reversals, historical reads, expiry,
+revoked retries, writer concurrency and guarded migrations. Existing trade ledgers
+remain the balance owners. Earlier source records are not rewritten or enrolled
+by migration. No additional cash family is enabled by this implementation.
 
-Gate: no interleaving overapplies an obligation; one observed payment has one
-financial effect; historical reads cannot see later membership or allocations.
-Old single-trade behavior remains numerically and temporally identical.
+## Phase C Settlement workspace — implemented
 
-## Phase C Settlement UI and economic reporting
+**Lifecycle → Cross-trade netting** uses shared searchable, sortable grids for
+agreements, obligations and settlement history, with 25-row pages for larger
+lists. Selection opens exact details; a selected payment has its own filterable
+allocation-history grid. Keyboard navigation, column filters and exact UTC date
+sorting reuse shared controls. Filters/layouts survive form navigation and stay
+scoped to the displayed actor, context, agreement and, for history, payment.
 
-Add agreement/membership authoring and group settlement review to the existing
-shared lifecycle UI contracts. Keep allocation arithmetic, eligibility and totals
-in the backend. Add source links, stale-review refusal, unknown-outcome recovery,
-partial and zero settlement, exact reversal and historical read-only views.
+Agreement setup, explicit allocation entry, backend before/change/after review,
+recording, allocation repair, group reversal and unknown-outcome recovery are
+implemented. Unsaved drafts block agreement navigation. Historical views permit
+inspection but disable writes; all monetary arithmetic remains in the backend.
 
-Extend native valuation/read adapters so each trade sees its own applications.
-Show one external cash header in aggregate reporting and signed application
-attribution per trade/book. Reconcile remaining-value changes and cash with no
-new trading P&L from netting. Do not relabel gross application amounts as separate
-bank transfers.
+Each trade's existing settlement reader consumes its own signed attribution.
+The workspace shows the observed external payment once and its application
+history separately. Repair changes applications with zero external cash effect;
+reversal restores their current state. These attributions are not additional
+bank transfers or new trading P&L.
 
-Gate: managed, disposable native/HTTP and actual browser tests exercise two books,
-one currency, rounding, partial/zero settlements and reversals. Revoking one
-member's access prevents complete group disclosure or mutation without leaking
-its identity. Screens show unsupported/missing scope rather than partial success.
+The focused frontend build/checks and a separate live synthetic preview verified
+the workflow. See [verification](cross-trade-swap-netting.md#verification) for the
+reproducible checks and the limits of that evidence. The full publication/release
+matrix, larger workload measurements, general treasury reporting and production
+qualification remain separate work; a local UI pass does not complete those gates.
 
 Release boundary: cross-trade swap payment netting only. Gas bills and crude
-documents retain their existing scope; counterparty invoicing is still separate.
+documents retain their existing scope; counterparty invoicing remains separate.
 
-## Phase D Bilateral margin assessments
+## Phase D Bilateral margin assessments — planned
 
 Implement margin agreements and explicit margin-set membership with financial
 swaps as the initial consumer. Keep these separate from payment elections.
@@ -127,7 +135,7 @@ Gate: complete assessment with independent numerical results; missing inputs or
 permissions refuse the whole selected set. Reports say internal estimate and
 state the method and horizon. No call or collateral movement is created by Run.
 
-## Phase E Calls and cash collateral
+## Phase E Calls and cash collateral — planned
 
 Add explicit call issue/supersede/dispute/cancel-remainder operations, cash
 collateral accounts, observed movements, call applications and returns. Version
@@ -154,7 +162,7 @@ profile has selected interest/return terms and qualified behavior. Browser and
 native permission/recovery gates pass. External messaging and bank dispatch are
 outside this phase.
 
-## Phase F Cleared accounts and reconciliation
+## Phase F Cleared accounts and reconciliation — planned
 
 Add exact clearing-account/program versions and dated explicit position
 memberships. Use supported futures with native margin state and qualified
@@ -178,7 +186,7 @@ settled basis, correction chains, final margin, surviving cash and ordinary risk
 remain unchanged. A corrected statement retains its predecessor and earlier
 knowledge views. No official model equivalence is claimed.
 
-## Phase G Qualified methods and later consumers
+## Phase G Qualified methods and later consumers — planned
 
 Choose one actual bilateral or clearing method and obtain authorized parameter
 inputs and independent reference portfolios/results. Implement only the chosen

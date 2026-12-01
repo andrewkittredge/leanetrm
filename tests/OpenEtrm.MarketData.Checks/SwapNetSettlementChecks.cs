@@ -40,6 +40,7 @@ internal static class SwapNetSettlementChecks
         Reject(()=>Plan([pay,receive with{Terms=terms with{Rounding=new(currency,3,CashTieRule.ToEven,SwapSettlementRounding.Implementation)}}],allocations,"50"));
         Reject(()=>Plan([pay,receive],[null!,allocations[1]],"50"));
         Reject(()=>Plan([pay],[allocations[0]],"-300"));
+        CrossTradeSwapNettingChecks.Run();
         Console.WriteLine("PASS explicit same-trade gross/net allocation, zero discharge, partial balances and eligibility refusals");return 20;
     }
     static void Equal<T>(T actual,T expected){if(!Equals(actual,expected))throw new Exception($"Expected {expected}, got {actual}");}

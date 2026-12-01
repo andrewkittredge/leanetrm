@@ -1,10 +1,11 @@
 # Cross trade netting and cross margining design
 
-Status: proposed design, 2026-11-30. Cover bilateral counterparty portfolios and
-cleared accounts in separate phases. The proposed sequence starts with payment
-netting, then bilateral margin, then cleared portfolio margin. No financial
-policy below is activated by this proposal. The
-[implementation plan](cross-trade-netting-margin-plan.md) defines delivery gates.
+Status: D501 implements the bounded [cross-trade swap payment-netting phase](cross-trade-swap-netting.md)
+including its shared-table workspace. Bilateral portfolio margin,
+collateral/calls and cleared-account margin remain proposals, delivered in separate
+phases under the [implementation plan](cross-trade-netting-margin-plan.md).
+The implemented contract governs current APIs and behavior; proposed object names,
+margin formulas and future acceptance cases below are not installed capabilities.
 
 Cross-trade payment netting combines eligible obligations into a settlement with
 explicit gross allocations. Portfolio margin calculates a requirement over an
@@ -17,6 +18,7 @@ not prove a transfer or settle the underlying trades.
 
 | Existing contract | Reuse and boundary |
 | --- | --- |
+| [Cross-trade swap netting](cross-trade-swap-netting.md), `CrossTradeSwapNetting`, `CrossTradeNettingStore` | Implemented explicit agreements, one observed cash identity, native signed applications, repairs/reversals and shared-table inspection. No margin election or collateral lifecycle is implied. |
 | [Swap settlement](swap-settlement.md), `SwapNetSettlement` | Exact gross determinations, partial allocations, zero discharge and reversal. Its same-trade policy stays unchanged; cross-trade eligibility is a new policy. |
 | [Native futures lifecycle](lifecycle-delivery.md), `FuturesMarginTrajectory`, `FuturesMarginStore` | Official daily/final settlement, correction closure, retained basis and independent cash memberships. Futures variation margin already exists. |
 | `CashPaymentInstrument`, `CashPaymentSide`, `CashPaymentStore` | Owned paid state and cash valuation. Reuse qualified cash mechanisms; do not treat collateral principal as an unconditional due cash instrument. |
@@ -43,12 +45,13 @@ clearing accounts, eligible product groups, internal estimates and reconciliatio
 to externally stated requirements. An internal estimate must never be presented
 as an official clearing or regulatory requirement.
 
-These choices must be resolved in selected, versioned terms before execution:
+The payment rows below describe the selected D501 scope. Margin rows remain
+proposed choices that must be resolved in versioned terms before implementation.
 
-| Decision | Proposed first contract | Extension requiring another decision |
+| Decision | Selected payment contract or proposed margin contract | Extension requiring another decision |
 | --- | --- | --- |
 | Payment scope | Financial swaps; one party pair, currency revision and due instant | Gas/crude/mixed cash, calendar windows, overdue grouping, FX |
-| Agreement applicability | Recorded eligibility assessment, explicit product and binding membership | Broader legal scope, affiliates, novations or default remedies |
+| Agreement applicability | Recorded eligibility evidence and explicit exact swap trade revisions | Broader legal scope, affiliates, novations or default remedies |
 | Partial payment | Explicit signed allocations; no automatic priority | Oldest-first or proportional allocation |
 | Bilateral VM | Cash collateral in valuation currency; explicit collateralized exposure measure | Settlement-to-market, foreign assets, securities or interest |
 | IM method | Explicit synthetic scenario scan for internal assessment only | Qualified contractual model or external methodology |
@@ -58,11 +61,12 @@ These choices must be resolved in selected, versioned terms before execution:
 | Allocation to books/trades | Scenario contribution explain; no allocated IM charge | A selected capital/cost allocation rule |
 
 Explicit zero thresholds, zero haircuts or no interest are terms, not defaults.
-Missing terms return a structured error. Account segregation and separate
-posted/received IM pools are enforced even if combining them would reduce a total.
-Within each margin component and direction, a binding belongs to exactly one
-active set and offset group in the first profile. Overlapping or ambiguous
-membership is an error; VM and IM may deliberately reference the same positions.
+Missing terms must return a structured error. The proposed margin profiles must
+enforce account segregation and separate posted/received IM pools even if combining
+them would reduce a total. Within each margin component and direction, the proposed
+first profile admits a binding to exactly one active set and offset group.
+Overlapping or ambiguous membership must be refused; VM and IM may deliberately
+reference the same positions.
 
 Payment netting, collateral exposure netting, and default close-out netting have
 separate eligibility. This release does not terminate trades, calculate a default
@@ -70,8 +74,14 @@ close-out amount, novate obligations or determine legal enforceability.
 
 ## Ownership and proposed types
 
-Names in this section are proposed types, not current APIs. Implement each only
-with the consumer and phase identified in the plan.
+Names in this section are conceptual types, not current API identifiers. The
+payment concepts are implemented through `CrossNetAgreementDetails`,
+`CrossNetMember`, `CrossNetPaymentDetails` and the `settlement_data.netting_*`
+relations described in the [implemented contract](cross-trade-swap-netting.md).
+The broader eligibility-assessment relationships and margin types remain
+proposed; add each only with its named consumer and phase. In particular, the
+current payment agreement stores evidence and exact trade revisions, not a
+separate legal-assessment engine or a reusable portfolio margin set.
 
 | Object | Ownership and required relationships |
 | --- | --- |
@@ -98,11 +108,13 @@ contract. A collateral balance report alone does not assert such a claim's PV.
 
 ### Eligibility and calculation
 
-Discovery resolves native determinations, their outstanding amounts, originating
-parties, admitted membership and agreement versions under one business time and
-knowledge cutoff. It exposes reasons for exclusions. An explicitly selected item
-that is ineligible causes refusal rather than silent omission. An all-eligible
-selection requires complete discovery; a page limit cannot define its membership.
+The implemented read resolves native determinations and outstanding amounts under
+one business time and knowledge cutoff, with native party and agreement admission.
+The preview rejects incompatible selections with structured errors. A richer
+catalogue of exclusion reasons and complete-set selection remains proposed. An
+explicitly selected item that is ineligible causes refusal rather than silent
+omission. A future all-eligible selection requires complete discovery; a page limit
+cannot define its membership.
 
 For each selected obligation, let `b_i` be its signed outstanding cash amount and
 `a_i` the entered allocation. Positive amounts are receivable by us.
@@ -148,10 +160,11 @@ effective instant. A fresh command recording the same fact returns that fact;
 changed evidence becomes an explicit correction, never a second identical cash
 entry. Changed reuse of a request ID is refused.
 
-Correction of an erroneously recorded payment appends its inverse header and
-applications once, linked to the original fact. It does not claim that the bank
-sent a refund. An actual refund is a separate observed cash fact with its own
-identity and explicit linkage. Neither operation deletes history.
+Correction of an erroneously recorded payment appends a reversal event and inverse
+native applications once, linked to the original payment. The original header
+remains intact. This does not claim that the bank sent a refund. An actual refund
+needs a separate observed cash fact; a linked refund workflow remains outside the
+current payment profile. Neither operation may delete history.
 
 An allocation-only repair keeps the same observed payment identity and amount.
 It appends a versioned application amendment: exact inverse applications followed
@@ -434,8 +447,9 @@ not presented as complete. Errors must not disclose hidden identities or amounts
 Reading an accepted group record likewise requires complete current source
 authority in the first release; finer redaction needs a separately defined policy.
 
-Propose separate capabilities for maintaining agreements/programs, calculating,
-recording settlements, issuing calls and recording collateral. Existing trade
+D501 implements separate `ManageNettingAgreements` and `RecordNetSettlements`
+capabilities through opt-in roles. Separate margin/program maintenance,
+calculation, call and collateral capabilities remain proposed. Existing trade
 read/write rights remain necessary and no migration grants new capabilities by
 default. UI, agents, imports and jobs use identical managed/native operations.
 
@@ -451,29 +465,47 @@ and `collateral_application_conflict`. Exact wire names are implementation choic
 
 ## User workflow
 
-Add Netting and Margin views beside existing settlement/lifecycle operations.
-Agreement setup displays separate payment and margin elections, versioned
-membership and supported capabilities. A settlement review shows gross payable,
-gross receivable, selected applications, net cash, currency, due instant and
-exclusion reasons, then records the observed settlement.
+### Implemented payment workflow
 
-A margin review shows covered positions, selected model/horizon, portfolio and
-standalone requirement, offset groups, settled collateral, outstanding calls and
-proposed call. Label internal estimate and external stated requirement distinctly.
-Drill through to each source determination, scenario PV and collateral movement.
-Historical views remain read-only. The backend returns all calculated amounts as
-typed exact strings; TypeScript performs presentation and selection only.
+Open **Lifecycle → Cross-trade netting** in current knowledge. Create or select an
+explicit agreement, inspect its determined obligations, enter signed allocations
+and observed cash, then review and record. Select a settlement to inspect its
+history, repair allocations or reverse the group. The
+[workspace walkthrough](cross-trade-swap-netting.md#workspace-walkthrough) describes
+the exact fields, permissions, date requirements and recovery actions.
+
+Agreements, obligations and settlement history use shared filterable, sortable
+tables; selecting a row opens its details. The selected settlement's allocation
+history uses the same controls. Larger lists page at 25 rows. Table filtering
+never creates financial membership or chooses allocations. Historical views are
+read only; exact amounts and balance changes come from the backend.
+
+### Planned margin workflow
+
+Later Margin views will keep payment elections and margin elections separate.
+A margin review will show complete covered positions, selected model/horizon,
+portfolio and standalone requirement, allowed offset groups, settled collateral,
+outstanding calls and the proposed call. It must distinguish internal estimates
+from external stated requirements and qualified official calculations. Drilldown
+will retain source determinations, scenario PV and collateral movements.
+
+The same shared-table conventions should apply to agreements, enrolled positions,
+assessments, calls, movements and external statements, with details opened from
+rows. Summary figures must come from the backend. These views, margin calculations
+and collateral operations are planned, not controls installed by payment netting.
 
 ## Independent numerical acceptance examples
 
 All amounts and contracts here are synthetic and use one exact currency.
+The payment examples describe the selected contract; VM, IM and collateral
+examples remain acceptance targets for the unimplemented margin phases.
 
 | Case | Inputs | Required result |
 | --- | --- | --- |
 | Cross-trade full settlement | Trade A owes 300; B receives 350; allocate -300/+350 | Receive 50 once; both outstanding balances zero; no new P&L |
 | Partial settlement | Same obligations; allocate -100/+120 | Receive 20; balances -200/+230 |
 | Zero discharge | Allocate -200/+200 across A/B | No bank cash; reduce each gross balance by 200 |
-| Reversal | Reverse the partial settlement | Cash -20; restore -300/+350; second reversal refused |
+| Reversal | Reverse the partial settlement | Cash -20; restore -300/+350; equivalent retry acknowledges the retained reversal without a second cash effect |
 | Allocation repair | One observed +50 payment applied -300/+350; amend to -200/+250 | External cash remains +50 once; restored outstanding -100/+100; original application history retained |
 | Correction after payment | Settled A -300 later corrects to -320 | Original cash retained; new -20 adjustment with entered due terms |
 | VM call | E=250, thresholds 100/100, C=40, MTA=50 | Target 150; receive call 110 |

@@ -22,6 +22,7 @@ import {setupCurvePicker} from './curve-picker.js';
 import {menuKey,placeOf,setupMenu,type MenuItem} from './context-menu.js';
 import {renderCurveObjectCanvas} from './curve-object-canvas.js';
 import {curveObjects,type ObjectConnection} from './curve-object-model.js';
+import {currentShockDefault,shockDefaultFields,shockDefaultPanel} from './shock-default-panel.js';
 
 type Choice={value:unknown;label:string};
 type Field={key:string;label:string;type:string;required?:boolean;options?:Choice[];help?:string;when?:{key:string;values:string[]}};
@@ -34,7 +35,7 @@ type ActivationPlan={curveId:string;revision:number;policy:string;reason:string;
 type Source={code:string;name:string;catalogId?:string;revisionId?:string;contracts?:{id:string;label:string;deliveryFrom:string;deliveryTo:string}[]};
 type Schedule={id?:string;version:number;symbol?:string;name:string};
 /** Saved curves, sources and published sources carry the backend's kind (D259, `kindsVersion`). */
-type Catalog={powerPriceShapes?:{id:string;name:string}[];powerPublications?:{id:string;name:string;version:number}[];powerSettlementIndices?:{code:string}[];powerSources?:{id:string;name:string;market:string}[];powerProducts?:{id:string;name:string;code:string;version:number}[];powerProfiles?:{code:string}[];contextSourceStatus:{id:string;available:boolean;reason:string}[];contextRecipes:Recipe[];contextSchedules:Catalog['schedules'];contextSources:Catalog['publishedSources'];componentHistory?:HistoryCatalog['componentHistory'];kindsVersion:typeof kindsVersion;context?:{effectiveOn?:string;knownAt?:string};canEdit:boolean;canPublish:boolean;operators:Operator[];templates:Template[];sources:(Source&{kind:CurveKind})[];publishedSources?:{label:string;name?:string;kind:CurveKind;reference:PublishedSourceReference}[];calendars:(Source&{reference?:unknown})[];schedules:Schedule[];recipes:Recipe[];formulaSupported?:boolean};
+type Catalog={catalogId?:string;powerPriceShapes?:{id:string;name:string}[];powerPublications?:{id:string;name:string;version:number}[];powerSettlementIndices?:{code:string}[];powerSources?:{id:string;name:string;market:string}[];powerProducts?:{id:string;name:string;code:string;version:number}[];powerProfiles?:{code:string}[];contextSourceStatus:{id:string;available:boolean;reason:string}[];contextRecipes:Recipe[];contextSchedules:Catalog['schedules'];contextSources:Catalog['publishedSources'];componentHistory?:HistoryCatalog['componentHistory'];kindsVersion:typeof kindsVersion;context?:{effectiveOn?:string;knownAt?:string};canEdit:boolean;canPublish:boolean;operators:Operator[];templates:Template[];sources:(Source&{kind:CurveKind})[];publishedSources?:{label:string;name?:string;kind:CurveKind;reference:PublishedSourceReference}[];calendars:(Source&{reference?:unknown})[];schedules:Schedule[];recipes:Recipe[];formulaSupported?:boolean};
 type Preview={columns:string[];rows:(string|null)[][];at?:string;snapshotId?:string;summary?:PreviewSummary;chart?:ChartSpec;context?:{effectiveOn?:string;knownAt?:string};dependencies?:unknown[];inputs?:unknown[];trace?:unknown;warnings?:string[]};
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Options={headingSlot:HTMLElement;api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;identity:()=>string;source:()=>{snapshotId:string;context?:unknown};catalogSnapshot?:()=>string;historical:()=>boolean;marketScopeChanged?:()=>void;unsavedChanged?:()=>void;
@@ -140,7 +141,11 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   if(!current(started))return;
   openDefinition(prepared.definition,{},selected,'graph');dirty=true;blend.clean();templateHelp.textContent=compositionDescription(prepared);renderStatus();combine.open=false;built=true;
  }).then(()=>{if(built){built=false;document.getElementById('custom-curves-dock-graph')?.focus({preventScroll:true});}}),()=>{generation++;templateHelp.textContent='';markPreviewOutOfDate();renderStatus();});
- configuration.append(details,ingredientsPart);
+ // D502: a draft states the default price shock it is published with, an absolute amount: its output has no trading tick. A published
+ // version shows its default's revisions.
+ const shock=shockDefaultFields('custom-curves-shock',true),shockNote=el('p'),shockHistory=el('div');
+ shockNote.className='field-help';shockNote.id='custom-curves-shock-note';shock.element.append(shockNote);shock.element.hidden=true;shockHistory.id='custom-curves-shock-history';
+ configuration.append(details,shock.element,shockHistory,ingredientsPart);
 
  // Versions: the curve's effective versions.
  const activation=view('curve-activation');
@@ -287,7 +292,7 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
  // The formula shows only the graph it was formatted from: an earlier one is cleared first, so a graph the backend cannot format shows none.
  async function formatFormula(){if(!catalog?.formulaSupported||formulaDirty)return;formula.value='';const request=guard();const result=await o.api<{formula:string}>('custom-curves/format',{definition});if(!current(request))return;formula.value=result.formula;formulaDirty=false;sync();}
  function setMode(value:string){if(o.busy())return;mode=value;objectBoard.hidden=value!=='objects';board.hidden=value!=='visual';expression.hidden=value!=='formula';graphTools.hidden=value!=='visual';if(value==='objects')renderObjects();if(value==='visual'){if(estimated.size)renderGraph();else{sizeCanvas();positionCanvas();}}for(const b of [objectButton,visualButton,formulaButton]){const active=b.id.endsWith(value);b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}hint.textContent=value==='objects'?'Select a curve or contract set to inspect it. Select a connection to edit its operations, date mapping and explicit weights. Advanced graph exposes every retained operation.':'Drag cards to arrange the graph and drag from an output dot to an input to connect. Right-click a card, connection or contract for its actions.';renderPalette();renderInspector();sync();}
- function openDefinition(next:CurveDefinition,positions:CurveLayout={},recipe?:Recipe,show?:'outputs'|'graph'|'configuration'){picker.close();showRefusal();historyView.reset();opened=true;generation++;clearGraphModes();effectiveCurve=undefined;clearActivation();mode='objects';definition=clone(next);layout={...positions};estimated.clear();selected=recipe;selectedNode=definition.nodes.find(node=>(catalog?.operators.find(operator=>operator.kind===node.kind)?.fields.length??0)>0)?.id||definition.output||definition.nodes[0]?.id||'';dirty=false;formulaDirty=false;formula.value='';templateHelp.textContent='';code.value=definition.code;name.value=definition.name;clearPreview();render();notifyMarketScope();if(show)dock.reveal(show);}
+ function openDefinition(next:CurveDefinition,positions:CurveLayout={},recipe?:Recipe,show?:'outputs'|'graph'|'configuration'){picker.close();showRefusal();historyView.reset();opened=true;generation++;clearGraphModes();effectiveCurve=undefined;clearActivation();mode='objects';definition=clone(next);layout={...positions};estimated.clear();selected=recipe;selectedNode=definition.nodes.find(node=>(catalog?.operators.find(operator=>operator.kind===node.kind)?.fields.length??0)>0)?.id||definition.output||definition.nodes[0]?.id||'';dirty=false;formulaDirty=false;formula.value='';templateHelp.textContent='';code.value=definition.code;name.value=definition.name;clearPreview();render();notifyMarketScope();if(show)dock.reveal(show);void showShock().catch(()=>{shockNote.textContent='The curve\'s default price shock could not be read. Reload the library.';});}
  /** Opens a saved version; `show` names the tab to show, as a curve the person opens shows Outputs (a save or reload shows what it showed). */
  function openRecipe(recipe:Recipe,show?:'outputs'|'graph'){if(catalog){catalog.recipes=[...catalog.recipes.filter(r=>r.id!==recipe.id||r.version!==recipe.version),recipe];renderLibrary();}openDefinition(recipe.definition,recipe.layout,recipe,show);setTemplate('');}
  async function openSavedRecipe(recipe:Recipe,show?:'outputs'|'graph'){
@@ -746,7 +751,27 @@ export function setupCustomCurves(host:HTMLElement,o:Options){
   pending.clear();storePending();if(command.path==='custom-curves/activation'){clearPreview();const plan=saved as ActivationPlan;if(plan.curveId===selected?.id)showActivation(plan);else{clearActivation();activationState.textContent='The original curve’s timeline was published. Load the selected curve’s timeline to inspect it.';}return;}await load();if(current(request)){const receipt=saved as Recipe,retained=catalog?.recipes.find(r=>r.id===receipt.id&&r.version===receipt.version);if(!retained)throw Error('The saved curve version is not available in the current catalogue. Reload to inspect it.');await openSavedRecipe(retained);}
  }
  async function save(){validate();clearPreview();if(!editAllowed())throw Error('This context is read-only.');const command=pending.begin('custom-curves/save',{id:selected?.id??null,version:selected?.version??null,generation:selected?.generation??null,expectedState:selected?.state??null,definition,layout,snapshotId:o.source().snapshotId});storePending();pendingPanel.hidden=false;await sendMutation(command);}
- async function publish(){if(!selected||dirty)throw Error('Save the exact draft before publishing.');clearPreview();const command=pending.begin('custom-curves/publish',{snapshotId:o.source().snapshotId,id:selected.id,version:selected.version,generation:selected.generation});storePending();pendingPanel.hidden=false;await sendMutation(command);}
+ async function publish(){if(!selected||dirty)throw Error('Save the exact draft before publishing.');
+  let shockDefault;try{shockDefault=shock.value();}catch(error){dock.reveal('configuration');throw error;}
+  clearPreview();const command=pending.begin('custom-curves/publish',{snapshotId:o.source().snapshotId,id:selected.id,version:selected.version,generation:selected.generation,shockDefault});storePending();pendingPanel.hidden=false;await sendMutation(command);}
+ /** A draft pre-fills the default in force at the selected close for the version it follows, for the person to review; none is filled in otherwise. */
+ async function showShock(){
+  const version=selected,started=generation;shock.set(null);shockNote.textContent='';shockHistory.replaceChildren();
+  shock.element.hidden=!version||version.state==='published';
+  if(!version||!catalog?.catalogId)return;
+  if(version.state==='published'){
+   const panel=shockDefaultPanel({api:o.api,zone:o.zone,snapshotId:()=>o.source().snapshotId,owner:{kind:'custom_curve',catalogId:catalog.catalogId,curveId:version.id,version:version.version},
+    label:`${version.definition.name} · Version ${version.version}`,absoluteOnly:true});
+   shockHistory.append(panel.element);await panel.load();return;
+  }
+  const previous=catalog.recipes.filter(r=>r.id===version.id&&r.state==='published'&&r.version<version.version).sort((a,b)=>b.version-a.version)[0];
+  if(!previous){shockNote.textContent='A new curve has no default yet: state the one it is published with.';return;}
+  const value=await currentShockDefault(o.api,o.source().snapshotId,{kind:'custom_curve',catalogId:catalog.catalogId,curveId:previous.id,version:previous.version});
+  if(started!==generation||selected!==version)return;
+  shock.set(value);
+  shockNote.textContent=value?`Pre-filled from version ${previous.version}'s default in force at the selected close. Review it before publishing.`
+   :`Version ${previous.version} has no default in force at the selected close: state the one this version is published with.`;
+ }
  function reset(){discarded=false;question?.abort();question=undefined;opened=false;clearGraphModes();blend.reset();generation++;effectiveCurve=undefined;clearActivation();mode='objects';pending.clear();catalog=undefined;definition=empty();layout={};selected=undefined;selectedNode='';dirty=false;formulaDirty=false;drag=undefined;library.replaceChildren();templates.replaceChildren();operations.replaceChildren();clearPreview();render();notifyMarketScope();}
  function snapshotChanged(){generation++;effectiveCurve=undefined;clearActivation();drag=undefined;clearPreview();catalog=undefined;renderStatus();notifyMarketScope();}
  function contextChanged(){opened=false;formulaDirty=false;formula.value='';blend.reset();clearGraphModes();generation++;effectiveCurve=undefined;clearActivation();mode='objects';clearPreview();catalog=undefined;selected=undefined;definition=empty();layout={};selectedNode='';dirty=false;render();notifyMarketScope();}

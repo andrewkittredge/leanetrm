@@ -39,6 +39,7 @@ internal static class LifecycleSwapChecks
         var seed=manifest.Frames.Single(s=>s.At==(f.TryGetProperty("frameAt",out var chosen)?chosen.GetDateTimeOffset():DateTimeOffset.Parse("2020-12-18T16:00:00Z")));
         var frame=new InputFrame(f.Id("snapshotId"),"Synthetic selected swap frame",seed.At,new(2020,12,18),[..seed.ObservationIds],
             seed.CurveContracts.ToImmutableDictionary(p=>p.Key,p=>p.Value.ToImmutableArray()));
+        if(f.TryGetProperty("crossNet",out var crossNet)){await CrossTradeNettingNativeChecks.Run(database,frame,crossNet);return;}
         if(f.TryGetProperty("context",out var context))
         {
             frame=frame with{At=context.GetProperty("asOf").GetDateTimeOffset(),BusinessDate=DateOnly.Parse(context.Text("businessDate"))};
