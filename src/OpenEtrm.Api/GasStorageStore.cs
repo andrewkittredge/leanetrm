@@ -45,12 +45,14 @@ public sealed record GasStorageReceipt(Guid OperationId,Guid TradeId,int Revisio
 public sealed record GasStoragePlanReceipt(Guid OperationId,Guid TradeId,Guid PlanId,int Revision,bool Changed);
 public sealed record GasStoragePreparedDay(string GasDay,string StartsAt,string EndsAt,string PaymentAt,Guid InjectionContractId,Guid WithdrawalContractId);
 public sealed record GasStoragePrepared(Guid InstrumentId,ImmutableArray<GasStoragePreparedDay> Days);
+internal sealed record GasStorageCompiled(GasStoragePrepared Prepared,GasStorageContract Contract);
 
 // Booking resolves the contract's reference terms once, expands its gas days with their curve contracts and payment
 // instants, and hands both to the native operation. A plan is admitted by the managed entitlement before it is retained.
 public sealed class GasStorageStore(PreviewDatabase database)
 {
     public const string Convention="gas_storage_trade_v1",PlanConvention="gas_storage_plan_v1";
+    private static readonly string[] PlanSearches=[GasStoragePlanProposals.Implementation,GasStoragePlanProposals.RangeImplementation];
     private Guid Catalog=>database.Manifest.CatalogId;
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private static MarketDataException Invalid(string message)=>new("gas_storage_terms",message);
@@ -70,6 +72,7 @@ public sealed class GasStorageStore(PreviewDatabase database)
         "gas_storage_plan_stale"=>"The plan changed since it was read. Reload it and record again.",
         "gas_storage_plan_time"=>"A plan cannot take effect before the one it replaces.",
         "gas_storage_started"=>"The term has started: its flows are measured, not planned, and this profile does not own them.",
+        "gas_storage_facility"=>"Select an available storage facility profile and retain its quantity, clock, pricing points and inventory bounds.",
         _=>"Supply the complete, exact gas storage command."};
     private static void Context(FuturesReadRequest context)
     {
@@ -86,8 +89,16 @@ public sealed class GasStorageStore(PreviewDatabase database)
 
     public GasStoragePrepared Prepare(PreviewData data,InputFrame frame,GasStorageBookRequest request)
     {
-        Context(request.Context);var t=request.Terms;
-        if(request.OperationId==Guid.Empty||request.BookId==Guid.Empty||t?.PaymentRule is null||t.Ratchets.IsDefaultOrEmpty||t.Ratchets.Any(b=>b is null))throw Invalid("Supply the complete storage contract command.");
+        Context(request.Context);
+        if(request.OperationId==Guid.Empty||request.BookId==Guid.Empty)throw Invalid("Supply the complete storage contract command.");
+        // Booking retains the daily terms; the native facility membership owns
+        // its exact price adjustments. This preparation performs no valuation.
+        return Compile(data,frame,request.Terms,OperationIdentity.For("gas_storage_instrument_v1",request.OperationId),default,default).Prepared;
+    }
+    internal static GasStorageCompiled Compile(PreviewData data,InputFrame frame,GasStorageTermsInput t,Guid instrument,
+        ExactDecimal injectionAdjustment,ExactDecimal withdrawalAdjustment)
+    {
+        if(t?.PaymentRule is null||t.Ratchets.IsDefaultOrEmpty||t.Ratchets.Any(b=>b is null))throw Invalid("Supply the complete storage terms.");
         if(t.DefinitionRevisionId!=data.DefinitionRevision.RevisionId||new ReferenceRevision(t.ReferenceCatalogId,t.ReferenceRevisionId)!=data.ReferenceRevision)
             throw Invalid("Book against the selected snapshot's exact market definition and reference revision.");
         var from=DateWorkspace.Date(t.TermFrom);var to=DateWorkspace.Date(t.TermTo);
@@ -95,9 +106,10 @@ public sealed class GasStorageStore(PreviewDatabase database)
         var unit=new ReferenceKey(data.ReferenceRevision,t.Quantity);
         Quantity Amount(string text)=>new(Number(text),unit);
         // The same terms the native operation retains must already form a valid managed entitlement, quote and payment rule.
-        GasStoragePlans.ValidateEntitlement(new(data.DefinitionRevision,"booking",unit,Amount(t.MinimumInventory),Amount(t.MaximumInventory),
+        var entitlement=new GasStorageEntitlement(data.DefinitionRevision,"contract",unit,Amount(t.MinimumInventory),Amount(t.MaximumInventory),
             [..t.Ratchets.Select(b=>new GasStorageRatchet(Amount(b.Lower),Amount(b.Upper),Amount(b.MaximumDailyInjection),Amount(b.MaximumDailyWithdrawal)))],
-            Number(t.InjectionFuel),Number(t.WithdrawalFuel),t.RatchetBasis,t.FlowPolicy,t.FuelBasis));
+            Number(t.InjectionFuel),Number(t.WithdrawalFuel),t.RatchetBasis,t.FlowPolicy,t.FuelBasis);
+        GasStoragePlans.ValidateEntitlement(entitlement);
         QuoteSpecification Quote(string curve)
         {
             var definitions=data.DefinitionRows("curves","code",curve).ToArray();
@@ -105,7 +117,13 @@ public sealed class GasStorageStore(PreviewDatabase database)
         }
         var quote=Quote(t.InjectionCurve);
         if(Quote(t.WithdrawalCurve)!=quote||quote.Quantity!=unit)throw Invalid("Both curves must be priced under one quote in the contract's quantity.");
-        foreach(var charge in new[]{t.InjectionCharge,t.WithdrawalCharge,t.MonthlyCapacityCharge})_=new UnitPrice(Number(charge),quote);
+        UnitPrice Charge(string text)
+        {
+            var amount=Number(text);
+            if(amount.CompareTo(default)<0)throw Invalid("Storage charges must be nonnegative.");
+            return new(amount,quote);
+        }
+        var charges=new GasStorageCharges(Charge(t.InjectionCharge),Charge(t.WithdrawalCharge),Charge(t.MonthlyCapacityCharge));
         var payment=StructuredPowerPreview.OperatingPayment(t.PaymentRule);
         var clock=new GasDayClock(new(data.ReferenceRevision,t.Clock),PpaQuantitiesStore.FixedClockRules(data,t.Clock),t.DayStartMinute);
         ImmutableArray<MarketContract> Contracts(string curve)=>
@@ -114,13 +132,21 @@ public sealed class GasStorageStore(PreviewDatabase database)
         Guid Delivering(ImmutableArray<MarketContract> contracts,DateOnly day)=>contracts.Where(c=>c.DeliveryFrom<=day&&day<c.DeliveryTo).ToArray() is [var one]?one.Key.Id:
             throw new MarketDataException("gas_storage_contract","Each gas day needs exactly one contract delivering it on the injection curve and on the withdrawal curve.");
         var days=ImmutableArray.CreateBuilder<GasStoragePreparedDay>();
+        var contractDays=ImmutableArray.CreateBuilder<GasStorageContractDay>();
         for(var day=from;day<to;day=day.AddDays(1))
         {
             var month=new DateOnly(day.Year,day.Month,1);
-            days.Add(new(Day(day),Instant(clock.Boundary(day)),Instant(clock.Boundary(day.AddDays(1))),Instant(GasStorageInstrument.PaymentAt(payment,month,month.AddMonths(1))),
-                Delivering(injection,day),Delivering(withdrawal,day)));
+            var start=clock.Boundary(day);var end=clock.Boundary(day.AddDays(1));
+            var injectionContract=Delivering(injection,day);var withdrawalContract=Delivering(withdrawal,day);
+            days.Add(new(Day(day),Instant(start),Instant(end),Instant(GasStorageInstrument.PaymentAt(payment,month,month.AddMonths(1))),
+                injectionContract,withdrawalContract));
+            contractDays.Add(new(new(start,end,day,t.DayStartMinute/60,t.DayStartMinute%60,1),month,month.AddMonths(1),
+                new(new(data.DefinitionRevision,t.InjectionCurve),new(data.DefinitionRevision,injectionContract)),
+                new(new(data.DefinitionRevision,t.WithdrawalCurve),new(data.DefinitionRevision,withdrawalContract)),injectionAdjustment,withdrawalAdjustment));
         }
-        return new(OperationIdentity.For("gas_storage_instrument_v1",request.OperationId),days.ToImmutable());
+        var schedule=contractDays.ToImmutable();
+        return new(new(instrument,days.ToImmutable()),new(entitlement,new(schedule[0].GasDay.Start,ExactQuantity.FromQuantity(Amount(t.OpeningInventory))),
+            new(Amount(t.TerminalMinimum),Amount(t.TerminalMaximum)),quote,payment,charges,schedule));
     }
     public Task<GasStorageReceipt?> Replay(NpgsqlConnection c,GasStorageBookRequest request,CancellationToken ct)=>
         Receipt<GasStorageReceipt>(c,"SELECT security.gas_storage_request_replay($1,$2::jsonb)::text",ct,Catalog,Command(request));
@@ -165,7 +191,7 @@ public sealed class GasStorageStore(PreviewDatabase database)
                 }
                 catch(MarketDataException error)when(GasStoragePortfolio.Unpriced(error)||error.Code=="gas_storage_market_context"){planRefusal=error.Code;}
             return new{position=unit[0],terms=position.Terms,ratchets=position.Ratchets,days=position.Days,
-                plan=position.Planned?position.Plan:(JsonElement?)null,path,planRefusal};
+                plan=position.Planned?position.Plan:(JsonElement?)null,path,planRefusal,planSearches=PlanSearches};
         }
         throw new MarketDataException("gas_storage_unavailable","The storage contract is not available under the selected context.");
     }
@@ -199,11 +225,40 @@ public sealed class GasStorageStore(PreviewDatabase database)
         var prices=contract.Days.Select(day=>new GasStorageDayPrice(day.GasDay,Forward(day.Injection).Value+day.InjectionAdjustment+contract.Charges.Injection.Value,
             Forward(day.Withdrawal).Value+day.WithdrawalAdjustment-contract.Charges.Withdrawal.Value)).ToImmutableArray();
         var step=new Quantity(Number(request.InventoryStep),contract.Entitlement.Quantity);
-        var proposal=GasStoragePlanProposals.Propose(contract.Entitlement,contract.Opening,contract.Terminal,prices,step,GasStoragePlanProposals.Implementation);
+        var proposal=GasStoragePlanProposals.Propose(contract.Entitlement,contract.Opening,contract.Terminal,prices,step,GasStoragePlanProposals.Implementation,ct);
         return new{tradeId=request.TradeId,implementation=proposal.Implementation,inventoryStep=step.Amount.ToString(),
             objective=proposal.ObjectiveText,objectiveBasis="forward_net_of_commodity_charges_undiscounted_v1",
             currency=position.Terms.Text("currency"),path=Path(contract,proposal.Plan),
             prices=prices.Select(p=>new{gasDay=Day(p.GasDay.OperatingDate),injectionCost=p.InjectionCost.ToString(),withdrawalValue=p.WithdrawalValue.ToString()}).ToArray()};
+    }
+
+    private static object DraftView(GasStorageContract contract,GasStorageDraftValue value)=>new
+    {
+        value.Implementation,value.InventoryStep,value.Objective,value.PresentValue,value.Currency,
+        objectiveBasis="forward_net_of_commodity_charges_undiscounted_v1",measure="planned_contract_value_undiscounted_v1",
+        path=Path(contract,value.Plan),prices=value.Prices.Select(p=>new{gasDay=Day(p.GasDay.OperatingDate),injectionCost=p.InjectionCost.ToString(),withdrawalValue=p.WithdrawalValue.ToString()}).ToArray()
+    };
+    public async Task<object> ProposeSelected(NpgsqlConnection c,PreviewData data,InputFrame frame,GasStorageProposalRequest request,CancellationToken ct)
+    {
+        var position=await Position(c,request.TradeId,ct);var contract=GasStoragePortfolio.Contract(data,position);
+        return DraftView(contract,GasStorageDraft.Price(data,frame,contract,position.Binding,request.Search,ct));
+    }
+    public async Task<object> Preview(NpgsqlConnection c,PreviewData data,InputFrame frame,GasStorageDraftRequest request,CancellationToken ct)
+    {
+        var profiles=await LifecycleNative.Read(c,"SELECT desk.profiles($1,$2)::text",ct,Catalog,data.DefinitionRevision.RevisionId);
+        var terms=request.Terms;
+        var selected=terms?.FacilityProfileId is {} id?profiles.EnumerateArray().Where(p=>p.Id("id")==id&&p.Text("kind")=="storage").ToArray():[];
+        if(selected.Length!=1)throw new MarketDataException("gas_storage_facility",Refusal("gas_storage_facility"));
+        var profile=selected[0];
+        if(terms!.Quantity!=profile.Text("quantity")||terms.Clock!=profile.Text("clock")||terms.DayStartMinute!=profile.GetProperty("dayStartMinute").GetInt32()||
+            terms.InjectionCurve!=profile.Text("inputCurve")||terms.WithdrawalCurve!=profile.Text("outputCurve")||
+            Number(terms.MinimumInventory).CompareTo(profile.Number("minimum"))<0||Number(terms.MaximumInventory).CompareTo(profile.Number("maximum"))>0)
+            throw new MarketDataException("gas_storage_facility",Refusal("gas_storage_facility"));
+        // This identifier belongs only to this unsaved calculation. No trade,
+        // booking party, plan or facility activity is created by a preview.
+        var instrument=Guid.NewGuid();
+        var compiled=Compile(data,frame,terms,instrument,profile.Number("inputAdjustment"),profile.Number("outputAdjustment"));
+        return DraftView(compiled.Contract,GasStorageDraft.Price(data,frame,compiled.Contract,instrument,request.Search,ct));
     }
 
     // What the entry ticket chooses from: every listed value is one the booking accepts as stated, and none is chosen for the person.
@@ -224,6 +279,6 @@ public sealed class GasStorageStore(PreviewDatabase database)
             maximumRatchets=GasStoragePlans.MaximumRatchets,maximumDays=GasStoragePlans.MaximumDays,
             payment=new{frequency="monthly",rule="days_after_period_end",dayBasis="calendar_days",adjustment="unadjusted",implementation=PaymentRule.Implementation,maximumDays=366},
             policies=new{ratchetBases=new[]{GasStorageEntitlement.OpeningInventoryBand},flowPolicies=new[]{GasStorageEntitlement.SingleDirection},fuelBases=new[]{GasStorageEntitlement.InKindAtPoint},
-                planSearches=new[]{GasStoragePlanProposals.Implementation}}};
+                planSearches=PlanSearches}};
     }
 }

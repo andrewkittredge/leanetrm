@@ -77,6 +77,7 @@ if(args is ["--power-product-averages"]){PowerProductChecks.Run();return;}
 if(args is ["--generic-schedules"]){GenericScheduleChecks.Run();return;}
 if(args is ["--storage-facility"]){StorageFacilityChecks.Run();return;}
 if(args is ["--gas-storage"]){GasStoragePlanChecks.Run();return;}
+if(args is ["--gas-storage-benchmark"]){GasStoragePlanChecks.Benchmark();return;}
 if(args is ["--facility-quantities"]){FacilityQuantityChecks.Run();return;}
 
 if(args is ["--crude-inventory-sales"]){CrudeInventorySalesChecks.Run();return;}

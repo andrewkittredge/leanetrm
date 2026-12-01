@@ -212,7 +212,7 @@ public sealed partial class SwapStore
         var evaluated=prepared.Calculate(ct);
         return(evaluated.Scale(prepared.Resolved.Quantity),prepared.Resolved,evaluated);
     }
-    private async Task<(ScheduledResolution Resolved,Func<CancellationToken,FinancialSwapEvaluation> Calculate)> PrepareScheduledPrice(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,Guid? instrument,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null)
+    private async Task<(ScheduledResolution Resolved,Func<CancellationToken,FinancialSwapEvaluation> Calculate)> PrepareScheduledPrice(NpgsqlConnection connection,PreviewData data,InputFrame frame,SwapWriteRequest body,Guid? instrument,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null,SwapReadInputs? inputs=null)
     {
         (data,frame)=await ScheduledMarket(connection,data,frame,body.DefinitionRevisionId,ct);
         if(instrument is {} published)body=await RetainedTerms(connection,frame,body,published,ct,schedules);
@@ -220,9 +220,9 @@ public sealed partial class SwapStore
         var resolved=ResolveScheduled(data,body,instrument);var snapshot=data.Snapshot(frame);
         if(instrument is {} retainedId)resolved=resolved with{Instrument=RetainedSideSchedules.Attach(resolved.Instrument,
             await (schedules??new RetainedScheduleStore(database)).Load(connection,retainedId,frame.ContextId,frame.ContextId is null?null:frame.At,ct))};
-        var mapping=body.Discounting==true?await Discount(connection,data,frame,resolved.Instrument.Currency,ct):null;
+        var mapping=body.Discounting==true?await Discount(connection,data,frame,resolved.Instrument.Currency,ct,inputs):null;
         if(frame.ContextId is not {} contextId)throw Error("swap_context","Pricing requires the exact retained context.");
-        var context=(await new KnowledgeResolver(manifest.CatalogId).Read(connection,contextId,ct)).Context;
+        var context=await ReadContext(connection,frame,ct,inputs);
         snapshot=snapshot.WithKnowledge(contextId,SchedulePreview.ParseAt(context.KnownAt));
         var connected=await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,[resolved.Instrument],resolved.Instrument.DependenciesAt(snapshot),CustomCurves.MarketPreparation.ValuationDependencies,ct,sourceHistories:sourceHistories,preparationScope:preparationScope);
         FinancialSwapEvaluation Calculate(CancellationToken cancellation)=>resolved.Instrument switch {

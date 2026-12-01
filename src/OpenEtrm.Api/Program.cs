@@ -2251,6 +2251,10 @@ api.MapPost("/gas-storage/get",(HttpContext c,GasStorageReadRequest body)=>GasSt
     (connection,data,frame,ct)=>gasStorage.Read(connection,data,frame,body.TradeId,ct)));
 api.MapPost("/gas-storage/propose",(HttpContext c,GasStorageProposeRequest body)=>GasStorageRead(c,body.Context,
     (connection,data,frame,ct)=>gasStorage.Propose(connection,data,frame,body,ct)));
+api.MapPost("/gas-storage/proposal",(HttpContext c,GasStorageProposalRequest body)=>GasStorageRead(c,body.Context,
+    (connection,data,frame,ct)=>gasStorage.ProposeSelected(connection,data,frame,body,ct)));
+api.MapPost("/gas-storage/preview",(HttpContext c,GasStorageDraftRequest body)=>GasStorageRead(c,body.Context,
+    (connection,data,frame,ct)=>gasStorage.Preview(connection,data,frame,body,ct)));
 api.MapPost("/gas-storage/book",(HttpContext c,GasStorageBookRequest body)=>Locked(c,async session=>Results.Ok(
     await HeatRateCallWrite(c,session,body.Context,"BookTrade",
         async(connection,data,frame,ct)=>await gasStorage.Replay(connection,body,ct) is {} receipt?(Receipt:receipt,Prepared:(GasStoragePrepared?)null):
