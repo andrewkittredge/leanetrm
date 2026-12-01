@@ -19,6 +19,7 @@ internal static partial class GasSwingChecks
     {
         ExactWorkedPlans();
         ExactPeriodBudgets();
+        StatedPeriodBudgets();
         SmallPlanOracle();
         CheckSwingNodeArithmetic();
         CancelWorkStages();

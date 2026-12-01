@@ -67,6 +67,7 @@ public sealed record GasCompositionRequest(Guid SnapshotId,string Convention,str
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasExerciseRightRequest>? ExerciseRights {get;init;}
  [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasImbalanceCashoutRequest>? ImbalanceCashouts {get;init;}
  [JsonConverter(typeof(GasSwingRightsJson)),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public ImmutableArray<GasSwingRightRequest>? SwingRights {get;init;}
+ [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]public GasSwingKeptPeriodRequest? KeptSwingPeriod {get;init;}
 }
 internal sealed record GasCompositionRow(int Slot,string Code,string Role,int Direction,ExactRatio Ratio,ExactRatio Receipt,string? Source,string? Stage,string? Formula,string? Fraction,GasPhysicalRequest? Physical,GasCashRequest? Cash,ImmutableArray<GasValuationAssignment> Assignments,GasDayClock Clock,string? QuantityPolicy=null,ExactDecimal? Share=null,QuantityPart? Part=null,OwnedQuantity? Owned=null,ReportedBalanceFollow? Balance=null)
 {
@@ -575,17 +576,18 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  {
   if(body.PreviewTradeId is {} trade)
   {
-   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null || body.EffectiveDay is not null)
+   if(body.TradeId is not null || body.ExpectedRevision is not null || body.BindingId is not null || body.Reason is not null || body.AmendmentPolicy is not null || body.EffectiveDay is not null || body.KeptSwingPeriod is not null)
     throw Invalid("A held preview selects its saved composition without amendment terms.");
    var execution=await Load(c,data,frame,trade,ct);
    static GasCompositionRequest Terms(GasCompositionRequest request)=>request with{SnapshotId=Guid.Empty,OperationId=Guid.Empty,Convention="",KnowledgeMode="",
-    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,EffectiveDay=null,PreviewTradeId=null,PreviewContextId=null};
+    TradeId=null,ExpectedRevision=null,BindingId=null,Reason=null,AmendmentPolicy=null,EffectiveDay=null,PreviewTradeId=null,PreviewContextId=null,KeptSwingPeriod=null};
    if(JsonSerializer.Serialize(Terms(body),Json)!=JsonSerializer.Serialize(Terms(execution.Terms),Json))
     throw Invalid("A held preview requires the exact saved terms; operational records cannot price a changed draft.");
    return await Value(c,data,frame,execution,ct);
   }
   if(body.PreviewContextId is not null)throw Invalid("A preview cutoff requires an explicit saved trade.");
   if(body.TradeId is not null)await GasAmendments.Require(c,database.Manifest.CatalogId,body,frame.At,ct);
+  else GasAmendments.RequireNoSwingStatement(body);
   await RequireSetup(c,data,body,ct);var d=await Resolve(c,data,body,frame.At,ct);
   var contract=ticket&&d.Instrument.QuantityRight is {} swing?GasSwingTicket.Projection(data,body,d.Members,swing):null;
   try
@@ -632,7 +634,8 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   return new RetainedScheduleTerms(data.DefinitionRevision,data.ReferenceRevision,d.Instrument);},ct,physicalMarket:PhysicalMarketSelection.Gas,physicalTrade:body.TradeId);
  // A new trade names no amended trade; the ticket and the administrator in-term load both book new trades only.
  internal static void RequireNewTrade(GasCompositionRequest body)
- {if(body.TradeId is not null||body.ExpectedRevision is not null||body.BindingId is not null||body.Reason is not null||body.AmendmentPolicy is not null||body.EffectiveDay is not null||body.PreviewTradeId is not null||body.PreviewContextId is not null)throw Invalid("Use the explicit gas amendment operation to amend a trade.");}
+ {if(body.TradeId is not null||body.ExpectedRevision is not null||body.BindingId is not null||body.Reason is not null||body.AmendmentPolicy is not null||body.EffectiveDay is not null||body.PreviewTradeId is not null||body.PreviewContextId is not null)throw Invalid("Use the explicit gas amendment operation to amend a trade.");
+  GasAmendments.RequireNoSwingStatement(body);}
  // Books, amends or (inTerm) loads one composition as the profile's identity: staging, locking and publication are
  // idempotent by operation id (D238), so a retried operation receives its first outcome.
  internal async Task<JsonElement> Book(string profile,InputFrame frame,GasCompositionRequest body,bool inTerm,CancellationToken ct,DateTimeOffset? sessionEnds=null)

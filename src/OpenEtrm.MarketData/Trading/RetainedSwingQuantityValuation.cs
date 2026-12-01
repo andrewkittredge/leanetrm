@@ -21,11 +21,11 @@ internal sealed class RetainedSwingQuantityValuation
     internal DateTimeOffset? NextDeadline => days.Where(d => d.Election is null && d.Day.ExerciseAt > periods[0].AssessmentAt)
         .Select(d => (DateTimeOffset?)d.Day.ExerciseAt).FirstOrDefault();
 
-    // A binding values the days its coverage holds, with their elections, and holds nothing of a right whose days it does not
-    // govern (D500). Its entries still state every other source day's contract quantity, which fixes the share of a payment
+    // A binding values the days its coverage holds, with their elections and its stated share of a cut period (D503), and holds
+    // nothing of a right whose days it does not govern (D500). Its entries still state every other source day's contract quantity, which fixes the share of a payment
     // over days on both sides of the coverage.
     internal static RetainedSwingQuantityValuation? Governing(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at) =>
-        right.Governed(held.Coverage) is {} governed ? new(governed, held, at) : null;
+        right.Governed(held.Coverage, held.SwingPeriods) is {} governed ? new(governed, held, at) : null;
 
     private RetainedSwingQuantityValuation(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at)
     {

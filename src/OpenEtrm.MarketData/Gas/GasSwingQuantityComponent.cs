@@ -9,6 +9,9 @@ public sealed record GasSwingQuantityComponent(string Side, ImmutableArray<strin
     ExactDecimal DailyMinimum, ExactDecimal DailyMaximum, ExactDecimal Step, string Period, ExactDecimal? Lower,
     ExactDecimal? Upper, string? TotalBasis, int? ChangeCount, string? CountRule, string PlanRule, string DeadlineRule, int LeadHours)
 {
+    // A successor's own limits for its first period (D503).
+    public (ExactDecimal? Lower, ExactDecimal? Upper, int? ChangeCount)? FirstPeriod { get; init; }
+
     internal SwingQuantityRight Resolve(GasCompositionInstrument instrument, DateTimeOffset bookingAt) =>
         Resolve(instrument,bookingAt,out _);
 
@@ -32,6 +35,9 @@ public sealed record GasSwingQuantityComponent(string Side, ImmutableArray<strin
             Normalize(DailyMinimum), Normalize(DailyMaximum), Normalize(Step), Period,
             Lower is {} lower ? Normalize(lower) : null, Upper is {} upper ? Normalize(upper) : null,
             TotalBasis, ChangeCount, CountRule, selection, PlanRule, DeadlineRule, LeadHours, covered.Days);
+        if (FirstPeriod is {} first)
+            right = right with { Stated = [new(covered.Days[0].Day, first.Lower is {} low ? Normalize(low) : null,
+                first.Upper is {} high ? Normalize(high) : null, first.ChangeCount)] };
         var reference = ExactQuantity.FromQuantity(new(covered.Reference, instrument.UnitQuantity.Specification));
         try { structuralEstimate = SwingUnitResources.Booking(right,reference,bookingAt); }
         catch (MarketDataException error) when (error.Code=="swing_numerical_scope")

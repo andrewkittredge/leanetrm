@@ -200,4 +200,44 @@ export async function run(actions){
  await click('#blotter-dock [data-maximize=details]');
  await reveal(detail+' [aria-label="Retained election days"]');await shot('swing-unpriced-coverage');
  await open();await check('the election form retains the same three day assessments',matches(form),assessed(form));
+ await splitAmendment(actions,fixture.splitTrade);
+}
+
+// D503: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
+// shows the period the backend describes, fills the backend's pro rata totals for review and sends the split as entered.
+async function splitAmendment(actions,trade){
+ const {evaluate,wait,set,click,check,idle}=actions;
+ const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
+ const share=(part,field)=>section+' [data-role="swing-split-'+part+'"] [data-field="'+field+'"] input';
+ // The details were left maximized; restore the Blotter beside them.
+ await click('#blotter-dock [data-maximize=details]');
+ await blotterAt(actions,await decemberClose(evaluate));
+ await set('#blotter-filters .table-search',trade.tradeReference);
+ const row='#desk-positions [data-row-key="'+trade.tradeId+':'+trade.instrumentId+'"] .desk-reference';
+ await wait('!!'+at(row)+'&&'+idle,30000);await click(row);
+ await wait("document.querySelector('#side-panel-amend')?.textContent==='Amend'&&!document.querySelector('#side-panel-amend').hidden",30000);
+ await evaluate(`{const send=window.fetch;window.splitAmends=[];window.fetch=async(input,init)=>{const response=await send(input,init);
+  if(String(input)==='/api/tickets/amend')window.splitAmends.push({body:JSON.parse(init.body),receipt:await response.clone().json()});return response;};}`);
+ await click('#side-panel-amend');
+ await wait(at(ticket+'[data-mode=amend]')+'&&'+at('#gas-ticket [data-role=effective-day]')+'?.checkVisibility()',30000);
+ await set('#gas-ticket [data-role=amendment-reason]','Synthetic browser split');
+ await set('#gas-ticket [data-role=effective-day]','2021-01-16');
+ await set(helpers.control('gas','delivery_from'),'2021-01-16');await set(helpers.control('strike','cash_start'),'2021-01-16');
+ await helpers.until(at(section)+'?.checkVisibility()&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("15 of 31")');
+ await check('the ticket names the cut January and every limit each binding states, none entered',
+  all(section+' input')+'.length===6&&'+all(section+' input')+'.every(i=>!i.value)&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("minimum 29000")');
+ await click(section+' [data-role=swing-split-suggest]');
+ const suggested={kept:{totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},
+  successor:{totalMinimum:'14967.741935483870967742',totalMaximum:'16516.129032258064516129'}};
+ await helpers.until(at(share('kept','totalMinimum'))+'.value==='+q(suggested.kept.totalMinimum));
+ await check('the backend suggestion fills the totals for review and leaves the changed days to the person',
+  Object.entries(suggested).flatMap(([part,values])=>[...Object.entries(values).map(([field,value])=>at(share(part,field))+'.value==='+q(value)),
+   at(share(part,'changeCount'))+'.value===""']).join('&&'));
+ await set(share('kept','changeCount'),'3');await set(share('successor','changeCount'),'7');
+ await helpers.until(helpers.current());
+ await click(ticket+' .ticket-book',60000);
+ await wait('window.splitAmends.length===1&&window.splitAmends[0].receipt.revision===2&&'+idle,60000);
+ await check('the amendment records the reviewed split as entered',
+  'JSON.stringify(window.splitAmends[0].body.swingSplit)==='+q(JSON.stringify({periodFrom:'2021-01-01',
+   kept:{...suggested.kept,changeCount:'3'},successor:{...suggested.successor,changeCount:'7'}})),'window.splitAmends');
 }

@@ -11,6 +11,7 @@ import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} f
 import {fieldVisible,acceptOffer,acceptPreview,addSide,applyLookup,draftOf,dropLookup,termFieldVisible,newTicket,nextPreview,removeSide,resolveChoice,setValue,setCalendarPolicy,ticketOf,type FieldValue,type TicketState,type TicketSide} from './ticket-model.js';
 import {previewed,reasonOf,type SchedulePanel} from './ticket-preview.js';
 import {retainedDays} from './gas-retained-days.js';
+import {renderSwingSplit,suggestedEntry,swingSplitTerms,type SwingSplitEntry,type SwingSplitRead} from './gas-swing-split.js';
 import type {GasMeasures} from './lifecycle-text.js';
 import type {LifecycleTarget} from './lifecycle-model.js';
 import type {FacilityAllocationTrack,ScheduleView,TicketChoice,TicketDescription,TicketDraft,TicketField,TicketLookup,TicketPreview,TicketReceipt,TicketTrade,TradeActions} from './ticket-types.js';
@@ -84,7 +85,11 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  // A running amendment states its effective gas day; the days each binding keeps are shown and cannot be edited here.
  const forwardTerms=document.createElement('section'),effectiveLabel=document.createElement('label'),effectiveField=document.createElement('input'),kept=document.createElement('ul');
  forwardTerms.hidden=true;effectiveLabel.className='trade-editor-actions';effectiveField.type='date';effectiveField.required=true;effectiveField.dataset.role='effective-day';effectiveField.value=effectiveDay;
- effectiveLabel.append('Effective gas day',effectiveField);kept.dataset.role='retained-days';kept.setAttribute('aria-label','Gas days kept as booked');forwardTerms.append(effectiveLabel,kept);
+ effectiveLabel.append('Effective gas day',effectiveField);kept.dataset.role='retained-days';kept.setAttribute('aria-label','Gas days kept as booked');
+ // A swing period the effective day cuts is divided by the limits the person states for each binding (D503).
+ const splitHost=document.createElement('section');splitHost.dataset.role='swing-split';splitHost.hidden=true;forwardTerms.append(effectiveLabel,kept,splitHost);
+ const priorSplit=prior?.swingSplit as {kept?:SwingSplitEntry['kept'];successor?:SwingSplitEntry['successor']}|undefined;
+ let split:SwingSplitRead|null=null,splitEntry:SwingSplitEntry={kept:{...priorSplit?.kept},successor:{...priorSplit?.successor}};
  let bindings:Parameters<typeof retainedDays>[0]=[];
  const drawKept=()=>kept.replaceChildren(...retainedDays(bindings,effectiveDay).map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
  effectiveField.oninput=()=>{effectiveDay=effectiveField.value;drawKept();change(s=>s,[]);};
@@ -126,13 +131,33 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  let previewSource:CatalogueSource|undefined;
  let settling:ReturnType<typeof setTimeout>|undefined,queued=false,sending=false,booked:string|undefined,said='';
  const draft=()=>draftOf(state!),sent=()=>JSON.stringify(draft());
- const previewIdentity=(value:TicketDraft=draft())=>JSON.stringify(mode==='amend'?[value,reason,effectiveDay]:value);
+ const previewIdentity=(value:TicketDraft=draft())=>JSON.stringify(mode==='amend'?[value,reason,effectiveDay,splitEntry]:value);
  const amendmentTerms=()=>{
   if(!amendment)return {};
   if(!definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');
   if(!policy)throw Error('The amendment requires the policy its trade read offers.');
-  return {tradeId:amendment.tradeId,bindingId:amendment.bindingId,expectedRevision:amendment.revision,definitionRevisionId,reason,policy,...policy===forward?{effectiveDay}:{}};
+  return {tradeId:amendment.tradeId,bindingId:amendment.bindingId,expectedRevision:amendment.revision,definitionRevisionId,reason,policy,
+   ...policy===forward?{effectiveDay,...swingSplitTerms(split,splitEntry)}:{}};
  };
+ const drawSplit=()=>renderSwingSplit(splitHost,split,splitEntry,panel.quantityUnit,{
+  edit:(part,field,value)=>{splitEntry={...splitEntry,[part]:{...splitEntry[part],[field]:value}};change(s=>s,[]);},
+  suggest:()=>void suggestSplit()},blocked());
+ // The cut swing period the stated terms meet at the effective day, read again with each preview.
+ async function readSplit(value:TicketDraft,signal:AbortSignal){
+  if(!amendment||policy!==forward||!effectiveDay){if(split){split=null;drawSplit();}return;}
+  // A refused read leaves the section empty: the preview of the same terms shows that refusal.
+  let read:SwingSplitRead|null;
+  try{read=await o.api<SwingSplitRead>('tickets/amend-split',{context:o.context(),draft:value,...amendmentTerms()},signal);}
+  catch{if(signal.aborted)return;read=null;}
+  if(JSON.stringify(read)!==JSON.stringify(split)){split=read;drawSplit();}
+ }
+ async function suggestSplit(){
+  if(blocked())return;
+  try{
+   const read=await o.api<SwingSplitRead>('tickets/amend-split',{context:o.context(),draft:draft(),...amendmentTerms()},lifetime.signal);
+   split=read;splitEntry=suggestedEntry(read,splitEntry);drawSplit();change(s=>s,[]);
+  }catch(error){if(!lifetime.signal.aborted)say(reasonOf(error));}
+ }
  const blocked=()=>!current()||o.readOnly||!entry||!state||!!pending.command||sending||booked!==undefined;
  const descriptionReady=()=>!descriptionPending&&descriptionRefusal===undefined;
  const previewCurrent=()=>descriptionReady()&&settling===undefined&&bookable!==undefined&&bookable===previewIdentity();
@@ -193,6 +218,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   }
   view.inert=!!entry&&blocked();
   reasonField.disabled=effectiveField.disabled=blocked();
+  for(const control of splitHost.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button'))control.disabled=blocked();
   drawBooking();
  }
  // Answers that arrive together are drawn once.
@@ -328,9 +354,12 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   clearTimeout(settling);settling=undefined;
   if(!state||blocked()||!descriptionReady())return;
   previewRead?.abort();const controller=previewRead=new AbortController(),signal=AbortSignal.any([lifetime.signal,controller.signal]);
-  const next=nextPreview(state),body={context:o.context(),draft:draftOf(next.state),...amendmentTerms()},asking=previewIdentity(body.draft);
+  const next=nextPreview(state),value=draftOf(next.state),asking=previewIdentity(value);
   state=next.state;panel={...panel,sideGroups:undefined,sideGroupsReason:undefined,status:{kind:'updating',text:'Updating…'}};draw();
   void readLookups();
+  await readSplit(value,signal);
+  if(signal.aborted)return;
+  const body={context:o.context(),draft:value,...amendmentTerms()};
   let outcome:{preview:TicketPreview}|{refused:unknown};
   try{outcome={preview:await o.api<TicketPreview>(amendment?'tickets/amend-preview':'tickets/preview',body,signal)};}catch(error){outcome={refused:error};}
   // Only the latest preview is drawn: an answer that arrives after a newer edit or preview is discarded.

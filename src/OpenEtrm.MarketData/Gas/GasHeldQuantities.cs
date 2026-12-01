@@ -36,8 +36,7 @@ public static class GasHeldQuantities
                 source.Days.Any(d => d.Quantity != source.Days[0].Quantity) ||
                 source.QuantityPolicy != (right.QuantityPolicy == SwingQuantityRight.Elected ? null : DeliverySchedulePolicy))
                 throw Invalid("The swing source must retain its complete physical calendar, constant reference and exact booked quantity policy.");
-            elected = SwingFeasibility.Resolve(right, source.Days[0].Quantity, elections, at)
-                .SelectMany(p => p.Days).Where(d => d.Election is not null).Select(d => d.Day.Day).ToHashSet();
+            elected = [..SwingFeasibility.ElectedDays(right, source.Days[0].Quantity, elections, at)];
         }
         var coverage=members.SelectMany(m=>m.Days.Select(d=>(m.Slot,d.Day))).ToHashSet();
         if(heads.Any(h=>h is null||h.Observation is null||!coverage.Contains((h.Slot,h.Day))))

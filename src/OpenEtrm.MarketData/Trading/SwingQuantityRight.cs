@@ -36,19 +36,48 @@ public sealed record SwingQuantityRight(
     internal SignedRatio IndexOf(SignedRatio aboveMinimum) => aboveMinimum * new SignedRatio(Step.Denominator, Step.Numerator);
     internal int PeriodOf(DateOnly day) => Period == Term ? 0 : day.Year * 12 + day.Month;
 
-    // Daily limits leave each day separate. A total or a changed-day count couples a period's days, so a coverage that
-    // holds part of such a period cuts the right.
-    internal bool Cuts(DeliveryDayCoverage coverage) => (HasTotal || ChangeCount.HasValue) && Days.GroupBy(day => PeriodOf(day.Day))
-        .Any(period => coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1)));
+    // Limits stated for single periods, each named by the first retained day of its period (D503): a successor's first
+    // period, and a binding's own share of a period an amendment cut. They replace the right's per-period totals and
+    // changed-day count for that period only; a per-day total always follows the days a binding holds.
+    [IdentityField] public ImmutableArray<SwingPeriodLimits> Stated { get; init; } = [];
+    internal bool StatesPeriods => HasTotal && TotalBasis == PerPeriod || ChangeCount.HasValue;
 
-    // The days a binding governs (D500): those its coverage holds, or none of the right when it holds none of its days. A
-    // cut coupled period refuses.
-    public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage)
+    // The days a binding governs (D500), or none of the right when it holds none of its days. A period its coverage cuts
+    // takes the binding's stated share (D503); one coupled by a per-period total or a changed-day count refuses without it.
+    public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage, ImmutableArray<SwingPeriodLimits> shares = default)
     {
         if (coverage is null) return this;
-        if (Cuts(coverage)) throw DeliveryDayCoverage.CutRight();
         ImmutableArray<SwingDay> governed = [..Days.Where(day => coverage.Contains(day.Day))];
-        return governed.IsEmpty ? null : this with { Days = governed };
+        if (governed.IsEmpty) return null;
+        ImmutableArray<SwingPeriodLimits> stated = shares.IsDefaultOrEmpty ? Stated : [..Stated.Where(s => !shares.Any(k => k.From == s.From)), ..shares];
+        foreach (var period in Days.GroupBy(day => PeriodOf(day.Day)))
+        {
+            if (!StatesPeriods || !coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1))) continue;
+            var from = period.First(day => coverage.Contains(day.Day)).Day;
+            if (!stated.Any(s => s.From == from)) throw DeliveryDayCoverage.CutRight();
+        }
+        return this with { Days = governed, Stated = [..stated.Where(s => governed.Any(day => day.Day == s.From))] };
+    }
+}
+
+// The totals, as fractions of one reference-day parcel, and changed-day count stated for one period from its first retained day.
+[EconomicDefinition("gas_swing_period_limits_v1")]
+public sealed record SwingPeriodLimits(
+    [property: IdentityField] DateOnly From,
+    [property: IdentityField] SignedRatio? Lower,
+    [property: IdentityField] SignedRatio? Upper,
+    [property: IdentityField] int? ChangeCount);
+
+// A suggestion for review, never a recorded split (D503): the kept binding's share of a period total in proportion to the
+// gas days it holds, rounded once half-even to the 18-place wire precision, and the remainder on the successor.
+public static class SwingPeriodSplit
+{
+    public static (SignedRatio Kept, SignedRatio Successor) ProRata(SignedRatio total, int keptDays, int periodDays)
+    {
+        if (total.CompareTo(SignedRatio.Zero) < 0 || keptDays < 1 || keptDays >= periodDays)
+            throw new MarketDataException("swing_split", "Split a nonnegative period total between gas days on both sides of the effective day.");
+        var kept = HalfEven18.Round(total * new SignedRatio(keptDays, periodDays));
+        return (kept, total - kept);
     }
 }
 
@@ -61,6 +90,7 @@ public sealed record SwingPeriodBudget(SwingQuantityRight Right, ImmutableArray<
     DateTimeOffset AssessmentAt, SignedRatio Reference, SignedRatio? AppliedLower, SignedRatio? AppliedUpper, SignedRatio Elected,
     SignedRatio RemainingMinimum, SignedRatio RemainingMaximum, int ChangedDays, int? AvailableChanges)
 {
+    public int? ChangeLimit { get; init; }
     internal bool MissingCoupledPeriod => (Right.HasTotal || Right.ChangeCount.HasValue) &&
         Days.Any(d => d.Election is null && d.Day.ExerciseAt <= AssessmentAt);
 
@@ -87,8 +117,23 @@ public static partial class SwingFeasibility
     public static ImmutableArray<SwingPeriodBudget> Resolve(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt)
     {
+        var facts = Selected(right, reference, elections, assessmentAt);
+        var periods = right.Days.GroupBy(d => right.PeriodOf(d.Day));
+        return [..periods.Select(period => ResolvePeriod(right, [..period.Select(day => facts.TryGetValue(day.Day, out var fact)
+            ? new SwingQuantityDay(day, fact.Revision, fact.Quantity) : new(day, null, null))], assessmentAt, new(reference.NumeratorValue, reference.DenominatorValue)))];
+    }
+
+    // The days whose commercial election selected at the assessment names a quantity. The budgets of their periods are the
+    // valuation's, under the limits the held binding applies (D503).
+    public static ImmutableHashSet<DateOnly> ElectedDays(SwingQuantityRight right, ExactQuantity reference,
+        ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt) =>
+        [..Selected(right, reference, elections, assessmentAt).Where(fact => fact.Value.Quantity is not null).Select(fact => fact.Key)];
+
+    private static Dictionary<DateOnly, (SwingElection Revision, SignedRatio? Quantity)> Selected(SwingQuantityRight right, ExactQuantity reference,
+        ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt)
+    {
         RequireQuantityTerms(right);
-        var facts = SelectElections(right.Ordinal, right.Holder, right.Days, reference, elections, assessmentAt, quantity =>
+        return SelectElections(right.Ordinal, right.Holder, right.Days, reference, elections, assessmentAt, quantity =>
         {
             if (quantity.Specification != reference.Specification)
                 throw InvalidElection("Supply the swing election in its retained native unit.");
@@ -98,16 +143,16 @@ public static partial class SwingFeasibility
                 throw InvalidElection("The swing election lies outside the retained daily range.");
             return ratio;
         });
-        var periods = right.Days.GroupBy(d => right.PeriodOf(d.Day));
-        return [..periods.Select(period => ResolvePeriod(right, [..period.Select(day => facts.TryGetValue(day.Day, out var fact)
-            ? new SwingQuantityDay(day, fact.Revision, fact.Quantity) : new(day, null, null))], assessmentAt, new(reference.NumeratorValue, reference.DenominatorValue)))];
     }
 
     private static SwingPeriodBudget ResolvePeriod(SwingQuantityRight right, ImmutableArray<SwingQuantityDay> days, DateTimeOffset at, SignedRatio reference)
     {
         var multiplier = new SignedRatio(right.TotalBasis == SwingQuantityRight.PerDay ? days.Length : 1, 1);
-        var lower = right.Lower * multiplier;
-        var upper = right.Upper * multiplier;
+        var stated = right.Stated.FirstOrDefault(s => s.From == days[0].Day.Day);
+        var perPeriod = stated is not null && right.TotalBasis == SwingQuantityRight.PerPeriod;
+        var lower = perPeriod ? stated!.Lower : right.Lower * multiplier;
+        var upper = perPeriod ? stated!.Upper : right.Upper * multiplier;
+        var limit = stated is null ? right.ChangeCount : stated.ChangeCount;
         var elected = SignedRatio.Zero;
         var open = 0;
         var changed = 0;
@@ -117,7 +162,7 @@ public static partial class SwingFeasibility
             elected += quantity;
             if (quantity != SwingQuantityRight.Base) changed++;
         }
-        var available = right.ChangeCount - changed;
+        var available = limit - changed;
         if (available < 0)
             throw new SwingTermFieldException("swing_feasibility","changeCount","Elections exceed the changed-day count in this period.");
         var k = new SignedRatio(Math.Min(open, available ?? open), 1);
@@ -130,7 +175,7 @@ public static partial class SwingFeasibility
             throw new SwingTermFieldException("swing_feasibility","totalMaximum","The remaining days exceed the applied maximum.");
         if (lower is {} l && (l-elected).CompareTo(minimum)>0) minimum=l-elected;
         if (upper is {} u && (u-elected).CompareTo(maximum)<0) maximum=u-elected;
-        return new(right, days, at, reference, lower, upper, elected, minimum, maximum, changed, available);
+        return new(right, days, at, reference, lower, upper, elected, minimum, maximum, changed, available) { ChangeLimit = limit };
     }
 
     private static void RequireQuantityTerms(SwingQuantityRight r)
@@ -164,5 +209,21 @@ public static partial class SwingFeasibility
         Check(r.Upper is null || Nonnegative(r.Upper.Value),"totalMaximum","Supply a nonnegative maximum total.");
         Check(r.Upper-r.Lower is not {} width || width.CompareTo(r.Step)>=0,"totalMaximum","Paired stated limits must span at least one planning step.");
         RequireCalendar(r.Days);
+        // A statement names the first retained day of one period and states exactly the per-period totals and count the
+        // right couples that period with (D503).
+        var firsts = r.Days.GroupBy(d => r.PeriodOf(d.Day)).Select(p => p.First().Day).ToHashSet();
+        foreach (var s in r.Stated)
+        {
+            Check(s is not null && firsts.Contains(s.From) && r.StatesPeriods && r.Stated.Count(o => o?.From == s.From) == 1,
+                "firstPeriod","State limits once for the first retained day of a period the right couples by a per-period total or a count.");
+            var totals = r.TotalBasis == SwingQuantityRight.PerPeriod;
+            Check(s!.Lower.HasValue == (totals && r.Lower.HasValue) && (s.Lower is null || Nonnegative(s.Lower.Value)),
+                "firstPeriod.totalMinimum","State the period's own minimum exactly when the right has a per-period minimum.");
+            Check(s.Upper.HasValue == (totals && r.Upper.HasValue) && (s.Upper is null || Nonnegative(s.Upper.Value)),
+                "firstPeriod.totalMaximum","State the period's own maximum exactly when the right has a per-period maximum.");
+            Check(s.ChangeCount.HasValue == r.ChangeCount.HasValue && s.ChangeCount is null or >= 0,
+                "firstPeriod.changeCount","State the period's own changed-day count exactly when the right counts changed days.");
+            Check(s.Upper-s.Lower is not {} span || span.CompareTo(r.Step)>=0,"firstPeriod.totalMaximum","Paired stated limits must span at least one planning step.");
+        }
     }
 }

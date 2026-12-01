@@ -49,14 +49,14 @@ internal static partial class GasSwingChecks
             Before, Before, Guid.NewGuid(), "Synthetic accepted day election");
         internal PhysicalCashState State(ImmutableArray<SwingElection> elections = default, string size = "1000",
             ImmutableArray<HeldDayQuantity> days = default, ImmutableArray<CashOccurrencePayment> paid = default,
-            DateTimeOffset? transition = null, DeliveryDayCoverage? coverage = null)
+            DateTimeOffset? transition = null, DeliveryDayCoverage? coverage = null, ImmutableArray<SwingPeriodLimits> stated = default)
         {
             var state = Market.State([]);
             var contract = Quantity(size.StartsWith('-') ? size[1..] : size);
             return new(state.TradeId, state.BindingId, new(ExactDecimal.Parse(size), Market.Quote.Quantity), state.BookId,
                 paid.IsDefault ? [] : paid, PhysicalCashState.Policy, days.IsDefault ?
                     [..Terms.Days.Select(day => new HeldDayQuantity(0, day.Day, contract, contract, PhysicalLifecycle.ContractQuantity, []))] : days,
-                swingElections: elections, nextSwingElectionEffectiveAt: transition, coverage: coverage);
+                swingElections: elections, nextSwingElectionEffectiveAt: transition, coverage: coverage, swingPeriods: stated);
         }
         internal UnitValuationContext Context(PhysicalCashState state, DateTimeOffset at, RetainedGasInstrument? instrument = null)
         {
