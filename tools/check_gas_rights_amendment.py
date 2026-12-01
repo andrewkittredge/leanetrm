@@ -369,8 +369,8 @@ class Chain:
         self.t, self.base = t, base
 
     @staticmethod
-    def split(request, kept=None, first=None):
-        return {**request, 'swingSplit': dict(periodFrom='2021-01-01', kept=kept, successor=first)}
+    def split(request, kept=None, first=None, period='2021-01-01'):
+        return {**request, 'swingSplit': dict(periodFrom=period, kept=kept, successor=first)}
 
     def refused(self, request, code, field=None):
         got = self.t.amend(request, expected=422)
@@ -447,8 +447,9 @@ class Chain:
         request = self.again(saved, first['instrumentId'], 2, '2021-01-20')
         described = t.c.call('tickets/amend-split', request)
         assert (described['cut']['periodFrom'], described['cut']['keptDays'], described['withheld']) == ('2021-01-16', 4, 'stated_share'), described
+        # The first successor's share is named by the first day it holds of January.
         third = t.amend(self.split(request, dict(totalMinimum='3800', totalMaximum='4200', changeCount='2'),
-                                   dict(totalMinimum='11500', totalMaximum='12500', changeCount='5')))
+                                   dict(totalMinimum='11500', totalMaximum='12500', changeCount='5'), '2021-01-16'))
         assert self.periods(saved, first['instrumentId'], 3) == [('2021-01-16', '2021-01-19', '3800', '4200', 2)]
         assert self.periods(saved, third['instrumentId'], 3) == [('2021-01-20', '2021-01-31', '11500', '12500', 5)]
 
