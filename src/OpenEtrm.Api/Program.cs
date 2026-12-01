@@ -2795,7 +2795,7 @@ api.MapPost("/tickets/status",(HttpContext c,TicketStatusRequest body)=>Locked(c
 api.MapPost("/tickets/amend-preview",(HttpContext c,TicketAmendRequest body)=>FuturesRead(c,TicketContext(body.Context),
  (connection,data,frame,ct)=>gasComposition.TicketPreview(connection,data,frame,GasAmendments.Terms(body,Guid.Empty),ct),
  expectedConvention:PhysicalGasStore.Convention,gasTrade:body.TradeId,amendmentPreview:true));
-// The swing period a running amendment's effective day cuts, and a pro rata suggestion of each binding's share (D502).
+// The swing period a running amendment's effective day cuts, and a pro rata suggestion of each binding's share (D503).
 api.MapPost("/tickets/amend-split",(HttpContext c,TicketAmendRequest body)=>FuturesRead(c,TicketContext(body.Context),
  (connection,data,frame,ct)=>GasAmendments.Split(connection,database.Manifest.CatalogId,body,frame.At,ct),
  expectedConvention:PhysicalGasStore.Convention,gasTrade:body.TradeId,amendmentPreview:true));

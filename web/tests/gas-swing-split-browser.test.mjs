@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {browserAvailable,browserTestTimeout,withBrowserPage} from './browser-page.mjs';
 
-// The split section draws what the backend's split read says (D502): its refusal, and why it suggests no successor share.
+// The split section draws what the backend's split read says (D503): its refusal, and why it suggests no successor share.
 const browser={skip:!browserAvailable,timeout:browserTestTimeout};
 const cut={periodFrom:'2041-01-01',periodThrough:'2041-01-15',keptDays:15,periodDays:31,periodStart:'2041-01-01',periodEnd:'2041-01-31',
  calendarDays:31,keptCut:true,stated:false,limitPeriod:'delivery_month',totalBasis:'per_period_v1',totalMinimum:'29000',totalMaximum:'32000',changeCount:10};

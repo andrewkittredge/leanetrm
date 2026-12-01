@@ -1,12 +1,12 @@
 # Local verification and continuous integration
 
-## Cut swing periods across a running amendment (D502)
+## Cut swing periods across a running amendment (D503)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
-rights change as migration 0450, cross-trade netting as 0451 and 0452, and this
-change as 0453. All data is synthetic. These are local results, not production
-activation.
+rights change as migration 0450, cross-trade netting as 0451 and 0452, curve
+shock defaults as 0453, and this change as 0454. All data is synthetic. These
+are local results, not production activation.
 
 The gas swing check books a January trade of 1 000 a day with daily limits of
 900 to 1 100 in steps of 100, a January total of 29 000 to 32 000 for the
@@ -566,7 +566,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498, D500 and D502 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498, D500 and D503 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)

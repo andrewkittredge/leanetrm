@@ -1,4 +1,4 @@
--- D502: a running amendment may cut a swing period coupled by a total or a changed-day count when it states each binding's
+-- D503: a running amendment may cut a swing period coupled by a total or a changed-day count when it states each binding's
 -- own limits for that period. The kept binding's share is recorded with the amendment's revision; the successor states its
 -- first period inside its restated right. A per-day total needs no statement: it covers the days each binding holds. Each
 -- binding's elections and valuation use its own stated limits, and the kept binding's recorded elections stay feasible.
@@ -185,13 +185,13 @@ END$access$;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
  FOR target IN SELECT * FROM(VALUES
-  -- A swing period cut by the effective day no longer refuses: the amendment states the split (D502).
+  -- A swing period cut by the effective day no longer refuses: the amendment states the split (D503).
   ('security.gas_running_amendment_refusal(uuid,uuid,integer,uuid,timestamp with time zone,date)','48746c509c92c33c4b4021486cfcca92e97f23bdda3ec2a0b4ee70f89100570b',jsonb_build_array(
     jsonb_build_array($b$ -- Rights carry across the effective day, each binding keeping the days it governs (D500). One exercise decision, and one
  -- swing total or changed-day count, binds every day of its period, so a period with days on both sides cannot be divided.$b$,
      $a$ -- Rights carry across the effective day, each binding keeping the days it governs (D500). One exercise decision binds
  -- every day of its group, so a group with days on both sides cannot be divided. A swing period cut by the day is divided
- -- by the limits the amendment states for each binding (D502).$a$),
+ -- by the limits the amendment states for each binding (D503).$a$),
     jsonb_build_array($b$    AND g.period_from<effective AND effective<g.period_to)
   OR EXISTS(SELECT 1 FROM trading.gas_bindings(catalog,trade,h.revision) b
    JOIN trading.gas_swing_rights r ON(r.catalog_id,r.instrument_id)=(b.catalog_id,b.instrument_id)
@@ -212,7 +212,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
  END IF;$b$,
      $a$(catalog,amend_head.instrument_id,definition)) THEN RAISE EXCEPTION 'gas_amendment_binding';END IF;
  END IF;
- -- A swing period the effective day cuts is divided only by the limits each binding states for it (D502); nothing else
+ -- A swing period the effective day cuts is divided only by the limits each binding states for it (D503); nothing else
  -- states them.
  split=trading.gas_swing_split_refusal(trading.gas_swing_cut(catalog,amend_head.trade_id,amend_head.revision,(body->>'effectiveDay')::date),
   body->'keptSwingPeriod',body->'swingRights'->0,(SELECT p FROM jsonb_array_elements(body->'physicalSides') p WHERE p->>'code'=body->'swingRights'->0->>'side'));
@@ -227,7 +227,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$ IF key IS NOT NULL THEN RAISE EXCEPTION 'swing_right' USING DETAIL=jsonb_build_object('field',key)::text;END IF;
  SELECT array_agg($b$,
      $a$ IF key IS NOT NULL THEN RAISE EXCEPTION 'swing_right' USING DETAIL=jsonb_build_object('field',key)::text;END IF;
- -- The first period's own limits state exactly the per-period totals and count the right limits a delivery month with (D502).
+ -- The first period's own limits state exactly the per-period totals and count the right limits a delivery month with (D503).
  first_period=nullif(term->'firstPeriod','null');
  IF first_period IS NOT NULL THEN
   IF jsonb_typeof(first_period)<>'object' OR first_period-ARRAY['totalMinimum','totalMaximum','changeCount']<>'{}' OR period<>'delivery_month'
@@ -287,7 +287,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
    SELECT * INTO after_layer FROM trading.gas_swing_layer(d,n,last_index,base_index,has_total,lower_index,upper_index,change_limit);$b$,
      $a$   SELECT * INTO before_layer FROM trading.gas_swing_layer(d-1,n,last_index,base_index,has_total,lower_index,upper_index,limit_count);
    SELECT * INTO after_layer FROM trading.gas_swing_layer(d,n,last_index,base_index,has_total,lower_index,upper_index,limit_count);$a$))),
-  -- Election feasibility covers the days the binding holds under the limits it states for each period (D502).
+  -- Election feasibility covers the days the binding holds under the limits it states for each period (D503).
   ('trading.require_gas_swing_completion(uuid,uuid,trading.gas_swing_rights,numeric)','05bf301dd76c257c8339f370714c83b2713a5ff8dbb7da5599d1f9b2dd702943',jsonb_build_array(
     jsonb_build_array($b$  WITH calendar AS (
    SELECT d.day,CASE WHEN r.limit_period='delivery_month' THEN date_trunc('month',d.day::timestamp)::date ELSE date '0001-01-01' END AS period
@@ -309,7 +309,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     jsonb_build_array($b$   FROM changes GROUP BY period,effective_at
   ), budgets AS ($b$,
      $a$   FROM changes GROUP BY period,effective_at
-   -- Each period is proved before its first election too (D502), so a stated share admits a completion on its own.
+   -- Each period is proved before its first election too (D503), so a stated share admits a completion on its own.
    UNION ALL SELECT period,timestamptz '-infinity',0,0,0 FROM periods
   ), budgets AS ($a$),
     jsonb_build_array($b$   SELECT period,size,sum(amount) OVER timeline AS elected,size-sum(occupied) OVER timeline AS open_days,
@@ -322,7 +322,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
       lower_limit*CASE WHEN r.total_basis='per_day_v1' THEN size ELSE 1 END$b$,
      $a$   elected+open_days*reference_quantity-least(open_days,available)*(reference_quantity-minimum)>upper_bound OR
    elected+open_days*reference_quantity+least(open_days,available)*(maximum-reference_quantity)<lower_bound$a$))),
-  -- A binding's read states its latest share of each period an amendment cut, with its elections (D502).
+  -- A binding's read states its latest share of each period an amendment cut, with its elections (D503).
   ('security.read_gas_swing_elections(uuid,uuid,uuid)','7752bdcef5746f76c9246a9925625b084604d92290afd29a9015eefced870da4',jsonb_build_array(
     jsonb_build_array($b$DECLARE as_of timestamptz;result jsonb;$b$,$a$DECLARE as_of timestamptz;result jsonb;head trading.gas_trade_revisions;$a$),
     jsonb_build_array($b$ PERFORM security.require_gas_swing_binding(catalog,trade,binding);
