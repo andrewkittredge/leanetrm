@@ -1,9 +1,12 @@
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
+using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.Api;
 
@@ -140,15 +143,17 @@ internal static class GasSwingStore
         await query.ExecuteNonQueryAsync(ct);
     }
 
-    internal static async Task<(ImmutableArray<SwingElection> Elections,DateTimeOffset? Next)> Facts(
+    internal static async Task<(ImmutableArray<SwingElection> Elections,DateTimeOffset? Next,ImmutableArray<SwingPeriodLimits> Periods)> Facts(
         NpgsqlConnection connection, PreviewDatabase database, GasCompositionExecution held, CancellationToken ct)
     {
-        if (held.SwingRights.IsEmpty) return ([], null);
+        if (held.SwingRights.IsEmpty) return ([], null, []);
         var result = await Read(connection, database, held.TradeId, held.InstrumentId, ct);
         return Facts(held,result);
     }
 
-    internal static (ImmutableArray<SwingElection> Elections, DateTimeOffset? Next) Facts(GasCompositionExecution held,JsonElement result)
+    // A binding's elections, the next known transition and its stated share of each period an amendment cut (D503).
+    internal static (ImmutableArray<SwingElection> Elections, DateTimeOffset? Next, ImmutableArray<SwingPeriodLimits> Periods) Facts(
+        GasCompositionExecution held,JsonElement result)
     {
         var elections = ImmutableArray.CreateBuilder<SwingElection>();
         foreach (var row in result.GetProperty("elections").EnumerateArray())
@@ -161,7 +166,12 @@ internal static class GasSwingStore
                 row.Id("revisionId"), row.Text("evidence")));
         }
         var next = result.GetProperty("nextElectionEffectiveAt");
-        return (elections.ToImmutable(), next.ValueKind == JsonValueKind.Null ? null : next.GetDateTimeOffset());
+        static SignedRatio? Ratio(JsonElement value) => value.ValueKind == JsonValueKind.Null ? null :
+            new(BigInteger.Parse(value[0].GetRawText(), CultureInfo.InvariantCulture), BigInteger.Parse(value[1].GetRawText(), CultureInfo.InvariantCulture));
+        ImmutableArray<SwingPeriodLimits> periods = [..result.GetProperty("periods").EnumerateArray().Select(p => new SwingPeriodLimits(
+            DateWorkspace.Date(p.Text("from")), Ratio(p.GetProperty("totalMinimum")), Ratio(p.GetProperty("totalMaximum")),
+            p.GetProperty("changeCount").Deserialize<int?>()))];
+        return (elections.ToImmutable(), next.ValueKind == JsonValueKind.Null ? null : next.GetDateTimeOffset(), periods);
     }
 
     private static async Task<JsonElement> Result(NpgsqlConnection connection, string sql, CancellationToken ct, params object[] values)

@@ -1,13 +1,25 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OpenEtrm.MarketData;
+using OpenEtrm.MarketData.Trading;
+using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TicketAmendRequest([property:JsonRequired]FuturesReadRequest Context,[property:JsonRequired]TicketDraft Draft,
  [property:JsonRequired]Guid TradeId,[property:JsonRequired]Guid BindingId,[property:JsonRequired]int ExpectedRevision,[property:JsonRequired]Guid DefinitionRevisionId,
- [property:JsonRequired]string Reason,[property:JsonRequired]string Policy,Guid? OperationId=null,string? EffectiveDay=null);
+ [property:JsonRequired]string Reason,[property:JsonRequired]string Policy,Guid? OperationId=null,string? EffectiveDay=null,TicketSwingSplit? SwingSplit=null);
+
+// The limits each binding states for its own days of the swing period an effective day cuts (D503), as the person entered
+// them: the kept binding's from the period's first day, and the successor's for its first period.
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TicketSwingSplit([property:JsonRequired]string PeriodFrom,TicketSwingShare? Kept,TicketSwingShare? Successor);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record TicketSwingShare(string? TotalMinimum,string? TotalMaximum,string? ChangeCount);
 
 // Two explicit amendment profiles. One replaces an unstarted composition, retaining the original booking and every
 // earlier owned physical occurrence. The other gives a running trade new terms from an effective gas day forward:
@@ -38,7 +50,10 @@ internal static class GasAmendments
   "gas_amendment_operations"=>"A delivery request, balance statement or imbalance agreement is recorded for a gas day on or after the effective day. Choose a later effective day.",
   "gas_amendment_service_pool"=>"A pipeline account of this trade has active terms into the effective day, and the new terms do not state its side in the same pipeline, zone, point, product and unit. End or deactivate its terms before the effective day, or keep the side in its pool.",
   "gas_amendment_planned"=>"A current facility or route plan allocates this trade a gas day on or after the effective day. Withdraw that allocation first, then plan the day on the new terms once the amendment is made.",
-  "gas_amendment_rights"=>"An exercise period, or a daily quantity period limited by a total or a changed-day count, holds gas days on both sides of the effective day. Choose an effective day that starts such a period.",
+  "gas_amendment_rights"=>"An exercise period holds gas days on both sides of the effective day. Choose an effective day that starts such a period.",
+  "gas_amendment_swing_split"=>"The effective day cuts a daily quantity period limited by a per-period total or a changed-day count. State each binding's own limits for its days of that period, exactly the totals and count the right limits it with.",
+  "gas_amendment_swing_extension"=>Extension(null),
+  "gas_amendment_swing_feasibility"=>"The elections recorded for the gas days these terms keep leave no feasible completion within the limits stated for those days.",
   "gas_amendment_elected"=>"An election is recorded for a gas day or exercise period on or after the effective day. Withdraw it with the withdrawal in force by the amendment's time, or choose a later effective day.",
   "gas_amendment_cashout_basis"=>"A pipeline account's imbalance cash-out continues across the effective day. State the cash-out on that physical side again with the same statement basis, daily imbalance or month-to-date balance.",
   "gas_amendment_charge"=>"The effective day falls inside a row of a retained charge. Choose the first gas day of a calendar month for a capacity charge, so the charge is cut between its rows.",
@@ -49,6 +64,16 @@ internal static class GasAmendments
   "gas_amendment_kept"=>"This binding keeps earlier terms for the gas days before a later effective day. Amend the trade from its latest terms.",
   _=>null
  };
+ // A whole-term limit in question runs on from the effective day, whether this amendment cuts it or an earlier one did.
+ // The refusal names the term's last gas day where the split read gives it.
+ static string Extension(string? through)
+ {
+  var day=through??"that term's last gas day";
+  return $"A daily quantity limit over a whole term, which the effective day divides whether this amendment or an earlier one cuts it, ends on {day}. "+
+   $"The new terms run the right's swing source past that day, and stating a share of a longer term is not supported yet: end the new terms' swing source by {day}.";
+ }
+ static string SplitRefusal(JsonElement refusal)=>refusal.Text("code")=="gas_amendment_swing_extension"&&refusal.OptionalText("through") is {} through
+  ?Extension(through):Message(refusal.Text("code"))!;
 
  static async Task<string?> Refusal(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,CancellationToken ct,DateOnly? effective=null)
  {
@@ -87,6 +112,13 @@ internal static class GasAmendments
    "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
   return await q.ExecuteScalarAsync(ct) is true;
  }
+ // A swing period's stated limits belong to a running amendment that cuts it (D503): a new trade's booking or preview and a
+ // whole replacement refuse them.
+ internal static void RequireNoSwingStatement(GasCompositionRequest body)
+ {
+  if(body.KeptSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
+   throw new MarketDataException("gas_amendment_swing_split",Message("gas_amendment_swing_split")!);
+ }
  internal static async Task Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
   if(body.AmendmentPolicy is not(Policy or RunningPolicy)||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
@@ -100,8 +132,97 @@ internal static class GasAmendments
    effective=day;
   }
   if(await Refusal(c,catalog,trade,binding,revision,at,ct,effective) is {} code)throw new MarketDataException(code,Message(code)??"The gas amendment is unavailable.");
+  if(effective is not {} cut){RequireNoSwingStatement(body);return;}
+  if(body.SwingRights is {Length:>1})throw new MarketDataException("swing_right","Select at most one physical swing right.");
+  var split=await SwingSplit(c,catalog,trade,binding,revision,at,cut,body,ct);
+  if(split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refusal)
+   throw new TicketFieldException(refusal.Text("code"),SplitRefusal(refusal),null,refusal.Text("field"));
  }
- internal static GasCompositionRequest Terms(TicketAmendRequest body,Guid operation,bool retained=false)=>GasTicket.Request(body.Draft,body.Context.SnapshotId,
-  body.Context.KnowledgeMode??throw new MarketDataException("ticket_input","Supply the amendment knowledge mode."),operation,body.DefinitionRevisionId,retained) with
-  {TradeId=body.TradeId,BindingId=body.BindingId,ExpectedRevision=body.ExpectedRevision,Reason=body.Reason,AmendmentPolicy=body.Policy,EffectiveDay=body.EffectiveDay};
+ // The swing period the effective day cuts, the statements each binding owes for it and the first one missing or malformed.
+ // The successor's swing right and its source side are read from the stated terms.
+ static async Task<JsonElement> SwingSplit(NpgsqlConnection c,Guid catalog,Guid trade,Guid binding,int revision,DateTimeOffset at,DateOnly effective,
+  GasCompositionRequest terms,CancellationToken ct)
+ {
+  var successor=terms.SwingRights is [var right]?right:null;
+  var source=successor is null?null:terms.PhysicalSides.SingleOrDefault(p=>p.Code==successor.Side);
+  await using var q=ScheduleStore.Command(c,"SELECT security.gas_swing_split($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb)::text",catalog,trade,revision,binding,at,effective,
+   successor is null?"null":JsonSerializer.Serialize(successor,SwingJson),
+   source is null?"null":JsonSerializer.Serialize(new{source.DeliveryFrom,source.DeliveryTo},SwingJson),
+   terms.KeptSwingPeriod is {} kept?JsonSerializer.Serialize(kept,SwingJson):"null");
+  return JsonSerializer.Deserialize<JsonElement>((string)(await q.ExecuteScalarAsync(ct))!);
+ }
+ // The wire names and omitted absent members the native writer reads.
+ static readonly JsonSerializerOptions SwingJson=new(JsonSerializerDefaults.Web){DefaultIgnoreCondition=JsonIgnoreCondition.WhenWritingNull};
+ // What the ticket shows of a cut swing period, with a pro rata suggestion of each binding's share of its per-period totals
+ // by the gas days it holds, for review. Nothing is recorded; a change count is never suggested. The successor's remainder
+ // is suggested only when its right limits the period as the cut right does and its source holds every day after the kept
+ // ones: otherwise the remainder is not a share of its own first period.
+ internal static async Task<object> Split(NpgsqlConnection c,Guid catalog,TicketAmendRequest body,DateTimeOffset at,CancellationToken ct)
+ {
+  if(body.Policy!=RunningPolicy||body.EffectiveDay is null||!DateOnly.TryParseExact(body.EffectiveDay,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var effective))
+   throw new MarketDataException("gas_amendment_effective",Message("gas_amendment_effective")!);
+  var terms=Terms(body with{SwingSplit=null},Guid.Empty);
+  var split=await SwingSplit(c,catalog,body.TradeId,body.BindingId,body.ExpectedRevision,at,effective,terms,ct);
+  var cut=split.GetProperty("cut");
+  // A refused extension of a cut term belongs to the split itself; a statement still missing is what the fields ask for.
+  var refusal=split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refused&&refused.Text("code")=="gas_amendment_swing_extension"
+   ?new{code=refused.Text("code"),message=SplitRefusal(refused)}:null;
+  if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),suggestion=(object?)null,withheld=(string?)null,refusal};
+  var fields=split.GetProperty("fields");
+  string[] Names(string part)=>[..fields.GetProperty(part).EnumerateArray().Select(f=>f.GetString()!)];
+  object? suggestion=null;
+  // A pro rata share needs the right's own total for a whole period the cut binding governs. A period cut before keeps
+  // each binding's share, and a binding's stated share or part of a period has no pro rata base: none is suggested, and
+  // the answer names why.
+  var whole=cut.GetProperty("periodDays").GetInt32()==cut.GetProperty("calendarDays").GetInt32()&&!cut.GetProperty("stated").GetBoolean();
+  var withheld=cut.Text("totalBasis")!="per_period_v1"?null:!cut.GetProperty("keptCut").GetBoolean()?"period_already_cut":!whole?"stated_share":null;
+  if(cut.Text("totalBasis")=="per_period_v1"&&withheld is null)
+  {
+   var shares=new[]{"totalMinimum","totalMaximum"}.Where(k=>cut.OptionalText(k) is not null).ToDictionary(k=>k,k=>{
+    if(!SignedRatio.TryParse(cut.Text(k),out var total))throw new MarketDataException("swing_split","The period total is not an exact quantity.");
+    return SwingPeriodSplit.ProRata(total,cut.GetProperty("keptDays").GetInt32(),cut.GetProperty("periodDays").GetInt32());});
+   // A successor that states no first period, such as one whose own term limits are its share, has none to suggest.
+   var right=Names("successor").Length>0&&terms.SwingRights is [var stated]?stated:null;
+   var source=right is null?null:terms.PhysicalSides.SingleOrDefault(p=>p.Code==right.Side);
+   // The successor holds every day of the period after the kept ones, to the period's own last day.
+   var through=DateWorkspace.Date(cut.Text("periodEnd")).AddDays(1);
+   var held=source is null?0:Math.Max(0,Min(DateWorkspace.Date(source.DeliveryTo),through).DayNumber-Max(DateWorkspace.Date(source.DeliveryFrom),effective).DayNumber);
+   var shaped=right is not null&&right.LimitPeriod==cut.Text("limitPeriod")&&right.TotalBasis==cut.Text("totalBasis")&&
+    (right.TotalMinimum is not null)==(cut.OptionalText("totalMinimum") is not null)&&(right.TotalMaximum is not null)==(cut.OptionalText("totalMaximum") is not null)&&
+    right.ChangeCount.HasValue==(cut.GetProperty("changeCount").ValueKind!=JsonValueKind.Null);
+   var remaining=held==cut.GetProperty("periodDays").GetInt32()-cut.GetProperty("keptDays").GetInt32();
+   var alike=shaped&&remaining;
+   // Rounded shares of totals close together can span less than one planning step (D457), which a statement may not:
+   // that side's suggestion is withheld and named, never adjusted.
+   bool Spaced(Func<(SignedRatio Kept,SignedRatio Successor),SignedRatio> part,string? step)=>
+    shares.Count<2||!SignedRatio.TryParse(step??"",out var unit)||(part(shares["totalMaximum"])-part(shares["totalMinimum"])).CompareTo(unit)>=0;
+   var keptSpaced=Spaced(s=>s.Kept,cut.Text("planningStep"));
+   var successorSpaced=Spaced(s=>s.Successor,right?.PlanningStep);
+   suggestion=new{kept=keptSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Kept)):null,
+    successor=alike&&successorSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Successor)):null,
+    belowStep=new[]{keptSpaced?null:"kept",alike&&!successorSpaced?"successor":null}.OfType<string>().ToArray(),
+    // Why the successor has no share of this period's total: its right limits periods another way, or its source does
+    // not hold exactly the period's days after the kept ones, such as a first period in another period still in question.
+    successorWithheld=right is null?null:!shaped?"other_shape":!remaining?"other_days":null};
+  }
+  return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion,withheld,refusal};
+ }
+ static DateOnly Min(DateOnly a,DateOnly b)=>a<b?a:b;
+ static DateOnly Max(DateOnly a,DateOnly b)=>a>b?a:b;
+ internal static GasCompositionRequest Terms(TicketAmendRequest body,Guid operation,bool retained=false)
+ {
+  var terms=GasTicket.Request(body.Draft,body.Context.SnapshotId,
+   body.Context.KnowledgeMode??throw new MarketDataException("ticket_input","Supply the amendment knowledge mode."),operation,body.DefinitionRevisionId,retained) with
+   {TradeId=body.TradeId,BindingId=body.BindingId,ExpectedRevision=body.ExpectedRevision,Reason=body.Reason,AmendmentPolicy=body.Policy,EffectiveDay=body.EffectiveDay};
+  if(body.SwingSplit is not {} split)return terms;
+  // The successor states its first period inside its restated right; the kept binding's share goes with the amendment.
+  int? Count(TicketSwingShare share,string field)=>share.ChangeCount is not {} text?null:
+   int.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out var count)?count:
+   throw new TicketFieldException("gas_amendment_swing_split","Enter a nonnegative whole number of changed days.",null,field);
+  if(split.Successor is {} successor&&terms.SwingRights is [var right])
+   terms=terms with{SwingRights=[right with{FirstPeriod=new(successor.TotalMinimum,successor.TotalMaximum,Count(successor,"firstPeriod.changeCount"))}]};
+  else if(split.Successor is not null)
+   throw new TicketFieldException("gas_amendment_swing_split",Message("gas_amendment_swing_split")!,null,"firstPeriod");
+  return split.Kept is {} kept?terms with{KeptSwingPeriod=new(split.PeriodFrom,kept.TotalMinimum,kept.TotalMaximum,Count(kept,"keptSwingPeriod.changeCount"))}:terms;
+ }
 }

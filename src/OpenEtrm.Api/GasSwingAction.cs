@@ -32,12 +32,13 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     public ImmutableArray<TicketChoice> Decisions=>[new("elect","Elect a quantity"),new("withdraw","Withdraw an election")];
     public ImmutableArray<TicketChoice> Parties=>[new(Holder,Holder=="us"?"Us":"Counterparty")];
 
-    // A binding acts on the swing days it governs and their periods (D500); one that governs none of them has no action.
+    // A binding acts on the swing days it governs and their periods (D500), under its stated share of a period an amendment cut
+    // (D503); one that governs none of them has no action.
     internal static async Task<GasSwingAction?> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
         InputFrame frame,int revision,string? reason,WriteAuthority? authority,CancellationToken ct)
     {
         var coverage=execution.Coverage;
-        if(execution.SwingRights.Single().Governed(coverage) is not {} right)return null;
+        if(!execution.SwingRights.Single().Days.Any(day=>coverage?.Contains(day.Day)!=false))return null;
         if(reason is null)
         {
             if(authority is null)throw new PreviewDeniedException();
@@ -46,10 +47,12 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
         }
         var term=execution.Terms.SwingRights!.Value.Single();
         var facts=await GasSwingStore.Read(c,database,execution.TradeId,execution.InstrumentId,ct);
+        var held=GasSwingStore.Facts(execution,facts);
+        var right=execution.SwingRights.Single().Governed(coverage,held.Periods)!;
         var unit=execution.SwingQuantityUnit(right.Ordinal);
         var reference=execution.Terms.PhysicalSides.Single(s=>s.Code==term.Side).Quantity!;
         var budget=SwingFeasibility.Resolve(right,ExactQuantity.FromQuantity(new(ExactDecimal.Parse(reference),unit)),
-            [..GasSwingStore.Facts(execution,facts).Elections.Where(e=>coverage?.Contains(e.Day)!=false)],frame.At);
+            [..held.Elections.Where(e=>coverage?.Contains(e.Day)!=false)],frame.At);
         var states=budget.SelectMany(period=>period.AssessedDays()).ToDictionary(d=>d.Decision.Day.Day,d=>d.State);
         var elections=facts.GetProperty("elections").EnumerateArray().ToDictionary(e=>DateWorkspace.Date(e.Text("day")));
         var heads=facts.GetProperty("heads").EnumerateArray().ToArray();

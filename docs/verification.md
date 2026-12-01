@@ -1,5 +1,182 @@
 # Local verification and continuous integration
 
+## Cut swing periods across a running amendment (D503)
+
+Run on 1 December 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
+rights change as migration 0450, cross-trade netting as 0451 and 0452, curve
+shock defaults as 0453, and this change as 0454. All data is synthetic. These
+are local results, not production activation.
+
+The gas swing check books a January trade of 1 000 a day with daily limits of
+900 to 1 100 in steps of 100, a January total of 29 000 to 32 000 for the
+period and 10 changed days, elects 1 100 for 2 and 3 January and amends it at
+the 18 December frame from 16 January at 3.05. Without the kept binding's
+statement the amendment refuses with `gas_amendment_swing_split` on
+`keptSwingPeriod`; so it does without the successor's (`firstPeriod`), with a
+kept maximum 50 above its minimum (`keptSwingPeriod.totalMaximum`), without the
+successor's count (`firstPeriod.changeCount`) and with another period day
+(`keptSwingPeriod.periodFrom`). A kept count of one leaves the two elected
+changes infeasible: `gas_amendment_swing_feasibility`. `tickets/amend-split`
+describes 1 to 31 January with 15 of 31 days kept and suggests, for review,
+14 032.258064516129032258 and 15 483.870967741935483871 kept and
+14 967.741935483870967742 and 16 516.129032258064516129 for the successor,
+equal to an independent half-even computation; it names the changed days but
+suggests none. With 14 000 to 16 500 and 3 changes kept and 15 000 to 16 000
+and 7 for the successor the amendment is made, and its retry returns the same
+outcome. The kept binding's swing action shows 1 to 15 January under its own
+limits with two changes used, accepts a third changed day and refuses a fourth
+(`swing_feasibility`); the successor's shows 16 to 31 January under its own.
+Each binding is worth exactly a separately booked twin whose own January limits
+are its statement, with the same elections: 1 530 and 800, also at the twins'
+base, up and down values in a risk job. A January limited per day with a
+changed-day count needs only the counts; a statement of its total refuses. A
+per-day total without a count is amended with no statement.
+
+With no election recorded, a kept minimum of 20 000 for fifteen days of at most
+1 100 refuses with `gas_amendment_swing_feasibility`. A new booking carrying a
+first-period statement, or a kept statement, refuses with
+`gas_amendment_swing_split`. A successor restating the right for its whole term
+needs no statement of its own, and the suggestion then holds the kept share
+only, with no successor reason. A January limited over its whole term is
+amended from 16 January with the kept statement alone, the successor's term
+limits giving 15 000 to 16 000 and 7 changes for 16 to 31 January; its read
+suggests the kept share alone, a successor statement there refuses on
+`firstPeriod`, and running the successor's source to 15 February refuses with
+`gas_amendment_swing_extension`.
+
+Amending again from 16 January before the first successor starts drops it. The
+cut-period read then names no kept statement and no suggestion, and the three
+statements of the new successor's first period; without them the amendment
+refuses on `firstPeriod`, and a kept statement refuses on `keptSwingPeriod`.
+With 15 500 to 16 200 and 6 changes it is made as revision 3: the kept binding
+keeps 14 000 to 16 500 and 3 changes for 1 to 15 January, and the new successor
+has its own limits for 16 to 31 January. From 20 January the read cuts that
+successor's January from 16 January, 4 of its 16 days kept, under its stated
+15 500 to 16 200 and 6 changes.
+
+Across a chain of amendments the statements follow the period. When the first
+successor drops the right, or carries it on a source starting 25 January with
+its own first period stated, an amendment from 20 January asks only for the new
+successor's first period, withholds any suggestion as `period_already_cut`,
+refuses without it on `firstPeriod`, and with 11 500 to 12 500 and 5 changes is
+booked as revision 3 beside the kept 14 000 to 16 500. From 10 January, before
+the first cut, the kept binding is cut again: the read counts 9 of January's
+31 days kept from 1 January, withholds the suggestion as `stated_share`, refuses
+without the successor's statement, and books 8 800 to 9 300 and 3 changes for 1
+to 9 January and 21 500 to 22 500 and 7 for 10 to 31 January. From 20 January
+inside the first successor, its 16 to 19 January share of 3 800 to 4 200 and 2
+changes and the new successor's 11 500 to 12 500 and 5 are booked. A whole
+replacement's preview carrying a statement refuses with
+`gas_amendment_swing_split`.
+
+A January limited over its whole term is cut at 10 January, the kept binding
+stating 8 800 to 9 300 and 3 changes, and its successor carries a monthly right
+on a source from 10 to 24 January with 14 800 to 15 200 and 3 changes stated.
+From 20 January the read names that successor's January, cut now and ending
+24 January, but finds the term still in question to 31 January: a new successor
+whose source starts on 27 January must state its first period, refuses without
+it, and is booked with 4 800 to 5 200 and 2 changes for 27 to 31 January beside
+the first successor's 9 800 to 10 200 and 2 changes for 10 to 19 January. A term
+limited per day alone is extended past its end with no cut period and no
+statement. The read of a coupled term extended to 15 February names the
+`gas_amendment_swing_extension` refusal with a message naming 31 January.
+Amending again from 16 January a term an earlier amendment cut there, with the
+swing source run to 15 February, refuses in the read and in the amendment with
+`gas_amendment_swing_extension`, the message naming 31 January. A successor on a
+new side from 16 to 24 January of a January cut at 16 January states its own
+first period; the read suggests the kept share alone and names `other_days`. A
+successor whose monthly right counts no changed days is asked for its two
+totals and named `other_shape`. A right on a source ending 24 January, limited
+to 22 000 to 25 000 for January, is cut at 20 January: the read ends the
+period in question on 24 January with 19 of its 24 days kept and asks no
+statement of a successor's monthly right on a side from 27 January. With
+17 500 to 20 000 and 3 changes kept, that successor holds its own 4 600 to
+5 400 and 3 changes for 27 to 31 January. For a January of 31 000 to 31 100 the read
+withholds both pro rata pairs and names them in `belowStep`. Previews of a new
+trade carrying a first-period or kept statement refuse with
+`gas_amendment_swing_split`, and the native booking writer refuses either on a
+new booking, naming the field.
+
+In the browser the Blotter opens the coupled trade's amendment; with 16 January
+as the effective day the ticket shows the cut January with 15 of 31 days kept
+and six empty fields. The suggestion button fills the four totals with the
+backend's figures and leaves the changed days empty; with 3 and 7 entered the
+amendment is saved as revision 2 carrying the split as entered. The web tests
+draw the split section's extension refusal with the backend's message alone,
+the successor note for `other_days` and `other_shape`, and no note without a
+reason.
+
+Managed checks resolve a stated January share and keep February's own limits,
+refuse a statement on a non-first day, one missing a count or stating a total
+the right lacks, paired totals under one step and an infeasible count, and
+admit totals exactly one step apart. A per-day total covers a kept binding's
+one day, a cut count without a share refuses valuation, and a kept binding
+valued under a stated per-period share of 1 050 equals the same binding under a
+per-day total of 1 050 and differs from a share of 1 100. The pro rata
+suggestion rounds 1 000 by 1 of 3 days to 333.333333333333333333 with
+666.666666666666666667 left, and ties to even at the 18th place. A kept
+binding with a recorded payment not yet made is worth the same as without it.
+The swing upgrade check finds the booking work of a 90-day term stated whole as
+its first period equal to the same term limit: 357 steps, 3 698 739 operations
+and 5 130 080 bytes.
+
+Without the change the new API check fails where the amendment refuses with
+`gas_amendment_rights`, and the managed check fails where a stated January
+share is not applied. After the review, the API check failed on the previous
+commit where a kept share no completion could meet was accepted with no
+election recorded; the managed check failed where a binding with recorded cash
+evaluated its swing occurrences without its coverage ("Every cash day requires
+its retained physical gas day"); and the booking work's old signature was gone
+under the upgrade check's callers. After the second review the API check failed
+where an amendment from the same day as an earlier cut found no cut period.
+After the third review each new check was run on its own against the previous
+commit: the dropped-right and late-source chains found no cut period, the
+earlier-day and inside-successor reads lacked the period and reason fields, and
+the replacement preview was priced. Against the commit before the second
+review, a new trade's preview with a first-period statement was priced. After
+the fourth review, on its own against the previous commit: the successor
+starting after the named period was asked for no statement (the read's
+successor fields were empty), the per-day term read reported a cut period, and
+the extension read had no refusal field. After the fifth review, on its own
+against the previous commit: the reads of a reshaped and a term successor gave
+a successor suggestion or reason with no field to fill, and both extension
+messages named no day. The other-days, other-shape and month-end checks passed
+there, recording existing behaviour; on this commit each failed on its own
+under a mutation (no successor reason; the extension refusal limited to a term
+cut now; a successor's first period measured to the calendar month's end). The
+web tests failed under mutations of the built section: the successor note
+removed, its two reasons swapped, the refusal unmarked.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks, 31 browser checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 184 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,013 printed checks |
+| `tools/check_all.py --group risk` | Passed, 1,135 printed checks, with curve-owned shock defaults |
+| `tools/check_all.py --group frontend` | 2,695 of 2,705 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+
+These ran on `3c68b85c`, the merge with curve shock defaults (0453, D502); this record is the only later change. On
+`2f35c476`, the merge with cross-trade netting (0451, 0452, D501), the lifecycle group passed its 2,124 checks. Before the second
+review, on `c72e8038`, the exercise (110), imbalance (109), billing (150) and
+deal-ticket (100) checks passed, and `--gas-swing-workload-check` passed its 94
+checks, including the booking work's structural fixtures, before its 365-day
+point job stopped at the 60-second worker limit (`risk_timeout`, 60.386 s); the
+rights tree without this change stopped the same way (60.556 s). The documented
+50-second measurement was taken on a 14-processor machine.
+
+Not exercised: elections recorded on a binding whose stated share a later
+amendment cuts again (the chains above book without elections there); a read at
+a knowledge cutoff before an amendment (which resolves the earlier head and so
+no statement); a term right cut a second time by an amendment that is made; a
+monthly successor whose swing source starts on the 1st of a month inside a
+term in question; the ticket's split section for a chain amendment in the
+browser; and the booking work of a stated first period near its numerical
+limits.
+
 ## Curve shock defaults (D502, local)
 
 Verified on 1 December 2026 on the PR branch (base `f9ccdc32`) in a Linux x86-64
@@ -416,7 +593,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D500 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498, D500 and D503 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)

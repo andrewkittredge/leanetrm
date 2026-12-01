@@ -314,6 +314,25 @@ internal static partial class GasSwingChecks
         Refuse("physical_lifecycle_coverage", () => Value(monthly, new(days[0].Day, days[1].Day)));
         Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f) with { Upper = R(31, 10), TotalBasis = SwingQuantityRight.PerPeriod },
             new(days[0].Day, days[2].Day)));
+        // D503: a kept binding plans its day of the cut January under its stated share of a per-period total. That share
+        // equals the per-day total of the same daily figure over the binding's one day, and a larger share is worth more.
+        InstrumentValuation Share(SwingQuantityRight terms, ImmutableArray<SwingPeriodLimits> stated) =>
+            f.Inspect(f.State([], coverage: new(days[0].Day, days[1].Day), stated: stated), f.Before, Expanded(f, terms, marks: marks));
+        var perPeriod = QuantityTerms(f) with { Period = SwingQuantityRight.Month, Upper = R(21, 10), TotalBasis = SwingQuantityRight.PerPeriod };
+        var perDay = perPeriod with { Upper = R(21, 20), TotalBasis = SwingQuantityRight.PerDay };
+        var share = Share(perPeriod, [new(days[0].Day, null, R(21, 20), null)]);
+        Require(share.PresentValue == Share(perDay, []).PresentValue &&
+            share.PresentValue != Share(perPeriod, [new(days[0].Day, null, R(11, 10), null)]).PresentValue &&
+            share.QuantitySwing!.Periods.Single().AppliedUpper == R(21, 20),
+            "A kept binding values its cut month under its stated share alone.");
+        Refuse("physical_lifecycle_coverage", () => Share(perPeriod, []));
+        // Recorded cash leaves the hypothetical occurrences on the same binding, with the same coverage and share: a payment
+        // not yet made changes neither the value nor the counted right.
+        var receipt = new CashOccurrencePayment(Guid.NewGuid(), 1, 0, f.Before.AddDays(30), f.Before.AddDays(30), f.Money("-1"));
+        var withCash = f.Inspect(f.State([], coverage: new(days[0].Day, days[1].Day), stated: [new(days[0].Day, null, R(21, 20), null)],
+            paid: [receipt]), f.Before, Expanded(f, perPeriod, marks: marks));
+        Require(withCash.PresentValue == share.PresentValue && withCash.QuantitySwing!.Counted == share.QuantitySwing!.Counted,
+            "A binding with recorded cash values its swing occurrences under its own coverage and stated share.");
         var none = Value(QuantityTerms(f), new(end, end.AddDays(3)));
         Require(none.QuantitySwing is null && none.PresentValue == f.Money("0"), "A binding that governs no swing day values none of the right.");
         RetainedRightLattice();

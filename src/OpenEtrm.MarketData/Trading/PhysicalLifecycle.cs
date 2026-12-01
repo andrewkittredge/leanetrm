@@ -27,6 +27,8 @@ public sealed class PhysicalCashState:IBindingValuationState
     public ImmutableArray<SlotBalances> Balances { get; }
     // Null when the binding governs every gas day of its instrument.
     public DeliveryDayCoverage? Coverage { get; }
+    // The binding's stated limits for swing periods its coverage cuts (D503).
+    public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.
     public DateTimeOffset? NextElectionEffectiveAt { get; }
@@ -34,7 +36,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public PhysicalCashState(Guid tradeId,Guid bindingId,Quantity quantity,Guid? bookId,ImmutableArray<CashOccurrencePayment> payments,string policy,
         ImmutableArray<HeldDayQuantity> ownerDays=default,ImmutableArray<ExerciseElection> elections=default,DateTimeOffset? nextElectionEffectiveAt=null,
         ImmutableArray<SlotBalances> balances=default, ImmutableArray<SwingElection> swingElections=default, DateTimeOffset? nextSwingElectionEffectiveAt=null,
-        DeliveryDayCoverage? coverage=null)
+        DeliveryDayCoverage? coverage=null, ImmutableArray<SwingPeriodLimits> swingPeriods=default)
     {
         if(bookId==Guid.Empty||policy!=Policy||tradeId==Guid.Empty||bindingId==Guid.Empty||quantity is null||quantity.Amount==default||payments.IsDefault||
             payments.Any(p=>p is null||p.Id==Guid.Empty||p.Slot<0||p.Occurrence<0||p.Amount is null||!Supported(p.PaidAt)||!Supported(p.KnownAt))||
@@ -55,6 +57,7 @@ public sealed class PhysicalCashState:IBindingValuationState
         NextSwingElectionEffectiveAt = nextSwingElectionEffectiveAt;
         Balances = balances.IsDefault ? [] : balances;
         Coverage = coverage;
+        SwingPeriods = swingPeriods.IsDefault ? [] : swingPeriods;
     }
     // Paid is only ever recorded against cash that has started to accrue: there is no prepayment.
     // Returns the visible paid total and the latest visible payment instant.

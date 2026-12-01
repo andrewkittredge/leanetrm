@@ -166,4 +166,56 @@ internal static partial class GasSwingChecks
         Require(late.Days.All(d => d.Election is null), "A missed deadline is an open day for commercial recording.");
         Refuse("swing_determination", () => SwingPlanGrid.Build(late, PlanBudget));
     }
+
+    // D503: limits stated for one period replace the right's own for that period only. A delivery month cut by a running
+    // amendment states each binding's own share of a per-period total and changed-day count, which the budget then applies.
+    private static void StatedPeriodBudgets()
+    {
+        var monthly = Terms(3, new(2041,1,30)) with { Period = SwingQuantityRight.Month, Lower = null, Upper = R(21,10),
+            TotalBasis = SwingQuantityRight.PerPeriod, ChangeCount = 1, CountRule = SwingQuantityRight.DiffersFromBase };
+        var stated = monthly with { Stated = [new(new(2041,1,30), null, R(19,10), 2)] };
+        var periods = SwingFeasibility.Resolve(stated, Units(1000), [], Before);
+        Require(periods.Select(p => p.AppliedUpper).SequenceEqual([R(19,10), R(21,10)]) &&
+            periods.Select(p => p.AvailableChanges).SequenceEqual([2, 1]) && periods.Select(p => p.ChangeLimit).SequenceEqual([2, 1]) &&
+            periods[0].RemainingMinimum == R(14,10) && periods[0].RemainingMaximum == R(19,10),
+            "A stated January share applies to January alone; February keeps the right's own total and count.");
+        // Two days at reference make 2,000: a stated 1,900 needs one change, which a stated count of zero does not allow.
+        Refuse("swing_feasibility", () => SwingFeasibility.Resolve(stated with { Stated = [new(new(2041,1,30), null, R(19,10), 0)] },
+            Units(1000), [], Before));
+        foreach (var bad in new SwingPeriodLimits[] {
+            new(new(2041,1,31), null, R(19,10), 2),                 // not the first day of a period
+            new(new(2041,1,30), null, R(19,10), null),              // the right counts changed days
+            new(new(2041,1,30), R(1), R(19,10), 2),                 // the right states no minimum
+            new(new(2041,1,30), null, null, 2) })                   // the right states a maximum
+            Refuse("swing_right", () => SwingFeasibility.Resolve(stated with { Stated = [bad] }, Units(1000), [], Before));
+        var paired = monthly with { Lower = R(1), Stated = [new(new(2041,1,30), R(18,10), R(185,100), 2)] };
+        Refuse("swing_right", () => SwingFeasibility.Resolve(paired, Units(1000), [], Before));
+        Require(SwingFeasibility.Resolve(paired with { Stated = [new(new(2041,1,30), R(18,10), R(19,10), 2)] }, Units(1000), [], Before)[0]
+            .AppliedLower == R(18,10), "Paired stated limits exactly one planning step apart are admitted.");
+        // A per-day total is the contract's daily figure times the days a binding holds: it is never stated.
+        var daily = monthly with { Upper = R(21,20), TotalBasis = SwingQuantityRight.PerDay, ChangeCount = null, CountRule = null };
+        Refuse("swing_right", () => SwingFeasibility.Resolve(daily with { Stated = [new(new(2041,1,30), null, R(21,20), null)] },
+            Units(1000), [], Before));
+        var kept = daily.Governed(new(new(2041,1,30), new(2041,1,31)))!;
+        Require(SwingFeasibility.Resolve(kept, Units(1000), [], Before).Single().AppliedUpper == R(21,20),
+            "A kept binding's per-day total covers only the day it holds.");
+        // A cut count or per-period total needs the binding's stated share; with it the binding resolves its own days.
+        Refuse("physical_lifecycle_coverage", () => monthly.Governed(new(new(2041,1,30), new(2041,1,31))));
+        var share = monthly.Governed(new(new(2041,1,30), new(2041,1,31)), [new(new(2041,1,30), null, R(11,10), 1)])!;
+        var budget = SwingFeasibility.Resolve(share, Units(1000), [], Before).Single();
+        Require(share.Days.Length == 1 && budget.AppliedUpper == R(11,10) && budget.ChangeLimit == 1,
+            "The kept binding's January is its one day under its stated share.");
+        var later = monthly.Governed(new(new(2041,1,31), new(2041,2,2)), [new(new(2041,1,31), null, R(1), 0)])!;
+        Require(SwingFeasibility.Resolve(later, Units(1000), [], Before).Select(p => p.AppliedUpper).SequenceEqual([R(1), R(21,10)]),
+            "A successor's first period is its own share; later periods keep the right's limits.");
+        // Suggested shares by gas days: half-even to 18 places, the remainder on the successor.
+        SignedRatio E18(string units) => new(BigInteger.Parse(units), BigInteger.Pow(10, 18));
+        Require(SwingPeriodSplit.ProRata(R(1000), 1, 3) == (E18("333333333333333333333"), E18("666666666666666666667")) &&
+            SwingPeriodSplit.ProRata(E18("3"), 1, 2) == (E18("2"), E18("1")) &&
+            SwingPeriodSplit.ProRata(E18("1"), 1, 2) == (R(0), E18("1")) &&
+            SwingPeriodSplit.ProRata(R(31000), 15, 31) == (R(15000), R(16000)),
+            "A pro rata suggestion rounds the kept share half-even to 18 places and leaves the remainder on the successor.");
+        Refuse("swing_split", () => SwingPeriodSplit.ProRata(R(1000), 3, 3));
+        Refuse("swing_split", () => SwingPeriodSplit.ProRata(R(-1), 1, 3));
+    }
 }
