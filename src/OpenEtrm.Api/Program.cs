@@ -117,6 +117,9 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText=="exercise_election_conflict" => (409,p.MessageText,"Reload the trade and its current election revisions."),
     PostgresException p when p.MessageText=="exercise_election_denied" => (403,"access_denied","This account cannot access the selected trade and exercise facts."),
     PostgresException p when p.MessageText=="exercise_election" => (422,p.MessageText,"Select a retained physical group, its outcome or withdrawal, evidence and an effective UTC instant by exercise."),
+    PostgresException p when p.MessageText.StartsWith("curve_shock_default",StringComparison.Ordinal)||p.MessageText=="curve_shock_owner"
+        =>(p.SqlState=="42501"?403:p.MessageText is "curve_shock_default_stale" or "curve_shock_default_request_conflict" or "curve_shock_default_publication"?409:422,
+            p.MessageText,CurveShockDefaultStore.Refusal(p.MessageText)),
     MarketDataException m when m.Code=="curve_mark_request_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="curve_mark_receipt" => (503,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("curve_mark_",StringComparison.Ordinal)
@@ -728,6 +731,7 @@ InputFrame Frame(PreviewSession session,Guid id)
 LifecycleEndpoints.Map(api,database,Locked,Profile,Frame);
 PointTraderMarkEndpoints.Map(api,database,Locked,Profile);
 CurveMarkEditorEndpoints.Map(api,database,Locked,Profile);
+CurveShockDefaultStore.Map(api,database,Locked,Profile,Frame);
 async Task<SessionFramePlan> DiscoverFrames(NpgsqlConnection connection,PreviewSession session,CancellationToken ct,bool reuseRecordedInputs=false)
 {
     if(session.Live is not null)return new([],session.FrameCatalog);
@@ -1468,7 +1472,8 @@ api.MapPost("/curve-definitions/preview",(HttpContext c,CurveDefinitionPreviewRe
 api.MapGet("/curve-definitions",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadMarketData",async(connection,ct)=>
 {
     if(session.MarketContext is {} selected)await MarketContextStore.Bind(connection,database.Manifest.CatalogId,selected,ct);
-    return Results.Ok(new{definitions=await curveDefinitionStore.Read(connection,ct),canEdit=await PreviewDatabase.HasPermission(connection,"WriteMarketDefinitions",ct),
+    // The catalog names a version's exact owner of its default price shock (D502).
+    return Results.Ok(new{catalogId=database.Manifest.CatalogId,definitions=await curveDefinitionStore.Read(connection,ct),canEdit=await PreviewDatabase.HasPermission(connection,"WriteMarketDefinitions",ct),
         canPublish=await PreviewDatabase.HasPermission(connection,"SealMarketDefinitions",ct)});
 },c.RequestAborted))));
 api.MapPost("/curve-definitions/save",(HttpContext c,CurveDefinitionSaveRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"WriteMarketDefinitions",async(connection,ct)=>

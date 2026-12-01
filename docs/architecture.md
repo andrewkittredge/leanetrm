@@ -61,6 +61,12 @@ D498 states a delivery account's balance as unassessed when its known, effective
 schedule delivers nothing on the selected day. Other missing sources and every
 operation on that undelivered day still refuse; the read does not invent a zero.
 
+D502 lets a curve own the default size of its price shock: futures and forward
+curve definitions and custom curves are published with one, and seeded curves
+receive one by dated revision. The risk catalog states each target's default or
+why it has none, and the Risk view's presets can use them; requests still carry
+every size. See [curve shock defaults](risk-engine.md#curve-shock-defaults-d502).
+
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or
 option value, never added to them. A fee or its reversal counts from its

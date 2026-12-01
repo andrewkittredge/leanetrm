@@ -1,5 +1,6 @@
 import {displayDate,displayInstant,publicText,referenceName,friendly,displayName,distinctChoices} from './market-view.js';
 import {renderRegularTable} from './regular-table.js';
+import {currentShockDefault,shockDefaultFields,shockDefaultPanel} from './shock-default-panel.js';
 
 type Choice={field:string;code:string;label:string;supported:boolean;targetKind:string|null};
 type Quote={commodity:string;currency:string;unit:string;multiplier:string};
@@ -16,7 +17,7 @@ type Draft={code:string;name:string;commodity:string|null;location:string|null;q
   contracts:Window|null;settlementTarget:string|null;priceRule:string|null;markRole:string|null;markSource:string|null;missingPrice:string|null;interpolation:string|null;
   currency:string|null;markUnit:string|null;dayCount:string|null;compounding:string|null;extrapolation:string|null};
 type Saved={id:string;version:number;generation:number;state:'draft'|'published';definition:Draft;mappingGeneration:number};
-type Library={definitions:Saved[];canEdit:boolean;canPublish:boolean};
+type Library={catalogId?:string;definitions:Saved[];canEdit:boolean;canPublish:boolean};
 type Receipt={expression:string};
 type Position={position:number;label:string;start:string;end:string;lastTradingAt:string;futuresSeries:string|null;startReference:Receipt};
 type Maturity={position:number;label:string;maturity:string;days:number;reference:Receipt};
@@ -92,10 +93,14 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
   const actions=el('div'),preview=el('button','Preview'),save=el('button','Save draft'),publish=el('button','Publish');
   actions.className='schedule-actions';preview.type='submit';save.type='button';save.id='curve-definition-save';save.className='secondary';
   publish.type='button';publish.id='curve-definition-publish';publish.hidden=true;
-  actions.append(preview,save,publish);form.append(actions,status);
+  actions.append(preview,save,publish);
+  // D502: a futures or forward version is published with its default price shock; the history of a published one is shown below the form.
+  const shock=shockDefaultFields('curve-definition-shock',false),shockNote=el('p'),shockHistory=el('div');
+  shockNote.className='field-help';shockNote.id='curve-definition-shock-note';shock.element.append(shockNote);shock.element.hidden=true;shockHistory.id='curve-definition-shock-history';
+  form.append(shock.element,actions,status);
   const intro=el('p','A curve changes only here, through a new version of its definition. Contracts and tenors come from a date mapping (Reference Data › Calendars › Date rules) and can be edited below; preview resolves them at the close selected above.');
   const fresh=el('button','New definition');fresh.type='button';fresh.id='curve-definition-new';fresh.className='secondary';
-  intro.className='muted';element.append(el('h2','Curve definitions'),intro,list,fresh,form,result);
+  intro.className='muted';element.append(el('h2','Curve definitions'),intro,list,fresh,form,shockHistory,result);
 
   const isRate=()=>value('kind')==='interest_rate';
   const mappingType=()=>isRate()?'dates':'contracts';
@@ -178,6 +183,28 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     set('currency',d.currency);set('unit',d.markUnit);set('daycount',d.dayCount);set('compounding',d.compounding);set('extrapolation',d.extrapolation);
     set('rate-interpolation',d.contractKind==='interest_rate'?d.interpolation:'');
     kindChanged();if(d.contracts)set('mapping',d.contracts.mappingId+'|'+d.contracts.mappingVersion);showRows(selectedMapping());staleRows();renderList();
+    void showShock(version);
+  }
+  const shockOwner=(id:string,version:number)=>({kind:'defined_curve' as const,catalogId:library.catalogId,definitionId:id,version});
+  /**
+   * A contract curve's draft states the default it will be published with: pre-filled from the default in force at this close for the
+   * version it follows, for the person to review, or empty when there is none. A published version shows its default's revisions.
+   */
+  async function showShock(version:Saved){
+    const started=generation,contract=version.definition.contractKind!=='interest_rate';
+    shock.element.hidden=!contract||version.state!=='draft';shock.set(null);shockNote.textContent='';shockHistory.replaceChildren();
+    if(!contract||!library.catalogId)return;
+    if(version.state==='published'){
+      const panel=shockDefaultPanel({api,zone,snapshotId:close,owner:shockOwner(version.id,version.version),label:`${displayName(version.definition.name)} · Version ${version.version}`,absoluteOnly:false});
+      shockHistory.append(panel.element);await run(panel.load);return;
+    }
+    const previous=library.definitions.filter(d=>d.id===version.id&&d.state==='published'&&d.version<version.version).sort((a,b)=>b.version-a.version)[0];
+    if(!previous){shockNote.textContent='A new curve has no default yet: state the one it is published with.';return;}
+    const value=await currentShockDefault(api,close(),shockOwner(previous.id,previous.version));
+    if(started!==generation||opened!==version)return;
+    shock.set(value);
+    shockNote.textContent=value?`Pre-filled from version ${previous.version}'s default in force at the selected close. Review it before publishing.`
+      :`Version ${previous.version} has no default in force at the selected close: state the one this version is published with.`;
   }
   // The opened draft pinned its mapping draft at one generation; rows changed since then (in Date rules) are shown but adopted only on request.
   function staleRows(){
@@ -187,7 +214,7 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     const use=el('button','Use the changed rows');use.type='button';use.className='secondary';use.onclick=()=>{stale.hidden=true;clear();};
     stale.replaceChildren(el('p',`The rows of ${referenceName(current!.definition.name,current!.definition.code)} · Version ${current!.version} changed in Date rules after this curve was saved. Review them before saving the curve.`),use);
   }
-  function startNew(){opened=undefined;stale.hidden=true;form.reset();(fields.get('code') as HTMLInputElement).readOnly=false;status.textContent='';clear();kindChanged();renderList();}
+  function startNew(){opened=undefined;stale.hidden=true;form.reset();shock.set(null);shock.element.hidden=true;shockNote.textContent='';shockHistory.replaceChildren();(fields.get('code') as HTMLInputElement).readOnly=false;status.textContent='';clear();kindChanged();renderList();}
   fresh.onclick=()=>{if(!isBusy())startNew();};
   const clear=()=>{shown=undefined;result.hidden=true;};
   form.addEventListener('input',clear);form.addEventListener('change',clear);
@@ -238,7 +265,9 @@ export function setupCurveDefinitionEditor(api:Api,run:(work:()=>Promise<void>)=
     if(!stale.hidden)throw Error('The mapping rows changed after this curve was saved. Review them, then choose to use them before saving.');
     await command('curve-definitions/save',{definition:draft(),snapshotId:close(),mapping:mappingEdit(),
     id:opened?.id??null,version:opened?.version??null,generation:opened?.generation??null,expectedState:opened?.state??null});});};
-  publish.onclick=()=>{if(isBusy()||authoringUnavailable()||!library.canPublish||!opened)return;const target=opened;void run(()=>command('curve-definitions/publish',{id:target.id,version:target.version,generation:target.generation}));};
+  publish.onclick=()=>{if(isBusy()||authoringUnavailable()||!library.canPublish||!opened)return;const target=opened;void run(async()=>{
+    const stated=target.definition.contractKind==='interest_rate'?{}:{shockDefault:shock.value()};
+    await command('curve-definitions/publish',{id:target.id,version:target.version,generation:target.generation,...stated});});};
   async function load(){
     const started=++generation;
     const [read,dates,saved]=await Promise.all([api<Catalog>('curve-definitions/catalog'),api<{contractDefinitions:Mapping[]}>('date-schedules'),api<Library>('curve-definitions')]);

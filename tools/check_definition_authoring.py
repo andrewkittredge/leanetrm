@@ -49,6 +49,7 @@ def run_checks(url, query, manifest):
             terms = {k: draft[k] for k in ('id', 'version', 'generation')}
             if path == 'custom-curves':
                 terms['snapshotId'] = frame['id']
+                terms['shockDefault'] = {'basis': 'absolute', 'amount': '0.01', 'ticks': None}
             return command(terms)
 
         def edit(old, name):

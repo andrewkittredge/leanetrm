@@ -373,6 +373,13 @@ statement reconciliation and financial-accounting work for each.
   trade-specific reports remain available. Cross-clock Transport and custody
   comparisons also require continuations that are not yet supported. See
   [physical P&L limits](docs/trading-pnl.md#physical-gas-and-accounting-boundaries).
+- **Curve shock defaults:** a curve owns the default size of its price shock, an
+  amount in its price unit or a number of trading ticks. Futures and forward curve
+  definitions and custom curves are published with one; seeded curves receive one
+  by dated revision. The risk catalog states each target's default or why it has
+  none, and the Risk view's presets can run with them while every request still
+  states its sizes. Close risk, volatility and rate defaults are not yet covered. See
+  [curve shock defaults](docs/risk-engine.md#curve-shock-defaults-d502).
 - **Joint stresses and cross-gamma:** named scenarios move multiple factors
   together, with book/holding P&L and loss. Selected finite differences calculate
   delta, gamma and mixed-factor gamma at half, nominal and double steps, retaining

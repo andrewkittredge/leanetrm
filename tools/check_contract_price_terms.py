@@ -128,7 +128,10 @@ def main():
         assert runtime(f"SELECT count(*) FROM market_data.custom_curve_price_terms WHERE curve_id='{curve}';")=='1'
         # Publishing freezes these same rows, including every source contract pair.
         query("INSERT INTO security.role_permissions SELECT id,'SealMarketDefinitions' FROM security.roles WHERE code='trader' ON CONFLICT DO NOTHING;")
-        runtime(f"SELECT security.publish_custom_curve('{catalog}','{curve}',1,1);")
+        # D502: a version is published with its first default in the same transaction, as the publish operation records it.
+        runtime(f"SELECT security.publish_custom_curve('{catalog}','{curve}',1,1);"
+                f"SELECT security.publish_curve_shock_default('{catalog}',jsonb_build_object('kind','custom_curve','catalogId','{catalog}','curveId','{curve}','version',1),"
+                "'{\"basis\":\"absolute\",\"amount\":\"0.01\",\"ticks\":null}'::jsonb,gen_random_uuid());")
         reject('55000',lambda:runtime(f"DELETE FROM market_data.custom_curve_price_terms WHERE curve_id='{curve}';"))
         assert json.loads(runtime(f"SELECT market_data.read_custom_curve_price_terms('{catalog}','{curve}',1,'source')::text;"))==terms
         print('PASS contract terms persistence: runtime publication binding, exact reference and mapping round-trip, foreign-key refusal, authorization and published immutability',flush=True)

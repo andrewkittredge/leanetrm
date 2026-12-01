@@ -62,12 +62,13 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
         var available=portfolio.Markets.SelectMany(m=>m.Data.Model.QuoteFactors(m.Snapshot)).ToImmutableArray();
         var axes=CurveRiskAxes.Catalog(portfolio,ct);
         var held=CurveRiskAxes.Held(portfolio,axes,ct);
-        var targets=axes.Select(a=>Target(markets,a)).Concat(axes.Where(a=>a.Target is ParallelCurveTarget).Select(a=>
+        var defaults=await ShockDefaults(connection,portfolio,frame.At,axes,ct);
+        var targets=axes.Select(a=>Target(markets,a,defaults[a.Id])).Concat(axes.Where(a=>a.Target is ParallelCurveTarget).Select(a=>
             (object)new{id=a.Id+":bucket",label=a.Label.Replace("all retained contracts","delivery bucket",StringComparison.Ordinal)
                     .Replace("all retained outputs","delivery bucket",StringComparison.Ordinal),
                 coordinate=CurveRiskAxes.Coordinate(a.Coordinate),kind="delivery_bucket",unit=Unit(markets,a.Unit),priceUnit=PriceUnitReference(a.Unit),
                 factor=new CurveRiskAxisRequest(CurveRiskAxes.Coordinate(a.Coordinate),new("delivery_bucket",a.Target.Curve,
-                    Convention:DeliveryBucketCurveTarget.WholeDelivery))})).ToArray();
+                    Convention:DeliveryBucketCurveTarget.WholeDelivery)),shockDefault=defaults[a.Id]})).ToArray();
         return new{context=portfolio.Context,snapshotId=frame.Id,factors=portfolio.Factors.Select(f=>Factor(markets,CurveRiskAxes.Quote(portfolio,f,ct))),
             availableFactors=available.Select(f=>Factor(markets,CurveRiskAxes.Quote(portfolio,f,ct))),scenarioTargets=targets,
             heldContractTargets=held.Contracts,heldCurveTargets=held.Curves,
@@ -333,9 +334,9 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
         var symbol=markets.First(m=>m.ReferenceRevision==unit.Quantity.Revision).References["units"].Single(u=>u.Text("code")==quantity.Text("unit_code")).Text("symbol");
         return Presentation.PriceUnitLabel.Format(unit,Currency(markets,unit.Currency),symbol);
     }
-    private static object Target(ImmutableArray<PreviewData> markets,PortfolioRiskAxis axis)=>new{
+    private static object Target(ImmutableArray<PreviewData> markets,PortfolioRiskAxis axis,ShockDefaultOffer shockDefault)=>new{
         axis.Id,axis.Label,coordinate=CurveRiskAxes.Coordinate(axis.Coordinate),kind=axis.Request.Target.Kind,
-        unit=Unit(markets,axis.Unit),priceUnit=PriceUnitReference(axis.Unit),factor=axis.Request};
+        unit=Unit(markets,axis.Unit),priceUnit=PriceUnitReference(axis.Unit),factor=axis.Request,shockDefault};
     // The exact price unit a size is saved against, in the shape a definition's sizes name it.
     private static object PriceUnitReference(PriceUnit unit)=>new{unit.Currency,unit.Quantity,multiplier=unit.Multiplier.ToString()};
     private static object Factor(ImmutableArray<PreviewData> markets,PortfolioRiskAxis axis)

@@ -696,7 +696,7 @@ def publish_daily_point(c,context,source):
         dict(id='output',kind='output',parameters={},inputs=dict(values='sample'))])
     saved=c.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=context['snapshotId'],definition=graph,layout={}))
     c.call('profile',dict(profile='approver'))
-    published=c.call('custom-curves/publish',dict(requestId=str(uuid4()),snapshotId=context['snapshotId'],id=saved['id'],version=saved['version'],generation=saved['generation']))
+    published=c.call('custom-curves/publish',dict(requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},snapshotId=context['snapshotId'],id=saved['id'],version=saved['version'],generation=saved['generation']))
     c.call('profile',dict(profile='trader'))
     return published
 

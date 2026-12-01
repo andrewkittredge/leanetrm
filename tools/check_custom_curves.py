@@ -204,11 +204,20 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
     updated=client.call('custom-curves/save',changed)
     assert updated['generation']==2 and updated['saver']=={'savedBy':'person'},updated
     client.call('custom-curves/save',{**changed,'requestId':str(uuid4())},expected=409)
-    publish={'snapshotId':frame['id'],'requestId':str(uuid4()),'id':saved['id'],'version':1,'generation':2}
+    publish={'snapshotId':frame['id'],'requestId':str(uuid4()),'id':saved['id'],'version':1,'generation':2,
+             'shockDefault':{'basis':'absolute','amount':'0.01','ticks':None}}
     client.call('custom-curves/publish',publish,expected=403)
     client.call('profile',{'profile':'approver'})
+    # D502: a custom curve is published with its default price shock, an absolute amount: its output has no trading tick.
+    unstated={k:v for k,v in publish.items() if k!='shockDefault'}
+    assert client.call('custom-curves/publish',{**unstated,'requestId':str(uuid4())},expected=422)['code']=='curve_shock_default_required'
+    assert client.call('custom-curves/publish',{**publish,'requestId':str(uuid4()),'shockDefault':{'basis':'trading_ticks','amount':None,'ticks':2}},
+                       expected=422)['code']=='curve_shock_default'
     published=client.call('custom-curves/publish',publish)
     assert published['state']=='published'
+    if query and manifest:
+        assert query(f"""SELECT json_build_array(revision,basis,trim_scale(amount)::text,effective_at IS NULL)::text FROM market_data.curve_shock_defaults
+            WHERE(catalog_id,owner_kind,custom_curve_id,custom_curve_version)=('{manifest['catalogId']}','custom_curve','{saved['id']}',1);""")=='[1, "absolute", "0.01", true]'
     assert client.call('custom-curves/publish',publish)['publicationOrder']==published['publicationOrder']
     if query and manifest:
         # Check both exact receipt relationships independently of runtime RLS.
