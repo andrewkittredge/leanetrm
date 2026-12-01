@@ -60,6 +60,26 @@ keep the right's own total for its February, resolve the joint January as one
 budget of the right's own total and count, and refuse a joint January missing
 a day.
 
+After an independent review, the amendment's preview of the shared January
+values the successor in the budget: its report states the whole January value
+of an uncut twin with the kept binding's two elections and counts 16/31 of it.
+At the 31 January frame a coupled January whose kept binding elected 1 000 on
+each of 1 to 15 January and whose successor elected nothing is unassessed on
+both bindings: neither counts a swing value, the shared period states
+`period_unassessed` with no value or share, and the kept and successor
+positions report 15 and 16 unassessed days, as an uncut twin in the same state
+reports none and 16. A successor restated at 3.05 in a January with no changed
+day allowed values the January once at 2 300, the sum of twins of 1 to 15
+January at 3 and 16 to 31 January at 3.05 (an uncut January at 3 gives
+3 100), and the two bindings count 15/31 and 16/31 of it. A successor that takes
+the other side of the gas at the same location refuses with
+`gas_amendment_swing_shared`. In the browser a second coupled trade is amended
+from the shared choice alone, with no limit fields, and saved as revision 2
+carrying `{periodFrom, shared: true}`. Before these fixes the preview refused
+with `physical_lifecycle_coverage`, the kept binding of the blocked January
+counted an assessed zero with no unassessed days, and the turned successor was
+booked; the pricing check passed there too, pinning existing behaviour.
+
 Before the change the new API check failed where a cut January stating nothing
 was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and
 the review checks where the shared amendment was rejected as malformed
@@ -72,28 +92,32 @@ read, which then named the shared January.
 
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-swing-check` | Passed, 185 printed checks |
-| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 217 printed checks, 32 browser checks |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 219 printed checks, 34 browser checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 3,013 printed checks |
-| `tools/check_all.py --group risk` | Passed, 1,135 printed checks |
 | `tools/check_all.py --group frontend` | 2,699 of 2,709 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-The gas swing check ran on `584b6922`, which adds the February check and
-otherwise changes only documentation. The others ran on `3a9ffe6b`, whose tree
-the merge of master with the swing split (`67157c4e`) leaves unchanged; this
-record is the only later change. Not exercised: a shared period valued with a nonzero
-volatility (the fixture's January and February marks are zero, so the lattice
-is not entered); a shared term right; a successor sharing a period at another
-fixed price (the twin checks restate the January terms unchanged); elections
-recorded before a second cut on the binding it cuts; a shared budget whose root
-no longer governs any of its days; the shared choice made in the browser end to
-end (the business browser check chooses statements); turning a shared budget
-into stated shares, which refuses until the owner selects a policy; and
-`--gas-swing-workload-check`, whose 365-day job stops at the 60-second worker
-limit on this container without the change too.
+After the review the gas swing browser check ran on `ede96855` and the others on
+`c7c6e01c`, which differs from it only in that browser check; on `c7c6e01c` the
+gas swing browser check printed 217 passes and then stopped where the second
+amendment opened over the details the first had saved. Before the review, on
+`3a9ffe6b`, the gas exercise check passed its 110 checks and the risk group its
+1,135; they were not run again after it, whose valuation change adds a shared
+period's unassessed days, none without one. This record is the only later
+change. Not exercised: a shared period valued with a
+nonzero volatility (the fixture's January and February marks are zero, so the
+lattice is not entered); a shared term right; the preview of an amendment that
+cuts an already shared period again; a blocked shared period in a risk job
+(only position reads); elections recorded before a second cut on the binding it
+cuts; a shared budget whose root no longer governs any of its days; a separate
+check that a Side row spanning several days gives a peer's open day the same
+amount in each binding's valuation (this follows from the linear per-unit terms
+admission requires, and the twin checks agree, but no check isolates it);
+turning a shared budget into stated shares, which
+refuses until the owner selects a policy; and `--gas-swing-workload-check`,
+whose 365-day job stops at the 60-second worker limit on this container without
+the change too.
 
 ## Cut swing periods across a running amendment (D503)
 
