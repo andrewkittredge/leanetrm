@@ -453,8 +453,10 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     const grid=holdings?table:undefined;if(!grid)return;
     return {selectRow:index=>grid.selectRow(index),focusRow:index=>grid.focusRow(index),revealRow:index=>grid.revealRow(index)};
   },notice:options.notice});
+  // Trade being followed through an amendment reload, so sync does not emit a false panel-closed notice for the replaced revision.
+  let followingTrade:string|undefined;
   // Operational facts have their own authorized read; priced rows do not own that form's lifetime.
-  function syncPositionDetails(){deskPanel.sync();}
+  function syncPositionDetails(){const mode=panel.current();deskPanel.sync(followingTrade!==undefined&&mode?.kind==='position'&&mode.tradeId===followingTrade);}
   // Focus after details that showed no position collapse: the grid's selected row, or else its first row on screen.
   function focusSelected(){
     if(!table||!holdings)return;
@@ -1680,7 +1682,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     if(isLifecycleCommand(command.path)){await settled(command);return;}
     // A trade booked from New trade's page is followed on the Blotter, where its position opens.
     present('desk');
-    await load();
+    followingTrade=amended?.tradeId;
+    try{await load();}finally{followingTrade=undefined;}
     await follow(amended,receipt);await followBooked(command,receipt);
   }
   // A settlement command that went through changes what its swap is valued at: risk results run before it no longer hold, and are
@@ -1733,7 +1736,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
       pending.clear();uncertain=false;store();
       if(isLifecycleCommand(command.path)){await settled(command);return;}
       present('desk');
-      await load();
+      followingTrade=amended?.tradeId;
+      try{await load();}finally{followingTrade=undefined;}
       await follow(amended,result);await followBooked(command,result);
     }catch(error){if((error as {code?:string}).code==='access_denied')clear();throw error;}
   });
@@ -2006,7 +2010,8 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     async bookedExternal(tradeId:string){
       try{
         present('desk');
-        await load();
+        followingTrade=tradeId;
+        try{await load();}finally{followingTrade=undefined;}
         const rows=holdings?.holdings??[],matches=rows.map((h,index)=>({h,index})).filter(x=>x.h.tradeId===tradeId);
         if(view.mode==='trades'&&matches.length===1)await deskPanel.open(matches[0].index,'terms');
         else options.notice('Trade saved. Select its position binding in the Blotter to inspect it.');
