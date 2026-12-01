@@ -38,7 +38,8 @@ internal static class GasAmendments
   "gas_amendment_operations"=>"A delivery request, balance statement or imbalance agreement is recorded for a gas day on or after the effective day. Choose a later effective day.",
   "gas_amendment_service_pool"=>"A pipeline account of this trade has active terms into the effective day, and the new terms do not state its side in the same pipeline, zone, point, product and unit. End or deactivate its terms before the effective day, or keep the side in its pool.",
   "gas_amendment_planned"=>"A current facility or route plan allocates this trade a gas day on or after the effective day. Withdraw that allocation first, then plan the day on the new terms once the amendment is made.",
-  "gas_amendment_rights"=>"This gas trade has an exercise or daily quantity right. Amending it while it runs is not supported yet.",
+  "gas_amendment_rights"=>"An exercise period, or a daily quantity period limited by a total or a changed-day count, holds gas days on both sides of the effective day. Choose an effective day that starts such a period.",
+  "gas_amendment_elected"=>"An election is recorded for a gas day or exercise period on or after the effective day. Withdraw it with the withdrawal in force by the amendment's time, or choose a later effective day.",
   "gas_amendment_cashout_basis"=>"A pipeline account's imbalance cash-out continues across the effective day. State the cash-out on that physical side again with the same statement basis, daily imbalance or month-to-date balance.",
   "gas_amendment_charge"=>"The effective day falls inside a row of a retained charge. Choose the first gas day of a calendar month for a capacity charge, so the charge is cut between its rows.",
   "gas_amendment_charge_clock"=>"A retained charge runs past the effective day, but the physical side whose gas day it uses ends before that day, so the new terms cannot state the charge again. Choose an effective day on or before that side's last gas day.",
@@ -69,8 +70,8 @@ internal static class GasAmendments
   if(!working)return new(false,"Return to working data to amend this trade.");
   var code=await Refusal(c,catalog,trade,binding,revision,at,ct);
   if(code is null)return new(true,null,Policy);
-  // The forward amendment keeps every day before its effective day, with the quantities recorded for them.
-  if(code is "gas_amendment_started" or "gas_amendment_retained" or "gas_amendment_operational" or "gas_revision_conflict")
+  // The forward amendment keeps every day before its effective day, with the quantities and elections recorded for them.
+  if(code is "gas_amendment_started" or "gas_amendment_retained" or "gas_amendment_operational" or "gas_amendment_swing" or "gas_revision_conflict")
   {
    var running=await RunningRefusal(c,catalog,trade,binding,revision,at,ct);
    if(running=="gas_amendment_effective")return new(true,null,RunningPolicy);

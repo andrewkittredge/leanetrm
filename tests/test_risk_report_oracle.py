@@ -1,0 +1,46 @@
+"""The integration oracle must reject incomplete financial evidence."""
+from copy import deepcopy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from check_risk_report import verify_samples
+
+
+def complete_report():
+    return {'excludedPositions':[], 'work':{'unitPricerCalls':6,'uniqueValuations':2},
+      'monteCarlo':{'request':{'policy':{'confidence':'0.5'}},
+       'exposures':[{'id':'a','measure':'pv','currency':'usd','baseValue':'10'},
+                    {'id':'b','measure':'pv','currency':'eur','baseValue':'20'}],
+       'generation':{'samples':[{'changes':['1']},{'changes':['-1']}]},
+       'matrix':{'columns':['a','b'],'rows':[
+           {'scenarioValues':['8','17'],'losses':['2','3']},
+           {'scenarioValues':['9','16'],'losses':['1','4']}]},
+       'result':{'available':True,'samples':2,'partitions':[
+           {'measure':'pv','currency':'usd','valueAtRisk':'1','expectedShortfall':'2'},
+           {'measure':'pv','currency':'eur','valueAtRisk':'3','expectedShortfall':'4'}]}}}
+
+
+class RiskReportOracleChecks(unittest.TestCase):
+    def test_complete_two_currency_report(self):
+        verify_samples(complete_report(),2)
+
+    def test_incomplete_or_duplicate_evidence_is_refused(self):
+        def excluded(r):r['excludedPositions'].append({'reason':'missing_input'})
+        def empty_partitions(r):r['monteCarlo']['result']['partitions'].clear()
+        def missing_partition(r):r['monteCarlo']['result']['partitions'].pop()
+        def duplicate_partition(r):r['monteCarlo']['result']['partitions'].append(deepcopy(r['monteCarlo']['result']['partitions'][0]))
+        def duplicate_exposure(r):r['monteCarlo']['exposures'].append(deepcopy(r['monteCarlo']['exposures'][0]))
+        def missing_column(r):
+            r['monteCarlo']['matrix']['columns'].pop()
+            for row in r['monteCarlo']['matrix']['rows']:row['scenarioValues'].pop();row['losses'].pop()
+        def duplicate_column(r):r['monteCarlo']['matrix']['columns'][1]='a'
+        def extra_row_value(r):r['monteCarlo']['matrix']['rows'][0]['scenarioValues'].append('99')
+        for corrupt in (excluded,empty_partitions,missing_partition,duplicate_partition,duplicate_exposure,missing_column,duplicate_column,extra_row_value):
+            with self.subTest(corrupt=corrupt.__name__):
+                report=complete_report();corrupt(report)
+                with self.assertRaises(AssertionError):verify_samples(report,2)
+
+
+if __name__=='__main__':unittest.main()

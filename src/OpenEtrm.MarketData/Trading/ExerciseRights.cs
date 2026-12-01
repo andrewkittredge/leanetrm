@@ -23,7 +23,14 @@ public sealed record ExerciseRight(
     [property: IdentityField] ExerciseSettlement Settlement,
     [property: IdentityField] string Model,
     [property: IdentityField] string DayCount,
-    [property: IdentityField] ImmutableArray<ExerciseGroup> Groups);
+    [property: IdentityField] ImmutableArray<ExerciseGroup> Groups)
+{
+    internal bool Cuts(DeliveryDayCoverage coverage) => Groups.Any(group => coverage.Cuts(group.From, group.To));
+
+    // The groups a binding governs (D500): those its coverage holds. A group the coverage cuts refuses.
+    internal ExerciseRight Governed(DeliveryDayCoverage? coverage) => coverage is null ? this :
+        Cuts(coverage) ? throw DeliveryDayCoverage.CutRight() : this with { Groups = [..Groups.Where(group => coverage.Contains(group.From))] };
+}
 
 public sealed record ExerciseElection(int Right, DateOnly From, string Outcome, DateTimeOffset EffectiveAt, Guid RevisionId, string Evidence)
 {

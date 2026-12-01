@@ -9743,3 +9743,90 @@ side delivers: the terms are the pipeline account's, which D481 carries across
 bindings. Limiting a read that names no binding to the trade's own accounts:
 D480 keeps that read unchanged, and an imbalance transfer may name a
 counterparty's account of another trade.
+
+## D499 — Retain large risk reports in verified, attempt-owned chunks
+
+Selected 2026-11-30. The implemented format requires the coordinated schema
+and worker rollout described in the retained-report contract.
+The current consumer is queued full-PV Monte Carlo with complete source,
+generation and scenario evidence exceeding the former 30 MB report limit.
+
+Keep small reports inline up to 8 MiB and admit complete retained UTF-8 reports
+up to 256 MiB in at most 256 private 1 MiB chunks. Preserve exact financial
+content and the existing numerical, history and request limits. PostgreSQL
+owns storage and compression. Do not raise the generic 16 MiB async-read limit.
+
+Each chunk belongs to an exact running attempt under its current lease and
+service authority. Identical staging retries are no-ops. Atomic completion
+validates ordered lengths and hashes; unpublished bytes remain unreadable and
+failed/cancelled/replaced attempts discard staging. Keep heartbeat renewal alive
+through serialization and publication. An exact private completion receipt
+reconciles lost acknowledgements, including overlapping retries, under current
+owner and worker authority without permitting a new write under an old lease.
+
+Job status carries a bounded manifest and policy/availability summary. Each
+chunk read uses current exact-owner permissions and retained source coordinates.
+The client verifies the entire sequence, reconstructs UTF-8, and exposes a result
+only after complete parsing under an unchanged account/context. Storage bounds
+are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
+unit PV reuse and subsequent declared quantity application remain unchanged.
+See [the retained report contract](risk-engine.md#large-retained-reports-d499)
+and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).
+
+## D500 — Exercise and daily quantity rights carry across a running amendment
+
+Extends D448, D457, D470 and D497. Policy selected by the owner on 2026-11-30.
+A running amendment no longer refuses a trade because it has an exercise right,
+a daily quantity right or a recorded election.
+
+Each binding keeps the exercise groups and swing days its coverage holds, with
+their elections, and is valued over them alone. A swing right with daily limits
+only carries: the kept binding keeps its days before the effective day, and the
+successor's restated right carries the days its own schedule derives from that
+day. An exercise group wholly before or wholly from the effective day carries;
+a daily group always does.
+
+The amendment refuses with `gas_amendment_rights` when a delivery-month
+exercise group, or a swing period coupled by a total or a changed-day count
+(the delivery month or the whole term), holds days on both sides of the
+effective day: one decision or one budget binds all of those days. It refuses
+with `gas_amendment_elected` when an election is recorded on an instrument the
+trade still holds, for a swing day on or after the effective day or for an
+exercise group holding such a day, unless its latest revision is a withdrawal
+in force at the amendment's instant. An election that takes effect later, or a
+withdrawal not yet in force, would act on a day the binding no longer governs,
+so it refuses too. Earlier elections stay with the kept binding. The writer reads
+every recorded election; a pinned eligibility read reads those its knowledge
+cutoff holds, as for payments (D475).
+
+`security.record_gas_swing_elections` and
+`security.record_gas_exercise_elections` accept any binding of the head
+revision, as recorded payments and settlements do, and refuse a day or a group
+outside that binding's coverage (`swing_election` on `day`, `exercise_election`).
+An election command's reference to its trade revision names a binding of that
+revision, as a settlement's does; every existing command already names one.
+The exercise read, the ticket's exercise periods and a risk worker's read of
+rights terms accept any binding of the head revision; the ticket lists only the
+binding's own groups, and its swing action only the binding's own days and the
+budget of their periods, with no action for a binding that governs none. Portfolio risk prepares the rights of each binding of a
+trade. The deal ticket offers the running amendment to a trade with a recorded
+swing election.
+
+Valuation refuses a binding whose coverage cuts an exercise group or a coupled
+swing period (`physical_lifecycle_coverage`) and otherwise values that
+binding's own groups and days. A payment over days on both sides contributes
+the share of the binding's days, as before (D470). A binding that governs none
+of a swing right's days, such as the kept binding of a trade whose swing source
+starts on the effective day, holds nothing of that right: it contributes zero,
+exactly. An exercise occurrence without a lifecycle row refuses unless the
+binding's coverage excludes it.
+
+Rejected. Moving elections to the successor: an election is a recorded fact of
+the instrument it was made under. Dividing a coupled total or count between the
+bindings by days: the owner selected an explicit statement of each part, a
+later increment.
+
+Remaining: a whole replacement of an unstarted trade does not refuse a recorded
+exercise instruction, which stays on the instrument it retires; such an
+instruction no longer refuses a running amendment, but it is left with no
+binding.

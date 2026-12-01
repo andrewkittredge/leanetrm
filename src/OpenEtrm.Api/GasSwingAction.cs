@@ -23,6 +23,8 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     ImmutableArray<SwingPeriodReport> Periods,ImmutableArray<GasSwingActionDay> Days)
 {
     internal WriteAuthority? Admission {get;init;}
+    // Every day's expected head: the native writer compares the whole right's, including days another binding governs.
+    internal ImmutableArray<GasSwingExpectedHead> Heads {get;init;}=[];
     public SwingPeriodLabels? PeriodLabels {get;init;}
     public string Label=>"Record swing election";
     public string PreparePath=>"/api/gas/swing/prepare";
@@ -30,25 +32,28 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     public ImmutableArray<TicketChoice> Decisions=>[new("elect","Elect a quantity"),new("withdraw","Withdraw an election")];
     public ImmutableArray<TicketChoice> Parties=>[new(Holder,Holder=="us"?"Us":"Counterparty")];
 
-    internal static async Task<GasSwingAction> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
+    // A binding acts on the swing days it governs and their periods (D500); one that governs none of them has no action.
+    internal static async Task<GasSwingAction?> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
         InputFrame frame,int revision,string? reason,WriteAuthority? authority,CancellationToken ct)
     {
+        var coverage=execution.Coverage;
+        if(execution.SwingRights.Single().Governed(coverage) is not {} right)return null;
         if(reason is null)
         {
             if(authority is null)throw new PreviewDeniedException();
             authority=await authority.Admit(c,ct);
             database.RegisterCommitAdmission(c,authority);
         }
-        var right=execution.SwingRights.Single();
         var term=execution.Terms.SwingRights!.Value.Single();
         var facts=await GasSwingStore.Read(c,database,execution.TradeId,execution.InstrumentId,ct);
         var unit=execution.SwingQuantityUnit(right.Ordinal);
         var reference=execution.Terms.PhysicalSides.Single(s=>s.Code==term.Side).Quantity!;
         var budget=SwingFeasibility.Resolve(right,ExactQuantity.FromQuantity(new(ExactDecimal.Parse(reference),unit)),
-            GasSwingStore.Facts(execution,facts).Elections,frame.At);
+            [..GasSwingStore.Facts(execution,facts).Elections.Where(e=>coverage?.Contains(e.Day)!=false)],frame.At);
         var states=budget.SelectMany(period=>period.AssessedDays()).ToDictionary(d=>d.Decision.Day.Day,d=>d.State);
         var elections=facts.GetProperty("elections").EnumerateArray().ToDictionary(e=>DateWorkspace.Date(e.Text("day")));
-        var days=facts.GetProperty("heads").EnumerateArray().Select(h=>{
+        var heads=facts.GetProperty("heads").EnumerateArray().ToArray();
+        var days=heads.Where(h=>coverage?.Contains(DateWorkspace.Date(h.Text("day")))!=false).Select(h=>{
             var day=DateWorkspace.Date(h.Text("day"));
             var elected=elections.TryGetValue(day,out var e);
             return new GasSwingActionDay(day,h.Instant("exerciseAt"),h.GetProperty("revisionId").Deserialize<Guid?>(),elected?e.OptionalText("quantity"):null,
@@ -56,7 +61,8 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
         }).ToImmutableArray();
         return new(reason is null,reason,execution.TradeId,execution.InstrumentId,revision,reason is null?frame.ContextId:null,right.Ordinal,
             term.Holder,term.PlanningStep,term.DailyMinimum,term.DailyMaximum,reference,[..budget.Select(p=>SwingPeriodReport.FromBudget(p))],days)
-            {Admission=reason is null?authority:null,PeriodLabels=SwingPeriodLabels.From(term)};
+            {Admission=reason is null?authority:null,PeriodLabels=SwingPeriodLabels.From(term),
+             Heads=[..heads.Select(h=>new GasSwingExpectedHead(h.Text("day"),h.GetProperty("revisionId").Deserialize<Guid?>()))]};
     }
 
     internal sealed record WriteAuthority(Guid Catalog,DateTimeOffset Until):ICommitAdmission
@@ -128,7 +134,7 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
             if(effective>day.ExerciseAt)throw Invalid("effectiveAt","The effective instant is after the election deadline.",i);
             rows.Add(new(Day(day.Day),request.Quantity,Holder,request.SubmittedAt,request.EffectiveAt,evidence));
         }
-        var command=new GasSwingRecordRequest(request.Context,TradeId,InstrumentId,ExpectedRevision,request.OperationId,Right,[..Days.Select(d=>new GasSwingExpectedHead(Day(d.Day),d.Head))],rows.ToImmutable());
+        var command=new GasSwingRecordRequest(request.Context,TradeId,InstrumentId,ExpectedRevision,request.OperationId,Right,Heads,rows.ToImmutable());
         GasSwingStore.RequireTransportSize(command);
         return command;
     }

@@ -1,5 +1,140 @@
 # Local verification and continuous integration
 
+## Rights across a running amendment (D500)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445, 0446
+and 0450. All data is synthetic. These are local results, not
+production activation.
+
+The gas swing check books a January trade of 1 000 a day with a daily-only
+right between 900 and 1 100 and a payment at 3, elects 1 050 for 2 and
+20 January, and amends it at the 18 December frame from 16 January at 3.05.
+The ticket offers the amendment from a gas day despite the election. The
+20 January election refuses with `gas_amendment_elected`; once its withdrawal
+is in force the amendment is made, the withdrawal staying with the kept
+binding. On other trades an election, or its withdrawal, recorded to take
+effect only after the amendment's instant still refuses. The kept binding then accepts an election
+for 3 January and refuses one for 20 January on `day`; the successor accepts
+one for 21 January. Each binding is worth exactly a separately booked twin with
+the same terms and elections over only its days: 1 645 for 1 to 15 January and
+870 for 16 to 31 January. A risk job values each binding at its twin's base,
+up and down values. The kept binding's ticket lists only 1 to 15 January and
+their one period; preparing an election for 20 January refuses on `firstDay`,
+and one for 4 January is recorded. After a second amendment from 10 January
+drops the successor, its recorded 21 January command, retried, returns its
+first outcome. A trade whose right has a monthly total refuses the first
+amendment's day with `gas_amendment_rights`. A trade whose swing right is on a
+second physical side starting 16 January is amended from that day: its kept
+binding governs none of the right's days, has no swing action and is worth its
+plain twin, 1 500, in base, up and down risk.
+
+The gas exercise check books a daily physical right over 13 to 15 January.
+An exercised 15 January instruction refuses an amendment from 14 January until
+its withdrawal is in force; one recorded to take effect later refuses too. Afterwards the kept binding instructs 13 January and refuses
+14 January, the successor instructs 14 and 15 January, the ticket lists only
+the kept binding's group, and each binding is worth its twin: 2 000 and 1 000.
+A delivery-month group over 13 to 15 January refuses an amendment from
+14 January with `gas_amendment_rights`; a trade with monthly groups on each
+side of 1 February is amended from that day. An instruction left on the
+instrument a whole replacement retired does not refuse a later running
+amendment.
+
+Managed checks value complementary coverages of one instrument: for daily-only
+and monthly changed-day-count swing rights cut between their periods, and for
+daily exercise groups with exercised, abandoned and undecided days, the parts
+add up exactly to the uncut value, measure by measure. At volatilities of 0.4
+and 0.3, twenty days before the first deadline, a kept binding equals its
+separately built twin exactly, and the parts of the cut right are within the
+documented rounding of the whole (1.5e-15; here equal). A coverage that cuts a
+monthly group, a monthly count or a term total refuses with
+`physical_lifecycle_coverage`; one holding none of a swing right's days values
+none of it. Narrowing the valuation refusal alone, without restricting the
+rights to the binding's days, double counts the swing right and fails to find
+the exercise payment rows outside the coverage.
+
+Without the change, the new checks fail where the amendment refuses every trade
+with a right (`gas_amendment_rights`). Before the review fixes, the swing check
+failed where a withdrawal not yet in force lifted the refusal, the exercise
+check where an instruction on a retired instrument refused, and the managed
+check where a binding governing no swing day refused valuation. After those
+fixes an election recorded to take effect after the amendment's instant still
+passed the refusal; the swing and exercise checks failed there until the
+refusal required the latest revision to be a withdrawal in force. A retry after
+its binding was dropped returns its first outcome with the replay path
+unchanged: the native writer checks a replayed receipt under the knowledge
+cutoff it was recorded at, where its binding is the head's.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 183 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 109 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 114 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+
+The repository, amendments, swing, exercise and managed checks ran again on master `d85eb06f` (which added migrations 0448 and 0449 and decision D499) with this change as migration 0450 and decision D500. The other rows ran on master `f9ccdc32` with the same migration and decision numbers.
+
+Not exercised: an undecided exercise group on an amended trade through the API
+(the managed check values one); an exercise occurrence missing its lifecycle row
+inside a binding's coverage, which refuses and cannot be produced through the
+booking operations; and the ticket's swing and exercise screens in a browser.
+
+## Large retained risk reports and infrastructure views (D499)
+
+Checked on 30 November 2026 using isolated test installations. These checks
+preceded the coordinated application and production-schema rollout; they do not
+themselves qualify or perform that rollout.
+
+| Check | Result |
+|---|---|
+| Managed encoder and typed read contracts | Exact >30 MB UTF-8/decimal reconstruction, chunk/manifest hashes, cancellation, size refusal and chunk-route validation passed; build completed without warnings or errors. |
+| `tools/run_preview.py --risk-report-check` on stock PostgreSQL 19 | Guarded migration drift checks, fenced staging, identical/conflicting retries, invalid manifests, private owner reads, failed/cancelled cleanup and overlapping completion retry passed. A real 1,024-path long-history MC report completed at 36,430,126 bytes in 35 chunks, with independent exact loss/VaR/ES checks. |
+| `tools/run_preview.py --monte-carlo-risk-check` | Existing smaller-report full-PV/hybrid and direct/retained equivalence checks passed. |
+| Focused Node transport/artifact checks | 45 passed, including corruption, identity changes, UTF-8 chunk boundaries and complete reconstruction. |
+| Independent loss/tail oracle regression | A complete two-currency example passes; eight incomplete/duplicate-evidence variants refuse. The real 36.4 MB integration report passed again with mandatory exposure, column, native-partition and row-width coverage and no exclusions. |
+| Headless Chrome artifact check | Reconstructed a >30 MB report and discarded a read interrupted by an identity change. This exercises the helper, not end-to-end graphics/export or the maximum 256 MiB report. |
+| Complete application large-report browser check | The public `--risk-report-check --browser-check` entry point reconstructed the 36,430,126-byte report from 35 chunks, rendered all five expected Monte Carlo/calibration charts by title, and exported 69,097,746 bytes. The complete exported Monte Carlo study matched the producer study by SHA-256, with all 1,024 results, matrix rows and generated draws. This does not qualify a maximum-size 256 MiB report. |
+| Infrastructure presentation and custody | 51 focused UI/table/scheduling/navigation checks, desktop/phone rendering, owner/admin separation, revocation and stale/expired/ended attempt checks passed; see the [workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30). |
+| Independent adversarial source review | Publication retry races, migration custody and final authority checks were reviewed and corrected; no remaining material source findings. |
+| Actual two-node grid, isolated synthetic installation | Paired 8,192-path scheduled-swap jobs completed on attempt one in 259.764 / 235.339 s, returning 71,815,685 / 71,816,107 bytes in 69 chunks each. Strict complete loss/VaR/ES and direct eight-path prefix checks passed. Per-worker Linux RSS high-water marks were 1,604.8 / 1,551.1 MiB under 2 GiB limits. Owned service, secrets, database, fixture, volume and overlay were removed; existing service IDs/replica counts were unchanged. |
+
+The report ceiling is a storage contract, not a capacity claim. History,
+scenario-value and option-tree limits remain enforced independently. Actual
+grid workload definitions and measurements are recorded in the
+[managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
+The standard runner includes the encoder in its managed group and the large
+report custody, complete application graphics/export and active-workload authority
+suites in its risk group.
+Before reconciliation with the published prefix, the branch chain through 0447
+also passed the 55 runner/inventory
+checks, the large-report custody suite and the active-workload authority suite
+with the exact 0441–0445 predecessor source integrated. All 36 Jobs checks through
+the actual API and headless browser passed, including owner/admin separation,
+node controls, console access, schedule editing and paging. Each database was
+removed after its check. Migration regressions retain public function OIDs,
+owners/grants and existing parsed view dependencies, deny direct access to the
+private implementation copies and check that a preexisting parsed summary caller
+sees artifact availability while preserving inline behavior.
+
+After reconciliation with the published migration prefix, the complete chain
+through 0449 passed again with 0441–0447 unchanged. A fresh managed build had no
+warnings or errors; encoder and typed-read checks, all 55 runner checks and the
+two independent-oracle checks passed. The 0449 custody and full-application
+browser check reproduced the 36,430,126-byte report, all five charts and exact
+69,097,746-byte export. The 0448 workload check passed both concurrent
+1,024-path simulations, the complete-book delta ladder, authority checks and all
+36 Jobs browser checks. Both disposable databases and browser sessions were
+removed. Independent integration review found only two stale documentation
+anchors, which were corrected. After incorporating the final predecessor CI
+grouping, all 56 combined runner checks passed; application, migration and
+workflow bytes were unchanged. Production release qualification remains separate.
+
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 
 On 30 November 2026, the synthetic mixed-product benchmark compared master
@@ -213,7 +348,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497 and D498 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D500 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)
@@ -269,6 +404,43 @@ unassessed. Every owned API/database fixture was removed. At that earlier integr
 remained unchanged and its new migrations were 0441–0445. Independent merge and
 public-diff review found no remaining blocker. Final current-master required CI
 is still a separate merge gate; these results do not establish hosted activation.
+
+## Published-prefix financial reconciliation
+
+The source preserves all migrations 0001–0444 byte-for-byte from their published
+master prefix. Gas cash-out bindings and undelivered-day reads use 0445–0446;
+0447 repairs the commission contract forward. Stock PostgreSQL 19.0 checks
+passed all four independent commission regression cases: populated legacy replay,
+explicit due parameters, durable no-fee outcomes under current authority and
+exact currency references. The populated upgrade was repeated after renumbering
+the repair to 0447. It preserves financial facts, sequences, table authority,
+original writer OIDs under private names and existing helper OIDs/metadata;
+unexpected helper bodies, owners, grants, settings, constraints and invalid
+retained due parameters refuse the upgrade.
+
+A native missing-day check reproduced 0446 returning an unassessed result for
+NULL input. The corrected guard delegates that input to the existing
+`gas_operations_scope` refusal. A genuine undelivered day still returns no source,
+and a before-effective source still refuses. The complete isolated gas
+imbalance workflow then passed its native checks and all five browser checks
+with installed Chrome 158.0.8127.89. This includes the mixed-account opening-month
+rule, repeated amendments, pinned historical quantities and selection of the
+newly booked row through the real Blotter search. Financial assertions and
+browser deadlines were retained. Owned browser/database resources were removed.
+Repository checks also passed with the pinned Node 24.22.0 toolchain.
+
+The preceding protected [timezone CI run](https://github.com/zerodrift/leanetrm/actions/runs/46532681583)
+passed all twenty groups. Its gas group took 87 minutes 3 seconds of the existing
+90-minute limit, while gas-browser took 22 minutes 57 seconds. The expanded
+cash-out native/browser workflow now runs unchanged in that existing gas-browser
+group. All twenty required groups, command arguments, assertions and deadlines
+are retained. A runner regression first failed the old placement; all 55 runner
+checks then passed, including full-gate exactly-once coverage. The destination's
+wall time remains for final CI to establish.
+
+These are local source results. Final updated-base required CI, exact master
+publication, artifact qualification and coordinated hosted deployment remain
+separate gates.
 
 ## Imbalance cash-out across a running amendment (D497)
 

@@ -324,6 +324,8 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     check_prefix(base)
     from check_gas_swing_routes import route_checks
     route_checks(client,query,manifest,context,{**base,'operationId':str(uuid4()),'swingRights':[right]},run_worker,route_book,outside_saved)
+    from check_gas_rights_amendment import swing_checks
+    swing_checks(client.url,context,base,run_worker)
     if browser_failure:raise browser_failure
 
 

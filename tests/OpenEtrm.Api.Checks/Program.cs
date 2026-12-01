@@ -159,6 +159,7 @@ if(args is ["--delivery-setup-defaults"]){DeliverySetupDefaultsChecks.Run();retu
 if(args is ["--market-calendar-demand"]){await MarketCalendarDemandChecks.Run();return;}
 if(args is ["--historical-risk"]){HistoricalRiskContractChecks.Run();return;}
 if(args is ["--monte-carlo-risk"]){MonteCarloRiskContractChecks.Run();return;}
+if(args is ["--risk-report-encoding"]){RiskReportEncodingChecks.Run();return;}
 if(args is ["--reference-reuse",var referenceReuse]){await ReferenceReuseChecks.Run(referenceReuse);return;}
 if(args is ["--lng-admission",var lngAdmission]){await LngAdmissionChecks.Run(lngAdmission);return;}
 if(args is ["--tool-output-limits",var toolOutputFile]){ToolOutputLimitChecks.Run(toolOutputFile);return;}

@@ -33,11 +33,12 @@ internal static partial class GasSwingChecks
                 new(Guid.NewGuid(), vol, VolatilityInput.Annualized))], [], ExerciseMarks.HeldLogReturn);
             var original = f.Instrument.Members[0];
             var source = new RetainedGasMember(original.SideId, original.Direction, original.Ratio, original.Program, 0);
-            if (dayCount == 1)
+            if (dayCount < 3)
             {
                 var assignment = f.Instrument.Assignments[0];
                 var gas = new PhysicalGasSide(Guid.NewGuid(), assignment.Location, assignment.Product, new(f.Clock, f.From, to,
-                    GasQuantityBasis.PerOperatingDay, f.Instrument.UnitQuantity, GasFuelConvention.None, default), [assignment], SyntheticSideCalendars.Physical());
+                    GasQuantityBasis.PerOperatingDay, f.Instrument.UnitQuantity, GasFuelConvention.None, default),
+                    [..f.Instrument.Assignments.Take(dayCount)], SyntheticSideCalendars.Physical());
                 source = Retain(gas, "1");
             }
             Instrument = new(f.Instrument.Id, [source, Payment(payment), Payment(fee)],
@@ -48,14 +49,14 @@ internal static partial class GasSwingChecks
             Before, Before, Guid.NewGuid(), "Synthetic accepted day election");
         internal PhysicalCashState State(ImmutableArray<SwingElection> elections = default, string size = "1000",
             ImmutableArray<HeldDayQuantity> days = default, ImmutableArray<CashOccurrencePayment> paid = default,
-            DateTimeOffset? transition = null)
+            DateTimeOffset? transition = null, DeliveryDayCoverage? coverage = null)
         {
             var state = Market.State([]);
             var contract = Quantity(size.StartsWith('-') ? size[1..] : size);
             return new(state.TradeId, state.BindingId, new(ExactDecimal.Parse(size), Market.Quote.Quantity), state.BookId,
                 paid.IsDefault ? [] : paid, PhysicalCashState.Policy, days.IsDefault ?
                     [..Terms.Days.Select(day => new HeldDayQuantity(0, day.Day, contract, contract, PhysicalLifecycle.ContractQuantity, []))] : days,
-                swingElections: elections, nextSwingElectionEffectiveAt: transition);
+                swingElections: elections, nextSwingElectionEffectiveAt: transition, coverage: coverage);
         }
         internal UnitValuationContext Context(PhysicalCashState state, DateTimeOffset at, RetainedGasInstrument? instrument = null)
         {

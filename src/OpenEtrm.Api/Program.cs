@@ -2626,7 +2626,8 @@ api.MapPost("/gas/swing/prepare",(HttpContext c,JsonElement request)=>
   var position=(await GasPositions.Read(connection,database.Manifest,[],[],ct,selected)).Single();
   var held=await new GasCompositionStore(database).Load(connection,data,frame,position,ct);
   if(held.SwingRights.IsEmpty)throw new MarketDataException("swing_election_conflict","Refresh the selected swing trade revision.");
-  var action=await GasSwingAction.Read(connection,database,held,frame,body.ExpectedRevision,null,authority,ct);
+  var action=await GasSwingAction.Read(connection,database,held,frame,body.ExpectedRevision,null,authority,ct)??
+   throw new MarketDataException("swing_election","This binding governs none of the swing right's days.");
   return new{command=action.Build(body)};
  },ct),expectedConvention:PhysicalGasStore.Convention,publicationCheck:(connection,_,ct)=>
   GasSwingAction.RequireAuthority(connection,authority!,body.TradeId,body.InstrumentId,ct),initialAdmission:async(connection,_,ct)=>{
@@ -3548,6 +3549,7 @@ ReadPlan Plan(PreviewSession session,ReadInput input)
     {
         AsyncReadEmpty=>await RiskJobs.List(connection,database.Manifest.CatalogId,PortfolioRiskPreview.Convention,ct),
         AsyncReadJob job=>await RiskJobs.Read(connection,database.Manifest.CatalogId,job.Id,ct,expectedConvention:PortfolioRiskPreview.Convention),
+        AsyncReadReportChunk chunk=>await RiskJobs.ReadChunk(connection,database.Manifest.CatalogId,chunk,ct),
         AsyncReadArchive archive=>await RiskJobs.StatisticalArchive(connection,database.Manifest.CatalogId,archive.Limit,
             archive.Before is null?null:SchedulePreview.ParseAt(archive.Before),archive.Id,archive.Method,ct),
         _=>throw AsyncReadContract.Invalid()
@@ -3632,6 +3634,7 @@ api.MapPost("/portfolio/risk/history",(HttpContext c,PortfolioHistoryRequest bod
     Selected(body,body.Scope?.Context,"risk_context","Select the retained risk scope and context.")));
 api.MapGet("/portfolio/risk/jobs",(Func<HttpContext,Task<IResult>>)(c=>ServeRead(c,"portfolio.risk.jobs.list.v1",new AsyncReadEmpty())));
 api.MapGet("/portfolio/risk/jobs/{id:guid}",(HttpContext c,Guid id)=>ServeRead(c,"portfolio.risk.jobs.read.v1",new AsyncReadJob(id)));
+api.MapGet("/portfolio/risk/jobs/{id:guid}/result/{digest}/{index:int}",(HttpContext c,Guid id,string digest,int index)=>ServeRead(c,"portfolio.risk.jobs.chunk.v1",new AsyncReadReportChunk(id,digest,index)));
 Task<IResult> StatisticalArchive(HttpContext c,string method)
 {
     if(!int.TryParse(c.Request.Query["limit"],out var limit)||limit is <1 or >100)throw new MarketDataException("risk_archive_input","Choose a report page size from 1 to 100.");

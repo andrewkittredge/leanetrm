@@ -118,6 +118,8 @@ def run_checks(url,query,manifest,run_worker,browse=None):
     assert c.call('tickets/book',dict(context=context,draft=ticket['draft'],definitionRevisionId=ticket['definitionRevisionId'],
                                      operationId=explicit_empty['operationId']))==original
     print('PASS no-right ticket replays the original explicit empty-array command',flush=True)
+    from check_gas_rights_amendment import exercise_checks
+    exercise_checks(c,context,fixed,cash,cross)
     print('PASS gas exercise: API and SQL admission, exact physical and latest fixing times, immutable terms, replay and unpriced valuation',flush=True)
 
 def publish_editor_volatility(writer,manifest,curve,expected_revision,value):

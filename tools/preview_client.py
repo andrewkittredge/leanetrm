@@ -1,5 +1,7 @@
 """Cookie/CSRF client for explicitly selected loopback synthetic previews."""
 import collections
+import base64
+import hashlib
 import http.cookiejar
 import json
 from urllib.error import HTTPError
@@ -88,6 +90,27 @@ class PreviewClient:
         if response.code not in ((expected,) if isinstance(expected,int) else expected):
             raise AssertionError(f'{path}: expected {expected}, got {response.code}: {value.decode()}')
         parsed=json.loads(value) if value else None
+        if isinstance(parsed,dict) and 'resultArtifact' in parsed:
+            artifact=parsed['resultArtifact'];parts=artifact['chunks']
+            assert parsed['state']=='completed' and parsed['result'] is None
+            assert artifact['protocol']=='risk_report_utf8_chunks_v1' and 8388608<artifact['bytes']<=268435456
+            assert 1<=len(parts)<=256
+            canonical=artifact['protocol']+'\n'
+            for index,part in enumerate(parts):
+                assert part['index']==index and 0<part['bytes']<=1048576
+                assert index==len(parts)-1 or part['bytes']==1048576
+                canonical+=f"{index}:{part['bytes']}:{part['sha256']}\n"
+            assert hashlib.sha256(canonical.encode()).hexdigest()==artifact['digest']
+            content=bytearray()
+            for part in parts:
+                chunk=self.call(f"portfolio/risk/jobs/{parsed['id']}/result/{artifact['digest']}/{part['index']}",timeout=timeout)
+                assert (chunk['id'],chunk['attempt'],chunk['digest'])==(parsed['id'],parsed['attempt'],artifact['digest'])
+                assert all(chunk[k]==part[k] for k in ('index','bytes','sha256'))
+                data=base64.b64decode(chunk['data'],validate=True)
+                assert len(data)==part['bytes'] and hashlib.sha256(data).hexdigest()==part['sha256']
+                content.extend(data)
+            assert len(content)==artifact['bytes']
+            parsed['result']=json.loads(content)
         self.remember_inputs(parsed)
         return parsed
 
