@@ -15,7 +15,7 @@ def run_checks(Client, check):
     bilateral_roles = {'contracts_officer', 'credit_officer', 'trade_confirmations'}
     human_roles = {'access_administrator', 'assistant_prompt_editor', 'facility_limits_admin', 'facility_operator',
                    'gas_operator', 'gas_service_admin', 'market_data_approver', 'market_data_editor', 'risk_analyst',
-                   'trade_supervisor', 'trader', 'viewer'} | bilateral_roles
+                   'trade_supervisor', 'trader', 'viewer', 'netting_agreement_admin', 'netting_operator'} | bilateral_roles
     check('all human roles can be assigned, and agent-only roles are listed separately',
           {r['code'] for r in directory['roles'] if r['assignable']} == human_roles
           and sorted(r['code'] for r in directory['roles'] if not r['assignable']) == ['agent_reader', 'gas_lifecycle_operator', 'swap_settlement_operator'])

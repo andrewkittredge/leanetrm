@@ -1,3 +1,4 @@
+import {mountCrossTradeNetting} from './cross-trade-netting.js';
 import {cloneRead} from './read-references.js';
 import {displayPaymentDate} from './payment-date.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle,type GridLayout} from './data-grid.js';
@@ -28,7 +29,7 @@ export function setupLifecycle(root:HTMLElement,o:{api:Api;act:(work:()=>Promise
  root.dataset.ownControls='true';root.classList.add('lifecycle-workspace');
  root.innerHTML=`<div id="${root.id}-prompt" class="side-panel-prompt" role="alertdialog" hidden></div>
  <div class="operations-directory-heading"><div><h2>Lifecycle actions</h2><p>Actions and settings at the selected market close.</p></div><button data-lifecycle="refresh" type="button" class="secondary">Refresh</button></div>
- <div class="lifecycle-tools"><label><input data-lifecycle="inactive" type="checkbox"> Show closed and inactive actions</label><div><button data-lifecycle="products" type="button" class="secondary">Product settings</button> <button data-lifecycle="gas-settings" type="button" class="secondary">Gas ownership settings</button> <button data-lifecycle="settings" type="button" class="secondary">Action policies</button></div></div>
+ <div class="lifecycle-tools"><label><input data-lifecycle="inactive" type="checkbox"> Show closed and inactive actions</label><div><button data-lifecycle="netting" type="button" class="secondary">Cross-trade netting</button> <button data-lifecycle="products" type="button" class="secondary">Product settings</button> <button data-lifecycle="gas-settings" type="button" class="secondary">Gas ownership settings</button> <button data-lifecycle="settings" type="button" class="secondary">Action policies</button></div></div>
  <div data-lifecycle="pending" class="operations-recovery" hidden><p data-lifecycle="pending-text" role="status"></p><button data-lifecycle="check-status" type="button" class="secondary" hidden>Check recorded outcome</button><button data-lifecycle="retry" type="button">Retry original request</button></div>
  <p data-lifecycle="message" role="status"></p><div data-lifecycle="rows"></div><section data-lifecycle="panel" class="lifecycle-panel" aria-live="polite"></section>`;
  const get=<T extends HTMLElement>(name:string)=>root.querySelector<T>(`[data-lifecycle="${name}"]`)!;
@@ -37,6 +38,7 @@ export function setupLifecycle(root:HTMLElement,o:{api:Api;act:(work:()=>Promise
  let identity='',generation=0,draftVersion=0,panelVersion=0,reading=false,saving=false,edited=false,discovery:LifecycleDiscovery|undefined,selected:LifecycleOffer|undefined,shown:LifecycleOffer[]=[],reviewed:{request:LifecycleRequest;review:Review}|undefined;
  let grid:GridHandle|undefined,layout:GridLayout=emptyGridLayout(),filters:{query:string;columns:(string|null)[]}|undefined,asking:AbortController|undefined;
  let timeControls:ReturnType<typeof zonedInput>[]=[];
+ let netting:ReturnType<typeof mountCrossTradeNetting>|undefined;
  let productSettings:{edited:()=>boolean;refresh:()=>void}|undefined;
  const busy=()=>o.busy()||reading||saving;
  const instant=(at:string)=>new Intl.DateTimeFormat(undefined,{timeZone:o.zone(),dateStyle:'medium',timeStyle:'short'}).format(new Date(at));
@@ -50,10 +52,11 @@ export function setupLifecycle(root:HTMLElement,o:{api:Api;act:(work:()=>Promise
  function choices(label:string,values:{value:string;label:string}[],parent:HTMLElement,value=''){const input=element('select');input.required=true;input.append(new Option('Choose…',''),...values.map(v=>new Option(v.label,v.value)));input.value=value;field(label,input,parent);return input;}
  function textField(label:string,parent:HTMLElement,value='',type='text'){const input=element('input');input.type=type;input.value=value;field(label,input,parent);return input;}
  function timeField(label:string,parent:HTMLElement){const input=textField(label,parent,'','datetime-local');input.step='1';const control=zonedInput(input,o.zone,o.api);timeControls.push(control);const zone=element('small',o.zone());input.parentElement!.append(zone);return{input,control};}
- function clearPanel(){draftVersion++;panelVersion++;productSettings=undefined;panel.replaceChildren();timeControls=[];reviewed=undefined;edited=false;selected=undefined;o.changed();}
+ function clearPanel(){netting?.dispose();netting=undefined;panel.classList.remove('cross-netting');draftVersion++;panelVersion++;productSettings=undefined;panel.replaceChildren();timeControls=[];reviewed=undefined;edited=false;selected=undefined;o.changed();}
  function sync(){restore();get('pending').hidden=!pending.command;if(pending.command)get('pending-text').textContent=`${pending.command.label??'Lifecycle change'} has an unconfirmed outcome. Retry sends the original request.`;
   get('check-status').hidden=!receiptStatusPath(pending.command);get<HTMLButtonElement>('check-status').disabled=busy()||!pending.command;
   get<HTMLButtonElement>('retry').disabled=busy()||!pending.command||o.historical();get<HTMLButtonElement>('refresh').disabled=busy()||!!pending.command;get<HTMLButtonElement>('settings').disabled=busy()||!!pending.command||!discovery;
+  get<HTMLButtonElement>('netting').disabled=busy()||!!pending.command;
   get<HTMLButtonElement>('products').disabled=busy()||!!pending.command||!discovery;
   get<HTMLButtonElement>('gas-settings').hidden=!o.permission('ReadGasOwnedHoldings');get<HTMLButtonElement>('gas-settings').disabled=busy()||!!pending.command||!discovery;
   get<HTMLInputElement>('inactive').disabled=busy()||!!pending.command;host.inert=busy()||!!pending.command;
@@ -61,6 +64,7 @@ export function setupLifecycle(root:HTMLElement,o:{api:Api;act:(work:()=>Promise
   for(const button of panel.querySelectorAll<HTMLButtonElement>('button'))button.disabled=busy()||!!pending.command||o.historical()||denied(button);
   const execute=panel.querySelector<HTMLButtonElement>('[data-lifecycle-execute]');if(execute)execute.disabled=busy()||!!pending.command||!reviewed||o.historical()||!canExecute();
   for(const form of panel.querySelectorAll('form'))form.inert=busy()||!!pending.command||o.historical()||denied(form);
+  netting?.sync();
  }
  async function confirmDiscard(){if(asking)return false;const controller=asking=new AbortController();try{return await askInPanel(root,{text:'Discard the lifecycle edits? An unconfirmed request remains retained.',keep:'Keep editing',go:'Discard edits'})(controller.signal);}finally{if(asking===controller)asking=undefined;}}
  async function leave(){if(!edited&&!productSettings?.edited())return true;const go=await confirmDiscard();if(go)clearPanel();return go;}
@@ -336,6 +340,7 @@ export function setupLifecycle(root:HTMLElement,o:{api:Api;act:(work:()=>Promise
   }catch(error){if(current(epoch,actor)){message.textContent=String(error);host.textContent='';}throw error;}finally{if(current(epoch,actor)){reading=false;sync();}}
  }
  get('refresh').onclick=()=>void o.act(async()=>{if(await leave())await load();});get('settings').onclick=()=>void o.act(async()=>{if(await leave())showPolicies();});get('products').onclick=()=>void o.act(async()=>{if(await leave())showProductSettings();});get<HTMLInputElement>('inactive').onchange=draw;
+ get('netting').onclick=()=>void o.act(async()=>{if(!await leave())return;clearPanel();const actor=o.identity(),epoch=generation,view=panelVersion;netting=mountCrossTradeNetting(panel,{...o,current:()=>current(epoch,actor)&&view===panelVersion});productSettings=netting;});
  get('gas-settings').onclick=()=>void o.act(async()=>{if(await leave())await showGasSettings();});
  get('check-status').onclick=()=>void o.act(checkStatus);
  get('retry').onclick=()=>void o.act(async()=>{if(pending.command)await send(pending.command);});

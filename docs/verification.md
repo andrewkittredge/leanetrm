@@ -1,5 +1,47 @@
 # Local verification and continuous integration
 
+## Cross-trade swap payment netting (D501)
+
+The [payment-netting contract](cross-trade-swap-netting.md) is implemented.
+Local synthetic qualification on 30 November 2026 used .NET SDK 10.0.402,
+Node 24.22.0, Chromium and isolated, unmodified PostgreSQL 19.0 databases. The
+native netting and legacy swap suites also passed on PostgreSQL 18 before the
+last base reconciliation.
+
+| Check | Result |
+| --- | --- |
+| MarketData checks `--swap-settlement` | Passed independent full, partial and zero-net examples, eligibility refusals and existing settlement/bridge checks. |
+| API build and `--lifecycle-actions` | Passed; build has no warnings or errors. |
+| `tools/check_cross_trade_netting.py` | Passed managed/native record, status and retries, repairs/reversals, knowledge cutoffs, authority expiry/revocation, shared-writer races and migration source-drift guards. Separate cash sources can retain the same reference/time without false conflict or duplicate cash. |
+| `tools/check_lifecycle_swaps.py` | Passed existing determination, same-trade settlement, scheduler, close-sweep and retained-source regressions with the netting migrations installed. |
+| Focused frontend suite | 40 passed, none skipped, across netting browser, same-trade lifecycle browser, regular tables, user time and pending commands. Delayed success, rejection and connection failure cannot replace a newer pending command. |
+| Repository verification partition | Passed, including 230 Python checks, 36 settlement specification checks, standalone dependencies, process/browser ownership and check orchestration. The lifecycle partition invokes the cross-trade native runner. |
+| Documentation and UI inspection | Local links/heading references and whitespace checks passed; shared-table details and settlement review inspected at desktop and narrow widths. |
+
+After integrating the commission migrations from master, the netting migrations
+are 0451/0452. The netting native suite, all 50 operating-facility checks, REC
+inventory suite and repository partition passed again on PostgreSQL 19. All nine
+theme checks pass with the workspace using shared color tokens. The new
+role regression verifies the exact D444/D460 read prerequisites, separate netting
+capabilities and zero automatic assignments before synthetic fixture grants.
+
+The full local frontend suite passed 2,644 checks with none skipped, and the
+complete standard preview/API/browser run passed. On commit `f856fa84`,
+[CI run 46537801322](https://github.com/zerodrift/leanetrm/actions/runs/46537801322)
+passed all twenty verification groups, the aggregate gate and DCO. Hosted
+publishing was skipped for the pull request. After the subsequent integration of
+profile-timezone changes from master, the UI build and 88 focused netting,
+settlement, grid, timezone, evidence, recovery and theme checks passed without
+skips. Independent review found no remaining temporal/UI integration issues.
+
+Independent backend, async UI and documentation/release review findings are
+resolved. The guarded migration checks refuse helper drift; they do not establish
+a populated production upgrade or downgrade procedure. Local checks do not replace
+the full CI/release matrix; production rollout and workload qualification remain
+separate. Cross-margining,
+collateral operations, official margin models and external payment execution are
+not implemented or qualified by this payment-netting slice.
+
 ## Rights across a running amendment (D500)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
