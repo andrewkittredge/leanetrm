@@ -11,7 +11,7 @@ import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} f
 import {fieldVisible,acceptOffer,acceptPreview,addSide,applyLookup,draftOf,dropLookup,termFieldVisible,newTicket,nextPreview,removeSide,resolveChoice,setValue,setCalendarPolicy,ticketOf,type FieldValue,type TicketState,type TicketSide} from './ticket-model.js';
 import {previewed,reasonOf,type SchedulePanel} from './ticket-preview.js';
 import {retainedDays} from './gas-retained-days.js';
-import {renderSwingSplit,splitRefusals,suggestedEntry,swingSplitTerms,type SwingSplitEntry,type SwingSplitRead} from './gas-swing-split.js';
+import {renderSwingSplit,suggestedEntry,swingSplitTerms,type SwingSplitEntry,type SwingSplitRead} from './gas-swing-split.js';
 import type {GasMeasures} from './lifecycle-text.js';
 import type {LifecycleTarget} from './lifecycle-model.js';
 import type {FacilityAllocationTrack,ScheduleView,TicketChoice,TicketDescription,TicketDraft,TicketField,TicketLookup,TicketPreview,TicketReceipt,TicketTrade,TradeActions} from './ticket-types.js';
@@ -89,7 +89,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  // A swing period the effective day cuts is divided by the limits the person states for each binding (D501).
  const splitHost=document.createElement('section');splitHost.dataset.role='swing-split';splitHost.hidden=true;forwardTerms.append(effectiveLabel,kept,splitHost);
  const priorSplit=prior?.swingSplit as {kept?:SwingSplitEntry['kept'];successor?:SwingSplitEntry['successor']}|undefined;
- let split:SwingSplitRead|null=null,splitRefusal:string|null=null,splitEntry:SwingSplitEntry={kept:{...priorSplit?.kept},successor:{...priorSplit?.successor}};
+ let split:SwingSplitRead|null=null,splitEntry:SwingSplitEntry={kept:{...priorSplit?.kept},successor:{...priorSplit?.successor}};
  let bindings:Parameters<typeof retainedDays>[0]=[];
  const drawKept=()=>kept.replaceChildren(...retainedDays(bindings,effectiveDay).map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
  effectiveField.oninput=()=>{effectiveDay=effectiveField.value;drawKept();change(s=>s,[]);};
@@ -141,20 +141,21 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  };
  const drawSplit=()=>renderSwingSplit(splitHost,split,splitEntry,panel.quantityUnit,{
   edit:(part,field,value)=>{splitEntry={...splitEntry,[part]:{...splitEntry[part],[field]:value}};change(s=>s,[]);},
-  suggest:()=>void suggestSplit()},blocked(),splitRefusal);
+  suggest:()=>void suggestSplit()},blocked());
  // The cut swing period the stated terms meet at the effective day, read again with each preview.
  async function readSplit(value:TicketDraft,signal:AbortSignal){
-  if(!amendment||policy!==forward||!effectiveDay){if(split||splitRefusal){split=null;splitRefusal=null;drawSplit();}return;}
-  let read:SwingSplitRead|null,refusal:string|null=null;
+  if(!amendment||policy!==forward||!effectiveDay){if(split){split=null;drawSplit();}return;}
+  // A refused read leaves the section empty: the preview of the same terms shows that refusal.
+  let read:SwingSplitRead|null;
   try{read=await o.api<SwingSplitRead>('tickets/amend-split',{context:o.context(),draft:value,...amendmentTerms()},signal);}
-  catch(error){if(signal.aborted)return;read=null;refusal=splitRefusals.has((error as {code?:string}).code??'')?reasonOf(error):null;}
-  if(JSON.stringify([read,refusal])!==JSON.stringify([split,splitRefusal])){split=read;splitRefusal=refusal;drawSplit();}
+  catch{if(signal.aborted)return;read=null;}
+  if(JSON.stringify(read)!==JSON.stringify(split)){split=read;drawSplit();}
  }
  async function suggestSplit(){
   if(blocked())return;
   try{
    const read=await o.api<SwingSplitRead>('tickets/amend-split',{context:o.context(),draft:draft(),...amendmentTerms()},lifetime.signal);
-   split=read;splitRefusal=null;splitEntry=suggestedEntry(read,splitEntry);drawSplit();change(s=>s,[]);
+   split=read;splitEntry=suggestedEntry(read,splitEntry);drawSplit();change(s=>s,[]);
   }catch(error){if(!lifetime.signal.aborted)say(reasonOf(error));}
  }
  const blocked=()=>!current()||o.readOnly||!entry||!state||!!pending.command||sending||booked!==undefined;

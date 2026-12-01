@@ -154,7 +154,10 @@ internal static class GasAmendments
   var terms=Terms(body with{SwingSplit=null},Guid.Empty);
   var split=await SwingSplit(c,catalog,body.TradeId,body.BindingId,body.ExpectedRevision,at,effective,terms,ct);
   var cut=split.GetProperty("cut");
-  if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),suggestion=(object?)null,withheld=(string?)null};
+  // A refused extension of a cut term belongs to the split itself; a statement still missing is what the fields ask for.
+  var refusal=split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refused&&refused.Text("code")=="gas_amendment_swing_extension"
+   ?new{code=refused.Text("code"),message=Message(refused.Text("code"))}:null;
+  if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),suggestion=(object?)null,withheld=(string?)null,refusal};
   var fields=split.GetProperty("fields");
   string[] Names(string part)=>[..fields.GetProperty(part).EnumerateArray().Select(f=>f.GetString()!)];
   object? suggestion=null;
@@ -173,10 +176,11 @@ internal static class GasAmendments
    // The successor holds every day of the period after the kept ones, to the period's own last day.
    var through=DateWorkspace.Date(cut.Text("periodEnd")).AddDays(1);
    var held=source is null?0:Math.Max(0,Min(DateWorkspace.Date(source.DeliveryTo),through).DayNumber-Max(DateWorkspace.Date(source.DeliveryFrom),effective).DayNumber);
-   var alike=right is not null&&right.LimitPeriod==cut.Text("limitPeriod")&&right.TotalBasis==cut.Text("totalBasis")&&
+   var shaped=right is not null&&right.LimitPeriod==cut.Text("limitPeriod")&&right.TotalBasis==cut.Text("totalBasis")&&
     (right.TotalMinimum is not null)==(cut.OptionalText("totalMinimum") is not null)&&(right.TotalMaximum is not null)==(cut.OptionalText("totalMaximum") is not null)&&
-    right.ChangeCount.HasValue==(cut.GetProperty("changeCount").ValueKind!=JsonValueKind.Null)&&
-    held==cut.GetProperty("periodDays").GetInt32()-cut.GetProperty("keptDays").GetInt32();
+    right.ChangeCount.HasValue==(cut.GetProperty("changeCount").ValueKind!=JsonValueKind.Null);
+   var remaining=held==cut.GetProperty("periodDays").GetInt32()-cut.GetProperty("keptDays").GetInt32();
+   var alike=shaped&&remaining;
    // Rounded shares of totals close together can span less than one planning step (D457), which a statement may not:
    // that side's suggestion is withheld and named, never adjusted.
    bool Spaced(Func<(SignedRatio Kept,SignedRatio Successor),SignedRatio> part,string? step)=>
@@ -185,9 +189,12 @@ internal static class GasAmendments
    var successorSpaced=Spaced(s=>s.Successor,right?.PlanningStep);
    suggestion=new{kept=keptSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Kept)):null,
     successor=alike&&successorSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Successor)):null,
-    belowStep=new[]{keptSpaced?null:"kept",alike&&!successorSpaced?"successor":null}.OfType<string>().ToArray()};
+    belowStep=new[]{keptSpaced?null:"kept",alike&&!successorSpaced?"successor":null}.OfType<string>().ToArray(),
+    // Why the successor has no share of this period's total: its right limits periods another way, or its source does
+    // not hold exactly the period's days after the kept ones, such as a first period in another period still in question.
+    successorWithheld=right is null?null:!shaped?"other_shape":!remaining?"other_days":null};
   }
-  return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion,withheld};
+  return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion,withheld,refusal};
  }
  static DateOnly Min(DateOnly a,DateOnly b)=>a<b?a:b;
  static DateOnly Max(DateOnly a,DateOnly b)=>a>b?a:b;

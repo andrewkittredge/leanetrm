@@ -9,11 +9,8 @@ export type SwingCut={periodFrom:string;periodThrough:string;keptDays:number;per
 export type SwingShareField='totalMinimum'|'totalMaximum'|'changeCount';
 export type SwingShares=Partial<Record<SwingShareField,string>>;
 export type SwingSplitRead={cut:SwingCut|null;kept:SwingShareField[];successor:SwingShareField[];
- suggestion:{kept:SwingShares|null;successor:SwingShares|null;belowStep:('kept'|'successor')[]}|null;
- withheld:'period_already_cut'|'stated_share'|null};
-
-/** Refusals of the split read itself; any other refusal of the amendment is the preview's to show. */
-export const splitRefusals=new Set(['gas_amendment_swing_split','gas_amendment_swing_extension','gas_amendment_swing_feasibility','swing_right','swing_split']);
+ suggestion:{kept:SwingShares|null;successor:SwingShares|null;belowStep:('kept'|'successor')[];successorWithheld:'other_shape'|'other_days'|null}|null;
+ withheld:'period_already_cut'|'stated_share'|null;refusal:{code:string;message:string}|null};
 export type SwingSplitEntry={kept:SwingShares;successor:SwingShares};
 
 const labels:Record<SwingShareField,string>={totalMinimum:'Minimum total',totalMaximum:'Maximum total',changeCount:'Changed days'};
@@ -35,15 +32,14 @@ export function suggestedEntry(read:SwingSplitRead,entry:SwingSplitEntry):SwingS
  return {kept:fill(read.kept,entry.kept,read.suggestion?.kept),successor:fill(read.successor,entry.successor,read.suggestion?.successor)};
 }
 
-/** The split section, or the backend's reason when the cut period could not be read. */
+/** The split section, with the refusal the split read names; other refusals are the preview's to show. */
 export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry:SwingSplitEntry,quantityUnit:string|null,
- on:{edit:(part:'kept'|'successor',field:SwingShareField,value:string)=>void;suggest:()=>void},disabled:boolean,refusal:string|null=null){
+ on:{edit:(part:'kept'|'successor',field:SwingShareField,value:string)=>void;suggest:()=>void},disabled:boolean){
  const cut=read?.cut;
- host.hidden=!cut&&!refusal;host.replaceChildren();
- if(refusal&&!cut){
+ host.hidden=!cut&&!read?.refusal;host.replaceChildren();
+ if(read?.refusal){
   const note=document.createElement('p');note.className='side-panel-status side-panel-error';note.setAttribute('role','alert');
-  note.dataset.role='swing-split-refusal';note.textContent=`The daily quantity limits at the effective day could not be read: ${refusal}`;
-  host.append(note);return;
+  note.dataset.role='swing-split-refusal';note.textContent=read.refusal.message;host.append(note);
  }
  if(!cut||!read)return;
  const heading=document.createElement('h3');heading.textContent='Daily quantity limits cut by the effective day';
@@ -87,6 +83,13 @@ export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry
   const note=document.createElement('p');note.className='side-panel-status';
   note.textContent='The suggestion fills the totals for review, the kept share rounded half-even to 18 places and the remainder on the new terms. Changed days are always entered.';
   host.append(suggest,note);
+ }
+ if(read.suggestion?.successorWithheld&&read.successor.length){
+  const note=document.createElement('p');note.className='side-panel-status';note.dataset.role='swing-split-successor-withheld';
+  note.textContent=read.suggestion.successorWithheld==='other_shape'
+   ?'No totals are suggested for the new terms: their right limits periods another way.'
+   :'No totals are suggested for the new terms: their first period is not the rest of this period.';
+  host.append(note);
  }
  if(read.suggestion?.belowStep.length){
   const step=document.createElement('p');step.className='side-panel-status';step.dataset.role='swing-split-below-step';

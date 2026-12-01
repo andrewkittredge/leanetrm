@@ -410,13 +410,7 @@ class Chain:
         """The first successor's swing source starts on 25 January, after the second amendment's day."""
         saved = self.t.book(coupled_january(self.base))
         request = self.t.amendment(saved, '2021-01-16')
-        sides = {side['code']: side for side in request['draft']['sides']}
-        source, strike = deepcopy(sides['gas']), deepcopy(sides['strike'])
-        source['code'], strike['code'] = 'late', 'late_strike'
-        source['values']['delivery_from'] = strike['values']['cash_start'] = '2021-01-25'
-        strike['values']['cash_source'] = 'late'
-        request['draft']['sides'] += [source, strike]
-        request['draft']['swingRights'][0].update(swing_side='late', swing_entries=['late', 'late_strike'])
+        self.side_from(request['draft'], 'late', '2021-01-25')
         first = self.t.amend(self.split(request, self.kept_share, dict(totalMinimum='6800', totalMaximum='7200', changeCount='3')))
         self.restated_from_20th(saved, first, 'late source')
 
@@ -463,8 +457,72 @@ class Chain:
             policy='future_gas_composition_replace_v1', swingSplit=dict(periodFrom='2021-01-01', kept=dict(changeCount='3'), successor=None))
         assert t.c.call('tickets/amend-preview', replacement, expected=422)['code'] == 'gas_amendment_swing_split'
 
+    @staticmethod
+    def side_from(draft, code, day, until=None):
+        """A swing source and its fixed payment, copied from the gas side and its strike, from a gas day."""
+        sides = {side['code']: side for side in draft['sides']}
+        source, strike = deepcopy(sides['gas']), deepcopy(sides['strike'])
+        source['code'], strike['code'] = code, code + '_strike'
+        source['values']['delivery_from'] = strike['values']['cash_start'] = day
+        if until: source['values']['delivery_to'] = strike['values']['cash_end'] = until
+        strike['values']['cash_source'] = code
+        draft['sides'] += [source, strike]
+        draft['swingRights'][0].update(swing_side=code, swing_entries=[code, code + '_strike'])
+
+    def after_named_period(self):
+        """A January term is cut at 10 January; its successor's monthly right is on a source from 10 to 24 January. From 20
+        January that successor's January is cut now and named, but the term runs on to 31 January: a new successor whose
+        source starts on 27 January, after the named period, still states its own first period."""
+        t = self.t
+        term = coupled_january(self.base)
+        term['swingRights'][0]['limitPeriod'] = 'term'
+        saved = t.book(term)
+        request = t.amendment(saved, '2021-01-10')
+        self.side_from(request['draft'], 'late', '2021-01-10', '2021-01-25')
+        request['draft']['swingRights'][0]['swing_limit_period'] = 'delivery_month'
+        first = t.amend(self.split(request, dict(totalMinimum='8800', totalMaximum='9300', changeCount='3'),
+                                   dict(totalMinimum='14800', totalMaximum='15200', changeCount='3')))
+        request = self.again(saved, first['instrumentId'], 2, '2021-01-20')
+        self.side_from(request['draft'], 'later', '2021-01-27')
+        described = t.c.call('tickets/amend-split', request)
+        assert (described['cut']['periodFrom'], described['cut']['periodEnd'], described['kept'], described['successor'],
+                described['successorUntil']) == ('2021-01-10', '2021-01-24', ['totalMinimum', 'totalMaximum', 'changeCount'],
+                ['totalMinimum', 'totalMaximum', 'changeCount'], '2021-01-31'), described
+        kept = dict(totalMinimum='9800', totalMaximum='10200', changeCount='2')
+        self.refused(self.split(request, kept, None, '2021-01-10'), 'gas_amendment_swing_split', 'firstPeriod')
+        third = t.amend(self.split(request, kept, dict(totalMinimum='4800', totalMaximum='5200', changeCount='2'), '2021-01-10'))
+        assert self.periods(saved, third['instrumentId'], 3) == [('2021-01-27', '2021-01-31', '4800', '5200', 2)]
+        assert self.periods(saved, first['instrumentId'], 3) == [('2021-01-10', '2021-01-19', '9800', '10200', 2)]
+
+    def per_day_term(self):
+        """A term limited per day alone couples nothing: extending it past its end needs no statement and is not refused."""
+        t = self.t
+        daily = swing_body(self.base, '2021-01-01', '2021-02-01', daily=False)
+        daily['swingRights'][0]['limitPeriod'] = 'term'
+        for key in ('changeCount', 'countRule'): daily['swingRights'][0].pop(key)
+        saved = t.book(daily)
+        request = t.amendment(saved, '2021-01-16')
+        for side in request['draft']['sides']:
+            for name in ('delivery_to', 'cash_end'):
+                if name in side['values']: side['values'][name] = '2021-02-15'
+        assert t.c.call('tickets/amend-split', request)['cut'] is None
+        assert t.amend(request)['revision'] == 2
+
+    def extension_in_read(self):
+        """The split read names a refused extension of a cut term, which no statement can mend."""
+        t = self.t
+        term = coupled_january(self.base)
+        term['swingRights'][0]['limitPeriod'] = 'term'
+        saved = t.book(term)
+        request = t.amendment(saved, '2021-01-16')
+        for side in request['draft']['sides']:
+            for name in ('delivery_to', 'cash_end'):
+                if name in side['values']: side['values'][name] = '2021-02-15'
+        assert t.c.call('tickets/amend-split', request)['refusal']['code'] == 'gas_amendment_swing_extension'
+
     def run(self):
-        for check in (self.dropped_right, self.late_source, self.before_first_cut, self.inside_first_successor, self.replacement_preview):
+        for check in (self.dropped_right, self.late_source, self.before_first_cut, self.inside_first_successor, self.replacement_preview,
+                      self.after_named_period, self.per_day_term, self.extension_in_read):
             check()
 
 

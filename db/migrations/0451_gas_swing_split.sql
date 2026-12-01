@@ -54,13 +54,16 @@ $$;
 -- period, the one cut now is named, else the one holding its latest day before the effective day. The answer gives that
 -- binding, its first and last held days of the period and those before the effective day, the period's own first and
 -- last days and day count, the right's last day, the limits the binding applies to the period, as exact native
--- quantities, whether they are a statement, and the parts of them the binding states if cut now. Null when there is none.
+-- quantities, whether they are a statement, and the parts of them the binding states if cut now. Over every such period it
+-- also gives the latest last day (successorUntil), inside which a successor's swing source starting there states its first
+-- period, and the latest last day of a term among them (termThrough), past which a successor's swing source may not run.
+-- A per-day total couples nothing: it follows the days each binding holds. Null when there is no such period.
 CREATE FUNCTION trading.gas_swing_cut(catalog uuid,trade uuid,head integer,effective date) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT jsonb_build_object('bindingId',r.instrument_id,'right',r.ordinal,'periodFrom',c.period_from,'periodThrough',c.period_through,
   'keptDays',c.kept_days,'periodDays',c.period_days,'periodStart',c.period_start,'periodEnd',c.period_end,'calendarDays',c.calendar_days,
-  'keptCut',c.cuts,'stated',coalesce(l.stated,false),'rightThrough',(SELECT max(d.day) FROM trading.gas_swing_days d
-   WHERE(d.catalog_id,d.instrument_id,d.ordinal)=(catalog,r.instrument_id,r.ordinal)),'limitPeriod',r.limit_period,'totalBasis',r.total_basis,'countRule',r.count_rule,
+  'keptCut',c.cuts,'stated',coalesce(l.stated,false),'successorUntil',c.successor_until,'termThrough',c.term_through,
+  'limitPeriod',r.limit_period,'totalBasis',r.total_basis,'countRule',r.count_rule,
   'totalMinimum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_minimum ELSE r.total_minimum END,q.independent_quantity))::text,
   'totalMaximum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_maximum ELSE r.total_maximum END,q.independent_quantity))::text,
   'changeCount',CASE WHEN l.stated THEN l.change_count ELSE r.change_count END,
@@ -70,11 +73,12 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
    CASE WHEN r.change_count IS NOT NULL THEN 'changeCount' END],NULL)) ELSE '[]' END)
  FROM(SELECT b.instrument_id,x.ordinal,min(d.day) FILTER(WHERE h.held) AS period_from,max(d.day) FILTER(WHERE h.held) AS period_through,
     count(*) FILTER(WHERE h.held AND d.day<effective) AS kept_days,count(*) FILTER(WHERE h.held) AS period_days,
-    min(d.day) AS period_start,max(d.day) AS period_end,count(*) AS calendar_days,bool_or(h.held AND d.day>=effective) AS cuts
+    min(d.day) AS period_start,max(d.day) AS period_end,count(*) AS calendar_days,bool_or(h.held AND d.day>=effective) AS cuts,
+    max(max(d.day)) OVER() AS successor_until,max(CASE WHEN bool_or(x.limit_period='term') THEN max(d.day) END) OVER() AS term_through
    FROM trading.gas_bindings(catalog,trade,head) b JOIN trading.gas_swing_rights x ON(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)
    JOIN trading.gas_swing_days d ON(d.catalog_id,d.instrument_id,d.ordinal)=(x.catalog_id,x.instrument_id,x.ordinal)
    CROSS JOIN LATERAL(SELECT(b.coverage_from IS NULL OR b.coverage_from<=d.day) AND(b.coverage_to IS NULL OR d.day<b.coverage_to) AS held)h
-   WHERE x.total_basis IS NOT NULL OR x.change_count IS NOT NULL
+   WHERE x.total_basis='per_period_v1' OR x.change_count IS NOT NULL
    GROUP BY b.instrument_id,x.ordinal,CASE WHEN x.limit_period='delivery_month' THEN date_trunc('month',d.day) END
    HAVING bool_or(h.held AND d.day<effective) AND effective<=max(d.day)
    ORDER BY bool_or(h.held AND d.day>=effective) DESC,max(d.day) FILTER(WHERE h.held AND d.day<effective) DESC LIMIT 1)c
@@ -90,7 +94,7 @@ CREATE FUNCTION trading.gas_swing_split_fields(cut jsonb,successor jsonb,source 
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT CASE WHEN cut IS NOT NULL THEN jsonb_build_object('kept',cut->'kept','successor',
   CASE WHEN jsonb_typeof(successor)='object' AND successor->>'limitPeriod'='delivery_month'
-   AND (source->>'deliveryFrom')::date<=(cut->>'periodEnd')::date AND extract(day FROM (source->>'deliveryFrom')::date)<>1 THEN
+   AND (source->>'deliveryFrom')::date<=(cut->>'successorUntil')::date AND extract(day FROM (source->>'deliveryFrom')::date)<>1 THEN
    to_jsonb(array_remove(ARRAY[CASE WHEN successor->>'totalBasis'='per_period_v1' AND jsonb_typeof(successor->'totalMinimum')='string' THEN 'totalMinimum' END,
     CASE WHEN successor->>'totalBasis'='per_period_v1' AND jsonb_typeof(successor->'totalMaximum')='string' THEN 'totalMaximum' END,
     CASE WHEN jsonb_typeof(successor->'changeCount')='number' THEN 'changeCount' END],NULL))
@@ -98,14 +102,15 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
 $$;
 
 -- The first missing, unexpected or malformed statement of a split, or null. Paired totals span at least one planning step.
--- A term the effective day cuts is not divided when the successor's swing source runs past the right's last day: no
--- statement yet names the share of a longer term.
+-- A term coupled before the effective day and running on from it is not divided when the successor's swing source runs
+-- past the term's last day, whether the term is cut now or kept its share at an earlier cut: no statement yet names the
+-- share of a longer term.
 CREATE FUNCTION trading.gas_swing_split_refusal(cut jsonb,kept jsonb,successor jsonb,source jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
 DECLARE fields jsonb=trading.gas_swing_split_fields(cut,successor,source);part record;statement jsonb;allowed text[];key text;
  quantity constant text='^(0|[1-9][0-9]{0,23})([.][0-9]{1,18})?$';
 BEGIN
- IF cut->>'limitPeriod'='term' AND jsonb_typeof(successor)='object' AND (source->>'deliveryTo')::date>(cut->>'rightThrough')::date+1
+ IF jsonb_typeof(successor)='object' AND (source->>'deliveryTo')::date>(cut->>'termThrough')::date+1
  THEN RETURN jsonb_build_object('code','gas_amendment_swing_extension','field','swingRights');END IF;
  FOR part IN SELECT * FROM(VALUES('keptSwingPeriod',kept,ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'kept','[]'))),cut->>'planningStep'),
    ('firstPeriod',successor->'firstPeriod',ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'successor','[]'))),successor->>'planningStep'))v(name,given,required,step)

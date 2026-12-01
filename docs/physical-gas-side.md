@@ -504,7 +504,11 @@ before the successor starts, or from a later day of the period after a
 successor that dropped the right or whose source started later, leaves earlier
 bindings their shares, and the new successor states its own first period. One
 from an earlier day of the period cuts the kept binding's share again by a new
-statement. Each states exactly the per-period totals and the
+statement. Any coupled period that an earlier binding governs and that runs on into
+the new terms counts, not only the one named: a successor whose source starts
+inside the remainder of a term kept by an earlier amendment states its first
+period too, and one running past such a term's end refuses. A per-day total
+alone couples nothing. Each states exactly the per-period totals and the
 changed-day count the right has; a per-day total covers the days each binding
 holds and is never stated. For a January of 29,000 to 32,000 with 10 changed
 days cut at 16 January, the kept binding might state 14,000 to 16,500 with 3
