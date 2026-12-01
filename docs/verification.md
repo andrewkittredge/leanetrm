@@ -37,9 +37,10 @@ With no election recorded, a kept minimum of 20 000 for fifteen days of at most
 first-period statement, or a kept statement, refuses with
 `gas_amendment_swing_split`. A successor restating the right for its whole term
 needs no statement of its own, and the suggestion then holds the kept share
-only. A January limited over its whole term is amended from 16 January with the
-kept statement alone, the successor's term limits giving 15 000 to 16 000 and
-7 changes for 16 to 31 January; a successor statement there refuses on
+only, with no successor reason. A January limited over its whole term is
+amended from 16 January with the kept statement alone, the successor's term
+limits giving 15 000 to 16 000 and 7 changes for 16 to 31 January; its read
+suggests the kept share alone, a successor statement there refuses on
 `firstPeriod`, and running the successor's source to 15 February refuses with
 `gas_amendment_swing_extension`.
 
@@ -78,7 +79,19 @@ it, and is booked with 4 800 to 5 200 and 2 changes for 27 to 31 January beside
 the first successor's 9 800 to 10 200 and 2 changes for 10 to 19 January. A term
 limited per day alone is extended past its end with no cut period and no
 statement. The read of a coupled term extended to 15 February names the
-`gas_amendment_swing_extension` refusal. For a January of 31 000 to 31 100 the read
+`gas_amendment_swing_extension` refusal with a message naming 31 January.
+Amending again from 16 January a term an earlier amendment cut there, with the
+swing source run to 15 February, refuses in the read and in the amendment with
+`gas_amendment_swing_extension`, the message naming 31 January. A successor on a
+new side from 16 to 24 January of a January cut at 16 January states its own
+first period; the read suggests the kept share alone and names `other_days`. A
+successor whose monthly right counts no changed days is asked for its two
+totals and named `other_shape`. A right on a source ending 24 January, limited
+to 22 000 to 25 000 for January, is cut at 20 January: the read ends the
+period in question on 24 January with 19 of its 24 days kept and asks no
+statement of a successor's monthly right on a side from 27 January. With
+17 500 to 20 000 and 3 changes kept, that successor holds its own 4 600 to
+5 400 and 3 changes for 27 to 31 January. For a January of 31 000 to 31 100 the read
 withholds both pro rata pairs and names them in `belowStep`. Previews of a new
 trade carrying a first-period or kept statement refuse with
 `gas_amendment_swing_split`, and the native booking writer refuses either on a
@@ -88,7 +101,10 @@ In the browser the Blotter opens the coupled trade's amendment; with 16 January
 as the effective day the ticket shows the cut January with 15 of 31 days kept
 and six empty fields. The suggestion button fills the four totals with the
 backend's figures and leaves the changed days empty; with 3 and 7 entered the
-amendment is saved as revision 2 carrying the split as entered.
+amendment is saved as revision 2 carrying the split as entered. The web tests
+draw the split section's extension refusal with the backend's message alone,
+the successor note for `other_days` and `other_shape`, and no note without a
+reason.
 
 Managed checks resolve a stated January share and keep February's own limits,
 refuse a statement on a non-first day, one missing a count or stating a total
@@ -121,7 +137,15 @@ review, a new trade's preview with a first-period statement was priced. After
 the fourth review, on its own against the previous commit: the successor
 starting after the named period was asked for no statement (the read's
 successor fields were empty), the per-day term read reported a cut period, and
-the extension read had no refusal field.
+the extension read had no refusal field. After the fifth review, on its own
+against the previous commit: the reads of a reshaped and a term successor gave
+a successor suggestion or reason with no field to fill, and both extension
+messages named no day. The other-days, other-shape and month-end checks passed
+there, recording existing behaviour; on this commit each failed on its own
+under a mutation (no successor reason; the extension refusal limited to a term
+cut now; a successor's first period measured to the calendar month's end). The
+web tests failed under mutations of the built section: the successor note
+removed, its two reasons swapped, the refusal unmarked.
 
 | Check | Result |
 | --- | --- |
@@ -143,9 +167,11 @@ rights tree without this change stopped the same way (60.556 s). The documented
 Not exercised: elections recorded on a binding whose stated share a later
 amendment cuts again (the chains above book without elections there); a read at
 a knowledge cutoff before an amendment (which resolves the earlier head and so
-no statement); a term right cut a second time; the ticket's split section for a
-chain amendment in the browser; and the booking work of a stated first period
-near its numerical limits.
+no statement); a term right cut a second time by an amendment that is made; a
+monthly successor whose swing source starts on the 1st of a month inside a
+term in question; the ticket's split section for a chain amendment in the
+browser; and the booking work of a stated first period near its numerical
+limits.
 
 ## Rights across a running amendment (D500)
 

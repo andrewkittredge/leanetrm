@@ -736,8 +736,9 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   be less than one planning step apart (`belowStep`), and no suggestion at all,
   with its reason in `withheld`, when the period was cut before or the kept
   binding holds a stated share, and the reason the successor has none
-  (`successorWithheld`); it records nothing. When the stated terms extend a cut
-  term, the read names that refusal (`refusal`) and the section shows it; any
+  (`successorWithheld`), unless it states no first period; it records nothing.
+  When the stated terms extend a term in question, the read names that refusal
+  and the term's last day (`refusal`) and the section shows it; any
   other refusal of the amendment is the preview's to show. The amendment section shows the period, a field
   for each statement and a button that fills the suggested totals.
 - There is one gas ticket. A single-point trade opens as the composition of one

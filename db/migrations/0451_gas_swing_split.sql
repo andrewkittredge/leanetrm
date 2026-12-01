@@ -111,7 +111,7 @@ DECLARE fields jsonb=trading.gas_swing_split_fields(cut,successor,source);part r
  quantity constant text='^(0|[1-9][0-9]{0,23})([.][0-9]{1,18})?$';
 BEGIN
  IF jsonb_typeof(successor)='object' AND (source->>'deliveryTo')::date>(cut->>'termThrough')::date+1
- THEN RETURN jsonb_build_object('code','gas_amendment_swing_extension','field','swingRights');END IF;
+ THEN RETURN jsonb_build_object('code','gas_amendment_swing_extension','field','swingRights','through',cut->>'termThrough');END IF;
  FOR part IN SELECT * FROM(VALUES('keptSwingPeriod',kept,ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'kept','[]'))),cut->>'planningStep'),
    ('firstPeriod',successor->'firstPeriod',ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'successor','[]'))),successor->>'planningStep'))v(name,given,required,step)
  LOOP

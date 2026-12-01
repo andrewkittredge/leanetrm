@@ -9848,8 +9848,9 @@ period's first day it holds, and exactly the per-period totals and the
 changed-day count the right limits that period with, totals as exact native
 quantities. The successor states its first period's own totals and count in its
 restated right (`firstPeriod`) when that right limits delivery months and its
-swing source starts inside the cut period after the first day of a month; a
-successor limiting its whole term states its share through its own term limits.
+swing source starts inside any period in question (below) on a day other than
+the first of a month; a successor limiting its whole term states its share
+through its own term limits.
 A successor may restate the right in another shape, another limit period, total
 basis or coupling, and its own limits then apply.
 
@@ -9857,6 +9858,12 @@ The rule is decided per period over the bindings of the head revision, kept
 ones included. A coupled period of the right on a binding is in question when
 that binding governs some of its days before the effective day and the period
 runs on to the effective day or later; a per-day total alone couples nothing.
+A delivery-month period in question ends on the last swing day the binding
+holds in that month, not on the calendar month's end. A successor's right whose
+swing source starts after that day governs days the original right never
+governed, so its own limits apply to that month with no statement: a source of
+1 to 24 January cut at 20 January leaves a successor's new monthly right on a
+side from 27 January its own full January limits for 27 to 31 January.
 The successor states its first period, its own first period from its swing
 source's first day, when that source starts inside any such period, as above,
 whichever binding governs the earlier days and whichever is named: one cut now,
@@ -9874,8 +9881,8 @@ refuses with `gas_amendment_swing_split`, naming its field, as do paired totals
 less than one planning step apart on either side (D457). When such a period is
 the right's whole term and the successor's swing source runs past that term's
 last day, the amendment refuses with `gas_amendment_swing_extension`, whether
-the term is cut now or kept its share at an earlier cut: no statement yet names
-a share of a longer term, so this fails closed.
+the term is cut now or kept its share at an earlier cut, and names the term's
+last day: no statement yet names a share of a longer term, so this fails closed.
 
 `trading.gas_swing_kept_limits` records the kept binding's share with the
 amendment's revision, as fractions of its reference quantity like the right's
@@ -9911,7 +9918,9 @@ does and its swing source holds every day of the period after the kept ones, to
 the period's own last day; otherwise a remaining-term total would fill a
 partial-month field. The answer names why the successor has none
 (`successorWithheld`: `other_shape` or `other_days`), as when its first period
-lies in another period still in question. Rounded shares of totals
+lies in another period still in question. A successor that states no first
+period, such as one whose own term limits are its share, has neither a
+suggestion nor a reason. Rounded shares of totals
 close together can be less than one planning step apart, which a statement may
 not be: that side then gets no suggestion and is named in `belowStep`; nothing
 is adjusted. Where the period was already cut at the effective day there is no
