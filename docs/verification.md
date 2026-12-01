@@ -211,8 +211,80 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D499 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490 and D497 to D500 checks below qualify committed capability
 that was not yet deployed there.
+
+## Cut swing periods across a running amendment (D500)
+
+Run on 1 December 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations up to
+0448 on the tree that carries the cash-out and rights changes (0445 to 0447).
+All data is synthetic. These are local results, not production activation.
+
+The gas swing check books a January trade of 1 000 a day with daily limits of
+900 to 1 100 in steps of 100, a January total of 29 000 to 32 000 for the
+period and 10 changed days, elects 1 100 for 2 and 3 January and amends it at
+the 18 December frame from 16 January at 3.05. Without the kept binding's
+statement the amendment refuses with `gas_amendment_swing_split` on
+`keptSwingPeriod`; so it does without the successor's (`firstPeriod`), with a
+kept maximum 50 above its minimum (`keptSwingPeriod.totalMaximum`), without the
+successor's count (`firstPeriod.changeCount`) and with another period day
+(`keptSwingPeriod.periodFrom`). A kept count of one leaves the two elected
+changes infeasible: `gas_amendment_swing_feasibility`. `tickets/amend-split`
+describes 1 to 31 January with 15 of 31 days kept and suggests, for review,
+14 032.258064516129032258 and 15 483.870967741935483871 kept and
+14 967.741935483870967742 and 16 516.129032258064516129 for the successor,
+equal to an independent half-even computation; it names the changed days but
+suggests none. With 14 000 to 16 500 and 3 changes kept and 15 000 to 16 000
+and 7 for the successor the amendment is made, and its retry returns the same
+outcome. The kept binding's swing action shows 1 to 15 January under its own
+limits with two changes used, accepts a third changed day and refuses a fourth
+(`swing_feasibility`); the successor's shows 16 to 31 January under its own.
+Each binding is worth exactly a separately booked twin whose own January limits
+are its statement, with the same elections: 1 530 and 800, also at the twins'
+base, up and down values in a risk job. A January limited per day with a
+changed-day count needs only the counts; a statement of its total refuses. A
+per-day total without a count is amended with no statement.
+
+In the browser the Blotter opens the coupled trade's amendment; with 16 January
+as the effective day the ticket shows the cut January with 15 of 31 days kept
+and six empty fields. The suggestion button fills the four totals with the
+backend's figures and leaves the changed days empty; with 3 and 7 entered the
+amendment is saved as revision 2 carrying the split as entered.
+
+Managed checks resolve a stated January share and keep February's own limits,
+refuse a statement on a non-first day, one missing a count or stating a total
+the right lacks, paired totals under one step and an infeasible count, and
+admit totals exactly one step apart. A per-day total covers a kept binding's
+one day, a cut count without a share refuses valuation, and a kept binding
+valued under a stated per-period share of 1 050 equals the same binding under a
+per-day total of 1 050 and differs from a share of 1 100. The pro rata
+suggestion rounds 1 000 by 1 of 3 days to 333.333333333333333333 with
+666.666666666666666667 left, and ties to even at the 18th place.
+
+Without the change the new API check fails where the amendment refuses with
+`gas_amendment_rights`, and the managed check fails where a stated January
+share is not applied.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks, 31 browser checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,004 printed checks |
+| `tools/check_all.py --group frontend` | 2,623 of 2,633 web tests passed; the 10 failures are the deal-ticket day-quantity browser tests that fail in this container on master too |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 184 printed checks |
+
+These ran on `d9ba3d09`; this record is the only later change.
+
+Not exercised: a term-limited right cut by an amendment, a second amendment
+that cuts an already stated period again, a read at a knowledge cutoff before
+the amendment (which resolves the earlier head and so no statement), and the
+booking work of a stated first period near its numerical limits.
 
 ## Rights across a running amendment (D499)
 
