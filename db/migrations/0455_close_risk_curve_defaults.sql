@@ -1,7 +1,9 @@
 -- D504: an existing-close risk job sizes each factor's symmetric bump by a number of trading ticks, or by the default shock its
 -- curves give it at the close (D502), stated with no tick count. The managed operation resolves and pins each factor's size; a
 -- factor without one refuses the job before anything is stored. Existing profiles keep their tick policies, and generated pilot
--- closes, which pin no sizes across their phases, keep trading ticks.
+-- closes, which pin no sizes across their phases, keep trading ticks. A request that records first defaults for the curves a
+-- risk read names stores its command and outcome, so its retry returns that outcome and another command under its identity is
+-- refused.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -89,4 +91,66 @@ BEGIN
  RETURN response;
 END;$function$
 ;
+
+-- A first-defaults request (D504): the actor's command, with its curves as a set, and the outcome it returned. The curves'
+-- defaults are their own revisions, recorded by their own commands in the same transaction.
+CREATE TABLE market_data.curve_shock_first_default_requests(
+ catalog_id uuid NOT NULL REFERENCES market_data.catalogs(id),actor_id uuid NOT NULL REFERENCES security.principals(id),
+ request_id uuid NOT NULL,command jsonb NOT NULL,outcome jsonb NOT NULL,
+ PRIMARY KEY(catalog_id,actor_id,request_id),
+ CHECK(jsonb_typeof(command)='object' AND jsonb_typeof(outcome)='object')
+);
+ALTER TABLE market_data.curve_shock_first_default_requests OWNER TO openetrm_security_owner;
+ALTER TABLE market_data.curve_shock_first_default_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE market_data.curve_shock_first_default_requests FORCE ROW LEVEL SECURITY;
+CREATE POLICY internal_content ON market_data.curve_shock_first_default_requests TO openetrm_security_owner USING(true) WITH CHECK(true);
+CREATE TRIGGER immutable_record BEFORE UPDATE OR DELETE ON market_data.curve_shock_first_default_requests
+ FOR EACH ROW EXECUTE FUNCTION market_data.guard_knowledge_receipt();
+
+-- The outcome this actor's request returned, when its command is the stated one; another command under its identity is refused.
+CREATE FUNCTION security.curve_shock_first_defaults_status(catalog uuid,request uuid,command jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET TimeZone='UTC' AS $$
+DECLARE deadline timestamptz=security.curve_shock_default_authority(catalog,true);actor uuid=security.custom_curve_actor(catalog,'SealMarketDefinitions');
+ prior market_data.curve_shock_first_default_requests;
+BEGIN
+ IF actor IS NULL OR request IS NULL OR jsonb_typeof(command) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'curve_shock_default_input';END IF;
+ SELECT * INTO prior FROM market_data.curve_shock_first_default_requests r WHERE(r.catalog_id,r.actor_id,r.request_id)=(catalog,actor,request);
+ IF NOT FOUND THEN RETURN jsonb_build_object('state','not_recorded');END IF;
+ IF clock_timestamp()>=deadline THEN RAISE EXCEPTION 'curve_shock_default_denied' USING ERRCODE='42501';END IF;
+ IF prior.command<>command THEN RAISE EXCEPTION 'curve_shock_default_request_conflict';END IF;
+ RETURN jsonb_build_object('state','recorded','outcome',prior.outcome);
+END$$;
+
+-- Stores the request's command and outcome once, after its curves' commands in the same transaction. A concurrent request under
+-- the same identity waits for it: the same command returns the stored outcome, and another is refused, undoing its curves.
+CREATE FUNCTION security.record_curve_shock_first_defaults(catalog uuid,request uuid,command jsonb,outcome jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog SET TimeZone='UTC' AS $$
+DECLARE deadline timestamptz=security.curve_shock_default_authority(catalog,true);actor uuid=security.custom_curve_actor(catalog,'SealMarketDefinitions');
+ prior market_data.curve_shock_first_default_requests;
+BEGIN
+ IF actor IS NULL OR request IS NULL OR request='00000000-0000-0000-0000-000000000000'::uuid
+  OR jsonb_typeof(command) IS DISTINCT FROM 'object' OR jsonb_typeof(outcome) IS DISTINCT FROM 'object'
+  OR outcome->>'requestId' IS DISTINCT FROM request::text THEN RAISE EXCEPTION 'curve_shock_default_input';END IF;
+ PERFORM pg_advisory_xact_lock(730849102);
+ SELECT * INTO prior FROM market_data.curve_shock_first_default_requests r WHERE(r.catalog_id,r.actor_id,r.request_id)=(catalog,actor,request);
+ IF FOUND THEN
+  IF prior.command<>command THEN RAISE EXCEPTION 'curve_shock_default_request_conflict';END IF;
+  RETURN prior.outcome;
+ END IF;
+ IF clock_timestamp()>=deadline THEN RAISE EXCEPTION 'curve_shock_default_denied' USING ERRCODE='42501';END IF;
+ INSERT INTO market_data.curve_shock_first_default_requests VALUES(catalog,actor,request,command,outcome);
+ RETURN outcome;
+END$$;
+
+DO $$DECLARE f regprocedure;BEGIN
+ FOREACH f IN ARRAY ARRAY[
+  'security.curve_shock_first_defaults_status(uuid,uuid,jsonb)'::regprocedure,
+  'security.record_curve_shock_first_defaults(uuid,uuid,jsonb,jsonb)'::regprocedure
+ ] LOOP
+  EXECUTE format('ALTER FUNCTION %s OWNER TO openetrm_security_owner',f);
+  EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
+ END LOOP;
+END$$;
+GRANT EXECUTE ON FUNCTION security.curve_shock_first_defaults_status(uuid,uuid,jsonb),
+ security.record_curve_shock_first_defaults(uuid,uuid,jsonb,jsonb) TO openetrm_runtime;
 COMMIT;

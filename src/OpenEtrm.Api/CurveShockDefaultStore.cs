@@ -79,7 +79,7 @@ internal sealed class CurveShockDefaultStore(PreviewDatabase database)
         Post<CurveShockDefaultHistoryRequest,JsonElement>("/history",store.History);
         Post<CurveShockDefaultRecordRequest,JsonElement>("/record",store.Record);
         Post<CurveShockDefaultStatusRequest,JsonElement>("/status",store.Status);
-        Post<CurveShockFirstDefaultsRequest,object>("/record-first",(c,s,r,ct)=>store.RecordFirst(c,s,frame(s,r.SnapshotId),r,ct));
+        Post<CurveShockFirstDefaultsRequest,JsonElement>("/record-first",(c,s,r,ct)=>store.RecordFirst(c,s,()=>frame(s,r.SnapshotId),r,ct));
     }
 
     private async Task<DateTimeOffset> Deadline(NpgsqlConnection c,bool writing,CancellationToken ct)
@@ -177,43 +177,36 @@ internal sealed class CurveShockDefaultStore(PreviewDatabase database)
 
     /// <summary>
     /// D504: records, in one transaction, a first default of <c>Ticks</c> trading ticks from each curve's start for every stated curve
-    /// with no revision. A curve with revisions keeps its history; a custom curve needs an amount and is only named. Each curve's command
-    /// takes an identity derived from the request's, so a retry returns the first outcome and a changed retry conflicts.
+    /// with no revision. A curve with revisions keeps its history; a custom curve needs an amount and is only named. The request's
+    /// command and outcome are stored: a retry or review under its identity returns that outcome, and any other command is refused.
     /// </summary>
-    internal async Task<object> RecordFirst(NpgsqlConnection c,PreviewSession session,InputFrame frame,CurveShockFirstDefaultsRequest request,CancellationToken ct)
+    internal async Task<JsonElement> RecordFirst(NpgsqlConnection c,PreviewSession session,Func<InputFrame> close,CurveShockFirstDefaultsRequest request,CancellationToken ct)
     {
         if(request.RequestId==Guid.Empty||request.Owners.IsDefaultOrEmpty||request.Owners.Length>4096||request.Owners.Any(o=>o is null)||
             request.Owners.Distinct().Count()!=request.Owners.Length||request.Ticks is <1 or >CurveShockDefault.MaximumTicks||
             string.IsNullOrWhiteSpace(request.Reason)||request.Reason.Trim().Length>500)
             throw new MarketDataException("curve_shock_default_input","State the request identity, distinct curves, 1 to 1000 trading ticks and a reason.");
+        if(session.MarketContext is not null)
+            throw new MarketDataException("historical_read_only","Review and record first defaults from a working view.");
+        var reason=request.Reason.Trim();
+        // The curves are a set: their order does not change the command.
+        var command=Body(new{snapshotId=request.SnapshotId,owners=request.Owners.OrderBy(o=>Body(o),StringComparer.Ordinal).ToArray(),ticks=request.Ticks,reason});
         _=await Deadline(c,true,ct);
-        var (context,states)=await Opened(c,session,frame,request.Owners,ct);var at=frame.At;
-        var stated=new CurveShockDefault(CurveShockDefault.TradingTicks,null,request.Ticks);var reason=request.Reason.Trim();
-        var first=new List<CurveShockOwner>();var recorded=new List<CurveShockOwner>();var kept=new List<CurveShockOwner>();var custom=new List<CurveShockOwner>();
+        var prior=await Result(c,"SELECT security.curve_shock_first_defaults_status($1,$2,$3::jsonb)::text",ct,Catalog,request.RequestId,command);
+        // A retry returns the stored outcome, even after its close was replaced or its read expired; only a new request opens the close.
+        if(prior.Text("state")=="recorded")return prior.GetProperty("outcome");
+        var frame=close();var (context,states)=await Opened(c,session,frame,request.Owners,ct);var at=frame.At;
+        var stated=new CurveShockDefault(CurveShockDefault.TradingTicks,null,request.Ticks);
+        var first=new List<CurveShockOwner>();var kept=new List<CurveShockOwner>();var custom=new List<CurveShockOwner>();
         foreach(var state in states.DistinctBy(s=>s.Owner))
-        {
-            if(state.Owner is CustomCurveShockOwner){custom.Add(state.Owner);continue;}
-            var status=await Result(c,"SELECT security.curve_shock_default_status($1,$2)::text",ct,Catalog,Operation(request.RequestId,state.Owner));
-            if(status.Text("state")!="recorded"){(state.HeadRevision==0?first:kept).Add(state.Owner);continue;}
-            // This request already recorded the curve. The owner, revision and start are fixed by the derived identity; a preview that
-            // changes the ticks or reason conflicts, as recording it would.
-            var prior=status.GetProperty("command");
-            if(!request.Record&&(prior.GetProperty("default").GetProperty("ticks").GetInt32()!=request.Ticks||prior.Text("reason")!=reason))
-                throw new MarketDataException("curve_shock_default_request_conflict",Refusal("curve_shock_default_request_conflict"));
-            recorded.Add(state.Owner);
-        }
-        // All or none: a request that recorded curves would have recorded every curve it stated with no revision then.
-        if(recorded.Count>0&&first.Count>0)
-            throw new MarketDataException("curve_shock_default_request_conflict",Refusal("curve_shock_default_request_conflict"));
-        if(request.Record)
-        {
-            // A curve this request already recorded is replayed: the database returns its first outcome, or refuses a changed command.
-            foreach(var owner in recorded.Concat(first))
-                await Record(c,session,new(context,at,new(Operation(request.RequestId,owner),owner,0,stated,null,reason)),ct);
-            recorded.AddRange(first);first.Clear();
-        }
-        return new{requestId=request.RequestId,ticks=request.Ticks,recorded=await Labels(c,request.Record?recorded:[],ct),
-            wouldRecord=await Labels(c,request.Record?[]:[..recorded,..first],ct),keptWithRevisions=await Labels(c,kept,ct),customNeedingAmount=await Labels(c,custom,ct)};
+            (state.Owner is CustomCurveShockOwner?custom:state.HeadRevision==0?first:kept).Add(state.Owner);
+        var outcome=new{requestId=request.RequestId,ticks=request.Ticks,recorded=await Labels(c,request.Record?first:[],ct),
+            wouldRecord=await Labels(c,request.Record?[]:first,ct),keptWithRevisions=await Labels(c,kept,ct),customNeedingAmount=await Labels(c,custom,ct)};
+        if(!request.Record)return JsonSerializer.SerializeToElement(outcome,Json);
+        foreach(var owner in first)
+            await Record(c,session,new(context,at,new(Operation(request.RequestId,owner),owner,0,stated,null,reason)),ct);
+        return await Result(c,"SELECT security.record_curve_shock_first_defaults($1,$2,$3::jsonb,$4::jsonb)::text",ct,
+            Catalog,request.RequestId,command,Body(outcome));
     }
     private static Guid Operation(Guid request,CurveShockOwner owner)=>AgentTools.NameUuid(request,"curve-shock-first-default:"+Body(owner));
     // Each curve by its code, and a definition or custom-curve version by its code and version.

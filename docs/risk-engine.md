@@ -279,10 +279,12 @@ close pins no sizes between its preflight and its report.
 records in one transaction a first default of the stated trading ticks, from
 each curve's start and with the stated reason, for every stated curve with no
 revision; a curve with revisions keeps them and a custom curve is only named.
-Without `record` it returns the exact curves it would record. Each curve's
-command takes an identity derived from the request's: a retry returns the first
-outcome, and a review or record that changes the ticks or reason under a request
-identity that already recorded is refused with `409`. The Risk view's
+Without `record` it returns the exact curves it would record. A recorded
+request stores its command (the close, the curves as a set, the ticks and the
+reason) with its outcome, and each curve's default takes a command identity
+derived from the request's. A retry or review under that identity returns the
+stored outcome without reopening the close; any other command under it is
+refused with `409`. It needs a working view. The Risk view's
 curve-default table reviews and records the curves its targets are priced from
 that state none, and `tools/curve_shock_backfill.py` calls it against a preview.
 

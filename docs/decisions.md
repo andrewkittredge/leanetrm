@@ -9955,8 +9955,11 @@ first default of a stated number of trading ticks, from each curve's start and
 with a stated reason, for every stated curve that has never had a revision. A
 curve with revisions keeps its own history, and a custom curve, which needs an
 amount, is only named. Without `record` it returns exactly which curves it would
-record, keep and leave; each curve's command takes an identity derived from the
-request's, so a retry returns the first outcome and a changed retry conflicts.
+record, keep and leave. A recorded request stores its command (the close, the
+curves as a set, the ticks and the reason) and its outcome, and each curve's
+default takes a command identity derived from the request's: a retry returns the
+stored outcome, even after its close is replaced, and any other command under
+the same identity is refused, whichever curves it states.
 The Risk view's curve-default table reviews and then records the curves its
 targets are priced from that state no default, `tools/curve_shock_backfill.py`
 calls the same operation against a preview, and the interactive standard preview

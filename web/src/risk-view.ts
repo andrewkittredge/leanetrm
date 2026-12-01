@@ -286,13 +286,14 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     host.hidden=!missing.ticked.length&&!missing.custom.length;backfill=undefined;
     // Recording needs market-data publishing authority, which running risk does not grant; the server decides each request.
     const record=options.canRecordShockDefaults();
-    const custom=missing.custom.length?` ${plural(missing.custom.length,'custom curve')} also need${missing.custom.length===1?'s':''} an absolute amount${record
+    const custom=missing.custom.length?`${plural(missing.custom.length,'custom curve')}${missing.ticked.length?' also':''} need${missing.custom.length===1?'s':''} an absolute amount${record
       ?`: open ${missing.custom.length===1?'its':'their'} row to state it`:''}.`:'';
-    get('risk-defaults-missing').textContent=missing.ticked.length
-      ?`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. ${record
-        ?'Review a first default for each, in trading ticks, from each curve\'s start.':'A market-data approver records their first defaults.'}${custom}`:custom.trim();
+    get('risk-defaults-missing').textContent=[...missing.ticked.length?[`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. ${record
+      ?'Review a first default for each, in trading ticks, from each curve\'s start.':'A market-data approver records their first defaults.'}`]:[],...custom?[custom]:[]].join(' ');
     get('risk-defaults-entry').hidden=!missing.ticked.length||!record;get('risk-defaults-preview').hidden=true;get('risk-defaults-backfill-status').textContent='';
     get('risk-defaults-review').onclick=()=>void options.act(()=>reviewMissing(missing.ticked));
+    // A review states the ticks and reason it was made with; changing either asks for a new review before anything is recorded.
+    for(const id of ['risk-defaults-ticks','risk-defaults-reason'])get(id).oninput=()=>{backfill=undefined;get('risk-defaults-preview').hidden=true;};
     get('risk-defaults-record').onclick=()=>void options.act(recordMissing);
   }
   /** The server says exactly which curves the command records; the same request identity then records them, or returns its first outcome. */
@@ -305,7 +306,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
       reason:get<HTMLInputElement>('risk-defaults-reason').value};
     const preview=await options.api<FirstDefaults>('curve-shock-defaults/record-first',{...body,record:false});
     backfill={body};
-    const rows=[...preview.wouldRecord.map(o=>[o.label,'Records the first default']),...preview.keptWithRevisions.map(o=>[o.label,'Keeps its own revisions']),
+    const rows=[...preview.wouldRecord.map(o=>[o.label,`Records ${plural(body.ticks,'trading tick')} from its start`]),...preview.keptWithRevisions.map(o=>[o.label,'Keeps its own revisions']),
       ...preview.customNeedingAmount.map(o=>[o.label,'Needs an absolute amount'])];
     const table=get('risk-defaults-preview-table');table.replaceChildren();
     renderDataGrid(table,'risk-defaults-preview','preview',['Curve','Outcome'],rows.map(r=>r.map(publicText)),[],()=>false,
