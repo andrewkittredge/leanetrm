@@ -461,7 +461,8 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  async function readTrade(){
   const requested=o.context(),at=JSON.stringify(requested);
   const r=await o.api<TicketTrade>('tickets/trade',{context:requested,product:o.product,...(o.opened??amendment)!},lifetime.signal);
-  if(!current()||at!==contextKey())return;
+  if(!current())return;
+  if(at!==contextKey())throw Error('The ticket context changed. Reload the ticket before continuing.');
   if(amendment&&!r.actions.amend.allowed)throw Error(r.actions.amend.reason);
   if(amendment){
    if(typeof r.definitionRevisionId!=='string'||!r.definitionRevisionId)throw Error('The amendment requires its exact retained gas definition revision.');definitionRevisionId=r.definitionRevisionId;
