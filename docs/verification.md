@@ -1,5 +1,100 @@
 # Local verification and continuous integration
 
+## Shared swing budgets across a running amendment (D504)
+
+Run on 1 December 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
+swing split (0454, D503) and this change as migration 0455. All data is
+synthetic. These are local results, not production activation.
+
+The gas swing check books the coupled January of D503 (1 000 a day, 900 to
+1 100 in steps of 100, 29 000 to 32 000 for the period, 10 changed days),
+elects 1 100 for 2 and 3 January and amends it from 16 January with the
+January terms restated unchanged. With no choice the amendment refuses with
+`gas_amendment_swing_budget` on `swingBudget`; with statements and a shared
+budget, on `sharedSwingPeriod`; with the shared budget named from 2 January,
+`gas_amendment_swing_split` on `sharedSwingPeriod.periodFrom`. The split read
+offers `stated` and `shared`. Shared, the amendment is made and its retry
+returns the same outcome. Both bindings' swing actions show 1 to 31 January
+under 29 000 to 32 000 and 10 changes with two used, and the successor's swing
+read names the shared January, 31 days of both bindings; a read pinned before
+the amendment names none, and the kept binding's position there is worth an
+uncut twin. With 900 elected on 20 January on the successor, an uncut twin of
+all January with the same three elections counts 2 870 for its swing right.
+Each binding's report states that January value, 2 870, and counts exactly
+15/31 and 16/31 of it; the two add up to 2 870 and the two present values to
+the twin's. In a risk job the bindings' base, up and down values add up to
+the twin's, and without elections each binding is worth exactly 15/31 or 16/31
+of an uncut twin in all three, up differing from down. Four more changed days
+on the kept binding and three on the successor fill the count of ten; the
+successor's command replays its first outcome, and an eleventh changed day
+refuses with `swing_feasibility` on either binding, whose actions both show ten
+used.
+
+Cut again from 20 January on the successor, the shared January offers `shared`
+alone (`cut.shared`); no choice, and a statement, refuse with
+`gas_amendment_swing_budget` (`swingBudget`, `keptSwingPeriod`). Shared, the
+three bindings count 15/31, 4/31 and 12/31 of an uncut twin's value, which they
+add up to. A successor running on to 15 February counts 16/31 of a January
+twin's value and the whole of a February twin's, and the kept binding 15/31. A
+January an earlier amendment divided by statements offers `stated` alone, and
+a shared budget refuses with `gas_amendment_swing_shared`, as do a successor
+that raises the maximum to 31 000, one that drops the right and one carrying it
+on a source from 16 to 24 January. A per-day total without a count refuses a
+shared budget with `gas_amendment_swing_split` on `sharedSwingPeriod`, a
+coupled term extended to 15 February refuses with
+`gas_amendment_swing_extension`, and a new booking or its preview carrying a
+shared budget refuses with `gas_amendment_swing_split`, as the native booking
+writer does, naming `sharedSwingPeriod`. The D503 checks pass, a cut January
+that states nothing now refusing with `gas_amendment_swing_budget`.
+
+In the browser the coupled trade's amendment asks how the cut January is held,
+with neither way chosen and no limit fields; choosing statements shows the six
+fields and the D503 flow follows. The web tests draw both budgets unchosen, the
+statement fields only for statements and the shared note only for a shared
+budget, and map the choice: nothing sent until one is chosen, a shared budget
+sent as the period alone, and statements with no choice where only they are
+offered. Managed checks resolve a kept binding's January in a shared budget
+with no stated share, refuse a successor's shared first period resolved alone,
+keep the right's own total for its February, resolve the joint January as one
+budget of the right's own total and count, and refuse a joint January missing
+a day.
+
+Before the change the new API check failed where a cut January stating nothing
+was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and
+the review checks where the shared amendment was rejected as malformed
+(`request_format`). On this change, each under a mutation: attributing the
+whole value to each binding failed where the kept binding counted 2 870 rather
+than 15/31 of it; the D503 completion proof, which knows no shared budget,
+refused the shared amendment itself (`gas_amendment_swing_feasibility`); and a
+swing read taking shared budgets from the latest revision failed the pinned
+read, which then named the shared January.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 185 printed checks |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 217 printed checks, 32 browser checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,013 printed checks |
+| `tools/check_all.py --group risk` | Passed, 1,135 printed checks |
+| `tools/check_all.py --group frontend` | 2,699 of 2,709 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+
+The gas swing check ran on `584b6922`, which adds the February check and
+otherwise changes only documentation. The others ran on `3a9ffe6b`, whose tree
+the merge of master with the swing split (`67157c4e`) leaves unchanged; this
+record is the only later change. Not exercised: a shared period valued with a nonzero
+volatility (the fixture's January and February marks are zero, so the lattice
+is not entered); a shared term right; a successor sharing a period at another
+fixed price (the twin checks restate the January terms unchanged); elections
+recorded before a second cut on the binding it cuts; a shared budget whose root
+no longer governs any of its days; the shared choice made in the browser end to
+end (the business browser check chooses statements); turning a shared budget
+into stated shares, which refuses until the owner selects a policy; and
+`--gas-swing-workload-check`, whose 365-day job stops at the 60-second worker
+limit on this container without the change too.
+
 ## Cut swing periods across a running amendment (D503)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
