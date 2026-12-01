@@ -478,7 +478,7 @@ month the effective day cuts is settled once by each binding, for its own days:
 settles, which a trade with one binding may omit. Settled cash for a day on or
 after the effective day refuses the amendment as any recorded payment does.
 
-Exercise and daily quantity rights run on across an amendment (D499). Each
+Exercise and daily quantity rights run on across an amendment (D500). Each
 binding keeps the exercise groups and swing days its coverage holds, with their
 elections, and records new elections only for them; the successor's restated
 right takes the days its own schedule derives from the effective day. A

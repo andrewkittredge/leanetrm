@@ -213,14 +213,14 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D499 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D500 checks below qualify committed capability
 that was not yet deployed there.
 
-## Rights across a running amendment (D499)
+## Rights across a running amendment (D500)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445, 0446
-and 0448. All data is synthetic. These are local results, not
+and 0450. All data is synthetic. These are local results, not
 production activation.
 
 The gas swing check books a January trade of 1 000 a day with a daily-only
@@ -294,7 +294,7 @@ cutoff it was recorded at, where its binding is the head's.
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These ran on the tree with migrations 0440 to 0447 under their earlier numbers (this change as 0447, before master took 0447) and master at `c47bbd36`.
+These ran on the tree with migrations 0440 to 0447, this change then numbered 0447, and master at `c47bbd36`. It is now 0450 and D500: master took 0447, and open integration PR #424 reserves 0448, 0449 and D499.
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row

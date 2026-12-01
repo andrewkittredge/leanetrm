@@ -27,7 +27,7 @@ public sealed record ExerciseRight(
 {
     internal bool Cuts(DeliveryDayCoverage coverage) => Groups.Any(group => coverage.Cuts(group.From, group.To));
 
-    // The groups a binding governs (D499): those its coverage holds. A group the coverage cuts refuses.
+    // The groups a binding governs (D500): those its coverage holds. A group the coverage cuts refuses.
     internal ExerciseRight Governed(DeliveryDayCoverage? coverage) => coverage is null ? this :
         Cuts(coverage) ? throw DeliveryDayCoverage.CutRight() : this with { Groups = [..Groups.Where(group => coverage.Contains(group.From))] };
 }

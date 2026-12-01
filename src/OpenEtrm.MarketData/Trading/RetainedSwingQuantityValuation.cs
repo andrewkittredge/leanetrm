@@ -22,7 +22,7 @@ internal sealed class RetainedSwingQuantityValuation
         .Select(d => (DateTimeOffset?)d.Day.ExerciseAt).FirstOrDefault();
 
     // A binding values the days its coverage holds, with their elections, and holds nothing of a right whose days it does not
-    // govern (D499). Its entries still state every other source day's contract quantity, which fixes the share of a payment
+    // govern (D500). Its entries still state every other source day's contract quantity, which fixes the share of a payment
     // over days on both sides of the coverage.
     internal static RetainedSwingQuantityValuation? Governing(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at) =>
         right.Governed(held.Coverage) is {} governed ? new(governed, held, at) : null;

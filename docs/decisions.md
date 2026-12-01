@@ -9744,7 +9744,7 @@ bindings. Limiting a read that names no binding to the trade's own accounts:
 D480 keeps that read unchanged, and an imbalance transfer may name a
 counterparty's account of another trade.
 
-## D499 — Exercise and daily quantity rights carry across a running amendment
+## D500 — Exercise and daily quantity rights carry across a running amendment
 
 Extends D448, D457, D470 and D497. Policy selected by the owner on 2026-11-30.
 A running amendment no longer refuses a trade because it has an exercise right,
