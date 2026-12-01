@@ -153,7 +153,7 @@ internal sealed class SwapLifecycleActions(PreviewDatabase database,Func<Guid,In
         foreach(var r in rows.Where(r=>target is null||target.BindingId==r.Id("binding_id")))
         foreach(var action in new[]{"swap.determine","swap.payment"})
         {
-            var profiles=await PreviewDatabase.Rows(connection,"SELECT row_to_json(v)::text FROM(SELECT DISTINCT ON(p.id) p.*,s.from_at,s.until_at,lifecycle.swap_profile_occurrence(p.catalog_id,p.id,p.revision) occurrence_id FROM lifecycle.swap_profiles p JOIN lifecycle.action_policies s ON(s.catalog_id,s.id,s.revision)=(p.catalog_id,p.policy_id,p.policy_revision) WHERE(p.catalog_id,p.trade_id,p.action)=($1,$2,$3) ORDER BY p.id,p.revision DESC)v",[Catalog,r.Id("trade_id"),action],ct);
+            var profiles=await PreviewDatabase.Rows(connection,"SELECT row_to_json(v)::text FROM(SELECT DISTINCT ON(p.id) p.*,s.from_at,s.until_at,lifecycle.swap_profile_occurrence(p.catalog_id,p.id,p.revision) occurrence_id FROM lifecycle.swap_profiles p JOIN trading.swap_trade_revisions origin ON(origin.catalog_id,origin.trade_id,origin.revision)=(p.catalog_id,p.trade_id,p.origin_revision) JOIN lifecycle.action_policies s ON(s.catalog_id,s.id,s.revision)=(p.catalog_id,p.policy_id,p.policy_revision) WHERE(p.catalog_id,p.trade_id,p.action)=($1,$2,$3) ORDER BY p.id,p.revision DESC)v",[Catalog,r.Id("trade_id"),action],ct);
             foreach(var profile in profiles.IsEmpty?new JsonElement?[]{null}:profiles.Select(p=>(JsonElement?)p))
             {
             var reason=profile is null?"lifecycle_configuration_required":context.SnapshotId is null?"lifecycle_selection_required":null;

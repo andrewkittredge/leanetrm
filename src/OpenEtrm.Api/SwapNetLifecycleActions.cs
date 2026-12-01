@@ -118,7 +118,7 @@ internal sealed class SwapNetLifecycleActions(PreviewDatabase database,Func<Guid
         var offers=ImmutableArray.CreateBuilder<LifecycleActionOffer>();
         foreach(var row in rows.Where(r=>target is null||r.Id("binding_id")==target.BindingId))
         {
-            var profiles=await PreviewDatabase.Rows(connection,"SELECT row_to_json(v)::text FROM(SELECT DISTINCT ON(p.id)p.*,a.from_at,a.until_at FROM lifecycle.swap_net_profiles p JOIN lifecycle.action_policies a ON(a.catalog_id,a.id,a.revision)=(p.catalog_id,p.policy_id,p.policy_revision) WHERE(p.catalog_id,p.trade_id)=($1,$2) ORDER BY p.id,p.revision DESC)v",[Catalog,row.Id("trade_id")],ct);
+            var profiles=await PreviewDatabase.Rows(connection,"SELECT row_to_json(v)::text FROM(SELECT DISTINCT ON(p.id)p.*,a.from_at,a.until_at FROM lifecycle.swap_net_profiles p JOIN trading.swap_trade_revisions origin ON(origin.catalog_id,origin.trade_id,origin.revision)=(p.catalog_id,p.trade_id,p.origin_revision) JOIN lifecycle.action_policies a ON(a.catalog_id,a.id,a.revision)=(p.catalog_id,p.policy_id,p.policy_revision) WHERE(p.catalog_id,p.trade_id)=($1,$2) ORDER BY p.id,p.revision DESC)v",[Catalog,row.Id("trade_id")],ct);
             foreach(var profile in profiles.IsEmpty?new JsonElement?[]{null}:profiles.Select(p=>(JsonElement?)p))
             {
                 var reason=profile is null?"lifecycle_configuration_required":context.SnapshotId is null?"lifecycle_selection_required":null;
