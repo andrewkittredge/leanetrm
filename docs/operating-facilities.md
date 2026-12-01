@@ -226,7 +226,7 @@ meter evidence. Run from the repository with Python 3.12+, stock PostgreSQL 19
 and the SDK pinned by `global.json`, supplying their installed binary paths:
 
 ```sh
-python3 tools/run_preview.py \
+python3 -m tools.run_preview \
   --pg-bin /path/to/postgresql/bin \
   --dotnet /path/to/dotnet \
   --structured-power-check

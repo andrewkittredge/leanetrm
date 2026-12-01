@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from gas_park_loan_fixture import literal
+from tools.gas_park_loan_fixture import literal
 
 PROFILE = "physical_gas_park_loan_balance_time_v1"
 

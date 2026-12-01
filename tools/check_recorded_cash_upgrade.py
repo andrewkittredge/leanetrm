@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from check_reference_editing import main
-from exchange_fixture import fixture, remap
-from preview_fixture import catalogue_fixture, trade_booking
+from tools.check_reference_editing import main
+from tools.exchange_fixture import fixture, remap
+from tools.preview_fixture import catalogue_fixture, trade_booking
 
 
 def qualification():
@@ -20,7 +20,7 @@ def qualification():
                 "CREATE ROLE preview_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_runtime;"
                 "CREATE ROLE preview_authenticator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_authenticator;"
             )
-            from seed_fixture_market import load_market
+            from tools.seed_fixture_market import load_market
 
             query(reference)
             security = load_market(query, market, security, manifest)

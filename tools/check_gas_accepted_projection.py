@@ -8,10 +8,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_cashout_projection import upgrade_checks as cashout_upgrade
-from check_gas_owned_holdings import checks as owned_checks
-from check_reference_editing import main
-from owned_process import stop_owned_groups
+from tools.check_gas_cashout_projection import upgrade_checks as cashout_upgrade
+from tools.check_gas_owned_holdings import checks as owned_checks
+from tools.check_reference_editing import main
+from tools.owned_process import stop_owned_groups
 
 SIGNATURES = (
     "security.configure_gas_owned_projection(uuid,uuid,text,uuid,jsonb,timestamptz,uuid,boolean)",
@@ -47,7 +47,7 @@ def upgrade_checks(query, migration):
         before[signature] = query(
             f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;"
         )
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,
@@ -56,7 +56,7 @@ def upgrade_checks(query, migration):
         guard="gas_accepted_projection_upgrade",
         signatures=SIGNATURES,
     )
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     changes = []
     for signature in SIGNATURES:
@@ -247,7 +247,7 @@ def accepted_checks(query, manifest, fixture):
         binding["revision"],
     )
     # Establish exact worker rights before capture/submission pins the epoch.
-    from check_risk_jobs_db import provision_worker
+    from tools.check_risk_jobs_db import provision_worker
 
     login = "synthetic_accepted_gas_worker"
     provision_worker(query, manifest, login)

@@ -1,13 +1,10 @@
 """The required route qualifier never silently drops its managed consumer."""
 
 import os
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from gas_transport_route_managed import checkpoint
+from tools.gas_transport_route_managed import checkpoint
 
 
 class RouteQualificationTests(unittest.TestCase):

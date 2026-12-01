@@ -5,7 +5,7 @@ from fractions import Fraction
 from math import isqrt
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import literal
+from tools.gas_transport_capacity_fixture import literal
 
 
 def cancelling_rates(f):

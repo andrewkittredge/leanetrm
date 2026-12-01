@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from uuid import UUID, uuid5
 
-from preview_client import PreviewClient
-from preview_fixture import (
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import (
     CAT,
     REV,
     WORKSPACE,

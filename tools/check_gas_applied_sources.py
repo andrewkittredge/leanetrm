@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as owned_checks
-from check_reference_editing import main
+from tools.check_gas_owned_holdings import checks as owned_checks
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest):

@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
-from exact_values import fraction
-from preview_client import PreviewClient, initial_frame
+from tools.exact_values import fraction
+from tools.preview_client import PreviewClient, initial_frame
 
 FACILITIES, TRADES = "physical/power-facilities/", "physical/power-trades/"
 # The preview's built-in people hold one role each; every other role gets a person created for it.

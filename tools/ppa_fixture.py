@@ -3,9 +3,9 @@
 from copy import deepcopy
 from datetime import UTC, datetime
 
-from demo_date_plan import declare_outside_plan
-from interval_curve_fixture import EDITOR, MARKED, SHAPED
-from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
+from tools.demo_date_plan import declare_outside_plan
+from tools.interval_curve_fixture import EDITOR, MARKED, SHAPED
+from tools.preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 ASSETS = ("test_asset_a", "test_asset_b")
 FROM, SWITCH, TO = (

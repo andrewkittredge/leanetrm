@@ -4,8 +4,8 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from check_gas_fee_existing_origins import _state as gas_state
-from check_gas_fee_existing_origins import _tables as gas_tables
+from tools.check_gas_fee_existing_origins import _state as gas_state
+from tools.check_gas_fee_existing_origins import _tables as gas_tables
 
 
 def checks(query, manifest, state):

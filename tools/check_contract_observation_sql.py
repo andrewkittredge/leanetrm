@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 from datetime import date, timedelta
 
-from preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE, R, identity
+from tools.preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE, R, identity
 
 PREFIX_CONTRACT = identity("5", 879001)
 PREFIX_SERIES = identity("9", 879001)
@@ -98,7 +98,7 @@ def run(c, context, template, query):
 
     # The exception subtransaction also rolls back any payment-rule interning
     # if the unpatched preparer mistakenly admits this source.
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     runtime_query(
         query,

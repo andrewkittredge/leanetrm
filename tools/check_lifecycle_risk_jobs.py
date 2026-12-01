@@ -6,11 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from close_session_fixture import sql_session
-from preview_fixture import catalogue_fixture, trading_fixture
-from role_fixture import hold_without, person
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.close_session_fixture import sql_session
+from tools.preview_fixture import catalogue_fixture, trading_fixture
+from tools.role_fixture import hold_without, person
 
 HELPERS = (
     "risk.worker()",
@@ -80,7 +80,7 @@ def before_migration(query, migration):
     if migration.name != "0278_economic_lifecycle_risk_jobs.sql":
         return
     _before.update(helper_metadata(query))
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,
@@ -453,8 +453,8 @@ def checks(query, manifest, read_policy_checks=None):
             for day in calendar["businessDates"]
         ],
     }
-    from check_workspace_clock import capture_fixture_clock
-    from native_read_transport import captured_input
+    from tools.check_workspace_clock import capture_fixture_clock
+    from tools.native_read_transport import captured_input
 
     inputs = captured_input(query, context)
     capture = capture_fixture_clock(

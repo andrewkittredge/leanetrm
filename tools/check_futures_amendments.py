@@ -6,11 +6,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
+from tools.preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
 
 
 def run_checks(url, query, manifest, psql, environment):
-    from preview_client import PreviewClient
+    from tools.preview_client import PreviewClient
 
     Client = lambda: PreviewClient(url)
     passed = 0

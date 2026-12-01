@@ -4,7 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     Contexts,
     check_guard,
     expect,

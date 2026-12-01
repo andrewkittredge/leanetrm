@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from uuid import UUID
 
-from check_booked_side_programs import runtime_query
-from native_read_transport import select_context_inputs
+from tools.check_booked_side_programs import runtime_query
+from tools.native_read_transport import select_context_inputs
 
 
 def run_checks(client, query, manifest):

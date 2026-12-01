@@ -8,9 +8,9 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from assistant_context import check_guard, migration_body
-from check_booked_side_programs import capture_context, runtime_query
-from gas_in_term_fixture import (
+from tools.assistant_context import check_guard, migration_body
+from tools.check_booked_side_programs import capture_context, runtime_query
+from tools.gas_in_term_fixture import (
     ADMINISTRATOR,
     BOOK_ONLY_ADMINISTRATOR,
     CLOSE,
@@ -25,13 +25,13 @@ from gas_in_term_fixture import (
     published_at,
     trade,
 )
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def select_captured_inputs(client, query, identifier):
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     source = captured_input(query, identifier)
     selected = client.call(
@@ -546,7 +546,9 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
         revision["paymentId"],
         load,
     )
-    from check_gas_running_amendment import valuation_checks as running_amendment_value
+    from tools.check_gas_running_amendment import (
+        valuation_checks as running_amendment_value,
+    )
 
     running_amendment_value(
         c,
@@ -942,7 +944,7 @@ def valuation_checks(
         ],
     }
     result = c.call("portfolio/risk", request)
-    from check_portfolio_risk import financial
+    from tools.check_portfolio_risk import financial
 
     job = c.call("portfolio/risk/jobs", {"requestId": str(uuid4()), "request": request})
     run_worker()

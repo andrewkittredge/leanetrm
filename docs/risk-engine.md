@@ -548,7 +548,7 @@ repricing oracles; these do not establish production capacity.
 The isolated verification entry point is:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/stock-postgres/bin \
+python3 -m tools.run_preview --pg-bin /path/to/stock-postgres/bin \
   --dotnet /path/to/pinned-sdk/dotnet --risk-jobs-check \
   --browser-check --browser /path/to/chromium
 ```

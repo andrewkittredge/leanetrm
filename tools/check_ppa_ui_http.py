@@ -4,10 +4,10 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_ppa_bookings_http import profile_terms
-from exact_values import fraction
-from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from tools.check_ppa_bookings_http import profile_terms
+from tools.exact_values import fraction
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import trade_booking
 
 
 def run_checks(url, query, manifest, **_):
@@ -456,7 +456,7 @@ def run_checks(url, query, manifest, **_):
         "PASS PPA UI: exact DST schedule detail pages, units and price provenance",
         flush=True,
     )
-    from check_side_schedule_inspection import check_ppa
+    from tools.check_side_schedule_inspection import check_ppa
 
     check_ppa(client, frame, trade, binding, rows)
     old = cutoff()
@@ -568,8 +568,8 @@ def run_checks(url, query, manifest, **_):
         "PASS PPA UI: mixed bundle directory and selected-reference inspection authorization",
         flush=True,
     )
-    from benchmark_ppa_http import HttpFixture
-    from benchmark_ppa_http import terms as volume_terms
+    from tools.benchmark_ppa_http import HttpFixture
+    from tools.benchmark_ppa_http import terms as volume_terms
 
     volume_fixture = HttpFixture(url, manifest, frame)
     volume_fixture.heads = {
@@ -640,8 +640,8 @@ def run_checks(url, query, manifest, **_):
         flush=True,
     )
     # Retained overdue balances and certificate holdings for the browser's read-only inspection.
-    from exact_values import instant
-    from power_collection_fixture import Collector
+    from tools.exact_values import instant
+    from tools.power_collection_fixture import Collector
 
     source = manifest["intervalCurves"]["source"]
     collector = Collector(

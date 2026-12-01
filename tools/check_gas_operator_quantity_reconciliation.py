@@ -8,8 +8,8 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as owned_checks
-from check_reference_editing import main
+from tools.check_gas_owned_holdings import checks as owned_checks
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest, after_writer=None, *, after_counterparts=None):
@@ -380,7 +380,7 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
         "PASS operator use choices: exact native ordinary eligibility at the selected clock; future/linked facts retained for review and capacity",
         flush=True,
     )
-    from gas_operator_source_authority import checks as source_authority
+    from tools.gas_operator_source_authority import checks as source_authority
 
     source_authority(query, call, read, manifest, claim["id"], capture())
     # Cashout documents allocate quantity through settlements, whereas physical
@@ -664,7 +664,7 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
         "cashoutTerms": terms,
         "counterpartCases": [{"claimId": positive["id"]}, {"claimId": debt["id"]}],
     }
-    from gas_operator_cashout_cases import checks as cashout_checks
+    from tools.gas_operator_cashout_cases import checks as cashout_checks
 
     packet["cashoutCases"] = cashout_checks(
         query, manifest, call, capture, read, record, amend, packet
@@ -708,23 +708,25 @@ def checks(query, manifest, after_writer=None, *, after_counterparts=None):
     )
     if after_writer is not None:
         after_writer(query, manifest, call, capture, read, record, amend, packet)
-    from gas_operator_remaining_proofs import checks as remaining_proofs
+    from tools.gas_operator_remaining_proofs import checks as remaining_proofs
 
     remaining_proofs(query, manifest, call, capture, read, record, amend, packet)
-    from gas_operator_seal_cases import checks as seal_checks
+    from tools.gas_operator_seal_cases import checks as seal_checks
 
     seal_checks(query, manifest, call, capture, read, record, amend, packet)
-    from gas_operator_counterpart_cases import checks as counterpart_checks
+    from tools.gas_operator_counterpart_cases import checks as counterpart_checks
 
     packet["counterpartCases"] = counterpart_checks(
         query, manifest, call, capture, read, record, amend, packet
     )
     if after_counterparts is not None:
         after_counterparts(query, manifest, call, capture, read, record, amend, packet)
-    from gas_operator_ordinary_use_cases import checks as ordinary_checks
+    from tools.gas_operator_ordinary_use_cases import checks as ordinary_checks
 
     ordinary_checks(query, manifest, call, capture, read, record, amend, packet)
-    from gas_operator_native_continuation_cases import checks as native_continuation
+    from tools.gas_operator_native_continuation_cases import (
+        checks as native_continuation,
+    )
 
     native_continuation(query, manifest, call, capture, read, record, amend, packet)
     return packet

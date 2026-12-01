@@ -6,8 +6,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from assistant_context import Contexts
-from preview_client import PreviewClient
+from tools.assistant_context import Contexts
+from tools.preview_client import PreviewClient
 
 
 def run_checks(query, manifest, psql, environment, close_id, context):

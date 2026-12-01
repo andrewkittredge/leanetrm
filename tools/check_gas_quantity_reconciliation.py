@@ -5,14 +5,14 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from check_gas_physical_known import checks as known_checks
-from check_gas_physical_known import fixture
-from check_gas_physical_known import upgrade_checks as known_upgrade_checks
-from check_gas_quantity_reconciliation_cases import checks as allocation_checks
-from check_gas_quantity_reconciliation_cases import (
+from tools.check_gas_physical_known import checks as known_checks
+from tools.check_gas_physical_known import fixture
+from tools.check_gas_physical_known import upgrade_checks as known_upgrade_checks
+from tools.check_gas_quantity_reconciliation_cases import checks as allocation_checks
+from tools.check_gas_quantity_reconciliation_cases import (
     upgrade_checks as quantity_upgrade_checks,
 )
-from check_reference_editing import main
+from tools.check_reference_editing import main
 
 
 def upgrade_checks(query, migration):

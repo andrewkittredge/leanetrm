@@ -2,11 +2,11 @@
 
 from uuid import uuid4
 
-from gas_transport_financial_fixture import literal
+from tools.gas_transport_financial_fixture import literal
 
 
 def source_and_seals(f, booking, outcome, rejected):
-    from gas_transport_financial_managed import value
+    from tools.gas_transport_financial_managed import value
 
     trade = outcome["tradeId"]
     before = f.capture()

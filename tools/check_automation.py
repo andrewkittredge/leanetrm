@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
-from authority_wait import lock_holder
+from tools.authority_wait import lock_holder
 
 ROOT = Path(__file__).resolve().parents[1]
 

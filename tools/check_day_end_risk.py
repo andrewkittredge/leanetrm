@@ -97,7 +97,7 @@ def run_checks(c, query, scope, catalog, original_history, statistical, run_work
     average = sum(moves) / len(moves)
     covariance = sum((m - average) ** 2 for m in moves) / (len(moves) - 1)
     assert Fraction(direct["result"]["calibration"]["covariance"][0][0]) == covariance
-    from check_parametric_risk import exact_amounts
+    from tools.check_parametric_risk import exact_amounts
 
     summary = exact_amounts(c.call("portfolio/risk/parametric/summary", body))
     assert [f["sessionPriceTypes"] for f in summary["factors"]] == [

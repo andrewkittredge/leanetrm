@@ -150,14 +150,14 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "PostgreSQL major upgrade and retained history",
-        [sys.executable, "tools/check_postgresql_upgrade.py"],
+        [sys.executable, "-m", "tools.check_postgresql_upgrade"],
         suite="recovery",
     )
     check(
         "independent settlement specification",
         [sys.executable, "-m", "unittest", "discover", "-s", "specs/settlement", "-v"],
     )
-    check("standalone dependencies", [sys.executable, "tools/check_standalone.py"])
+    check("standalone dependencies", [sys.executable, "-m", "tools.check_standalone"])
     if group in ("all", "reference", "trading"):
         regional_group = "reference" if group == "all" else group
         check(
@@ -180,7 +180,7 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
             ],
             suite=regional_group,
         )
-    check("owned process cleanup", [sys.executable, "tools/check_owned_process.py"])
+    check("owned process cleanup", [sys.executable, "-m", "tools.check_owned_process"])
     check(
         "owned browser readiness",
         [
@@ -284,7 +284,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "independent Monte Carlo generator and quantile intervals",
         [
             sys.executable,
-            "tools/check_monte_carlo_numerics.py",
+            "-m",
+            "tools.check_monte_carlo_numerics",
             "--dotnet",
             str(dotnet),
         ],
@@ -294,7 +295,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "independent gas swing finite-grid and analytic references",
         [
             sys.executable,
-            "tools/check_gas_swing_unit_numerics.py",
+            "-m",
+            "tools.check_gas_swing_unit_numerics",
             "--dotnet",
             str(dotnet),
         ],
@@ -315,7 +317,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "isolated database login boundaries",
         [
             sys.executable,
-            "tools/check_database_login_boundaries.py",
+            "-m",
+            "tools.check_database_login_boundaries",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -406,7 +409,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "owned automation database",
         [
             sys.executable,
-            "tools/check_automation.py",
+            "-m",
+            "tools.check_automation",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -416,19 +420,26 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "owned operating settings database",
-        [sys.executable, "tools/check_operating_settings.py", "--pg-bin", str(pg_bin)],
+        [
+            sys.executable,
+            "-m",
+            "tools.check_operating_settings",
+            "--pg-bin",
+            str(pg_bin),
+        ],
         suite="database",
     )
     check(
         "owned issue report database",
-        [sys.executable, "tools/check_issue_reports.py", "--pg-bin", str(pg_bin)],
+        [sys.executable, "-m", "tools.check_issue_reports", "--pg-bin", str(pg_bin)],
         suite="database",
     )
     check(
         "owned operating facility versions",
         [
             sys.executable,
-            "tools/check_operating_facilities.py",
+            "-m",
+            "tools.check_operating_facilities",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -453,14 +464,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     ):
         check(
             label,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="physical",
         )
     check(
         "native volatility-fit admission expiry",
         [
             sys.executable,
-            "tools/check_vol_surface_admission_expiry.py",
+            "-m",
+            "tools.check_vol_surface_admission_expiry",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -468,19 +480,26 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "owned reference metadata database",
-        [sys.executable, "tools/check_reference_editing.py", "--pg-bin", str(pg_bin)],
+        [
+            sys.executable,
+            "-m",
+            "tools.check_reference_editing",
+            "--pg-bin",
+            str(pg_bin),
+        ],
         suite="database",
     )
     check(
         "price index display authorization",
-        [sys.executable, "tools/check_index_display.py", "--pg-bin", str(pg_bin)],
+        [sys.executable, "-m", "tools.check_index_display", "--pg-bin", str(pg_bin)],
         suite="database",
     )
     check(
         "populated price index display upgrade",
         [
             sys.executable,
-            "tools/check_index_display_upgrade.py",
+            "-m",
+            "tools.check_index_display_upgrade",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -488,19 +507,26 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "populated payment-day program upgrade",
-        [sys.executable, "tools/check_payment_day_upgrade.py", "--pg-bin", str(pg_bin)],
+        [
+            sys.executable,
+            "-m",
+            "tools.check_payment_day_upgrade",
+            "--pg-bin",
+            str(pg_bin),
+        ],
         suite="database",
     )
     check(
         "calendar migration helper contracts",
-        [sys.executable, "tools/check_calendar_upgrade.py", "--pg-bin", str(pg_bin)],
+        [sys.executable, "-m", "tools.check_calendar_upgrade", "--pg-bin", str(pg_bin)],
         suite="database",
     )
     check(
         "native Side calendar bindings",
         [
             sys.executable,
-            "tools/check_side_calendar_policies.py",
+            "-m",
+            "tools.check_side_calendar_policies",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -510,7 +536,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "recorded cash upgrade over existing option bookings",
         [
             sys.executable,
-            "tools/check_recorded_cash_upgrade.py",
+            "-m",
+            "tools.check_recorded_cash_upgrade",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -522,7 +549,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
             "owned futures margin " + part,
             [
                 sys.executable,
-                f"tools/check_futures_margin_{part}.py",
+                "-m",
+                f"tools.check_futures_margin_{part}",
                 "--pg-bin",
                 str(pg_bin),
             ],
@@ -532,7 +560,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "explicit trading business dates and command source admission",
         [
             sys.executable,
-            "tools/check_trading_business_date.py",
+            "-m",
+            "tools.check_trading_business_date",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -645,7 +674,7 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     ):
         check(
             label,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="lifecycle",
         )
     for helper, label in (
@@ -679,7 +708,7 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     ):
         check(
             label,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="portfolio",
         )
     for helper, label in (
@@ -782,14 +811,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     ):
         check(
             label,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="gas-native",
         )
     check(
         "populated cash-out binding upgrade and legacy settlement replay",
         [
             sys.executable,
-            "tools/check_gas_cashout_upgrade.py",
+            "-m",
+            "tools.check_gas_cashout_upgrade",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -815,7 +845,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
             label,
             [
                 sys.executable,
-                f"tools/{helper}.py",
+                "-m",
+                f"tools.{helper}",
                 "--pg-bin",
                 str(pg_bin),
                 "--dotnet",
@@ -842,7 +873,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
             helper,
             [
                 sys.executable,
-                f"tools/{helper}.py",
+                "-m",
+                f"tools.{helper}",
                 "--pg-bin",
                 str(pg_bin),
                 "--dotnet",
@@ -857,7 +889,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "foreign custody operations without owned-gas or bank-payment authority",
         [
             sys.executable,
-            "tools/check_gas_park_custody_browser.py",
+            "-m",
+            "tools.check_gas_park_custody_browser",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -987,14 +1020,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         )
     check(
         "fresh storage native and managed source allocation",
-        [sys.executable, "tools/check_storage_facility.py", "--pg-bin", str(pg_bin)],
+        [sys.executable, "-m", "tools.check_storage_facility", "--pg-bin", str(pg_bin)],
         suite="physical",
     )
     check(
         "physical facility authoring and measured activity in the application",
         [
             sys.executable,
-            "tools/check_storage_facility_browser.py",
+            "-m",
+            "tools.check_storage_facility_browser",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -1011,14 +1045,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     ):
         check(
             helper,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="physical",
         )
     check(
         "commercial Transport capacity operations in the application",
         [
             sys.executable,
-            "tools/check_gas_transport_capacity_browser.py",
+            "-m",
+            "tools.check_gas_transport_capacity_browser",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -1032,14 +1067,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     for helper in ("check_gas_transport_route", "check_gas_transport_route_upgrade"):
         check(
             helper,
-            [sys.executable, f"tools/{helper}.py", "--pg-bin", str(pg_bin)],
+            [sys.executable, "-m", f"tools.{helper}", "--pg-bin", str(pg_bin)],
             suite="physical",
         )
     check(
         "retained chosen Transport routes in the application",
         [
             sys.executable,
-            "tools/check_gas_transport_route_browser.py",
+            "-m",
+            "tools.check_gas_transport_route_browser",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -1052,14 +1088,21 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "native delivery fulfillment relationships",
-        [sys.executable, "tools/check_delivery_workbench.py", "--pg-bin", str(pg_bin)],
+        [
+            sys.executable,
+            "-m",
+            "tools.check_delivery_workbench",
+            "--pg-bin",
+            str(pg_bin),
+        ],
         suite="physical",
     )
     check(
         "shared gas and crude delivery workbench in the application",
         [
             sys.executable,
-            "tools/check_delivery_workbench_http.py",
+            "-m",
+            "tools.check_delivery_workbench_http",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -1075,7 +1118,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
             "native " + kind + " option models in the application",
             [
                 sys.executable,
-                "tools/check_lifecycle_valuation_browser.py",
+                "-m",
+                "tools.check_lifecycle_valuation_browser",
                 "--pg-bin",
                 str(pg_bin),
                 "--dotnet",
@@ -1118,7 +1162,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "exact runtime temporal sources and claimed worker replay",
         [
             sys.executable,
-            "tools/check_context_resolution.py",
+            "-m",
+            "tools.check_context_resolution",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",
@@ -1130,7 +1175,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "historical populated recorded-close migration",
         [
             sys.executable,
-            "tools/check_context_resolution.py",
+            "-m",
+            "tools.check_context_resolution",
             "--upgrade-existing-close",
             "--pg-bin",
             str(pg_bin),
@@ -1143,7 +1189,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "owned recorded-close observation batches",
         [
             sys.executable,
-            "tools/check_observation_batch_reads.py",
+            "-m",
+            "tools.check_observation_batch_reads",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -1151,14 +1198,21 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "owned publication definitions and final releases",
-        [sys.executable, "tools/check_price_publications.py", "--pg-bin", str(pg_bin)],
+        [
+            sys.executable,
+            "-m",
+            "tools.check_price_publications",
+            "--pg-bin",
+            str(pg_bin),
+        ],
         suite="database",
     )
     check(
         "owned contract pricing terms",
         [
             sys.executable,
-            "tools/check_contract_price_terms.py",
+            "-m",
+            "tools.check_contract_price_terms",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -1166,14 +1220,15 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     check(
         "owned delivery catalog integrity",
-        [sys.executable, "tools/check_power_integrity.py", "--pg-bin", str(pg_bin)],
+        [sys.executable, "-m", "tools.check_power_integrity", "--pg-bin", str(pg_bin)],
         suite="database",
     )
     check(
         "stock database schema",
         [
             sys.executable,
-            "tools/check_reference_schema.py",
+            "-m",
+            "tools.check_reference_schema",
             "--pg-bin",
             str(pg_bin),
             "--market",
@@ -1183,7 +1238,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
     )
     preview = [
         sys.executable,
-        "tools/run_preview.py",
+        "-m",
+        "tools.run_preview",
         "--pg-bin",
         str(pg_bin),
         "--dotnet",
@@ -1702,7 +1758,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "commission upgrade retries, no-op receipts, native due rules and exact currency identity",
         [
             sys.executable,
-            "tools/check_execution_commission_regressions.py",
+            "-m",
+            "tools.check_execution_commission_regressions",
             "--pg-bin",
             str(pg_bin),
         ],
@@ -1752,7 +1809,8 @@ def run_checks(pg_bin, dotnet, browser, *, group="all", run=subprocess.run):
         "interactive regional and date seed startup",
         [
             sys.executable,
-            "tools/run_preview.py",
+            "-m",
+            "tools.run_preview",
             "--pg-bin",
             str(pg_bin),
             "--dotnet",

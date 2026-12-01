@@ -199,7 +199,7 @@ INSERT INTO trading.books VALUES('{c}','{ids["book"]}','{ids["portfolio"]}','Tra
 COMMIT;
 """
     if collection is not None:
-        from provision_collection import prepare as prepare_collection
+        from tools.provision_collection import prepare as prepare_collection
 
         reference_sql, collection_sql = prepare_collection(
             collection, ids, "openetrm_collection_login"

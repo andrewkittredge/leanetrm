@@ -226,7 +226,7 @@ Use an isolated, unmodified PostgreSQL instance and synthetic fixtures:
 ```sh
 dotnet run --project tests/OpenEtrm.MarketData.Checks -- --swap-settlement
 dotnet build tests/OpenEtrm.Api.Checks
-python3 tools/check_cross_trade_netting.py --pg-bin /path/to/postgresql/bin
+python3 -m tools.check_cross_trade_netting --pg-bin /path/to/postgresql/bin
 npm --prefix web run build
 node --test web/tests/cross-trade-netting-browser.test.mjs \
   web/tests/lifecycle-swap-net-browser.test.mjs \

@@ -1,6 +1,6 @@
 """Original gas authority must survive work inside the final deferred loan seal."""
 
-from check_futures_margin_adoption import successor_grants
+from tools.check_futures_margin_adoption import successor_grants
 
 
 def checks(query, call, command, manifest):

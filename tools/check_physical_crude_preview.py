@@ -3,8 +3,8 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
 
 
 def run_checks(url, query, manifest):
@@ -45,7 +45,7 @@ def run_checks(url, query, manifest):
         "handlingFee": "0.1",
         "handlingFeeDirection": "receive",
     }
-    from synthetic_side_calendars import side_calendar_policy
+    from tools.synthetic_side_calendars import side_calendar_policy
 
     reference = {
         "revision": {
@@ -238,7 +238,7 @@ def run_checks(url, query, manifest):
     }
     single = c.call("trading/position", exact)
     assert single["holding"]["presentValue"] == holding["presentValue"]
-    from check_physical_operations import contract_delivery_checks
+    from tools.check_physical_operations import contract_delivery_checks
 
     contract_delivery_checks(
         c,
@@ -363,7 +363,7 @@ def run_shape_checks(query, manifest, receipt):
     """Attack final admission in rolled-back owned rows, separately from byte seals."""
     import json
 
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     catalog = manifest["catalogId"]
     instrument = receipt["instrumentId"]

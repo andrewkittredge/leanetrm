@@ -166,7 +166,7 @@ def main():
             def reject(label, statement, state="23503"):
                 query("BEGIN;\n" + statement + "\nROLLBACK;", state, label)
 
-            from check_reference_retirement import run_checks as retirement_checks
+            from tools.check_reference_retirement import run_checks as retirement_checks
 
             retirement_checks(query, reject)
             query(
@@ -447,7 +447,7 @@ def main():
                         flush=True,
                     )
             if args.market:
-                from check_market_schema import run_checks
+                from tools.check_market_schema import run_checks
 
                 run_checks(
                     query,
@@ -459,7 +459,7 @@ def main():
                     children,
                 )
             if args.security:
-                from check_security_schema import run_checks as security_checks
+                from tools.check_security_schema import run_checks as security_checks
 
                 security_checks(
                     query,
@@ -470,11 +470,11 @@ def main():
                     environment,
                     children,
                 )
-            from check_location_schema import run_checks as location_checks
+            from tools.check_location_schema import run_checks as location_checks
 
             location_checks(query, reject)
             if args.security:
-                from check_rate_schema import run_checks as rate_checks
+                from tools.check_rate_schema import run_checks as rate_checks
 
                 rate_checks(query, reject)
             print(

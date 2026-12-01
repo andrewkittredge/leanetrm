@@ -210,12 +210,12 @@ def acknowledgement_checks(query, call, command, catalog):
 
 
 def upgrade_checks(query, migration):
-    from check_gas_quantity_reconciliation import upgrade_checks as prior
+    from tools.check_gas_quantity_reconciliation import upgrade_checks as prior
 
     prior(query, migration)
     if migration.name != "0302_gas_quantity_bundles.sql":
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signatures = (

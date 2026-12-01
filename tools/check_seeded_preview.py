@@ -3,8 +3,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from preview_client import PreviewClient, initial_frame
-from seed_preview_positions import BOOKS, seed_positions
+from tools.preview_client import PreviewClient, initial_frame
+from tools.seed_preview_positions import BOOKS, seed_positions
 
 
 def run_checks(url, run_id, owned_root):

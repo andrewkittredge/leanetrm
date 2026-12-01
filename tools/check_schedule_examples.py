@@ -1,7 +1,7 @@
 """Check backend-owned examples and a real publication in an owned preview."""
 
-from preview_client import PreviewClient
-from seed_schedule_examples import seed_schedule_examples
+from tools.preview_client import PreviewClient
+from tools.seed_schedule_examples import seed_schedule_examples
 
 
 def run_checks(url, run_id, owned_root, client=None):

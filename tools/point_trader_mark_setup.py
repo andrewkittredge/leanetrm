@@ -2,7 +2,7 @@
 
 import json
 
-from point_trader_mark_fixture import literal
+from tools.point_trader_mark_fixture import literal
 
 
 def setup(f, rejected):

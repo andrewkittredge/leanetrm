@@ -5,14 +5,14 @@ from datetime import date, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, psql=None, environment=None):
     if psql is not None:
-        from check_side_observation_upgrade import run_checks as check_upgrade
+        from tools.check_side_observation_upgrade import run_checks as check_upgrade
 
         check_upgrade(query, psql, environment)
     client = PreviewClient(url)
@@ -25,7 +25,7 @@ def run_checks(url, query, manifest, psql=None, environment=None):
         "knowledgeMode": "current",
     }
     catalog = client.call("swaps/catalog", context)
-    from check_side_observation_options import run_checks as check_options
+    from tools.check_side_observation_options import run_checks as check_options
 
     check_options(client, context, catalog, manifest)
     source = next(
@@ -114,7 +114,7 @@ def run_checks(url, query, manifest, psql=None, environment=None):
     }
     _unknown_reference_fields(client, query, draft, booking)
     receipt = client.call("swaps/book", booking)
-    from check_observation_receipt_authority import run_checks as check_receipt
+    from tools.check_observation_receipt_authority import run_checks as check_receipt
 
     check_receipt(query, manifest, receipt)
     detail = client.call(
@@ -297,7 +297,7 @@ def run_checks(url, query, manifest, psql=None, environment=None):
         "PASS side observations: all positive typed daily quantities survive normalized storage, repricing and exact denominator evidence",
         flush=True,
     )
-    from check_swap_observation_reads import run_checks as check_reads
+    from tools.check_swap_observation_reads import run_checks as check_reads
 
     check_reads(client, query, context, booking, weighted_receipt["tradeId"])
     _weighted_actuals_and_risk(
@@ -310,7 +310,7 @@ def run_checks(url, query, manifest, psql=None, environment=None):
         weighted_receipt,
         weighted_price,
     )
-    from check_side_observation_composition import run_checks as check_composition
+    from tools.check_side_observation_composition import run_checks as check_composition
 
     check_composition(client, query, context, draft, weighted, weighted_booking)
     before_publications = query("SELECT count(*) FROM trading.publications;")
@@ -415,7 +415,7 @@ def run_checks(url, query, manifest, psql=None, environment=None):
         "PASS side observations: canonical typed plans share exact unit identity, changed weights append a new Side, and original receipts/revisions replay",
         flush=True,
     )
-    from check_side_observation_storage import run_checks as check_storage
+    from tools.check_side_observation_storage import run_checks as check_storage
 
     composed = {
         **booking,

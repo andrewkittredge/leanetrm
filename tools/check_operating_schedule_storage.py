@@ -4,8 +4,8 @@
 import json
 from uuid import uuid4
 
-from assistant_context import migration_body
-from check_reference_editing import main
+from tools.assistant_context import migration_body
+from tools.check_reference_editing import main
 
 
 def run_checks(query, manifest):

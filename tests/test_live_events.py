@@ -2,12 +2,9 @@
 
 import io
 import queue
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_live_calculation import Events
+from tools.check_live_calculation import Events
 
 
 class LiveEventTests(unittest.TestCase):

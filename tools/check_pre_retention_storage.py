@@ -59,8 +59,8 @@ def database(query, psql, environment, root, statements, *, before=125):
 
 
 def ppa(query, psql, environment, root, statements, manifest):
-    from check_ppa_bookings_storage import run_checks as booking_checks
-    from check_ppa_temporal_storage import run_checks as temporal_checks
+    from tools.check_ppa_bookings_storage import run_checks as booking_checks
+    from tools.check_ppa_temporal_storage import run_checks as temporal_checks
 
     with database(query, psql, environment, root, statements) as (native, _):
         booking_checks(native, manifest)
@@ -68,7 +68,7 @@ def ppa(query, psql, environment, root, statements, manifest):
 
 
 def swaps(query, psql, environment, root, statements, manifest):
-    from check_whole_term_swap_schema import run_storage_checks
+    from tools.check_whole_term_swap_schema import run_storage_checks
 
     with database(query, psql, environment, root, statements) as (native, _):
         run_storage_checks(native, manifest)
@@ -102,7 +102,7 @@ def swaps(query, psql, environment, root, statements, manifest):
 
 
 def ordinary_swaps(query, psql, environment, root, statements, manifest):
-    from check_swaps_storage import run_checks
+    from tools.check_swaps_storage import run_checks
 
     # This historical scalar writer has no explicit settlement contract. Its
     # original authorization checks belong before the whole-term rebooking boundary.

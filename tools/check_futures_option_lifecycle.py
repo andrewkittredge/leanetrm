@@ -11,8 +11,8 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, futures_brokers_sql
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, futures_brokers_sql
 
 CONVENTION = "futures_option_premium_v1"
 # Public specification facts: currency per option contract per unit of premium, and the premium tick.
@@ -387,8 +387,8 @@ def check_agent_catalog(url, query, manifest, fake):
     expiry dates in the futures_option_series reference table, then reads each product and expiry, each equal to that
     product's series of that expiry in the options/catalog route at the turn's frame and within the tool-result bound with a
     stated margin, and refuses a missing input, an unknown product and an expiry date the product does not list."""
-    from assistant_fixture import Fixture
-    from fake_model_provider import recording, stream, tool_use
+    from tools.assistant_fixture import Fixture
+    from tools.fake_model_provider import recording, stream, tool_use
 
     base = PreviewClient(url)
     base.bootstrap()
@@ -703,7 +703,7 @@ def run_lifecycle_checks(url, query, manifest):
     query(
         "INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadTrades','ReadGasOwnedHoldings'])p WHERE permission='WriteMarketDefinitions' ON CONFLICT DO NOTHING;"
     )
-    from lifecycle_option_client import LifecycleOptionClient
+    from tools.lifecycle_option_client import LifecycleOptionClient
 
     c = LifecycleOptionClient(
         c,

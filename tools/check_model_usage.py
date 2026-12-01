@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     ISSUER,
     Contexts,
     check_guard,
@@ -18,10 +18,10 @@ from assistant_context import (
     state,
     waiting,
 )
-from assistant_fixture import AGENTS, MODELS, PROVIDERS, Fixture
-from check_model_versions import command as model_command
-from check_provider_tests import usage
-from preview_client import PreviewClient
+from tools.assistant_fixture import AGENTS, MODELS, PROVIDERS, Fixture
+from tools.check_model_versions import command as model_command
+from tools.check_provider_tests import usage
+from tools.preview_client import PreviewClient
 
 USAGE = "settings/ai/usage"
 ZONE = "America/New_York"

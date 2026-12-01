@@ -16,10 +16,10 @@ import time
 from urllib.request import Request
 from uuid import uuid4
 
-from benchmark_interval_series import environment
-from benchmark_ppa_http import ProcessRssSampler
-from check_async_workbench_http import PROTOCOL, Stream
-from preview_client import PreviewClient, initial_frame
+from tools.benchmark_interval_series import environment
+from tools.benchmark_ppa_http import ProcessRssSampler
+from tools.check_async_workbench_http import PROTOCOL, Stream
+from tools.preview_client import PreviewClient, initial_frame
 
 SAMPLES = 7
 PROBE_DELAY = 0.05

@@ -5,9 +5,9 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import futures_brokers, held_gas_measures, trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import futures_brokers, held_gas_measures, trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query=None, manifest=None, run_worker=None):
@@ -287,7 +287,7 @@ def run_checks(url, query=None, manifest=None, run_worker=None):
     if query is not None:
         import json
 
-        from check_booked_side_programs import runtime_query
+        from tools.check_booked_side_programs import runtime_query
 
         assert (
             runtime_query(
@@ -341,7 +341,10 @@ def run_checks(url, query=None, manifest=None, run_worker=None):
     )
     if query is not None:
         catalog_id = manifest["catalogId"]
-        from native_read_transport import select_context_inputs, select_owned_inputs
+        from tools.native_read_transport import (
+            select_context_inputs,
+            select_owned_inputs,
+        )
 
         bind = (
             select_context_inputs(catalog_id, mixed["context"])
@@ -404,7 +407,7 @@ def run_checks(url, query=None, manifest=None, run_worker=None):
         }
         c.select_inputs(mixed["context"])
         interactive = c.call("portfolio/risk", request)
-        from check_trade_risk import selected_scope
+        from tools.check_trade_risk import selected_scope
 
         selected_scope(
             c, request, booked["tradeId"], interactive, run_worker=run_worker
@@ -480,6 +483,6 @@ def run_checks(url, query=None, manifest=None, run_worker=None):
         flush=True,
     )
 
-    from check_multimonth_gas_booking import run_checks as check_multimonth
+    from tools.check_multimonth_gas_booking import run_checks as check_multimonth
 
     check_multimonth(url, query, manifest, run_worker)

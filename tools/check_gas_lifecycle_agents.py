@@ -7,10 +7,10 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_reconciliation import checks as source_checks
-from check_reference_editing import main
-from gas_lifecycle_agent_upgrade import checks as upgrade_checks
-from preview_fixture import fixture as base_fixture
+from tools.check_gas_owned_reconciliation import checks as source_checks
+from tools.check_reference_editing import main
+from tools.gas_lifecycle_agent_upgrade import checks as upgrade_checks
+from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root):

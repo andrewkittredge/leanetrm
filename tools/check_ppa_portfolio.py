@@ -11,9 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
-from assistant_context import holding
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, trade_booking
+from tools.assistant_context import holding
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, trade_booking
 
 TRADES = {
     "mode": "trades",
@@ -177,12 +177,12 @@ def run_checks(
                 f"SELECT security.resolve_operation_context('{catalog}','{frame['at'][:10]}',NULL);"
             )
         )
-        from native_read_transport import captured_context
+        from tools.native_read_transport import captured_context
 
         return captured_context(query, identity)
 
     before = capture()
-    from ppa_demo_terms import profile_terms
+    from tools.ppa_demo_terms import profile_terms
 
     bundle = manifest["ppaR3"]["bundle"]
     other = next(

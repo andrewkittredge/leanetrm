@@ -8,8 +8,8 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as owned_checks
-from check_reference_editing import main
+from tools.check_gas_owned_holdings import checks as owned_checks
+from tools.check_reference_editing import main
 
 before = {}
 
@@ -26,7 +26,7 @@ def upgrade_checks(query, migration):
         before[signature] = query(
             f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;"
         )
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,
@@ -35,7 +35,7 @@ def upgrade_checks(query, migration):
         guard="gas_cashout_projection_upgrade",
         signatures=signatures,
     )
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     changes = []
     for signature in signatures:
@@ -341,7 +341,7 @@ def checks(query, manifest):
     )
     target.chmod(0o600)
     # Establish the worker's exact role before submissions capture the epoch.
-    from check_risk_jobs_db import provision_worker
+    from tools.check_risk_jobs_db import provision_worker
 
     login = "synthetic_cashout_worker"
     provision_worker(query, manifest, login)

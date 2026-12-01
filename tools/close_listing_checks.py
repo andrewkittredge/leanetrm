@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from close_session_fixture import sql_session
+from tools.close_session_fixture import sql_session
 
 
 def check_listings(

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from uuid import UUID
 
-from assistant_context import migration_body
+from tools.assistant_context import migration_body
 
 HELPERS = (
     "trading.operating_plan_admission(physical.power_operating_facility_versions,jsonb,timestamp with time zone)",

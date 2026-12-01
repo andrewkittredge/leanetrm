@@ -9,13 +9,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from check_futures_physical_delivery import checks as physical_checks
-from check_futures_physical_delivery import fixture as physical_fixture
-from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
-from check_reference_editing import main
-from close_session_fixture import sql_session
-from preview_fixture import futures_brokers_sql
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_futures_physical_delivery import checks as physical_checks
+from tools.check_futures_physical_delivery import fixture as physical_fixture
+from tools.check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from tools.check_reference_editing import main
+from tools.close_session_fixture import sql_session
+from tools.preview_fixture import futures_brokers_sql
 
 _PUBLIC_OIDS = {}
 SCHEDULE_HELPERS = (
@@ -47,7 +47,7 @@ def upgrade_checks(query, migration):
     )
     if not selected:
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     guard = (
         "lifecycle_schedule_upgrade"
@@ -214,7 +214,7 @@ def configured(query, manifest, setup):
         "PASS exact lifecycle task admission, original request and semantic retries retain one job and pinned native settings",
         flush=True,
     )
-    from check_pilot_close import prepare
+    from tools.check_pilot_close import prepare
 
     prepare(query, manifest)
     query(

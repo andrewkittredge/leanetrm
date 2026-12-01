@@ -1,15 +1,13 @@
 """The hosted release must carry its separately launched worker and notices."""
 
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-from package_release import prepare_context
-from release_bundle import ReleaseError
+from tools.package_release import prepare_context
+from tools.release_bundle import ReleaseError
 
 
 class WorkerReleaseTests(unittest.TestCase):

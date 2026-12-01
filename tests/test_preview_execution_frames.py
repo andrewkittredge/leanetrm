@@ -1,12 +1,9 @@
 """Trading fixtures select their original market inputs across additional closes and history."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_recorded_cash import working_frame_at
-from seed_preview_positions import EXECUTIONS, execution_frames
+from tools.check_recorded_cash import working_frame_at
+from tools.seed_preview_positions import EXECUTIONS, execution_frames
 
 
 class PreviewExecutionFramesTests(unittest.TestCase):

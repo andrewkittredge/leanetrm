@@ -7,9 +7,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from check_gas_pricing import request, staged_booking
-from preview_client import PreviewClient
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_gas_pricing import request, staged_booking
+from tools.preview_client import PreviewClient
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker, browse=None):
@@ -256,7 +256,7 @@ def run_checks(url, query, manifest, run_worker, browse=None):
         "PASS no-right ticket replays the original explicit empty-array command",
         flush=True,
     )
-    from check_gas_rights_amendment import exercise_checks
+    from tools.check_gas_rights_amendment import exercise_checks
 
     exercise_checks(c, context, fixed, cash, cross)
     print(
@@ -616,7 +616,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
         writer.call("correlation-marks/record", correction)["marks"][0]["revision"] == 2
     )
     assert writer.call("correlation-marks/record", pair)["marks"] == [rho]
-    from preview_client import initial_frame
+    from tools.preview_client import initial_frame
 
     later = {
         **context,
@@ -646,7 +646,7 @@ def curve_marks(c, query, manifest, context, fixed, base, plain, run_worker, bro
         ("-0.25", 2)
     ], revised
     # The latest publication is known now, but a mark effective one minute after this valuation is ineligible.
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
     command = {key: value for key, value in raised.items() if key != "context"}
@@ -877,7 +877,7 @@ def check_unpriced_ticket(c, context, call):
 
 
 def election_checks(c, query, manifest, context, fixed, cash, plain, run_worker):
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
     at = "2020-12-18T16:00:00Z"
@@ -1631,7 +1631,7 @@ def stage_gas_composition(
     commit=True,
 ):
     """Stage and publish, returning the receipt or the final JSON fixture observation."""
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
     op = body["operationId"]
@@ -1774,8 +1774,8 @@ def publish_daily_point(c, context, source):
 
 
 def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
-    from check_booked_side_programs import runtime_query
-    from preview_client import initial_frame
+    from tools.check_booked_side_programs import runtime_query
+    from tools.preview_client import initial_frame
 
     source = "synthetic_entry_worked_daily"
     published = publish_daily_point(c, context, source)
@@ -2171,7 +2171,7 @@ def worked_routes(c, query, manifest, context, call, base, run_worker, browse):
     ordinary["cashSides"][0]["paymentAt"] = "2021-04-10T00:00:00Z"
     companion = book_trade(ordinary)
     factor_result(cap_trade, paid, after, extra=[companion["tradeId"]])
-    from check_portfolio_risk import book_supplemental_swap
+    from tools.check_portfolio_risk import book_supplemental_swap
 
     _, swap = book_supplemental_swap(c, {"id": context["snapshotId"]}, book, manifest)
     for selected, ctx, expected in [

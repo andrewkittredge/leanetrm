@@ -35,7 +35,7 @@ def future_capacity(f, trade, state, rejected):
 
 
 def accept_future_capacity(f, body):
-    from gas_transport_financial_managed import checkpoint, value
+    from tools.gas_transport_financial_managed import checkpoint, value
 
     historical = f.capture()
     old = f.read_financial(body["tradeId"], context=historical)

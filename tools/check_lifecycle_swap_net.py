@@ -248,7 +248,7 @@ def checks(
     assert (
         accepted["paymentId"] == first["paymentId"] and accepted["currentVersion"] == 7
     )
-    from lifecycle_calendar_fixture import check_calendar_authority
+    from tools.lifecycle_calendar_fixture import check_calendar_authority
 
     retained = json.loads(
         query(

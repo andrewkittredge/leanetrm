@@ -9,9 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-from check_all import ALL_GROUPS, GROUPS
-from ci_impact import changed_paths, plan
+from tools.check_all import ALL_GROUPS, GROUPS
+from tools.ci_impact import changed_paths, plan
 
 
 class ImpactTests(unittest.TestCase):
@@ -229,13 +228,14 @@ class GitChangesTests(unittest.TestCase):
                 event_file.write_text(json.dumps(payload))
                 output = self.repo / (event + "-output")
                 result = subprocess.run(
-                    [sys.executable, str(ROOT / "tools/ci_impact.py")],
+                    [sys.executable, "-m", "tools.ci_impact"],
                     cwd=self.repo,
                     text=True,
                     capture_output=True,
                     check=True,
                     env={
                         **os.environ,
+                        "PYTHONPATH": str(ROOT),
                         "GITHUB_EVENT_NAME": event,
                         "GITHUB_EVENT_PATH": str(event_file),
                         "GITHUB_OUTPUT": str(output),

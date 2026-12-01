@@ -5,9 +5,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def request(c):
@@ -273,7 +273,7 @@ def modern_ticket_replay(c, context, source):
 
 
 def upgrade_checks(query, migration):
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signatures = [
@@ -310,7 +310,7 @@ def staged_booking(
     query, manifest, original, invalid, code, *, at="2020-12-18T16:00:00Z", fields=None
 ):
     """Replay the original sealed programs with a new authenticated command in a rollback-only transaction."""
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     cat = manifest["catalogId"]
     operation = invalid["operationId"]
@@ -366,7 +366,7 @@ def native_admission(query, manifest, body):
 
 
 def billing_checks(c, query, manifest, body, booked, plain):
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     after = {
         **{k: body[k] for k in ["snapshotId", "convention", "knowledgeMode"]},
@@ -453,7 +453,7 @@ def billing_checks(c, query, manifest, body, booked, plain):
 
 
 def route_checks(c, context, body, booked, run_worker, admin_load):
-    from check_portfolio_risk import VIEW, financial
+    from tools.check_portfolio_risk import VIEW, financial
 
     trade = booked["tradeId"]
     shared = {**context, "convention": "trading_workspace_v1"}
@@ -724,7 +724,7 @@ def route_checks(c, context, body, booked, run_worker, admin_load):
     )
 
     # The dedicated administrator loads a started trade; ordinary booking stays closed.
-    from gas_pricing_fixture import ADMINISTRATOR
+    from tools.gas_pricing_fixture import ADMINISTRATOR
 
     context = {
         **before,

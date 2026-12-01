@@ -5,13 +5,13 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_quantity_fixture import principal_plan
+from tools.gas_quantity_fixture import principal_plan
 
 
 def upgrade_checks(query, migration):
     if migration.name != "0290_gas_quantity_reconciliation.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     private = "security.read_gas_owned_holdings_original(uuid,uuid,timestamptz,uuid[])"
     public = "security.read_gas_physical_known_attachments(uuid,uuid,timestamptz,uuid[],jsonb)"
@@ -591,7 +591,7 @@ def checks(query, manifest):
             "Observed accepted incomplete acknowledgements: " + ", ".join(missing),
             flush=True,
         )
-    from check_gas_quantity_reconciliation_authority import read_check
+    from tools.check_gas_quantity_reconciliation_authority import read_check
 
     if not read_check(query, manifest, short["id"], twin_id, capture(), at, call):
         missing.append("native_reader_final_authority")

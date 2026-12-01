@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_risk_jobs_db import provision_worker
+from tools.check_risk_jobs_db import provision_worker
 
 
 def provision(query, manifest, login, *, permissions):

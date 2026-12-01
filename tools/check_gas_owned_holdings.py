@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from check_reference_editing import main
-from preview_fixture import (
+from tools.authority_wait import lock_holder
+from tools.check_reference_editing import main
+from tools.preview_fixture import (
     catalogue_fixture,
     futures_brokers_sql,
     trade_booking,
@@ -18,7 +18,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     query(trading_fixture(catalog))
-    from rate_curve_fixture import discount_default
+    from tools.rate_curve_fixture import discount_default
 
     publication = f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}')"
     reference = (
@@ -1214,7 +1214,7 @@ def checks(query, manifest, economic_worker=None, *, form_source_counterexamples
         },
         policies[(owned, "loss")],
     )
-    from close_session_fixture import sql_session
+    from tools.close_session_fixture import sql_session
 
     sql_session(
         query,

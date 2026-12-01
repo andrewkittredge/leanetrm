@@ -6,8 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import run_preview
+from tools import run_preview
 
 
 class PpaExampleTests(unittest.TestCase):
@@ -26,9 +25,9 @@ class PpaExampleTests(unittest.TestCase):
                     "--with-ppa",
                 ],
             ),
-            patch("check_standalone.main"),
+            patch("tools.check_standalone.main"),
             patch.object(Path, "is_file", return_value=True),
-            patch("scheduler_fixture.stale_worker_assemblies", return_value=[]),
+            patch("tools.scheduler_fixture.stale_worker_assemblies", return_value=[]),
             patch.object(run_preview.signal, "signal"),
             patch.object(
                 run_preview.subprocess,

@@ -4,9 +4,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -222,7 +222,7 @@ def run_checks(url, manifest, query, run_worker):
     )
     booked = client.call("swaps/book", terms)
     assert client.call("swaps/book", terms) == booked
-    from check_custom_projection_db import run_booking_checks
+    from tools.check_custom_projection_db import run_booking_checks
 
     run_booking_checks(query, manifest, booked["tradeId"])
     client.call("swaps/book", {**terms, "quantity": "11"}, expected=409)
@@ -432,7 +432,7 @@ def run_checks(url, manifest, query, run_worker):
         )
         == "1"
     )
-    from check_connected_risk_db import run_checks as check_retention
+    from tools.check_connected_risk_db import run_checks as check_retention
 
     check_retention(query, manifest, queued["id"])
     client.call("profile", {"profile": "trader"})
@@ -471,6 +471,6 @@ def run_checks(url, manifest, query, run_worker):
         "PASS connected portfolio: live source shocks, idempotent queue and retained worker parity after a historical correction",
         flush=True,
     )
-    from check_weighted_portfolio import run_checks as check_weighted
+    from tools.check_weighted_portfolio import run_checks as check_weighted
 
     check_weighted(url, manifest, query, run_worker)

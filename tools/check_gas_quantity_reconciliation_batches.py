@@ -8,10 +8,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_quantity_reconciliation import checks as quantity_checks
-from check_gas_quantity_reconciliation import fixture, upgrade_checks
-from check_reference_editing import main
-from gas_quantity_fixture import principal_plan
+from tools.check_gas_quantity_reconciliation import checks as quantity_checks
+from tools.check_gas_quantity_reconciliation import fixture, upgrade_checks
+from tools.check_reference_editing import main
+from tools.gas_quantity_fixture import principal_plan
 
 
 def checks(query, manifest):

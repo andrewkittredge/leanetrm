@@ -15,7 +15,7 @@ from collections import defaultdict
 from fractions import Fraction
 from uuid import UUID, uuid4, uuid5
 
-from check_blotter_desk_fields import (
+from tools.check_blotter_desk_fields import (
     DESK_SUMMARIES,
     MIXED_SUMMARIES,
     SEEDED_DIRECTION,
@@ -27,12 +27,12 @@ from check_blotter_desk_fields import (
     total,
     unvalued,
 )
-from check_blotter_stream import run_valuation_status_checks as run_stream_checks
-from check_portfolio_risk import financial, reconcile
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import futures_brokers, trade_booking
-from seed_preview_positions import BOOKS
-from synthetic_side_calendars import all_dates_policy
+from tools.check_blotter_stream import run_valuation_status_checks as run_stream_checks
+from tools.check_portfolio_risk import financial, reconcile
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import futures_brokers, trade_booking
+from tools.seed_preview_positions import BOOKS
+from tools.synthetic_side_calendars import all_dates_policy
 
 REASONS = ("source_expired", "missing_observation", "index_fixing_missing")
 TRADES = {

@@ -1,6 +1,6 @@
 """Reviewed splice migration predecessors, inside the owned preview only."""
 
-from assistant_context import check_guard, migration_body
+from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query, migration):

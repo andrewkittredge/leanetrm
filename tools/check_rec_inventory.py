@@ -135,7 +135,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     for actor in ("trader", "risk", "viewer", "editor", "approver", "admin"):
         reject(configure(), "42501", actor)
     check("a person without the setup role cannot set up a certificate account")
-    from preview_fixture import trading_fixture
+    from tools.preview_fixture import trading_fixture
 
     query(trading_fixture(catalog))
     first = json.loads(query(runtime(configure())))
@@ -502,9 +502,9 @@ def before_migration(query, migration):
 
 
 if __name__ == "__main__":
-    from check_reference_editing import main
-    from preview_fixture import fixture
-    from rec_fixture import extend
+    from tools.check_reference_editing import main
+    from tools.preview_fixture import fixture
+    from tools.rec_fixture import extend
 
     main(
         checks=run_checks,

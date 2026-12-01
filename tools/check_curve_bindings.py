@@ -5,9 +5,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from check_portfolio_risk import financial
-from preview_fixture import RCAT, RREV, held_gas_measures, trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_portfolio_risk import financial
+from tools.preview_fixture import RCAT, RREV, held_gas_measures, trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(
@@ -205,8 +205,8 @@ def run_checks(
     )
     assert identities.splitlines()[-1] == "1|2", identities
     # Raw admission cannot reinterpret a source/query independently of the receipt.
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     signature = "trading.require_gas_program_shape(uuid,uuid,integer,date,date,timestamp with time zone,numeric,numeric,market_data.gas_valuation_assignments,ref_data.gas_delivery_conventions,timestamp with time zone,jsonb)"
     assert (

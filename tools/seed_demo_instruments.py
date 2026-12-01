@@ -5,11 +5,11 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import UUID, uuid5
 
-from ppa_demo_terms import profile_terms
-from preview_client import PreviewClient
-from preview_fixture import CAT, REV, WORKSPACE, trade_booking
-from seed_preview_positions import BOOKS, execution_frames
-from synthetic_side_calendars import all_dates_policy
+from tools.ppa_demo_terms import profile_terms
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, REV, WORKSPACE, trade_booking
+from tools.seed_preview_positions import BOOKS, execution_frames
+from tools.synthetic_side_calendars import all_dates_policy
 
 NAMESPACE = UUID("e1000000-0000-0000-0000-000000000003")
 

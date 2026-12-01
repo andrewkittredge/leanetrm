@@ -4,7 +4,7 @@ import subprocess
 import time
 from uuid import UUID, uuid4
 
-from preview_fixture import RCAT, RREV
+from tools.preview_fixture import RCAT, RREV
 
 
 def run_checks(query, psql, environment, manifest):

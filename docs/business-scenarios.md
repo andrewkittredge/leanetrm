@@ -69,7 +69,7 @@ The checked-in browser scenarios are invoked only by the disposable preview runn
 which supplies a matching private target/health identity and a fresh browser profile:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin \
   --dotnet /path/to/dotnet --check --browser-check \
   --browser /path/to/chromium-compatible-browser
 ```

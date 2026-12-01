@@ -25,9 +25,9 @@ internal identifiers. It is synthetic test output, not an import of market data.
 For the browser, using installed PostgreSQL binaries and the pinned SDK:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --example mixed-gas
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --example mixed-gas
 # Run the isolated HTTP checks and remove their owned database afterward:
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --example mixed-gas --check
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --example mixed-gas --check
 ```
 
 Open the printed loopback URL and choose **Explore sample prices**. Use

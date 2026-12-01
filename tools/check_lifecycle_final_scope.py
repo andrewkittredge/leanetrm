@@ -8,9 +8,9 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-import check_lifecycle_risk_jobs as economic
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
+from tools import check_lifecycle_risk_jobs as economic
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
 
 _before = {}
 SIGNATURES = (
@@ -25,7 +25,7 @@ def before_migration(query, migration):
         return
     for signature in SIGNATURES:
         _before[signature] = query(f"SELECT to_regprocedure('{signature}')::oid;")
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,

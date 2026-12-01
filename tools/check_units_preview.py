@@ -1,6 +1,6 @@
 """Independent unit/amount oracles on the owned synthetic preview."""
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, previous_known_at=None, client=None):

@@ -5,8 +5,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from point_trader_mark_fixture import literal
+from tools.authority_wait import lock_holder
+from tools.point_trader_mark_fixture import literal
 
 
 def authority(f, rejected):

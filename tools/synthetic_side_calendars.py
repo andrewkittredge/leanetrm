@@ -5,7 +5,7 @@ from copy import deepcopy
 
 def all_dates_policy(*, observation):
     """Select the named synthetic all-dates contract for a dated payment Side."""
-    from preview_fixture import RCAT, RREV
+    from tools.preview_fixture import RCAT, RREV
 
     reference = {
         "revision": {"catalogId": RCAT, "revisionId": RREV},

@@ -3,15 +3,13 @@
 import json
 import os
 import subprocess
-import sys
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from gas_loan_fee_only import checks as fee_only
-from gas_loan_quantity_fixture import configure as loan_checks
-from gas_loan_withdrawal import checks as withdraw
+from tools.gas_loan_fee_only import checks as fee_only
+from tools.gas_loan_quantity_fixture import configure as loan_checks
+from tools.gas_loan_withdrawal import checks as withdraw
 
 
 def checks(query, manifest, *, state=None):

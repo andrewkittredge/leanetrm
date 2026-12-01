@@ -1,6 +1,6 @@
 """Adversarial exact reads against the archived policy oracle; owned, rollback-only faults."""
 
-from native_read_transport import captured_input, register_captured_input
+from tools.native_read_transport import captured_input, register_captured_input
 
 
 def run_checks(query, manifest, context, pins, legacy, current):

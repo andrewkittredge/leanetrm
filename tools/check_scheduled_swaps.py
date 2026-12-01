@@ -6,8 +6,8 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from check_blotter_desk_fields import check_money_totals, exact, total, unvalued
-from check_blotter_valuation_status import (
+from tools.check_blotter_desk_fields import check_money_totals, exact, total, unvalued
+from tools.check_blotter_valuation_status import (
     BY_BOOK,
     blotter,
     book_key,
@@ -17,15 +17,15 @@ from check_blotter_valuation_status import (
     risk_request,
     unvalued_rows,
 )
-from check_swap_settlement import (
+from tools.check_swap_settlement import (
     check_settlement_keeps_facts,
     check_stated_sides,
     held_row,
 )
-from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
-from preview_client import PreviewClient
-from preview_fixture import CAT, REV, R, identity, installed_tzdb, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, REV, R, identity, installed_tzdb, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 # A close after the January determinations whose pins leave out the February future, so that no swap still projecting February can be
 # valued there. The scheduled power markets are observed there as at every close.
@@ -101,7 +101,7 @@ def prepare(market, manifest):
     market = (
         market.rsplit("COMMIT;", 1)[0] + "\n" + "\n".join(observations) + "\nCOMMIT;\n"
     )
-    from check_contract_observation_booking import (
+    from tools.check_contract_observation_booking import (
         prepare as prepare_contract_observations,
     )
 
@@ -836,7 +836,7 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
         **trade_booking(),
     }
     if query:
-        from check_swap_settlement import check_pnl_scope
+        from tools.check_swap_settlement import check_pnl_scope
 
         check_pnl_scope(c, query, body, context, f["at"])
     missing_selection = deepcopy(body)
@@ -1376,7 +1376,7 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
                 "GRANT EXECUTE ON FUNCTION security.read_swap_power_quantity_intervals(uuid,uuid,integer) TO openetrm_runtime;"
             )
     if query and run_worker is not None:
-        from check_swap_quantity_worker import run as check_quantity_worker
+        from tools.check_swap_quantity_worker import run as check_quantity_worker
 
         check_quantity_worker(url, query, manifest, f["at"], power_saved["tradeId"])
     print(
@@ -1787,10 +1787,10 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
         bridge["roundingEffectMovement"]
     ) == F("-1/300")
     check_unvalued_lifecycle(c, w, thirds_saved["tradeId"], run_worker)
-    from check_swap_netting import run as run_netting
+    from tools.check_swap_netting import run as run_netting
 
     net_fixture = run_netting(c, w, context, ordinary, value["currency"], url)
-    from check_swap_settlement import (
+    from tools.check_swap_settlement import (
         run_cross_market_bridge,
         run_foundation,
         run_late_cash,
@@ -1820,7 +1820,7 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
         value["currency"],
         partial["at"],
     )
-    from check_swap_settlement import run_future_boundary
+    from tools.check_swap_settlement import run_future_boundary
 
     run_future_boundary(c, body, context, february_context)
     gross = {
@@ -1910,10 +1910,12 @@ def run_checks(url, query=None, manifest=None, *, run_worker):
     print(
         "PASS scheduled swap HTTP: period totals, daily rates, total allocation, cash/PV, replay and exact revision amendment"
     )
-    from check_scheduled_observations import run as check_scheduled_observations
+    from tools.check_scheduled_observations import run as check_scheduled_observations
 
     check_scheduled_observations(c, context, manifest)
-    from check_contract_observation_booking import run as check_contract_observations
+    from tools.check_contract_observation_booking import (
+        run as check_contract_observations,
+    )
 
     check_contract_observations(
         c, context, body, query, run_worker=run_worker, manifest=manifest

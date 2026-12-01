@@ -2,7 +2,7 @@
 
 **Power TOUs** sits alongside the existing curves, rates, schedules and admin
 screens. It uses this repository's managed API and isolated stock PostgreSQL.
-Check the repository boundary with `python3 tools/check_standalone.py`.
+Check the repository boundary with `python3 -m tools.check_standalone`.
 
 Choose a market date in the header, then open **Power TOUs**. Select a power
 curve, delivery period, product example, hours block and grid interval; none of
@@ -221,7 +221,7 @@ MW shapes, already-shaped MWh, negative prices, 23/25-hour days, correction cuto
 source lineage and current authorization. Run the focused owned-database check:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/stock-postgresql/bin \
+python3 -m tools.run_preview --pg-bin /path/to/stock-postgresql/bin \
   --dotnet /path/to/dotnet --power-actual-check
 ```
 

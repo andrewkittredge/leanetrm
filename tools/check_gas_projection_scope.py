@@ -3,19 +3,17 @@
 import json
 import os
 import subprocess
-import sys
 from datetime import date, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_futures_margin_adoption import successor_grants
-from check_gas_owned_holdings import checks as baseline
-from check_lifecycle_economic_worker import children, worker_checks
-from check_lifecycle_economic_worker import upgrade_checks as worker_upgrade
-from check_reference_editing import main
-from owned_process import stop_owned_groups
-from preview_fixture import fixture as base_fixture
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_gas_owned_holdings import checks as baseline
+from tools.check_lifecycle_economic_worker import children, worker_checks
+from tools.check_lifecycle_economic_worker import upgrade_checks as worker_upgrade
+from tools.check_reference_editing import main
+from tools.owned_process import stop_owned_groups
+from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root):
@@ -79,7 +77,7 @@ def checks(query, manifest, *, probe="base"):
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     issuer = manifest["identityIssuer"]
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     original_inputs = captured_input(query, retained["contextId"])
     other_day = (
@@ -118,7 +116,7 @@ def checks(query, manifest, *, probe="base"):
         f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{manifest['catalogId']}';"
     )
     if probe == "callback":
-        from gas_scope_callback_authority import checks as callback_checks
+        from tools.gas_scope_callback_authority import checks as callback_checks
 
         callback_checks(query, manifest, verify)
         assert (
@@ -164,7 +162,7 @@ def checks(query, manifest, *, probe="base"):
         == before
     )
     if probe == "both":
-        from gas_scope_callback_authority import checks as callback_checks
+        from tools.gas_scope_callback_authority import checks as callback_checks
 
         callback_checks(query, manifest, verify)
         assert (
@@ -176,7 +174,7 @@ def checks(query, manifest, *, probe="base"):
 
 
 if __name__ == "__main__":
-    from gas_projection_scope_upgrade import checks as scope_upgrade
+    from tools.gas_projection_scope_upgrade import checks as scope_upgrade
 
     def upgrade(query, migration):
         worker_upgrade(query, migration)

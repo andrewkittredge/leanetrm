@@ -4,7 +4,7 @@ Every name, date and price is synthetic. Five monthly futures E to J expire at 1
 is sampled at 12:00 UTC. Four closes hold the context marks, and a fifth omits one for a refusal; the other settlements
 are history read at their own day's 12:00. The 2027-01-19 settlement of G is recorded by the check, after its first knowledge view."""
 
-from preview_fixture import CAT, REV, M, R, commodity
+from tools.preview_fixture import CAT, REV, M, R, commodity
 
 CURVE, DIFFERENTIAL, CALENDAR = (
     "synthetic_crude_future",

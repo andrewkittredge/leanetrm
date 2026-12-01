@@ -201,7 +201,7 @@ def run(c, workspace, context, legacy, currency, url):
     # Independent sessions prepare the same available balance; exactly one can consume it.
     from concurrent.futures import ThreadPoolExecutor
 
-    from preview_client import PreviewClient
+    from tools.preview_client import PreviewClient
 
     attempts = []
     for attempt in range(2):

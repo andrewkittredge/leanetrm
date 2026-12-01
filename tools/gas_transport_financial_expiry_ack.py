@@ -5,8 +5,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from gas_transport_financial_fixture import literal
+from tools.authority_wait import lock_holder
+from tools.gas_transport_financial_fixture import literal
 
 
 def accepted_expiry(f, closed, rejected):

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_fixture import (
+from tools.preview_fixture import (
     CAT,
     RCAT,
     REV,
@@ -18,7 +18,7 @@ from preview_fixture import (
     identity,
     trade_booking,
 )
-from synthetic_side_calendars import side_calendar_policy
+from tools.synthetic_side_calendars import side_calendar_policy
 
 POINT = "synthetic_gas_point_hub"
 LOCATION = "synthetic_hub_location"

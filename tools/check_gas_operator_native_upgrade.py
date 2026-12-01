@@ -1,7 +1,7 @@
 """Qualify native operator continuation against changed predecessor contracts."""
 
-from check_reference_editing import main
-from gas_operator_native_upgrade import checks, verify
+from tools.check_reference_editing import main
+from tools.gas_operator_native_upgrade import checks, verify
 
 if __name__ == "__main__":
     main(

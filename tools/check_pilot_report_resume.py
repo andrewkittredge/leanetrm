@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from owned_process import stop_owned_group
+from tools.owned_process import stop_owned_group
 
 
 def run_checks(

@@ -6,8 +6,8 @@ by the demo operator and the demo Trader. Each role is then run as one person ag
 import json
 from uuid import uuid4
 
-from gas_park_loan_fixture import ParkLoanFixture, literal, rejected
-from preview_client import PreviewClient, initial_frame
+from tools.gas_park_loan_fixture import ParkLoanFixture, literal, rejected
+from tools.preview_client import PreviewClient, initial_frame
 
 # The preview's built-in people hold one role each; every other role gets a person created for it.
 BUILT_IN = {

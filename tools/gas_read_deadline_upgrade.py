@@ -4,7 +4,7 @@
 def checks(query, migration):
     if migration.name != "0315_gas_read_original_deadline.sql":
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signature = "security.require_gas_owned_read(uuid,uuid,timestamptz,timestamptz)"

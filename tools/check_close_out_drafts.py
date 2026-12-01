@@ -5,10 +5,10 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
-from preview_client import PreviewClient
-from preview_fixture import CAT, REV, R, futures_brokers, identity, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, REV, R, futures_brokers, identity, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 # A close after the January and February monthly index fixings, before March's: two periods can then be settled.
 FEBRUARY = "2021-02-01T08:00:00Z"

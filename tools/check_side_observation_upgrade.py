@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from preview_fixture import fixture, trade_booking, trading_fixture
-from swap_fixture import fixture as swap_fixture
+from tools.preview_fixture import fixture, trade_booking, trading_fixture
+from tools.swap_fixture import fixture as swap_fixture
 
 
 def run_checks(query, psql, environment):

@@ -5,7 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
+from tools.check_booked_side_programs import runtime_query
 
 
 def literal(value):
@@ -394,8 +394,8 @@ def check_workspace_reassignment(query, manifest, original_owner, command):
 
 def check_upgrade_overlap(query, migration):
     """Exercise real predecessor admission while the complete migration is waiting."""
-    from preview_fixture import fixture
-    from seed_fixture_market import load_fixture
+    from tools.preview_fixture import fixture
+    from tools.seed_fixture_market import load_fixture
 
     name = "synthetic_curve_mark_upgrade"
 

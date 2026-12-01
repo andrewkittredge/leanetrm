@@ -4,14 +4,14 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from preview_fixture import (
+from tools.preview_fixture import (
     TENANT,
     WORKSPACE,
     commodity,
     fixture_clock_publications,
     security_fixture,
 )
-from rate_curve_fixture import dated_curve
+from tools.rate_curve_fixture import dated_curve
 
 # Synthetic display names; every exported curve must have exactly one.
 CURVE_NAMES = {

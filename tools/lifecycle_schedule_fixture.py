@@ -51,7 +51,7 @@ def _prepare(query, manifest, execution_permission, extra_permissions):
     # A disposable service has only the named current consumer's permissions.
     # This fixture never changes an installed or pre-existing application role.
     if query("SELECT to_regrole('pilot_fixture_scheduler') IS NULL;") == "t":
-        from check_pilot_close import prepare
+        from tools.check_pilot_close import prepare
 
         prepare(query, manifest)
     assert execution_permission in ("AmendTrade", "BookTrade")

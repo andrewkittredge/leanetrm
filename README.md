@@ -667,7 +667,7 @@ CI runs on Ubuntu 24.04.
 ```sh
 git clone https://github.com/zerodrift/leanetrm.git
 cd leanetrm
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet
 ```
 
 Open the `http://127.0.0.1:PORT` address it prints. You start as a read-only demo
@@ -777,7 +777,13 @@ what was verified on leanetrm.com; committed features can be newer than that rel
 Read the [project instructions](AGENTS.md), [architecture](docs/architecture.md) and
 [delivery plan](docs/plan.md) before changing the application.
 
-- `python3 tools/check_standalone.py` checks dependency boundaries.
+- `tools` is a Python package. Run its scripts as modules from the repository root,
+  for example `python3 -m tools.check_all --group repository`; running a script by
+  file path does not resolve its `tools.` imports.
+- `python3 -m tools.check_standalone` checks dependency boundaries.
+- `uv run ruff check`, `uv run ruff format --check` and `uv run ty check` lint, format-check
+  and type-check the Python in `tools/`, `tests/` and `specs/` (`pyproject.toml`). Type
+  checking still reports existing diagnostics.
 - Add `--check` to the preview command to run the HTTP integration checks, then clean up.
 - `npm test --prefix web` runs presentation checks, including isolated browser-control
   checks when `CHROME_BIN` names an installed browser. The complete verification

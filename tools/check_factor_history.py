@@ -5,7 +5,7 @@ from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query):
@@ -142,7 +142,7 @@ def run_checks(url, manifest, query):
         and not longer["manifest"]["rejected"]
     )
     count = query("SELECT count(*) FROM market_data.observations;")
-    from factor_history_fixture import seed
+    from tools.factor_history_fixture import seed
 
     seed(query, manifest)
     assert query("SELECT count(*) FROM market_data.observations;") == count

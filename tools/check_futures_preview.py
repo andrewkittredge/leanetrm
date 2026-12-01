@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from uuid import uuid4
 
-from preview_fixture import futures_brokers, trade_booking
+from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(Client, check):

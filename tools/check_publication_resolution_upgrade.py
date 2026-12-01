@@ -1,6 +1,6 @@
 """Publication settlement upgrades retain the reviewed trigger security boundaries."""
 
-from assistant_context import check_guard
+from tools.assistant_context import check_guard
 
 
 def run_checks(query, migration):

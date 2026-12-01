@@ -6,7 +6,7 @@ from statistics import median
 from time import perf_counter
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def check_generation_savers(query, catalog, curve, generation, token):
@@ -879,7 +879,7 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
         == raw["rows"]
     )
     if query and manifest:
-        from native_read_transport import select_context_inputs
+        from tools.native_read_transport import select_context_inputs
 
         temporal_context = client.call("custom-curves")["context"]
         query(f"""BEGIN;SET LOCAL SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{token()}');
@@ -899,6 +899,6 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
     )
 
     if query and manifest:
-        from curve_agent_fixture import prepare as check_exact_schedule
+        from tools.curve_agent_fixture import prepare as check_exact_schedule
 
         check_exact_schedule(url, query, manifest)

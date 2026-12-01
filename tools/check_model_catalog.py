@@ -4,7 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     Contexts,
     check_guard,
     expect,
@@ -15,7 +15,7 @@ from assistant_context import (
     state,
     waiting,
 )
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 MODELS = "settings/ai/models"
 # A leading no-break space, a trailing ideographic space, a right-to-left override and a line separator,

@@ -697,14 +697,14 @@ def main():
             (ROOT / "db/migrations").glob("[0-9][0-9][0-9][0-9]_*.sql")
         ):
             query(migration.read_text())
-        from preview_fixture import fixture
+        from tools.preview_fixture import fixture
 
         reference, market, security, manifest = fixture(ROOT)
-        from native_read_transport import native_query
+        from tools.native_read_transport import native_query
 
         query = native_query(query)
         query(reference)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         security = load_market(query, market, security, manifest)
         if security.strip():

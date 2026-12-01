@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from check_gas_pending_writes import checks as pending_checks
-from check_gas_pending_writes import upgrade_checks
-from check_reference_editing import main
+from tools.check_gas_pending_writes import checks as pending_checks
+from tools.check_gas_pending_writes import upgrade_checks
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest):

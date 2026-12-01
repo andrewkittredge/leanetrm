@@ -7,7 +7,7 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import UUID, uuid4
 
-from check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
+from tools.check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
 
 
 def historical_shifts(manifest, query, factors, day, convention):

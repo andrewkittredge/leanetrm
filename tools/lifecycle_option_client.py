@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from futures_delivery_fixture import configure
+from tools.futures_delivery_fixture import configure
 
 
 class LifecycleOptionClient:
@@ -53,7 +53,7 @@ class LifecycleOptionClient:
 
     def native(self, sql, profile="trader"):
         m = self.manifest
-        from native_read_transport import select_context_inputs
+        from tools.native_read_transport import select_context_inputs
 
         inputs = "".join(
             select_context_inputs(m["catalogId"], source)

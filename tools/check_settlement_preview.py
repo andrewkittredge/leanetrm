@@ -4,10 +4,10 @@ import json
 from datetime import UTC
 from uuid import uuid4
 
-from check_ppa_bookings_http import profile_terms
-from exact_values import instant
-from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from tools.check_ppa_bookings_http import profile_terms
+from tools.exact_values import instant
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import trade_booking
 
 POLICIES = {
     "contract": "ppa_monthly_gross_fixed_v1",
@@ -267,15 +267,10 @@ def run_checks(
         flush=True,
     )
     import subprocess
-    import sys
     import time
     from fractions import Fraction as F
-    from pathlib import Path
 
-    from exact_values import fraction
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "specs/settlement"))
-    from reference_model import (
+    from specs.settlement.reference_model import (
         APPROVAL,
         ROUND,
         Binding,
@@ -286,8 +281,9 @@ def run_checks(
         native_month,
         round_cash,
     )
-    from reference_model import plan as oracle_plan
-    from reference_model import preview as oracle_preview
+    from specs.settlement.reference_model import plan as oracle_plan
+    from specs.settlement.reference_model import preview as oracle_preview
+    from tools.exact_values import fraction
 
     count = 2
 
@@ -419,7 +415,7 @@ def run_checks(
             and dated["exactCash"] == base["exactCash"],
         )
 
-    from check_indexed_settlement_preview import run_checks as indexed_checks
+    from tools.check_indexed_settlement_preview import run_checks as indexed_checks
 
     indexed_checks(
         client,

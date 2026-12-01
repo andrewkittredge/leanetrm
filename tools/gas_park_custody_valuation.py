@@ -9,7 +9,7 @@ from uuid import uuid4
 
 def opaque_keys(f, accept_policy, return_policy):
     """Native scalar limits and managed readers retain the same opaque keys."""
-    from gas_park_loan_fixture import rejected
+    from tools.gas_park_loan_fixture import rejected
 
     supplementary = "\U00010300"
     receipt_key, returned_key = supplementary * 128, supplementary * 65
@@ -184,7 +184,7 @@ def fee_input_demand(f, accept_policy):
     """Due, paid and zero cash need neither a gas mark nor an unused rate."""
     if not os.environ.get("DOTNET"):
         return
-    from gas_park_loan_fixture import literal
+    from tools.gas_park_loan_fixture import literal
 
     for direction, signed in [("pay", "-12.5"), ("receive", "12.5"), ("pay", "0")]:
         name = "provider_" + direction + ("_zero" if signed == "0" else "")

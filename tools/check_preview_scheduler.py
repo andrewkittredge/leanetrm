@@ -4,7 +4,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 # The owner's 2026-11-29 choice for the synthetic demo, stated independently of the seed:
 # listed-option expiry runs automatically; margin, swap determination and gas billing wait for review.

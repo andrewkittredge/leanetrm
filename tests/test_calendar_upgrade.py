@@ -1,13 +1,11 @@
 """The native calendar upgrade matrix cannot silently lose one consumer."""
 
 import json
-import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-from check_calendar_upgrade import REQUIRED_SIGNATURES, run_checks
+from tools.check_calendar_upgrade import REQUIRED_SIGNATURES, run_checks
 
 
 class CalendarUpgradeTests(unittest.TestCase):

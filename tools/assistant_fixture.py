@@ -3,12 +3,12 @@ AI as an administrator would, for the page-assistant checks; owned synthetic pre
 
 from uuid import uuid4
 
-from check_agent_administration import RATES
-from check_model_qualification import command as provider_command
-from check_model_qualification import terms
-from check_model_versions import capabilities
-from check_model_versions import command as model_command
-from check_provider_tests import KEY
+from tools.check_agent_administration import RATES
+from tools.check_model_qualification import command as provider_command
+from tools.check_model_qualification import terms
+from tools.check_model_versions import capabilities
+from tools.check_model_versions import command as model_command
+from tools.check_provider_tests import KEY
 
 AGENTS, MODELS, PROVIDERS = (
     "settings/ai/agents",

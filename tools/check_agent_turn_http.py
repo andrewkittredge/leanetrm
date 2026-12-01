@@ -11,11 +11,11 @@ import threading
 import time
 from uuid import uuid4
 
-from assistant_context import Contexts
-from assistant_fixture import Fixture
-from check_provider_tests import HOLDERS, KEY, Worker
-from fake_model_provider import USAGE, event, recording, status, stream
-from preview_client import PreviewClient, initial_frame
+from tools.assistant_context import Contexts
+from tools.assistant_fixture import Fixture
+from tools.check_provider_tests import HOLDERS, KEY, Worker
+from tools.fake_model_provider import USAGE, event, recording, status, stream
+from tools.preview_client import PreviewClient, initial_frame
 
 ASK, STOP, GRANTS = "assistant/turns/ask", "assistant/turns/stop", "assistant/grants"
 REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}

@@ -193,7 +193,7 @@ def fixture(
     )
     market = historical((root / "tests/fixtures/market-synthetic.sql").read_text())
     if date_plan is not None:
-        from demo_date_plan import schedule_sql
+        from tools.demo_date_plan import schedule_sql
 
         gas_dates = next(
             m["contracts"] for m in date_plan["mappings"] if m["code"] == "gas_delivery"
@@ -451,7 +451,7 @@ def fixture(
         f"INSERT INTO ref_data.value_specifications VALUES ({R},'test_zero_rate_percent','dimensionless',NULL,NULL,-10,100);"
     )
     # D359: the dated discount curve is an admitted interest-rate definition whose tenors are these fixed pillar dates.
-    from rate_curve_fixture import dated_curve
+    from tools.rate_curve_fixture import dated_curve
 
     pillars = (
         rate_dates
@@ -681,7 +681,7 @@ def fixture(
             for at in ("2021-01-15T16:00:00Z", "2021-02-15T16:00:00Z")
         )
         # D359: a definition-driven rate curve whose tenors roll with these two closes, marked at each.
-        from rate_curve_fixture import rolling_curve
+        from tools.rate_curve_fixture import rolling_curve
 
         definitions, marks, pins = rolling_curve(
             CAT,
@@ -701,7 +701,7 @@ def fixture(
             frame["observationIds"] = [*frame["observationIds"], *pins[frame["at"]]]
         # D362: a futures curve admitted from its published definition, over contracts the 'future' curve also carries. A close
         # names each curve's contracts, so these closes name the admitted curve's as well.
-        from contract_curve_fixture import admitted_future_curve
+        from tools.contract_curve_fixture import admitted_future_curve
 
         rolling = [identity("5", month * 5 + 1) for month in (1, 2, 3)]
         extra_market.append(
@@ -957,7 +957,7 @@ def trading_fixture(
     catalog, swap_defaults=False, annotations=True, bilateral_products=None
 ):
     """Immutable synthetic books used by the local futures booking operation."""
-    from rate_curve_fixture import discount_default
+    from tools.rate_curve_fixture import discount_default
 
     defaults = (
         "\n".join(
@@ -1086,7 +1086,7 @@ def gas_purchase(context, catalog, point="synthetic_gas_point_a", fee="0.1"):
 
     It is the composition of one physical side that a single-point gas trade maps to; `fee=None` leaves the fee out.
     """
-    from synthetic_side_calendars import side_calendar_policy
+    from tools.synthetic_side_calendars import side_calendar_policy
 
     reference = next(
         c["reference"]

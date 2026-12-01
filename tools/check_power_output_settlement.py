@@ -10,11 +10,11 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from exact_values import fraction, instant
-from power_collection_fixture import Collector
-from ppa_demo_terms import profile_terms
-from preview_client import initial_frame
-from price_publication_fixture import index_binding
+from tools.exact_values import fraction, instant
+from tools.power_collection_fixture import Collector
+from tools.ppa_demo_terms import profile_terms
+from tools.preview_client import initial_frame
+from tools.price_publication_fixture import index_binding
 
 
 def prepare(market, manifest):
@@ -26,7 +26,7 @@ def prepare(market, manifest):
     sparse["at"] = "2020-12-20T16:00:00Z"
     assert not any(f["at"] == sparse["at"] for f in manifest["frames"])
     sparse["curveContracts"]["test_power_offpeak_product_monthly"] = []
-    from interval_curve_fixture import OFF, block_contracts
+    from tools.interval_curve_fixture import OFF, block_contracts
 
     excluded = {row[2] for row in block_contracts()[OFF]}
     sparse["observationIds"] = [
@@ -37,7 +37,7 @@ def prepare(market, manifest):
 
     # This owned synthetic bundle must be effective at the timed valuation too.
     # It changes no market calendar, contract dates or publication convention.
-    from preview_fixture import M
+    from tools.preview_fixture import M
 
     period = f"INSERT INTO market_data.revision_periods VALUES ({M},'2020-01-01','2022-01-01');"
     import re
@@ -50,7 +50,7 @@ def prepare(market, manifest):
     periods = pattern.findall(market)
     assert len(periods) == 1
     period = periods[0]
-    from check_power_product_resolution import prepare_market
+    from tools.check_power_product_resolution import prepare_market
 
     return prepare_market(
         market.replace(

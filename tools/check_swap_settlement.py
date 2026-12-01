@@ -5,7 +5,7 @@ from copy import deepcopy
 from fractions import Fraction as F
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 TRADES = {
     "mode": "trades",

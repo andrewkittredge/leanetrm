@@ -5,8 +5,8 @@ Decimal inputs are strings and all arithmetic uses Fraction. Civil-time checks
 use Python's zoneinfo. Refusal expectations are explicit policy assertions, not
 claims that an arithmetic oracle proves authorization or production validation.
 
-Usage: python3 tools/ppa_expected_values.py [--output expected.json]
-       python3 tools/ppa_expected_values.py --compare managed.json
+Usage: python3 -m tools.ppa_expected_values [--output expected.json]
+       python3 -m tools.ppa_expected_values --compare managed.json
 
 The comparison input is a flat object of exported oracle paths. It must contain
 at least one path; every supplied path must exist and match exactly. The report

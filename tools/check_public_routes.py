@@ -17,10 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from owned_process import stop_owned_group
+from tools.owned_process import stop_owned_group
 
 ROOT = Path(__file__).resolve().parents[1]
-from gateway_configuration import render_gateway
+from tools.gateway_configuration import render_gateway
 
 
 def available_port():

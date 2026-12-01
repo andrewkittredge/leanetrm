@@ -5,8 +5,17 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from demo_date_plan import declare_outside_plan
-from preview_fixture import CAT, REV, TENANT, TOU_PRODUCTS, WORKSPACE, M, R, identity
+from tools.demo_date_plan import declare_outside_plan
+from tools.preview_fixture import (
+    CAT,
+    REV,
+    TENANT,
+    TOU_PRODUCTS,
+    WORKSPACE,
+    M,
+    R,
+    identity,
+)
 
 MARKED = "test_power_hourly_marked"
 PEAK = "test_power_peak_monthly"

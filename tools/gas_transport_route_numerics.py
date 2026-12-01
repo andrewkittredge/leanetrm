@@ -3,8 +3,8 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import identity
-from gas_transport_route_managed import checkpoint
+from tools.gas_transport_capacity_fixture import identity
+from tools.gas_transport_route_managed import checkpoint
 
 
 def microseconds(f, refuses):

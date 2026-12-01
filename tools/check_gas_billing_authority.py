@@ -10,7 +10,7 @@ def check(query, manifest, original, pending, calculation, context):
     catalog = manifest["catalogId"]
     tenant = manifest["tenantId"]
     workspace = manifest["workspaceId"]
-    from native_read_transport import select_context_inputs
+    from tools.native_read_transport import select_context_inputs
 
     inputs = select_context_inputs(catalog, context)
     context = context["contextId"]

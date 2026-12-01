@@ -8,8 +8,8 @@ import time
 from copy import deepcopy
 from uuid import uuid4
 
-from native_read_transport import select_owned_inputs
-from preview_fixture import futures_brokers
+from tools.native_read_transport import select_owned_inputs
+from tools.preview_fixture import futures_brokers
 
 
 def upgrade_checks(query, migration):
@@ -188,7 +188,7 @@ def run_checks(c, profile, request, reference, query, manifest, run_worker):
         and not item["fallbackApplied"]
     ), item
     admission_checks(query, manifest, job["jobId"])
-    from check_parametric_risk_db import run_checks as check_custody
+    from tools.check_parametric_risk_db import run_checks as check_custody
 
     check_custody(query, manifest, job["jobId"], run_worker, method="monteCarlo")
     opted = selected(profile, request, fallback=True)
@@ -289,8 +289,8 @@ def run_checks(c, profile, request, reference, query, manifest, run_worker):
 
 def option_checks(url, manifest, run_worker):
     """Exact zero-error policy on a nonlinear option must refuse unless opted in."""
-    from check_futures_option_lifecycle import side_lots
-    from preview_client import PreviewClient
+    from tools.check_futures_option_lifecycle import side_lots
+    from tools.preview_client import PreviewClient
 
     base = PreviewClient(url)
     base.bootstrap()

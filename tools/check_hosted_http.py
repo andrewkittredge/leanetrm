@@ -25,12 +25,12 @@ from urllib.request import (
 )
 from uuid import uuid4
 
-from check_hosted_assistant import run_checks as check_hosted_assistant
-from check_hosted_access_log import run_checks as check_access_log
-from check_hosted_access_review import run_checks as check_access_review
-from check_provider_tests import HOLDERS, released
-from check_request_refusals import is_refusal, one_message_per_code, unreadable
-from fake_model_provider import FakeProvider, Trap
+from tools.check_hosted_access_log import run_checks as check_access_log
+from tools.check_hosted_access_review import run_checks as check_access_review
+from tools.check_hosted_assistant import run_checks as check_hosted_assistant
+from tools.check_provider_tests import HOLDERS, released
+from tools.check_request_refusals import is_refusal, one_message_per_code, unreadable
+from tools.fake_model_provider import FakeProvider, Trap
 
 
 def run_checks(
@@ -554,16 +554,16 @@ def run_checks(
         assert "BookTrade" in access["permissions"]
         workspace, _ = client.call("/api/workspace")
         assert workspace["profile"] == first
-        from check_power_history_http import run_checks as check_power_history
+        from tools.check_power_history_http import run_checks as check_power_history
 
         check_power_history(client, query, manifest)
-        from check_trading_compression import (
+        from tools.check_trading_compression import (
             run_hosted_checks as check_hosted_compression,
         )
 
         # Built-in frames are recorded closes, which the workspace discovers; a bootstrap lists working snapshots only (D334).
         check_hosted_compression(client, origin, cert, workspace)
-        from check_blotter_stream import run_hosted_checks as check_hosted_stream
+        from tools.check_blotter_stream import run_hosted_checks as check_hosted_stream
 
         ending = Client()
         ending.login("invalid", password)
@@ -603,7 +603,7 @@ def run_checks(
         client.call("/api/access")
         # This existing restart begins a fresh native sign-in rate window after the
         # assistant/login scenarios. Keep the added sign-ins within that real limit.
-        from check_hosted_async_reads import run_checks as check_hosted_async
+        from tools.check_hosted_async_reads import run_checks as check_hosted_async
 
         check_hosted_async(
             Client,
@@ -653,7 +653,7 @@ def run_checks(
             "retainedLngMarkets": [],
             "schedules": [],
         }
-        from preview_fixture import catalogue_fixture
+        from tools.preview_fixture import catalogue_fixture
 
         query(catalogue_fixture(empty_manifest, "https://preview.invalid"))
         assert (
@@ -702,7 +702,7 @@ def run_checks(
                 )
             )
             account.chmod(0o600)
-            from owned_process import stop_owned_group
+            from tools.owned_process import stop_owned_group
 
             process = subprocess.Popen(
                 [

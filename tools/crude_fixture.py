@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from preview_fixture import CAT, CURRENCY, RCAT, RREV, R, commodity
+from tools.preview_fixture import CAT, CURRENCY, RCAT, RREV, R, commodity
 
 REVISION = "60000000-0000-0000-0000-000000000051"
 CONTRACT = "50000000-0000-0000-0000-000000000051"

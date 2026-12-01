@@ -11,11 +11,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from check_pilot_close import prepare as prepare_pilot_worker
-from check_risk_jobs_db import provision_worker
-from deploy_release import SCHEMA_DUMP, schema_fingerprint
-from preview_fixture import catalogue_fixture, fixture
-from seed_fixture_market import load_fixture
+from tools.check_pilot_close import prepare as prepare_pilot_worker
+from tools.check_risk_jobs_db import provision_worker
+from tools.deploy_release import SCHEMA_DUMP, schema_fingerprint
+from tools.preview_fixture import catalogue_fixture, fixture
+from tools.seed_fixture_market import load_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD = "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"

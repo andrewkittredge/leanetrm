@@ -4,11 +4,11 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from check_futures_physical_delivery import checks as physical_checks
-from check_futures_physical_delivery import fixture
-from check_lifecycle_actions import upgrade_checks as common_upgrade_checks
-from check_reference_editing import main
-from preview_fixture import futures_brokers_sql
+from tools.check_futures_physical_delivery import checks as physical_checks
+from tools.check_futures_physical_delivery import fixture
+from tools.check_lifecycle_actions import upgrade_checks as common_upgrade_checks
+from tools.check_reference_editing import main
+from tools.preview_fixture import futures_brokers_sql
 
 
 def upgrade_checks(query, migration):
@@ -45,7 +45,7 @@ def upgrade_checks(query, migration):
         ]
     else:
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     for guard, signature in groups:
         changes = [

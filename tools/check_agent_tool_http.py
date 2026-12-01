@@ -16,13 +16,13 @@ import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from assistant_context import Contexts, holding
-from assistant_fixture import Fixture
-from check_provider_tests import HOLDERS, KEY, Worker, released
-from fake_model_provider import recording, stream, tool_use
-from preview_client import initial_frame
-from preview_fixture import REV, futures_brokers, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.assistant_context import Contexts, holding
+from tools.assistant_fixture import Fixture
+from tools.check_provider_tests import HOLDERS, KEY, Worker, released
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import initial_frame
+from tools.preview_fixture import REV, futures_brokers, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 ASK, STOP, GRANTS = "assistant/turns/ask", "assistant/turns/stop", "assistant/grants"
 INPUTS = "SELECT count(*) FROM assistant.turns WHERE input_known_at IS NOT NULL;"
@@ -1890,7 +1890,7 @@ def run_checks(
     )
 
     # Curve proposals are successful, owner-bound read receipts, never model-authored URLs or writes.
-    from curve_agent_fixture import prepare as prepare_older_schedule
+    from tools.curve_agent_fixture import prepare as prepare_older_schedule
 
     older_calendar, older_schedule = prepare_older_schedule(
         url, query, manifest, client=admin

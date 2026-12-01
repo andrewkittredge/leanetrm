@@ -8,8 +8,8 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_physical_operations import january_delivery_frame
-from preview_client import PreviewClient
+from tools.check_physical_operations import january_delivery_frame
+from tools.preview_client import PreviewClient
 
 POLICY = "gas_trade_month_gross_v1"
 MONTH = "2021-01-01"
@@ -17,8 +17,8 @@ PAYMENT, FEE = 1, 2
 
 
 def bill_checks(c, query, manifest, terms, before, after, url):
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     body = deepcopy(terms)
     body["operationId"] = str(uuid4())

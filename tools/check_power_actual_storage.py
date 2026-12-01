@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from power_collection_fixture import Collector
+from tools.power_collection_fixture import Collector
 
 
 def prepare_market(market, manifest):

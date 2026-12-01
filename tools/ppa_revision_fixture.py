@@ -3,7 +3,7 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE
+from tools.preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE
 
 REFERENCE = "10000000-0000-0000-0000-000000000074"
 VERSION = "20000000-0000-0000-0000-000000000074"

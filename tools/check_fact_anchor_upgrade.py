@@ -2,7 +2,7 @@
 
 import json
 
-from assistant_context import check_guard, migration_body
+from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(

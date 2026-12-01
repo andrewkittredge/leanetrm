@@ -157,7 +157,7 @@ def run_checks(query):
 def run_storage_checks(query, request, save, catalog, instrument):
     from uuid import uuid4
 
-    from interval_curve_fixture import tou_product
+    from tools.interval_curve_fixture import tou_product
 
     rows = json.loads(
         query(

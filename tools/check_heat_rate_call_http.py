@@ -5,8 +5,8 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import initial_frame
-from preview_fixture import trade_booking
+from tools.preview_client import initial_frame
+from tools.preview_fixture import trade_booking
 
 
 def run_checks(client, query, manifest):

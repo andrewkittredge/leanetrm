@@ -13,11 +13,11 @@ import time
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from assistant_fixture import Fixture
-from check_agent_turn_http import closing, delta, opening
-from check_turn_stream_http import Stream, events
-from fake_model_provider import recording, stream, tool_use
-from preview_client import initial_frame
+from tools.assistant_fixture import Fixture
+from tools.check_agent_turn_http import closing, delta, opening
+from tools.check_turn_stream_http import Stream, events
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import initial_frame
 
 REPORT = {"page": "curves", "selection": {"view": "curve", "curve": "future"}}
 

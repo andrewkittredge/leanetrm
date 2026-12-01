@@ -4,7 +4,7 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from preview_fixture import CAT, REV, M, R
+from tools.preview_fixture import CAT, REV, M, R
 
 
 def prepare(reference, market, manifest, *, daily_lifecycle=False):

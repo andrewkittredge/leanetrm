@@ -4,7 +4,7 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_fixture import fixture as base_fixture
+from tools.preview_fixture import fixture as base_fixture
 
 CALENDAR = "synthetic_accepted_cashout_horizon"
 SESSION = "synthetic_accepted_cashout_value"
@@ -201,7 +201,7 @@ def configure(
     call(
         f"SELECT security.configure_gas_owned_projection('{cat}','{uuid4()}','projection_profile','{account}',{literal(body)},'{at}','{capture()}',false);"
     )
-    from close_session_fixture import sql_session
+    from tools.close_session_fixture import sql_session
 
     if mode == "normal":
         sql_session(

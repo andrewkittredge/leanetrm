@@ -4,7 +4,7 @@
 def upgrade_checks(query, migration):
     if migration.name != "0301_gas_owned_quantity_reconciliation.sql":
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     signature = "trading.check_gas_quantity_revision()"
     changes = [

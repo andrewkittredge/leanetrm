@@ -2,7 +2,7 @@
 
 import json
 
-from gas_operator_native_upgrade import _changes, _view
+from tools.gas_operator_native_upgrade import _changes, _view
 
 MIGRATION = "0317_gas_owned_title_fact_acknowledgements.sql"
 RECORD = "security.record_gas_owned(uuid,uuid,text,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)"
@@ -38,7 +38,7 @@ def checks(query, migration):
     global retained
     if migration.name != MIGRATION:
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     accepted = []

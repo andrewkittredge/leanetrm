@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import date, timedelta
 from uuid import uuid4
 
-from native_read_transport import select_owned_inputs
+from tools.native_read_transport import select_owned_inputs
 
 
 def run_checks(c, query, manifest, request, ppa_trade):

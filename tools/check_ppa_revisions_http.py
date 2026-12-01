@@ -3,11 +3,11 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from benchmark_ppa_http import terms as volume_terms
-from check_ppa_bookings_http import profile_terms
-from exact_values import fraction, instant
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.benchmark_ppa_http import terms as volume_terms
+from tools.check_ppa_bookings_http import profile_terms
+from tools.exact_values import fraction, instant
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, fixture):

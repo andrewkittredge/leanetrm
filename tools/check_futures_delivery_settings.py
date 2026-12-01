@@ -4,9 +4,9 @@ import json
 import re
 from uuid import uuid4
 
-from check_futures_physical_delivery import checks as physical_checks
-from check_futures_physical_delivery import fixture
-from check_reference_editing import main
+from tools.check_futures_physical_delivery import checks as physical_checks
+from tools.check_futures_physical_delivery import fixture
+from tools.check_reference_editing import main
 
 SIGNATURE = "settlement_data.read_futures_delivery_settings(uuid,uuid,timestamptz)"
 
@@ -94,7 +94,7 @@ def configured(query, manifest, setup):
         ("as_of", "$4"),
     ]:
         statement = re.sub(r"\b" + name + r"\b", lambda _: parameter, statement)
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     source = captured_input(query, current)
     context = {"prefix": source["trading_prefix"], "cut": source["known_at"]}
@@ -198,8 +198,8 @@ def checks(query, manifest):
 
 def upgrade_checks(query, migration):
     if migration.name == "0313_futures_delivery_settings_probes.sql":
-        from assistant_context import check_guard
-        from check_fact_anchor_upgrade import run_checks
+        from tools.assistant_context import check_guard
+        from tools.check_fact_anchor_upgrade import run_checks
 
         check_guard(
             query,

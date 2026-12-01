@@ -6,9 +6,9 @@ from datetime import datetime
 from fractions import Fraction as F
 from uuid import uuid4
 
-from check_lifecycle_swaps import checks as swaps
-from check_lifecycle_swaps import fixture
-from check_reference_editing import main
+from tools.check_lifecycle_swaps import checks as swaps
+from tools.check_lifecycle_swaps import fixture
+from tools.check_reference_editing import main
 
 
 def cross(
@@ -601,7 +601,7 @@ def checks(query, manifest):
 
 def upgrade(query, migration):
     if migration.name.startswith("0452_"):
-        from assistant_context import check_guard
+        from tools.assistant_context import check_guard
 
         for signature in (
             "settlement_data.swap_state(uuid,uuid)",

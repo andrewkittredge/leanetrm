@@ -5,18 +5,18 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import UUID, uuid5
 
-from preview_client import initial_frame
-from preview_fixture import RCAT, RREV, trade_booking
-from seed_demo_instruments import owned_client
-from seed_preview_positions import BOOKS
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import initial_frame
+from tools.preview_fixture import RCAT, RREV, trade_booking
+from tools.seed_demo_instruments import owned_client
+from tools.seed_preview_positions import BOOKS
+from tools.synthetic_side_calendars import side_calendar_policy
 
 NAMESPACE = UUID("1833468b-b5d8-45f0-856b-3c036b69b20c")
 
 
 def history_frames(query, manifest):
     """Expose the generated dated observations through ordinary curve-history reads."""
-    from preview_fixture import CAT, REV
+    from tools.preview_fixture import CAT, REV
 
     rows = json.loads(
         query(

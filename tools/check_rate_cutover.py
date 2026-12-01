@@ -1,6 +1,6 @@
 """The rolling rate curve cutover refuses retained dated rate curves (D359) in an owned preview only."""
 
-from assistant_context import migration_body
+from tools.assistant_context import migration_body
 
 
 def run_checks(query, fixtures, migration):

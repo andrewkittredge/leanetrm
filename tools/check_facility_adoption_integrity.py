@@ -1,6 +1,6 @@
 """Independent storage guard check: a plan header cannot omit accepted-target revisions."""
 
-from check_booked_side_programs import runtime_query
+from tools.check_booked_side_programs import runtime_query
 
 
 def check(query, manifest, ledger, plan):

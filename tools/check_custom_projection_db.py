@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from synthetic_schedule_stage import copy_stage
-from typed_recipe_fixture import author_token, draft_recipe, publish_recipe
+from tools.synthetic_schedule_stage import copy_stage
+from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 
 
 def run_checks(query, manifest):

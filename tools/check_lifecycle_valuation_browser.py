@@ -7,13 +7,13 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_physical_option_value import checks, fixture
-from check_reference_editing import main as native_main
-from close_session_fixture import sql_session
-from owned_lifecycle_browser import ROOT, build_assets
-from owned_lifecycle_browser import run as run_browser
-from owned_process import stop_owned_groups
-from preview_fixture import futures_brokers_sql
+from tools.check_physical_option_value import checks, fixture
+from tools.check_reference_editing import main as native_main
+from tools.close_session_fixture import sql_session
+from tools.owned_lifecycle_browser import ROOT, build_assets
+from tools.owned_lifecycle_browser import run as run_browser
+from tools.owned_process import stop_owned_groups
+from tools.preview_fixture import futures_brokers_sql
 
 
 def literal(value):
@@ -313,9 +313,9 @@ if __name__ == "__main__":
         "children": children,
     }
     if args.kind == "cash":
-        from check_cash_option_value import checks as cash_checks
-        from check_cash_option_value import fixture as cash_fixture
-        from check_cash_option_value import upgrade_checks
+        from tools.check_cash_option_value import checks as cash_checks
+        from tools.check_cash_option_value import fixture as cash_fixture
+        from tools.check_cash_option_value import upgrade_checks
 
         native_main(
             checks=lambda q, m: cash_checks(

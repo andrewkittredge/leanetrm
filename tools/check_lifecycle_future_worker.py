@@ -7,17 +7,17 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_lifecycle_economic_worker import ROOT
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from close_session_fixture import sql_session
-from preview_fixture import (
+from tools.check_lifecycle_economic_worker import ROOT
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.close_session_fixture import sql_session
+from tools.preview_fixture import (
     catalogue_fixture,
     futures_brokers_sql,
     trade_booking,
     trading_fixture,
 )
-from preview_fixture import fixture as baseline
+from tools.preview_fixture import fixture as baseline
 
 
 def fixture(root):
@@ -38,7 +38,7 @@ def checks(
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
     )
     query(trading_fixture(catalog))
-    from rate_curve_fixture import discount_default
+    from tools.rate_curve_fixture import discount_default
 
     publication = f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}')"
     reference = (

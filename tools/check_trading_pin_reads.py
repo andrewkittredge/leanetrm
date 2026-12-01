@@ -5,7 +5,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from preview_client import initial_frame
+from tools.preview_client import initial_frame
 
 VIEW = {
     "mode": "trades",

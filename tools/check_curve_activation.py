@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import uuid4
 
-from native_read_transport import select_context_inputs
-from preview_client import PreviewClient, initial_frame
+from tools.native_read_transport import select_context_inputs
+from tools.preview_client import PreviewClient, initial_frame
 
 POLICY = "complete_effective_timeline_v1"
 

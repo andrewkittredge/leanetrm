@@ -7,10 +7,10 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from check_gas_futures_delivery import checks as delivery_checks
-from check_lifecycle_actions import fixture as action_fixture
-from check_reference_editing import main
-from role_fixture import hold_without, person
+from tools.check_gas_futures_delivery import checks as delivery_checks
+from tools.check_lifecycle_actions import fixture as action_fixture
+from tools.check_reference_editing import main
+from tools.role_fixture import hold_without, person
 
 
 def fixture(root):

@@ -9,10 +9,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main as native_main
-from close_session_fixture import sql_session
-from gas_park_loan_fixture import fixture
-from gas_transport_financial_fixture import (
+from tools.check_reference_editing import main as native_main
+from tools.close_session_fixture import sql_session
+from tools.gas_park_loan_fixture import fixture
+from tools.gas_transport_financial_fixture import (
     EXPIRY_POLICY,
     FEE_PROFILE,
     PROFILE,
@@ -20,9 +20,9 @@ from gas_transport_financial_fixture import (
     FinancialTransportFixture,
     literal,
 )
-from owned_lifecycle_browser import api_artifact, build_assets
-from owned_lifecycle_browser import run as run_browser
-from preview_fixture import catalogue_fixture
+from tools.owned_lifecycle_browser import api_artifact, build_assets
+from tools.owned_lifecycle_browser import run as run_browser
+from tools.preview_fixture import catalogue_fixture
 
 
 def main():

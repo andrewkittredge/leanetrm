@@ -99,7 +99,7 @@ def booking_eligibility(f, rejected):
         }
         accepted = f.record_financial(mark)
         source = f.read_financial(booked["tradeId"])
-        from gas_transport_financial_managed import value
+        from tools.gas_transport_financial_managed import value
 
         value(f, booked["tradeId"], rate_ids=[], mark=source["mark"], expected="20")
         f.valuation_at = expiry
@@ -148,7 +148,7 @@ def mark_eligibility(f, rejected):
         }
         f.record_financial(valid)
         source = f.read_financial(booked["tradeId"])
-        from gas_transport_financial_managed import value
+        from tools.gas_transport_financial_managed import value
 
         value(f, booked["tradeId"], rate_ids=[], mark=source["mark"], expected="20")
         print(

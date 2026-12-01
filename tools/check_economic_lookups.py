@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, client=None):

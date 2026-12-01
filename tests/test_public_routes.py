@@ -6,8 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from gateway_configuration import render_template
+from tools.gateway_configuration import render_template
 
 
 class PublicRouteRendering(unittest.TestCase):
@@ -69,7 +68,7 @@ class PublicRouteRendering(unittest.TestCase):
             )
 
     def test_gateway_uses_the_selected_process_budgets(self):
-        from gateway_configuration import render_gateway
+        from tools.gateway_configuration import render_gateway
 
         limits = {
             "requestBytes": 4096,
@@ -109,11 +108,16 @@ class PublicRouteRendering(unittest.TestCase):
             sentinel = Path(temporary) / "synthetic-nginx"
             sentinel.write_text('#!/bin/sh\n: > "$0.started"\nexit 0\n')
             sentinel.chmod(0o700)
-            command = (
-                Path(__file__).resolve().parents[1] / "tools/check_public_routes.py"
-            )
             result = subprocess.run(
-                [sys.executable, "-O", str(command), "--nginx", str(sentinel)],
+                [
+                    sys.executable,
+                    "-O",
+                    "-m",
+                    "tools.check_public_routes",
+                    "--nginx",
+                    str(sentinel),
+                ],
+                cwd=Path(__file__).resolve().parents[1],
                 capture_output=True,
                 text=True,
                 timeout=20,

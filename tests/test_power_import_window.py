@@ -1,12 +1,9 @@
 """The live worker check must not reuse the independent DST oracle dates."""
 
-import sys
 import unittest
 from datetime import date
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_power_import import malformed_report_window
+from tools.check_power_import import malformed_report_window
 
 
 class PowerImportWindowTests(unittest.TestCase):

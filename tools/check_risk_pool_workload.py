@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from uuid import UUID, uuid4
 
-from check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
+from tools.check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request
 
 
 def run(manifest, query, admin, risk, worker, barrier):

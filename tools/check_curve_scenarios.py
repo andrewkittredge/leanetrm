@@ -4,7 +4,7 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, run_worker=None):

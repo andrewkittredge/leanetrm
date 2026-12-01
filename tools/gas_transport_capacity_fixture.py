@@ -9,9 +9,9 @@ import tempfile
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from check_booked_side_programs import runtime_query
-from gas_park_loan_fixture import literal
-from preview_fixture import catalogue_fixture, trading_fixture
+from tools.check_booked_side_programs import runtime_query
+from tools.gas_park_loan_fixture import literal
+from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def identity(domain, scope, ordinal=0):

@@ -14,10 +14,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from assistant_context import holding
-from check_market_dates import visibility_probe
-from preview_client import PreviewClient
-from seed_session_closes import publish_session, record_close
+from tools.assistant_context import holding
+from tools.check_market_dates import visibility_probe
+from tools.preview_client import PreviewClient
+from tools.seed_session_closes import publish_session, record_close
 
 SESSION = "synthetic_calendar_scaling"
 # Business projections captured from unchanged cb582382 in this exact synthetic fixture.

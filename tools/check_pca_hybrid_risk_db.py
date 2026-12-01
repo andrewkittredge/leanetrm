@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from native_read_transport import select_owned_inputs
+from tools.native_read_transport import select_owned_inputs
 
 
 def upgrade_checks(query, migration, consent=False):

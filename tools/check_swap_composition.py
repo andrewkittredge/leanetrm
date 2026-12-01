@@ -4,9 +4,9 @@ from copy import deepcopy
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query=None, manifest=None):

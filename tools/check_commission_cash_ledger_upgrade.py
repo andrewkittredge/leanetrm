@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from assistant_context import migration_body
-from native_read_transport import select_context_inputs
+from tools.assistant_context import migration_body
+from tools.native_read_transport import select_context_inputs
 
 
 def run_checks(query, manifest, context, at, book, trade, fee, premium):

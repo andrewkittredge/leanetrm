@@ -4,9 +4,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -158,7 +158,7 @@ def run_checks(url, manifest, query, run_worker):
         },
     )
     assert published["engineVersion"] == "custom_curve_recipe_v2"
-    from check_recipe_weights_db import run_checks as check_weights
+    from tools.check_recipe_weights_db import run_checks as check_weights
 
     check_weights(query, manifest, saved["id"])
     client.call("profile", {"profile": "trader"})
@@ -323,7 +323,7 @@ def run_checks(url, manifest, query, run_worker):
         flush=True,
     )
 
-    from check_composed_portfolio import run_checks as check_composed
+    from tools.check_composed_portfolio import run_checks as check_composed
 
     exact_signed = Fraction(
         int(signed_price["numerator"]), int(signed_price["denominator"])

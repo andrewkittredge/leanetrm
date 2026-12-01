@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from assistant_context import holding
+from tools.assistant_context import holding
 
 
 def run_checks(Client, provision, query, origin, tls, password, psql, environment):

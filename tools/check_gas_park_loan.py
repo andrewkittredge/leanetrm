@@ -5,16 +5,16 @@ import os
 from decimal import Decimal
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
-from gas_park_loan_valuation import checkpoint
+from tools.check_reference_editing import main
+from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
+from tools.gas_park_loan_valuation import checkpoint
 
 
 def checks(query, manifest):
     assert query("SELECT assistant.is_prompt_page('blotter_new_park_loan');") == "t"
     assert query("SELECT assistant.is_prompt_page('synthetic_unlisted_page');") == "f"
     f = ParkLoanFixture(query, manifest)
-    from gas_park_loan_presence import checks as presence
+    from tools.gas_park_loan_presence import checks as presence
 
     presence(f, "d1000000-0000-0000-0000-000000000001", f.capture(), f.at)
     if not os.environ.get("DOTNET"):
@@ -364,7 +364,7 @@ def checks(query, manifest):
             lambda: f.native(native_owner, action, unlinked, policy=policy),
             "gas_park_loan_counterpart",
         )
-        from native_read_transport import captured_input
+        from tools.native_read_transport import captured_input
 
         before_final = captured_input(query, f.capture())["known_at"]
         assert read()["balances"] == {
@@ -447,7 +447,7 @@ def checks(query, manifest):
             label + " overdue final return and surviving fee",
         )
         if kind == "loan" and perspective == "customer":
-            from gas_park_loan_adversarial import checks as adversarial
+            from tools.gas_park_loan_adversarial import checks as adversarial
 
             adversarial(
                 f,
@@ -467,7 +467,7 @@ def checks(query, manifest):
             + ": no future stock, full accepted advance, partial/final return, surviving fixed fee, preview rollback and exact retries",
             flush=True,
         )
-    from gas_park_loan_stock_race import checks as stock_race
+    from tools.gas_park_loan_stock_race import checks as stock_race
 
     stock_race(f, body)
 

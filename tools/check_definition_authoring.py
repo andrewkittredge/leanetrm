@@ -2,9 +2,9 @@
 
 from uuid import uuid4
 
-from assistant_context import Contexts
-from native_read_transport import select_context_inputs
-from preview_client import PreviewClient, initial_frame
+from tools.assistant_context import Contexts
+from tools.native_read_transport import select_context_inputs
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest):

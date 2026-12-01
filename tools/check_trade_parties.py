@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, client=None):
@@ -272,8 +272,8 @@ def run_checks(url, query, manifest, client=None):
             f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {sql} COMMIT;"
         )
 
-    from assistant_context import Contexts
-    from native_read_transport import select_context_inputs
+    from tools.assistant_context import Contexts
+    from tools.native_read_transport import select_context_inputs
 
     Contexts(query, manifest).runtime(
         "trader", select_context_inputs(catalog_id, retained_context)

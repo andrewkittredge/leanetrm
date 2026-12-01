@@ -7,8 +7,8 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import initial_frame
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import initial_frame
+from tools.synthetic_side_calendars import all_dates_policy
 
 AMOUNTS = ("base", "up", "down", "upPnl", "downPnl", "delta", "gamma")
 VIEW = {
@@ -233,7 +233,7 @@ def run_checks(Client, check, run_worker, query=None):
     }
     result = risk.call("portfolio/risk", request)
     reconcile(result, holdings, check, "Mixed portfolio risk")
-    from check_joint_risk import run_checks as check_joint
+    from tools.check_joint_risk import run_checks as check_joint
 
     check_joint(risk, request, result, run_worker, check)
     check_trade_selection(
@@ -463,7 +463,7 @@ def run_checks(Client, check, run_worker, query=None):
 
 
 def book_supplemental_swap(client, frame, book_id, manifest):
-    from preview_fixture import trade_booking
+    from tools.preview_fixture import trade_booking
 
     swap_context = {
         "snapshotId": frame["id"],
@@ -624,7 +624,7 @@ def run_supplemental_scope(Client, check, query, manifest, run_worker):
         completed["state"] == "completed"
         and financial(completed["result"]) == financial(report),
     )
-    from check_joint_risk import run_partition_checks
+    from tools.check_joint_risk import run_partition_checks
 
     run_partition_checks(client, request, manifest["revisionId"], run_worker, check)
 

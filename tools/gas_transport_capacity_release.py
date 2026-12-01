@@ -3,7 +3,7 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from gas_park_loan_fixture import rejected
+from tools.gas_park_loan_fixture import rejected
 
 
 def release(f):

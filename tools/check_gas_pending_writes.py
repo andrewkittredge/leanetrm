@@ -3,14 +3,14 @@
 import json
 from uuid import uuid4
 
-from check_gas_applied_sources import checks as applied_checks
-from check_reference_editing import main
+from tools.check_gas_applied_sources import checks as applied_checks
+from tools.check_reference_editing import main
 
 
 def upgrade_checks(query, migration):
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     signatures = [
         (

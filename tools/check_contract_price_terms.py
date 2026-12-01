@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-from preview_fixture import fixture, trading_fixture
+from tools.preview_fixture import fixture, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,11 +119,11 @@ def main():
         ):
             query(migration.read_text())
         reference, market, security, manifest = fixture(ROOT)
-        from native_read_transport import native_query
+        from tools.native_read_transport import native_query
 
         query = native_query(query)
         query(reference)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         security = load_market(query, market, security, manifest)
         if security.strip():

@@ -7,9 +7,9 @@ from datetime import datetime
 from fractions import Fraction
 from uuid import uuid4
 
-from exact_values import fraction
-from preview_client import initial_frame
-from preview_fixture import futures_brokers, trade_booking
+from tools.exact_values import fraction
+from tools.preview_client import initial_frame
+from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def original_physical_authority(client, query, manifest, selected):
@@ -382,7 +382,9 @@ def run_checks(
         upgrade_positions.append(
             {"kind": kind, "request": other, "saved": receipt, "value": expected_value}
         )
-    from check_operating_populated_upgrade import run_checks as check_populated_upgrade
+    from tools.check_operating_populated_upgrade import (
+        run_checks as check_populated_upgrade,
+    )
 
     check_populated_upgrade(query, manifest, upgrade_positions, operating_predecessors)
     for position in upgrade_positions:
@@ -492,7 +494,7 @@ def run_checks(
         client.call(route + "hedges", empty, expected=422)["code"]
         == "power_hedge_contract"
     )
-    from check_power_market_http import run_checks as check_market_price
+    from tools.check_power_market_http import run_checks as check_market_price
 
     check_market_price(client, request, hedge["tradeId"], context)
     client.select_inputs(client.observed_inputs[retained_selection["contextId"]])
@@ -755,7 +757,9 @@ def check_composition(client, query, manifest, legacy, route, frame, context):
             dict(selected, contribution=page["rows"][0]["key"]),
         )["page"]
         assert detail["rows"] and detail["valueBasis"] == "unit_side_v1"
-    from check_operating_composition_authority import run_checks as check_authority
+    from tools.check_operating_composition_authority import (
+        run_checks as check_authority,
+    )
 
     check_authority(query, manifest, request, saved)
     print(

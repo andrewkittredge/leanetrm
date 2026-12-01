@@ -325,7 +325,7 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
 
     # Observe all independent runtime backends blocked at the same fence before release.
     def race(commands):
-        from native_read_transport import NativeReadTransport
+        from tools.native_read_transport import NativeReadTransport
 
         transport = NativeReadTransport()
         transport.sources.update(query.read_sources)

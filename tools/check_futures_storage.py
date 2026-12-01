@@ -5,7 +5,7 @@ import subprocess
 import time
 from uuid import UUID, uuid4
 
-from preview_fixture import futures_brokers_sql, trade_booking
+from tools.preview_fixture import futures_brokers_sql, trade_booking
 
 
 def run_checks(query, manifest, psql, environment):
@@ -142,7 +142,7 @@ def run_checks(query, manifest, psql, environment):
         )
         == "0",
     )
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     exact = captured_input(query, context)
     query(

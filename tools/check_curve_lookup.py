@@ -4,10 +4,10 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from check_portfolio_risk import financial
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.check_portfolio_risk import financial
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -353,7 +353,7 @@ def run_checks(url, manifest, query, run_worker):
         for i, c in enumerate(contracts)
     ]
     all_saved = publish(all_points)
-    from check_curve_splice import run_checks as check_splice
+    from tools.check_curve_splice import run_checks as check_splice
 
     spliced = check_splice(
         query, manifest, contracts, all_points, graph, save, publish, preview, exact
@@ -450,7 +450,7 @@ def run_checks(url, manifest, query, run_worker):
         },
     ]
     before_spliced = publish(before_splice)
-    from check_curve_bindings import run_checks as check_curve_bindings
+    from tools.check_curve_bindings import run_checks as check_curve_bindings
 
     check_curve_bindings(
         client,

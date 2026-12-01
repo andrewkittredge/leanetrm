@@ -121,7 +121,7 @@ upgrade with runtime admission drained; no deployment was performed here.
 The owned-database checks are part of the existing `--ppa-check` stage:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin \
   --dotnet /path/to/dotnet --no-build --ppa-check
 python3 -m unittest discover -s specs/settlement -v
 ```

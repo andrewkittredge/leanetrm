@@ -4,10 +4,10 @@ import json
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from check_lifecycle_option_scheduling import checks as option_checks
-from check_lifecycle_option_scheduling import fixture
-from check_reference_editing import main
-from preview_fixture import futures_brokers_sql
+from tools.check_lifecycle_option_scheduling import checks as option_checks
+from tools.check_lifecycle_option_scheduling import fixture
+from tools.check_reference_editing import main
+from tools.preview_fixture import futures_brokers_sql
 
 SIGNATURES = (
     "security.stamp_trade_booking(uuid)",
@@ -21,7 +21,7 @@ OIDS = {}
 def upgrade_checks(query, migration):
     if migration.name != "0288_scheduled_option_booking.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     for signature in SIGNATURES:
         OIDS[signature] = query(f"SELECT '{signature}'::regprocedure::oid;")

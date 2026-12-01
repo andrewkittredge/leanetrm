@@ -5,8 +5,8 @@ import hashlib
 import json
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from check_reference_editing import main
+from tools.authority_wait import lock_holder
+from tools.check_reference_editing import main
 
 
 def calendar_terms(reference, revision, code="test_utc_every_day", publication=None):
@@ -52,7 +52,7 @@ def calendar_terms(reference, revision, code="test_utc_every_day", publication=N
 
 
 def run_checks(query, manifest):
-    from check_clock_captures import run_checks as check_clocks
+    from tools.check_clock_captures import run_checks as check_clocks
 
     check_clocks(query, manifest)
     catalog = manifest["catalogId"]

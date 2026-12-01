@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from check_all import ALL_GROUPS, GROUPS
+from tools.check_all import ALL_GROUPS, GROUPS
 
 # Only independently invoked browser scenarios are narrowed. Shared helpers and
 # new scenarios deliberately take the full gate until their consumers are known.

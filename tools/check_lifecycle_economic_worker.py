@@ -9,10 +9,10 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as gas_checks
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from owned_process import stop_owned_groups
+from tools.check_gas_owned_holdings import checks as gas_checks
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.owned_process import stop_owned_groups
 
 ROOT = Path(__file__).resolve().parents[1]
 children = []
@@ -24,7 +24,7 @@ def label_checks(query, manifest, fixture):
     context = selected["contextId"]
     at = selected["at"]
     book = selected["bookId"]
-    from native_read_transport import captured_input, register_captured_input
+    from tools.native_read_transport import captured_input, register_captured_input
 
     day = captured_input(query, context)["effective_on"]
 
@@ -366,7 +366,7 @@ def checks(query, manifest):
 
 def upgrade_checks(query, migration):
     if migration.name == "0287_gas_owned_valuation_labels.sql":
-        from check_fact_anchor_upgrade import run_checks
+        from tools.check_fact_anchor_upgrade import run_checks
 
         run_checks(
             query,

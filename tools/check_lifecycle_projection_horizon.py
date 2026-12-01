@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from check_reference_editing import main
-from close_session_fixture import draft, sql_session
-from preview_fixture import catalogue_fixture, fixture, trading_fixture
-from seed_fixture_market import load_fixture
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_reference_editing import main
+from tools.close_session_fixture import draft, sql_session
+from tools.preview_fixture import catalogue_fixture, fixture, trading_fixture
+from tools.seed_fixture_market import load_fixture
 
 _upgrade = {}
 

@@ -99,7 +99,7 @@ development or production database.
 Run from this worktree, with the installed PostgreSQL and .NET paths:
 
 ```sh
-python3 tools/experiment_side_blocks.py \
+python3 -m tools.experiment_side_blocks \
   --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
   --months 12 --output /tmp/side-blocks-12-months.json
 ```

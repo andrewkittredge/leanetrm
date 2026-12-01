@@ -139,8 +139,8 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
         value = c.call("gas/billing/preview", p)
         assert value["amount"] == amount, value
         if slot == 1:
-            from check_booked_side_programs import runtime_query
-            from native_read_transport import select_context_inputs
+            from tools.check_booked_side_programs import runtime_query
+            from tools.native_read_transport import select_context_inputs
 
             bad = {
                 "preview": p,
@@ -410,8 +410,8 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     c.call(
         "lifecycle/execute", {**automatic, "previewHash": review["hash"]}, expected=422
     )
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     def native_refusal(body, calculation, code):
         wire = json.dumps(body).replace("'", "''")
@@ -501,8 +501,8 @@ def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet)
     import hashlib
     from uuid import UUID
 
-    from check_booked_side_programs import runtime_query
-    from lifecycle_schedule_fixture import execute
+    from tools.check_booked_side_programs import runtime_query
+    from tools.lifecycle_schedule_fixture import execute
 
     body = {**deepcopy(terms), "operationId": str(uuid4())}
     saved = c.call("gas/composition/book", body)
@@ -590,8 +590,8 @@ def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet)
 
 
 def rights_checks(c, query, manifest, terms, before, after):
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     # Cover the payment itself, its quantity source, and an unrelated membership.
     for entries, blocked in [
@@ -733,8 +733,8 @@ def rights_checks(c, query, manifest, terms, before, after):
 
 
 def swing_checks(c, query, manifest, terms, before, after):
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     point = next(
         p

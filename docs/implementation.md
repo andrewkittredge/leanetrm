@@ -1321,7 +1321,7 @@ Focused verification commands use disposable synthetic resources:
 ```sh
 dotnet run --project tests/OpenEtrm.MarketData.Checks -- --observation-schedules
 dotnet run --project tests/OpenEtrm.Api.Checks -- --side-observation-compatibility
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --side-observation-check
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --side-observation-check
 ```
 
 The managed checks compare independent exact values, original day mappings,
@@ -1949,7 +1949,7 @@ only. The API pins Npgsql for PostgreSQL access:
 dotnet run --project tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj
 dotnet run --project tests/OpenEtrm.MarketData.Checks -- --mixed-resolution
 dotnet run --project tests/OpenEtrm.Rates.Checks/OpenEtrm.Rates.Checks.csproj
-python3 tools/check_reference_schema.py --pg-bin /path/to/preinstalled/postgresql/bin --market --security
+python3 -m tools.check_reference_schema --pg-bin /path/to/preinstalled/postgresql/bin --market --security
 ```
 
 The managed checks exercise numerical/type failures, five-level building, dependency
@@ -2027,7 +2027,7 @@ policies; retained deployments require a separately qualified schema baseline.
 Run:
 
 ```sh
-python3 tools/run_preview.py \
+python3 -m tools.run_preview \
   --pg-bin /path/to/installed/postgresql/bin \
   --dotnet /path/to/installed/dotnet
 ```
@@ -2149,7 +2149,7 @@ applications, production resources or external DNS are involved.
 
 ```sh
 # Includes build, 56 HTTP checks, ten adapter checks and owned-resource cleanup.
-python3 tools/run_preview.py \
+python3 -m tools.run_preview \
   --pg-bin /path/to/installed/postgresql/bin \
   --dotnet /path/to/installed/dotnet --check
 ```
@@ -2547,7 +2547,7 @@ the page about 923,000 DOM nodes.
 
 ```sh
 dotnet run --project tests/OpenEtrm.MarketData.Checks -- --interval-series
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
   --interval-series-check --browser-check --browser /path/to/browser
 ```
 
@@ -2562,7 +2562,7 @@ above, browser checks included.
 ### Twenty-year qualification
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
+python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet \
   --interval-series-benchmark
 ```
 

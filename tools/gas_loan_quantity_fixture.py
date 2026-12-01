@@ -3,14 +3,12 @@
 import json
 import os
 import subprocess
-import sys
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_gas_owned_holdings import checks as baseline
-from preview_fixture import fixture as base_fixture
+from tools.check_gas_owned_holdings import checks as baseline
+from tools.preview_fixture import fixture as base_fixture
 
 
 def fixture(root):
@@ -435,7 +433,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
         "PASS corrected loan 1→.75 retains stock.50 and return debt.50 after distinct .25 dispatch/repayment; fixed fee/bank history, historical heads, one publication and first outcomes remain exact",
         flush=True,
     )
-    from gas_loan_reconciliation_cases import checks as cases
+    from tools.gas_loan_reconciliation_cases import checks as cases
 
     cases(
         query,
@@ -457,7 +455,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
         },
         manifest,
     )
-    from gas_loan_reconciliation_future import checks as future_checks
+    from tools.gas_loan_reconciliation_future import checks as future_checks
 
     future_checks(
         query, call, catalog, account, original, lender, policies["gas.loan.borrow"]
@@ -504,7 +502,7 @@ def configure(query, manifest, *, form_source_counterexamples=True):
         check=True,
         cwd=Path(__file__).resolve().parents[1],
     )
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     admitted = captured_input(query, managed["contextId"])
     assert (

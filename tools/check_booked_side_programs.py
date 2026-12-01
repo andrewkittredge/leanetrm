@@ -5,7 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from native_read_transport import captured_input
+from tools.native_read_transport import captured_input
 
 
 def runtime_query(
@@ -428,10 +428,10 @@ def book_native_programs(url, manifest, query):
     from copy import deepcopy
     from uuid import uuid4
 
-    from benchmark_ppa_http import instant, midnight, terms
-    from ppa_demo_terms import profile_terms
-    from preview_client import PreviewClient
-    from preview_fixture import trade_booking
+    from tools.benchmark_ppa_http import instant, midnight, terms
+    from tools.ppa_demo_terms import profile_terms
+    from tools.preview_client import PreviewClient
+    from tools.preview_fixture import trade_booking
 
     client = PreviewClient(url)
     client.bootstrap()
@@ -473,7 +473,7 @@ def book_native_programs(url, manifest, query):
     capacity["memberships"][1]["side"]["fixedPrice"].update(
         quantity="test_ppa_capacity_days_quantity", price="4"
     )
-    from synthetic_side_calendars import all_dates_policy
+    from tools.synthetic_side_calendars import all_dates_policy
 
     virtual = profile_terms(manifest)
     virtual["memberships"][0]["side"]["calendarPolicy"] = all_dates_policy(
@@ -682,7 +682,7 @@ def run_authority_checks(query, manifest, entry, before_context):
     )
     withdrawal = f"DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{manifest['referenceCatalogId']}';"
     runtime_query(query, manifest, refused(read()), prefix=withdrawal, commit=False)
-    from check_trading_history_boundary import install_proxy
+    from tools.check_trading_history_boundary import install_proxy
 
     def check_archived(statement):
         install_proxy(query)

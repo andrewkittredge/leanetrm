@@ -4,7 +4,7 @@ import json
 import re
 from uuid import uuid4
 
-from check_booked_side_programs import literal_program
+from tools.check_booked_side_programs import literal_program
 
 
 def run_checks(query, root, manifest, retained):

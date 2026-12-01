@@ -17,10 +17,10 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 from uuid import uuid4
 
-from check_risk_jobs_db import provision_worker
-from owned_process import stop_owned_group
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import fixture, trading_fixture
+from tools.check_risk_jobs_db import provision_worker
+from tools.owned_process import stop_owned_group
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import fixture, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -336,7 +336,7 @@ def main():
             extra_locations + extra_futures + "UPDATE ref_data.revisions SET",
             1,
         )
-        from swap_fixture import fixture as swap_fixture
+        from tools.swap_fixture import fixture as swap_fixture
 
         swap_market, swap_manifest = swap_fixture()
         for sql in [
@@ -407,13 +407,13 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
-        from seed_preview_positions import seed_positions
-        from seed_preview_swaps import seed_swaps
+        from tools.seed_preview_positions import seed_positions
+        from tools.seed_preview_swaps import seed_swaps
 
         seed_positions(url, run_id, temporary)
         seed_swaps(url, run_id, temporary)
         # Delivery prices opens on this week of two sources, so its readiness includes the interval chart and table.
-        from delivery_price_seed import seed as seed_delivery_prices
+        from tools.delivery_price_seed import seed as seed_delivery_prices
 
         seed_delivery_prices(query, manifest)
         # The Dashboard opens on a saved layout of every widget kind, its Positions definition already run by an owned risk worker.

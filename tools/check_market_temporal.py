@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from close_session_fixture import record
+from tools.close_session_fixture import record
 
 
 def run_checks(Client, check, after_browser):

@@ -5,16 +5,16 @@ from datetime import UTC, datetime
 from fractions import Fraction as F
 from uuid import UUID, uuid4
 
-from check_trading_pin_reads import (
+from tools.check_trading_pin_reads import (
     legacy_trading_reads,
     trading_context,
     trading_workspace,
 )
-from close_session_fixture import record
-from preview_client import PreviewClient
-from preview_fixture import CAT, RCAT, REV, RREV, R, identity, trade_booking
-from swap_fixture import REVISION
-from synthetic_side_calendars import all_dates_policy
+from tools.close_session_fixture import record
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, RCAT, REV, RREV, R, identity, trade_booking
+from tools.swap_fixture import REVISION
+from tools.synthetic_side_calendars import all_dates_policy
 
 CONVENTION = "independent_side_financial_swap_v2"
 RULE = {
@@ -101,7 +101,7 @@ def prepare(reference, market, manifest):
     ]:
         frame(at, "2021-01-31T08:00:00Z", add=[FEBRUARY_GAS])
     frame("2021-02-01T09:00:00Z", "2021-01-31T08:00:00Z", [JANUARY_GAS], [FEBRUARY_GAS])
-    from check_swap_settlement_selection import prepare_primary
+    from tools.check_swap_settlement_selection import prepare_primary
 
     return reference, prepare_primary(market, manifest), manifest
 
@@ -250,7 +250,7 @@ def run_checks(url, query, manifest):
         for f in workspace["frames"]
         if f["id"] in set(workspace["initialFrameIds"])
     }
-    from check_swap_settlement_selection import run_checks as check_selection
+    from tools.check_swap_settlement_selection import run_checks as check_selection
 
     check_selection(c, query, manifest, frames)
     before = written(query)

@@ -2,11 +2,11 @@
 
 from uuid import uuid4
 
-from gas_transport_financial_fixture import literal
+from tools.gas_transport_financial_fixture import literal
 
 
 def provider_and_cash(f, customer, rejected):
-    from gas_transport_financial_managed import value
+    from tools.gas_transport_financial_managed import value
 
     original_book, original_entitlement, original_version, original_at = (
         f.book,
@@ -88,7 +88,7 @@ def provider_and_cash(f, customer, rejected):
                 )
             else:
                 zero = row
-                from gas_transport_financial_receipts import booking_context
+                from tools.gas_transport_financial_receipts import booking_context
 
                 booking_context(f, booked["tradeId"], rejected)
             assert stock() == before
@@ -103,7 +103,7 @@ def provider_and_cash(f, customer, rejected):
         "PASS independent signed provider mark stays-20 with either explicitly selected fee sign; zero fee creates no cash owner and no financial booking/adoption creates gas, custody, loan or physical facts.",
         flush=True,
     )
-    from gas_transport_financial_fences import fences
+    from tools.gas_transport_financial_fences import fences
 
     fences(f, customer["tradeId"], zero)
 

@@ -3,10 +3,10 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from check_lng_cargo_schema import physical_selection
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_lng_cargo_schema import physical_selection
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest):
@@ -172,7 +172,7 @@ def run_checks(url, query, manifest):
         if row["tradeId"] == booked["tradeId"]
     )
     assert listed["tradeReference"].startswith("TR-"), listed
-    from check_physical_operations import contract_delivery_checks
+    from tools.check_physical_operations import contract_delivery_checks
 
     contract_delivery_checks(
         client,

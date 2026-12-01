@@ -11,8 +11,8 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
-from preview_fixture import (
+from tools.check_reference_editing import main
+from tools.preview_fixture import (
     catalogue_fixture,
     fixture,
     futures_brokers_sql,

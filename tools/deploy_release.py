@@ -16,16 +16,32 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from release_bundle import (
-    COMMIT,
-    REPOSITORY,
-    ReleaseError,
-    inspect_image,
-    require,
-    require_baseline,
-    sha256,
-    unpack,
-)
+# A deployment host installs this file beside release_bundle.py with no tools
+# package (docs/hosted-pilot.md); a checkout imports it as tools.deploy_release.
+try:
+    from tools.release_bundle import (
+        COMMIT,
+        REPOSITORY,
+        ReleaseError,
+        inspect_image,
+        require,
+        require_baseline,
+        sha256,
+        unpack,
+    )
+except ModuleNotFoundError as missing:
+    if missing.name != "tools":
+        raise
+    from release_bundle import (
+        COMMIT,
+        REPOSITORY,
+        ReleaseError,
+        inspect_image,
+        require,
+        require_baseline,
+        sha256,
+        unpack,
+    )
 
 PROCESS_ENV = {
     "PATH": "/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",

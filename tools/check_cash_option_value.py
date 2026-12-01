@@ -9,12 +9,12 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_lifecycle_actions import fixture as source_fixture
-from check_lifecycle_actions import upgrade_checks as source_upgrades
-from check_reference_editing import main
-from economic_worker_fixture import provision, run_saved
-from preview_fixture import catalogue_fixture, futures_brokers_sql
-from role_fixture import hold_without, person
+from tools.check_lifecycle_actions import fixture as source_fixture
+from tools.check_lifecycle_actions import upgrade_checks as source_upgrades
+from tools.check_reference_editing import main
+from tools.economic_worker_fixture import provision, run_saved
+from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
+from tools.role_fixture import hold_without, person
 
 history_signature = "lifecycle.require_option_history_read(uuid,uuid,uuid,integer,uuid,timestamptz,date,timestamptz,timestamptz)"
 history_identity = None
@@ -24,8 +24,8 @@ def upgrade_checks(query, migration):
     global history_identity
     source_upgrades(query, migration)
     if migration.name == "0310_cash_option_read_admission.sql":
-        from assistant_context import check_guard
-        from check_fact_anchor_upgrade import run_checks
+        from tools.assistant_context import check_guard
+        from tools.check_fact_anchor_upgrade import run_checks
 
         signature = history_signature
         history_identity = json.loads(
@@ -430,7 +430,7 @@ def checks(
             "marginAt": occurrence["at"],
         }
     if economic:
-        from close_session_fixture import sql_session
+        from tools.close_session_fixture import sql_session
 
         for code, cutoff in [
             ("economic", "17:00"),

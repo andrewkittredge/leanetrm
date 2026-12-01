@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from point_trader_mark_fixture import literal
+from tools.point_trader_mark_fixture import literal
 
 
 def same_value_changed(f, sample, target, rejected):

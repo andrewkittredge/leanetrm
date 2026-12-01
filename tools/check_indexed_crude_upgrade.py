@@ -4,10 +4,10 @@ import json
 from datetime import datetime
 from uuid import uuid4
 
-from check_booked_side_programs import capture_context, runtime_query
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_booked_side_programs import capture_context, runtime_query
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def check_lifecycle_guard(query, migration):
@@ -171,7 +171,7 @@ def run_checks(url, query, manifest, migrations):
         if migration.name.startswith("0423_"):
             check_lifecycle_guard(query, migration)
         if migration.name.startswith("0431_"):
-            from check_fact_anchor_upgrade import run_checks as guards
+            from tools.check_fact_anchor_upgrade import run_checks as guards
 
             guards(
                 query,
@@ -213,7 +213,7 @@ def run_checks(url, query, manifest, migrations):
             "Upgrade changed the first command outcome"
         )
     # The new API reads the original certified context and the original cash result.
-    from native_read_transport import captured_context
+    from tools.native_read_transport import captured_context
 
     retained = captured_context(query, cut)
     selected = c.call(

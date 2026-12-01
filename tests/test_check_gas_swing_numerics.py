@@ -8,11 +8,10 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import check_gas_swing as workload
-import check_gas_swing_unit_numerics as unit_oracle
-import gas_swing_reference as reference
-import run_preview
+from tools import check_gas_swing as workload
+from tools import check_gas_swing_unit_numerics as unit_oracle
+from tools import gas_swing_reference as reference
+from tools import run_preview
 
 
 class SwingOracleChecks(unittest.TestCase):
@@ -337,7 +336,6 @@ class SwingOracleChecks(unittest.TestCase):
             )
 
     def test_direct_swing_preview_refuses_optimized_mode_before_checking(self):
-        tools = Path(__file__).resolve().parents[1] / "tools"
         sentinel = [
             "--pg-bin",
             "/missing/synthetic",
@@ -345,14 +343,15 @@ class SwingOracleChecks(unittest.TestCase):
             "/missing/synthetic/dotnet",
         ]
         commands = [
-            [tools / "run_preview.py", "--gas-swing-check", *sentinel],
-            [tools / "run_preview.py", "--gas-swing-workload-check", *sentinel],
-            [tools / "check_gas_swing.py", "--workloads"],
+            ["tools.run_preview", "--gas-swing-check", *sentinel],
+            ["tools.run_preview", "--gas-swing-workload-check", *sentinel],
+            ["tools.check_gas_swing", "--workloads"],
         ]
         for command in commands:
             with self.subTest(command=command):
                 result = subprocess.run(
-                    [sys.executable, "-O", *map(str, command)],
+                    [sys.executable, "-O", "-m", *command],
+                    cwd=Path(__file__).resolve().parents[1],
                     capture_output=True,
                     text=True,
                     check=False,

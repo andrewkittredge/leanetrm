@@ -7,11 +7,11 @@ from copy import deepcopy
 from decimal import Decimal
 from uuid import uuid4
 
-from assistant_context import check_guard
-from check_booked_side_programs import runtime_query
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import RCAT, RREV, trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.assistant_context import check_guard
+from tools.check_booked_side_programs import runtime_query
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import RCAT, RREV, trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def upgrade_checks(query, migration):
@@ -225,7 +225,7 @@ def run_checks(url, query, manifest):
 
     def choices(ledger_id=None, as_of=None, prefix=""):
         scope = "NULL" if ledger_id is None else f"'{ledger_id}'"
-        from native_read_transport import register_captured_input
+        from tools.native_read_transport import register_captured_input
 
         selected = capture()
         bind = (

@@ -1,6 +1,6 @@
 """Explicit synthetic PPA contract terms shared by demo booking and acceptance."""
 
-from synthetic_side_calendars import side_calendar_policy
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def profile_terms(manifest, strike="40"):

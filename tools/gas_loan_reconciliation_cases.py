@@ -125,10 +125,10 @@ def checks(query, call, record, evidence, capture, state, manifest):
         )
         == before
     )
-    from gas_owned_reconciliation_authority import checks as authority_checks
+    from tools.gas_owned_reconciliation_authority import checks as authority_checks
 
     authority_checks(query, call, command(body), manifest)
-    from gas_loan_final_authority import checks as final_authority_checks
+    from tools.gas_loan_final_authority import checks as final_authority_checks
 
     final_authority_checks(query, call, command(body), manifest)
     # Global acknowledgement retains the old existing A; it must never rewind B.
@@ -209,7 +209,7 @@ def checks(query, call, record, evidence, capture, state, manifest):
         )
         == int(before) + 1
     )
-    from gas_loan_reconciliation_acknowledgements import (
+    from tools.gas_loan_reconciliation_acknowledgements import (
         checks as acknowledgement_checks,
     )
 

@@ -1,6 +1,6 @@
 """Contracts for immutable Side schedule content and atomic publication."""
 
-from synthetic_side_calendars import all_dates_policy
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(query):
@@ -119,7 +119,7 @@ def run_stage_checks(
     catalog = manifest["catalogId"]
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
-    from check_side_calendar_policies import calendar_terms
+    from tools.check_side_calendar_policies import calendar_terms
 
     policy, requested_calendar = calendar_terms(reference, revision)
 
@@ -418,7 +418,7 @@ def run_stage_checks(
     runtime(
         f"SELECT security.append_side_schedule_aux('{catalog}','{request}','{schedule}','roots',{literal(roots)});"
     )
-    from check_booked_side_programs import (
+    from tools.check_booked_side_programs import (
         append_program,
         check_literal_program,
         install_stage_prerequisite,
@@ -1519,8 +1519,8 @@ def run_temporal_checks(url, query, manifest):
     """A shared fixed Side does not inherit an unrelated curve's validity start."""
     from uuid import uuid4
 
-    from preview_client import PreviewClient
-    from preview_fixture import trade_booking
+    from tools.preview_client import PreviewClient
+    from tools.preview_fixture import trade_booking
 
     client = PreviewClient(url)
     client.bootstrap()
@@ -1528,7 +1528,7 @@ def run_temporal_checks(url, query, manifest):
     frames = client.call("workspace")["frames"]
     later = next(f for f in frames if f["at"].startswith("2020-12-18"))
     earlier = next(f for f in frames if f["at"].startswith("2020-12-15"))
-    from check_booked_side_programs import capture_context
+    from tools.check_booked_side_programs import capture_context
 
     before_programs = capture_context(query, manifest, "2020-12-18")
 
@@ -1831,12 +1831,12 @@ def run_temporal_checks(url, query, manifest):
         "PASS retained schedule temporal reuse: a later-first shared Side reads under the earlier independent market boundary",
         flush=True,
     )
-    from check_side_schedule_inspection import check_swap
+    from tools.check_side_schedule_inspection import check_swap
 
     for saved in (first, second, whole):
         check_swap(client, later if saved != second else earlier, saved)
     check_swap(client, later, factor, "heat_rate")
-    from check_side_schedule_inspection import check_swap_head
+    from tools.check_side_schedule_inspection import check_swap_head
 
     check_swap_head(
         client, query, manifest, later, second, booking_inputs[second["tradeId"]]

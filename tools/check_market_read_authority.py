@@ -46,7 +46,7 @@ def run_checks(query, manifest):
         )
 
     def runtime(statement, selected=None, profile="viewer", seconds=60, prefix=""):
-        from native_read_transport import register_captured_input
+        from tools.native_read_transport import register_captured_input
 
         bind = (
             ""

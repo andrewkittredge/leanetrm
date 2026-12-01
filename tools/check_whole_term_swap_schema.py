@@ -72,7 +72,7 @@ def run_storage_checks(query, manifest, require_retention=False):
     from copy import deepcopy
     from uuid import uuid4
 
-    from preview_fixture import trade_booking
+    from tools.preview_fixture import trade_booking
 
     catalog = manifest["catalogId"]
     reference = manifest["referenceCatalogId"]
@@ -327,7 +327,7 @@ def check_rebooking_guard(query, psql, environment, root):
     import subprocess
     from uuid import uuid4
 
-    from preview_fixture import fixture, trading_fixture
+    from tools.preview_fixture import fixture, trading_fixture
 
     database = "openetrm_side_upgrade_" + uuid4().hex
     target = list(psql)

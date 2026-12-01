@@ -16,8 +16,8 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
         )
     )
     request, frame, context = row["request"], row["frame"], row["context"]
-    from assistant_context import Contexts
-    from native_read_transport import captured_input, select_owned_inputs
+    from tools.assistant_context import Contexts
+    from tools.native_read_transport import captured_input, select_owned_inputs
 
     Contexts(query, manifest).runtime(
         "risk", select_owned_inputs(catalog, row["source"])
@@ -105,7 +105,7 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
         edit(invalid["factorHistory"])
         reject(lambda: submit(invalid), "risk_history_capture")
     # A receipt for a different certified forecast cannot authorize this frame.
-    from check_workspace_clock import capture_fixture_clock
+    from tools.check_workspace_clock import capture_fixture_clock
 
     other = Contexts(query, manifest).runtime(
         "risk",

@@ -4,8 +4,8 @@ from copy import deepcopy
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import gas_purchase, held_gas_measures
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import gas_purchase, held_gas_measures
 
 
 def run_checks(url, query, manifest):

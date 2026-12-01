@@ -3,9 +3,9 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_balance_fee_fixture import BalanceFeeService, booking, terms
-from gas_park_loan_fixture import literal, rejected
-from gas_park_loan_valuation import checkpoint
+from tools.gas_balance_fee_fixture import BalanceFeeService, booking, terms
+from tools.gas_park_loan_fixture import literal, rejected
+from tools.gas_park_loan_valuation import checkpoint
 
 
 def role_checks(f):
@@ -198,7 +198,7 @@ def correction_check(f):
     source = f.capture()
     original = s.read(source)
     body = s.selection("2020-12-20T12:00:00Z", "synthetic_corrected_source")
-    from gas_balance_fee_adversarial import typed_fact_probe
+    from tools.gas_balance_fee_adversarial import typed_fact_probe
 
     probe = typed_fact_probe(
         f, s.trade, first, "2020-12-20T11:00:00Z", "2020-12-20T11:10:00Z"

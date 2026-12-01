@@ -3,8 +3,8 @@
 from copy import deepcopy
 from datetime import date, timedelta
 
-from delivery_quantity_fixture import add_fixture as location_fixture
-from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
+from tools.delivery_quantity_fixture import add_fixture as location_fixture
+from tools.preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 ADMINISTRATOR = ("pricing_administrator", identity("c", 94690))
 

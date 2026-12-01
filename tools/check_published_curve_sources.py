@@ -4,9 +4,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def exact(point):
@@ -215,7 +215,7 @@ def run_checks(url, manifest, query, run_worker):
         f"SELECT count(*) FROM market_data.custom_curve_node_published_sources WHERE curve_id IN('{saved_child['id']}','{saved_grandchild['id']}');"
     )
     assert rows == "2"
-    from check_published_curve_sources_db import run_checks as check_storage
+    from tools.check_published_curve_sources_db import run_checks as check_storage
 
     check_storage(query, manifest, saved_child["id"], published["id"])
     print(

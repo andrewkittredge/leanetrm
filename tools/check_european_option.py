@@ -8,9 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_cash_option_value import fixture as american_fixture
-from check_reference_editing import main
-from preview_fixture import catalogue_fixture, futures_brokers_sql
+from tools.check_cash_option_value import fixture as american_fixture
+from tools.check_reference_editing import main
+from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 PRODUCT = "synthetic_european_option"
 SERIES = (("synthetic_european_call", "call"), ("synthetic_european_put", "put"))

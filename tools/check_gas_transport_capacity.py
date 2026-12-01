@@ -5,9 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_park_loan_fixture import fixture
-from gas_transport_capacity_fixture import TransportCapacityFixture, literal
+from tools.check_reference_editing import main
+from tools.gas_park_loan_fixture import fixture
+from tools.gas_transport_capacity_fixture import TransportCapacityFixture, literal
 
 
 def rejected(work, code):
@@ -127,7 +127,7 @@ def checks(query, manifest):
     )
     assert prior == "t"
     ack_op = str(uuid4())
-    from gas_transport_capacity_fixture import identity
+    from tools.gas_transport_capacity_fixture import identity
 
     ack = deepcopy(plan)
     ack["claims"][0]["claimId"] = identity("gas_transport_claim_v1", ack_op)
@@ -258,7 +258,7 @@ def checks(query, manifest):
         "PASS actual managed canonical claim IDs at whole seconds,120000µs and1µs are admitted through native ID verification before missing-witness refusal.",
         flush=True,
     )
-    from gas_transport_capacity_seals import seals
+    from tools.gas_transport_capacity_seals import seals
 
     seals(f, rejected)
     # A future-effective head remains a current dependency even after refresh.
@@ -373,13 +373,13 @@ def checks(query, manifest):
         malformed = f.definition("synthetic_typed_key")
         malformed["businessKey"] = bad
         rejected(lambda: f.record(malformed), "gas_transport_capacity_input")
-    from gas_transport_capacity_release import release
+    from tools.gas_transport_capacity_release import release
 
     release(f)
-    from gas_transport_capacity_numerics import cancelling_rates
+    from tools.gas_transport_capacity_numerics import cancelling_rates
 
     cancelling_rates(f)
-    from gas_transport_capacity_authority import authority, directory_scope
+    from tools.gas_transport_capacity_authority import authority, directory_scope
 
     authority(f, rejected)
     directory_scope(f, rejected)

@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(client, context, catalog, manifest):

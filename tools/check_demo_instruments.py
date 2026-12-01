@@ -4,10 +4,10 @@ from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from seed_demo_instruments import seed_heat_rates, seed_ppas
-from seed_preview_positions import BOOKS
-from seed_preview_ppa import seed_ppa
+from tools.preview_client import PreviewClient
+from tools.seed_demo_instruments import seed_heat_rates, seed_ppas
+from tools.seed_preview_positions import BOOKS
+from tools.seed_preview_ppa import seed_ppa
 
 
 def run_checks(
@@ -59,8 +59,8 @@ def run_checks(
         "knowledgeMode": "retained",
         "contextId": only["catalog"]["context"]["contextId"],
     }
-    from seed_preview_positions import seed_positions
-    from seed_preview_swaps import seed_swaps
+    from tools.seed_preview_positions import seed_positions
+    from tools.seed_preview_swaps import seed_swaps
 
     seed_positions(url, run_id, owned_root)
     seed_swaps(url, run_id, owned_root)
@@ -86,7 +86,7 @@ def run_checks(
         "PASS all eight heat-rate and five PPA bindings appear in the shared blotter",
         flush=True,
     )
-    from check_blotter_stream import run_checks as check_stream
+    from tools.check_blotter_stream import run_checks as check_stream
 
     check_stream(
         c,
@@ -99,10 +99,10 @@ def run_checks(
         environment,
         Path(owned_root) / "app.log",
     )
-    from check_position_facts import run_checks as check_facts
+    from tools.check_position_facts import run_checks as check_facts
 
     check_facts(c, context, view, rows, query, psql, environment, owned_root)
-    from check_position_details import run_checks as check_details
+    from tools.check_position_details import run_checks as check_details
 
     c.select_inputs(only["catalog"]["context"])
     check_details(c, context, view, rows, query, original_context, owned_root)
@@ -190,10 +190,10 @@ def run_checks(
         "PASS shared risk values every binding, preserves PPA measures and reprices the explicit heat rate",
         flush=True,
     )
-    from check_ppa_risk_custody import run_checks as custody
+    from tools.check_ppa_risk_custody import run_checks as custody
 
     custody(c, query, manifest, request, ppas[0]["tradeId"])
-    from check_trade_risk import selected_scope
+    from tools.check_trade_risk import selected_scope
 
     selected_scope(c, request, ppas[0]["tradeId"], report, run_worker=run_worker)
     selected_scope(c, request, heat[0]["tradeId"], report, run_worker=run_worker)

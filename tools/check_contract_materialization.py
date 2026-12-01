@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, psql, environment):
@@ -26,8 +26,8 @@ def run_checks(url, query, manifest, psql, environment):
         )["context"]
         for who in (editor, approver):
             who.select_inputs(selected)
-        from assistant_context import Contexts
-        from native_read_transport import select_context_inputs
+        from tools.assistant_context import Contexts
+        from tools.native_read_transport import select_context_inputs
 
         Contexts(query, manifest).runtime(
             "viewer", select_context_inputs(cat, selected)
@@ -85,7 +85,7 @@ def run_checks(url, query, manifest, psql, environment):
             **{k: mapping[k] for k in ("id", "version", "generation")},
         },
     )
-    from check_workspace_as_of import history_counts, open_tab, prepare
+    from tools.check_workspace_as_of import history_counts, open_tab, prepare
 
     author = open_tab(editor)
     before_adoption = prepare(author, "2020-12-18")
@@ -411,7 +411,7 @@ def run_checks(url, query, manifest, psql, environment):
         return f"INSERT INTO market_data.contract_date_admissions(catalog_id,id,revision_id,contract_id,mapping_id,mapping_version,ordinal,context_id,actor_id) VALUES('{cat}','{admission_id}','{revision}','{contract}','{mapping['id']}',2,{ordinal},'{order_context['contextId']}',security.custom_curve_actor('{cat}','WriteMarketDefinitions'));"
 
     first_token, second_token = token(), token()
-    from native_read_transport import register_captured_input
+    from tools.native_read_transport import register_captured_input
 
     register = register_captured_input(query, order_context["contextId"])
     first_id, second_id = str(uuid4()), str(uuid4())

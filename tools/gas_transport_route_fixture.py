@@ -6,8 +6,12 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from gas_park_loan_fixture import fixture as capacity_fixture
-from gas_transport_capacity_fixture import TransportCapacityFixture, identity, literal
+from tools.gas_park_loan_fixture import fixture as capacity_fixture
+from tools.gas_transport_capacity_fixture import (
+    TransportCapacityFixture,
+    identity,
+    literal,
+)
 
 
 def fixture(root):

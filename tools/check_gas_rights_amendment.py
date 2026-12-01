@@ -10,8 +10,8 @@ from fractions import Fraction
 from typing import ClassVar
 from uuid import uuid4
 
-from check_gas_running_amendment import RUNNING
-from preview_client import PreviewClient
+from tools.check_gas_running_amendment import RUNNING
+from tools.preview_client import PreviewClient
 
 
 def restate(draft, day, price=None):
@@ -100,7 +100,7 @@ class Trades:
 
 def swing_body(base, first, last, price="3", daily=True):
     """The January swing terms over the given gas days, with daily limits only unless coupled terms are kept."""
-    from check_gas_swing_activation import january
+    from tools.check_gas_swing_activation import january
 
     booked = january(base)
     booked["physicalSides"][0].update(deliveryFrom=first, deliveryTo=last)
@@ -867,7 +867,7 @@ def volatile_checks(c, t, base, context, run_worker):
 def blocked_checks(c, t, base, elect, ids, run_worker):
     """A shared January is unassessed on every binding once one of its days misses its deadline, as an uncut January is: at
     the 31 January frame the kept binding, whose own days are all elected, counts no value and reports unassessed days."""
-    from preview_client import initial_frame
+    from tools.preview_client import initial_frame
 
     late = {
         **t.shared,

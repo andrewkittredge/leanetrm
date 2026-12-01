@@ -3,9 +3,9 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest):
@@ -313,7 +313,7 @@ def run_checks(url, query, manifest):
     )
     import json
 
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     side_body = json.dumps(reused["scheduled"]["second"]).replace("'", "''")
     guard = "security.require_scheduled_clock(uuid,uuid,integer,jsonb,jsonb,uuid)"
@@ -336,7 +336,7 @@ def run_checks(url, query, manifest):
     # Exercise native save/publication with admitted programs and a newly
     # authorized request, rather than relying on the managed caller to match
     # them. The control proves the copied stage is otherwise publishable.
-    from synthetic_schedule_stage import copy_stage
+    from tools.synthetic_schedule_stage import copy_stage
 
     surcharge = deepcopy(scheduled)
     surcharge["operationId"] = str(uuid4())
@@ -787,7 +787,7 @@ def run_checks(url, query, manifest):
             if "mismatched_program_accepted:" not in str(error):
                 raise
             disagreements.append(changed)
-    from check_scheduled_pair_admission import run_checks as check_pair_admission
+    from tools.check_scheduled_pair_admission import run_checks as check_pair_admission
 
     try:
         check_pair_admission(query, manifest, scheduled)
@@ -799,7 +799,9 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    from check_dated_quantity_admission import run_checks as check_quantity_admission
+    from tools.check_dated_quantity_admission import (
+        run_checks as check_quantity_admission,
+    )
 
     check_quantity_admission(query, manifest, scheduled)
     from fractions import Fraction
@@ -884,7 +886,7 @@ def run_checks(url, query, manifest):
         57,
         57,
     ]
-    from exact_values import fraction
+    from tools.exact_values import fraction
 
     expected = Fraction(sum(jan), 31) + 2 * Fraction(sum(feb), 28)
     assert Fraction(prior_preview["presentValue"]) == expected
@@ -985,10 +987,12 @@ def run_checks(url, query, manifest):
         curve=power_index["curve"], index=power_index["index"]
     )
     client.call("swaps/book", composed_power)
-    from check_composed_calendar_admission import run_checks as check_composed_admission
+    from tools.check_composed_calendar_admission import (
+        run_checks as check_composed_admission,
+    )
 
     check_composed_admission(query, manifest, composed_power, power)
-    from check_dated_power_admission import run_checks as check_power_admission
+    from tools.check_dated_power_admission import run_checks as check_power_admission
 
     check_power_admission(query, manifest, power, power_saved)
     signature = "security.save_scheduled_swap(uuid,jsonb,jsonb,numeric,timestamptz,jsonb,uuid[])"
@@ -1055,7 +1059,7 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    from ppa_demo_terms import profile_terms
+    from tools.ppa_demo_terms import profile_terms
 
     source_editor = PreviewClient(url)
     source_editor.bootstrap()
@@ -1244,7 +1248,7 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     query("""CREATE FUNCTION security.synthetic_verify_payment_dates(catalog uuid,operation uuid,instrument uuid) RETURNS void
       LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$SELECT security.require_staged_payment_dates(catalog,operation,instrument)$$;

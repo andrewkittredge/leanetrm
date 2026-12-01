@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from release_bundle import COMMIT, REPOSITORY, require
+from tools.release_bundle import COMMIT, REPOSITORY, require
 
 
 def main():

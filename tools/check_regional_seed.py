@@ -8,8 +8,8 @@ from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from preview_client import PreviewClient, initial_frame
+from tools.authority_wait import lock_holder
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def usd_values(client, snapshot):
@@ -83,7 +83,7 @@ def startup_checks(url):
 
 def prepare(query, manifest):
     """Interrupt after a real committed mapping, then race two resumptions."""
-    from regional_seed import install
+    from tools.regional_seed import install
 
     interrupted = False
 
@@ -121,8 +121,8 @@ def prepare(query, manifest):
 
 def authorization_checks(query, manifest):
     """Real hosted admission on disposable synthetic accounts, including expiry."""
-    from regional_seed import install
-    from seed_exact_rows import hosted_write, rows_sql
+    from tools.regional_seed import install
+    from tools.seed_exact_rows import hosted_write, rows_sql
 
     cat, ref, tenant, workspace = (
         manifest[k]
@@ -289,7 +289,7 @@ def factor(rate, maturity, effective):
 
 
 def run_checks(url, manifest, regional, query, run_worker):
-    from check_currency_integrity import run_checks as check_currency_integrity
+    from tools.check_currency_integrity import run_checks as check_currency_integrity
 
     check_currency_integrity(query)
     authorization_checks(query, manifest)
@@ -411,7 +411,7 @@ def run_checks(url, manifest, regional, query, run_worker):
         )
         assert reopened["state"]["terms"]["fixed"]["paymentSchedule"]["days"] == 3
         if currency == "gbp":
-            from check_side_schedule_inspection import check_swap
+            from tools.check_side_schedule_inspection import check_swap
 
             binding = query(
                 f"SELECT binding_id FROM trading.swap_trade_revisions WHERE trade_id='{status['tradeId']}' AND revision=1;"
@@ -487,7 +487,7 @@ def run_checks(url, manifest, regional, query, run_worker):
     )
     run_worker()
     completed = client.call("portfolio/risk/jobs/" + job["id"])
-    from check_portfolio_risk import financial
+    from tools.check_portfolio_risk import financial
 
     assert completed["state"] == "completed" and financial(
         completed["result"]
@@ -520,7 +520,7 @@ def run_checks(url, manifest, regional, query, run_worker):
         )
         == "0"
     )
-    from seed_exact_rows import rows_sql
+    from tools.seed_exact_rows import rows_sql
 
     existing = {
         "catalog_id": regional["referenceCatalogId"],
@@ -543,6 +543,6 @@ def run_checks(url, manifest, regional, query, run_worker):
         "PASS regional seed: retained worker parity; full replay adds no business facts; no financial contexts or privileged public helpers retained",
         flush=True,
     )
-    from check_currency_graphs import run_checks as check_currency_graphs
+    from tools.check_currency_graphs import run_checks as check_currency_graphs
 
     check_currency_graphs(url, query, manifest, regional)

@@ -3,6 +3,9 @@
 import hashlib
 import io
 import json
+import os
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -10,9 +13,8 @@ import unittest
 from pathlib import Path
 from typing import ClassVar
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import deploy_release as deploy
-import release_bundle as bundle
+from tools import deploy_release as deploy
+from tools import release_bundle as bundle
 
 COMMIT = "a" * 40
 REPOSITORY = "sample/pilot"
@@ -458,7 +460,6 @@ class ApiResourceChecks(unittest.TestCase):
 
 
 # Exercise the real orchestration with synthetic API/daemon responses. No live services.
-import shutil
 import urllib.error
 from unittest.mock import patch
 
@@ -1269,6 +1270,25 @@ class RetentionChecks(unittest.TestCase):
             ):
                 deploy.Deployment(settings).prune_images()
             self.assertEqual(invoke.call_count, 1)
+
+
+class OperatorInstallChecks(unittest.TestCase):
+    """The deployment host holds the deployer beside release_bundle.py, with no tools package (docs/hosted-pilot.md)."""
+
+    def test_installed_deployer_starts_without_the_tools_package(self):
+        with tempfile.TemporaryDirectory(prefix="openetrm-operations-") as operations:
+            for name in ("deploy_release.py", "release_bundle.py"):
+                shutil.copy(Path(deploy.__file__).with_name(name), operations)
+            result = subprocess.run(
+                [sys.executable, str(Path(operations) / "deploy_release.py"), "--help"],
+                cwd=operations,
+                env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--config", result.stdout)
 
 
 if __name__ == "__main__":

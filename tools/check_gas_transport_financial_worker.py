@@ -7,12 +7,12 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_park_loan_worker import differences
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from gas_park_loan_fixture import fixture
-from gas_transport_financial_fixture import FinancialTransportFixture
-from gas_transport_financial_managed import _publication_heads
+from tools.check_gas_park_loan_worker import differences
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.gas_park_loan_fixture import fixture
+from tools.gas_transport_financial_fixture import FinancialTransportFixture
+from tools.gas_transport_financial_managed import _publication_heads
 
 ROOT = Path(__file__).resolve().parents[1]
 

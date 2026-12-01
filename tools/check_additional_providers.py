@@ -2,9 +2,9 @@
 
 from uuid import uuid4
 
-from check_model_qualification import command, terms
-from check_model_versions import capabilities, check_identifier_policy_cutover
-from fake_model_provider import event, stream
+from tools.check_model_qualification import command, terms
+from tools.check_model_versions import capabilities, check_identifier_policy_cutover
+from tools.fake_model_provider import event, stream
 
 
 def recording(vendor, model, served=None):
@@ -84,7 +84,7 @@ def recording(vendor, model, served=None):
 
 
 def run_checks(query, manifest, fake, trap, admin):
-    from assistant_prompt_fixture import configure_probe
+    from tools.assistant_prompt_fixture import configure_probe
 
     configure_probe(admin)
     check_identifier_policy_cutover(query)

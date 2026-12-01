@@ -1,6 +1,6 @@
 """Scope commit admission rechecks expiry after its last native source work."""
 
-from check_futures_margin_adoption import successor_grants
+from tools.check_futures_margin_adoption import successor_grants
 
 
 def checks(query, manifest, verify):

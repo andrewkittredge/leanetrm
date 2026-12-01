@@ -4,10 +4,10 @@ import json
 import time
 from uuid import uuid4
 
-from assistant_context import Contexts
-from assistant_fixture import Fixture
-from fake_model_provider import recording, stream, tool_use
-from preview_client import PreviewClient
+from tools.assistant_context import Contexts
+from tools.assistant_fixture import Fixture
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, fake, booking):
@@ -48,7 +48,7 @@ def run_checks(url, query, manifest, fake, booking):
         {"operationId": str(uuid4()), "agentId": agent["id"], "version": 1},
     )
     # Book through this session, retaining a native frame rather than borrowing another session's id.
-    from preview_client import initial_frame
+    from tools.preview_client import initial_frame
 
     booking = {
         **booking,
@@ -256,7 +256,7 @@ def run_checks(url, query, manifest, fake, booking):
     }
     del determination["quantity"]
     del determination["titleTransferred"]
-    from crude_fixture import CAT, REVISION
+    from tools.crude_fixture import CAT, REVISION
 
     prior = query(
         f"SELECT id FROM market_data.observations o WHERE(catalog_id,definition_revision_id,series_id)=('{CAT}','{REVISION}','{booking['assessment']['assessment']['seriesId']}') AND NOT EXISTS(SELECT 1 FROM market_data.observations n WHERE(n.catalog_id,n.corrects_id)=(o.catalog_id,o.id)) ORDER BY observed_at LIMIT 1"

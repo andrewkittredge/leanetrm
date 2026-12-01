@@ -4,8 +4,8 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from exact_values import fraction, instant
-from price_publication_fixture import index_binding
+from tools.exact_values import fraction, instant
+from tools.price_publication_fixture import index_binding
 
 
 def run_checks(client, query, manifest, capture, collector):

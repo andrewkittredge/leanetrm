@@ -4,9 +4,9 @@ import base64
 import json
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from check_reference_editing import main
-from preview_fixture import blank_agreement_pdf, trade_booking, trading_fixture
+from tools.check_booked_side_programs import runtime_query
+from tools.check_reference_editing import main
+from tools.preview_fixture import blank_agreement_pdf, trade_booking, trading_fixture
 
 
 def checks(query, manifest):

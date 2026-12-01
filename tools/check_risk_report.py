@@ -8,8 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from uuid import uuid4
 
-from check_managed_pool import selected_request
-from preview_client import PreviewClient
+from tools.check_managed_pool import selected_request
+from tools.preview_client import PreviewClient
 
 
 def verify_samples(report, paths):
@@ -252,7 +252,7 @@ def storage_checks(client, query, psql, environment):
 
 
 def check_summary_dependency(query, migration):
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     sample = json.dumps(
         {

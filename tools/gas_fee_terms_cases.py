@@ -153,13 +153,13 @@ def amendments(query, call, capture, record, read, manifest, fee, zero, at):
         "PASS zero fee amendment passes immediate native validation with only the explicit dated contractual credit",
         flush=True,
     )
-    from gas_fee_seal_cases import checks as seals
+    from tools.gas_fee_seal_cases import checks as seals
 
     seals(query, call, command, body, capture)
-    from gas_fee_adversarial_cases import checks as adversarial
+    from tools.gas_fee_adversarial_cases import checks as adversarial
 
     adversarial(query, call, command, body, capture, manifest, fee, at)
-    from gas_fee_read_authority import checks as read_authority
+    from tools.gas_fee_read_authority import checks as read_authority
 
     read_authority(query, call, capture, manifest, loan, at)
     host = Path(query("SHOW unix_socket_directories;"))
@@ -279,7 +279,7 @@ def amendments(query, call, capture, record, read, manifest, fee, zero, at):
     print(result.stdout, flush=True)
     if result.returncode:
         raise RuntimeError(result.stderr)
-    from gas_fee_timed_cases import checks as timed_cases
+    from tools.gas_fee_timed_cases import checks as timed_cases
 
     timed_cases(query, call, capture, record, read, manifest, fee, policy, at)
     reference = query(

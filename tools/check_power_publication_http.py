@@ -7,8 +7,8 @@ This is a compatibility/knowledge test, not a sourced market seed. The real
 from copy import deepcopy
 from uuid import uuid4
 
-from exact_values import instant
-from price_publication_fixture import index_binding
+from tools.exact_values import instant
+from tools.price_publication_fixture import index_binding
 
 
 def prepare_market(market, manifest):

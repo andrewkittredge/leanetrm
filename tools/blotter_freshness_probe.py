@@ -1,6 +1,6 @@
 """Test-only observer for real publication workflows in runner-owned synthetic previews."""
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 class BlotterFreshnessProbe:

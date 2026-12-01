@@ -1,12 +1,12 @@
 """Independent HTTP checks for the bounded durable PPA consumer."""
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, benchmark=False, api_pid=None, dotnet=None):
     client = PreviewClient(url)
     client.bootstrap()
-    from check_market_navigation import run_checks as navigation_checks
+    from tools.check_market_navigation import run_checks as navigation_checks
 
     def navigation_check(name, condition=True):
         assert condition, name
@@ -41,16 +41,16 @@ def run_checks(url, query, manifest, benchmark=False, api_pid=None, dotnet=None)
     durable_checks(url, query, manifest, client, frame)
     fixture = valuation_checks(url, query, manifest, frame)
     composed_checks(fixture, query, manifest)
-    from check_ppa_revisions_http import run_checks as revision_checks
+    from tools.check_ppa_revisions_http import run_checks as revision_checks
 
     revision_checks(url, query, manifest, fixture)
     if benchmark:
-        from benchmark_ppa_http import run_benchmark
+        from tools.benchmark_ppa_http import run_benchmark
 
         run_benchmark(fixture, query, api_pid, dotnet)
 
 
-from ppa_demo_terms import profile_terms
+from tools.ppa_demo_terms import profile_terms
 
 
 def durable_checks(url, query, manifest, client, frame):
@@ -58,8 +58,8 @@ def durable_checks(url, query, manifest, client, frame):
     from fractions import Fraction
     from uuid import uuid4
 
-    from exact_values import fraction
-    from preview_fixture import trade_booking
+    from tools.exact_values import fraction
+    from tools.preview_fixture import trade_booking
 
     passed = 0
 
@@ -490,11 +490,17 @@ def valuation_checks(url, query, manifest, frame):
     from fractions import Fraction
     from pathlib import Path
 
-    from benchmark_ppa_http import HttpFixture, expected_value, instant, midnight, terms
-    from exact_values import fraction
-    from exact_values import instant as parse_instant
-    from power_collection_fixture import Collector
-    from ppa_expected_values import expected as independent_expected
+    from tools.benchmark_ppa_http import (
+        HttpFixture,
+        expected_value,
+        instant,
+        midnight,
+        terms,
+    )
+    from tools.exact_values import fraction
+    from tools.exact_values import instant as parse_instant
+    from tools.power_collection_fixture import Collector
+    from tools.ppa_expected_values import expected as independent_expected
 
     independent = independent_expected(
         json.loads(
@@ -1163,9 +1169,9 @@ def composed_checks(fixture, query, manifest):
     from fractions import Fraction
     from uuid import uuid4
 
-    from benchmark_ppa_http import terms
-    from check_booked_side_programs import runtime_query
-    from exact_values import fraction
+    from tools.benchmark_ppa_http import terms
+    from tools.check_booked_side_programs import runtime_query
+    from tools.exact_values import fraction
 
     fixture.load(60, "2031-11-01", "2031-12-01")
     selected = terms(manifest)
@@ -1331,7 +1337,7 @@ def composed_checks(fixture, query, manifest):
             "stress": [],
         }
         report = fixture.client.call("portfolio/risk", request)
-        from check_trade_risk import selected_scope
+        from tools.check_trade_risk import selected_scope
 
         selected_scope(fixture.client, request, receipt["tradeId"], report)
         positions = report["factors"][0]["positions"]
@@ -1380,7 +1386,7 @@ def composed_checks(fixture, query, manifest):
     )
     encoded = json.dumps(command).replace("'", "''")
     before = query("SELECT count(*) FROM trading.ppa_trade_revisions;")
-    from synthetic_schedule_stage import copy_stage
+    from tools.synthetic_schedule_stage import copy_stage
 
     operation = str(uuid4())
     runtime_query(

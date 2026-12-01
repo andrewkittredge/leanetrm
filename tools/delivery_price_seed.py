@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from power_collection_fixture import Collector
+from tools.power_collection_fixture import Collector
 
 # Through 2026-11-02, so the week includes the 25-hour 2026-11-01 fall-back day.
 DAYS = [date(2026, 10, 27) + timedelta(days=n) for n in range(7)]

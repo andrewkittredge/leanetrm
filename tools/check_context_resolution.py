@@ -12,8 +12,13 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from close_session_fixture import sql_session
-from preview_fixture import fixture, futures_brokers_sql, trade_booking, trading_fixture
+from tools.close_session_fixture import sql_session
+from tools.preview_fixture import (
+    fixture,
+    futures_brokers_sql,
+    trade_booking,
+    trading_fixture,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -147,14 +152,14 @@ def main():
                 query(migration.read_text())
         reference, market, security, manifest = fixture(ROOT)
         if not args.upgrade_existing_close:
-            from native_read_transport import NativeReadTransport
+            from tools.native_read_transport import NativeReadTransport
 
             native_inputs = directory / "native-read-inputs.json"
             transport = NativeReadTransport(native_inputs)
             query.read_sources = transport.sources
             env["OPENETRM_NATIVE_CHECK_INPUTS"] = str(native_inputs)
         query(reference)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         security = load_market(query, market, security, manifest)
         if security.strip():
@@ -316,7 +321,7 @@ def main():
                 f"SELECT known_at FROM market_data.temporal_contexts WHERE(catalog_id,id)=('{catalog}','{old}');"
             )
         else:
-            from native_read_transport import captured_input
+            from tools.native_read_transport import captured_input
 
             known = captured_input(query, old)["known_at"]
         assert read(old)["id"] == first["id"]
@@ -675,7 +680,7 @@ def main():
                 "SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                 f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);"
             )
-            from check_risk_jobs_db import provision_worker
+            from tools.check_risk_jobs_db import provision_worker
 
             login = "context_check_worker"
             provision_worker(query, manifest, login)
@@ -768,7 +773,7 @@ def main():
             print(
                 "PASS claimed worker reproduces interactive scenario results and held version evidence from the retained multi-source inputs"
             )
-        from close_listing_checks import check_listings
+        from tools.close_listing_checks import check_listings
 
         active_close = check_listings(
             query,

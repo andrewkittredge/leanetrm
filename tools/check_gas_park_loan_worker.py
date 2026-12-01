@@ -7,9 +7,9 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -5,9 +5,9 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture, identity, trade_booking, trading_fixture
+from tools.check_reference_editing import main
+from tools.check_workspace_as_of import read_trading_workspace
+from tools.preview_fixture import fixture, identity, trade_booking, trading_fixture
 
 BOOKED_AT = "2020-12-15T16:00:00Z"
 # February 2021 on the synthetic curves: the fifth contract of a month is local power, the third local gas.

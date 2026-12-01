@@ -4,7 +4,7 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -293,7 +293,7 @@ def run_checks(url, manifest, query, run_worker):
         flush=True,
     )
 
-    from check_historical_rolling import run_checks as check_rolling
+    from tools.check_historical_rolling import run_checks as check_rolling
 
     check_rolling(c, c.call("workspace")["frames"])
 
@@ -342,10 +342,10 @@ def run_checks(url, manifest, query, run_worker):
         "PASS historical archive: method-separated readers and combined cursor pages retain authorized report identities",
         flush=True,
     )
-    from check_historical_risk_db import admission_checks
+    from tools.check_historical_risk_db import admission_checks
 
     admission_checks(query, manifest, job["jobId"])
-    from check_parametric_risk_db import run_checks as check_custody
+    from tools.check_parametric_risk_db import run_checks as check_custody
 
     check_custody(query, manifest, job["jobId"], run_worker, method="historical")
     c.call("profile", {"profile": "viewer"})
@@ -431,7 +431,7 @@ def check_assistant_reads(
     """The assistant's historical summary and one-scenario drill-down are bounded projections of the Risk page's own report."""
     import json
 
-    from check_parametric_risk import exact_amounts
+    from tools.check_parametric_risk import exact_amounts
 
     def size(value):
         return len(json.dumps(value, separators=(",", ":")).encode())

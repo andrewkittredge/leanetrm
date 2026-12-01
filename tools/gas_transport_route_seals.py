@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import identity, literal
+from tools.gas_transport_capacity_fixture import identity, literal
 
 
 def seals(f, refuses, facts):
@@ -13,7 +13,7 @@ def seals(f, refuses, facts):
     context = f.capture()
 
     def attack(body, code):
-        from native_read_transport import register_captured_input
+        from tools.native_read_transport import register_captured_input
 
         inputs = "".join(
             register_captured_input(q, identifier) for identifier in q.read_sources

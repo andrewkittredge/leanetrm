@@ -4,10 +4,10 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
-from check_lifecycle_option_scheduling import fixture, prepare
-from check_reference_editing import main
-from lifecycle_schedule_fixture import process
-from preview_fixture import futures_brokers
+from tools.check_lifecycle_option_scheduling import fixture, prepare
+from tools.check_reference_editing import main
+from tools.lifecycle_schedule_fixture import process
+from tools.preview_fixture import futures_brokers
 
 # The shared lifecycle helpers migration 0440 replaces, each guarded by the digest it was written against.
 GUARDED = (
@@ -31,7 +31,7 @@ GUARDED = (
 def upgrade_checks(query, migration):
     if migration.name != "0440_lifecycle_close_sweeps.sql":
         return
-    from assistant_context import check_guard, migration_body
+    from tools.assistant_context import check_guard, migration_body
 
     check_guard(
         query,
@@ -256,7 +256,7 @@ def checks(query, manifest):
         prepared[k]
         for k in ("call", "lit", "catalog", "close", "booked", "policy", "margin")
     )
-    from check_pilot_close import prepare as scheduler
+    from tools.check_pilot_close import prepare as scheduler
 
     scheduler(query, manifest)
     # The fixture service may execute the children this sweep dispatches; the owner is the trader.
@@ -651,7 +651,7 @@ def checks(query, manifest):
     )["id"]
     import os
 
-    from scheduler_fixture import native
+    from tools.scheduler_fixture import native
 
     login, run_once = native(
         query, manifest, "sweep_worker", dotnet=os.environ.get("DOTNET", "dotnet")
@@ -701,7 +701,7 @@ def regression_checks(query, manifest, case):
     call, catalog, close, policy, margin = (
         prepared[k] for k in ("call", "catalog", "close", "policy", "margin")
     )
-    from check_pilot_close import prepare as scheduler
+    from tools.check_pilot_close import prepare as scheduler
 
     scheduler(query, manifest)
     query(

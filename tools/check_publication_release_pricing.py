@@ -5,7 +5,7 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4, uuid5
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def prepare_market(market, manifest):

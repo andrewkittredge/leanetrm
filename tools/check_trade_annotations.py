@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, trade_booking
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, client=None):

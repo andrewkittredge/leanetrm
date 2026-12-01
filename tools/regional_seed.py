@@ -9,11 +9,11 @@ market data service, holiday calendar, FX model or regional gas product.
 import json
 from uuid import UUID, uuid5
 
-from rate_curve_fixture import _id as rate_id
-from rate_curve_fixture import admitted_curve
-from seed_exact_rows import hosted_write, literal, rows_sql
-from seed_fixture_market import load_market
-from synthetic_side_calendars import side_calendar_policy
+from tools.rate_curve_fixture import _id as rate_id
+from tools.rate_curve_fixture import admitted_curve
+from tools.seed_exact_rows import hosted_write, literal, rows_sql
+from tools.seed_fixture_market import load_market
+from tools.synthetic_side_calendars import side_calendar_policy
 
 VERSION = "regional_currency_examples_v1"
 DAYS = ("2020-07-15", "2020-12-15", "2020-12-16", "2020-12-17", "2020-12-18")

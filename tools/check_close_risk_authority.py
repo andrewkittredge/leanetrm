@@ -180,6 +180,6 @@ def run_checks(query, claim):
             flush=True,
         )
 
-    from check_close_pin_visibility import run_checks as check_visibility
+    from tools.check_close_pin_visibility import run_checks as check_visibility
 
     check_visibility(query, claim, profile)

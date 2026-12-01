@@ -9,7 +9,7 @@ import threading
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     ADMINISTRATOR_ROLE,
     ISSUER,
     WINDOW,
@@ -21,8 +21,8 @@ from assistant_context import (
     refused,
     waiting,
 )
-from assistant_fixture import AGENTS, Fixture
-from preview_client import PreviewClient
+from tools.assistant_fixture import AGENTS, Fixture
+from tools.preview_client import PreviewClient
 
 USABLE, GRANTS, WORKSPACE = (
     "assistant/agents",

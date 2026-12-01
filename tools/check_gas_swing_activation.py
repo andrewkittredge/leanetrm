@@ -37,11 +37,11 @@ def january(base):
 
 
 def booking_fields(client, query, manifest, base):
-    from check_gas_pricing import staged_booking
+    from tools.check_gas_pricing import staged_booking
 
     body = january(base)
     booked = client.call("gas/composition/book", body)
-    from check_gas_exercise import stage_gas_composition
+    from tools.check_gas_exercise import stage_gas_composition
 
     native = dict(body, operationId=str(uuid4()))
 
@@ -163,7 +163,7 @@ def booking_fields(client, query, manifest, base):
 
 
 def finalized_frame_booking(query, manifest, instrument, native, at, attest, before):
-    from check_gas_exercise import stage_gas_composition
+    from tools.check_gas_exercise import stage_gas_composition
 
     # Observe the transaction's private evidence using only the disposable
     # fixture owner's read access. Finalization and commit run as the caller.
@@ -268,11 +268,11 @@ def finalized_frame_booking(query, manifest, instrument, native, at, attest, bef
 def session_frames(client, query, manifest, body, booked):
     import json
 
-    from check_booked_side_programs import runtime_query
-    from check_gas_exercise import stage_gas_composition
+    from tools.check_booked_side_programs import runtime_query
+    from tools.check_gas_exercise import stage_gas_composition
 
     cat = manifest["catalogId"]
-    from preview_client import PreviewClient, initial_frame
+    from tools.preview_client import PreviewClient, initial_frame
 
     workspace = client.call("workspace")
     frame = next(f for f in workspace["frames"] if f["id"] == body["snapshotId"])
@@ -425,8 +425,8 @@ def session_frames(client, query, manifest, body, booked):
 def signed_parcel(client, query, manifest, context, base):
     import json
 
-    from check_booked_side_programs import runtime_query
-    from check_gas_exercise import stage_gas_composition
+    from tools.check_booked_side_programs import runtime_query
+    from tools.check_gas_exercise import stage_gas_composition
 
     body = january(base)
     body["physicalSides"][0].update(
@@ -582,8 +582,8 @@ def january_http(client, context, base):
 def january_native(client, query, manifest, context, base):
     import json
 
-    from check_booked_side_programs import runtime_query
-    from check_gas_exercise import stage_gas_composition
+    from tools.check_booked_side_programs import runtime_query
+    from tools.check_gas_exercise import stage_gas_composition
 
     body = january(base)
     ordinary = {k: v for k, v in body.items() if k != "swingRights"}
@@ -679,8 +679,8 @@ def january_native(client, query, manifest, context, base):
 def earned_cash_and_amendment(client, query, manifest, context, base):
     import json
 
-    from check_booked_side_programs import runtime_query
-    from preview_fixture import CURRENCY
+    from tools.check_booked_side_programs import runtime_query
+    from tools.preview_fixture import CURRENCY
 
     trade = client.call("gas/composition/book", january(base))
     ids = {key: trade[key] for key in ("tradeId", "instrumentId")}
@@ -702,7 +702,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
         }
 
     def submit(p):
-        from check_booked_side_programs import capture_context
+        from tools.check_booked_side_programs import capture_context
 
         capture_context(query, manifest, "2021-01-05")
         return json.loads(
@@ -756,7 +756,7 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     elect("1000")
     refused(payment(when="2021-01-02T12:00:00Z"))
     accepted = submit(draft)
-    from check_gas_swing_routes import paid_coverage_view
+    from tools.check_gas_swing_routes import paid_coverage_view
 
     def cutoff():
         return client.call("gas/swing/read", dict(context=context, **ids))["context"][

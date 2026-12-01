@@ -7,7 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, psql, environment):
@@ -56,8 +56,8 @@ def run_checks(url, query, manifest, psql, environment):
         )["context"]
         for who in (editor, approver):
             who.select_inputs(selected)
-        from assistant_context import Contexts
-        from native_read_transport import select_context_inputs
+        from tools.assistant_context import Contexts
+        from tools.native_read_transport import select_context_inputs
 
         Contexts(query, manifest).runtime(
             "viewer", select_context_inputs(manifest["catalogId"], selected)

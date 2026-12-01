@@ -5,10 +5,10 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture, identity, trade_booking, trading_fixture
-from storage_facility_fixture import commercial_storage_profile
+from tools.check_reference_editing import main
+from tools.check_workspace_as_of import read_trading_workspace
+from tools.preview_fixture import fixture, identity, trade_booking, trading_fixture
+from tools.storage_facility_fixture import commercial_storage_profile
 
 BOOKED_AT, LATER = "2020-12-15T16:00:00Z", "2020-12-16T16:00:00Z"
 # February 2021 on the synthetic curves: the third contract of a month is local gas.

@@ -6,9 +6,9 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from exact_values import fraction, instant, rounded
-from power_collection_fixture import Collector
-from preview_client import PreviewClient
+from tools.exact_values import fraction, instant, rounded
+from tools.power_collection_fixture import Collector
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest):
@@ -175,7 +175,7 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    from blotter_freshness_probe import BlotterFreshnessProbe
+    from tools.blotter_freshness_probe import BlotterFreshnessProbe
 
     freshness = BlotterFreshnessProbe(url, query, manifest)
     prior_version = freshness.read()
@@ -355,11 +355,11 @@ def run_checks(url, query, manifest):
         flush=True,
     )
 
-    from check_power_publication_http import run_checks as check_publication
+    from tools.check_power_publication_http import run_checks as check_publication
 
     captured = check_publication(
         client, query, manifest, frame["id"], first, second, first_prices, second_prices
     )
-    from check_power_product_http import run_checks as check_products
+    from tools.check_power_product_http import run_checks as check_products
 
     check_products(client, query, manifest, captured, collector)

@@ -13,10 +13,15 @@ import json
 import subprocess
 from uuid import uuid4
 
-from assistant_context import Contexts
-from assistant_fixture import Fixture
-from benchmark_interval_series import api_resident_bytes, environment, require, timed
-from preview_client import PreviewClient
+from tools.assistant_context import Contexts
+from tools.assistant_fixture import Fixture
+from tools.benchmark_interval_series import (
+    api_resident_bytes,
+    environment,
+    require,
+    timed,
+)
+from tools.preview_client import PreviewClient
 
 ZONE, FIRST_DAY, END_DAY, DAYS = "America/New_York", "2025-01-01", "2026-01-02", 366
 # The year's local days in New York start at 05:00Z in winter; every start lies in [2025-01-01T05:00Z, 2026-01-02T05:00Z).
@@ -61,7 +66,7 @@ def seed(client, query, psql, psql_env, manifest, contexts, stamp):
         ).splitlines()
         if line.strip()
     ][-1]
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     cutoff = captured_input(query, pinned)["known_at"]
     agent_rows = ",".join(

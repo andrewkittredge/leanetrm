@@ -4,8 +4,8 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from seed_gas_basis_demo import seed
+from tools.preview_client import PreviewClient, initial_frame
+from tools.seed_gas_basis_demo import seed
 
 
 def run_checks(url, run_id, root, query, manifest):
@@ -257,7 +257,7 @@ def run_checks(url, run_id, root, query, manifest):
         )["outcome"]["adoptionId"]
 
     p2 = plan(["55", "25", "10"], demo["planId"])
-    from check_facility_adoption_integrity import check as check_integrity
+    from tools.check_facility_adoption_integrity import check as check_integrity
 
     check_integrity(query, manifest, demo["ledgerId"], p2)
     a2 = accept(p2, adopted["outcome"]["adoptionId"])
@@ -397,7 +397,7 @@ def run_checks(url, run_id, root, query, manifest):
         == adopted
     )
     # A first empty-plan adoption has no target authorization loop to mask an expiry bug.
-    from preview_fixture import gas_purchase
+    from tools.preview_fixture import gas_purchase
 
     booking_context = {**demo["bookingContext"], "snapshotId": frame}
     gas_catalog = c.call("gas/catalog", booking_context)
@@ -468,7 +468,7 @@ def run_checks(url, run_id, root, query, manifest):
         },
         expected=422,
     )
-    from check_facility_adoption_expiry import check as check_expiry
+    from tools.check_facility_adoption_expiry import check as check_expiry
 
     check_expiry(query, manifest, empty_request["operationId"])
     # Independent risk-history reader sees the complete joint dated benchmark/basis inputs.

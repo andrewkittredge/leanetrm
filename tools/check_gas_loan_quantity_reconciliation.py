@@ -6,12 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from check_reference_editing import main
-from gas_loan_maturity_checks import checks as maturity_checks
-from gas_loan_quantity_fixture import configure, fixture
-from gas_loan_reconciliation_upgrade import checks as upgrade
-from gas_loan_retirement import checks as retirement_checks
-from gas_loan_source_authority import checks as authority_checks
+from tools.check_reference_editing import main
+from tools.gas_loan_maturity_checks import checks as maturity_checks
+from tools.gas_loan_quantity_fixture import configure, fixture
+from tools.gas_loan_reconciliation_upgrade import checks as upgrade
+from tools.gas_loan_retirement import checks as retirement_checks
+from tools.gas_loan_source_authority import checks as authority_checks
 
 
 def withdrawal_checks(query, manifest):

@@ -4,9 +4,9 @@ from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, manifest, demo, query, run_worker):
@@ -247,7 +247,7 @@ def run_checks(url, manifest, demo, query, run_worker):
     )
     run_worker()
     completed = client.call("portfolio/risk/jobs/" + job["id"])
-    from check_portfolio_risk import financial
+    from tools.check_portfolio_risk import financial
 
     assert completed["state"] == "completed" and financial(
         completed["result"]

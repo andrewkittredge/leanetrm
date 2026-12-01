@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from check_reference_editing import main
+from tools.check_reference_editing import main
 
 
 def run_checks(query, manifest):
@@ -386,6 +386,6 @@ def run_checks(query, manifest):
 
 
 if __name__ == "__main__":
-    from check_settings_upgrade import before_migration
+    from tools.check_settings_upgrade import before_migration
 
     main(run_checks, before_migration)

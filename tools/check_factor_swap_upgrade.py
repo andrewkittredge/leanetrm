@@ -4,7 +4,7 @@ import json
 import subprocess
 from uuid import uuid4
 
-from preview_fixture import fixture, trade_booking, trading_fixture
+from tools.preview_fixture import fixture, trade_booking, trading_fixture
 
 
 def run_checks(query, psql, environment, root):

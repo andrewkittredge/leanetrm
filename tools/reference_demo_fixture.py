@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from rate_curve_fixture import dated_curve
+from tools.rate_curve_fixture import dated_curve
 
 
 def install(query, manifest):
@@ -16,7 +16,7 @@ def install(query, manifest):
         uuid5(NAMESPACE_URL, cat + ":reference-demo-v1:" + name)
     )
     revision, definition = identity("reference"), identity("definition")
-    from check_booked_side_programs import capture_context
+    from tools.check_booked_side_programs import capture_context
 
     before_source = capture_context(query, manifest, "2020-12-18")
     main = [f for f in manifest["frames"] if not f.get("ppaBundle")]
@@ -169,7 +169,7 @@ def install(query, manifest):
             "COMMIT;",
         ]
     )
-    from seed_fixture_market import load_market
+    from tools.seed_fixture_market import load_market
 
     assert load_market(query, "\n".join(sql), "", manifest) == ""
     manifest.setdefault("inputMarkets", []).append(

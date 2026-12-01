@@ -7,9 +7,9 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture, trading_fixture
+from tools.check_reference_editing import main
+from tools.check_workspace_as_of import read_trading_workspace
+from tools.preview_fixture import fixture, trading_fixture
 
 EARLY, LATE = "2020-12-15T16:00:00Z", "2020-12-16T16:00:00Z"
 
@@ -214,7 +214,7 @@ def run_checks(query, manifest):
         assert read_trading_workspace(
             query, runtime, catalog, as_of, selected_marks
         ) == read(current, as_of)
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     before_correction = captured_input(query, known_before_revision)["known_at"]
     earlier_marks = read_trading_workspace(

@@ -4,7 +4,7 @@ import json
 import time
 from uuid import uuid4
 
-from economic_worker_fixture import provision
+from tools.economic_worker_fixture import provision
 
 
 def prepare(query, manifest, login):

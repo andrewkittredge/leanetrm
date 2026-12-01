@@ -5,11 +5,11 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from native_read_transport import select_context_inputs
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_booked_side_programs import runtime_query
+from tools.native_read_transport import select_context_inputs
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
@@ -233,7 +233,7 @@ def run_checks(url, query, manifest, run_worker):
 
 
 def initial_route_checks(c, context, booked, preview):
-    from check_portfolio_risk import VIEW
+    from tools.check_portfolio_risk import VIEW
 
     trade = booked["tradeId"]
     read = c.call("gas/composition/editor", {"context": context, "tradeId": trade})[
@@ -387,7 +387,7 @@ def legacy_ticket_replay(c, query, manifest, context, body, booked):
 
 
 def upgrade_checks(query, migration):
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signature = "security.write_gas_composition(uuid,jsonb,timestamptz,boolean)"
@@ -426,7 +426,7 @@ def valuation_checks(
     record,
     quantities,
 ):
-    from check_portfolio_risk import VIEW, financial
+    from tools.check_portfolio_risk import VIEW, financial
 
     cat = manifest["catalogId"]
     trade = booked["tradeId"]

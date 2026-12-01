@@ -1,7 +1,7 @@
 """Bounded page-read checks for an owned synthetic preview."""
 
-from check_direct_reads import PROFILE, page_view, trade_view
-from preview_client import initial_frame
+from tools.check_direct_reads import PROFILE, page_view, trade_view
+from tools.preview_client import initial_frame
 
 HISTORICAL = {
     "effectiveOn": "2020-12-17",

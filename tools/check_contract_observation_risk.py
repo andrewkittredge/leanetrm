@@ -3,8 +3,8 @@
 from fractions import Fraction as F
 from uuid import uuid4
 
-from check_blotter_valuation_status import risk_catalog, risk_request
-from preview_fixture import CAT, identity
+from tools.check_blotter_valuation_status import risk_catalog, risk_request
+from tools.preview_fixture import CAT, identity
 
 
 def run(
@@ -99,7 +99,7 @@ def run(
                 HAVING bool_or(freeze_observation) AND bool_or(NOT freeze_observation));""").strip()
                 == "t"
             )
-            from check_contract_observation_risk_sql import run as check_sql
+            from tools.check_contract_observation_risk_sql import run as check_sql
 
             check_sql(query, queued["id"])
             # A later-known preliminary correction invalidates a current actual,
@@ -119,7 +119,7 @@ def run(
                 excluded.get(trade) == "missing_observation" for trade in trades
             ), excluded
             if settlement is not None:
-                from check_contract_observation_settlement import (
+                from tools.check_contract_observation_settlement import (
                     check_unavailable_redetermination,
                 )
 

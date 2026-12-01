@@ -7,9 +7,9 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from assistant_context import migration_body
-from check_reference_editing import main
-from synthetic_side_calendars import all_dates_policy
+from tools.assistant_context import migration_body
+from tools.check_reference_editing import main
+from tools.synthetic_side_calendars import all_dates_policy
 
 PERIODS = (
     "indexed_whole_term_swap_period_input",
@@ -63,7 +63,7 @@ SIGNATURE = "trading.scheduled_swap_terms(uuid,uuid,integer,uuid)"
 
 
 def upgrade_checks(query, migration):
-    from check_lifecycle_risk_jobs import before_migration as risk_upgrade_checks
+    from tools.check_lifecycle_risk_jobs import before_migration as risk_upgrade_checks
 
     risk_upgrade_checks(query, migration)
     if migration.name != "0297_retained_swap_schedule_reads.sql":
@@ -165,15 +165,15 @@ def checks(query, manifest):
         "PASS retained-swap source upgrade preserves existing helper/view OIDs and admits only the established invoker readers",
         flush=True,
     )
-    from check_lifecycle_risk_jobs import checks as risk_checks
+    from tools.check_lifecycle_risk_jobs import checks as risk_checks
 
     risk_checks(query, manifest, read_policy_checks=worker_policy_checks)
     child_visibility_checks(query, manifest, prepared=True)
 
 
 def child_visibility_checks(query, manifest, prepared=False):
-    from check_index_fixings import RULE
-    from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
+    from tools.check_index_fixings import RULE
+    from tools.preview_fixture import catalogue_fixture, trade_booking, trading_fixture
 
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")
@@ -512,7 +512,7 @@ def projection_parity(query, manifest, as_of, require_observations=True):
 
 
 def worker_policy_checks(query, manifest, request, frame, submit):
-    from check_risk_jobs_db import provision_worker
+    from tools.check_risk_jobs_db import provision_worker
 
     catalog, tenant, workspace = (
         manifest[k] for k in ("catalogId", "tenantId", "workspaceId")

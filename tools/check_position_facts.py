@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(client, context, view, expected, query, psql, environment, owned_root):
@@ -346,7 +346,7 @@ def _publication_authority(client, context, view, query, psql, environment, root
     assert role and actor
     # This shared publication boundary needs actual priced positions, but not
     # every mixed-product valuation. Book A is the explicit futures-only fixture.
-    from seed_preview_positions import BOOKS
+    from tools.seed_preview_positions import BOOKS
 
     view = {**view, "bookIds": [BOOKS[0]], "portfolioIds": []}
     control = client.call(

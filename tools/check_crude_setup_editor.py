@@ -10,10 +10,10 @@ from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from exact_values import instant
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import RCAT, RREV
-from synthetic_side_calendars import side_calendar_policy
+from tools.exact_values import instant
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import RCAT, RREV
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_gas_reference_bootstrap(
@@ -636,7 +636,7 @@ def run_checks(url, query, manifest):
         )["code"]
         == "crude_delivery_relationship_missing"
     )
-    from crude_fixture import UNRELATED_CATALOG, UNRELATED_REVISION
+    from tools.crude_fixture import UNRELATED_CATALOG, UNRELATED_REVISION
 
     c.call("profile", {"profile": "editor"})
     unrelated = c.call(
@@ -839,7 +839,7 @@ def run_checks(url, query, manifest):
         quoted["curve"] == source["curve"]
         and quoted["definitionRevisionId"] == source["definitionRevisionId"]
     )
-    from native_read_transport import select_context_inputs
+    from tools.native_read_transport import select_context_inputs
 
     quote_inputs = c.call(
         "trading/positions",
@@ -937,7 +937,7 @@ def run_checks(url, query, manifest):
     c.call("crude-setup/save", body, expected=403)
     # Contextual history uses certified knowledge, while exact backend reads stay
     # available. A large history of one code cannot hide another current code.
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     known = captured_input(query, before)["known_at"]
     selected_context = c.call(
@@ -971,7 +971,7 @@ def run_checks(url, query, manifest):
 
 
 def run_booking_checks(url, query, manifest, *, run_worker):
-    from preview_fixture import trade_booking
+    from tools.preview_fixture import trade_booking
 
     c = PreviewClient(url)
     c.bootstrap()
@@ -1176,7 +1176,7 @@ def run_booking_checks(url, query, manifest, *, run_worker):
     )
     run_worker()
     completed = c.call("portfolio/risk/jobs/" + job["id"])
-    from check_trade_risk import joint_scope
+    from tools.check_trade_risk import joint_scope
 
     joint_scope(c, selected_request, selected_report, run_worker=run_worker)
     assert completed["state"] == "completed", completed
@@ -1523,7 +1523,7 @@ def run_booking_checks(url, query, manifest, *, run_worker):
     # mapping guard; no trade can be published and all staging is rolled back.
     import json
 
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     native = {**b_body, "operationId": str(uuid4())}
     encoded = json.dumps(native).replace("'", "''")

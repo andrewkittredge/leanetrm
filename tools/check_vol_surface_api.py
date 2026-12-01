@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 OPTION = "futures_option_premium_v1"
 MODEL = "smile_quadratic_log_moneyness_v1"
@@ -1494,7 +1494,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     # same instant, and a close that replaces it starts without one. No member chooses these sessions, so the browser checks
     # that follow still open on working snapshots.
     fresh_scenario()
-    from seed_session_closes import publish_session, record_close
+    from tools.seed_session_closes import publish_session, record_close
 
     window = [
         {

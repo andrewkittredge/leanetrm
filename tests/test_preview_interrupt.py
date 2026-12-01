@@ -8,9 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import run_preview
-from check_all import run_checks
+from tools import run_preview
+from tools.check_all import run_checks
 
 
 class PreviewInterruptTests(unittest.TestCase):
@@ -22,7 +21,7 @@ class PreviewInterruptTests(unittest.TestCase):
         # can start. Real private-directory creation and cleanup still execute.
         def stage(command, **options):
             commands.append(command)
-            if "tools/run_preview.py" not in command:
+            if "tools.run_preview" not in command:
                 return
             with (
                 patch.object(
@@ -38,7 +37,7 @@ class PreviewInterruptTests(unittest.TestCase):
                         "--check",
                     ],
                 ),
-                patch("check_standalone.main"),
+                patch("tools.check_standalone.main"),
                 patch.object(Path, "is_file", return_value=True),
                 patch.object(run_preview.signal, "signal"),
                 patch.object(
@@ -56,7 +55,7 @@ class PreviewInterruptTests(unittest.TestCase):
             )
         self.assertIn("Removed owned disposable preview database.", output.getvalue())
         self.assertNotIn("All synthetic verification suites passed", output.getvalue())
-        self.assertEqual(sum("tools/run_preview.py" in c for c in commands), 1)
+        self.assertEqual(sum("tools.run_preview" in c for c in commands), 1)
 
 
 if __name__ == "__main__":

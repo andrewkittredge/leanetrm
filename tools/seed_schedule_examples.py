@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from uuid import uuid5
 
-from demo_date_plan import NAMESPACE
-from preview_client import PreviewClient
-from preview_fixture import CAT, RCAT, REV, RREV, WORKSPACE
+from tools.demo_date_plan import NAMESPACE
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, RCAT, REV, RREV, WORKSPACE
 
 
 def seed_schedule_examples(url, run_id, owned_root, client=None):

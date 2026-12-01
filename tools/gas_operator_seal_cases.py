@@ -4,8 +4,8 @@ import json
 import re
 from uuid import uuid4
 
-from gas_operator_source_authority import _state
-from native_read_transport import register_captured_input
+from tools.gas_operator_source_authority import _state
+from tools.native_read_transport import register_captured_input
 
 PRODUCER = "security.reconcile_gas_operator_quantities(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)"
 

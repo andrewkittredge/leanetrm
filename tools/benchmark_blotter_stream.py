@@ -18,8 +18,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from benchmark_interval_series import environment
-from benchmark_ppa_http import (
+from tools.benchmark_interval_series import environment
+from tools.benchmark_ppa_http import (
     HttpFixture,
     ProcessRssSampler,
     api_artifacts,
@@ -28,12 +28,12 @@ from benchmark_ppa_http import (
     midnight,
     terms,
 )
-from check_blotter_stream import STREAM, Reader, grammar, rows
-from preview_client import PreviewClient
-from seed_demo_instruments import seed_heat_rates, seed_ppas
-from seed_preview_positions import BOOKS, seed_positions
-from seed_preview_ppa import seed_ppa
-from seed_preview_swaps import seed_swaps
+from tools.check_blotter_stream import STREAM, Reader, grammar, rows
+from tools.preview_client import PreviewClient
+from tools.seed_demo_instruments import seed_heat_rates, seed_ppas
+from tools.seed_preview_positions import BOOKS, seed_positions
+from tools.seed_preview_ppa import seed_ppa
+from tools.seed_preview_swaps import seed_swaps
 
 SAMPLES = 5
 LONG_BOOK = "d1000000-0000-0000-0000-000000000003"

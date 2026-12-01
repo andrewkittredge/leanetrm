@@ -7,7 +7,7 @@ import socket
 import threading
 from urllib.parse import urlsplit
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 FUTURES, SWAPS = "contract_lot_execution_pnl_v2", "independent_side_financial_swap_v2"
 # A view that is not working data cannot book or amend, and its reasons say which view it is, so that the way back is the right one.

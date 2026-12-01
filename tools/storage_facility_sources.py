@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from storage_facility_fixture import literal
+from tools.check_booked_side_programs import runtime_query
+from tools.storage_facility_fixture import literal
 
 
 def checks(fixture, facility, version, port, rejected):

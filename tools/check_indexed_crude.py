@@ -6,9 +6,9 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 @contextmanager
@@ -17,7 +17,7 @@ def browser_prices(query):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
-    from crude_fixture import CAT, REVISION
+    from tools.crude_fixture import CAT, REVISION
 
     token = uuid4().hex
 
@@ -303,7 +303,7 @@ def run_checks(
         amount="-60000",
     )
     assert read()["cash"]["payable"] == "-15000"
-    from crude_fixture import CAT, REVISION
+    from tools.crude_fixture import CAT, REVISION
 
     observation_ids = [str(uuid4()) for _ in range(31)]
     query(

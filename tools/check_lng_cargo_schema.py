@@ -5,8 +5,8 @@ import subprocess
 import time
 from uuid import uuid4
 
-from check_booked_side_programs import capture_context, runtime_query
-from lng_fixture import REVISION
+from tools.check_booked_side_programs import capture_context, runtime_query
+from tools.lng_fixture import REVISION
 
 
 def physical_selection(manifest):

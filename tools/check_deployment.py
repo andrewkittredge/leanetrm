@@ -81,10 +81,10 @@ def main():
     ):
         raise ValueError("Only the API may join its gateway ingress bridge.")
     # The deployer refuses, and quarantines, a release whose API states no explicit limits for its candidate.
-    from deploy_release import api_resources
+    from tools.deploy_release import api_resources
 
     api_resources(rendered)
-    from check_swarm_deployment import main as check_workers
+    from tools.check_swarm_deployment import main as check_workers
 
     check_workers()
     print(

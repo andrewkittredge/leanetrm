@@ -3,7 +3,7 @@
 import re
 from uuid import uuid4
 
-from assistant_context import check_guard, migration_body
+from tools.assistant_context import check_guard, migration_body
 
 
 def run_checks(query, migration):

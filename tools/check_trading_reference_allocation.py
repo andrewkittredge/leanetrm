@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from preview_fixture import futures_brokers
+from tools.preview_fixture import futures_brokers
 
 
 def run_checks(query, manifest, psql, environment):
@@ -249,7 +249,7 @@ def run_checks(query, manifest, psql, environment):
 
 def run_upgrade_checks(query, psql, environment):
     """Apply the full additive migration to populated, separately owned storage."""
-    from preview_fixture import fixture, trading_fixture
+    from tools.preview_fixture import fixture, trading_fixture
 
     root = Path(__file__).resolve().parents[1]
     name = "openetrm_reference_upgrade_" + uuid4().hex
@@ -332,8 +332,8 @@ def run_upgrade_checks(query, psql, environment):
 
 
 def run_http_checks(url, query, client=None):
-    from preview_client import PreviewClient
-    from preview_fixture import trade_booking
+    from tools.preview_client import PreviewClient
+    from tools.preview_fixture import trade_booking
 
     c = client or PreviewClient(url)
     c.bootstrap()

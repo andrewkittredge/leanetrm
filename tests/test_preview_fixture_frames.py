@@ -1,13 +1,11 @@
 """Each synthetic frame owns its pins, so a fixture that adds an observation to every frame adds it to each frame once."""
 
-import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-from preview_fixture import fixture
-from rec_fixture import extend as extend_rec
+from tools.preview_fixture import fixture
+from tools.rec_fixture import extend as extend_rec
 
 
 class FrameTests(unittest.TestCase):

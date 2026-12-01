@@ -4,11 +4,11 @@ from copy import deepcopy
 from fractions import Fraction as F
 from uuid import uuid4
 
-import factor_swap_fixture as fixture
-from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
-from preview_client import PreviewClient
-from preview_fixture import RCAT, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools import factor_swap_fixture as fixture
+from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import RCAT, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, run_worker=None):
@@ -24,7 +24,7 @@ def run_checks(url, query, manifest, run_worker=None):
         "knowledgeMode": "current",
     }
     old = c.call("swaps/catalog", context)
-    from seed_fixture_market import load_market
+    from tools.seed_fixture_market import load_market
 
     assert load_market(query, fixture.SQL, "", manifest) == ""
     catalog = c.call("swaps/catalog", context)
@@ -150,7 +150,7 @@ def run_checks(url, query, manifest, run_worker=None):
         flush=True,
     )
 
-    from check_factor_calendar_admission import run_checks as check_native_factor
+    from tools.check_factor_calendar_admission import run_checks as check_native_factor
 
     check_native_factor(query, manifest, equivalent)
 

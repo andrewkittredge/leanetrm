@@ -5,9 +5,9 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, run_worker):
@@ -200,7 +200,7 @@ def run_checks(url, query, manifest, run_worker):
         c.call("tickets/amend", command) == amended
         and c.call("tickets/amend", no_op) == unchanged
     )
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     runtime_query(
         query,
@@ -303,7 +303,7 @@ def run_checks(url, query, manifest, run_worker):
     )
     run_worker()
     result = c.call("portfolio/risk/jobs/" + job["id"])
-    from check_portfolio_risk import financial
+    from tools.check_portfolio_risk import financial
 
     assert result["state"] == "completed", result
     assert financial(result["result"]) == financial(risk), (
@@ -367,7 +367,7 @@ def run_checks(url, query, manifest, run_worker):
 
 
 def check_restrictions(c, query, manifest, terms, context):
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     catalog = manifest["catalogId"]
     short = deepcopy(terms)

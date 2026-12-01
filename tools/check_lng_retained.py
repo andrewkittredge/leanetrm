@@ -4,10 +4,10 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from check_lng_cargo_schema import physical_selection
-from lng_fixture import REVISION
-from preview_client import PreviewClient, initial_frame
+from tools.check_booked_side_programs import runtime_query
+from tools.check_lng_cargo_schema import physical_selection
+from tools.lng_fixture import REVISION
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, receipt):

@@ -1,6 +1,6 @@
 """Independent original-request/source consistency for fresh financial facts."""
 
-from gas_transport_financial_fixture import literal
+from tools.gas_transport_financial_fixture import literal
 
 
 def booking_context(f, sample_trade, rejected):

@@ -1,11 +1,8 @@
 """Failure diagnostics reveal only known error identifiers from exact log lines."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from preview_diagnostics import failure_identifiers
+from tools.preview_diagnostics import failure_identifiers
 
 
 class PreviewDiagnosticsTests(unittest.TestCase):

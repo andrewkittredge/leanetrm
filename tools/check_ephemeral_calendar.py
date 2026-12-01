@@ -8,9 +8,9 @@ from decimal import Decimal
 from http.client import HTTPConnection
 from urllib.parse import urlsplit
 
-from assistant_context import holding
-from preview_client import PreviewClient
-from seed_session_closes import record_close
+from tools.assistant_context import holding
+from tools.preview_client import PreviewClient
+from tools.seed_session_closes import record_close
 
 
 def interrupted_reads(viewer, request, manifest, query, psql, environment):
@@ -261,7 +261,7 @@ def run_checks(url, query, manifest, psql, environment):
     with ThreadPoolExecutor(max_workers=len(viewers)) as pool:
         assert list(pool.map(strip, viewers)) == [expected, expected]
     assert strip(viewers[0]) == expected and int(query(count)) == 0
-    from check_workspace_as_of import open_tab, prepare, priced, select
+    from tools.check_workspace_as_of import open_tab, prepare, priced, select
 
     tab = open_tab(viewers[0])
     for business_day in ("2020-12-17", "2020-12-18", "2020-12-17"):

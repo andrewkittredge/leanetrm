@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from fake_issue_tracker import TOKEN
-from preview_client import PreviewClient
+from tools.fake_issue_tracker import TOKEN
+from tools.preview_client import PreviewClient
 
 TITLE = "Synthetic totals differ after an amendment"
 BODY = "Steps: open a synthetic trade, amend it, compare the totals.\nExpected: equal totals."

@@ -6,10 +6,10 @@ from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from check_physical_operations import january_delivery_frame
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_physical_operations import january_delivery_frame
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 RUNNING = "running_gas_composition_forward_v1"
 
@@ -1289,7 +1289,7 @@ def facility_checks(c, query, manifest, trade, kept, early, late, point):
         view["balance"]["constraint"],
     ) == ("95", "5", "breached"), view["balance"]
     # The trade's facility allocations include the kept binding's line.
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     catalog = manifest["catalogId"]
     selected = runtime_query(
@@ -1335,8 +1335,8 @@ def lifecycle_checks(
     import hashlib
     from uuid import UUID
 
-    from check_booked_side_programs import runtime_query
-    from lifecycle_schedule_fixture import admit, process
+    from tools.check_booked_side_programs import runtime_query
+    from tools.lifecycle_schedule_fixture import admit, process
 
     catalog_id = manifest["catalogId"]
 
@@ -1697,7 +1697,7 @@ def carry_checks(
 ):
     """Delivery operations carry across a running amendment (D481): only operations and current plans dated on or after the
     effective day refuse it, and a service account continues on the successor binding from the effective day."""
-    from check_booked_side_programs import capture_context, runtime_query
+    from tools.check_booked_side_programs import capture_context, runtime_query
 
     catalog_id = manifest["catalogId"]
 
@@ -2841,7 +2841,7 @@ def valuation_checks(c, query, manifest, frame, context, body, load, refresh):
         "knowledgeMode": "current",
     }
     # A recorded payment, through the native operation, at a business instant.
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     def pay(body, refusal=None, at="2026-11-06T21:00:00Z"):
         statement = f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps({**body, 'operationId': str(uuid4())})}'::jsonb,'{at}');"
@@ -3246,7 +3246,7 @@ def gap_checks(
     """The remaining paths of operations across a running amendment (D481): a statement on or after the effective day,
     facility adoptions and route allocation plans, a route allocation on a kept binding, and a nomination batch for a
     carried account."""
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     catalog_id = manifest["catalogId"]
     # The trader operates gas deliveries and services for this hour, as in the operations checks.
@@ -3492,7 +3492,7 @@ def gap_checks(
 
     # Route allocations: a whole-day native route over synthetic capacity for each day used, as the delivery workbench checks
     # build it, and the workbench API to allocate a trade's obligation-day to its receipt node.
-    from gas_transport_route_fixture import RouteFixture, identity
+    from tools.gas_transport_route_fixture import RouteFixture, identity
 
     f = RouteFixture.__new__(RouteFixture)
     f.query, f.manifest, f.catalog, f.book = (
@@ -3872,7 +3872,7 @@ def gap_checks(
 
     # A route's allocation choices are those its read can see. A trade booked after a knowledge view, at the route's point on
     # a day its claims carry, is offered in the current view and is unknown to the earlier one, whose choices are unchanged.
-    from check_booked_side_programs import capture_context
+    from tools.check_booked_side_programs import capture_context
 
     def knowing(day="2021-01-15"):
         return (

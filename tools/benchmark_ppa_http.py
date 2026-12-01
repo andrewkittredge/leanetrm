@@ -19,9 +19,9 @@ from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from exact_values import fraction
-from preview_client import PreviewClient
-from preview_fixture import trade_booking
+from tools.exact_values import fraction
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import trade_booking
 
 
 class ProcessRssSampler:
@@ -32,7 +32,7 @@ class ProcessRssSampler:
     """
 
     def __init__(self, pid, interval_seconds=0.1, read=None):
-        from benchmark_interval_series import api_resident_bytes
+        from tools.benchmark_interval_series import api_resident_bytes
 
         self.pid, self.interval = pid, interval_seconds
         self.read = read or api_resident_bytes
@@ -150,7 +150,7 @@ def expected_value(first, last, zone, minutes=60, peak_start=7, contract_mw=80):
 
 
 def terms(manifest, minutes=60, first="2031-11-01", last="2031-12-01", five=True):
-    from check_ppa_bookings_http import profile_terms
+    from tools.check_ppa_bookings_http import profile_terms
 
     result = profile_terms(manifest)
     fixture = manifest["ppaBookings"]["workloads"][str(minutes)]
@@ -417,7 +417,7 @@ def storage_delta(before, after):
 
 
 def run_benchmark(fixture, query, api_pid, dotnet):
-    from benchmark_interval_series import environment
+    from tools.benchmark_interval_series import environment
 
     metadata = environment(query, dotnet)
     metadata["apiArtifacts"] = api_artifacts(api_pid)

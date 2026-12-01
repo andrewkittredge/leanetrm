@@ -5,8 +5,8 @@ import subprocess
 import time
 from uuid import uuid4
 
-from preview_fixture import trade_booking
-from swap_fixture import REVISION
+from tools.preview_fixture import trade_booking
+from tools.swap_fixture import REVISION
 
 
 def run_checks(query, manifest, psql, environment):

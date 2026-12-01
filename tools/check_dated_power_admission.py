@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 from hashlib import sha256
 
-from check_booked_side_programs import runtime_query
+from tools.check_booked_side_programs import runtime_query
 
 
 def run_checks(query, manifest, request, receipt):

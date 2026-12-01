@@ -3,8 +3,8 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, futures_brokers_sql
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, futures_brokers_sql
 
 
 def run_checks(url, query=None, manifest=None):

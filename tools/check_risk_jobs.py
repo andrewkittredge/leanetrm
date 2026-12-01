@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from close_session_fixture import record
+from tools.close_session_fixture import record
 
 
 def run_checks(Client, check, run_worker):

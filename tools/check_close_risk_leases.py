@@ -11,10 +11,10 @@ from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
 
-from benchmark_ppa_http import HttpFixture, expected_value, midnight, terms
-from close_session_fixture import record
-from exact_values import fraction, instant
-from preview_client import PreviewClient
+from tools.benchmark_ppa_http import HttpFixture, expected_value, midnight, terms
+from tools.close_session_fixture import record
+from tools.exact_values import fraction, instant
+from tools.preview_client import PreviewClient
 
 
 def check_work(work, cells, admission):
@@ -61,7 +61,7 @@ def run_checks(
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
     ).is_file()
-    from check_pilot_close import prepare
+    from tools.check_pilot_close import prepare
 
     service = prepare(query, manifest)
     owner = PreviewClient(url)
@@ -628,7 +628,7 @@ def run_checks(
         20,
     )
     denied_old(initial, token)
-    from pg_commit_ack_proxy import CommitAckProxy
+    from tools.pg_commit_ack_proxy import CommitAckProxy
 
     def committed():
         run = state(job)

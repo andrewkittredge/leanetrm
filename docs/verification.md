@@ -1,5 +1,9 @@
 # Local verification and continuous integration
 
+Records in this file keep the commands as they were run. Entries written before the
+tools scripts became a package show `python3 tools/<name>.py`; the same script now runs
+from the repository root as `python3 -m tools.<name>`.
+
 ## PPA booking settles without page-wide recalculation (local)
 
 Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux

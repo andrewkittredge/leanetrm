@@ -3,7 +3,7 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, *, booked_roll=False):
@@ -146,7 +146,7 @@ def run_checks(url, query, manifest, *, booked_roll=False):
             "layout": {},
         },
     )
-    from check_power_product_resolution import request as product_request
+    from tools.check_power_product_resolution import request as product_request
 
     client.call("profile", {"profile": "trader"})
     manifest["powerGraphProductBeforeKnownAt"] = client.call("interval-series")[
@@ -548,7 +548,7 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         },
     )
     client.call("profile", {"profile": "editor"})
-    from check_power_booked_roll import daily_price_shape
+    from tools.check_power_booked_roll import daily_price_shape
 
     daily_price_shape(client, query, manifest, frame, lookup_body)
     print(
@@ -664,8 +664,8 @@ def run_checks(url, query, manifest, *, booked_roll=False):
     )
     conflict = dict(binding, requestId=str(uuid4()), market="RT")
     client.call("power-location-bindings", conflict, expected=422)
-    from exact_values import fraction
-    from ppa_demo_terms import profile_terms
+    from tools.exact_values import fraction
+    from tools.ppa_demo_terms import profile_terms
 
     client.call("profile", {"profile": "trader"})
 
@@ -802,11 +802,11 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         flush=True,
     )
 
-    from check_power_product_resolution import actual_products, forward_products
+    from tools.check_power_product_resolution import actual_products, forward_products
 
     forward_products(client, query, manifest, frame, product)
     if booked_roll:
-        from check_power_booked_roll import (
+        from tools.check_power_booked_roll import (
             booked_forward,
             in_term_booking,
             shaped_forward,
@@ -816,7 +816,7 @@ def run_checks(url, query, manifest, *, booked_roll=False):
         booked_forward(client, manifest, frame, product)
         shaped_forward(client, manifest, frame, product)
     actual_products(client, query, manifest, frame, product)
-    from check_power_output_settlement import run_checks as settlement_checks
+    from tools.check_power_output_settlement import run_checks as settlement_checks
 
     settlement_checks(
         client, query, manifest, frame, revised, second_publication, binding

@@ -10,11 +10,11 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-import check_gas_fee_terms as fees
-from assistant_context import Contexts
-from check_reference_editing import main as native_main
-from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
-from seed_fixture_market import load_fixture
+from tools import check_gas_fee_terms as fees
+from tools.assistant_context import Contexts
+from tools.check_reference_editing import main as native_main
+from tools.preview_fixture import catalogue_fixture, trade_booking, trading_fixture
+from tools.seed_fixture_market import load_fixture
 
 
 def _literal(value):

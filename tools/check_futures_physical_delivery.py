@@ -7,10 +7,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_lifecycle_actions import fixture as action_fixture
-from check_lifecycle_actions import upgrade_checks
-from check_reference_editing import main
-from preview_fixture import catalogue_fixture, futures_brokers_sql
+from tools.check_lifecycle_actions import fixture as action_fixture
+from tools.check_lifecycle_actions import upgrade_checks
+from tools.check_reference_editing import main
+from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 
 def fixture(root):

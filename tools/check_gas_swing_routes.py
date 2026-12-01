@@ -9,8 +9,8 @@ from fractions import Fraction
 from itertools import islice
 from uuid import uuid4
 
-from gas_swing_reference import day, fixture, reference
-from preview_client import PreviewClient, initial_frame
+from tools.gas_swing_reference import day, fixture, reference
+from tools.preview_client import PreviewClient, initial_frame
 
 DAYS = ["2021-01-31", "2021-02-01", "2021-02-02"]
 AT = "2020-12-18T16:00:00Z"
@@ -466,7 +466,7 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
     gain = book_strip("synthetic_intrinsic")
     loss = book_strip("synthetic_mandatory")
     stochastic = book_strip("synthetic_intrinsic")
-    from check_gas_pricing import staged_booking
+    from tools.check_gas_pricing import staged_booking
 
     staged_booking(
         query,
@@ -1472,9 +1472,9 @@ def route_checks(c, query, manifest, context, template, run_worker, book, cashou
 
 
 def reported_cash_checks(c, query, manifest, context, trade):
-    from check_booked_side_programs import runtime_query
-    from check_gas_imbalance import browser_authority
-    from preview_fixture import CURRENCY
+    from tools.check_booked_side_programs import runtime_query
+    from tools.check_gas_imbalance import browser_authority
+    from tools.preview_fixture import CURRENCY
 
     browser_authority(query, manifest)
     cut = {

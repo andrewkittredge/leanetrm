@@ -3,8 +3,8 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from exact_values import fraction
-from preview_client import PreviewClient, initial_frame
+from tools.exact_values import fraction
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(client, query, manifest):

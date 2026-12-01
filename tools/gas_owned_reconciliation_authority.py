@@ -3,7 +3,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from check_futures_margin_adoption import successor_grants
+from tools.check_futures_margin_adoption import successor_grants
 
 
 def checks(query, call, command, manifest, *, issuer="https://preview.invalid"):

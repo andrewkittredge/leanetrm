@@ -5,7 +5,7 @@ import json
 from datetime import datetime
 from uuid import uuid4
 
-from gas_transport_financial_fixture import FinancialTransportFixture, literal
+from tools.gas_transport_financial_fixture import FinancialTransportFixture, literal
 
 POLICY = "manual_final_direct_point_trader_mark_v1"
 
@@ -79,7 +79,7 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         rows.append(
             f"INSERT INTO trading.publications SELECT '{self.catalog}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{self.catalog}';"
         )
-        from rate_curve_fixture import discount_default
+        from tools.rate_curve_fixture import discount_default
 
         rows.append(
             discount_default(

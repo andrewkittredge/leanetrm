@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest):
@@ -33,8 +33,8 @@ def run_checks(url, query, manifest):
         )["context"]
         for who in (editor, approver):
             who.select_inputs(selected)
-        from assistant_context import Contexts
-        from native_read_transport import select_context_inputs
+        from tools.assistant_context import Contexts
+        from tools.native_read_transport import select_context_inputs
 
         Contexts(query, manifest).runtime(
             "viewer", select_context_inputs(cat, selected)
@@ -1206,6 +1206,8 @@ def run_checks(url, query, manifest):
     print(
         "PASS every curve retains an exact edit or inspection destination with permission, history and immutable-native reasons"
     )
-    from check_contract_curve_integrity import run_checks as check_native_admission
+    from tools.check_contract_curve_integrity import (
+        run_checks as check_native_admission,
+    )
 
     check_native_admission(query, manifest)

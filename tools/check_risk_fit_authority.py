@@ -5,10 +5,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from check_lifecycle_actions import fixture
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from preview_fixture import catalogue_fixture
+from tools.check_lifecycle_actions import fixture
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.preview_fixture import catalogue_fixture
 
 before = {}
 
@@ -24,7 +24,7 @@ def upgrade_checks(query, migration):
         before[signature] = query(
             f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;"
         )
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,
@@ -33,7 +33,7 @@ def upgrade_checks(query, migration):
         guard="risk_fit_admission_upgrade",
         signatures=signatures,
     )
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     check_guard(
         query,

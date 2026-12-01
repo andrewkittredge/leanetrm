@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from owned_process import stop_owned_groups
+from tools.owned_process import stop_owned_groups
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -7,8 +7,8 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from preview_fixture import catalogue_fixture, trading_fixture
+from tools.check_booked_side_programs import runtime_query
+from tools.preview_fixture import catalogue_fixture, trading_fixture
 
 
 def literal(value):

@@ -4,9 +4,9 @@ import json
 import os
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_park_loan_fixture import fixture
-from point_trader_mark_fixture import PointTraderMarkFixture, literal
+from tools.check_reference_editing import main
+from tools.gas_park_loan_fixture import fixture
+from tools.point_trader_mark_fixture import PointTraderMarkFixture, literal
 
 
 def rejected(work, code):
@@ -67,7 +67,7 @@ def checks(query, manifest):
     assert (
         missing["mark"] is None and missing["unpricedReason"] == "rights_mark_required"
     )
-    from gas_transport_financial_managed import value
+    from tools.gas_transport_financial_managed import value
 
     value(f, financial["tradeId"], rate_ids=[], reason="rights_mark_required")
 
@@ -222,7 +222,7 @@ def checks(query, manifest):
     fourth_target = f.point_target(
         previous=third["observationId"], event=third["sourceEventId"]
     )
-    from point_trader_mark_seals import same_value_changed
+    from tools.point_trader_mark_seals import same_value_changed
 
     same_value_changed(f, second, fourth_target, rejected)
     unchanged_body, unchanged_operation, unchanged_context = (
@@ -274,16 +274,16 @@ def checks(query, manifest):
         "PASS two equal-predecessor acknowledgements never reserve a prospective revision; a real changed value can use it, and old no-op recovery never rewinds that new head.",
         flush=True,
     )
-    from point_trader_mark_setup import setup
+    from tools.point_trader_mark_setup import setup
 
     setup(f, rejected)
-    from point_trader_mark_boundaries import boundaries
+    from tools.point_trader_mark_boundaries import boundaries
 
     boundaries(f, first, rejected)
-    from point_trader_mark_authority import authority
+    from tools.point_trader_mark_authority import authority
 
     authority(f, rejected)
-    from point_trader_mark_final_admission import final_admission
+    from tools.point_trader_mark_final_admission import final_admission
 
     final_admission(f, rejected)
 

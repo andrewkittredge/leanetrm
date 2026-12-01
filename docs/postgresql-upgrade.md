@@ -123,7 +123,7 @@ release attestation, network fences, backups or installation authorization.
 
 ## Verification
 
-`python3 tools/check_postgresql_upgrade.py` builds a disposable qualification
+`python3 -m tools.check_postgresql_upgrade` builds a disposable qualification
 image from the exact stock 18.7 and 19.0 image digests. It uses one newly owned
 container with no network or published ports, applies the migration journal,
 loads synthetic data and performs a real copy upgrade. The recovery CI group

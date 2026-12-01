@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from check_lifecycle_actions import checks as action_checks
-from check_lifecycle_actions import fixture
-from check_reference_editing import main
+from tools.check_lifecycle_actions import checks as action_checks
+from tools.check_lifecycle_actions import fixture
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest):

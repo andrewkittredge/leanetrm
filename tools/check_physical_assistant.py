@@ -6,12 +6,12 @@ from copy import deepcopy
 from datetime import date, timedelta
 from uuid import uuid4
 
-from assistant_context import Contexts
-from assistant_fixture import Fixture
-from fake_model_provider import recording, stream, tool_use
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import RCAT, RREV
-from synthetic_side_calendars import side_calendar_policy
+from tools.assistant_context import Contexts
+from tools.assistant_fixture import Fixture
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import RCAT, RREV
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root):
@@ -753,7 +753,7 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     )
     cash_reference = {"turnId": cash_turn["id"], "step": 1}
     cash_receipt = owner.call("assistant/actions/authorize", cash_reference)
-    from check_gas_billing_reads import run_checks as check_billing_reads
+    from tools.check_gas_billing_reads import run_checks as check_billing_reads
 
     check_billing_reads(
         query,

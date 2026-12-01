@@ -4,9 +4,9 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_park_loan_fixture import fixture
-from gas_transport_financial_fixture import FinancialTransportFixture
+from tools.check_reference_editing import main
+from tools.gas_park_loan_fixture import fixture
+from tools.gas_transport_financial_fixture import FinancialTransportFixture
 
 
 def rejected(work, code):
@@ -26,7 +26,7 @@ def checks(query, manifest):
     future_context = f.capture(day=future_at[:10])
     from datetime import datetime
 
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     assert datetime.fromisoformat(
         captured_input(query, future_context)["known_at"]
@@ -40,7 +40,7 @@ def checks(query, manifest):
         )
 
     assert future_scope() == "f"
-    from gas_transport_financial_capacities import capacity_facts
+    from tools.gas_transport_financial_capacities import capacity_facts
 
     capacity_facts(f, rejected)
     assert f.valuation_reference != manifest["referenceRevisionId"]
@@ -126,7 +126,11 @@ def checks(query, manifest):
     )
     context = f.capture()
     mark_operation = str(uuid4())
-    from gas_transport_financial_managed import checkpoint, lifecycle_checkpoint, value
+    from tools.gas_transport_financial_managed import (
+        checkpoint,
+        lifecycle_checkpoint,
+        value,
+    )
 
     checkpoint(
         f, outcome["tradeId"], "read", context=context, reason="rights_mark_required"
@@ -270,15 +274,18 @@ def checks(query, manifest):
         flush=True,
     )
 
-    from gas_transport_financial_seals import source_and_seals
+    from tools.gas_transport_financial_seals import source_and_seals
 
     source_and_seals(f, booking, outcome, rejected)
-    from gas_transport_financial_time import accept_future_capacity, future_capacity
+    from tools.gas_transport_financial_time import (
+        accept_future_capacity,
+        future_capacity,
+    )
 
     future_adoption = future_capacity(
         f, outcome["tradeId"], amended["financialStateId"], rejected
     )
-    from gas_transport_financial_authority import (
+    from tools.gas_transport_financial_authority import (
         authority,
         entry_authority,
         worker_validation,
@@ -361,16 +368,16 @@ def checks(query, manifest):
         "PASS explicit exact-Through manual expiry seals zero-rights state, preserves unpaid cash and old knowledge, and old acknowledgements cannot reopen it.",
         flush=True,
     )
-    from gas_transport_financial_expiry_ack import accepted_expiry
+    from tools.gas_transport_financial_expiry_ack import accepted_expiry
 
     accepted_expiry(f, closed, rejected)
-    from gas_transport_financial_cash import provider_and_cash
+    from tools.gas_transport_financial_cash import provider_and_cash
 
     provider_and_cash(f, outcome, rejected)
-    from gas_transport_financial_cross_date import cross_date
+    from tools.gas_transport_financial_cross_date import cross_date
 
     cross_date(f)
-    from gas_transport_financial_eligibility import eligibility
+    from tools.gas_transport_financial_eligibility import eligibility
 
     eligibility(f, rejected)
 

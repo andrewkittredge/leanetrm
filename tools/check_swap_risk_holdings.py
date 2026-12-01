@@ -7,9 +7,9 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
@@ -267,8 +267,8 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         )
     )
     repository = Path(__file__).resolve().parents[1]
-    from check_booked_side_programs import runtime_query
-    from native_read_transport import select_context_inputs
+    from tools.check_booked_side_programs import runtime_query
+    from tools.native_read_transport import select_context_inputs
 
     for inputs in [
         earlier,
@@ -377,7 +377,7 @@ def _read_trades_expiry(query, manifest, psql, environment, managed, frame, cont
             f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','risk','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);"
         )
         guard = f"SELECT security.require_bound_market_context('{manifest['catalogId']}','{context['contextId']}','{frame['at']}');"
-        from native_read_transport import select_context_inputs
+        from tools.native_read_transport import select_context_inputs
 
         prefix = (
             f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');"

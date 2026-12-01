@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(query, psql, environment, manifest, url):

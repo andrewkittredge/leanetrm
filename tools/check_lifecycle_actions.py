@@ -9,15 +9,15 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from check_reference_editing import main
-from exchange_fixture import fixture as exchange
-from preview_fixture import catalogue_fixture, futures_brokers_sql, trade_booking
-from preview_fixture import fixture as baseline
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_reference_editing import main
+from tools.exchange_fixture import fixture as exchange
+from tools.preview_fixture import catalogue_fixture, futures_brokers_sql, trade_booking
+from tools.preview_fixture import fixture as baseline
 
 
 def upgrade_checks(query, migration):
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     if migration.name == "0262_option_lifecycle_actions.sql":
         groups = [
@@ -264,7 +264,7 @@ def checks(query, manifest):
         .isoformat()
         .replace("+00:00", "Z")
     )
-    from futures_delivery_fixture import configure
+    from tools.futures_delivery_fixture import configure
 
     delivery = configure(
         query,

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import initial_frame
+from tools.preview_client import initial_frame
 
 
 def run_checks(Client, query, check, manifest, temporary):

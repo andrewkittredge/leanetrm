@@ -10,9 +10,9 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers, trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers, trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
@@ -25,7 +25,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         raise AssertionError(
             "The worker qualifier requires the matching live owned preview"
         )
-    from scheduler_fixture import environment as scheduler_environment
+    from tools.scheduler_fixture import environment as scheduler_environment
 
     worker_environment = scheduler_environment(
         environment,
@@ -197,7 +197,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
             "executionPrice": "2.9",
         },
     )
-    from pilot_report_fixture import prepare_alias
+    from tools.pilot_report_fixture import prepare_alias
 
     prepare_alias(query, manifest, future_trade["tradeId"])
     owner = PreviewClient(url)
@@ -206,7 +206,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
     listed = owner.call("workspace")
     selected = next(f for f in listed["frames"] if f["at"] == frame["at"])
     # Generated closes carry only the profile's root curve, so they are recorded for a session of that curve (D334).
-    from close_session_fixture import draft, grant, publish
+    from tools.close_session_fixture import draft, grant, publish
 
     editor = PreviewClient(url)
     editor.bootstrap()
@@ -283,7 +283,9 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         {**body, "definition": {**body["definition"], "seed": 18}},
         expected=409,
     )
-    from check_pilot_definition_expiry import run_checks as check_definition_expiry
+    from tools.check_pilot_definition_expiry import (
+        run_checks as check_definition_expiry,
+    )
 
     check_definition_expiry(query, manifest, psql, environment, created["id"])
     # Model a retained, late scheduled occurrence at the fixture's financial
@@ -312,7 +314,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
     old_token = query(
         f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{claim['fence']},'{claim['workerId']}');"
     )
-    from check_pilot_definition_expiry import (
+    from tools.check_pilot_definition_expiry import (
         run_context_checks as check_run_definition_expiry,
     )
 
@@ -447,7 +449,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
                 f"INSERT INTO security.{table} SELECT(jsonb_populate_record(NULL::security.{table},'{escaped}'::jsonb)).*;"
             )
         assert run_can_read() == "t"
-    from check_pilot_claim_expiry import run_checks as check_claim_expiry
+    from tools.check_pilot_claim_expiry import run_checks as check_claim_expiry
 
     check_claim_expiry(query, manifest, psql, environment, claim)
     query(
@@ -459,7 +461,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
     assert denied.splitlines()[-1] == "t", (
         "The run context survived expiry of its actual lease"
     )
-    from check_pilot_worker_configuration import (
+    from tools.check_pilot_worker_configuration import (
         run_checks as check_worker_configuration,
     )
 
@@ -558,12 +560,12 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
             )
             == "0"
         )
-        from owned_process import stop_owned_group
+        from tools.owned_process import stop_owned_group
 
         stop_owned_group(process)
     finally:
         if process is not None and process.poll() is None:
-            from owned_process import stop_owned_group
+            from tools.owned_process import stop_owned_group
 
             stop_owned_group(process)
         locker.stdin.write("ROLLBACK;\n\\q\n")
@@ -734,10 +736,10 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
     assert len(report["risk"]) > 0 and all(
         row["gamma"]["value"]["numerator"] == "0" for row in report["risk"]
     )
-    from check_market_close_frames import check_generated_history
+    from tools.check_market_close_frames import check_generated_history
 
     check_generated_history(url, query, manifest, run, "future", future["id"])
-    from check_pilot_report_resume import run_checks as check_report_resume
+    from tools.check_pilot_report_resume import run_checks as check_report_resume
 
     check_report_resume(
         owner,
@@ -749,10 +751,10 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql):
         worker_environment,
         repository,
     )
-    from check_pilot_alias_bounds import run_checks as check_alias_bounds
+    from tools.check_pilot_alias_bounds import run_checks as check_alias_bounds
 
     check_alias_bounds(owner, body, query, manifest)
-    from check_occurrence_inputs import run_checks as check_occurrence_inputs
+    from tools.check_occurrence_inputs import run_checks as check_occurrence_inputs
 
     check_occurrence_inputs(owner, body, query)
     print(

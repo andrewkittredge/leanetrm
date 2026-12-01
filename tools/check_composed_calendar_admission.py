@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from synthetic_schedule_stage import copy_stage
+from tools.check_booked_side_programs import runtime_query
+from tools.synthetic_schedule_stage import copy_stage
 
 
 def run_checks(query, manifest, request, donor):

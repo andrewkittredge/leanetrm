@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import UUID, uuid4
 
-from preview_fixture import trade_booking
+from tools.preview_fixture import trade_booking
 
 
 def run_checks(query, manifest):
@@ -202,7 +202,7 @@ def run_checks(query, manifest):
         and {(x["role"], x["ordinal"]) for x in retained["sideIds"]}
         == {("energy_delivery", 0), ("strike_payment", 0)},
     )
-    from check_ppa_side_schedule_schema import (
+    from tools.check_ppa_side_schedule_schema import (
         run_storage_checks as check_schedule_retention,
     )
 

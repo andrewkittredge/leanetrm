@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from check_reference_editing import main
-from storage_facility_fixture import StorageFacilityFixture
+from tools.check_booked_side_programs import runtime_query
+from tools.check_reference_editing import main
+from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def checks(query, manifest):

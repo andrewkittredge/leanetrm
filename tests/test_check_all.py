@@ -13,12 +13,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import check_all
-from check_all import ALL_GROUPS, GROUPS, run_checks
+from tools import check_all
+from tools.check_all import ALL_GROUPS, GROUPS, run_checks
 
 LIFECYCLE_NATIVE = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in (
         "check_lifecycle_actions",
         "check_lifecycle_swaps",
@@ -51,7 +50,7 @@ LIFECYCLE_NATIVE = {
     )
 }
 GAS_AMENDMENTS = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in (
         "check_gas_park_loan",
         "check_gas_park_loan_upgrade",
@@ -75,7 +74,7 @@ GAS_AMENDMENTS = {
     )
 }
 LIFECYCLE_PORTFOLIO = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in (
         "check_lifecycle_risk_jobs",
         "check_lifecycle_risk_scope",
@@ -92,14 +91,14 @@ LIFECYCLE_PORTFOLIO = {
         "check_gas_known_cashout",
     )
 }
-OPTION_VALUE_APPS = {"tools/check_lifecycle_valuation_browser.py"}
-AGENT_SETTINGS_BROWSER = {"tools/check_agent_operating_settings.py"}
+OPTION_VALUE_APPS = {"tools.check_lifecycle_valuation_browser"}
+AGENT_SETTINGS_BROWSER = {"tools.check_agent_operating_settings"}
 STORAGE_FACILITY = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in ("check_storage_facility", "check_storage_facility_browser")
 }
 TRANSPORT_CAPACITY = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in (
         "check_gas_transport_capacity",
         "check_gas_transport_capacity_upgrade",
@@ -107,7 +106,7 @@ TRANSPORT_CAPACITY = {
     )
 }
 TRANSPORT_ROUTE = {
-    f"tools/{name}.py"
+    f"tools.{name}"
     for name in (
         "check_gas_transport_route",
         "check_gas_transport_route_upgrade",
@@ -115,18 +114,17 @@ TRANSPORT_ROUTE = {
     )
 }
 OPERATING_FACILITIES = {
-    "tools/check_operating_facilities.py",
-    "tools/check_operating_schedule_storage.py",
-    "tools/check_operating_trades.py",
-    "tools/check_rec_inventory.py",
-    "tools/check_rec_forward_storage.py",
-    "tools/check_heat_rate_call_storage.py",
-    "tools/check_spread_mark_storage.py",
-    "tools/check_gas_storage_contract_storage.py",
+    "tools.check_operating_facilities",
+    "tools.check_operating_schedule_storage",
+    "tools.check_operating_trades",
+    "tools.check_rec_inventory",
+    "tools.check_rec_forward_storage",
+    "tools.check_heat_rate_call_storage",
+    "tools.check_spread_mark_storage",
+    "tools.check_gas_storage_contract_storage",
 }
 POINT_TRADER_MARKS = {
-    f"tools/check_point_trader_marks{suffix}.py"
-    for suffix in ("", "_upgrade", "_browser")
+    f"tools.check_point_trader_marks{suffix}" for suffix in ("", "_upgrade", "_browser")
 }
 
 
@@ -134,9 +132,9 @@ def gas_helpers(group, helpers):
     if group == "all":
         return helpers
     if group == "gas-native":
-        return {helper for helper in helpers if not helper.endswith("_browser.py")}
+        return {helper for helper in helpers if not helper.endswith("_browser")}
     if group == "gas-browser":
-        return {helper for helper in helpers if helper.endswith("_browser.py")}
+        return {helper for helper in helpers if helper.endswith("_browser")}
     return set()
 
 
@@ -171,8 +169,8 @@ class CheckAllTests(unittest.TestCase):
 
     def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
         helpers = (
-            "tools/check_index_display.py",
-            "tools/check_index_display_upgrade.py",
+            "tools.check_index_display",
+            "tools.check_index_display_upgrade",
         )
         for group in ("all", "database", "reference"):
             commands = []
@@ -185,7 +183,13 @@ class CheckAllTests(unittest.TestCase):
                     run=lambda command, **options: commands.append(command),
                 )
             for helper in helpers:
-                expected = [sys.executable, helper, "--pg-bin", "/stock postgres/bin"]
+                expected = [
+                    sys.executable,
+                    "-m",
+                    helper,
+                    "--pg-bin",
+                    "/stock postgres/bin",
+                ]
                 self.assertEqual(
                     commands.count(expected),
                     1 if group in ("all", "database") else 0,
@@ -202,7 +206,8 @@ class CheckAllTests(unittest.TestCase):
                 result = subprocess.run(
                     [
                         sys.executable,
-                        "tools/run_preview.py",
+                        "-m",
+                        "tools.run_preview",
                         "--pg-bin",
                         "/unused-pg",
                         "--dotnet",
@@ -237,13 +242,11 @@ class CheckAllTests(unittest.TestCase):
             workloads[group] = [
                 command
                 for command in commands
-                if command[0] == sys.executable and command[1].startswith("tools/")
+                if command[0] == sys.executable and command[2].startswith("tools.")
             ]
         previews = workloads["gas"]
         self.assertEqual(len(previews), 11)
-        self.assertTrue(
-            all(command[1] == "tools/run_preview.py" for command in previews)
-        )
+        self.assertTrue(all(command[2] == "tools.run_preview" for command in previews))
         preview_flags = {
             "--gas-basis-demo-check",
             "--gas-operations-check",
@@ -286,19 +289,17 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(len(native), 25)
         self.assertTrue(
             all(
-                command[1] != "tools/run_preview.py" and "--browser" not in command
+                command[2] != "tools.run_preview" and "--browser" not in command
                 for command in native
             )
         )
         browsers = workloads["gas-browser"]
         self.assertEqual(len(browsers), 10)
-        helpers = [
-            command for command in browsers if command[1].endswith("_browser.py")
-        ]
+        helpers = [command for command in browsers if command[2].endswith("_browser")]
         self.assertEqual(len(helpers), 9)
         self.assertTrue(all("--browser" in command for command in helpers))
         (cashout,) = [
-            command for command in browsers if command[1] == "tools/run_preview.py"
+            command for command in browsers if command[2] == "tools.run_preview"
         ]
         self.assertTrue(
             {"--gas-imbalance-check", "--browser-check", "--browser"}.issubset(cashout)
@@ -308,7 +309,8 @@ class CheckAllTests(unittest.TestCase):
     def test_cashout_browser_workflow_runs_once_outside_the_long_gas_queue(self):
         expected = [
             sys.executable,
-            "tools/run_preview.py",
+            "-m",
+            "tools.run_preview",
             "--pg-bin",
             "/stock pg",
             "--dotnet",
@@ -356,8 +358,8 @@ class CheckAllTests(unittest.TestCase):
                 if not found:
                     return
                 helper = found.pop()
-                self.assertTrue((ROOT / helper).is_file())
-                self.assertEqual(command[:2], [sys.executable, helper])
+                self.assertTrue((ROOT / (helper.replace(".", "/") + ".py")).is_file())
+                self.assertEqual(command[:3], [sys.executable, "-m", helper])
                 self.assertEqual(command[command.index("--pg-bin") + 1], "/stock pg")
                 self.assertEqual(options["env"]["DOTNET"], "/selected sdk")
                 self.assertIn(
@@ -367,7 +369,7 @@ class CheckAllTests(unittest.TestCase):
                     self.assertIn(
                         ["/selected sdk", "build", api, "--no-restore"], commands
                     )
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -440,8 +442,8 @@ class CheckAllTests(unittest.TestCase):
         self,
     ):
         helpers = {
-            "tools/check_delivery_workbench.py",
-            "tools/check_delivery_workbench_http.py",
+            "tools.check_delivery_workbench",
+            "tools.check_delivery_workbench_http",
         }
         flags = {"--delivery-workbench", "--delivery-nomination-batch"}
         for group in ALL_GROUPS:
@@ -449,7 +451,7 @@ class CheckAllTests(unittest.TestCase):
 
             def run(command, **options):
                 commands.append(command)
-                if "tools/check_delivery_workbench_http.py" in command:
+                if "tools.check_delivery_workbench_http" in command:
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -479,7 +481,7 @@ class CheckAllTests(unittest.TestCase):
         self,
     ):
         helpers = {
-            f"tools/check_gas_transport_financial{suffix}.py"
+            f"tools.check_gas_transport_financial{suffix}"
             for suffix in (
                 "",
                 "_upgrade",
@@ -505,7 +507,7 @@ class CheckAllTests(unittest.TestCase):
                     ["/selected sdk", "restore", api, "--locked-mode"], commands
                 )
                 self.assertIn(["/selected sdk", "build", api, "--no-restore"], commands)
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -578,7 +580,7 @@ class CheckAllTests(unittest.TestCase):
                         ],
                         commands,
                     )
-                    if helper.endswith("_browser.py"):
+                    if helper.endswith("_browser"):
                         self.assertEqual(
                             command[command.index("--dotnet") + 1], "/selected sdk"
                         )
@@ -648,7 +650,7 @@ class CheckAllTests(unittest.TestCase):
                     ["/selected sdk", "restore", api, "--locked-mode"], commands
                 )
                 self.assertIn(["/selected sdk", "build", api, "--no-restore"], commands)
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -702,7 +704,7 @@ class CheckAllTests(unittest.TestCase):
 
     def test_custody_native_upgrade_worker_and_both_browser_roles_are_required(self):
         helpers = {
-            f"tools/{name}.py"
+            f"tools.{name}"
             for name in (
                 "check_gas_park_custody",
                 "check_gas_park_custody_upgrade",
@@ -721,7 +723,7 @@ class CheckAllTests(unittest.TestCase):
                 selected.append(command)
                 self.assertEqual(command[command.index("--pg-bin") + 1], "/stock pg")
                 self.assertEqual(options["env"]["DOTNET"], "/selected sdk")
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -912,7 +914,7 @@ class CheckAllTests(unittest.TestCase):
 
     def test_balance_fee_native_upgrade_worker_and_browser_run_once_in_gas_jobs(self):
         expected = {
-            f"tools/{name}.py"
+            f"tools.{name}"
             for name in (
                 "check_gas_park_loan_balance_fee",
                 "check_gas_balance_fee_upgrade",
@@ -931,7 +933,7 @@ class CheckAllTests(unittest.TestCase):
                 selected.append(helper)
                 self.assertEqual(command[command.index("--pg-bin") + 1], "/stock pg")
                 self.assertEqual(options["env"]["DOTNET"], "/selected sdk")
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -952,10 +954,10 @@ class CheckAllTests(unittest.TestCase):
 
     def test_park_loan_qualifiers_are_required_once_in_gas_jobs(self):
         expected = {
-            "tools/check_gas_park_loan.py",
-            "tools/check_gas_park_loan_upgrade.py",
-            "tools/check_gas_park_loan_browser.py",
-            "tools/check_gas_park_loan_worker.py",
+            "tools.check_gas_park_loan",
+            "tools.check_gas_park_loan_upgrade",
+            "tools.check_gas_park_loan_browser",
+            "tools.check_gas_park_loan_worker",
         }
         for group in GROUPS:
             commands = []
@@ -978,7 +980,7 @@ class CheckAllTests(unittest.TestCase):
             selected = []
 
             def run(command, **options):
-                self.assertNotIn("tools/check_storage_facility_upgrade.py", command)
+                self.assertNotIn("tools.check_storage_facility_upgrade", command)
                 helpers = expected.intersection(command)
                 if not helpers:
                     return
@@ -986,7 +988,7 @@ class CheckAllTests(unittest.TestCase):
                 selected.append(helper)
                 self.assertEqual(command[command.index("--pg-bin") + 1], "/stock pg")
                 self.assertEqual(options["env"]["DOTNET"], "/selected sdk")
-                if helper.endswith("_browser.py"):
+                if helper.endswith("_browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -1038,7 +1040,7 @@ class CheckAllTests(unittest.TestCase):
                 group=group,
                 run=lambda command, **options: commands.append(command),
             )
-            previews[group] = [c for c in commands if "tools/run_preview.py" in c]
+            previews[group] = [c for c in commands if "tools.run_preview" in c]
         self.assertLessEqual(
             max(map(len, previews.values())),
             12,
@@ -1097,18 +1099,15 @@ class CheckAllTests(unittest.TestCase):
         ):
             self.assertEqual(sum(flag in command for command in commands), 1)
         self.assertEqual(
-            sum(
-                "tools/check_payment_day_upgrade.py" in command for command in commands
-            ),
+            sum("tools.check_payment_day_upgrade" in command for command in commands),
             1,
         )
         self.assertEqual(
-            sum("tools/check_calendar_upgrade.py" in command for command in commands), 1
+            sum("tools.check_calendar_upgrade" in command for command in commands), 1
         )
         self.assertEqual(
             sum(
-                "tools/check_side_calendar_policies.py" in command
-                for command in commands
+                "tools.check_side_calendar_policies" in command for command in commands
             ),
             1,
         )
@@ -1132,7 +1131,7 @@ class CheckAllTests(unittest.TestCase):
                 selected.append(helper)
                 self.assertEqual(command[command.index("--pg-bin") + 1], "/stock pg")
                 self.assertEqual(options["env"]["DOTNET"], "/selected sdk")
-                if helper.endswith("browser.py"):
+                if helper.endswith("browser"):
                     self.assertEqual(
                         command[command.index("--dotnet") + 1], "/selected sdk"
                     )
@@ -1156,9 +1155,9 @@ class CheckAllTests(unittest.TestCase):
 
     def test_operator_value_workers_use_selected_resources_once_in_portfolio(self):
         expected = {
-            "tools/check_gas_operator_physical_value.py",
-            "tools/check_gas_operator_ordinary_value.py",
-            "tools/check_gas_known_cashout.py",
+            "tools.check_gas_operator_physical_value",
+            "tools.check_gas_operator_ordinary_value",
+            "tools.check_gas_known_cashout",
         }
         for group in GROUPS:
             selected = []
@@ -1261,8 +1260,8 @@ class CheckAllTests(unittest.TestCase):
             run=lambda command, **options: database.append(command),
         )
         for helper in (
-            "tools/check_price_publications.py",
-            "tools/check_contract_price_terms.py",
+            "tools.check_price_publications",
+            "tools.check_contract_price_terms",
         ):
             self.assertTrue(any(helper in command for command in database), helper)
 
@@ -1402,14 +1401,15 @@ class CheckAllTests(unittest.TestCase):
             upgrades = [
                 command
                 for command in commands
-                if "tools/check_gas_cashout_upgrade.py" in command
+                if "tools.check_gas_cashout_upgrade" in command
             ]
             self.assertEqual(
                 upgrades,
                 [
                     [
                         sys.executable,
-                        "tools/check_gas_cashout_upgrade.py",
+                        "-m",
+                        "tools.check_gas_cashout_upgrade",
                         "--pg-bin",
                         "/stock database/bin",
                         "--dotnet",
@@ -1497,14 +1497,15 @@ class CheckAllTests(unittest.TestCase):
             regressions = [
                 command
                 for command in commands
-                if "tools/check_execution_commission_regressions.py" in command
+                if "tools.check_execution_commission_regressions" in command
             ]
             self.assertEqual(
                 regressions,
                 [
                     [
                         sys.executable,
-                        "tools/check_execution_commission_regressions.py",
+                        "-m",
+                        "tools.check_execution_commission_regressions",
                         "--pg-bin",
                         "/pg",
                     ]
@@ -1589,9 +1590,9 @@ class CheckAllTests(unittest.TestCase):
 
     def test_native_margin_consumers_use_selected_sdk_in_lifecycle_partition(self):
         helpers = {
-            f"tools/check_futures_margin_{name}.py"
+            f"tools.check_futures_margin_{name}"
             for name in ("sources", "adoption", "projection_sources")
-        } | {"tools/check_trading_business_date.py"}
+        } | {"tools.check_trading_business_date"}
         for group in ("lifecycle", "trading", "standard"):
             selected = []
 
@@ -1655,7 +1656,7 @@ class CheckAllTests(unittest.TestCase):
             )
 
     def test_each_option_model_is_qualified_once_in_lifecycle_with_selected_tools(self):
-        helper = "tools/check_lifecycle_valuation_browser.py"
+        helper = "tools.check_lifecycle_valuation_browser"
         for group in GROUPS:
             selected = []
 
@@ -1704,7 +1705,7 @@ class CheckAllTests(unittest.TestCase):
             selected = [
                 command
                 for command in commands
-                if "tools/check_agent_operating_settings.py" in command
+                if "tools.check_agent_operating_settings" in command
             ]
             self.assertEqual(len(selected), 1 if group == "assistant" else 0)
             for command in selected:
@@ -1721,9 +1722,9 @@ class CheckAllTests(unittest.TestCase):
         self,
     ):
         browsers = {
-            "tools/check_gas_mixed_quantity_browser.py": "lifecycle",
-            "tools/check_lifecycle_browser.py": "lifecycle",
-            "tools/check_lifecycle_economic_browser.py": "portfolio",
+            "tools.check_gas_mixed_quantity_browser": "lifecycle",
+            "tools.check_lifecycle_browser": "lifecycle",
+            "tools.check_lifecycle_economic_browser": "portfolio",
         }
         for group in ("portfolio", "lifecycle", "trading", "standard"):
             selected = []
@@ -1911,12 +1912,12 @@ class CheckAllTests(unittest.TestCase):
         )
         self.assertTrue(
             any(
-                "tools/check_database_login_boundaries.py" in c and "--no-build" in c
+                "tools.check_database_login_boundaries" in c and "--no-build" in c
                 for c in commands
             )
         )
         self.assertTrue(
-            any("tools/check_automation.py" in c and "--dotnet" in c for c in commands)
+            any("tools.check_automation" in c and "--dotnet" in c for c in commands)
         )
         self.assertIn(
             [
@@ -2000,8 +2001,8 @@ class CheckAllTests(unittest.TestCase):
                 for c in commands
             )
         )
-        self.assertTrue(any("tools/check_reference_editing.py" in c for c in commands))
-        self.assertTrue(any("tools/check_power_integrity.py" in c for c in commands))
+        self.assertTrue(any("tools.check_reference_editing" in c for c in commands))
+        self.assertTrue(any("tools.check_power_integrity" in c for c in commands))
         self.assertTrue(
             any("--reference-check" in c and "--browser-check" in c for c in commands)
         )
@@ -2166,12 +2167,12 @@ class CheckAllTests(unittest.TestCase):
                     )
                 )
         margin = {
-            f"tools/check_futures_margin_{part}.py"
+            f"tools.check_futures_margin_{part}"
             for part in ("sources", "adoption", "projection_sources")
-        } | {"tools/check_trading_business_date.py"}
+        } | {"tools.check_trading_business_date"}
 
         def shared(command):
-            return "tools/run_preview.py" not in command and not (
+            return "tools.run_preview" not in command and not (
                 margin
                 | LIFECYCLE_NATIVE
                 | GAS_AMENDMENTS
@@ -2186,7 +2187,7 @@ class CheckAllTests(unittest.TestCase):
             ).intersection(command)
 
         previews = {
-            name: [c for c in value if "tools/run_preview.py" in c]
+            name: [c for c in value if "tools.run_preview" in c]
             for name, value in groups.items()
         }
         owned = {

@@ -3,8 +3,8 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import gas_purchase, held_gas_measures
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import gas_purchase, held_gas_measures
 
 
 def run_checks(url, query=None, manifest=None, *, extra_locations=0):
@@ -197,7 +197,7 @@ def run_checks(url, query=None, manifest=None, *, extra_locations=0):
 def run_shape_checks(query, manifest, *, extra_locations=0):
     """Alter only owned disposable rows inside rolled-back subtransactions."""
     catalog = manifest["catalogId"]
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     assert (
         query(

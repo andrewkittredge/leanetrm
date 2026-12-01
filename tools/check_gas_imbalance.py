@@ -5,10 +5,10 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from check_gas_pricing import request, staged_booking
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import CURRENCY
+from tools.check_booked_side_programs import runtime_query
+from tools.check_gas_pricing import request, staged_booking
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import CURRENCY
 
 
 def run_checks(url, query, manifest, run_worker, admin_load):
@@ -116,7 +116,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     }
 
     def read_binding(context=None, at="2021-01-05T08:00:00Z"):
-        from native_read_transport import select_context_inputs
+        from tools.native_read_transport import select_context_inputs
 
         source = c.call(
             "gas/quantities/read",
@@ -291,7 +291,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
     )
     c.call("date-schedules/context", {"effectiveOn": "2021-01-05", "mode": "current"})
     # The administrator loads the same cash-out profile on a started term.
-    from gas_pricing_fixture import ADMINISTRATOR
+    from tools.gas_pricing_fixture import ADMINISTRATOR
 
     def load_pair(suffix, basis, index="synthetic_entry_daily", spread="0"):
         terms = deepcopy(body)
@@ -651,7 +651,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         trade,
         "synthetic-daily-transfer",
     )
-    from check_portfolio_risk import VIEW
+    from tools.check_portfolio_risk import VIEW
 
     holdings = c.call(
         "trading/blotter",
@@ -874,7 +874,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
 
     # A running amendment carries the cash-out (D497): each binding values and settles its own days of the month.
     def amendment_checks():
-        from check_gas_running_amendment import RUNNING
+        from tools.check_gas_running_amendment import RUNNING
 
         second = {
             **before,
@@ -1213,7 +1213,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
 
     def repeated_amendment_checks():
         """Three bindings share one month-to-date account; a later correction never changes an earlier knowledge view."""
-        from check_gas_running_amendment import RUNNING
+        from tools.check_gas_running_amendment import RUNNING
 
         second = {
             **before,
@@ -1407,7 +1407,7 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         )
 
     def amendment_edges():
-        from check_gas_running_amendment import RUNNING
+        from tools.check_gas_running_amendment import RUNNING
 
         second = {
             **before,
@@ -2143,7 +2143,7 @@ def worker_scope(c, query, manifest, context, booked, failures):
 
 
 def upgrade_checks(query, migration):
-    from check_fact_anchor_upgrade import run_checks
+    from tools.check_fact_anchor_upgrade import run_checks
 
     run_checks(
         query,
@@ -2172,7 +2172,7 @@ def route_values(
 ):
     from fractions import Fraction
 
-    from check_portfolio_risk import VIEW, financial
+    from tools.check_portfolio_risk import VIEW, financial
 
     trade = booked["tradeId"]
     value = c.call("gas/composition/editor", {"context": context, "tradeId": trade})[

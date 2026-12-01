@@ -10,7 +10,7 @@ import itertools
 import threading
 import time
 
-from assistant_context import holding
+from tools.assistant_context import holding
 
 STREAM = "trading/workspace/stream"
 CONVENTION = "trading_workspace_v1"

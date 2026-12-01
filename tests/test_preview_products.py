@@ -1,11 +1,8 @@
 """The interactive preset covers every product it actually books."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from preview_fixture import example_products
+from tools.preview_fixture import example_products
 
 
 class PreviewProductsChecks(unittest.TestCase):

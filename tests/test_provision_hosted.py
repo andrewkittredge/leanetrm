@@ -3,15 +3,13 @@
 import json
 import os
 import stat
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from provision_hosted import credential_keys, prepare
+from tools.provision_hosted import credential_keys, prepare
 
 KEYS = ("credential.key", "credential-retry.key")
 

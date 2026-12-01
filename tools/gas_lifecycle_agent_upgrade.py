@@ -4,7 +4,7 @@
 def checks(query, migration):
     if migration.name != "0305_gas_lifecycle_agent_role.sql":
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signatures = (

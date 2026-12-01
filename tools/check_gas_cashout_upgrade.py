@@ -12,17 +12,17 @@ from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from assistant_context import migration_body
-from check_booked_side_programs import capture_context, runtime_query
-from check_reference_editing import main
-from preview_fixture import CURRENCY, catalogue_fixture, trading_fixture
-from preview_fixture import fixture as baseline
+from tools.assistant_context import migration_body
+from tools.check_booked_side_programs import capture_context, runtime_query
+from tools.check_reference_editing import main
+from tools.preview_fixture import CURRENCY, catalogue_fixture, trading_fixture
+from tools.preview_fixture import fixture as baseline
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def fixture(root):
-    from gas_pricing_fixture import add_fixture
+    from tools.gas_pricing_fixture import add_fixture
 
     reference, market, access, manifest = add_fixture(
         *baseline(root, fixing_frames=True), imbalance_days=True
@@ -36,9 +36,9 @@ def fixture(root):
 
 
 def checks(query, manifest, dotnet):
-    from check_gas_pricing import request
-    from preview_client import PreviewClient
-    from run_preview import reserve_port
+    from tools.check_gas_pricing import request
+    from tools.preview_client import PreviewClient
+    from tools.run_preview import reserve_port
 
     catalog = manifest["catalogId"]
     query(

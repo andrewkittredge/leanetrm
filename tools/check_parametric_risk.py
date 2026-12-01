@@ -6,7 +6,7 @@ from math import exp, isclose, pi, sqrt
 from statistics import NormalDist
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -323,12 +323,12 @@ def run_checks(url, manifest, query, run_worker):
         "PASS parametric archive: authorized completed reports are discoverable beyond the bounded recent directory",
         flush=True,
     )
-    from check_day_end_risk import run_checks as check_day_end
+    from tools.check_day_end_risk import run_checks as check_day_end
 
     c.call("market/current", {})
     day_scope = {**scope, "context": {**scope["context"], "snapshotId": frame["id"]}}
     check_day_end(c, query, day_scope, catalog, history, request, run_worker)
-    from check_parametric_risk_db import run_checks as check_db
+    from tools.check_parametric_risk_db import run_checks as check_db
 
     check_db(query, manifest, job["id"], run_worker)
     c.call("profile", {"profile": "viewer"})

@@ -4,7 +4,7 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def check_ppa(client, frame, trade, binding, native_rows):
@@ -566,7 +566,7 @@ def run_checks(url, query, manifest, saved):
 
 
 def check_due_swap(client, before, later):
-    from preview_fixture import trade_booking
+    from tools.preview_fixture import trade_booking
 
     context = {
         "snapshotId": before["id"],
@@ -623,7 +623,7 @@ def check_due_swap(client, before, later):
             },
         },
     }
-    from synthetic_side_calendars import side_calendar_policy
+    from tools.synthetic_side_calendars import side_calendar_policy
 
     calendar = next(
         row["reference"]

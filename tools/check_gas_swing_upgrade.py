@@ -175,8 +175,8 @@ def resource_cases(query):
 
 
 def install_chain(query, migrations):
-    from check_fact_anchor_upgrade import run_checks
-    from check_gas_swing import overload_guard, period_predecessor, predecessor
+    from tools.check_fact_anchor_upgrade import run_checks
+    from tools.check_gas_swing import overload_guard, period_predecessor, predecessor
 
     first, elections, final = migrations
     predecessor(query, first)
@@ -209,9 +209,9 @@ def native_prefixes(query, book, manifest, migrations, base, label, retained=Non
     from copy import deepcopy
     from uuid import uuid4
 
-    from check_booked_side_programs import capture_context, runtime_query
-    from check_gas_exercise import stage_gas_composition
-    from check_gas_swing_activation import january
+    from tools.check_booked_side_programs import capture_context, runtime_query
+    from tools.check_gas_exercise import stage_gas_composition
+    from tools.check_gas_swing_activation import january
 
     if retained is None:
         assert query("SELECT count(*) FROM trading.gas_trade_revisions") == "0"
@@ -282,9 +282,9 @@ def populated_chain(query, book, manifest, migrations, base):
     from copy import deepcopy
     from uuid import uuid4
 
-    from check_booked_side_programs import capture_context, runtime_query
-    from preview_fixture import CURRENCY
-    from synthetic_side_calendars import side_calendar_policy
+    from tools.check_booked_side_programs import capture_context, runtime_query
+    from tools.preview_fixture import CURRENCY
+    from tools.synthetic_side_calendars import side_calendar_policy
 
     cat = manifest["catalogId"]
     at = "2020-12-18T16:00:00Z"

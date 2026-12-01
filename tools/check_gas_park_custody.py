@@ -5,16 +5,16 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from authority_wait import lock_holder
-from check_reference_editing import main
-from gas_park_custody_fixture import PROFILE, CustodyFixture, fixture
-from gas_park_custody_valuation import (
+from tools.authority_wait import lock_holder
+from tools.check_reference_editing import main
+from tools.gas_park_custody_fixture import PROFILE, CustodyFixture, fixture
+from tools.gas_park_custody_valuation import (
     checkpoint,
     directory_refusal,
     fee_input_demand,
     opaque_keys,
 )
-from gas_park_loan_fixture import literal, rejected
+from tools.gas_park_loan_fixture import literal, rejected
 
 
 def checks(query, manifest):
@@ -1146,7 +1146,7 @@ def checks(query, manifest):
         "PASS a customer booking preserves its original owned-authority deadline across a real publication lock despite a later active successor grant.",
         flush=True,
     )
-    from gas_park_custody_seals import no_use, reservation_owner, source_currency
+    from tools.gas_park_custody_seals import no_use, reservation_owner, source_currency
 
     reservation_owner(f, accept_policy, return_policy)
     source_currency(f, accept_policy, return_policy)

@@ -6,8 +6,7 @@ import threading
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import scheduler_fixture
+from tools import scheduler_fixture
 
 
 class SchedulerStartupTests(unittest.TestCase):

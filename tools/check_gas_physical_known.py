@@ -6,17 +6,19 @@ import subprocess
 from decimal import Decimal
 from pathlib import Path
 
-from check_gas_futures_delivery import checks as performance_checks
-from check_gas_futures_delivery import fixture
-from check_gas_futures_delivery import upgrade_checks as performance_upgrade_checks
-from check_reference_editing import main
+from tools.check_gas_futures_delivery import checks as performance_checks
+from tools.check_gas_futures_delivery import fixture
+from tools.check_gas_futures_delivery import (
+    upgrade_checks as performance_upgrade_checks,
+)
+from tools.check_reference_editing import main
 
 
 def upgrade_checks(query, migration):
     performance_upgrade_checks(query, migration)
     if migration.name != "0277_gas_applied_source_reconciliation.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     signature = "security.read_gas_owned_known_history(uuid,uuid,timestamptz,uuid[])"
     changes = [

@@ -5,7 +5,7 @@ import subprocess
 from contextlib import contextmanager
 from uuid import UUID, uuid4
 
-from assistant_context import Contexts
+from tools.assistant_context import Contexts
 
 
 def capture_fixture_clock(query, manifest, source, as_of, calendar, clock):
@@ -21,7 +21,7 @@ def capture_fixture_clock(query, manifest, source, as_of, calendar, clock):
     )
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
     arguments = f"'{catalog}','{source['id']}',{literal(calendar)},{literal(clock)}"
-    from native_read_transport import select_owned_inputs
+    from tools.native_read_transport import select_owned_inputs
 
     selection = select_owned_inputs(catalog, source)
     return query(f"""SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');

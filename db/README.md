@@ -386,7 +386,7 @@ its newly owned directory and retains that directory rather than deleting it
 under a potentially running process.
 
 ```sh
-python3 tools/check_reference_schema.py --pg-bin /path/to/postgresql/bin
+python3 -m tools.check_reference_schema --pg-bin /path/to/postgresql/bin
 ```
 
 The runner uses only the Python standard library as test orchestration. This does
@@ -430,7 +430,7 @@ application work. Stored observation values obey explicit domains and clearing
 increments; no coercive rounding is applied.
 
 ```sh
-python3 tools/check_reference_schema.py --pg-bin /path/to/postgresql/bin --market
+python3 -m tools.check_reference_schema --pg-bin /path/to/postgresql/bin --market
 ```
 
 This runs the reference suite plus market checks in the same newly owned disposable
@@ -449,7 +449,7 @@ read-only; edits require the owning workspace and an applicable grant. No users,
 credentials or automatic assignments are installed.
 
 ```sh
-python3 tools/check_reference_schema.py --pg-bin /path/to/postgresql/bin --market --security
+python3 -m tools.check_reference_schema --pg-bin /path/to/postgresql/bin --market --security
 ```
 
 Checks use both role switching and a real unprivileged LOGIN on the private test
@@ -1243,9 +1243,9 @@ The consumer and installation prerequisites are documented in
 0035/0036 and generated-close reports remain separate consumers. Apply ordered
 migrations only through the reviewed installation process; the worker stack never
 migrates an existing database. The disposable check is
-`python3 tools/check_risk_jobs_db.py --pg-bin /path/to/postgresql/bin`.
+`python3 -m tools.check_risk_jobs_db --pg-bin /path/to/postgresql/bin`.
 The saved-projection integration gate is
-`python3 tools/run_preview.py --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --check --connected-portfolio-check`.
+`python3 -m tools.run_preview --pg-bin /path/to/postgresql/bin --dotnet /path/to/dotnet --check --connected-portfolio-check`.
 It invokes the custom projection and connected risk SQL checks in its owned
 database. Migrations 0076–0077 require a separately reviewed schema baseline;
 neither an application image update nor a worker rollout applies them implicitly.

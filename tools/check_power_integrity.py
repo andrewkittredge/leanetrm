@@ -288,7 +288,7 @@ def main():
             for migration in sorted((ROOT / "db/migrations").glob("*.sql")):
                 if int(migration.name[:4]) <= 47:
                     query(migration.read_text())
-            from preview_fixture import fixture as standard_fixture
+            from tools.preview_fixture import fixture as standard_fixture
 
             reference, market, security, manifest = standard_fixture(ROOT)
             # This upgrade starts at 0047; index-fixing definitions arrive in

@@ -3,8 +3,8 @@
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from preview_fixture import CAT, CURRENCY, CURVE_NAMES, RCAT, RREV, identity
-from rate_curve_fixture import dated_curve
+from tools.preview_fixture import CAT, CURRENCY, CURVE_NAMES, RCAT, RREV, identity
+from tools.rate_curve_fixture import dated_curve
 
 REVISION = "60000000-0000-0000-0000-000000000002"
 

@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_balance_fee_fixture import PROFILE, booking
-from gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
+from tools.check_reference_editing import main
+from tools.gas_balance_fee_fixture import PROFILE, booking
+from tools.gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
 
 
 def checks(query, manifest):
@@ -229,7 +229,7 @@ def checks(query, manifest):
         "PASS exact native fee: 720×.004×1h=2.88; paid cash survives backdated return; cumulative2.34 creates+.54 refund; cutoff5.94 leaves principal450; zero delta creates no cash.",
         flush=True,
     )
-    from gas_balance_fee_adversarial import (
+    from tools.gas_balance_fee_adversarial import (
         acknowledgement_checks,
         typed_fact_checks,
         uncommitted_source_check,
@@ -262,7 +262,11 @@ def checks(query, manifest):
         flush=True,
     )
     typed_fact_checks(f, trade, zero)
-    from gas_balance_fee_cases import envelope_checks, role_checks, rounding_checks
+    from tools.gas_balance_fee_cases import (
+        envelope_checks,
+        role_checks,
+        rounding_checks,
+    )
 
     envelope_checks(f)
     role_checks(f)

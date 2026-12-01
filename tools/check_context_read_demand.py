@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
-from close_session_fixture import grant
-from preview_client import PreviewClient
+from tools.close_session_fixture import grant
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest):

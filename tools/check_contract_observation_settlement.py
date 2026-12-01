@@ -4,8 +4,8 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
-from preview_fixture import CAT, identity
+from tools.lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
+from tools.preview_fixture import CAT, identity
 
 
 def run(c, context, body, query):

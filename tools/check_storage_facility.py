@@ -6,9 +6,9 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from check_reference_editing import main
-from storage_facility_fixture import StorageFacilityFixture, literal
+from tools.check_booked_side_programs import runtime_query
+from tools.check_reference_editing import main
+from tools.storage_facility_fixture import StorageFacilityFixture, literal
 
 
 def rejected(work, code):
@@ -120,7 +120,7 @@ def checks(query, manifest):
     )
     read = lambda context=None: fixture.read(facility, context)
     facts = read()
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     assert datetime.fromisoformat(facts["knownAt"]) == datetime.fromisoformat(
         captured_input(query, facts["contextId"])["known_at"]
@@ -648,7 +648,7 @@ def checks(query, manifest):
         "PASS measured breaches, explicit completeness, corrections/history, negative physical levels and no old-head reinstatement",
         flush=True,
     )
-    from storage_facility_authority import checks as authority
+    from tools.storage_facility_authority import checks as authority
 
     authority(
         fixture,
@@ -661,7 +661,7 @@ def checks(query, manifest):
         rejected,
     )
     if os.environ.get("DOTNET"):
-        from storage_facility_sources import checks as sources
+        from tools.storage_facility_sources import checks as sources
 
         sources(fixture, facility, defined["versionId"], port, rejected)
     else:

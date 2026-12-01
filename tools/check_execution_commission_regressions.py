@@ -5,14 +5,14 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
-from preview_fixture import (
+from tools.check_reference_editing import main
+from tools.preview_fixture import (
     catalogue_fixture,
     futures_brokers,
     trade_booking,
     trading_fixture,
 )
-from preview_fixture import fixture as baseline
+from tools.preview_fixture import fixture as baseline
 
 LEGACY_SIGNATURES = (
     "security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb)",
@@ -61,7 +61,7 @@ def helper_state(query):
 
 
 def upgrade_guards(query, migration, helpers, valid_row):
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
 
@@ -190,8 +190,8 @@ def checks(query, manifest, case):
     option = None
     if case == "upgrade-retry":
         # The independent exchange fixture already supplies an executable option and premium cash Side.
-        from exchange_fixture import fixture as exchange_fixture
-        from seed_fixture_market import load_fixture
+        from tools.exchange_fixture import fixture as exchange_fixture
+        from tools.seed_fixture_market import load_fixture
 
         root = Path(__file__).resolve().parents[1]
         refs, marks, access, trading, other = exchange_fixture(root)

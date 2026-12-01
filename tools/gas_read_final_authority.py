@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from gas_loan_source_authority import _state
+from tools.gas_loan_source_authority import _state
 
 SIGNATURE = "security.require_gas_owned_read(uuid,uuid,timestamptz,timestamptz)"
 

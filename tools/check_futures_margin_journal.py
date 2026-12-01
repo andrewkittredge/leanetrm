@@ -7,9 +7,9 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from check_reference_editing import main
-from preview_fixture import (
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_reference_editing import main
+from tools.preview_fixture import (
     catalogue_fixture,
     futures_brokers_sql,
     trade_booking,
@@ -1026,7 +1026,7 @@ def checks(query, manifest):
             f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(guarded_request)},{literal(changed)});"
         )
         actual = capture()
-        from native_read_transport import captured_input
+        from tools.native_read_transport import captured_input
 
         inputs = captured_input(query, actual)
         assert (

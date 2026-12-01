@@ -412,7 +412,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
          INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';
          INSERT INTO trading.legal_entities SELECT '{catalog}','d4000000-0000-0000-0000-000000000001',1,'upgrade_entity','Synthetic upgrade entity',max(publication_order),'2020-01-01T00:00:00Z' FROM trading.publications WHERE catalog_id='{catalog}';
          INSERT INTO trading.counterparties SELECT '{catalog}','d5000000-0000-0000-0000-000000000001',1,'upgrade_party','Synthetic upgrade party',max(publication_order),'2020-01-01T00:00:00Z' FROM trading.publications WHERE catalog_id='{catalog}';COMMIT;""")
-        from preview_fixture import trade_booking
+        from tools.preview_fixture import trade_booking
 
         party_json = json.dumps(trade_booking())
         amended = runtime(

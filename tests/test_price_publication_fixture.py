@@ -1,12 +1,9 @@
 """Publication inputs retain financial references without catalogue display fields."""
 
-import sys
 import unittest
 from copy import deepcopy
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from price_publication_fixture import index_binding
+from tools.price_publication_fixture import index_binding
 
 
 class PricePublicationFixtureChecks(unittest.TestCase):

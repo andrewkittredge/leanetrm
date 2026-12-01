@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from close_session_fixture import sql_session
-from preview_client import PreviewClient, initial_frame
+from tools.close_session_fixture import sql_session
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, dotnet, temporary, environment):
@@ -19,7 +19,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment):
     other = str(uuid4())
     reference = manifest["referenceCatalogId"]
     revision = manifest["referenceRevisionId"]
-    from interval_curve_fixture import OFF, PEAK
+    from tools.interval_curve_fixture import OFF, PEAK
 
     codes = [PEAK, OFF]
     quoted = ",".join("'" + c + "'" for c in codes)

@@ -5,10 +5,10 @@ from datetime import date
 from fractions import Fraction as F
 from uuid import uuid4
 
-from check_ppa_bookings_http import profile_terms
-from exact_values import fraction, rounded
-from preview_client import PreviewClient, initial_frame
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_ppa_bookings_http import profile_terms
+from tools.exact_values import fraction, rounded
+from tools.preview_client import PreviewClient, initial_frame
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest):

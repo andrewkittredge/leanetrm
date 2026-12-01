@@ -15,7 +15,7 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from preview_fixture import fixture, trading_fixture
+from tools.preview_fixture import fixture, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,7 +34,7 @@ def provision_worker(query, manifest, login="preview_risk_worker", *, without=()
     INSERT INTO security.role_grants SELECT gen_random_uuid(),'{service}',id,'{tenant}','{workspace}',clock_timestamp(),'9999-12-31',false FROM security.roles WHERE code='risk_analyst';
     INSERT INTO risk.workers VALUES('{login}','{service}','{tenant}','{workspace}','{catalog}',true);""")
     if without:
-        from role_fixture import hold_without
+        from tools.role_fixture import hold_without
 
         hold_without(query, manifest, service, *without)
 
@@ -903,7 +903,7 @@ def run_checks(query, manifest, psql=None, environment=None):
             )
 
         def raced(first_frame, second_sql):
-            from native_read_transport import register_captured_input
+            from tools.native_read_transport import register_captured_input
 
             register = register_captured_input(query, context)
             process = subprocess.Popen(
@@ -1659,15 +1659,15 @@ def main():
         for path in sorted((ROOT / "db/migrations").glob("[0-9][0-9][0-9][0-9]_*.sql")):
             query(path.read_text())
         reference, market, security, manifest = fixture(ROOT)
-        from native_read_transport import native_query
+        from tools.native_read_transport import native_query
 
         query = native_query(query)
-        from swap_fixture import fixture as swap_fixture
+        from tools.swap_fixture import fixture as swap_fixture
 
         swap_market, swap_manifest = swap_fixture()
         manifest["inputMarkets"] = [swap_manifest]
         query(reference)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         security = load_market(query, market, security, manifest)
         if security.strip():

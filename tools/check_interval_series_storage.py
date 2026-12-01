@@ -305,7 +305,7 @@ def run_checks(query, manifest, psql, environment):
 
     # Series are not effective-dated: one retained context per cutoff, dated by the cutoff, whatever the window.
     later_window = read(series, "2027-01-02T05:00:00Z", "2027-01-02T06:00:00Z", after)
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     dated = captured_input(query, latest["contextId"])["effective_on"]
     check(

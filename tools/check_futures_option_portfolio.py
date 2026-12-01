@@ -14,9 +14,9 @@ from fractions import Fraction
 from math import exp, sqrt
 from uuid import uuid4
 
-from check_futures_option_lifecycle import side_lots
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers
+from tools.check_futures_option_lifecycle import side_lots
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers
 
 OPTION = "futures_option_premium_v1"
 TRADING = "trading_workspace_v1"
@@ -123,7 +123,7 @@ def run_checks(url, query, manifest, *, run_worker):
     lo = options["nymex_lo_20270101_p58.00"]
     deep = options[FALLBACK_SERIES]
     book = catalog["books"][0]["id"]
-    from lifecycle_option_client import LifecycleOptionClient
+    from tools.lifecycle_option_client import LifecycleOptionClient
 
     query(
         "INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY['ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings'])p WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;"
@@ -690,7 +690,7 @@ def run_checks(url, query, manifest, *, run_worker):
     started = time.monotonic()
     report = c.call("portfolio/risk", request, timeout=TIMEOUT)
     report_seconds = time.monotonic() - started
-    from check_trade_risk import selected_scope
+    from tools.check_trade_risk import selected_scope
 
     selected_scope(
         c,

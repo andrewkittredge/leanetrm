@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 # The built-in frames are recorded as closes of one synthetic UTC session per cutoff time (tools/seed_session_closes.py).
 SESSION = "demo_close_1600"

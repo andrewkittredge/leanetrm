@@ -4,7 +4,7 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_fixture import fixture as base_fixture
+from tools.preview_fixture import fixture as base_fixture
 
 CALENDAR = "synthetic_operator_loss_horizon"
 SESSION = "synthetic_operator_physical_value"
@@ -288,7 +288,7 @@ def configure(query, manifest, call, capture, read, record, *, name="operator_va
             )
         )
 
-    from gas_operator_counterpart_cases import checks as counterpart_checks
+    from tools.gas_operator_counterpart_cases import checks as counterpart_checks
 
     counterpart_checks(
         query,
@@ -300,7 +300,7 @@ def configure(query, manifest, call, capture, read, record, *, name="operator_va
         amend,
         {"at": at, "counterpartCases": [{"claimId": positive}, {"claimId": negative}]},
     )
-    from close_session_fixture import sql_session
+    from tools.close_session_fixture import sql_session
 
     session = SESSION if name == "operator_value" else "synthetic_" + name + "_value"
     sql_session(

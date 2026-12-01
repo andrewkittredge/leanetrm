@@ -3,14 +3,14 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import identity, literal
+from tools.gas_transport_capacity_fixture import identity, literal
 
 
 def seals(f, rejected):
     catalog = f.catalog
 
     def attack(statement, code):
-        from native_read_transport import register_captured_input
+        from tools.native_read_transport import register_captured_input
 
         inputs = "".join(
             register_captured_input(f.query, identifier)
@@ -41,7 +41,7 @@ def seals(f, rejected):
     f.record(chosen, f.hourly_witness(facts, chosen["claims"]), operation=operation)
     current = f.read(body["entitlementId"])
     source = f.capture()
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     cut = captured_input(f.query, source)
     inputs = {

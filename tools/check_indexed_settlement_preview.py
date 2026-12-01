@@ -5,8 +5,8 @@ import time
 from copy import deepcopy
 from fractions import Fraction as F
 
-from exact_values import fraction
-from power_collection_fixture import Collector
+from tools.exact_values import fraction
+from tools.power_collection_fixture import Collector
 
 
 def run_checks(
@@ -69,7 +69,7 @@ def run_checks(
     )
     booked = save("book", indexed)
     origin = mapping(booked["bindings"][0], 1)
-    from check_settlement_preview import POLICIES
+    from tools.check_settlement_preview import POLICIES
 
     policies = {**POLICIES, "contract": "ppa_monthly_gross_indexed_v1"}
     body = {
@@ -208,11 +208,8 @@ def run_checks(
         )
         and base["due"]["at"].startswith("2020-12-10T00:00:00"),
     )
-    import sys
-    from pathlib import Path
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "specs/settlement"))
-    from reference_model import ROUND, round_cash
+    from specs.settlement.reference_model import ROUND, round_cash
 
     check(
         "one occurrence rounding retains exact difference",

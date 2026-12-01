@@ -4,8 +4,8 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_operator_cashout_cases import _body
-from gas_operator_native_continuation_cases import _financial_state
+from tools.gas_operator_cashout_cases import _body
+from tools.gas_operator_native_continuation_cases import _financial_state
 
 
 def checks(query, manifest, call, capture, read, record, amend, packet):
@@ -15,7 +15,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
 
 
 def _settle(query, catalog, account, call, capture, body, context):
-    from gas_operator_seal_cases import _literal
+    from tools.gas_operator_seal_cases import _literal
 
     policy = json.loads(
         query(

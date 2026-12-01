@@ -8,8 +8,8 @@ from copy import deepcopy
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from assistant_context import holding
-from preview_client import PreviewClient, initial_frame
+from tools.assistant_context import holding
+from tools.preview_client import PreviewClient, initial_frame
 
 PROTOCOL = "async_reads_v1"
 

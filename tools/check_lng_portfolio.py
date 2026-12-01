@@ -3,8 +3,8 @@
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import futures_brokers, trade_booking
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000):
@@ -87,7 +87,7 @@ def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000
     )
     assert Fraction(cargo_row["presentValue"]) == expected_base
     assert c.call("trading/workspace", {**request, "progressive": True}) == workspace
-    from check_blotter_stream import equals_workspace, grammar, rows
+    from tools.check_blotter_stream import equals_workspace, grammar, rows
 
     frames = list(c.stream("trading/workspace/stream", request))
     grammar(frames)
@@ -151,7 +151,7 @@ def run_checks(url, receipt, *, run_worker, query, manifest, expected_base=49000
         == Fraction(untouched["values"]["downPnl"])
         == 0
     )
-    from check_trade_risk import selected_scope
+    from tools.check_trade_risk import selected_scope
 
     selected_scope(c, request, receipt["tradeId"], report, run_worker=run_worker)
     stress = c.call(

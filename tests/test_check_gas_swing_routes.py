@@ -1,10 +1,7 @@
-import sys
 import unittest
 from copy import deepcopy
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_gas_swing_routes import (
+from tools.check_gas_swing_routes import (
     check_graph_work,
     check_portfolio_groups,
     check_reserved_lanes,

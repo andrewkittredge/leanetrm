@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from gas_park_loan_fixture import literal, rejected
+from tools.gas_park_loan_fixture import literal, rejected
 
 
 def acknowledgement_checks(f, checkpoint):

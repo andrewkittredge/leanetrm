@@ -4,8 +4,8 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from price_publication_fixture import index_binding
+from tools.preview_client import PreviewClient
+from tools.price_publication_fixture import index_binding
 
 
 def prepare_market(market, manifest):

@@ -1,8 +1,8 @@
 """An authorized provider envelope must fit its encoded UTF-8 response budget."""
 
-from check_gas_owned_reconciliation_writes import checks as baseline
-from check_reference_editing import main
-from gas_owned_reconciliation_seal import upgrade_checks
+from tools.check_gas_owned_reconciliation_writes import checks as baseline
+from tools.check_reference_editing import main
+from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
 def checks(query, manifest):

@@ -7,7 +7,7 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 TRADING = "trading_workspace_v1"
 FUTURES = "contract_lot_execution_pnl_v2"
@@ -659,7 +659,7 @@ def run_option_checks(url, query, manifest):
             "policy": "explicit_paid_cash_nominal_due_v1",
         },
     )
-    from check_recorded_cash import working_frame_at
+    from tools.check_recorded_cash import working_frame_at
 
     c.call("profile", {"profile": "risk"})
     policies = c.call("portfolio/pnl/policies")
@@ -717,7 +717,9 @@ def run_option_checks(url, query, manifest):
         and Fraction(fee_rows[0]["values"]["economicPnl"]["amount"]) == 0,
         (totals(with_fee), totals(without), fee_rows),
     )
-    from check_commission_cash_ledger_upgrade import run_checks as check_ledger_upgrade
+    from tools.check_commission_cash_ledger_upgrade import (
+        run_checks as check_ledger_upgrade,
+    )
 
     source = c.call("options/catalog", context)["context"]
     check_ledger_upgrade(

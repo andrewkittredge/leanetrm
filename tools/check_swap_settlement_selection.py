@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_fixture import CAT, REV, R, identity
+from tools.preview_fixture import CAT, REV, R, identity
 
 INDEX = "synthetic_override_index"
 UNQUALIFIED = "synthetic_unqualified_index"
@@ -115,8 +115,8 @@ def prepare_daily(market, manifest):
 
 
 def run_checks(client, query, manifest, frames):
-    from check_blotter_valuation_status import risk_request
-    from check_index_fixings import booking, draft, swap_index
+    from tools.check_blotter_valuation_status import risk_request
+    from tools.check_index_fixings import booking, draft, swap_index
 
     before = frames["2020-12-18T16:00:00"]
     at_fixing = frames[FIXING[:19]]

@@ -4,9 +4,9 @@ import json
 from copy import deepcopy
 from uuid import uuid4
 
-from check_power_product_resolution import delivery, request
-from exact_values import fraction
-from preview_fixture import trade_booking
+from tools.check_power_product_resolution import delivery, request
+from tools.exact_values import fraction
+from tools.preview_fixture import trade_booking
 
 
 def in_term_booking(client, query, manifest, frame, product):
@@ -400,7 +400,7 @@ def daily_price_shape(client, query, manifest, frame, lookup_body):
             "selection": "latest_correction",
         },
     )
-    from preview_client import initial_frame
+    from tools.preview_client import initial_frame
 
     historical_frame = initial_frame(client.call("workspace/navigation"), "2020-12-18")
     historical = client.call(

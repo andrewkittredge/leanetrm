@@ -4,8 +4,8 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from exact_values import fraction
-from preview_client import PreviewClient, initial_frame
+from tools.exact_values import fraction
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, *, operating_predecessors):
@@ -373,7 +373,7 @@ def run_checks(url, query, manifest, *, operating_predecessors):
     historical_error = client.call(route + "save", historical_command, expected=422)
     assert historical_error["code"] == "historical_read_only"
     client.call("market/current", {})
-    from check_power_trades_http import run_checks as check_trades
+    from tools.check_power_trades_http import run_checks as check_trades
 
     booked_thermal = deepcopy(thermal_request)
     booked_thermal["grid"]["operatingDate"] = "2031-01-04"
@@ -400,19 +400,19 @@ def run_checks(url, query, manifest, *, operating_predecessors):
             ("solar", booked_solar, 500, {"payment_energy": 500}),
         ],
     )
-    from check_operating_access_http import run_checks as check_access
+    from tools.check_operating_access_http import run_checks as check_access
 
     check_access(url, query, command, request, operating)
-    from check_rec_http import run_checks as check_recs
+    from tools.check_rec_http import run_checks as check_recs
 
     rec = check_recs(client, query, manifest)
-    from check_heat_rate_call_http import run_checks as check_heat_rate_calls
+    from tools.check_heat_rate_call_http import run_checks as check_heat_rate_calls
 
     check_heat_rate_calls(client, query, manifest)
-    from check_gas_storage_http import run_checks as check_gas_storage
+    from tools.check_gas_storage_http import run_checks as check_gas_storage
 
     check_gas_storage(client, query, manifest)
-    from check_physical_operations import mixed_directory_checks
+    from tools.check_physical_operations import mixed_directory_checks
 
     mixed_directory_checks(client, query)
     anonymous = PreviewClient(url)

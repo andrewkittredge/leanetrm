@@ -5,8 +5,8 @@ import threading
 from datetime import datetime
 from uuid import uuid4
 
-from close_session_fixture import draft, grant, publish
-from preview_client import PreviewClient
+from tools.close_session_fixture import draft, grant, publish
+from tools.preview_client import PreviewClient
 
 
 def instant(value):
@@ -343,7 +343,7 @@ def run_checks(url, query, manifest):
         "Synthetic corrected after cutoff",
         snapshot=selected["id"],
     )
-    from native_read_transport import select_context_inputs
+    from tools.native_read_transport import select_context_inputs
 
     historical_context = historical.call("workspace")["context"]
 

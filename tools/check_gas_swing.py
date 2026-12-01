@@ -6,13 +6,13 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
-from assistant_context import check_guard
-from check_booked_side_programs import runtime_query
-from check_fact_anchor_upgrade import run_checks as check_upgrade_guard
-from check_gas_pricing import request, staged_booking
-from native_read_transport import select_context_inputs
-from preview_client import PreviewClient, initial_frame
-from synthetic_side_calendars import side_calendar_policy
+from tools.assistant_context import check_guard
+from tools.check_booked_side_programs import runtime_query
+from tools.check_fact_anchor_upgrade import run_checks as check_upgrade_guard
+from tools.check_gas_pricing import request, staged_booking
+from tools.native_read_transport import select_context_inputs
+from tools.preview_client import PreviewClient, initial_frame
+from tools.synthetic_side_calendars import side_calendar_policy
 
 WRITER = "security.write_gas_composition(uuid,jsonb,timestamptz,boolean)"
 SHAPE = (
@@ -92,7 +92,7 @@ def period_predecessor(query, migration):
             raise
     else:
         raise AssertionError("forced activation rollback committed")
-    from check_gas_swing_upgrade import owner_only_prefix
+    from tools.check_gas_swing_upgrade import owner_only_prefix
 
     owner_only_prefix(query, "rolled-back 0405")
     assert query(contracts) == before, (
@@ -102,8 +102,8 @@ def period_predecessor(query, migration):
 
 
 def overlapping_upgrade(client, query, manifest, prior, context, base, right):
-    from check_gas_exercise import amend_rights
-    from check_gas_swing_routes import upgraded_book_checks
+    from tools.check_gas_exercise import amend_rights
+    from tools.check_gas_swing_routes import upgraded_book_checks
 
     extended = SHAPE[:-1] + ",text)"
     strict = query(f"SELECT pg_get_functiondef('{extended}'::regprocedure)")
@@ -204,7 +204,7 @@ def run_checks(
             }
         ],
     )
-    from check_gas_swing_activation import (
+    from tools.check_gas_swing_activation import (
         booking_fields,
         earned_cash_and_amendment,
         january,
@@ -677,7 +677,7 @@ def run_checks(
         "PASS physical gas swing cross-month booking, exact non-midnight deadlines, native parity, missing marks and immutable scoped terms",
         flush=True,
     )
-    from check_gas_swing_elections import election_checks
+    from tools.check_gas_swing_elections import election_checks
 
     election_checks(client, query, manifest, context, body, plain, run_worker)
     writer = PreviewClient(url)
@@ -698,7 +698,7 @@ def run_checks(
         },
     )
     assert client.call("gas/composition/preview", body)["presentValue"] == "310"
-    from check_gas_swing_routes import (
+    from tools.check_gas_swing_routes import (
         book_coverage_case,
         check_coverage_ticket,
         reported_cash_checks,
@@ -743,7 +743,7 @@ def run_checks(
         cashout_reference = client.call("trading/position", position)["holding"][
             "tradeReference"
         ]
-        from check_gas_rights_amendment import split_trade
+        from tools.check_gas_rights_amendment import split_trade
 
         split, shared = (
             split_trade(client.url, context, base),
@@ -778,7 +778,7 @@ def run_checks(
     check_coverage_ticket(client, coverage, coverage_context, priced=True)
     long_transport(client, context, base, book_native)
     check_prefix(base)
-    from check_gas_swing_routes import route_checks
+    from tools.check_gas_swing_routes import route_checks
 
     route_checks(
         client,
@@ -790,7 +790,7 @@ def run_checks(
         route_book,
         outside_saved,
     )
-    from check_gas_rights_amendment import swing_checks
+    from tools.check_gas_rights_amendment import swing_checks
 
     swing_checks(client.url, context, base, run_worker, query)
     if browser_failure:
@@ -853,7 +853,7 @@ def workload_routes(url, query, manifest, run_worker, api_pid, length):
                     f"WORKLOAD Debug API baseline {samples[0][1]} KiB sampled peak {max(m for _, m in samples)} KiB",
                     flush=True,
                 )
-    from gas_swing_reference import check_long_value
+    from tools.gas_swing_reference import check_long_value
 
     for days, value, changes in observations:
         check_long_value(days, value, **changes)
@@ -895,9 +895,9 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
     """Qualify single-binding seasonal and monthly jobs under the ordinary preview budgets."""
     from time import monotonic
 
-    from check_gas_swing_activation import january
-    from check_gas_swing_upgrade import resource_cases
-    from preview_fixture import gas_purchase
+    from tools.check_gas_swing_activation import january
+    from tools.check_gas_swing_upgrade import resource_cases
+    from tools.preview_fixture import gas_purchase
 
     resource_cases(query)
     trader, writer, risk = (PreviewClient(url) for _ in range(3))
@@ -1321,7 +1321,7 @@ def kernel_workloads(root, dotnet, no_build):
     import subprocess
     import tempfile
 
-    from gas_swing_reference import check_long_value
+    from tools.gas_swing_reference import check_long_value
 
     cases = [
         (1, "standard"),
@@ -1435,7 +1435,8 @@ if __name__ == "__main__":
             preview = subprocess.run(
                 [
                     sys.executable,
-                    str(root / "tools/run_preview.py"),
+                    "-m",
+                    "tools.run_preview",
                     "--check",
                     "--gas-swing-workload-check",
                     "--gas-swing-workload-days",

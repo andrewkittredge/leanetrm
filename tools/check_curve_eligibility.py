@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from close_session_fixture import draft, grant, publish
-from preview_client import PreviewClient
-from preview_fixture import CAT, REV, R, identity
+from tools.close_session_fixture import draft, grant, publish
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import CAT, REV, R, identity
 
 EXPIRED = identity("5", 6)
 FINAL = identity("7", 8800001)

@@ -3,9 +3,9 @@
 import json
 from uuid import uuid4
 
-from preview_fixture import catalogue_fixture, trading_fixture
-from preview_fixture import fixture as preview_fixture
-from role_fixture import hold_without, person
+from tools.preview_fixture import catalogue_fixture, trading_fixture
+from tools.preview_fixture import fixture as preview_fixture
+from tools.role_fixture import hold_without, person
 
 
 def fixture(root):
@@ -43,7 +43,7 @@ class ParkLoanFixture:
         self.day = "2020-12-20"
         if not prepared:
             query(trading_fixture(self.catalog))
-            from rate_curve_fixture import discount_default
+            from tools.rate_curve_fixture import discount_default
 
             reference = f"'{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'"
             publication = f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{self.catalog}')"

@@ -142,7 +142,7 @@ def run_checks(
             f"PASS observation read: {mode}, {rows} exact pins obey the certified prefix without close-based releases",
             flush=True,
         )
-    from check_exact_pin_authority import run_checks as authority
+    from tools.check_exact_pin_authority import run_checks as authority
 
     authority(query, manifest, context, pins, legacy, original)
     managed()
@@ -151,8 +151,8 @@ def run_checks(
         "PASS later unrelated history does not add a broad scan to native exact-pin retrieval",
         flush=True,
     )
-    from check_observation_fact_authority import run_checks as fact_authority
-    from check_observation_fact_authority import run_frame_checks
+    from tools.check_observation_fact_authority import run_checks as fact_authority
+    from tools.check_observation_fact_authority import run_frame_checks
 
     run_frame_checks(
         query, manifest, context, pins, psql, environment, owned_root, dotnet

@@ -11,15 +11,15 @@ from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as gas_checks
-from check_lifecycle_economic_worker import (
+from tools.check_gas_owned_holdings import checks as gas_checks
+from tools.check_lifecycle_economic_worker import (
     ROOT,
     children,
     upgrade_checks,
     worker_checks,
 )
-from check_reference_editing import main
-from owned_process import stop_owned_groups
+from tools.check_reference_editing import main
+from tools.owned_process import stop_owned_groups
 
 
 def browser_checks(query, manifest, fixture):

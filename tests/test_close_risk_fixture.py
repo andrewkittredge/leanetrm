@@ -1,7 +1,6 @@
 """Composed close-risk inputs cover their selected UTC business day."""
 
 import re
-import sys
 import unittest
 from contextlib import ExitStack
 from datetime import UTC, date, datetime, timedelta
@@ -9,12 +8,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import close_risk_fixture
-import interval_curve_fixture
-import ppa_bookings_fixture
-import ppa_fixture
-import preview_fixture
+from tools import (
+    close_risk_fixture,
+    interval_curve_fixture,
+    ppa_bookings_fixture,
+    ppa_fixture,
+    preview_fixture,
+)
 
 
 class CloseRiskFixtureTests(unittest.TestCase):

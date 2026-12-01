@@ -1,7 +1,11 @@
 """Qualify the historical additive horizon migration on its actual schema."""
 
-from check_lifecycle_projection_horizon import before_migration, checks, loaded_fixture
-from check_reference_editing import main
+from tools.check_lifecycle_projection_horizon import (
+    before_migration,
+    checks,
+    loaded_fixture,
+)
+from tools.check_reference_editing import main
 
 if __name__ == "__main__":
     main(

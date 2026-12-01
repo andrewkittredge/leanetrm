@@ -1,6 +1,6 @@
 """Reviewed native close-reader predecessors in the owned preview database."""
 
-from assistant_context import check_guard
+from tools.assistant_context import check_guard
 
 
 def run_checks(query, migration):

@@ -5,8 +5,8 @@ import json
 import re
 from pathlib import Path
 
-from check_futures_margin_journal import checks as cash_checks
-from check_reference_editing import main
+from tools.check_futures_margin_journal import checks as cash_checks
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest):

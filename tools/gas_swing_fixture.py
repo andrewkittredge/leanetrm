@@ -2,8 +2,8 @@
 
 import itertools
 
-from delivery_quantity_fixture import add_fixture as location
-from preview_fixture import M, R, identity
+from tools.delivery_quantity_fixture import add_fixture as location
+from tools.preview_fixture import M, R, identity
 
 
 def add_fixture(reference, market, security, manifest):

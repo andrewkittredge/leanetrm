@@ -4,13 +4,13 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from assistant_context import migration_body
-from check_reference_editing import main
-from gas_balance_fee_fixture import BalanceFeeService
-from gas_balance_fee_fixture import booking as balance_booking
-from gas_park_custody_fixture import fixture
-from gas_park_loan_fixture import ParkLoanFixture, literal, rejected
-from seed_fixture_market import load_fixture
+from tools.assistant_context import migration_body
+from tools.check_reference_editing import main
+from tools.gas_balance_fee_fixture import BalanceFeeService
+from tools.gas_balance_fee_fixture import booking as balance_booking
+from tools.gas_park_custody_fixture import fixture
+from tools.gas_park_loan_fixture import ParkLoanFixture, literal, rejected
+from tools.seed_fixture_market import load_fixture
 
 
 def run():
@@ -250,8 +250,8 @@ def run():
         )
         # A real independent option premium exercises the shared cash RPC which
         # this migration factors for readonly receipt recovery.
-        from exchange_fixture import fixture as exchange_fixture
-        from preview_fixture import catalogue_fixture, trade_booking
+        from tools.exchange_fixture import fixture as exchange_fixture
+        from tools.preview_fixture import catalogue_fixture, trade_booking
 
         refs, marks, access, trading, other = exchange_fixture(root)
         load_fixture(query, refs, marks, access, other)

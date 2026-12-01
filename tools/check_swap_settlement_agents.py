@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from preview_fixture import TENANT, WORKSPACE, identity
+from tools.preview_fixture import TENANT, WORKSPACE, identity
 
 
 def prepare(query, fixture):

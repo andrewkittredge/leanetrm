@@ -3,8 +3,8 @@
 from fractions import Fraction
 from uuid import uuid4
 
-from exact_values import fraction, instant
-from preview_client import PreviewClient, initial_frame
+from tools.exact_values import fraction, instant
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest):

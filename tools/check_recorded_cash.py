@@ -11,8 +11,8 @@ from fractions import Fraction
 from statistics import NormalDist
 from uuid import uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import futures_brokers
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import futures_brokers
 
 POLICY = "explicit_paid_cash_nominal_due_v1"
 GREEKS = {
@@ -496,7 +496,7 @@ def run_checks(url, query, manifest, verify_persistence=None):
 
     bound = token(30)
     mismatch = str(uuid4())
-    from native_read_transport import select_context_inputs
+    from tools.native_read_transport import select_context_inputs
 
     guard = query(f"""BEGIN;SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context('{bound}');
         {select_context_inputs(cat, old_inputs)}
@@ -827,7 +827,7 @@ def run_checks(url, query, manifest, verify_persistence=None):
     # of that close's convention, which keeps Chicago time: the request names no clock, and naming one is refused, not obeyed
     # or ignored. No offset changes between these dates on either clock, so the convention's reaches the instant the named
     # New York clock reached, with the same amounts, and the report states Chicago.
-    from seed_session_closes import publish_session, record_close
+    from tools.seed_session_closes import publish_session, record_close
 
     publish_session(
         query,

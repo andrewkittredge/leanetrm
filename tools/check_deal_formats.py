@@ -1,6 +1,6 @@
 """Deal/side precision must not amend financial state or personal preferences."""
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url):

@@ -4,7 +4,7 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from gas_operator_physical_value_fixture import configure
+from tools.gas_operator_physical_value_fixture import configure
 
 PRESERVE = "preserve_unallocated_source_quantity_v1"
 WITHDRAW = "withdraw_all_source_allocations_v1"

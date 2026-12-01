@@ -1,11 +1,8 @@
 """Durable risk qualification distinguishes cached base values from scenario work."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_close_risk_leases import check_work
+from tools.check_close_risk_leases import check_work
 
 
 class CloseRiskWorkTests(unittest.TestCase):

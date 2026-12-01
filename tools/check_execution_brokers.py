@@ -2,7 +2,7 @@
 
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, client=None):

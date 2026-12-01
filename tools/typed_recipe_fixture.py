@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from seed_exact_rows import literal
+from tools.seed_exact_rows import literal
 
 
 def author_token(query, manifest):

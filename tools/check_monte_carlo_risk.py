@@ -4,7 +4,7 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, manifest, query, run_worker):
@@ -247,7 +247,7 @@ def run_checks(url, manifest, query, run_worker):
             and cost["additional"]["preparationScenarioCount"] == 0
         )
 
-    from check_pca_hybrid_risk_db import admission_checks as check_pca_admission
+    from tools.check_pca_hybrid_risk_db import admission_checks as check_pca_admission
 
     check_pca_admission(query, manifest, qualified_job["jobId"])
     assert (
@@ -436,10 +436,10 @@ def run_checks(url, manifest, query, run_worker):
         "PASS Monte Carlo worker/archive: same generation, full-PV matrix, diagnostics and original request replay under current authority",
         flush=True,
     )
-    from check_monte_carlo_risk_db import admission_checks
+    from tools.check_monte_carlo_risk_db import admission_checks
 
     admission_checks(query, manifest, job["jobId"])
-    from check_parametric_risk_db import run_checks as check_custody
+    from tools.check_parametric_risk_db import run_checks as check_custody
 
     check_custody(query, manifest, job["jobId"], run_worker, method="monteCarlo")
     c.call("profile", {"profile": "viewer"})
@@ -475,6 +475,6 @@ def run_checks(url, manifest, query, run_worker):
         flush=True,
     )
 
-    from check_hybrid_monte_carlo_risk import run_checks as check_hybrid
+    from tools.check_hybrid_monte_carlo_risk import run_checks as check_hybrid
 
     check_hybrid(c, profile, request, v, query, manifest, run_worker)

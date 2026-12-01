@@ -8,11 +8,11 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main as native_main
-from close_session_fixture import sql_session
-from gas_loan_quantity_fixture import configure, fixture
-from owned_lifecycle_browser import build_assets
-from owned_lifecycle_browser import run as run_browser
+from tools.check_reference_editing import main as native_main
+from tools.close_session_fixture import sql_session
+from tools.gas_loan_quantity_fixture import configure, fixture
+from tools.owned_lifecycle_browser import build_assets
+from tools.owned_lifecycle_browser import run as run_browser
 
 
 def main():

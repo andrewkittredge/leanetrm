@@ -59,7 +59,7 @@ jobs:
           if [ -n "$POSTGRESQL_BUNDLE_URL" ]; then
             bundle_args=(--bundle-url "$POSTGRESQL_BUNDLE_URL")
           fi
-          python3 tools/ci_dependencies.py --verify-only --cache "$DEPENDENCY_CACHE/postgresql" "${bundle_args[@]}"
+          python3 -m tools.ci_dependencies --verify-only --cache "$DEPENDENCY_CACHE/postgresql" "${bundle_args[@]}"
       - name: Save verified package caches
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -95,7 +95,7 @@ jobs:
           mkdir "$RUNNER_TEMP/no-download"
           printf '#!/bin/sh\necho "Unexpected PostgreSQL download" >&2\nexit 1\n' > "$RUNNER_TEMP/no-download/curl"
           chmod +x "$RUNNER_TEMP/no-download/curl"
-          PATH="$RUNNER_TEMP/no-download:$PATH" python3 tools/ci_dependencies.py --cache "$DEPENDENCY_CACHE/postgresql"
+          PATH="$RUNNER_TEMP/no-download:$PATH" python3 -m tools.ci_dependencies --cache "$DEPENDENCY_CACHE/postgresql"
           /usr/lib/postgresql/19/bin/initdb -D "$RUNNER_TEMP/cache-check-db" --no-locale --encoding=UTF8
           /usr/lib/postgresql/19/bin/pg_ctl -D "$RUNNER_TEMP/cache-check-db" -l "$RUNNER_TEMP/cache-check-db.log" -o "-c listen_addresses='' -c unix_socket_directories='$RUNNER_TEMP' -c track_commit_timestamp=on" -w start
           trap '/usr/lib/postgresql/19/bin/pg_ctl -D "$RUNNER_TEMP/cache-check-db" -m immediate -w stop' EXIT

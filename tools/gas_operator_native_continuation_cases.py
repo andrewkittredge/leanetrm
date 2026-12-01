@@ -4,8 +4,8 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_operator_cashout_cases import _body
-from gas_operator_source_authority import _state
+from tools.gas_operator_cashout_cases import _body
+from tools.gas_operator_source_authority import _state
 
 
 def _financial_state(query, catalog):
@@ -347,6 +347,6 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
         "PASS native operator acknowledgements and continuation: original receipts unchanged, current-prefix1.01 contribution, complete three-member correcting prefix and immutable bank/birth cash",
         flush=True,
     )
-    from gas_operator_native_additional_cases import checks as additional
+    from tools.gas_operator_native_additional_cases import checks as additional
 
     additional(query, manifest, call, capture, read, record, amend, packet)

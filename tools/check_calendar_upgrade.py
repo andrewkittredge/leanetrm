@@ -2,8 +2,8 @@
 
 import json
 
-from assistant_context import check_guard, migration_body
-from check_fact_anchor_upgrade import run_checks as check_helpers
+from tools.assistant_context import check_guard, migration_body
+from tools.check_fact_anchor_upgrade import run_checks as check_helpers
 
 # Installed consumers, kept separately from the migration guard documents.
 REQUIRED_SIGNATURES = {
@@ -238,7 +238,7 @@ def run_checks(query, migration):
 
 
 if __name__ == "__main__":
-    from check_reference_editing import main
+    from tools.check_reference_editing import main
 
     def before(query, migration):
         if migration.name[:4] in REQUIRED_SIGNATURES:

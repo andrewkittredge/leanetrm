@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from preview_fixture import CAT, REV, M, R, identity
+from tools.preview_fixture import CAT, REV, M, R, identity
 
 
 def add_fixture(reference, market, security, manifest):

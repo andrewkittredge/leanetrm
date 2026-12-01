@@ -6,11 +6,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from assistant_context import Contexts, holding, waiting
-from assistant_fixture import Fixture
-from fake_model_provider import recording, stream, tool_use
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import futures_brokers, trade_booking
+from tools.assistant_context import Contexts, holding, waiting
+from tools.assistant_fixture import Fixture
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
@@ -1382,7 +1382,7 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
         results[0]["operations"] == [],
     )
     # Exact close input sets are referenced, including a selected historical alias.
-    from close_session_fixture import record as record_close
+    from tools.close_session_fixture import record as record_close
 
     source = next(
         f for f in owner.call("workspace")["frames"] if f["id"] == frame["id"]
@@ -1537,10 +1537,10 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
     finally:
         owner.call("market/current", {})
 
-    from check_assistant_history import run_checks as history_checks
+    from tools.check_assistant_history import run_checks as history_checks
 
     history_checks(ask, check, owner, trader, agent, query, stamp)
-    from check_issue_report_assistant import run_checks as issue_report_checks
+    from tools.check_issue_report_assistant import run_checks as issue_report_checks
 
     issue_report_checks(ask, check, admin, owner, trader, tracker)
     check("no model request reaches configured proxy traps", trap.connections == 0)

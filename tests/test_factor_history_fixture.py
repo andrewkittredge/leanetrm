@@ -1,11 +1,8 @@
 """The owned history fixture reaches the read consumer without widening other suites."""
 
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from factor_history_fixture import calendar
+from tools.factor_history_fixture import calendar
 
 
 class FactorHistoryFixtureTests(unittest.TestCase):

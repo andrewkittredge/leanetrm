@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 ROOT = Path(__file__).resolve().parents[1]
 # Both this client (tools/preview_client.py) and the browser transport (AbortSignal.timeout(20000) in web/src/app.ts)

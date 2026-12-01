@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 
 def run_checks(query, manifest, context, pins, psql, environment, owned_root):
-    from native_read_transport import captured_input, register_captured_input
+    from tools.native_read_transport import captured_input, register_captured_input
 
     inputs = captured_input(query, context)
     root = Path(owned_root).resolve()
@@ -632,7 +632,7 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
 def run_frame_checks(
     query, manifest, context, pins, psql, environment, owned_root, dotnet
 ):
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     inputs = captured_input(query, context)
     """Exercise the actual managed batch with a second-call database barrier."""

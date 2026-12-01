@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from assistant_context import migration_body
-from check_fact_anchor_upgrade import run_checks as check_helpers
+from tools.assistant_context import migration_body
+from tools.check_fact_anchor_upgrade import run_checks as check_helpers
 
 
 def run_checks(query, migration):

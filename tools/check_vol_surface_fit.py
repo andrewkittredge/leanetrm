@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 PRODUCTS = ("nymex_on", "nymex_lo")
 # The fixture's deep in-the-money series that settles exactly at intrinsic (exchange_fixture.AT_INTRINSIC).

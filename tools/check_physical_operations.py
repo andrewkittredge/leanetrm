@@ -76,7 +76,7 @@ def directory_checks(client, context, query, expected_trade, manifest):
         client.call("physical/operations/directory", retained)["positions"]
         == directory["positions"]
     )
-    from check_physical_delivery_authority import check
+    from tools.check_physical_delivery_authority import check
 
     check(
         client,
@@ -197,7 +197,7 @@ def contract_delivery_checks(
         == "position_revision"
     )
     client.call(path, {**request, "bindingId": str(uuid4())}, expected=422)
-    from check_physical_delivery_authority import check
+    from tools.check_physical_delivery_authority import check
 
     check(client, path, request, query, manifest)
     print(
@@ -220,8 +220,8 @@ def january_delivery_frame(workspace):
 
 def mixed_directory_checks(client, query):
     """A mixed book keeps every holding, but this delivery page lists only its native consumers."""
-    from preview_client import initial_frame
-    from preview_fixture import gas_purchase
+    from tools.preview_client import initial_frame
+    from tools.preview_fixture import gas_purchase
 
     context = {
         "snapshotId": initial_frame(client.call("workspace"), "2020-12-18")["id"],

@@ -6,7 +6,7 @@ Custom curves need an absolute amount and are only listed. Without --record it l
 import argparse
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def missing_owners(catalog):

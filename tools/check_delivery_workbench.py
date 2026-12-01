@@ -4,10 +4,10 @@ import json
 import os
 from uuid import uuid4
 
-from check_delivery_workbench_http import daily_route
-from check_reference_editing import main
-from gas_transport_route_fixture import RouteFixture, fixture, identity, literal
-from storage_facility_fixture import StorageFacilityFixture
+from tools.check_delivery_workbench_http import daily_route
+from tools.check_reference_editing import main
+from tools.gas_transport_route_fixture import RouteFixture, fixture, identity, literal
+from tools.storage_facility_fixture import StorageFacilityFixture
 
 
 def refuses(action, code):
@@ -22,7 +22,7 @@ def refuses(action, code):
 def before(query, migration):
     if migration.name != "0358_delivery_workbench_allocations.sql":
         return
-    from check_fact_anchor_upgrade import run_checks as guard_checks
+    from tools.check_fact_anchor_upgrade import run_checks as guard_checks
 
     guard_checks(
         query,

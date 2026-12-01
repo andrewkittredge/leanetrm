@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha256
+from tools.release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha256
 
 
 def prepare_context(root, api, worker, web, context):

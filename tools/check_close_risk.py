@@ -8,10 +8,10 @@ from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
 
-from benchmark_ppa_http import HttpFixture, terms
-from close_session_fixture import record
-from exact_values import fraction, instant
-from preview_client import PreviewClient
+from tools.benchmark_ppa_http import HttpFixture, terms
+from tools.close_session_fixture import record
+from tools.exact_values import fraction, instant
+from tools.preview_client import PreviewClient
 
 
 def run_checks(
@@ -21,7 +21,7 @@ def run_checks(
     assert (root / ".openetrm-preview").is_file() and (
         root / "data/postmaster.pid"
     ).is_file()
-    from check_pilot_close import prepare
+    from tools.check_pilot_close import prepare
 
     prepare(query, manifest)
     owner = PreviewClient(url)
@@ -72,7 +72,7 @@ def run_checks(
     fixture.revise(config["meter"], first, ["50", None])
     from zoneinfo import ZoneInfo
 
-    from power_collection_fixture import Collector
+    from tools.power_collection_fixture import Collector
 
     collector = Collector(
         query,
@@ -148,7 +148,7 @@ def run_checks(
     fixture.book_resuming(
         terms(manifest), "2031-11-02T04:00:00Z", "2031-11-03T05:00:00Z", book=mixed_book
     )
-    from check_ppa_bookings_http import profile_terms
+    from tools.check_ppa_bookings_http import profile_terms
 
     bundle = manifest["ppaR3"]["bundle"]
     other = profile_terms(manifest)
@@ -315,7 +315,9 @@ def run_checks(
         )
     )
     assert claim["operation"] == "close_book_risk_v1"
-    from check_close_risk_authority import run_checks as check_close_risk_authority
+    from tools.check_close_risk_authority import (
+        run_checks as check_close_risk_authority,
+    )
 
     check_close_risk_authority(query, claim)
     old_token = query(
@@ -591,7 +593,7 @@ def run_checks(
         flush=True,
     )
 
-    from check_close_risk_discount import run_checks as check_discounts
+    from tools.check_close_risk_discount import run_checks as check_discounts
 
     check_discounts(owner, fixture, query, manifest, body, due, work)
 

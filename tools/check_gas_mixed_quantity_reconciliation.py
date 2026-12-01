@@ -7,11 +7,11 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_quantity_reconciliation import checks as quantity_checks
-from check_gas_quantity_reconciliation import fixture
-from check_reference_editing import main
-from gas_quantity_bundle_seal import upgrade_checks
-from gas_quantity_fixture import principal_plan
+from tools.check_gas_quantity_reconciliation import checks as quantity_checks
+from tools.check_gas_quantity_reconciliation import fixture
+from tools.check_reference_editing import main
+from tools.gas_quantity_bundle_seal import upgrade_checks
+from tools.gas_quantity_fixture import principal_plan
 
 
 def checks(query, manifest, *, run_correction=None):
@@ -249,7 +249,7 @@ def checks(query, manifest, *, run_correction=None):
             assert code in str(error), str(error)
         else:
             raise AssertionError("A sequential half-correction must refuse " + code)
-    from gas_quantity_bundle_seal import source_check
+    from tools.gas_quantity_bundle_seal import source_check
 
     source_check(
         query,
@@ -316,10 +316,10 @@ def checks(query, manifest, *, run_correction=None):
         raise AssertionError(
             "An unrelated acknowledged title bypassed the exact pending-source closure"
         )
-    from gas_quantity_bundle_seal import checks as seal_checks
+    from tools.gas_quantity_bundle_seal import checks as seal_checks
 
     seal_checks(query, call, request, catalog)
-    from gas_owned_reconciliation_authority import checks as authority_checks
+    from tools.gas_owned_reconciliation_authority import checks as authority_checks
 
     authority_checks(query, call, request, manifest, issuer=manifest["identityIssuer"])
     before = int(
@@ -420,7 +420,7 @@ def checks(query, manifest, *, run_correction=None):
         opening: Decimal(".125"),
         replacement: Decimal(".125"),
     }
-    from gas_quantity_bundle_seal import acknowledgement_checks
+    from tools.gas_quantity_bundle_seal import acknowledgement_checks
 
     acknowledgement_checks(
         query, call, request.replace(operation, str(uuid4())), catalog

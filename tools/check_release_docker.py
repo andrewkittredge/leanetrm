@@ -17,9 +17,9 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
-import deploy_release as deploy
-from provision_hosted import prepare
-from release_bundle import require, sha256, unpack
+from tools import deploy_release as deploy
+from tools.provision_hosted import prepare
+from tools.release_bundle import require, sha256, unpack
 
 
 def port():

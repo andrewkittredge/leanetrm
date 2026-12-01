@@ -1,11 +1,11 @@
-from check_physical_operations import january_delivery_frame
+from tools.check_physical_operations import january_delivery_frame
 
 """Synthetic native-day cash determinations, immutable corrections and recovery."""
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(
@@ -330,7 +330,7 @@ def run_checks(
     p = c.call("gas/billing/preview", preview)
     assert p["amount"] == "0" and p["contribution"] == "294"
     if query:
-        from check_gas_billing_authority import check as authority_check
+        from tools.check_gas_billing_authority import check as authority_check
 
         pending = {
             **adjust,
@@ -353,7 +353,7 @@ def run_checks(
             },
             p["context"],
         )
-        from check_booked_side_programs import runtime_query
+        from tools.check_booked_side_programs import runtime_query
 
         malformed = []
         for due in [
@@ -388,7 +388,7 @@ def run_checks(
                 f"DO $$BEGIN BEGIN PERFORM security.record_gas_billing('{manifest['catalogId']}','{encoded}'::jsonb,'2021-01-15T08:00:00Z','{p['context']['contextId']}','{calc}'::jsonb);RAISE EXCEPTION 'malformed_billing_accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'gas_billing_input' THEN RAISE;END IF;END;END$$;",
             )
 
-        from check_booked_side_programs import runtime_query
+        from tools.check_booked_side_programs import runtime_query
 
         wide = "CREATE POLICY billing_test_wide ON trading.gas_cash_determinations FOR SELECT TO openetrm_runtime USING(true);"
         runtime_query(
@@ -410,19 +410,23 @@ def run_checks(
     )
     bills = None
     if query:
-        from check_gas_billing_entries import entry_checks, rights_checks, swing_checks
+        from tools.check_gas_billing_entries import (
+            entry_checks,
+            rights_checks,
+            swing_checks,
+        )
 
         rights_checks(c, query, manifest, terms, before, after)
         swing_checks(c, query, manifest, terms, before, after)
         entry_checks(c, query, manifest, terms, after, dotnet=dotnet)
-        from check_gas_bills import bill_checks
+        from tools.check_gas_bills import bill_checks
 
         bills = bill_checks(c, query, manifest, terms, before, after, url)
-        from check_gas_billing_enrollment import run_checks as enrollment_checks
+        from tools.check_gas_billing_enrollment import run_checks as enrollment_checks
 
         enrollment = enrollment_checks(c, query, manifest, terms, after, dotnet=dotnet)
         if benchmark:
-            from benchmark_gas_billing import run as billing_benchmark
+            from tools.benchmark_gas_billing import run as billing_benchmark
 
             print(
                 "GAS_BILLING_BENCHMARK="

@@ -1,6 +1,6 @@
 """Priced trading consumes required milestones without inspecting unrelated metadata."""
 
-from preview_client import initial_frame
+from tools.preview_client import initial_frame
 
 
 def run_checks(c, check, query):

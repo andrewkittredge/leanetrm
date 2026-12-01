@@ -3,13 +3,13 @@
 import json
 from uuid import uuid4
 
-from check_futures_physical_delivery import checks as physical_checks
-from check_futures_physical_delivery import fixture
-from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
-from preview_fixture import futures_brokers_sql
-from role_fixture import hold_without, person
+from tools.check_futures_physical_delivery import checks as physical_checks
+from tools.check_futures_physical_delivery import fixture
+from tools.check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
+from tools.preview_fixture import futures_brokers_sql
+from tools.role_fixture import hold_without, person
 
 original_needs_gas = None
 
@@ -21,7 +21,7 @@ def upgrade_checks(query, migration):
         original_needs_gas = query(
             "SELECT pg_get_functiondef('risk.needs_gas(risk.jobs)'::regprocedure);"
         )
-        from check_fact_anchor_upgrade import run_checks
+        from tools.check_fact_anchor_upgrade import run_checks
 
         run_checks(
             query,
@@ -30,7 +30,7 @@ def upgrade_checks(query, migration):
             guard="risk_gas_consumers_upgrade",
             signatures=("risk.needs_gas(risk.jobs)",),
         )
-        from assistant_context import check_guard
+        from tools.assistant_context import check_guard
 
         check_guard(
             query,
@@ -45,7 +45,7 @@ def upgrade_checks(query, migration):
             ],
         )
     if migration.name == "0298_risk_full_futures_gas.sql":
-        from check_fact_anchor_upgrade import run_checks
+        from tools.check_fact_anchor_upgrade import run_checks
 
         run_checks(
             query,

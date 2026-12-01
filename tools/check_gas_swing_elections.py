@@ -7,8 +7,8 @@ from threading import Barrier
 from time import monotonic, sleep
 from uuid import uuid4
 
-from check_booked_side_programs import runtime_query
-from preview_client import PreviewClient
+from tools.check_booked_side_programs import runtime_query
+from tools.preview_client import PreviewClient
 
 AT = "2020-12-18T16:00:00Z"
 LATER = "2020-12-18T16:02:00Z"
@@ -849,7 +849,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     )
     # A previous binding is readable at its certified cutoff. An exact retry
     # retains its outcome there, but a fresh command cannot amend that revision.
-    from check_gas_exercise import amend_rights
+    from tools.check_gas_exercise import amend_rights
 
     pinned = {**old, "contextId": read()["context"]["contextId"]}
     try:
@@ -1082,7 +1082,7 @@ def acceptance(day, amount, at):
 
 
 def period_history(client, context, booking):
-    from check_gas_swing_activation import january
+    from tools.check_gas_swing_activation import january
 
     january_trade = ElectionFixture(client, context, january(booking))
     empty = january_trade.retained()
@@ -1272,7 +1272,7 @@ def late_booking_history(client, query, manifest, context, booking, before_booki
         trade.read()["elections"][0]["evidence"] == "Synthetic withdrawal"
         and trade.record(original) == receipt
     )
-    from check_gas_exercise import amend_rights
+    from tools.check_gas_exercise import amend_rights
 
     try:
         amend_rights(
@@ -1301,7 +1301,7 @@ def native_election(catalog, command):
 
 
 def amendment_orderings(client, query, manifest, context, booking):
-    from check_gas_exercise import amend_rights
+    from tools.check_gas_exercise import amend_rights
 
     cat = manifest["catalogId"]
     changed = dict(booking["swingRights"][0], holder="counterparty")

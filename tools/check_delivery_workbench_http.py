@@ -6,15 +6,15 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main as native_main
-from crude_fixture import REVISION as CRUDE_REVISION
-from crude_fixture import prepare as prepare_crude
-from gas_transport_route_fixture import RouteFixture, identity, literal
-from owned_lifecycle_browser import build_assets
-from owned_lifecycle_browser import run as run_browser
-from preview_fixture import catalogue_fixture, trade_booking
-from preview_fixture import fixture as preview_fixture
-from synthetic_side_calendars import side_calendar_policy
+from tools.check_reference_editing import main as native_main
+from tools.crude_fixture import REVISION as CRUDE_REVISION
+from tools.crude_fixture import prepare as prepare_crude
+from tools.gas_transport_route_fixture import RouteFixture, identity, literal
+from tools.owned_lifecycle_browser import build_assets
+from tools.owned_lifecycle_browser import run as run_browser
+from tools.preview_fixture import catalogue_fixture, trade_booking
+from tools.preview_fixture import fixture as preview_fixture
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def fixture(root):

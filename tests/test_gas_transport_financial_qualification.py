@@ -1,13 +1,10 @@
 """The required managed financial consumer cannot disappear from qualification."""
 
 import os
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from gas_transport_financial_managed import checkpoint
+from tools.gas_transport_financial_managed import checkpoint
 
 
 class FinancialQualificationTests(unittest.TestCase):

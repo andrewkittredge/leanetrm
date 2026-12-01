@@ -10,7 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
 
-from crude_formula_fixture import (
+from tools.crude_formula_fixture import (
     CALENDAR,
     CONTRACT,
     CURVE,
@@ -18,7 +18,7 @@ from crude_formula_fixture import (
     LATE_SETTLEMENT,
     observation,
 )
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 TERMS = [
     {

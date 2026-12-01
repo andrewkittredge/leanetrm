@@ -5,8 +5,8 @@ from copy import deepcopy
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_in_term_fixture import ADMINISTRATOR, LOCATION, POINT, trade
-from preview_client import PreviewClient, initial_frame
+from tools.gas_in_term_fixture import ADMINISTRATOR, LOCATION, POINT, trade
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, admin_load):
@@ -95,7 +95,7 @@ def run_checks(url, query, manifest, admin_load):
         value["measures"] is not None
         and Decimal(value["measures"]["realizedUnsettled"]) != 0
     ), value["measures"]
-    from check_gas_billing_indexed import point_checks
+    from tools.check_gas_billing_indexed import point_checks
 
     point_checks(c, context, booked["tradeId"])
     print(

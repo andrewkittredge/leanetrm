@@ -3,14 +3,14 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from native_read_transport import select_context_inputs
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.native_read_transport import select_context_inputs
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import side_calendar_policy
 
 
 def assert_batch_equivalence(query, manifest, trade, context, at, include_history=True):
-    from check_booked_side_programs import runtime_query
+    from tools.check_booked_side_programs import runtime_query
 
     bind = (
         select_context_inputs(manifest["catalogId"], context)
@@ -396,7 +396,7 @@ def run_checks(url, query=None, manifest=None):
     if query:
         import json
 
-        from check_booked_side_programs import runtime_query
+        from tools.check_booked_side_programs import runtime_query
 
         invalid = command("confirmed", "980")
         encoded = json.dumps(invalid).replace("'", "''")

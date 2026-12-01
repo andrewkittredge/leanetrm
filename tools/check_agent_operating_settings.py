@@ -4,17 +4,15 @@ import argparse
 import json
 import os
 import subprocess
-import sys
 from pathlib import Path
 from uuid import uuid4
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from agent_operating_role_upgrade import checks as upgrade_checks
-from check_gas_lifecycle_agents import fixture
-from check_gas_owned_reconciliation import checks as source_checks
-from check_reference_editing import main as native_main
-from owned_lifecycle_browser import build_assets
-from owned_lifecycle_browser import run as browser_run
+from tools.agent_operating_role_upgrade import checks as upgrade_checks
+from tools.check_gas_lifecycle_agents import fixture
+from tools.check_gas_owned_reconciliation import checks as source_checks
+from tools.check_reference_editing import main as native_main
+from tools.owned_lifecycle_browser import build_assets
+from tools.owned_lifecycle_browser import run as browser_run
 
 
 def checks(query, manifest, dotnet, browser, children):
@@ -181,8 +179,8 @@ def checks(query, manifest, dotnet, browser, children):
         str(packet),
     ]
     subprocess.run(command, cwd=root, env=environment, check=True)
-    from configured_gas_loan_agent_cases import checks as loan_cases
-    from configured_gas_loan_agent_cases import financial_state
+    from tools.configured_gas_loan_agent_cases import checks as loan_cases
+    from tools.configured_gas_loan_agent_cases import financial_state
 
     def invoke(name, body):
         path = host / ("configured-gas-" + name + "-agent.json")

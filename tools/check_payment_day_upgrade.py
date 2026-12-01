@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from check_reference_editing import main
-from check_retained_side_schedules import run_stage_checks
+from tools.check_reference_editing import main
+from tools.check_retained_side_schedules import run_stage_checks
 
 SIGNATURES = (
     "security.begin_side_schedule(uuid,uuid,integer,jsonb,text,uuid,integer,jsonb)",

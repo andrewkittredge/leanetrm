@@ -5,7 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from authority_wait import lock_holder
+from tools.authority_wait import lock_holder
 
 
 def run_checks(query, manifest):
@@ -18,7 +18,7 @@ def run_checks(query, manifest):
             "workspaceId",
         ]
     ]
-    from check_unit_symbol_integrity import run_checks as check_unit_symbols
+    from tools.check_unit_symbol_integrity import run_checks as check_unit_symbols
 
     check_unit_symbols(query, manifest)
 
@@ -144,7 +144,7 @@ def run_checks(query, manifest):
     stale = str(uuid4())
     save(operation_id=stale, values={"name": "Synthetic older draft"})
     saved = save()
-    from check_reference_integrity import run_checks as check_integrity
+    from tools.check_reference_integrity import run_checks as check_integrity
 
     check_integrity(query, manifest, operation)
     assert (
@@ -576,7 +576,7 @@ def run_checks(query, manifest):
         "PASS reference metadata: immutable rows, compatibility proof, stale/revoked retries, workspace/history isolation and expiry after locks",
         flush=True,
     )
-    from check_reference_display_scale import run_checks as check_display_scale
+    from tools.check_reference_display_scale import run_checks as check_display_scale
 
     check_display_scale(query, manifest)
 
@@ -598,7 +598,7 @@ def main(
     import tempfile
     from pathlib import Path
 
-    from preview_fixture import fixture
+    from tools.preview_fixture import fixture
 
     if not __debug__ or os.environ.get("PYTHONOPTIMIZE") not in (None, "", "0"):
         raise ValueError("Python assertions must remain enabled for verification.")
@@ -706,7 +706,7 @@ def main(
                     "0223_bounded_fact_anchor_reads.sql",
                     "0225_bounded_observation_matching.sql",
                 ):
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_fact_upgrade,
                     )
 
@@ -720,7 +720,7 @@ def main(
                         else "close_pin_upgrade",
                     )
                 if migration.name == "0227_selected_fact_generic_plan.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_fact_upgrade,
                     )
 
@@ -734,7 +734,7 @@ def main(
                         ),
                     )
                 if migration.name == "0238_selected_observation_event_probes.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_observation_event_upgrade,
                     )
 
@@ -748,7 +748,7 @@ def main(
                         ),
                     )
                 if migration.name == "0249_reference_version_receipt_probes.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_reference_receipt_upgrade,
                     )
 
@@ -760,7 +760,7 @@ def main(
                         signatures=("security.reference_version_visible(uuid,uuid)",),
                     )
                 if migration.name == "0332_calendar_publication_certification.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_calendar_certification_upgrade,
                     )
 
@@ -776,7 +776,7 @@ def main(
                         ),
                     )
                 if migration.name == "0333_collection_operating_clock.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_operating_clock_upgrade,
                     )
 
@@ -791,7 +791,7 @@ def main(
                         ),
                     )
                 if migration.name == "0331_published_clock_consumers.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_clock_consumer_upgrade,
                     )
 
@@ -804,7 +804,7 @@ def main(
                     )
 
                 if migration.name == "0259_explicit_trading_business_date.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_trading_date_upgrade,
                     )
 
@@ -820,7 +820,7 @@ def main(
                         ),
                     )
                 if migration.name == "0260_known_futures_history.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_known_futures_upgrade,
                     )
 
@@ -834,7 +834,7 @@ def main(
                         ),
                     )
                 if migration.name == "0270_gas_owned_projection.sql":
-                    from check_fact_anchor_upgrade import (
+                    from tools.check_fact_anchor_upgrade import (
                         run_checks as check_gas_projection_upgrade,
                     )
 
@@ -850,13 +850,13 @@ def main(
                         ),
                     )
                 if migration.name == "0224_reference_display_close_validation.sql":
-                    from check_reference_display_scale import upgrade_checks
+                    from tools.check_reference_display_scale import upgrade_checks
 
                     upgrade_checks(query, migration)
                 if before_migration is not None:
                     before_migration(query, migration)
                 query(migration.read_text())
-            from native_read_transport import NativeReadTransport
+            from tools.native_read_transport import NativeReadTransport
 
             native_inputs = directory / "native-read-inputs.json"
             if (
@@ -872,7 +872,7 @@ def main(
                 fixture if fixture_factory is None else fixture_factory
             )(root)
             query(reference)
-            from seed_fixture_market import load_market
+            from tools.seed_fixture_market import load_market
 
             security = load_market(query, market, security, manifest)
             if security:

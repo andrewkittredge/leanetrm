@@ -121,7 +121,7 @@ Reproduce the combined API and website check with the installed SDK, stock
 PostgreSQL and Chromium paths:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/stock/postgres/bin \
+python3 -m tools.run_preview --pg-bin /path/to/stock/postgres/bin \
   --dotnet /path/to/dotnet --price-authoring-check \
   --browser-check --browser /path/to/chromium
 ```
@@ -184,7 +184,7 @@ The focused browser suite `contract-observation-curve` runs against the
 synthetic crude fixture:
 
 ```sh
-python3 tools/run_preview.py --pg-bin /path/to/stock/postgres/bin \
+python3 -m tools.run_preview --pg-bin /path/to/stock/postgres/bin \
   --dotnet /path/to/dotnet --contract-observation-curve-check \
   --browser-check --browser /path/to/chromium
 ```

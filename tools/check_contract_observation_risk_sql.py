@@ -5,8 +5,8 @@ from copy import deepcopy
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
-from native_read_transport import select_owned_inputs
-from preview_fixture import TENANT, WORKSPACE
+from tools.native_read_transport import select_owned_inputs
+from tools.preview_fixture import TENANT, WORKSPACE
 
 
 def run(query, job_id):

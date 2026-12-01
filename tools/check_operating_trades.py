@@ -6,7 +6,7 @@ from uuid import uuid4
 
 def run_checks(query, manifest, psql=None, environment=None):
     catalog = manifest["catalogId"]
-    from preview_fixture import trade_booking, trading_fixture
+    from tools.preview_fixture import trade_booking, trading_fixture
 
     query(trading_fixture(catalog))
     passed = 0
@@ -534,7 +534,7 @@ def before_migration(query, migration):
             "INSERT INTO security.role_permissions SELECT id,'ReadPhysical' FROM security.roles WHERE code='risk_analyst';"
         )
     if migration.name == "0356_operating_side_composition.sql":
-        from check_fact_anchor_upgrade import run_checks
+        from tools.check_fact_anchor_upgrade import run_checks
 
         run_checks(
             query,
@@ -551,6 +551,6 @@ def before_migration(query, migration):
 
 
 if __name__ == "__main__":
-    from check_reference_editing import main
+    from tools.check_reference_editing import main
 
     main(checks=run_checks, before_migration=before_migration)

@@ -2,8 +2,8 @@
 
 from uuid import uuid4
 
-from close_session_fixture import draft, grant, publish
-from preview_client import PreviewClient
+from tools.close_session_fixture import draft, grant, publish
+from tools.preview_client import PreviewClient
 
 
 def client(url, profile):

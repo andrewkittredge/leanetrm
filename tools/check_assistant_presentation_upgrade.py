@@ -2,7 +2,7 @@
 
 import re
 
-from assistant_context import check_guard
+from tools.assistant_context import check_guard
 
 
 def run_checks(query, migration):

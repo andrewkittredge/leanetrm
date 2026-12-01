@@ -4,7 +4,7 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from gas_fee_adversarial_cases import _literal, _refused, _state
+from tools.gas_fee_adversarial_cases import _literal, _refused, _state
 
 
 def checks(query, call, capture, record, read, manifest, fee, policy, at):

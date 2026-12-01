@@ -5,9 +5,9 @@ from datetime import UTC, timedelta
 from fractions import Fraction
 from zoneinfo import ZoneInfo
 
-from exact_values import fraction, instant
-from ppa_demo_terms import profile_terms
-from price_publication_fixture import index_binding
+from tools.exact_values import fraction, instant
+from tools.ppa_demo_terms import profile_terms
+from tools.price_publication_fixture import index_binding
 
 ZONE = ZoneInfo("America/New_York")
 
@@ -193,8 +193,8 @@ OFF = "test_product_off"
 
 
 def prepare_market(market, manifest):
-    from interval_curve_fixture import HOLIDAYS
-    from preview_fixture import M, R, identity
+    from tools.interval_curve_fixture import HOLIDAYS
+    from tools.preview_fixture import M, R, identity
 
     source_id = identity("d", 796900)
     refs = f"""INSERT INTO ref_data.locations SELECT(jsonb_populate_record(NULL::ref_data.locations,to_jsonb(r)||jsonb_build_object('code','{LOCATION}','name','Synthetic product test hub'))).* FROM ref_data.locations r WHERE(catalog_id,revision_id,code)=({R},'test_hub_a');
@@ -255,7 +255,7 @@ def actual_products(client, query, manifest, frame, product):
     from datetime import date, datetime
     from uuid import uuid4
 
-    from power_collection_fixture import Collector
+    from tools.power_collection_fixture import Collector
 
     client.call("profile", {"profile": "editor"})
     catalog = client.call("price-publications?snapshotId=" + frame["id"])

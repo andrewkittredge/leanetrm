@@ -9,22 +9,30 @@ from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from check_index_fixings import RULE
-from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
-from check_reference_editing import main
-from close_session_fixture import sql_session
-from lifecycle_calendar_fixture import check_calendar_authority, independent_calendar
-from preview_fixture import catalogue_fixture, identity, trade_booking, trading_fixture
-from preview_fixture import fixture as baseline
-from synthetic_side_calendars import all_dates_policy, side_calendar_policy
+from tools.check_futures_margin_adoption import successor_grants
+from tools.check_index_fixings import RULE
+from tools.check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from tools.check_reference_editing import main
+from tools.close_session_fixture import sql_session
+from tools.lifecycle_calendar_fixture import (
+    check_calendar_authority,
+    independent_calendar,
+)
+from tools.preview_fixture import (
+    catalogue_fixture,
+    identity,
+    trade_booking,
+    trading_fixture,
+)
+from tools.preview_fixture import fixture as baseline
+from tools.synthetic_side_calendars import all_dates_policy, side_calendar_policy
 
 
 def upgrade_checks(query, migration):
     action_upgrade_checks(query, migration)
     if migration.name != "0289_lifecycle_swap_task_sources.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     for signature in (
         "automation.create_lifecycle_job(uuid,jsonb)",
@@ -734,7 +742,7 @@ def checks(
         "PASS shared single-payment reversal: exact original choice, signed opposite amount and one restored gross balance",
         flush=True,
     )
-    from check_lifecycle_swap_net import checks as net_checks
+    from tools.check_lifecycle_swap_net import checks as net_checks
 
     net_checks(
         query,
@@ -831,7 +839,7 @@ def scheduled_checks(
     occurrence = call(
         f"SELECT security.use_market_context('{catalog}','{source}');SELECT security.use_trading_context('{catalog}','2021-01-15T08:00:00Z','2021-01-15'::date);SELECT lifecycle.swap_profile_occurrence('{catalog}','{saved['profileId']}',1);"
     )
-    from lifecycle_schedule_fixture import execute
+    from tools.lifecycle_schedule_fixture import execute
 
     claim = execute(
         query,
@@ -880,7 +888,7 @@ def scheduled_checks(
         "PASS actual scheduled swap determination: exact saved period, retained close, independent 3.5 x100 oracle, one native contribution and atomic terminal receipt",
         flush=True,
     )
-    from check_close_sweeps import swap_checks
+    from tools.check_close_sweeps import swap_checks
 
     swap_checks(
         query,

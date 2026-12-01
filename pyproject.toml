@@ -21,5 +21,3 @@ extend-ignore = ["B023"]
 
 [tool.ty.environment]
 python-version = "3.12"
-# Tests and specs import the flat scripts in tools/ by module name.
-extra-paths = ["tools"]

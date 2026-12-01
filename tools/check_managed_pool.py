@@ -9,8 +9,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from owned_process import stop_owned_group
-from preview_client import PreviewClient
+from tools.owned_process import stop_owned_group
+from tools.preview_client import PreviewClient
 
 
 class ReadBarrier:

@@ -145,7 +145,7 @@ including 545 schedule rows and 434 bindings. The prior application reread the
 same terms, physical details and PV after migration. An altered predecessor
 function also caused the upgrade to refuse atomically.
 
-`python3 tools/run_preview.py --pg-bin <pg-bin> --dotnet <dotnet> --physical-crude-check` passes against an
+`python3 -m tools.run_preview --pg-bin <pg-bin> --dotnet <dotnet> --physical-crude-check` passes against an
 owned disposable database. It covers native preview/book/reopen parity, retry
 and conflicting reuse, independent cash directions, intraday fixed-total volume,
 pre-booking historical invisibility, current grant revocation and actor-bound

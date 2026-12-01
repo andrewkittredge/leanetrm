@@ -6,10 +6,10 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from check_futures_physical_delivery import checks as physical_checks
-from check_lifecycle_scheduling import configured, fixture
-from check_reference_editing import main as native_main
-from preview_fixture import futures_brokers_sql
+from tools.check_futures_physical_delivery import checks as physical_checks
+from tools.check_lifecycle_scheduling import configured, fixture
+from tools.check_reference_editing import main as native_main
+from tools.preview_fixture import futures_brokers_sql
 
 
 def run(query, manifest, dotnet, browser, children):
@@ -111,7 +111,7 @@ def run(query, manifest, dotnet, browser, children):
             "titleSourceKey": title_key,
             "titleAt": close_at,
         }
-        from owned_lifecycle_browser import run as run_browser
+        from tools.owned_lifecycle_browser import run as run_browser
 
         run_browser(
             query,
@@ -177,7 +177,7 @@ def main():
             parser.error("An installed executable is required: " + str(path))
     os.environ["DOTNET"] = str(args.dotnet.resolve())
     if not args.no_build:
-        from owned_lifecycle_browser import build_assets
+        from tools.owned_lifecycle_browser import build_assets
 
         build_assets(args.dotnet.resolve())
     children = []

@@ -8,9 +8,15 @@ from datetime import datetime
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import RCAT, RREV, gas_purchase, held_gas_measures, trade_booking
-from synthetic_side_calendars import side_calendar_policy
+from tools.preview_client import PreviewClient, initial_frame
+from tools.preview_fixture import (
+    RCAT,
+    RREV,
+    gas_purchase,
+    held_gas_measures,
+    trade_booking,
+)
+from tools.synthetic_side_calendars import side_calendar_policy
 
 # The side kind each booked composition role is drawn as (GasTicket's role map).
 ROLE_KIND = {"physical": "physical", "consideration": "cash", "fee": "fee"}

@@ -4,8 +4,8 @@ import json
 from datetime import datetime
 from uuid import uuid4
 
-from check_blotter_valuation_status import risk_catalog, risk_request
-from preview_client import PreviewClient, initial_frame
+from tools.check_blotter_valuation_status import risk_catalog, risk_request
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run(url, query, manifest, at, trade):

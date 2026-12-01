@@ -6,7 +6,7 @@ runtime role, independently of the API's own validation."""
 from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 TERMS = [
     {

@@ -5,17 +5,17 @@ from datetime import UTC, date
 from fractions import Fraction
 from uuid import uuid4
 
-from check_ppa_bookings_http import profile_terms
-from close_session_fixture import record
-from exact_values import fraction, instant, rounded
-from synthetic_side_calendars import all_dates_policy
+from tools.check_ppa_bookings_http import profile_terms
+from tools.close_session_fixture import record
+from tools.exact_values import fraction, instant, rounded
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def prepare_discount(reference, market, security, manifest):
     """One exact native hour supports the historical discount control."""
     from datetime import datetime
 
-    from preview_fixture import CAT, REV, M, R, identity
+    from tools.preview_fixture import CAT, REV, M, R, identity
 
     manifest = deepcopy(manifest)
     code = "test_existing_close_discount_hour"
@@ -168,7 +168,7 @@ def check_floating_pair(owner, trader, query, manifest, request, due, work):
     """Existing-close scope and receipts retain both independent floating sides."""
     import json
 
-    from preview_fixture import trade_booking
+    from tools.preview_fixture import trade_booking
 
     frames = trader.call("workspace")["frames"]
     frame = next(

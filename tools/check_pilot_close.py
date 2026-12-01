@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from close_session_fixture import draft, grant, publish
-from preview_client import PreviewClient
+from tools.close_session_fixture import draft, grant, publish
+from tools.preview_client import PreviewClient
 
 
 def prepare(query, manifest):
@@ -236,9 +236,9 @@ def run_checks(url, query, manifest, psql, environment):
         "PASS durable close discovery: fresh-session navigation, workspace, calendar, exact historical alias and certified publication cutoff",
         flush=True,
     )
-    from check_market_close_frames import run_checks as check_reader
+    from tools.check_market_close_frames import run_checks as check_reader
 
     check_reader(query, manifest, psql, environment, result["id"], current["context"])
-    from check_pilot_frozen_facts import run_checks as check_frozen_facts
+    from tools.check_pilot_frozen_facts import run_checks as check_frozen_facts
 
     check_frozen_facts(query, manifest, choices)

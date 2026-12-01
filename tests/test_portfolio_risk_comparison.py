@@ -1,12 +1,9 @@
 """Replay comparison ignores only validated physical cache-work counters."""
 
-import sys
 import unittest
 from copy import deepcopy
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_portfolio_risk import financial
+from tools.check_portfolio_risk import financial
 
 
 class FinancialComparisonTests(unittest.TestCase):

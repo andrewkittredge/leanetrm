@@ -18,9 +18,9 @@ from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from owned_process import stop_owned_group
-from preview_diagnostics import print_failure_identifiers
-from preview_fixture import fixture, trading_fixture
+from tools.owned_process import stop_owned_group
+from tools.preview_diagnostics import print_failure_identifiers
+from tools.preview_fixture import fixture, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 # The sessions of the 64 a scope keeps that this process leaves free once the page-assistant checks have run: the
@@ -777,7 +777,7 @@ def main():
         parser.error(
             "Gas swing qualification requires Python assertions; run without -O or PYTHONOPTIMIZE."
         )
-    from check_standalone import main as check_standalone
+    from tools.check_standalone import main as check_standalone
 
     check_standalone()
     if args.regional_seed_check:
@@ -1219,8 +1219,8 @@ def main():
     dll = ROOT / "src/OpenEtrm.Api/bin/Debug/net10.0/OpenEtrm.Api.dll"
     if not dll.is_file() or not (ROOT / "web/dist/index.html").is_file():
         parser.error("Build the API and web assets before using --no-build")
-    from scheduler_fixture import WORKER_DLL as worker_dll
-    from scheduler_fixture import stale_worker_assemblies
+    from tools.scheduler_fixture import WORKER_DLL as worker_dll
+    from tools.scheduler_fixture import stale_worker_assemblies
 
     if scheduler_enabled and (stale := stale_worker_assemblies()):
         parser.error(
@@ -1382,11 +1382,11 @@ def main():
                 check=True,
                 timeout=60,
             )
-            from mixed_preview_fixture import fixture as mixed_fixture
+            from tools.mixed_preview_fixture import fixture as mixed_fixture
 
             reference, market, security, manifest = mixed_fixture(export)
         else:
-            from demo_date_plan import compile_plan
+            from tools.demo_date_plan import compile_plan
 
             date_plan = (
                 compile_plan(dotnet, dll, temporary)
@@ -1404,17 +1404,19 @@ def main():
                 else "2022-01-01",
             )
             if args.curve_marks_check and args.browser_check:
-                from check_curve_marks_http import add_grid_curves
+                from tools.check_curve_marks_http import add_grid_curves
 
                 market = add_grid_curves(market)
             if args.curve_eligibility_check:
-                from check_curve_eligibility import prepare as prepare_curve_eligibility
+                from tools.check_curve_eligibility import (
+                    prepare as prepare_curve_eligibility,
+                )
 
                 reference, market, manifest = prepare_curve_eligibility(
                     reference, market, manifest
                 )
             if args.gas_indexed_check:
-                from gas_indexed_fixture import add_fixture
+                from tools.gas_indexed_fixture import add_fixture
 
                 reference, market, security, manifest = add_fixture(
                     reference, market, security, manifest
@@ -1427,7 +1429,7 @@ def main():
                 or args.gas_swing_check
                 or args.gas_swing_workload_check
             ):
-                from gas_pricing_fixture import add_fixture as add_pricing_fixture
+                from tools.gas_pricing_fixture import add_fixture as add_pricing_fixture
 
                 reference, market, security, manifest = add_pricing_fixture(
                     reference,
@@ -1438,19 +1440,19 @@ def main():
                     imbalance_days=args.gas_imbalance_check,
                 )
             if args.gas_swing_workload_check:
-                from gas_swing_fixture import add_workload
+                from tools.gas_swing_fixture import add_workload
 
                 reference, market, security, manifest = add_workload(
                     reference, market, security, manifest
                 )
             if args.gas_swing_check:
-                from gas_swing_fixture import add_fixture as add_swing_fixture
+                from tools.gas_swing_fixture import add_fixture as add_swing_fixture
 
                 reference, market, security, manifest = add_swing_fixture(
                     reference, market, security, manifest
                 )
             if args.gas_billing_check:
-                from delivery_quantity_fixture import (
+                from tools.delivery_quantity_fixture import (
                     add_fixture as add_billing_swing_fixture,
                 )
 
@@ -1466,7 +1468,10 @@ def main():
                     months=(("2021-01-01", "2021-02-01"),),
                 )
             if args.gas_charges_check:
-                from check_gas_charges import add_quote_fixture, add_reference_fixture
+                from tools.check_gas_charges import (
+                    add_quote_fixture,
+                    add_reference_fixture,
+                )
 
                 reference, market, security, manifest = add_quote_fixture(
                     reference, market, security, manifest
@@ -1475,7 +1480,7 @@ def main():
                     reference, market, security, manifest
                 )
             if args.gas_delivery_quantity_check:
-                from delivery_quantity_fixture import (
+                from tools.delivery_quantity_fixture import (
                     add_fixture as add_delivery_quantity_fixture,
                 )
 
@@ -1483,7 +1488,7 @@ def main():
                     reference, market, security, manifest
                 )
             if args.gas_in_term_check:
-                from gas_in_term_fixture import add_fixture as add_in_term_fixture
+                from tools.gas_in_term_fixture import add_fixture as add_in_term_fixture
 
                 reference, market, security, manifest = add_in_term_fixture(
                     reference, market, security, manifest
@@ -1511,7 +1516,9 @@ def main():
                 crude_indexed_chain.append(migration)
                 continue
             if migration.name.startswith("0432_"):
-                from check_fact_anchor_upgrade import run_checks as physical_cash_guard
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as physical_cash_guard,
+                )
 
                 physical_cash_guard(
                     query,
@@ -1524,7 +1531,7 @@ def main():
                 args.assistant_workspace_check
                 and migration.name == "0415_assistant_page_identities.sql"
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_assistant_page_upgrade,
                 )
 
@@ -1546,18 +1553,18 @@ def main():
                 args.gas_imbalance_check
                 and migration.name == "0402_gas_imbalance_cashout.sql"
             ):
-                from check_gas_imbalance import upgrade_checks
+                from tools.check_gas_imbalance import upgrade_checks
 
                 upgrade_checks(query, migration)
             if (
                 args.structured_power_check
                 and migration.name == "0356_operating_side_composition.sql"
             ):
-                from check_operating_populated_upgrade import helper_definitions
+                from tools.check_operating_populated_upgrade import helper_definitions
 
                 operating_predecessors = helper_definitions(query)
             if migration.name == "0376_runtime_contexts.sql":
-                from check_runtime_context_reset import (
+                from tools.check_runtime_context_reset import (
                     run_checks as check_context_reset,
                 )
 
@@ -1570,7 +1577,7 @@ def main():
                 args.market_dates_check
                 and migration.name == "0373_ephemeral_calendar_context.sql"
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_calendar_scope_upgrade,
                 )
 
@@ -1585,7 +1592,9 @@ def main():
                     ),
                 )
             if args.jobs_check and migration.name == "0366_managed_risk_pool.sql":
-                from check_fact_anchor_upgrade import run_checks as check_pool_upgrade
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as check_pool_upgrade,
+                )
 
                 check_pool_upgrade(
                     query,
@@ -1602,7 +1611,7 @@ def main():
                 args.risk_pool_workload_check
                 and migration.name == "0448_pool_workload_scope.sql"
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_workload_upgrade,
                 )
 
@@ -1621,7 +1630,9 @@ def main():
                 args.risk_report_check
                 and migration.name == "0449_risk_report_chunks.sql"
             ):
-                from check_fact_anchor_upgrade import run_checks as check_report_upgrade
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as check_report_upgrade,
+                )
 
                 check_report_upgrade(
                     query,
@@ -1638,14 +1649,14 @@ def main():
                         "risk.summary(risk.jobs)": "risk.summary_inline_report(risk.jobs)",
                     },
                 )
-                from check_risk_report import check_summary_dependency
+                from tools.check_risk_report import check_summary_dependency
 
                 check_summary_dependency(query, migration)
             if migration.name in (
                 "0363_batched_close_source_visibility.sql",
                 "0364_shared_hidden_day_admission.sql",
             ):
-                from check_market_dates_upgrade import (
+                from tools.check_market_dates_upgrade import (
                     run_checks as check_market_dates_upgrade,
                 )
 
@@ -1654,7 +1665,7 @@ def main():
                 "0339_assistant_installation_prompts.sql",
                 "0340_assistant_requested_context.sql",
             ):
-                from check_assistant_prompt_upgrade import (
+                from tools.check_assistant_prompt_upgrade import (
                     run_checks as check_assistant_prompt_upgrade,
                 )
 
@@ -1663,11 +1674,13 @@ def main():
                 args.scheduled_swap_check
                 and migration.name == "0297_retained_swap_schedule_reads.sql"
             ):
-                from check_retained_swap_schedule_reads import predecessor_readers
+                from tools.check_retained_swap_schedule_reads import predecessor_readers
 
                 predecessor_readers(query)
             if migration.name.startswith(("0228_", "0229_")):
-                from check_fact_anchor_upgrade import run_checks as check_point_upgrade
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as check_point_upgrade,
+                )
 
                 point_signatures = (
                     "security.materialize_gas_setup(uuid,uuid)",
@@ -1687,7 +1700,7 @@ def main():
                     signatures=point_signatures if point else cash_signatures,
                 )
             if migration.name == "0238_selected_observation_event_probes.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_observation_event_upgrade,
                 )
 
@@ -1701,23 +1714,27 @@ def main():
                     ),
                 )
             if migration.name == "0203_assistant_presentation_controls.sql":
-                from check_assistant_presentation_upgrade import (
+                from tools.check_assistant_presentation_upgrade import (
                     run_checks as check_presentation_upgrade,
                 )
 
                 check_presentation_upgrade(query, migration)
             if migration.name == "0216_in_term_gas_lifecycle.sql":
-                from check_gas_in_term import upgrade_checks as check_in_term_upgrade
+                from tools.check_gas_in_term import (
+                    upgrade_checks as check_in_term_upgrade,
+                )
 
                 check_in_term_upgrade(query, migration)
             if (
                 migration.name == "0401_curve_mark_editor.sql"
                 and args.curve_marks_check
             ):
-                from check_curve_marks import check_upgrade_overlap
+                from tools.check_curve_marks import check_upgrade_overlap
 
                 check_upgrade_overlap(query, migration)
-                from check_fact_anchor_upgrade import run_checks as check_curve_upgrade
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as check_curve_upgrade,
+                )
 
                 check_curve_upgrade(
                     query,
@@ -1732,7 +1749,7 @@ def main():
                 migration.name == "0406_gas_daily_entry_billing.sql"
                 and args.gas_billing_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_billing_entry_upgrade,
                 )
 
@@ -1749,7 +1766,7 @@ def main():
                 migration.name == "0407_gas_billing_lifecycle.sql"
                 and args.gas_billing_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_billing_lifecycle_upgrade,
                 )
 
@@ -1768,7 +1785,7 @@ def main():
                 migration.name == "0408_gas_billing_schedule.sql"
                 and args.gas_billing_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_billing_schedule_upgrade,
                 )
 
@@ -1790,7 +1807,7 @@ def main():
                 migration.name == "0410_gas_billing_enrollments.sql"
                 and args.gas_billing_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_billing_enrollment_upgrade,
                 )
 
@@ -1807,7 +1824,7 @@ def main():
             if migration.name == "0412_gas_indexed_billing.sql" and (
                 args.gas_billing_check or args.gas_pricing_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_indexed_billing_upgrade,
                 )
 
@@ -1827,7 +1844,7 @@ def main():
                 migration.name == "0400_gas_charge_boundaries.sql"
                 and args.gas_charges_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_boundary_upgrade,
                 )
 
@@ -1846,7 +1863,9 @@ def main():
                 migration.name == "0399_gas_charge_entries.sql"
                 and args.gas_charges_check
             ):
-                from check_fact_anchor_upgrade import run_checks as check_charge_upgrade
+                from tools.check_fact_anchor_upgrade import (
+                    run_checks as check_charge_upgrade,
+                )
 
                 check_charge_upgrade(
                     query,
@@ -1865,7 +1884,7 @@ def main():
                 migration.name == "0395_joint_volatility_shifts.sql"
                 and args.gas_exercise_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_volatility_upgrade,
                 )
 
@@ -1883,7 +1902,7 @@ def main():
                 migration.name == "0392_gas_exercise_rights.sql"
                 and args.gas_exercise_check
             ):
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_exercise_upgrade,
                 )
 
@@ -1897,56 +1916,56 @@ def main():
                     ),
                 )
             if migration.name == "0391_gas_pricing_entries.sql":
-                from check_gas_pricing import (
+                from tools.check_gas_pricing import (
                     upgrade_checks as check_gas_pricing_upgrade,
                 )
 
                 check_gas_pricing_upgrade(query, migration)
             if migration.name == "0390_gas_delivery_quantity_valuation.sql":
-                from check_gas_delivery_quantity import (
+                from tools.check_gas_delivery_quantity import (
                     upgrade_checks as check_delivery_quantity_upgrade,
                 )
 
                 check_delivery_quantity_upgrade(query, migration)
             if migration.name == "0221_facility_choices_set_based.sql":
-                from check_facility_quantity_ledger import (
+                from tools.check_facility_quantity_ledger import (
                     upgrade_checks as check_facility_choices_upgrade,
                 )
 
                 check_facility_choices_upgrade(query, migration)
             if migration.name == "0210_indexed_gas_consideration.sql":
-                from check_gas_index_upgrade import (
+                from tools.check_gas_index_upgrade import (
                     run_checks as check_gas_index_upgrade,
                 )
 
                 check_gas_index_upgrade(query, migration)
             if migration.name == "0209_gas_trade_amendments.sql":
-                from check_gas_amendment_upgrade import (
+                from tools.check_gas_amendment_upgrade import (
                     run_checks as check_gas_amendment_upgrade,
                 )
 
                 check_gas_amendment_upgrade(query, migration)
             if migration.name == "0208_multimonth_gas_booking.sql":
-                from check_multimonth_gas_upgrade import (
+                from tools.check_multimonth_gas_upgrade import (
                     run_checks as check_multimonth_gas_upgrade,
                 )
 
                 check_multimonth_gas_upgrade(query, migration)
             if migration.name == "0201_shared_curve_price_queries.sql":
-                from check_curve_binding_upgrade import (
+                from tools.check_curve_binding_upgrade import (
                     run_checks as check_curve_binding_upgrade,
                 )
 
                 check_curve_binding_upgrade(query, migration)
             if migration.name == "0200_curve_delivery_splice.sql":
-                from check_curve_splice_upgrade import (
+                from tools.check_curve_splice_upgrade import (
                     run_checks as check_curve_splice_upgrade,
                 )
 
                 check_curve_splice_upgrade(query, migration)
             if migration.name == "0252_contract_observation_nodes.sql":
-                from check_contract_observation_upgrade import populated_checks
-                from check_contract_observation_upgrade import (
+                from tools.check_contract_observation_upgrade import populated_checks
+                from tools.check_contract_observation_upgrade import (
                     run_checks as check_contract_observation_upgrade,
                 )
 
@@ -1954,7 +1973,7 @@ def main():
                 if args.contract_observation_curve_check:
                     populated_checks(query, migration, manifest)
             if migration.name == "0332_calendar_publication_certification.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_calendar_certification_upgrade,
                 )
 
@@ -1970,7 +1989,7 @@ def main():
                     ),
                 )
             if migration.name == "0333_collection_operating_clock.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_operating_clock_upgrade,
                 )
 
@@ -1985,7 +2004,7 @@ def main():
                     ),
                 )
             if migration.name == "0331_published_clock_consumers.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_clock_consumer_upgrade,
                 )
 
@@ -2000,7 +2019,7 @@ def main():
                 args.lng_cargo_check
                 and migration.name == "0176_lng_cargo_references.sql"
             ):
-                from check_lng_upgrade import run_checks as check_lng_upgrade
+                from tools.check_lng_upgrade import run_checks as check_lng_upgrade
 
                 check_lng_upgrade(
                     query,
@@ -2016,20 +2035,22 @@ def main():
             if migration.name.endswith(
                 ("_operating_policies.sql", "_access_policy_consumers.sql")
             ):
-                from check_settings_upgrade import run_checks as check_settings_upgrade
+                from tools.check_settings_upgrade import (
+                    run_checks as check_settings_upgrade,
+                )
 
                 check_settings_upgrade(query, migration)
             if (
                 args.assistant_check or args.provider_adapters_check
             ) and migration.name == "0105_model_identifier_policy.sql":
-                from check_model_versions import check_identifier_policy_upgrade
+                from tools.check_model_versions import check_identifier_policy_upgrade
 
                 check_identifier_policy_upgrade(query, migration.read_text())
             if args.connected_portfolio_check and migration.name in (
                 "0080_connected_recipe_weights.sql",
                 "0081_connected_risk_axes.sql",
             ):
-                from check_curve_cutover import run_checks as check_curve_cutover
+                from tools.check_curve_cutover import run_checks as check_curve_cutover
 
                 check_curve_cutover(
                     query,
@@ -2039,7 +2060,9 @@ def main():
                     migration.name[:4],
                 )
             if args.close_risk_check and migration.name == "0094_close_book_risk.sql":
-                from check_close_risk_upgrade import run_checks as check_risk_upgrade
+                from tools.check_close_risk_upgrade import (
+                    run_checks as check_risk_upgrade,
+                )
 
                 check_risk_upgrade(
                     query,
@@ -2056,7 +2079,7 @@ def main():
                 args.execution_check
                 and migration.name == "0040_futures_execution_policies.sql"
             ):
-                from check_futures_policy_upgrade import (
+                from tools.check_futures_policy_upgrade import (
                     run_checks as check_policy_upgrade,
                 )
 
@@ -2069,21 +2092,23 @@ def main():
                     migration.read_text(),
                 )
             if args.assistant_check and migration.name == "0051_model_catalog.sql":
-                from check_model_catalog import check_upgrade as check_catalog_upgrade
+                from tools.check_model_catalog import (
+                    check_upgrade as check_catalog_upgrade,
+                )
 
                 check_catalog_upgrade(query, migration.read_text())
             if (
                 args.assistant_check
                 and migration.name == "0053_model_cache_read_rule.sql"
             ):
-                from check_model_catalog import check_rule_upgrade
+                from tools.check_model_catalog import check_rule_upgrade
 
                 check_rule_upgrade(query, migration.read_text())
             if (
                 args.assistant_check
                 and migration.name == "0058_provider_qualification.sql"
             ):
-                from check_model_qualification import (
+                from tools.check_model_qualification import (
                     check_upgrade as check_qualification_upgrade,
                 )
 
@@ -2092,88 +2117,94 @@ def main():
                 args.assistant_check
                 and migration.name == "0059_model_display_name_rule.sql"
             ):
-                from check_model_catalog import check_name_rule_upgrade
+                from tools.check_model_catalog import check_name_rule_upgrade
 
                 check_name_rule_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0060_model_versions.sql":
-                from check_model_versions import check_upgrade as check_versions_upgrade
+                from tools.check_model_versions import (
+                    check_upgrade as check_versions_upgrade,
+                )
 
                 check_versions_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0061_directory_efforts.sql":
-                from check_model_versions import check_directory_upgrade
+                from tools.check_model_versions import check_directory_upgrade
 
                 check_directory_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0062_provider_tests.sql":
-                from check_provider_tests import check_upgrade as check_tests_upgrade
+                from tools.check_provider_tests import (
+                    check_upgrade as check_tests_upgrade,
+                )
 
                 check_tests_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0064_directory_tests.sql":
-                from check_provider_tests import (
+                from tools.check_provider_tests import (
                     check_directory_upgrade as check_tests_directory_upgrade,
                 )
 
                 check_tests_directory_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0065_worker_start_time.sql":
-                from check_provider_tests import check_start_upgrade
+                from tools.check_provider_tests import check_start_upgrade
 
                 check_start_upgrade(query, migration.read_text())
             if (
                 args.assistant_check
                 and migration.name == "0066_agent_administration.sql"
             ):
-                from check_agent_administration import (
+                from tools.check_agent_administration import (
                     check_upgrade as check_agents_upgrade,
                 )
 
                 check_agents_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0068_agent_grants.sql":
-                from check_agent_grants import check_upgrade as check_grants_upgrade
+                from tools.check_agent_grants import (
+                    check_upgrade as check_grants_upgrade,
+                )
 
                 check_grants_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0069_agent_turns.sql":
-                from check_agent_turns import check_upgrade as check_turns_upgrade
+                from tools.check_agent_turns import check_upgrade as check_turns_upgrade
 
                 check_turns_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0071_admitted_asks.sql":
-                from check_agent_turns import check_admitted_upgrade
+                from tools.check_agent_turns import check_admitted_upgrade
 
                 check_admitted_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0072_tool_steps.sql":
-                from check_agent_turns import check_steps_upgrade
+                from tools.check_agent_turns import check_steps_upgrade
 
                 check_steps_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0075_model_usage.sql":
-                from check_model_usage import check_upgrade as check_usage_upgrade
+                from tools.check_model_usage import check_upgrade as check_usage_upgrade
 
                 check_usage_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0078_turn_stream.sql":
-                from check_agent_turns import check_stream_upgrade
+                from tools.check_agent_turns import check_stream_upgrade
 
                 check_stream_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0079_workspace_grants.sql":
-                from check_agent_grants import check_workspace_upgrade
+                from tools.check_agent_grants import check_workspace_upgrade
 
                 check_workspace_upgrade(query, migration.read_text())
             if (
                 args.assistant_check
                 and migration.name == "0089_curve_agent_proposals.sql"
             ):
-                from check_agent_turns import check_curve_proposals_upgrade
+                from tools.check_agent_turns import check_curve_proposals_upgrade
 
                 check_curve_proposals_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0119_agent_job_reads.sql":
-                from check_agent_turns import check_job_reads_upgrade
+                from tools.check_agent_turns import check_job_reads_upgrade
 
                 check_job_reads_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0086_navigation_targets.sql":
-                from check_agent_turns import check_navigation_upgrade
+                from tools.check_agent_turns import check_navigation_upgrade
 
                 check_navigation_upgrade(query, migration.read_text())
             if (
                 args.assistant_check
                 and migration.name == "0087_hosted_turn_sessions.sql"
             ):
-                from check_agent_turns import check_hosted_upgrade
+                from tools.check_agent_turns import check_hosted_upgrade
 
                 check_hosted_upgrade(query, migration.read_text())
             if (
@@ -2182,10 +2213,10 @@ def main():
                 and not (args.exchange_check or args.cash_pnl_check)
                 and migration.name == "0052_unambiguous_discount_defaults.sql"
             ):
-                from check_discount_default_upgrade import (
+                from tools.check_discount_default_upgrade import (
                     run_checks as check_default_upgrade,
                 )
-                from swap_fixture import fixture as swap_fixture
+                from tools.swap_fixture import fixture as swap_fixture
 
                 check_default_upgrade(
                     query,
@@ -2199,14 +2230,14 @@ def main():
                     migration.read_text(),
                 )
             if args.assistant_check and migration.name == "0120_agent_read_limit.sql":
-                from check_agent_administration import check_read_limit_upgrade
+                from tools.check_agent_administration import check_read_limit_upgrade
 
                 check_read_limit_upgrade(query, migration.read_text())
             if (
                 args.monte_carlo_risk_check
                 and migration.name == "0193_hybrid_monte_carlo.sql"
             ):
-                from check_hybrid_monte_carlo_risk import (
+                from tools.check_hybrid_monte_carlo_risk import (
                     upgrade_checks as check_hybrid_upgrade,
                 )
 
@@ -2215,21 +2246,25 @@ def main():
                 args.monte_carlo_risk_check
                 and migration.name == "0192_pca_hybrid_fallback_consent.sql"
             ):
-                from check_pca_hybrid_risk_db import upgrade_checks as check_pca_upgrade
+                from tools.check_pca_hybrid_risk_db import (
+                    upgrade_checks as check_pca_upgrade,
+                )
 
                 check_pca_upgrade(query, migration.read_text(), consent=True)
             if (
                 args.monte_carlo_risk_check
                 and migration.name == "0191_pca_hybrid_risk.sql"
             ):
-                from check_pca_hybrid_risk_db import upgrade_checks as check_pca_upgrade
+                from tools.check_pca_hybrid_risk_db import (
+                    upgrade_checks as check_pca_upgrade,
+                )
 
                 check_pca_upgrade(query, migration.read_text())
             if (
                 args.monte_carlo_risk_check
                 and migration.name == "0190_monte_carlo_risk.sql"
             ):
-                from check_monte_carlo_risk_db import (
+                from tools.check_monte_carlo_risk_db import (
                     upgrade_checks as check_monte_carlo_upgrade,
                 )
 
@@ -2238,7 +2273,7 @@ def main():
                 args.historical_risk_check
                 and migration.name == "0189_historical_risk.sql"
             ):
-                from check_historical_risk_db import (
+                from tools.check_historical_risk_db import (
                     upgrade_checks as check_historical_upgrade,
                 )
 
@@ -2247,19 +2282,21 @@ def main():
                 args.assistant_check
                 and migration.name == "0121_agent_history_window.sql"
             ):
-                from check_agent_administration import check_history_window_upgrade
+                from tools.check_agent_administration import (
+                    check_history_window_upgrade,
+                )
 
                 check_history_window_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0122_pin_turn_bound.sql":
-                from check_agent_turns import check_pin_bound_upgrade
+                from tools.check_agent_turns import check_pin_bound_upgrade
 
                 check_pin_bound_upgrade(query, migration.read_text())
             if args.assistant_check and migration.name == "0128_agent_curve_drafts.sql":
-                from check_agent_turns import check_curve_drafts_upgrade
+                from tools.check_agent_turns import check_curve_drafts_upgrade
 
                 check_curve_drafts_upgrade(query, migration.read_text())
             if args.check and migration.name == "0116_remove_unused_cash_rounding.sql":
-                from check_cash_rounding_retirement import (
+                from tools.check_cash_rounding_retirement import (
                     run_checks as check_cash_retirement,
                 )
 
@@ -2268,7 +2305,7 @@ def main():
                 args.physical_gas_check
                 and migration.name == "0142_physical_gas_bookings.sql"
             ):
-                from check_gas_upgrade import run_checks as check_gas_upgrade
+                from tools.check_gas_upgrade import run_checks as check_gas_upgrade
 
                 check_gas_upgrade(
                     query,
@@ -2281,29 +2318,29 @@ def main():
                     ],
                 )
             if args.check and migration.name == "0204_exact_observation_reads.sql":
-                from check_exact_pin_upgrade import (
+                from tools.check_exact_pin_upgrade import (
                     run_checks as check_exact_pin_upgrade,
                 )
 
                 check_exact_pin_upgrade(query, migration)
             if args.check and migration.name == "0211_selected_observation_facts.sql":
-                from check_observation_fact_upgrade import (
+                from tools.check_observation_fact_upgrade import (
                     run_checks as check_observation_fact_upgrade,
                 )
 
                 check_observation_fact_upgrade(query, migration)
             if args.check and migration.name == "0215_rolling_rate_curves.sql":
-                from check_rate_cutover import run_checks as check_rate_cutover
+                from tools.check_rate_cutover import run_checks as check_rate_cutover
 
                 check_rate_cutover(query, [reference, market, security], migration)
             if args.check and migration.name == "0223_bounded_fact_anchor_reads.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_fact_anchor_upgrade,
                 )
 
                 check_fact_anchor_upgrade(query, migration)
             if args.check and migration.name == "0225_bounded_observation_matching.sql":
-                from check_fact_anchor_upgrade import (
+                from tools.check_fact_anchor_upgrade import (
                     run_checks as check_close_pin_upgrade,
                 )
 
@@ -2311,77 +2348,77 @@ def main():
                     query, migration, number="0225", guard="close_pin_upgrade"
                 )
             if args.check and migration.name == "0226_publication_price_resolution.sql":
-                from check_publication_resolution_upgrade import (
+                from tools.check_publication_resolution_upgrade import (
                     run_checks as check_publication_resolution_upgrade,
                 )
 
                 check_publication_resolution_upgrade(query, migration)
             query(migration.read_text())
-        from native_read_transport import NativeReadTransport
+        from tools.native_read_transport import NativeReadTransport
 
         native_inputs = temporary / "native-read-inputs.json"
         transport = NativeReadTransport(native_inputs)
         env["OPENETRM_NATIVE_CHECK_INPUTS"] = str(native_inputs)
         query.read_sources = transport.sources
         if args.ephemeral_context_check:
-            from check_ephemeral_contexts import check_schema
+            from tools.check_ephemeral_contexts import check_schema
 
             check_schema(query)
         if args.example == "standard" and (
             args.structured_power_check or args.inventory_access_check or not args.check
         ):
-            from rec_fixture import extend as extend_rec
+            from tools.rec_fixture import extend as extend_rec
 
             reference, market, security, manifest = extend_rec(
                 reference, market, security, manifest
             )
         if args.check:
-            from check_whole_term_swap_schema import (
+            from tools.check_whole_term_swap_schema import (
                 run_checks as check_whole_term_swap_schema,
             )
 
             check_whole_term_swap_schema(query)
-            from check_ppa_side_schedule_schema import (
+            from tools.check_ppa_side_schedule_schema import (
                 run_checks as check_ppa_side_schedule_schema,
             )
 
             check_ppa_side_schedule_schema(query)
-            from check_retained_side_schedules import (
+            from tools.check_retained_side_schedules import (
                 run_checks as check_retained_side_schedules,
             )
 
             check_retained_side_schedules(query)
-            from check_booked_side_programs import (
+            from tools.check_booked_side_programs import (
                 run_schema_checks as check_booked_program_schema,
             )
 
             check_booked_program_schema(query)
         if args.physical_crude_check or args.physical_assistant_check:
-            from crude_fixture import prepare as prepare_crude
+            from tools.crude_fixture import prepare as prepare_crude
 
             reference, market, manifest = prepare_crude(
                 reference, market, manifest, indexed=args.indexed_crude_check
             )
             if args.crude_setup_check or args.indexed_crude_check:
-                from crude_fixture import prepare_delivery
+                from tools.crude_fixture import prepare_delivery
 
                 market, manifest = prepare_delivery(market, manifest)
-                from crude_fixture import DELIVERY_CATALOG, UNRELATED_CATALOG
-                from preview_fixture import TENANT, WORKSPACE
+                from tools.crude_fixture import DELIVERY_CATALOG, UNRELATED_CATALOG
+                from tools.preview_fixture import TENANT, WORKSPACE
 
                 # These catalogs are created in the later delivery-market phase.
                 market += f"\nINSERT INTO security.reference_catalog_scopes VALUES('{DELIVERY_CATALOG}','{TENANT}','{WORKSPACE}','owner');"
                 market += f"\nINSERT INTO security.reference_catalog_scopes VALUES('{UNRELATED_CATALOG}','{TENANT}','{WORKSPACE}','owner');"
         if args.lng_cargo_check:
-            from lng_fixture import prepare as prepare_lng
+            from tools.lng_fixture import prepare as prepare_lng
 
             reference, market, manifest = prepare_lng(reference, market, manifest)
         if args.execution_check:
-            from check_futures_execution import prepare as prepare_execution
+            from tools.check_futures_execution import prepare as prepare_execution
 
             reference, market, manifest = prepare_execution(reference, market, manifest)
         if args.index_fixing_check:
-            from check_index_fixings import prepare as prepare_index_fixings
+            from tools.check_index_fixings import prepare as prepare_index_fixings
 
             reference, market, manifest = prepare_index_fixings(
                 reference, market, manifest
@@ -2399,13 +2436,13 @@ def main():
             or args.blotter_stream_benchmark
             or args.blotter_stage_benchmark
         ):
-            from interval_curve_fixture import prepare as prepare_interval_curves
+            from tools.interval_curve_fixture import prepare as prepare_interval_curves
 
             reference, market, security, manifest = prepare_interval_curves(
                 reference, market, security, manifest
             )
         if args.power_flat_check:
-            from check_power_output_settlement import (
+            from tools.check_power_output_settlement import (
                 prepare as prepare_power_output_settlement,
             )
 
@@ -2421,13 +2458,13 @@ def main():
             or args.blotter_stream_benchmark
             or args.blotter_stage_benchmark
         ):
-            from ppa_fixture import prepare as prepare_ppa
+            from tools.ppa_fixture import prepare as prepare_ppa
 
             reference, market, security, manifest = prepare_ppa(
                 reference, market, security, manifest
             )
             if not args.check:
-                from seed_preview_positions import EXECUTIONS
+                from tools.seed_preview_positions import EXECUTIONS
 
                 demo_instants = {day + "T16:00:00" for day, *_ in EXECUTIONS}
                 manifest["frames"] = [
@@ -2445,13 +2482,13 @@ def main():
             or args.blotter_stream_benchmark
             or args.blotter_stage_benchmark
         ):
-            from ppa_bookings_fixture import prepare as prepare_ppa_bookings
+            from tools.ppa_bookings_fixture import prepare as prepare_ppa_bookings
 
             reference, market, security, manifest = prepare_ppa_bookings(
                 reference, market, security, manifest
             )
             if args.close_risk_check:
-                from close_risk_fixture import prepare as prepare_close_risk
+                from tools.close_risk_fixture import prepare as prepare_close_risk
 
                 reference, market, security, manifest = prepare_close_risk(
                     reference, market, security, manifest
@@ -2465,7 +2502,7 @@ def main():
             or args.market_dates_check
             or args.valuation_status_check
         ):
-            from custom_curve_fixture import prepare as prepare_custom_curves
+            from tools.custom_curve_fixture import prepare as prepare_custom_curves
 
             reference, market, manifest = prepare_custom_curves(
                 reference,
@@ -2474,14 +2511,14 @@ def main():
                 daily_lifecycle=args.connected_portfolio_check,
             )
             if args.contract_observation_curve_check:
-                from crude_formula_fixture import prepare as prepare_crude_formula
+                from tools.crude_formula_fixture import prepare as prepare_crude_formula
 
                 market, manifest = prepare_crude_formula(market, manifest)
         if args.hosted_check:
-            from provision_hosted import prepare as prepare_hosted
+            from tools.provision_hosted import prepare as prepare_hosted
 
             prepared = temporary / "fresh-pilot-check"
-            from preview_fixture import installed_tzdb
+            from tools.preview_fixture import installed_tzdb
 
             source_id, job_id = str(uuid4()), str(uuid4())
             collection = {
@@ -2591,46 +2628,46 @@ def main():
             or args.monte_carlo_risk_check
             or args.risk_pool_workload_check
         ):
-            from factor_history_fixture import calendar as history_calendar
+            from tools.factor_history_fixture import calendar as history_calendar
 
             reference = history_calendar(reference, manifest)
         query(reference)
         if args.power_actual_check:
-            from check_power_actual_storage import prepare_market
+            from tools.check_power_actual_storage import prepare_market
 
             market = prepare_market(market, manifest)
-            from check_power_publication_http import (
+            from tools.check_power_publication_http import (
                 prepare_market as prepare_publication_market,
             )
 
             market = prepare_publication_market(market, manifest)
         if args.interval_series_check:
-            from check_interval_series_http import (
+            from tools.check_interval_series_http import (
                 prepare_market as prepare_interval_series,
             )
 
             market = prepare_interval_series(market, manifest)
         if args.scheduled_swap_check:
-            from check_scheduled_swaps import prepare as prepare_scheduled
+            from tools.check_scheduled_swaps import prepare as prepare_scheduled
 
             market = prepare_scheduled(market, manifest)
         if args.close_out_drafts_check:
-            from check_close_out_drafts import prepare as prepare_close_out_drafts
+            from tools.check_close_out_drafts import prepare as prepare_close_out_drafts
 
             market = prepare_close_out_drafts(market, manifest)
         if args.price_authoring_check:
-            from check_price_publication_http import (
+            from tools.check_price_publication_http import (
                 prepare_market as prepare_publication_market,
             )
 
             market = prepare_publication_market(market, manifest)
-            from check_publication_release_pricing import (
+            from tools.check_publication_release_pricing import (
                 prepare_market as prepare_release_market,
             )
 
             market = prepare_release_market(market, manifest)
         if args.example == "standard":
-            from preview_fixture import clock_capture_request, installed_tzdb
+            from tools.preview_fixture import clock_capture_request, installed_tzdb
 
             clock_request = temporary / "clock-captures.json"
             clock_sql = temporary / "clock-captures.sql"
@@ -2667,11 +2704,11 @@ def main():
             if marker not in market:
                 raise RuntimeError("Synthetic reference sealing point is missing")
             market = market.replace(marker, clock_sql.read_text() + marker, 1)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         before_seal = None
         if args.contract_dates_check:
-            from contract_curve_fixture import verify_admissions
+            from tools.contract_curve_fixture import verify_admissions
 
             before_seal = lambda: query(
                 verify_admissions(
@@ -2700,7 +2737,7 @@ def main():
             if key in manifest
         }
         if args.example == "standard":
-            from swap_fixture import fixture as swap_fixture
+            from tools.swap_fixture import fixture as swap_fixture
 
             # The valuation-status check reads the last custom-curve close, at which the daily bundle publishes.
             swap_market, swap_manifest = swap_fixture(
@@ -2718,7 +2755,7 @@ def main():
                 else "2020-01-01",
             )
             if args.index_fixing_check:
-                from check_swap_settlement_selection import prepare_daily
+                from tools.check_swap_settlement_selection import prepare_daily
 
                 swap_market = prepare_daily(swap_market, swap_manifest)
             load_market(query, swap_market, "", manifest)
@@ -2746,7 +2783,7 @@ def main():
             if args.crude_setup_check:
                 manifest["inputMarkets"].append(manifest.pop("crudeMarket"))
             if args.factor_swap_check:
-                from factor_swap_fixture import prepare as prepare_factor
+                from tools.factor_swap_fixture import prepare as prepare_factor
 
                 prepare_factor(manifest)
         if security:
@@ -2773,24 +2810,24 @@ def main():
             or args.monte_carlo_risk_check
             or args.risk_pool_workload_check
         ):
-            from factor_history_fixture import seed as seed_history
+            from tools.factor_history_fixture import seed as seed_history
 
             seed_history(query, manifest)
             if gas_demo and not args.physical_assistant_check:
-                from seed_gas_basis_demo import history_frames
+                from tools.seed_gas_basis_demo import history_frames
 
                 history_frames(query, manifest)
         if args.hosted_check:
-            from check_hosted_auth import run_checks as check_hosted_auth
+            from tools.check_hosted_auth import run_checks as check_hosted_auth
 
             check_hosted_auth(query, manifest)
-            from check_power_import import run_checks as check_power_import
+            from tools.check_power_import import run_checks as check_power_import
 
             check_power_import(query, manifest, dotnet, temporary, env)
-        from preview_fixture import catalogue_fixture
+        from tools.preview_fixture import catalogue_fixture
 
         if args.exchange_check or args.with_exchange or args.scheduler_check:
-            from exchange_fixture import fixture as exchange_fixture
+            from tools.exchange_fixture import fixture as exchange_fixture
 
             er, em, es, et, exchange_manifest = exchange_fixture(ROOT)
             query(er)
@@ -2811,18 +2848,18 @@ def main():
             )
             (temporary / "exchange-manifest.json").chmod(0o600)
             if args.exchange_check:
-                from check_futures_option_storage import (
+                from tools.check_futures_option_storage import (
                     run_checks as check_futures_option_storage,
                 )
 
                 check_futures_option_storage(query, exchange_manifest)
                 # Commits surface revisions, publications and contexts into the exchange catalog: later checks that count publications depend on running after it.
-                from check_vol_surface_storage import (
+                from tools.check_vol_surface_storage import (
                     run_checks as check_vol_surface_storage,
                 )
 
                 check_vol_surface_storage(query, exchange_manifest)
-        from preview_fixture import example_products
+        from tools.preview_fixture import example_products
 
         # The interactive example covers only the products it already books. New facility
         # business needs the user's own agreement and credit decisions.
@@ -2858,21 +2895,21 @@ def main():
             or args.blotter_stream_benchmark
             or args.blotter_stage_benchmark
         ):
-            from ppa_bookings_fixture import trading as ppa_benchmark_books
+            from tools.ppa_bookings_fixture import trading as ppa_benchmark_books
 
             query(ppa_benchmark_books(manifest["catalogId"]))
         if args.ppa_bookings_check:
-            from ppa_revision_fixture import install as install_ppa_revisions
+            from tools.ppa_revision_fixture import install as install_ppa_revisions
 
             install_ppa_revisions(query, manifest)
         if args.power_actual_check:
-            from check_power_actual_storage import (
+            from tools.check_power_actual_storage import (
                 run_checks as check_power_actual_storage,
             )
 
             check_power_actual_storage(query, manifest)
         if args.interval_curves_check:
-            from check_interval_curves_storage import (
+            from tools.check_interval_curves_storage import (
                 run_checks as check_interval_curves_storage,
             )
 
@@ -2880,7 +2917,7 @@ def main():
         # The close-risk fixture has a contemporary definition period; the
         # unchanged temporal baseline runs separately in --ppa-bookings-check.
         if args.ppa_bookings_check and not args.close_risk_check:
-            from check_pre_retention_storage import ppa as check_ppa_raw_admission
+            from tools.check_pre_retention_storage import ppa as check_ppa_raw_admission
 
             check_ppa_raw_admission(
                 query,
@@ -2897,23 +2934,25 @@ def main():
                 manifest,
             )
         if args.ppa_check:
-            from check_settlement_preview import prepare as prepare_settlement_preview
+            from tools.check_settlement_preview import (
+                prepare as prepare_settlement_preview,
+            )
 
             manifest = prepare_settlement_preview(manifest)
-            from check_ppa_storage import run_checks as check_ppa_storage
+            from tools.check_ppa_storage import run_checks as check_ppa_storage
 
             check_ppa_storage(query, manifest)
-            from check_meter_finality import run_checks as check_meter_finality
+            from tools.check_meter_finality import run_checks as check_meter_finality
 
             check_meter_finality(query, manifest, psql, env, dotnet, temporary)
         if args.interval_series_check:
-            from check_interval_series_storage import (
+            from tools.check_interval_series_storage import (
                 run_checks as check_interval_series_storage,
             )
 
             check_interval_series_storage(query, manifest, psql, env)
         if args.index_fixing_check:
-            from check_index_fixing_upgrade import (
+            from tools.check_index_fixing_upgrade import (
                 run_checks as check_index_fixing_upgrade,
             )
 
@@ -2976,7 +3015,9 @@ def main():
                 )
             )
         if args.factor_swap_check:
-            from check_factor_swap_upgrade import run_checks as check_factor_upgrade
+            from tools.check_factor_swap_upgrade import (
+                run_checks as check_factor_upgrade,
+            )
 
             check_factor_upgrade(query, psql, env, ROOT)
         if (
@@ -2988,7 +3029,7 @@ def main():
                 or args.ephemeral_context_check
             )
         ):
-            from check_trade_revision_upgrade import run_checks as check_upgrade
+            from tools.check_trade_revision_upgrade import run_checks as check_upgrade
 
             legacy_reference, legacy_market, legacy_security, _ = fixture(
                 ROOT, current_schema=False
@@ -3007,20 +3048,20 @@ def main():
                 manifest,
             )
         if args.jobs_check:
-            from check_jobs_http import prepare as prepare_jobs
+            from tools.check_jobs_http import prepare as prepare_jobs
 
             prepare_jobs(query, manifest)
         if args.with_regional_seed:
-            from regional_seed import install as install_regional
+            from tools.regional_seed import install as install_regional
 
             if args.regional_seed_check:
-                from check_regional_seed import prepare as prepare_regional
+                from tools.check_regional_seed import prepare as prepare_regional
 
                 reference_demo = prepare_regional(query, manifest)
             else:
                 reference_demo = install_regional(query, manifest)
         elif args.reference_demo_check:
-            from reference_demo_fixture import install as install_reference_demo
+            from tools.reference_demo_fixture import install as install_reference_demo
 
             reference_demo = install_reference_demo(query, manifest)
             # One owned test date deliberately has no admitted demo input frame.
@@ -3056,7 +3097,7 @@ def main():
                 )
             )
         # Only recorded closes are closes (D334): the built-in frames are recorded as synthetic session closes.
-        from seed_session_closes import seed as seed_session_closes
+        from tools.seed_session_closes import seed as seed_session_closes
 
         # The aligned-history check reads a correction through a working frame of its day, which a close's exact pins never take.
         # Generation and normalized close reports qualify their one-definition profiles separately.
@@ -3099,7 +3140,7 @@ def main():
             query, manifest, working=working_days, input_markets=close_inputs
         )
         if swing_chain:
-            from check_gas_swing_upgrade import install_chain
+            from tools.check_gas_swing_upgrade import install_chain
 
             # Both databases start at the committed published prefix with the same synthetic inputs and receipts.
             query("CREATE DATABASE preview_swing_0402 TEMPLATE postgres")
@@ -3170,7 +3211,7 @@ def main():
         ):
             # Provider tests reach a loopback fake provider through the check endpoint, and every proxy
             # setting names a trap that no request may reach (docs/ai-assistant.md §5.2, §13).
-            from fake_model_provider import FakeProvider, Trap
+            from tools.fake_model_provider import FakeProvider, Trap
 
             fake_provider, proxy_trap = FakeProvider(), Trap()
             api_env = {
@@ -3196,7 +3237,7 @@ def main():
             or args.with_issue_tracker
         ):
             # The tracker connection names a loopback fake and a key made for this run (docs/issue-reports.md).
-            from fake_issue_tracker import FakeIssueTracker
+            from tools.fake_issue_tracker import FakeIssueTracker
 
             issue_tracker = FakeIssueTracker("synthetic-owner/synthetic-tracker")
             tracker_key = temporary / "issue-tracker-key.pem"
@@ -3259,7 +3300,7 @@ def main():
 
         # A worker's calculation timeout; its process gets 30 s more to claim, report and exit.
         def prepare_risk_worker(selected=None, login="preview_risk_worker", timeout=60):
-            from check_risk_jobs_db import provision_worker
+            from tools.check_risk_jobs_db import provision_worker
 
             provision_worker(query, selected or manifest, login)
             connection = temporary / f"{login}-connection"
@@ -3371,7 +3412,7 @@ def main():
             or args.ephemeral_context_check
         ) and args.example == "standard":
             if not args.check and date_plan is not None:
-                from demo_date_plan import verify_instrument_dates
+                from tools.demo_date_plan import verify_instrument_dates
 
                 count = verify_instrument_dates(
                     query,
@@ -3384,10 +3425,10 @@ def main():
                     f"Verified {count} demo contracts and rate pillars against source schedule dates.",
                     flush=True,
                 )
-            from seed_preview_positions import seed_positions
+            from tools.seed_preview_positions import seed_positions
 
             seed_positions(url, run_id, temporary)
-            from seed_preview_swaps import seed_swaps
+            from tools.seed_preview_swaps import seed_swaps
 
             seed_swaps(url, run_id, temporary)
             print(
@@ -3395,7 +3436,7 @@ def main():
                 flush=True,
             )
             if not args.check:
-                from seed_demo_instruments import owned_client, seed_heat_rates
+                from tools.seed_demo_instruments import owned_client, seed_heat_rates
 
                 seed_heat_rates(owned_client(url, run_id, temporary))
                 print(
@@ -3404,14 +3445,14 @@ def main():
                 )
 
             if not args.check:
-                from seed_schedule_examples import seed_schedule_examples
+                from tools.seed_schedule_examples import seed_schedule_examples
 
                 seed_schedule_examples(url, run_id, temporary)
                 print(
                     "Published date mappings and verified them against the schedule receipts used to compile demo instruments.",
                     flush=True,
                 )
-                from delivery_price_seed import seed as seed_delivery_prices
+                from tools.delivery_price_seed import seed as seed_delivery_prices
 
                 seed_delivery_prices(query, manifest)
                 print(
@@ -3419,11 +3460,11 @@ def main():
                     flush=True,
                 )
         if args.with_regional_seed:
-            from preview_fixture import trade_booking
-            from regional_seed import plan as regional_plan
+            from tools.preview_fixture import trade_booking
+            from tools.regional_seed import plan as regional_plan
 
             if args.regional_seed_check:
-                from check_regional_seed import usd_baseline
+                from tools.check_regional_seed import usd_baseline
 
                 reference_demo["usdBaseline"] = usd_baseline(url)
             seed_options = {
@@ -3489,7 +3530,7 @@ def main():
         # The operations history checks the totals of the delivery point it books at, which the gas basis demo's trades share,
         # so it is loaded first, while its own trades are the only ones there.
         if args.with_gas_operations_demo and not args.check:
-            from check_gas_operations import run_checks as seed_gas_operations
+            from tools.check_gas_operations import run_checks as seed_gas_operations
 
             operations_demo = seed_gas_operations(
                 url, query, manifest, probe_database=False
@@ -3510,7 +3551,7 @@ def main():
                 flush=True,
             )
         if gas_demo:
-            from seed_gas_basis_demo import seed as seed_gas_demo
+            from tools.seed_gas_basis_demo import seed as seed_gas_demo
 
             gas_demo_fixture = seed_gas_demo(url, run_id, temporary)
             print(
@@ -3518,7 +3559,7 @@ def main():
                 flush=True,
             )
         if args.with_exchange and not args.check:
-            from seed_exchange_positions import seed_positions as seed_exchange
+            from tools.seed_exchange_positions import seed_positions as seed_exchange
 
             seed_exchange(url, run_id, temporary)
             print(
@@ -3526,10 +3567,10 @@ def main():
                 flush=True,
             )
         if args.with_ppa:
-            from seed_preview_ppa import seed_ppa
+            from tools.seed_preview_ppa import seed_ppa
 
             seed_ppa(url, manifest)
-            from seed_demo_instruments import owned_client, seed_ppas
+            from tools.seed_demo_instruments import owned_client, seed_ppas
 
             seed_ppas(owned_client(url, run_id, temporary), manifest)
             print(
@@ -3537,11 +3578,11 @@ def main():
                 flush=True,
             )
         if scheduler_enabled:
-            from scheduler_fixture import DEMO_POLICIES, seed_policies
-            from scheduler_fixture import environment as scheduler_environment
-            from scheduler_fixture import provision as provision_scheduler
-            from scheduler_fixture import start as start_scheduler
-            from scheduler_fixture import watch as watch_scheduler
+            from tools.scheduler_fixture import DEMO_POLICIES, seed_policies
+            from tools.scheduler_fixture import environment as scheduler_environment
+            from tools.scheduler_fixture import provision as provision_scheduler
+            from tools.scheduler_fixture import start as start_scheduler
+            from tools.scheduler_fixture import watch as watch_scheduler
 
             examples = [("baseline", manifest, temporary / "manifest.json")] + (
                 [("exchange", exchange_manifest, temporary / "exchange-manifest.json")]
@@ -3582,8 +3623,8 @@ def main():
             and not args.regional_seed_startup_check
         ):
             # D506: an explicit synthetic demo policy, as the scheduler's are: each held seeded curve gets a one-tick default from its start.
-            from curve_shock_backfill import backfill
-            from preview_client import PreviewClient
+            from tools.curve_shock_backfill import backfill
+            from tools.preview_client import PreviewClient
 
             reader = PreviewClient(url)
             reader.bootstrap()
@@ -3604,13 +3645,15 @@ def main():
             flush=True,
         )
         if args.regional_seed_startup_check:
-            from check_regional_seed import startup_checks
+            from tools.check_regional_seed import startup_checks
 
             startup_checks(url)
             return
         if args.check:
             if args.blotter_stage_benchmark:
-                from benchmark_blotter_stages import run_benchmark as benchmark_stages
+                from tools.benchmark_blotter_stages import (
+                    run_benchmark as benchmark_stages,
+                )
 
                 benchmark_stages(
                     url,
@@ -3623,7 +3666,7 @@ def main():
                     output=args.output.resolve(),
                 )
             elif args.scheduler_check:
-                from check_preview_scheduler import run_checks as check_scheduler
+                from tools.check_preview_scheduler import run_checks as check_scheduler
 
                 manifests = {"baseline": manifest, "exchange": exchange_manifest}
                 check_scheduler(
@@ -3635,7 +3678,9 @@ def main():
                     ),
                 )
             elif args.structured_power_check:
-                from check_structured_power import run_checks as check_structured_power
+                from tools.check_structured_power import (
+                    run_checks as check_structured_power,
+                )
 
                 structured = check_structured_power(
                     url, query, manifest, operating_predecessors=operating_predecessors
@@ -3675,13 +3720,13 @@ def main():
                                 "Owned structured power browser checks failed: " + suite
                             )
             elif args.inventory_access_check:
-                from check_inventory_access_http import (
+                from tools.check_inventory_access_http import (
                     run_checks as check_inventory_access,
                 )
 
                 check_inventory_access(url, query, manifest)
             elif args.page_read_benchmark:
-                from benchmark_page_reads import (
+                from tools.benchmark_page_reads import (
                     run_benchmark as run_page_read_benchmark,
                 )
 
@@ -3695,7 +3740,7 @@ def main():
                     flush=True,
                 )
             elif args.async_workbench_check:
-                from check_async_workbench_http import run_checks
+                from tools.check_async_workbench_http import run_checks
 
                 run_checks(url, query, psql, env, manifest)
                 if args.browser_check:
@@ -3726,11 +3771,13 @@ def main():
                             "Owned asynchronous workbench browser checks failed"
                         )
             elif args.side_calendar_check:
-                from check_side_calendar_http import run_checks as check_side_calendars
+                from tools.check_side_calendar_http import (
+                    run_checks as check_side_calendars,
+                )
 
                 check_side_calendars(url, query, manifest)
             elif args.context_read_check:
-                from check_context_read_demand import (
+                from tools.check_context_read_demand import (
                     run_checks as check_context_read_demand,
                 )
 
@@ -3767,7 +3814,7 @@ def main():
                     if browser_process.returncode:
                         raise RuntimeError("Owned context header browser checks failed")
             elif args.unified_trading_check:
-                from check_demo_instruments import run_checks as check_demo
+                from tools.check_demo_instruments import run_checks as check_demo
 
                 run_demo_worker = risk_worker_runner()
                 check_demo(
@@ -3780,10 +3827,12 @@ def main():
                     psql=psql,
                     environment=env,
                 )
-                from check_physical_gas_preview import run_checks as check_gas_purchase
+                from tools.check_physical_gas_preview import (
+                    run_checks as check_gas_purchase,
+                )
 
                 check_gas_purchase(url)
-                from check_gas_composition import run_checks as check_composed
+                from tools.check_gas_composition import run_checks as check_composed
 
                 check_composed(url, query, manifest, run_worker=run_demo_worker)
                 if args.browser_check:
@@ -3821,23 +3870,25 @@ def main():
                         timeout=240,
                     )
             elif args.lng_cargo_check:
-                from check_lng_cargo_schema import (
+                from tools.check_lng_cargo_schema import (
                     run_resolution_checks as check_lng_resolution,
                 )
-                from check_lng_cargo_schema import run_schema_checks as check_lng_schema
-                from check_physical_lng_preview import run_checks as check_lng
+                from tools.check_lng_cargo_schema import (
+                    run_schema_checks as check_lng_schema,
+                )
+                from tools.check_physical_lng_preview import run_checks as check_lng
 
                 check_lng_schema(query)
                 check_lng_resolution(query, manifest)
                 lng_receipt = check_lng(url, query, manifest)
-                from check_lng_certified_upgrade import (
+                from tools.check_lng_certified_upgrade import (
                     run_checks as check_lng_cash_upgrade,
                 )
 
                 check_lng_cash_upgrade(
                     url, query, manifest, lng_receipt, lng_cash_chain
                 )
-                from check_side_schedule_inspection import check_physical
+                from tools.check_side_schedule_inspection import check_physical
 
                 check_physical(
                     url, query, manifest, lng_receipt, "physical_lng", [539000, -490000]
@@ -3863,10 +3914,10 @@ def main():
                     check=True,
                     timeout=120,
                 )
-                from check_lng_cargo_schema import run_booking_authority_check
+                from tools.check_lng_cargo_schema import run_booking_authority_check
 
                 run_booking_authority_check(query, manifest, psql, env, lng_receipt)
-                from check_lng_portfolio import run_checks as check_lng_portfolio
+                from tools.check_lng_portfolio import run_checks as check_lng_portfolio
 
                 lng_risk_worker = risk_worker_runner()
                 check_lng_portfolio(
@@ -3900,10 +3951,10 @@ def main():
                         check=True,
                         timeout=600,
                     )
-                from check_lng_cash_assistant import (
+                from tools.check_lng_cash_assistant import (
                     run_checks as check_lng_cash_assistant,
                 )
-                from check_lng_certified_cash import (
+                from tools.check_lng_certified_cash import (
                     run_checks as check_lng_certified_cash,
                 )
 
@@ -3917,28 +3968,32 @@ def main():
                         url, query, manifest, fake_provider, booking
                     ),
                 )
-                from check_lng_retained import run_checks as check_lng_retained
+                from tools.check_lng_retained import run_checks as check_lng_retained
 
                 check_lng_retained(url, query, manifest, lng_receipt)
             elif args.physical_crude_check:
                 if args.indexed_crude_check:
-                    from check_indexed_crude_upgrade import (
+                    from tools.check_indexed_crude_upgrade import (
                         run_checks as check_indexed_upgrade,
                     )
 
                     check_indexed_upgrade(url, query, manifest, crude_indexed_chain)
-                from check_physical_crude_preview import run_checks as check_crude
-                from check_physical_crude_preview import (
+                from tools.check_physical_crude_preview import run_checks as check_crude
+                from tools.check_physical_crude_preview import (
                     run_shape_checks as check_crude_shapes,
                 )
 
                 if args.crude_setup_check:
-                    from check_crude_setup_editor import run_checks as check_crude_setup
-                    from check_crude_setup_editor import run_resolution_authority_check
+                    from tools.check_crude_setup_editor import (
+                        run_checks as check_crude_setup,
+                    )
+                    from tools.check_crude_setup_editor import (
+                        run_resolution_authority_check,
+                    )
 
                     check_crude_setup(url, query, manifest)
                     run_resolution_authority_check(query, manifest, psql, env)
-                    from check_crude_setup_editor import (
+                    from tools.check_crude_setup_editor import (
                         run_gas_reference_bootstrap,
                         run_reference_publication_checks,
                     )
@@ -3953,7 +4008,7 @@ def main():
                         args.browser.resolve() if args.browser_check else None,
                     )
                 crude_receipt = check_crude(url, query, manifest)
-                from check_side_schedule_inspection import check_physical
+                from tools.check_side_schedule_inspection import check_physical
 
                 check_physical(
                     url,
@@ -3964,34 +4019,38 @@ def main():
                     [80000, -70000, 100],
                 )
                 check_crude_shapes(query, manifest, crude_receipt)
-                from check_crude_portfolio import run_checks as check_crude_portfolio
+                from tools.check_crude_portfolio import (
+                    run_checks as check_crude_portfolio,
+                )
 
                 crude_risk_worker = risk_worker_runner()
                 if args.crude_setup_check:
-                    from check_crude_setup_editor import run_booking_checks
+                    from tools.check_crude_setup_editor import run_booking_checks
 
                     run_booking_checks(
                         url, query, manifest, run_worker=crude_risk_worker
                     )
                 if args.crude_lifecycle_check:
-                    from check_crude_lifecycle import (
+                    from tools.check_crude_lifecycle import (
                         run_checks as check_crude_lifecycle,
                     )
 
                     check_crude_lifecycle(url, query, manifest, crude_receipt)
-                    from check_crude_reversals import (
+                    from tools.check_crude_reversals import (
                         run_checks as check_crude_reversals,
                     )
 
                     check_crude_reversals(url, query, manifest, crude_receipt)
-                    from check_crude_inventory_sales import (
+                    from tools.check_crude_inventory_sales import (
                         run_checks as check_crude_inventory_sales,
                     )
 
                     check_crude_inventory_sales(url, query, manifest, crude_receipt)
                 check_crude_portfolio(url, crude_receipt, run_worker=crude_risk_worker)
                 if args.indexed_crude_check:
-                    from check_indexed_crude import run_checks as check_indexed_crude
+                    from tools.check_indexed_crude import (
+                        run_checks as check_indexed_crude,
+                    )
 
                     def indexed_browser(control):
                         target = temporary / "browser-target.json"
@@ -4019,7 +4078,7 @@ def main():
                             timeout=900,
                         )
 
-                    from check_indexed_crude_assistant import (
+                    from tools.check_indexed_crude_assistant import (
                         run_checks as indexed_assistant,
                     )
 
@@ -4064,7 +4123,7 @@ def main():
                         timeout=900,
                     )
             elif args.physical_assistant_check:
-                from check_physical_assistant import (
+                from tools.check_physical_assistant import (
                     run_checks as check_physical_assistant,
                 )
 
@@ -4105,7 +4164,7 @@ def main():
                         timeout=300,
                     )
             elif args.gas_basis_demo_check:
-                from check_gas_basis_demo import run_checks as check_gas_demo
+                from tools.check_gas_basis_demo import run_checks as check_gas_demo
 
                 check_gas_demo(url, run_id, temporary, query, manifest)
                 if args.browser_check:
@@ -4134,7 +4193,7 @@ def main():
                         timeout=300,
                     )
             elif args.curve_marks_check:
-                from check_curve_marks import run_checks as check_curve_marks
+                from tools.check_curve_marks import run_checks as check_curve_marks
 
                 check_curve_marks(query, manifest)
                 if args.browser_check:
@@ -4170,11 +4229,13 @@ def main():
                             destination.mkdir(parents=True, exist_ok=True)
                             for screenshot in temporary.glob("marks-*.png"):
                                 shutil.copy2(screenshot, destination / screenshot.name)
-                from check_curve_marks_http import run_checks as check_curve_marks_http
+                from tools.check_curve_marks_http import (
+                    run_checks as check_curve_marks_http,
+                )
 
                 check_curve_marks_http(url, query, manifest)
             elif args.gas_in_term_check:
-                from check_gas_in_term import run_checks as check_gas_in_term
+                from tools.check_gas_in_term import run_checks as check_gas_in_term
 
                 def browse_in_term(fixture):
                     target = temporary / "browser-target.json"
@@ -4210,7 +4271,9 @@ def main():
                     admin_load_in_term,
                     browse_in_term if args.browser_check else None,
                 )
-                from check_gas_point_in_term import run_checks as check_point_in_term
+                from tools.check_gas_point_in_term import (
+                    run_checks as check_point_in_term,
+                )
 
                 check_point_in_term(url, query, manifest, admin_load_in_term)
             elif (
@@ -4241,7 +4304,7 @@ def main():
                         + json.dumps({"host": platform.platform(), "sha256": binaries}),
                         flush=True,
                     )
-                    from check_gas_swing import workload_routes
+                    from tools.check_gas_swing import workload_routes
 
                     workload_routes(
                         url,
@@ -4260,19 +4323,21 @@ def main():
                         "CREATE ROLE preview_gas_in_term_loader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_runtime,openetrm_gas_in_term_loader;"
                     )
                 if args.gas_composition_check:
-                    from check_gas_composition import (
+                    from tools.check_gas_composition import (
                         run_checks as check_gas_composition,
                     )
 
                     check_gas_composition(url, query, manifest, run_worker=run_worker)
                 if args.gas_imbalance_check:
-                    from check_gas_imbalance import run_checks as check_gas_imbalance
+                    from tools.check_gas_imbalance import (
+                        run_checks as check_gas_imbalance,
+                    )
 
                     check_gas_imbalance(
                         url, query, manifest, run_worker, admin_load_in_term
                     )
                     if args.browser_check:
-                        from check_gas_imbalance import browser_authority
+                        from tools.check_gas_imbalance import browser_authority
 
                         browser_authority(query, manifest)
                         target = temporary / "browser-target.json"
@@ -4299,7 +4364,7 @@ def main():
                             timeout=300,
                         )
                 if args.gas_charges_check:
-                    from check_gas_charges import run_checks as check_gas_charges
+                    from tools.check_gas_charges import run_checks as check_gas_charges
 
                     def check_charge_boundary(terms):
                         fixture = temporary / "charge-clock-boundary.json"
@@ -4353,12 +4418,12 @@ def main():
                             timeout=300,
                         )
                 if args.gas_pricing_check:
-                    from check_gas_pricing import run_checks as check_gas_pricing
+                    from tools.check_gas_pricing import run_checks as check_gas_pricing
 
                     pricing_fixture = check_gas_pricing(
                         url, query, manifest, run_worker, admin_load_in_term
                     )
-                    from check_gas_billing_indexed import (
+                    from tools.check_gas_billing_indexed import (
                         run_checks as check_gas_billing_indexed,
                     )
 
@@ -4389,7 +4454,7 @@ def main():
                             timeout=300,
                         )
                 if args.gas_swing_check:
-                    from check_gas_swing import run_checks as check_gas_swing
+                    from tools.check_gas_swing import run_checks as check_gas_swing
 
                     def browse_swing(fixture):
                         target = temporary / "browser-target.json"
@@ -4468,7 +4533,10 @@ def main():
 
                     from functools import partial
 
-                    from check_gas_swing_upgrade import native_prefixes, populated_chain
+                    from tools.check_gas_swing_upgrade import (
+                        native_prefixes,
+                        populated_chain,
+                    )
 
                     def rehearse(base):
                         fresh = "preview_swing_fresh"
@@ -4500,7 +4568,9 @@ def main():
                         book_native=partial(fixture_book, "postgres"),
                     )
                 if args.gas_exercise_check:
-                    from check_gas_exercise import run_checks as check_gas_exercise
+                    from tools.check_gas_exercise import (
+                        run_checks as check_gas_exercise,
+                    )
 
                     def browse_exercise(suite, fixture):
                         target = temporary / "browser-target.json"
@@ -4536,12 +4606,12 @@ def main():
                         browse_exercise if args.browser_check else None,
                     )
             elif args.gas_indexed_check:
-                from check_gas_indexed import run_checks as check_gas_indexed
+                from tools.check_gas_indexed import run_checks as check_gas_indexed
 
                 indexed_fixture = check_gas_indexed(
                     url, query, manifest, risk_worker_runner()
                 )
-                from check_side_schedule_inspection import (
+                from tools.check_side_schedule_inspection import (
                     run_checks as check_side_schedule_inspection,
                 )
 
@@ -4571,7 +4641,10 @@ def main():
                         timeout=180,
                     )
             elif args.physical_gas_check:
-                from check_physical_gas_preview import run_checks, run_shape_checks
+                from tools.check_physical_gas_preview import (
+                    run_checks,
+                    run_shape_checks,
+                )
 
                 if not args.gas_delivery_quantity_check:
                     run_checks(
@@ -4586,29 +4659,31 @@ def main():
                         extra_locations=1 if args.gas_billing_check else 0,
                     )
                 if args.facility_quantity_check:
-                    from check_facility_quantity_ledger import (
+                    from tools.check_facility_quantity_ledger import (
                         run_checks as check_facility_quantities,
                     )
 
                     facility_fixture = check_facility_quantities(url, query, manifest)
                 if args.gas_daily_quantity_check:
-                    from check_gas_daily_quantities import (
+                    from tools.check_gas_daily_quantities import (
                         run_checks as check_gas_daily_quantities,
                     )
 
                     check_gas_daily_quantities(url, query, manifest)
                     if args.gas_quantity_benchmark:
-                        from benchmark_gas_quantities import (
+                        from tools.benchmark_gas_quantities import (
                             run as benchmark_gas_quantities,
                         )
 
                         benchmark_gas_quantities(url, query, manifest, child.pid)
                 if args.gas_operations_check:
-                    from check_gas_operations import run_checks as check_gas_operations
+                    from tools.check_gas_operations import (
+                        run_checks as check_gas_operations,
+                    )
 
                     gas_operations_fixture = check_gas_operations(url, query, manifest)
                 if args.gas_billing_check:
-                    from check_gas_billing import run_checks as check_gas_billing
+                    from tools.check_gas_billing import run_checks as check_gas_billing
 
                     gas_billing_fixture = check_gas_billing(
                         url,
@@ -4618,7 +4693,7 @@ def main():
                         benchmark=args.gas_billing_benchmark,
                         api_pid=child.pid,
                     )
-                    from check_gas_running_amendment import (
+                    from tools.check_gas_running_amendment import (
                         run_checks as check_gas_running_amendment,
                     )
 
@@ -4634,7 +4709,7 @@ def main():
                 )
 
                 if args.gas_delivery_quantity_check:
-                    from check_gas_delivery_quantity import (
+                    from tools.check_gas_delivery_quantity import (
                         run_checks as check_gas_delivery_quantity,
                     )
 
@@ -4642,7 +4717,7 @@ def main():
                         url, query, manifest, run_gas_worker
                     )
                 if args.gas_composition_check:
-                    from check_gas_composition import (
+                    from tools.check_gas_composition import (
                         run_checks as check_gas_composition,
                     )
 
@@ -4650,13 +4725,15 @@ def main():
                         url, query, manifest, run_worker=run_gas_worker
                     )
                 if args.gas_amendments_check:
-                    from check_gas_amendments import run_checks as check_gas_amendments
+                    from tools.check_gas_amendments import (
+                        run_checks as check_gas_amendments,
+                    )
 
                     amendment_fixture = check_gas_amendments(
                         url, query, manifest, run_worker=run_gas_worker
                     )
                 if args.deal_ticket_check:
-                    from check_deal_ticket import run_checks as check_deal_ticket
+                    from tools.check_deal_ticket import run_checks as check_deal_ticket
 
                     check_deal_ticket(url, query, manifest)
                 if args.browser_check:
@@ -4786,14 +4863,18 @@ def main():
                             timeout=300,
                         )
                 if args.gas_setup_check:
-                    from check_gas_point_curve import run_checks as check_point_curve
+                    from tools.check_gas_point_curve import (
+                        run_checks as check_point_curve,
+                    )
 
                     check_point_curve(url, query, manifest)
-                    from check_gas_setup_editor import run_checks as check_gas_setup
+                    from tools.check_gas_setup_editor import (
+                        run_checks as check_gas_setup,
+                    )
 
                     check_gas_setup(url, query, manifest)
             elif args.retained_schedule_check:
-                from check_retained_side_schedules import (
+                from tools.check_retained_side_schedules import (
                     run_stage_checks,
                     run_temporal_checks,
                 )
@@ -4802,7 +4883,7 @@ def main():
                 booked_program_instruments, before_programs = run_temporal_checks(
                     url, query, manifest
                 )
-                from check_booked_side_programs import (
+                from tools.check_booked_side_programs import (
                     book_native_programs,
                     run_authority_checks,
                     run_direct_read_checks,
@@ -4822,7 +4903,7 @@ def main():
                     query, manifest, booked_program_items[0], before_programs
                 )
             elif args.demo_instruments_check:
-                from check_demo_instruments import run_checks
+                from tools.check_demo_instruments import run_checks
 
                 run_demo_worker = risk_worker_runner()
                 run_checks(
@@ -4860,7 +4941,9 @@ def main():
                         timeout=240,
                     )
             elif args.live_calculation_check:
-                from check_live_calculation import run_checks as check_live_calculation
+                from tools.check_live_calculation import (
+                    run_checks as check_live_calculation,
+                )
 
                 check_live_calculation(url, manifest, query)
                 if args.browser_check:
@@ -4892,12 +4975,12 @@ def main():
                             "Owned live calculation browser checks failed"
                         )
             elif args.connected_portfolio_check:
-                from check_custom_projection_db import (
+                from tools.check_custom_projection_db import (
                     run_checks as check_custom_projection_db,
                 )
 
                 check_custom_projection_db(query, manifest)
-                from check_connected_portfolio import (
+                from tools.check_connected_portfolio import (
                     run_checks as check_connected_portfolio,
                 )
 
@@ -4913,24 +4996,26 @@ def main():
                     )
 
                 check_connected_portfolio(url, manifest, query, run_worker)
-                from check_published_curve_sources import (
+                from tools.check_published_curve_sources import (
                     run_checks as check_published_curve_sources,
                 )
 
                 check_published_curve_sources(url, manifest, query, run_worker)
-                from check_curve_activation import run_checks as check_curve_activation
+                from tools.check_curve_activation import (
+                    run_checks as check_curve_activation,
+                )
 
                 check_curve_activation(url, manifest, query)
-                from check_daily_custom_projection import (
+                from tools.check_daily_custom_projection import (
                     run_checks as check_daily_custom_projection,
                 )
 
                 check_daily_custom_projection(url, manifest, query, run_worker)
-                from check_curve_lookup import run_checks as check_curve_lookup
+                from tools.check_curve_lookup import run_checks as check_curve_lookup
 
                 check_curve_lookup(url, manifest, query, run_worker)
             elif args.monte_carlo_risk_check:
-                from check_monte_carlo_risk import run_checks as check_monte_carlo
+                from tools.check_monte_carlo_risk import run_checks as check_monte_carlo
 
                 worker_env = prepare_risk_worker(
                     timeout=300 if args.risk_report_check else 120
@@ -4940,7 +5025,7 @@ def main():
                     worker_env=worker_env,
                 )
                 if args.risk_report_check:
-                    from check_risk_report import run_checks as check_risk_report
+                    from tools.check_risk_report import run_checks as check_risk_report
 
                     risk_report = check_risk_report(
                         url, manifest, query, run_monte_carlo_worker, psql, env
@@ -4948,7 +5033,7 @@ def main():
                 else:
                     check_monte_carlo(url, manifest, query, run_monte_carlo_worker)
                 if args.with_exchange:
-                    from check_hybrid_monte_carlo_risk import option_checks
+                    from tools.check_hybrid_monte_carlo_risk import option_checks
 
                     option_checks(
                         url,
@@ -5007,7 +5092,7 @@ def main():
                             shutil.copy2(screenshot, destination / screenshot.name)
 
             elif args.historical_risk_check:
-                from check_historical_risk import run_checks as check_historical
+                from tools.check_historical_risk import run_checks as check_historical
 
                 worker_env = prepare_risk_worker()
 
@@ -5060,7 +5145,7 @@ def main():
                         for screenshot in temporary.glob("risk-historical-*.png"):
                             shutil.copy2(screenshot, destination / screenshot.name)
             elif args.parametric_risk_check:
-                from check_parametric_risk import run_checks as check_parametric
+                from tools.check_parametric_risk import run_checks as check_parametric
 
                 worker_env = prepare_risk_worker()
 
@@ -5074,7 +5159,9 @@ def main():
                     )
 
                 check_parametric(url, manifest, query, run_statistical_worker)
-                from check_workspace_clock import run_checks as check_workspace_clock
+                from tools.check_workspace_clock import (
+                    run_checks as check_workspace_clock,
+                )
 
                 check_workspace_clock(query, manifest, psql, env)
                 if args.browser_check:
@@ -5109,7 +5196,9 @@ def main():
                     if browser_process.wait(timeout=300):
                         raise RuntimeError("Owned parametric browser checks failed")
             elif args.factor_history_check:
-                from check_factor_history import run_checks as check_factor_history
+                from tools.check_factor_history import (
+                    run_checks as check_factor_history,
+                )
 
                 check_factor_history(url, manifest, query)
                 if args.browser_check:
@@ -5137,14 +5226,16 @@ def main():
                         timeout=240,
                     )
             elif args.risk_jobs_check:
-                from check_portfolio_risk import run_checks as check_portfolio_risk
-                from check_portfolio_risk_authority import (
+                from tools.check_portfolio_risk import (
+                    run_checks as check_portfolio_risk,
+                )
+                from tools.check_portfolio_risk_authority import (
                     run_checks as check_portfolio_risk_authority,
                 )
-                from check_risk_jobs import run_checks as check_risk_jobs
-                from check_risk_jobs_db import run_checks as check_risk_jobs_db
-                from check_risk_preview import run_checks as check_risk
-                from preview_client import PreviewClient
+                from tools.check_risk_jobs import run_checks as check_risk_jobs
+                from tools.check_risk_jobs_db import run_checks as check_risk_jobs_db
+                from tools.check_risk_preview import run_checks as check_risk
+                from tools.preview_client import PreviewClient
 
                 class Client(PreviewClient):
                     def __init__(self):
@@ -5166,7 +5257,9 @@ def main():
                         timeout=90,
                     )
 
-                from check_curve_scenarios import run_checks as check_curve_scenarios
+                from tools.check_curve_scenarios import (
+                    run_checks as check_curve_scenarios,
+                )
 
                 check_curve_scenarios(url, run_worker)
                 check_portfolio_risk_authority(
@@ -5176,10 +5269,10 @@ def main():
                 check_risk(Client, check)
                 check_risk_jobs(Client, check, run_worker)
                 check_risk_jobs_db(query, manifest, psql, env)
-                from check_portfolio_risk import run_supplemental_scope
+                from tools.check_portfolio_risk import run_supplemental_scope
 
                 run_supplemental_scope(Client, check, query, manifest, run_worker)
-                from check_risk_run_definitions import run_now_checks
+                from tools.check_risk_run_definitions import run_now_checks
 
                 run_now_checks(url, query, run_worker)
                 if args.browser_check:
@@ -5217,20 +5310,20 @@ def main():
                     if browser_process.wait(timeout=900):
                         raise RuntimeError("Owned risk browser checks failed")
                 # D502: recorded last, so the suites above see the seeded books without curve defaults.
-                from check_curve_shock_defaults import (
+                from tools.check_curve_shock_defaults import (
                     run_checks as check_curve_shock_defaults,
                 )
 
                 check_curve_shock_defaults(Client, check, query)
             elif args.interval_series_benchmark:
-                from benchmark_interval_series import run_benchmark
+                from tools.benchmark_interval_series import run_benchmark
 
                 print(
                     json.dumps(run_benchmark(url, query, dotnet, child.pid), indent=2),
                     flush=True,
                 )
             elif args.blotter_stream_benchmark:
-                from benchmark_blotter_stream import (
+                from tools.benchmark_blotter_stream import (
                     run_benchmark as run_blotter_stream_benchmark,
                 )
 
@@ -5246,7 +5339,7 @@ def main():
                     browser=args.browser,
                 )
             elif args.usage_benchmark:
-                from benchmark_usage import run_benchmark as run_usage_benchmark
+                from tools.benchmark_usage import run_benchmark as run_usage_benchmark
 
                 print(
                     json.dumps(
@@ -5258,7 +5351,7 @@ def main():
                     flush=True,
                 )
             elif args.close_risk_lease_check:
-                from check_close_risk_leases import (
+                from tools.check_close_risk_leases import (
                     run_checks as check_close_risk_leases,
                 )
 
@@ -5266,18 +5359,18 @@ def main():
                     url, query, manifest, dotnet, temporary, app_env, psql, env
                 )
             elif args.close_risk_check:
-                from check_close_risk import run_checks as check_close_risk
+                from tools.check_close_risk import run_checks as check_close_risk
 
                 check_close_risk(
                     url, query, manifest, dotnet, temporary, app_env, psql, env
                 )
             elif args.ppa_bookings_check:
-                from check_ppa_portfolio import run_checks as check_ppa_portfolio
+                from tools.check_ppa_portfolio import run_checks as check_ppa_portfolio
 
                 check_ppa_portfolio(
                     url, query, manifest, dotnet, temporary, app_env, psql, env
                 )
-                from check_ppa_bookings_http import (
+                from tools.check_ppa_bookings_http import (
                     run_checks as check_ppa_bookings_http,
                 )
 
@@ -5289,7 +5382,7 @@ def main():
                     api_pid=child.pid,
                     dotnet=dotnet,
                 )
-                from check_ppa_ui_http import run_checks as check_ppa_ui_http
+                from tools.check_ppa_ui_http import run_checks as check_ppa_ui_http
 
                 ppa_browser_fixture = check_ppa_ui_http(url, query, manifest)
                 if args.browser_check:
@@ -5325,13 +5418,15 @@ def main():
                             shutil.copy2(screenshot, destination / screenshot.name)
 
             elif args.ppa_check and not args.ephemeral_context_check:
-                from check_ppa_http import run_checks as check_ppa_http
+                from tools.check_ppa_http import run_checks as check_ppa_http
 
                 check_ppa_http(url, query, manifest)
-                from check_ppa_break_even import run_checks as check_ppa_break_even
+                from tools.check_ppa_break_even import (
+                    run_checks as check_ppa_break_even,
+                )
 
                 check_ppa_break_even(url, query, manifest)
-                from check_settlement_preview import (
+                from tools.check_settlement_preview import (
                     run_checks as check_settlement_preview,
                 )
 
@@ -5345,7 +5440,7 @@ def main():
                     quarter_only=args.settlement_quarter_check,
                 )
             elif args.power_actual_check:
-                from check_power_actual_http import (
+                from tools.check_power_actual_http import (
                     run_checks as check_power_actual_http,
                 )
 
@@ -5378,7 +5473,7 @@ def main():
                             "Owned power publication browser checks failed"
                         )
             elif args.interval_curves_check:
-                from check_interval_curves_http import (
+                from tools.check_interval_curves_http import (
                     run_checks as check_interval_curves_http,
                 )
 
@@ -5411,7 +5506,7 @@ def main():
                             "Owned interval curves browser checks failed"
                         )
             elif args.interval_series_check:
-                from check_interval_series_http import (
+                from tools.check_interval_series_http import (
                     run_checks as check_interval_series_http,
                 )
 
@@ -5444,7 +5539,7 @@ def main():
                             "Owned interval series browser checks failed"
                         )
             elif args.side_observation_check:
-                from check_side_observations import (
+                from tools.check_side_observations import (
                     run_checks as check_side_observations,
                 )
 
@@ -5481,7 +5576,7 @@ def main():
                             "Owned side observation browser checks failed"
                         )
             elif args.swap_risk_holdings_check:
-                from check_swap_risk_holdings import (
+                from tools.check_swap_risk_holdings import (
                     run_checks as check_swap_risk_holdings,
                 )
 
@@ -5489,7 +5584,9 @@ def main():
                     url, query, manifest, dotnet, temporary, app_env, psql
                 )
             elif args.close_out_drafts_check:
-                from check_close_out_drafts import run_checks as check_close_out_drafts
+                from tools.check_close_out_drafts import (
+                    run_checks as check_close_out_drafts,
+                )
 
                 close_out_fixture = check_close_out_drafts(
                     url, query, dotnet, temporary, app_env
@@ -5523,39 +5620,45 @@ def main():
                             "Owned Blotter close-out browser checks failed"
                         )
             elif args.curve_eligibility_check:
-                from check_curve_eligibility import (
+                from tools.check_curve_eligibility import (
                     run_checks as check_curve_eligibility,
                 )
 
                 check_curve_eligibility(url, query, manifest)
             elif args.regional_closes_check:
-                from check_close_sessions import run_checks as check_close_sessions
+                from tools.check_close_sessions import (
+                    run_checks as check_close_sessions,
+                )
 
                 check_close_sessions(url, query, manifest)
-                from check_regional_closes import run_checks as check_regional_closes
+                from tools.check_regional_closes import (
+                    run_checks as check_regional_closes,
+                )
 
                 check_regional_closes(url, query, manifest)
                 # Last: it records bare closes directly in SQL, which no later read could qualify.
-                from check_regional_closes_sql import (
+                from tools.check_regional_closes_sql import (
                     run_checks as check_regional_closes_sql,
                 )
 
                 check_regional_closes_sql(url, query, manifest)
-                from check_exact_pin_reads import run_checks as check_exact_pin_reads
+                from tools.check_exact_pin_reads import (
+                    run_checks as check_exact_pin_reads,
+                )
 
                 check_exact_pin_reads(
                     query, manifest, dotnet, app_env, temporary, psql, env
                 )
             elif args.pilot_close_check:
-                from check_pilot_close import run_checks as check_pilot_close
+                from tools.check_pilot_close import run_checks as check_pilot_close
 
                 check_pilot_close(url, query, manifest, psql, app_env)
-                from check_pilot_worker import run_checks as check_pilot_worker
+                from tools.check_pilot_worker import run_checks as check_pilot_worker
 
                 pilot_run = check_pilot_worker(
                     url, query, manifest, dotnet, temporary, app_env, psql
                 )
-                from check_pilot_reports import run_checks as check_pilot_reports
+                from tools.check_pilot_reports import run_checks as check_pilot_reports
 
                 check_pilot_reports(
                     url,
@@ -5592,7 +5695,7 @@ def main():
                     if browser_process.wait(timeout=180):
                         raise RuntimeError("Owned pilot close browser checks failed")
             elif args.factor_swap_check:
-                from check_factor_swaps import run_checks as check_factor_swaps
+                from tools.check_factor_swaps import run_checks as check_factor_swaps
 
                 worker_env = prepare_risk_worker()
 
@@ -5632,7 +5735,7 @@ def main():
                     if browser_process.wait(timeout=180):
                         raise RuntimeError("Owned factor swap browser checks failed")
             elif args.market_dates_reads_check:
-                from check_market_dates_reads import (
+                from tools.check_market_dates_reads import (
                     run_checks as check_market_dates_reads,
                 )
 
@@ -5647,7 +5750,7 @@ def main():
                     verify=not args.market_dates_benchmark_only,
                 )
             elif args.ephemeral_context_check:
-                from check_ephemeral_contexts import run_checks
+                from tools.check_ephemeral_contexts import run_checks
 
                 def check_runtime_context_browser():
                     target = temporary / "browser-target.json"
@@ -5682,7 +5785,7 @@ def main():
                     risk_worker_runner(),
                 )
             elif args.market_dates_check:
-                from check_market_dates import run_checks as check_market_dates
+                from tools.check_market_dates import run_checks as check_market_dates
 
                 check_market_dates(url, query, manifest, temporary / "postgres.log")
                 subprocess.run(
@@ -5724,24 +5827,28 @@ def main():
                     )
                     if browser_process.wait(timeout=240):
                         raise RuntimeError("Owned market date browser checks failed")
-                from check_workspace_as_of import run_checks as check_workspace_as_of
+                from tools.check_workspace_as_of import (
+                    run_checks as check_workspace_as_of,
+                )
 
                 check_workspace_as_of(url, query, manifest)
-                from check_ephemeral_calendar import (
+                from tools.check_ephemeral_calendar import (
                     run_checks as check_ephemeral_calendar,
                 )
 
                 check_ephemeral_calendar(url, query, manifest, psql, env)
             elif args.contract_dates_check:
-                from check_contract_dates import run_checks as check_contract_dates
+                from tools.check_contract_dates import (
+                    run_checks as check_contract_dates,
+                )
 
                 check_contract_dates(url, query, manifest, psql, env)
-                from check_contract_materialization import (
+                from tools.check_contract_materialization import (
                     run_checks as check_materialization,
                 )
 
                 check_materialization(url, query, manifest, psql, env)
-                from check_curve_definitions import (
+                from tools.check_curve_definitions import (
                     run_checks as check_curve_definitions,
                 )
 
@@ -5774,10 +5881,12 @@ def main():
                             "Owned shared contract-date browser checks failed"
                         )
             elif args.power_flat_check:
-                from check_power_flat import run_checks as check_power_flat
+                from tools.check_power_flat import run_checks as check_power_flat
 
                 if args.power_context_check:
-                    from check_power_context import run_checks as check_power_context
+                    from tools.check_power_context import (
+                        run_checks as check_power_context,
+                    )
 
                     check_power_context(url, query, manifest, dotnet, temporary, env)
                 else:
@@ -5785,12 +5894,12 @@ def main():
                         url, query, manifest, booked_roll=args.power_booked_roll_check
                     )
             elif args.contract_observation_curve_check:
-                from check_contract_observation_storage import (
+                from tools.check_contract_observation_storage import (
                     run_checks as check_contract_observation_storage,
                 )
 
                 check_contract_observation_storage(url, query, manifest)
-                from check_contract_observation_curve import (
+                from tools.check_contract_observation_curve import (
                     run_checks as check_contract_observation_curve,
                 )
 
@@ -5825,7 +5934,7 @@ def main():
                             "Owned contract observation curve browser checks failed"
                         )
             elif args.custom_curves_check:
-                from check_custom_curves import run_checks as check_custom_curves
+                from tools.check_custom_curves import run_checks as check_custom_curves
 
                 check_custom_curves(
                     url,
@@ -5834,22 +5943,24 @@ def main():
                     temporary / "postgres.log",
                     check_budget=not args.price_authoring_check,
                 )
-                from check_curve_activation import run_checks as check_curve_activation
+                from tools.check_curve_activation import (
+                    run_checks as check_curve_activation,
+                )
 
                 check_curve_activation(url, manifest, query)
                 if args.price_authoring_check:
                     try:
-                        from check_price_publication_http import (
+                        from tools.check_price_publication_http import (
                             run_checks as check_price_publications,
                         )
 
                         check_price_publications(url, query, manifest)
-                        from check_contract_price_terms_http import (
+                        from tools.check_contract_price_terms_http import (
                             run_checks as check_contract_price_terms,
                         )
 
                         check_contract_price_terms(url, query, manifest)
-                        from check_publication_release_pricing import (
+                        from tools.check_publication_release_pricing import (
                             run_checks as check_publication_release_pricing,
                         )
 
@@ -5893,24 +6004,30 @@ def main():
                     )
                     if browser_process.wait(timeout=180):
                         raise RuntimeError("Owned custom curve browser checks failed")
-                from check_definition_authoring import (
+                from tools.check_definition_authoring import (
                     run_checks as check_definition_authoring,
                 )
 
                 check_definition_authoring(url, query, manifest)
             elif args.execution_check:
-                from check_futures_execution import run_checks as check_execution
+                from tools.check_futures_execution import run_checks as check_execution
 
                 check_execution(url, query, manifest)
             elif args.reference_import_check:
-                from check_reference_import import run_checks as check_reference_import
+                from tools.check_reference_import import (
+                    run_checks as check_reference_import,
+                )
 
                 check_reference_import(query, manifest, temporary, dotnet, env)
             elif args.reference_demo_check:
                 if args.regional_seed_check:
-                    from check_regional_seed import run_checks as check_reference_demo
+                    from tools.check_regional_seed import (
+                        run_checks as check_reference_demo,
+                    )
                 else:
-                    from check_reference_demo import run_checks as check_reference_demo
+                    from tools.check_reference_demo import (
+                        run_checks as check_reference_demo,
+                    )
                 worker_env = prepare_risk_worker()
 
                 def run_worker():
@@ -5942,7 +6059,7 @@ def main():
                         timeout=120,
                     )
             elif args.reference_check:
-                from check_reference_display_http import (
+                from tools.check_reference_display_http import (
                     run_checks as check_reference_display,
                 )
 
@@ -5975,16 +6092,18 @@ def main():
                             "Owned reference-editor browser checks failed"
                         )
             elif args.issue_report_check:
-                from check_issue_report_http import run_checks as check_issue_reports
+                from tools.check_issue_report_http import (
+                    run_checks as check_issue_reports,
+                )
 
                 check_issue_reports(url, query, issue_tracker, temporary / "app.log")
             elif args.jobs_check:
-                from check_jobs_http import observe_nodes
-                from check_jobs_http import run_checks as check_jobs
+                from tools.check_jobs_http import observe_nodes
+                from tools.check_jobs_http import run_checks as check_jobs
 
                 check_jobs(url, query)
-                from check_managed_pool import NODE, TASK
-                from check_managed_pool import check as check_pool
+                from tools.check_managed_pool import NODE, TASK
+                from tools.check_managed_pool import check as check_pool
 
                 pool_env = {
                     **prepare_risk_worker(
@@ -6028,7 +6147,7 @@ def main():
                         timeout=90,
                     )
 
-                from check_managed_pool import ReadBarrier
+                from tools.check_managed_pool import ReadBarrier
 
                 admin, risk = check_pool(
                     url,
@@ -6038,7 +6157,7 @@ def main():
                     lambda: ReadBarrier(psql, env),
                 )
                 if args.risk_pool_workload_check:
-                    from check_risk_pool_workload import run as workload_check
+                    from tools.check_risk_pool_workload import run as workload_check
 
                     def measured_pool_worker(task):
                         identity = {
@@ -6069,7 +6188,7 @@ def main():
                         lambda: ReadBarrier(psql, env),
                     )
                 if args.historical_pool_check:
-                    from check_historical_pool import run as historical_check
+                    from tools.check_historical_pool import run as historical_check
 
                     def historical_worker(task):
                         identity = {
@@ -6130,7 +6249,7 @@ def main():
                     if browser_process.returncode:
                         raise RuntimeError("Owned jobs browser checks failed")
             elif args.hosted_check:
-                from check_hosted_http import run_checks as check_hosted_http
+                from tools.check_hosted_http import run_checks as check_hosted_http
 
                 check_hosted_http(
                     temporary,
@@ -6146,7 +6265,7 @@ def main():
                     psql_environment=env,
                 )
             elif args.lifecycle_swap_browser_check:
-                from lifecycle_swap_browser_fixture import (
+                from tools.lifecycle_swap_browser_fixture import (
                     prepare as prepare_lifecycle_books,
                 )
 
@@ -6180,7 +6299,7 @@ def main():
                         "Owned shared lifecycle swap browser checks failed"
                     )
             elif args.scheduled_swap_check:
-                from check_scheduled_swaps import run_checks as check_scheduled
+                from tools.check_scheduled_swaps import run_checks as check_scheduled
 
                 worker_env = prepare_risk_worker()
 
@@ -6196,7 +6315,7 @@ def main():
                 settlement_fixture = check_scheduled(
                     url, query, manifest, run_worker=run_worker
                 )
-                from check_swap_settlement_agents import (
+                from tools.check_swap_settlement_agents import (
                     prepare as prepare_settlement_agent,
                 )
 
@@ -6235,7 +6354,7 @@ def main():
                     timeout=120,
                 )
                 if args.browser_check:
-                    from lifecycle_swap_browser_fixture import (
+                    from tools.lifecycle_swap_browser_fixture import (
                         prepare as prepare_lifecycle_books,
                     )
 
@@ -6269,10 +6388,10 @@ def main():
                     if browser_process.wait(timeout=900):
                         raise RuntimeError("Owned scheduled-swap browser checks failed")
             elif args.draft_check:
-                from check_draft_pricing import run_checks as check_draft
+                from tools.check_draft_pricing import run_checks as check_draft
 
                 check_draft(url, query, manifest)
-                from check_swap_composition import run_checks as check_composition
+                from tools.check_swap_composition import run_checks as check_composition
 
                 check_composition(url, query, manifest)
                 if args.browser_check:
@@ -6304,20 +6423,24 @@ def main():
                     if browser_process.wait(timeout=300):
                         raise RuntimeError("Owned swap browser checks failed")
             elif args.booking_check:
-                from check_definition_publication import (
+                from tools.check_definition_publication import (
                     run_checks as check_definition_publication,
                 )
 
                 check_definition_publication(query, manifest)
-                from check_booking_facts import run_checks as check_booking_facts
+                from tools.check_booking_facts import run_checks as check_booking_facts
 
                 check_booking_facts(url, query, manifest)
             elif args.exchange_check or args.cash_pnl_check:
                 if args.exchange_check:
-                    from check_exchange_preview import run_checks as check_exchange
+                    from tools.check_exchange_preview import (
+                        run_checks as check_exchange,
+                    )
 
                     check_exchange(url, query, exchange_manifest)
-                    from seed_exchange_positions import seed_positions as seed_exchange
+                    from tools.seed_exchange_positions import (
+                        seed_positions as seed_exchange,
+                    )
 
                     seeded = seed_exchange(url, run_id, temporary)
                     assert len(seeded) == 13 and seeded == seed_exchange(
@@ -6353,18 +6476,18 @@ def main():
                         if browser_process.wait(timeout=120):
                             raise RuntimeError("Owned exchange browser checks failed")
                     # Option bookings, lifecycle and portfolio risk, after the Blotter reads above that count the seeded futures.
-                    from check_futures_option_lifecycle import check_agent_catalog
-                    from check_futures_option_lifecycle import (
+                    from tools.check_futures_option_lifecycle import check_agent_catalog
+                    from tools.check_futures_option_lifecycle import (
                         run_checks as check_option_booking,
                     )
-                    from check_futures_option_lifecycle import (
+                    from tools.check_futures_option_lifecycle import (
                         run_lifecycle_checks as check_option_lifecycle,
                     )
 
                     check_option_booking(url, query, exchange_manifest)
                     check_option_lifecycle(url, query, exchange_manifest)
                     check_agent_catalog(url, query, exchange_manifest, fake_provider)
-                    from check_futures_option_portfolio import (
+                    from tools.check_futures_option_portfolio import (
                         run_checks as check_option_portfolio,
                     )
 
@@ -6377,7 +6500,7 @@ def main():
                         ),
                     )
                     # The volatility surface fit of each option product, in the managed calculation against the example's settlements.
-                    from check_vol_surface_fit import (
+                    from tools.check_vol_surface_fit import (
                         run_checks as check_vol_surface_fit,
                     )
 
@@ -6385,7 +6508,7 @@ def main():
                         url, query, exchange_manifest, dotnet, temporary, app_env
                     )
                     # Surfaces fitted as jobs on the risk queue, recorded and read back over HTTP.
-                    from check_vol_surface_api import (
+                    from tools.check_vol_surface_api import (
                         run_checks as check_vol_surface_api,
                     )
 
@@ -6401,7 +6524,7 @@ def main():
                     if args.browser_check:
                         # The option ticket and position window, beside the options the checks above booked; then Vol surfaces, whose fits
                         # the trader submits and a served risk worker runs.
-                        from check_vol_surface_api import grant_browser_fitter
+                        from tools.check_vol_surface_api import grant_browser_fitter
 
                         grant_browser_fitter(query, exchange_manifest)
                         risk_worker_process = subprocess.Popen(
@@ -6434,7 +6557,7 @@ def main():
                         # unrelated cash/P&L checks revoke reference access; those checks require no background worker.
                         stop_owned_group(risk_worker_process)
                         risk_worker_process = None
-                from check_recorded_cash import run_checks as check_recorded_cash
+                from tools.check_recorded_cash import run_checks as check_recorded_cash
 
                 def verify_pnl_persistence(fixture):
                     path = temporary / "pnl-persistence.json"
@@ -6464,34 +6587,34 @@ def main():
                 )
                 if args.exchange_check:
                     # Option commission lines last, so the options and commission rows they add change no earlier check's expectations.
-                    from check_execution_commission_value import (
+                    from tools.check_execution_commission_value import (
                         run_option_checks as check_option_commission_value,
                     )
 
                     check_option_commission_value(url, query, exchange_manifest)
             elif args.execution_commissions_check:
-                from check_execution_brokers import (
+                from tools.check_execution_brokers import (
                     run_checks as check_execution_brokers,
                 )
 
                 check_execution_brokers(url, query, manifest)
-                from check_execution_commission_schedule import (
+                from tools.check_execution_commission_schedule import (
                     run_checks as check_execution_commission_schedule,
                 )
 
                 check_execution_commission_schedule(url, query, manifest)
-                from check_execution_commission_determination import (
+                from tools.check_execution_commission_determination import (
                     run_checks as check_execution_commission_determination,
                 )
 
                 check_execution_commission_determination(url, query, manifest)
-                from check_execution_commission_value import (
+                from tools.check_execution_commission_value import (
                     run_checks as check_execution_commission_value,
                 )
 
                 check_execution_commission_value(url, query, manifest)
             elif args.party_check:
-                from check_party_editors import run_checks as check_parties
+                from tools.check_party_editors import run_checks as check_parties
 
                 check_parties(url)
                 if args.browser_check:
@@ -6520,10 +6643,10 @@ def main():
                     if browser_process.wait(timeout=120):
                         raise RuntimeError("Owned party/power browser checks failed")
             elif args.unit_check:
-                from check_units_preview import run_checks as check_units
+                from tools.check_units_preview import run_checks as check_units
 
                 check_units(url, manifest.get("unitCatalogPreviousKnownAt"))
-                from check_deal_formats import run_checks as check_formats
+                from tools.check_deal_formats import run_checks as check_formats
 
                 check_formats(url)
                 if args.browser_check:
@@ -6552,23 +6675,23 @@ def main():
                     if browser_process.wait(timeout=60):
                         raise RuntimeError("Owned unit browser checks failed")
             elif args.index_fixing_check:
-                from check_index_fixings import run_checks as check_index_fixings
+                from tools.check_index_fixings import run_checks as check_index_fixings
 
                 check_index_fixings(url, query, manifest)
             elif args.market_read_check:
-                from check_market_read_authority import (
+                from tools.check_market_read_authority import (
                     run_checks as check_market_authority,
                 )
 
                 check_market_authority(query, manifest)
             elif args.valuation_status_check:
-                from check_blotter_valuation_status import (
+                from tools.check_blotter_valuation_status import (
                     run_checks as check_valuation_status,
                 )
-                from check_blotter_valuation_status import (
+                from tools.check_blotter_valuation_status import (
                     run_risk_checks as check_valuation_status_risk,
                 )
-                from check_blotter_valuation_status import (
+                from tools.check_blotter_valuation_status import (
                     run_scheduled_checks as check_scheduled_valuation_status,
                 )
 
@@ -6615,14 +6738,16 @@ def main():
                 # Last, as it books a scheduled swap beside the seeded positions the checks above count.
                 check_scheduled_valuation_status(valuation_session)
             elif args.desk_fields_check:
-                from check_blotter_desk_fields import run_checks as check_desk_fields
+                from tools.check_blotter_desk_fields import (
+                    run_checks as check_desk_fields,
+                )
 
                 check_desk_fields(url)
             elif args.provider_adapters_check:
-                from check_additional_providers import (
+                from tools.check_additional_providers import (
                     run_checks as check_additional_providers,
                 )
-                from preview_client import PreviewClient
+                from tools.preview_client import PreviewClient
 
                 admin = PreviewClient(url)
                 admin.bootstrap()
@@ -6642,10 +6767,12 @@ def main():
                     query, manifest, fake_provider, proxy_trap, admin
                 )
             elif args.assistant_workspace_check:
-                from check_assistant_digest import run_checks as check_assistant_digest
+                from tools.check_assistant_digest import (
+                    run_checks as check_assistant_digest,
+                )
 
                 check_assistant_digest(dotnet)
-                from check_assistant_workspace import (
+                from tools.check_assistant_workspace import (
                     run_checks as check_assistant_workspace,
                 )
 
@@ -6700,38 +6827,42 @@ def main():
             ):
                 if args.assistant_check:
                     # First, while nothing else can be writing to the application log.
-                    from check_request_refusals import (
+                    from tools.check_request_refusals import (
                         run_checks as check_request_refusals,
                     )
 
                     # The preview holds at most 64 sessions, so the modules reuse the administrator's, a second of the
                     # administrator's and the viewer's sessions instead of each opening its own.
                     admin = check_request_refusals(url, temporary / "app.log")
-                    from check_model_providers import (
+                    from tools.check_model_providers import (
                         run_checks as check_model_providers,
                     )
 
                     viewer, again = check_model_providers(
                         url, query, psql, manifest, temporary, app_env, dotnet, admin
                     )
-                    from check_model_catalog import run_checks as check_model_catalog
+                    from tools.check_model_catalog import (
+                        run_checks as check_model_catalog,
+                    )
 
                     check_model_catalog(
                         url, query, psql, manifest, app_env, admin, viewer, again
                     )
-                    from check_model_qualification import (
+                    from tools.check_model_qualification import (
                         run_checks as check_model_qualification,
                     )
 
                     check_model_qualification(
                         query, psql, manifest, app_env, admin, viewer, again
                     )
-                    from check_model_versions import run_checks as check_model_versions
+                    from tools.check_model_versions import (
+                        run_checks as check_model_versions,
+                    )
 
                     check_model_versions(
                         query, psql, manifest, app_env, admin, viewer, again
                     )
-                    from check_provider_test_http import (
+                    from tools.check_provider_test_http import (
                         run_checks as check_provider_test_http,
                     )
 
@@ -6748,32 +6879,36 @@ def main():
                         viewer,
                         again,
                     )
-                    from check_provider_tests import run_checks as check_provider_tests
+                    from tools.check_provider_tests import (
+                        run_checks as check_provider_tests,
+                    )
 
                     check_provider_tests(query, psql, manifest, app_env, admin)
-                    from check_agent_administration import (
+                    from tools.check_agent_administration import (
                         run_checks as check_agent_administration,
                     )
 
                     check_agent_administration(
                         query, psql, manifest, app_env, admin, viewer, again
                     )
-                    from check_agent_grants import run_checks as check_agent_grants
+                    from tools.check_agent_grants import (
+                        run_checks as check_agent_grants,
+                    )
 
                     check_agent_grants(
                         url, query, psql, manifest, app_env, admin, viewer
                     )
                 else:
-                    from preview_client import PreviewClient
+                    from tools.preview_client import PreviewClient
 
                     admin = PreviewClient(url)
                     admin.bootstrap()
                     admin.call("profile", {"profile": "admin"})
                 if not args.assistant_browser_check:
-                    from check_agent_turns import run_checks as check_agent_turns
+                    from tools.check_agent_turns import run_checks as check_agent_turns
 
                     check_agent_turns(url, query, psql, manifest, app_env, dotnet)
-                    from check_agent_turn_http import (
+                    from tools.check_agent_turn_http import (
                         run_checks as check_agent_turn_http,
                     )
 
@@ -6787,7 +6922,7 @@ def main():
                         fake_provider,
                         proxy_trap,
                     )
-                    from check_agent_tool_http import (
+                    from tools.check_agent_tool_http import (
                         run_checks as check_agent_tool_http,
                     )
 
@@ -6803,7 +6938,7 @@ def main():
                         *sessions,
                         api_pid=child.pid,
                     )
-                    from check_turn_stream_http import (
+                    from tools.check_turn_stream_http import (
                         run_checks as check_turn_stream_http,
                     )
 
@@ -6817,10 +6952,10 @@ def main():
                         proxy_trap,
                         *sessions,
                     )
-                    from check_model_usage import run_checks as check_model_usage
+                    from tools.check_model_usage import run_checks as check_model_usage
 
                     check_model_usage(url, query, psql, manifest, app_env)
-                from check_additional_providers import (
+                from tools.check_additional_providers import (
                     run_checks as check_additional_providers,
                 )
 
@@ -6843,7 +6978,7 @@ def main():
                 # A scope keeps at most 64 sessions for their 30 minutes (Program.cs). The browser checks below open their
                 # own, as will later page-assistant suites, so the sessions this process has opened so far, in every suite
                 # before this point, leave a stated margin for them.
-                from preview_client import PreviewClient
+                from tools.preview_client import PreviewClient
 
                 opened, cap, margin = (
                     PreviewClient.sessions["baseline"],
@@ -6888,7 +7023,7 @@ def main():
                         "INSERT INTO security.role_permissions SELECT id,'ReadModelUsage' FROM security.roles WHERE code='synthetic_usage_reader';"
                     )
                     # Settings › AI's two tests and Usage's one reach the provider; the retry and the refused test must not.
-                    from fake_model_provider import echo
+                    from tools.fake_model_provider import echo
 
                     reached = len(fake_provider.received)
                     fake_provider.respond(echo(), echo(), echo())
@@ -6920,42 +7055,42 @@ def main():
                         flush=True,
                     )
             elif args.identity_check:
-                from check_units_preview import run_checks as check_units
+                from tools.check_units_preview import run_checks as check_units
 
                 check_units(url)
-                from check_trading_reference_access import (
+                from tools.check_trading_reference_access import (
                     run_checks as check_reference_authority,
                 )
 
                 check_reference_authority(query, manifest, url)
-                from check_economic_lookups import run_checks as check_identities
+                from tools.check_economic_lookups import run_checks as check_identities
 
                 check_identities(url, query, manifest)
-                from check_trading_reference_allocation import (
+                from tools.check_trading_reference_allocation import (
                     run_checks as check_reference_allocation,
                 )
-                from check_trading_reference_allocation import (
+                from tools.check_trading_reference_allocation import (
                     run_http_checks as check_reference_allocation_http,
                 )
 
                 check_reference_allocation(query, manifest, psql, env)
                 check_reference_allocation_http(url, query)
-                from check_trading_history_boundary import (
+                from tools.check_trading_history_boundary import (
                     run_checks as check_trading_history,
                 )
-                from check_trading_history_boundary import (
+                from tools.check_trading_history_boundary import (
                     run_http_checks as check_trading_history_http,
                 )
 
                 check_trading_history(query, manifest)
                 check_trading_history_http(query, manifest, url, temporary)
             elif args.example == "mixed-gas":
-                from check_mixed_preview import run_checks
+                from tools.check_mixed_preview import run_checks
 
                 run_checks(url, json.loads(export.read_text()))
             else:
-                from check_direct_reads import run_checks as check_direct_reads
-                from check_preview import run_checks
+                from tools.check_direct_reads import run_checks as check_direct_reads
+                from tools.check_preview import run_checks
 
                 after_browser = []
                 workspace = run_checks(
@@ -6967,43 +7102,53 @@ def main():
                     ),
                     after_browser,
                 )
-                from check_table_views import run_checks as check_table_views
+                from tools.check_table_views import run_checks as check_table_views
 
                 check_table_views(url, query)
                 # Preview sessions are capped, so the account checks below share two browser sessions, each switching them to its own users.
-                from preview_client import PreviewClient
+                from tools.preview_client import PreviewClient
 
                 browsers = [PreviewClient(url) for _ in range(2)]
                 for browser in browsers:
                     browser.bootstrap()
-                from check_dashboard_layout import run_checks as check_dashboard_layout
+                from tools.check_dashboard_layout import (
+                    run_checks as check_dashboard_layout,
+                )
 
                 check_dashboard_layout(url, query, browsers)
-                from check_risk_run_definitions import (
+                from tools.check_risk_run_definitions import (
                     run_checks as check_risk_run_definitions,
                 )
 
                 check_risk_run_definitions(url, query, browsers)
-                from check_schedule_storage import run_checks as check_schedule_storage
+                from tools.check_schedule_storage import (
+                    run_checks as check_schedule_storage,
+                )
 
                 check_schedule_storage(query, psql, env, manifest)
-                from check_temporal_storage import run_checks as check_temporal_storage
+                from tools.check_temporal_storage import (
+                    run_checks as check_temporal_storage,
+                )
 
                 check_temporal_storage(query, psql, env, manifest, url)
-                from check_reference_policy_storage import (
+                from tools.check_reference_policy_storage import (
                     run_checks as check_reference_policy_storage,
                 )
 
                 check_reference_policy_storage(query, manifest)
-                from check_market_read_authority import (
+                from tools.check_market_read_authority import (
                     run_checks as check_market_authority,
                 )
 
                 check_market_authority(query, manifest)
-                from check_futures_storage import run_checks as check_futures_storage
+                from tools.check_futures_storage import (
+                    run_checks as check_futures_storage,
+                )
 
                 check_futures_storage(query, manifest, psql, env)
-                from check_futures_amendments import run_checks as check_amendments
+                from tools.check_futures_amendments import (
+                    run_checks as check_amendments,
+                )
 
                 check_amendments(url, query, manifest, psql, env)
                 adapter_fixture = temporary / "adapter-fixture.json"
@@ -7022,22 +7167,24 @@ def main():
                     check=True,
                     timeout=60,
                 )
-                from check_seeded_preview import run_checks as check_seeded_preview
+                from tools.check_seeded_preview import (
+                    run_checks as check_seeded_preview,
+                )
 
                 check_seeded_preview(url, run_id, temporary)
-                from check_reference_display_http import (
+                from tools.check_reference_display_http import (
                     run_checks as check_reference_display,
                 )
 
                 check_reference_display(url, query)
-                from check_schedule_examples import (
+                from tools.check_schedule_examples import (
                     run_checks as check_schedule_examples,
                 )
 
                 check_schedule_examples(url, run_id, temporary)
                 if args.browser_check:
                     # The Delivery prices desk checks read the interactive preview's synthetic week; the HTTP checks above ran without it.
-                    from delivery_price_seed import seed as seed_delivery_prices
+                    from tools.delivery_price_seed import seed as seed_delivery_prices
 
                     seed_delivery_prices(query, manifest)
                     worker_env = prepare_risk_worker()
@@ -7088,10 +7235,10 @@ def main():
                 for later in after_browser:
                     later()
                 # Preview sessions are capped, so the checks below share this session instead of each opening one.
-                from check_swaps_preview import run_checks as check_swaps
+                from tools.check_swaps_preview import run_checks as check_swaps
 
                 session = check_swaps(url)
-                from check_trading_pin_reads import (
+                from tools.check_trading_pin_reads import (
                     run_supplemental_checks as check_supplemental_pins,
                 )
 
@@ -7101,63 +7248,63 @@ def main():
                     print("PASS " + name, flush=True)
 
                 check_supplemental_pins(session, check_pin, query, manifest)
-                from check_empty_trading_directory import run_nonempty_checks
+                from tools.check_empty_trading_directory import run_nonempty_checks
 
                 run_nonempty_checks(session, query, manifest)
-                from check_swap_payment_rules import (
+                from tools.check_swap_payment_rules import (
                     run_checks as check_swap_payment_rules,
                 )
 
                 check_swap_payment_rules(url, session)
-                from check_booking_facts import run_checks as check_booking_facts
+                from tools.check_booking_facts import run_checks as check_booking_facts
 
                 check_booking_facts(url, query, manifest, session, browsers[0])
-                from check_draft_pricing import run_checks as check_draft
+                from tools.check_draft_pricing import run_checks as check_draft
 
                 check_draft(url, query, manifest, session)
-                from check_definition_publication import (
+                from tools.check_definition_publication import (
                     run_checks as check_definition_publication,
                 )
 
                 check_definition_publication(query, manifest)
-                from check_trade_annotations import (
+                from tools.check_trade_annotations import (
                     run_checks as check_trade_annotations,
                 )
 
                 check_trade_annotations(url, session)
-                from check_trade_parties import run_checks as check_trade_parties
+                from tools.check_trade_parties import run_checks as check_trade_parties
 
                 check_trade_parties(url, query, manifest, session)
-                from check_units_preview import run_checks as check_units
+                from tools.check_units_preview import run_checks as check_units
 
                 check_units(url, client=session)
-                from check_trading_reference_access import (
+                from tools.check_trading_reference_access import (
                     run_checks as check_reference_authority,
                 )
 
                 check_reference_authority(query, manifest, url, session)
-                from check_economic_lookups import run_checks as check_identities
+                from tools.check_economic_lookups import run_checks as check_identities
 
                 check_identities(url, query, manifest, session)
-                from check_trading_reference_allocation import (
+                from tools.check_trading_reference_allocation import (
                     run_checks as check_reference_allocation,
                 )
-                from check_trading_reference_allocation import (
+                from tools.check_trading_reference_allocation import (
                     run_http_checks as check_reference_allocation_http,
                 )
 
                 check_reference_allocation(query, manifest, psql, env)
                 check_reference_allocation_http(url, query, session)
-                from check_trading_history_boundary import (
+                from tools.check_trading_history_boundary import (
                     run_checks as check_trading_history,
                 )
-                from check_trading_history_boundary import (
+                from tools.check_trading_history_boundary import (
                     run_http_checks as check_trading_history_http,
                 )
 
                 check_trading_history(query, manifest)
                 check_trading_history_http(query, manifest, url, temporary, session)
-                from check_pre_retention_storage import (
+                from tools.check_pre_retention_storage import (
                     ordinary_swaps as check_swaps_storage,
                 )
 
@@ -7175,7 +7322,7 @@ def main():
                     ],
                     manifest,
                 )
-                from seed_preview_swaps import seed_swaps
+                from tools.seed_preview_swaps import seed_swaps
 
                 seeded = seed_swaps(url, run_id, temporary, session)
                 assert len(seeded) == 16 and seeded == seed_swaps(
@@ -7185,25 +7332,25 @@ def main():
                     "PASS sixteen synthetic swap examples seed idempotently across all four weekdays",
                     flush=True,
                 )
-                from check_seeded_preview import run_swap_book_checks
+                from tools.check_seeded_preview import run_swap_book_checks
 
                 run_swap_book_checks(session, seeded)
-                from check_swap_projection_reads import (
+                from tools.check_swap_projection_reads import (
                     run_checks as check_swap_projection_reads,
                 )
 
                 check_swap_projection_reads(session, query, manifest)
-                from check_blotter_swap_scope import (
+                from tools.check_blotter_swap_scope import (
                     run_checks as check_blotter_swap_scope,
                 )
 
                 check_blotter_swap_scope(session, query, manifest, seeded[0]["tradeId"])
             if args.scheduled_swap_check:
-                from check_pre_retention_storage import (
+                from tools.check_pre_retention_storage import (
                     swaps as check_whole_term_swap_admission,
                 )
-                from check_whole_term_swap_schema import check_rebooking_guard
-                from check_whole_term_swap_schema import (
+                from tools.check_whole_term_swap_schema import check_rebooking_guard
+                from tools.check_whole_term_swap_schema import (
                     run_storage_checks as check_whole_term_swap_storage,
                 )
 
@@ -7239,7 +7386,7 @@ def main():
             raise
     except Exception:
         print_failure_identifiers(temporary / "app.log")
-        from scheduler_fixture import tail
+        from tools.scheduler_fixture import tail
 
         for scheduler_log in sorted(temporary.glob("*-scheduler.log")):
             print(f"{scheduler_log.name}:\n" + tail(scheduler_log), flush=True)

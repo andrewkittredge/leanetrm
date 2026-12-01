@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     ISSUER,
     WINDOW,
     Contexts,
@@ -27,10 +27,10 @@ from assistant_context import (
     refused,
     waiting,
 )
-from assistant_fixture import AGENTS, MODELS, Fixture
-from check_model_versions import command as model_command
-from check_provider_tests import Worker, bytea, usage
-from preview_client import PreviewClient
+from tools.assistant_fixture import AGENTS, MODELS, Fixture
+from tools.check_model_versions import command as model_command
+from tools.check_provider_tests import Worker, bytea, usage
+from tools.preview_client import PreviewClient
 
 ROOT = Path(__file__).resolve().parents[1]
 GRANTS = "assistant/grants"
@@ -413,7 +413,7 @@ def check_curve_drafts_upgrade(query, migration):
 def check_curve_drafts(query, check, manifest, first, follow, other):
     """The assistant's draft-save scope (D260), playing saved drafts in SQL: `first` and `follow` are turns of one
     conversation, `other` a turn of another conversation that has recorded tool steps under one model call."""
-    from typed_recipe_fixture import author_token, draft_recipe, publish_recipe
+    from tools.typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 
     catalog = manifest["catalogId"]
     token = author_token(query, manifest)
@@ -3039,7 +3039,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     retained = query(f"SELECT context_id FROM assistant.turns WHERE id='{first.id}';")
     frame = str(uuid4())
     observation = str(uuid4())
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     business_date = captured_input(query, retained)["effective_on"]
     pins = {

@@ -5,7 +5,7 @@ import json
 import threading
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     ISSUER,
     Contexts,
     check_guard,
@@ -16,11 +16,11 @@ from assistant_context import (
     state,
     waiting,
 )
-from check_model_qualification import command as provider_command
-from check_model_qualification import terms
-from check_model_versions import SECOND_MAPPING, capabilities
-from check_model_versions import command as model_command
-from check_provider_tests import KEY
+from tools.check_model_qualification import command as provider_command
+from tools.check_model_qualification import terms
+from tools.check_model_versions import SECOND_MAPPING, capabilities
+from tools.check_model_versions import command as model_command
+from tools.check_provider_tests import KEY
 
 AGENTS, MODELS, PROVIDERS = (
     "settings/ai/agents",
@@ -206,7 +206,7 @@ SAVE_0120 = (
 def check_history_window_upgrade(query, migration):
     """Before 0121 applies: it refuses a changed definition it replaces, or one whose privileges differ, and gives each version
     saved before it a window of 1,000 earlier turns, which sends every earlier turn of any conversation it has run (D249)."""
-    from check_agent_turns import ASK
+    from tools.check_agent_turns import ASK
 
     replaced = (ASK, "assistant.agent_version_state(uuid,integer)", SAVE_0120)
     check_guard(

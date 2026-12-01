@@ -5,8 +5,8 @@ from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from interval_curve_fixture import next_month
-from preview_fixture import CAT, REV, M, R, identity
+from tools.interval_curve_fixture import next_month
+from tools.preview_fixture import CAT, REV, M, R, identity
 
 
 def prepare(reference, market, security, manifest):
@@ -135,6 +135,6 @@ def prepare(reference, market, security, manifest):
         "vintage": contracts[certificate][0],
         "source": config["source"],
     }
-    from check_close_risk_discount import prepare_discount
+    from tools.check_close_risk_discount import prepare_discount
 
     return prepare_discount(reference, market, security, manifest)

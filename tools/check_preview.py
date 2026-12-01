@@ -1,6 +1,6 @@
 """HTTP checks against a newly owned synthetic preview; invoked by run_preview.py."""
 
-from preview_client import PreviewClient
+from tools.preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, direct_reads, after_browser):
@@ -82,13 +82,13 @@ def run_checks(url, query, manifest, direct_reads, after_browser):
     c.call("profile", {"profile": "administrator"}, expected=403)
     check("client cannot invent test identity")
     c.call("profile", {"profile": "viewer"})
-    from check_bootstrap_access import run_checks as check_bootstrap_access
+    from tools.check_bootstrap_access import run_checks as check_bootstrap_access
 
     check_bootstrap_access(c, check, query)
-    from check_market_navigation import run_checks as check_market_navigation
+    from tools.check_market_navigation import run_checks as check_market_navigation
 
     check_market_navigation(c, check, query, manifest)
-    from check_first_pricing import run_checks as check_first_pricing
+    from tools.check_first_pricing import run_checks as check_first_pricing
 
     check_first_pricing(c, check)
     workspace = c.call("workspace")
@@ -458,58 +458,60 @@ def run_checks(url, query, manifest, direct_reads, after_browser):
         "only successful corrections appended",
         len(c.call("workspace")["observations"]) == len(workspace["observations"]) + 2,
     )
-    from check_schedule_preview import run_checks as check_schedules
+    from tools.check_schedule_preview import run_checks as check_schedules
 
     check_schedules(Client, check)
-    from check_schedule_publication import run_checks as check_publication
+    from tools.check_schedule_publication import run_checks as check_publication
 
     check_publication(Client, check)
-    from check_temporal_preview import run_checks as check_temporal
+    from tools.check_temporal_preview import run_checks as check_temporal
 
     check_temporal(Client, check)
-    from check_market_temporal import run_checks as check_market_temporal
+    from tools.check_market_temporal import run_checks as check_market_temporal
 
     check_market_temporal(Client, check, after_browser)
-    from check_admin_preview import run_checks as check_admin
+    from tools.check_admin_preview import run_checks as check_admin
 
     check_admin(Client, check)
-    from check_power_preview import run_checks as check_power
+    from tools.check_power_preview import run_checks as check_power
 
     check_power(Client, check)
-    from check_empty_trading_directory import run_checks as check_empty_directory
+    from tools.check_empty_trading_directory import run_checks as check_empty_directory
 
     check_empty_directory(c, check, query, manifest)
-    from check_futures_preview import run_checks as check_futures
+    from tools.check_futures_preview import run_checks as check_futures
 
     check_futures(Client, check)
-    from check_trading_directory import run_checks as check_trading_directory
+    from tools.check_trading_directory import run_checks as check_trading_directory
 
     check_trading_directory(c, check, query, manifest)
-    from check_trade_valuation_scope import run_checks as check_trade_valuation_scope
+    from tools.check_trade_valuation_scope import (
+        run_checks as check_trade_valuation_scope,
+    )
 
     check_trade_valuation_scope(c, check, query)
-    from check_trading_pin_reads import run_checks as check_trading_pin_reads
+    from tools.check_trading_pin_reads import run_checks as check_trading_pin_reads
 
     check_trading_pin_reads(c, check, query, manifest)
-    from check_trading_compression import run_checks as check_trading_compression
+    from tools.check_trading_compression import run_checks as check_trading_compression
 
     check_trading_compression(c, check, query, manifest)
-    from check_risk_preview import run_checks as check_risk
+    from tools.check_risk_preview import run_checks as check_risk
 
     check_risk(Client, check)
-    from check_tou_products import run_checks as check_tou_products
+    from tools.check_tou_products import run_checks as check_tou_products
 
     check_tou_products(Client, check)
-    from check_page_reads import run_checks as check_page_reads
+    from tools.check_page_reads import run_checks as check_page_reads
 
     check_page_reads(c, check, direct_reads)
-    from check_reference_reads import run_checks as check_reference_reads
-    from check_reference_reads import run_scope_checks
+    from tools.check_reference_reads import run_checks as check_reference_reads
+    from tools.check_reference_reads import run_scope_checks
 
     check_reference_reads(c, check)
     run_scope_checks(c, check, query, manifest)
-    from check_blotter_freshness import run_checks as check_blotter_freshness
-    from check_blotter_freshness import run_update_checks as check_blotter_updates
+    from tools.check_blotter_freshness import run_checks as check_blotter_freshness
+    from tools.check_blotter_freshness import run_update_checks as check_blotter_updates
 
     check_blotter_freshness(c, check, query, manifest)
     check_blotter_updates(c, check, query)

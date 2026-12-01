@@ -10,8 +10,8 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor
 from uuid import UUID, uuid4
 
-from preview_client import PreviewClient
-from preview_fixture import installed_tzdb
+from tools.preview_client import PreviewClient
+from tools.preview_fixture import installed_tzdb
 
 # A clock pinned to a tzdb release other than the installed one: the state of every series on an
 # IANA clock after the host's time-zone data is updated.
@@ -274,7 +274,7 @@ def run_checks(url, query, manifest):
         ),
     )
     first = revise(0, hours[0], ["0.25", "0.5", "0.75"], "Initial synthetic forecast")
-    from blotter_freshness_probe import BlotterFreshnessProbe
+    from tools.blotter_freshness_probe import BlotterFreshnessProbe
 
     freshness = BlotterFreshnessProbe(url, query, manifest)
     prior_version = freshness.read()

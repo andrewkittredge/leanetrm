@@ -167,8 +167,8 @@ def run_checks(url, query, manifest, browser=None, run_worker=None):
     import json
     from uuid import uuid4
 
-    from check_workspace_as_of import open_tab, prepare
-    from preview_client import PreviewClient, initial_frame
+    from tools.check_workspace_as_of import open_tab, prepare
+    from tools.preview_client import PreviewClient, initial_frame
 
     check_schema(query)
     check_native_reads(query, manifest)
@@ -283,8 +283,8 @@ def run_checks(url, query, manifest, browser=None, run_worker=None):
     if browser:
         browser()
     if run_worker:
-        from seed_demo_instruments import seed_ppas
-        from seed_preview_ppa import seed_ppa
+        from tools.seed_demo_instruments import seed_ppas
+        from tools.seed_preview_ppa import seed_ppa
 
         seed_ppa(url, manifest)
         ppa = PreviewClient(url)

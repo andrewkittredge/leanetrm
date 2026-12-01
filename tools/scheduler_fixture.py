@@ -12,8 +12,8 @@ import time
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from owned_process import stop_owned_group
-from preview_client import PreviewClient
+from tools.owned_process import stop_owned_group
+from tools.preview_client import PreviewClient
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER_DLL = ROOT / "src/OpenEtrm.Worker/bin/Debug/net10.0/OpenEtrm.Worker.dll"

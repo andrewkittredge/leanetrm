@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import TransportCapacityFixture, literal
-from preview_fixture import commodity
+from tools.gas_transport_capacity_fixture import TransportCapacityFixture, literal
+from tools.preview_fixture import commodity
 
 PROFILE = "physical_gas_transport_direct_rights_v1"
 RIGHTS_POLICY = (
@@ -136,7 +136,7 @@ INSERT INTO market_data.observations(catalog_id,id,definition_revision_id,series
 INSERT INTO market_data.observations(catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,source_revision_id,role,publication_state,observed_at,received_at,value)
  VALUES('{self.catalog}','{self.provider_observation}','{self.definition_revision}','{self.provider_series}',{r},'synthetic_transport_marks','synthetic_transport_provider_mark','1','trader_mark','final','{self.valuation_at}',clock_timestamp(),-20);
 COMMIT;"""
-        from rate_curve_fixture import dated_curve, discount_default
+        from tools.rate_curve_fixture import dated_curve, discount_default
 
         rate_definitions = "\n".join(
             f"INSERT INTO market_data.series VALUES({m},'{series}','package_rate_{index}',{r},NULL,NULL,'package_decimal_rate');"
@@ -211,7 +211,7 @@ COMMIT;"""
             )
         )
         sql = sql.replace("COMMIT;", "\n".join(observations) + "\nCOMMIT;")
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         access = f"INSERT INTO security.reference_catalog_scopes VALUES('{self.reference}','{self.manifest['tenantId']}','{self.manifest['workspaceId']}','owner');"
         remaining = load_market(self.query, sql, access, self.manifest)

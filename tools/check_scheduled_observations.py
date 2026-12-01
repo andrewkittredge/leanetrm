@@ -5,8 +5,8 @@ from datetime import date, timedelta
 from fractions import Fraction as F
 from uuid import uuid4
 
-from preview_fixture import trade_booking
-from synthetic_side_calendars import all_dates_policy
+from tools.preview_fixture import trade_booking
+from tools.synthetic_side_calendars import all_dates_policy
 
 
 def run(c, context, manifest):
@@ -263,7 +263,7 @@ def run(c, context, manifest):
         ]
         == projection
     )
-    from check_scheduled_synthetic_sources import run as check_synthetic_sources
+    from tools.check_scheduled_synthetic_sources import run as check_synthetic_sources
 
     check_synthetic_sources(c, context, terms, definition, published, projection, saved)
     print(

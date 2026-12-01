@@ -25,7 +25,7 @@ def cross_date(f):
                 f"FROM market_data.observations o WHERE(o.catalog_id,o.id)=('{f.catalog}','{original}');"
             )
         f.query("\n".join(sql))
-        from gas_transport_financial_managed import checkpoint, value
+        from tools.gas_transport_financial_managed import checkpoint, value
 
         cases = [
             ("zero", "0", None, "20"),

@@ -4,8 +4,8 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from authority_wait import lock_holder
-from gas_park_loan_fixture import rejected
+from tools.authority_wait import lock_holder
+from tools.gas_park_loan_fixture import rejected
 
 
 def checks(
@@ -156,7 +156,7 @@ def checks(
     payment_key = f.query(
         f"SELECT business_key FROM trading.gas_owned_fee_payments WHERE(catalog_id,fee_id,revision)=('{catalog}','{fee_id}',1);"
     )
-    from native_read_transport import captured_input
+    from tools.native_read_transport import captured_input
 
     payment_cutoff = captured_input(f.query, f.capture())["known_at"]
     command(

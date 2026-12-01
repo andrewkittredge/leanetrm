@@ -4,7 +4,7 @@
 def checks(query, migration):
     if migration.name != "0314_gas_owned_financial_fact_acknowledgements.sql":
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     signatures = [

@@ -8,9 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_gas_owned_reconciliation import checks as source_checks
-from check_reference_editing import main
-from gas_owned_reconciliation_seal import upgrade_checks
+from tools.check_gas_owned_reconciliation import checks as source_checks
+from tools.check_reference_editing import main
+from tools.gas_owned_reconciliation_seal import upgrade_checks
 
 
 def checks(query, manifest):
@@ -116,7 +116,7 @@ def checks(query, manifest):
         "PASS ordinary financial correction: exact title and surviving dispatch, preserved original context, one financial publication and native first-outcome/semantic acknowledgement",
         flush=True,
     )
-    from gas_owned_reconciliation_cases import checks as resource_checks
+    from tools.gas_owned_reconciliation_cases import checks as resource_checks
 
     resource_checks(query, call, capture, catalog, account, selected, policy)
     # A fresh source fact remains uncommitted while independent receipt faults
@@ -152,10 +152,10 @@ def checks(query, manifest):
     identity = str(uuid4())
     context = capture()
     proposal = f"SELECT security.reconcile_gas_owned_quantities('{catalog}','{identity}','{account}',{literal(selection)},'{at}','{context}','{policy}',1,false)::text;"
-    from gas_owned_reconciliation_seal import checks as seal_checks
+    from tools.gas_owned_reconciliation_seal import checks as seal_checks
 
     seal_checks(query, call, proposal, catalog)
-    from gas_owned_reconciliation_authority import checks as authority_checks
+    from tools.gas_owned_reconciliation_authority import checks as authority_checks
 
     authority_checks(query, call, proposal, manifest)
     host = query("SHOW unix_socket_directories;")

@@ -4,10 +4,10 @@ import json
 import time
 from uuid import uuid4
 
-from assistant_context import Contexts
-from assistant_fixture import Fixture
-from fake_model_provider import recording, stream, tool_use
-from preview_client import PreviewClient, initial_frame
+from tools.assistant_context import Contexts
+from tools.assistant_fixture import Fixture
+from tools.fake_model_provider import recording, stream, tool_use
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, fake, booking):

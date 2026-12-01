@@ -2,8 +2,8 @@
 
 import json
 
-from check_fact_anchor_upgrade import run_checks as guards
-from preview_client import PreviewClient, initial_frame
+from tools.check_fact_anchor_upgrade import run_checks as guards
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, receipt, migrations):

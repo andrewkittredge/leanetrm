@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from native_read_transport import captured_input
+from tools.native_read_transport import captured_input
 
 
 def install_proxy(query):
@@ -157,7 +157,7 @@ def run_checks(query, manifest):
 
 def run_http_checks(query, manifest, url, owned_root, client=None):
     """Install one test-only boundary in the launcher's owned cluster, then remove it."""
-    from preview_client import PreviewClient, initial_frame
+    from tools.preview_client import PreviewClient, initial_frame
 
     owned_root = Path(owned_root).resolve()
     assert Path(query("SHOW data_directory;")).resolve() == owned_root / "data"
@@ -206,7 +206,7 @@ def run_http_checks(query, manifest, url, owned_root, client=None):
     assert boundary["knownAt"] > old["knownAt"]
     operation = str(uuid4())
     install_proxy(query)
-    from assistant_context import Contexts
+    from tools.assistant_context import Contexts
 
     Contexts(query, manifest).runtime(
         "trader",

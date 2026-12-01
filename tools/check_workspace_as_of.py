@@ -5,9 +5,9 @@ from datetime import datetime
 from urllib.request import HTTPCookieProcessor, build_opener
 from uuid import uuid4
 
-from check_booked_side_programs import capture_context
-from native_read_transport import captured_input
-from preview_client import PreviewClient
+from tools.check_booked_side_programs import capture_context
+from tools.native_read_transport import captured_input
+from tools.preview_client import PreviewClient
 
 
 def open_tab(account, identifier=None):

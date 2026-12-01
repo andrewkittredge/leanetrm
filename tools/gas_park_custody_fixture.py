@@ -3,8 +3,8 @@
 import json
 from uuid import uuid4
 
-from gas_park_loan_fixture import ParkLoanFixture, literal
-from gas_park_loan_fixture import fixture as park_loan_fixture
+from tools.gas_park_loan_fixture import ParkLoanFixture, literal
+from tools.gas_park_loan_fixture import fixture as park_loan_fixture
 
 PROFILE = "physical_gas_park_custody_v1"
 RETURN_ORDER = "nondecreasing_accepted_custody_return_instants_v1"

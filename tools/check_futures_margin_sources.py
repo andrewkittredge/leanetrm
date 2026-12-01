@@ -7,7 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
+from tools.check_reference_editing import main
 
 
 def checks(query, manifest):

@@ -6,11 +6,11 @@ import shutil
 import subprocess
 from uuid import uuid4
 
-from check_lifecycle_economic_worker import ROOT
-from check_lifecycle_swaps import checks as swap_checks
-from check_lifecycle_swaps import fixture, upgrade_checks
-from check_reference_editing import main
-from check_risk_jobs_db import provision_worker
+from tools.check_lifecycle_economic_worker import ROOT
+from tools.check_lifecycle_swaps import checks as swap_checks
+from tools.check_lifecycle_swaps import fixture, upgrade_checks
+from tools.check_reference_editing import main
+from tools.check_risk_jobs_db import provision_worker
 
 
 def workers(query, manifest, path, managed, packet):

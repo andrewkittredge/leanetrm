@@ -9,14 +9,14 @@ import tempfile
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main as native_main
-from close_session_fixture import sql_session
-from gas_park_loan_fixture import fixture
-from gas_transport_financial_managed import value
-from owned_lifecycle_browser import api_artifact, build_assets
-from owned_lifecycle_browser import run as run_browser
-from point_trader_mark_fixture import PointTraderMarkFixture, literal
-from preview_fixture import catalogue_fixture
+from tools.check_reference_editing import main as native_main
+from tools.close_session_fixture import sql_session
+from tools.gas_park_loan_fixture import fixture
+from tools.gas_transport_financial_managed import value
+from tools.owned_lifecycle_browser import api_artifact, build_assets
+from tools.owned_lifecycle_browser import run as run_browser
+from tools.point_trader_mark_fixture import PointTraderMarkFixture, literal
+from tools.preview_fixture import catalogue_fixture
 
 
 def main():
@@ -167,7 +167,7 @@ def main():
                 "snapshotId": str(uuid4()),
             },
         }
-        from native_read_transport import captured_input
+        from tools.native_read_transport import captured_input
 
         missing_frame_inputs = captured_input(
             query, packet["noFrameContext"]["contextId"]

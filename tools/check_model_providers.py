@@ -9,8 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from assistant_context import Contexts, expect, holding, refused, state, waiting
-from preview_client import PreviewClient
+from tools.assistant_context import Contexts, expect, holding, refused, state, waiting
+from tools.preview_client import PreviewClient
 
 VENDORS = ["anthropic", "openai", "google", "xai", "meta"]
 REPLACE = "settings/ai/providers/key"

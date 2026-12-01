@@ -4,7 +4,7 @@ from uuid import uuid4
 
 
 def fences(f, customer, zero):
-    from gas_transport_financial_managed import value
+    from tools.gas_transport_financial_managed import value
 
     at = "2020-12-21T00:00:00Z"
     policy = f.expiry_policy()

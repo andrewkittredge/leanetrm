@@ -7,10 +7,10 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_lifecycle_option_scheduling import fixture as task_fixture
-from check_reference_editing import main
-from lifecycle_option_client import LifecycleOptionClient
-from preview_fixture import catalogue_fixture, futures_brokers_sql
+from tools.check_lifecycle_option_scheduling import fixture as task_fixture
+from tools.check_reference_editing import main
+from tools.lifecycle_option_client import LifecycleOptionClient
+from tools.preview_fixture import catalogue_fixture, futures_brokers_sql
 
 CASES = (
     ("call_itm", "call", "2", "2", "exercised", "2"),
@@ -26,7 +26,7 @@ CASES = (
 def upgrade_checks(query, migration):
     if migration.name != "0293_option_instruction_review.sql":
         return
-    from assistant_context import check_guard
+    from tools.assistant_context import check_guard
 
     for signature in (
         "lifecycle.option_proposal_base(uuid,jsonb)",
@@ -63,7 +63,7 @@ def upgrade_checks(query, migration):
             "option_instruction_review_upgrade",
             changes,
         )
-        from assistant_context import migration_body
+        from tools.assistant_context import migration_body
 
         query(
             "BEGIN;"

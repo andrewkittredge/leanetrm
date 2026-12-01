@@ -9,8 +9,8 @@ holidays; their 60/40 blocks and 0.5 forecast admit an independent H + 10P oracl
 from copy import deepcopy
 from datetime import UTC, date, datetime
 
-from interval_curve_fixture import EDITOR, MARKED, next_month, tou_product
-from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
+from tools.interval_curve_fixture import EDITOR, MARKED, next_month, tou_product
+from tools.preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 CALENDAR = "test_ppa_long_calendar"
 CERTIFICATE = "test_ppa_long_certificates"

@@ -3,8 +3,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from check_futures_margin_adoption import successor_grants
-from gas_fee_adversarial_cases import _refused, _state, _wait
+from tools.check_futures_margin_adoption import successor_grants
+from tools.gas_fee_adversarial_cases import _refused, _state, _wait
 
 
 def checks(query, call, capture, manifest, loan, at):

@@ -4,9 +4,9 @@
 import json
 from uuid import uuid4
 
-from check_reference_editing import main
-from preview_fixture import fixture, trade_booking, trading_fixture
-from rec_fixture import extend
+from tools.check_reference_editing import main
+from tools.preview_fixture import fixture, trade_booking, trading_fixture
+from tools.rec_fixture import extend
 
 
 def run_checks(query, manifest):

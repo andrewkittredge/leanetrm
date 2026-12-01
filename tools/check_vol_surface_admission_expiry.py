@@ -7,7 +7,6 @@ import os
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -20,11 +19,10 @@ parser = argparse.ArgumentParser(
 )
 parser.add_argument("--pg-bin", type=Path, required=True)
 PG = parser.parse_args().pg_bin.resolve()
-sys.path.insert(0, str(SOURCE / "tools"))
-from exchange_fixture import fixture as exchange
-from native_read_transport import NativeReadTransport
-from preview_fixture import fixture as baseline
-from seed_fixture_market import load_market
+from tools.exchange_fixture import fixture as exchange
+from tools.native_read_transport import NativeReadTransport
+from tools.preview_fixture import fixture as baseline
+from tools.seed_fixture_market import load_market
 
 env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
 env["PGTZ"] = "UTC"

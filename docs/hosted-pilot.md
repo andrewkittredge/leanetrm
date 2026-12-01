@@ -66,7 +66,7 @@ and password-reset invitations are initially operator-provisioned; hosted person
 switching and the preview account-create operation are disabled.
 
 Run owned synthetic HTTP/browser checks and the full verification runner before
-release. On the deployment host, run `python3 tools/check_deployment.py` to validate
+release. On the deployment host, run `python3 -m tools.check_deployment` to validate
 the rendered Compose mounts and network boundaries without starting containers. Review the rendered gateway configuration, exact private upstream, image
 identity, database role ownership and exact trusted proxy network. Test nginx syntax
 before a graceful reload. The gateway overwrites forwarding headers; only the
@@ -95,7 +95,7 @@ D192). Its release adds migration 0087, so it ships in an operator schema window
 which also makes these installation changes:
 
 1. **Credential key files.** As root on the host, run
-   `python3 tools/provision_hosted.py --credential-keys <PRIVATE_ROOT>/application --owner 1654:1654`.
+   `python3 -m tools.provision_hosted --credential-keys <PRIVATE_ROOT>/application --owner 1654:1654`.
    It writes `credential.key` and `credential-retry.key`, 32 random bytes each, mode
    0600 and owned by the account the API runs as. Each appears only once complete, it
    refuses either that exists, and it shows no key. A new installation's provisioning
@@ -207,7 +207,7 @@ Run the isolated gateway qualification explicitly with an installed stock nginx
 that supports TLS and HTTP/2, plus OpenSSL:
 
 ```sh
-python3 tools/check_public_routes.py --nginx /path/to/nginx
+python3 -m tools.check_public_routes --nginx /path/to/nginx
 ```
 
 It starts only an owned temporary nginx process and a synthetic loopback
@@ -510,7 +510,7 @@ installation or private configuration is modified by these sources.
    `turns_v23`. Old request receipts remain replayable.
 4. Render a private gateway file using the same target `host.json` and a private
    JSON file containing the seven operator placeholders:
-   `python3 tools/gateway_configuration.py --host /private/host.json --values /private/gateway-values.json --output /private/nginx.candidate.conf`.
+   `python3 -m tools.gateway_configuration --host /private/host.json --values /private/gateway-values.json --output /private/nginx.candidate.conf`.
    Validate with the target nginx before installation. The renderer derives body
    bytes, refusal messages and a read timeout above the extended API deadline,
    with a fixed 20-second minimum for the existing stream heartbeat protocol.
@@ -579,7 +579,7 @@ Before starting:
    imports (in `/opt/openetrm/operations`). An older `release_bundle.py` can refuse
    a newer release, and an older deployer starts its candidate with 1 GiB whatever
    the Compose file says. Check: from a checkout of the same commit,
-   `python3 tools/check_deployment.py --compose /etc/openetrm/release-compose.yaml`
+   `python3 -m tools.check_deployment --compose /etc/openetrm/release-compose.yaml`
    passes; it renders the installed file and requires the API's explicit memory,
    processor and process limits. Record the new
    `composeSha256`. The serving API is unchanged by this step. Way back: reinstall

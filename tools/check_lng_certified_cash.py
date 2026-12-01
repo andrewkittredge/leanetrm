@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
+from tools.preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=None):
@@ -88,13 +88,13 @@ def run_checks(url, query, manifest, legacy, *, run_worker=None, run_assistant=N
         c["code"] == "lng_actuals" and c["implemented"]
         for c in terms["delivery"]["capabilities"]
     )
-    from check_side_schedule_inspection import check_physical
+    from tools.check_side_schedule_inspection import check_physical
 
     check_physical(
         url, query, manifest, booked, "physical_lng", [539000, -490000, -20000, -4900]
     )
     if run_worker:
-        from check_lng_portfolio import run_checks as check_risk
+        from tools.check_lng_portfolio import run_checks as check_risk
 
         check_risk(
             url,

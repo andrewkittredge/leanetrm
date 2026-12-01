@@ -9,7 +9,7 @@ import subprocess
 import time
 from uuid import uuid4
 
-from assistant_context import (
+from tools.assistant_context import (
     ISSUER,
     Contexts,
     check_guard,
@@ -20,10 +20,10 @@ from assistant_context import (
     state,
     waiting,
 )
-from assistant_prompt_fixture import INSTRUCTION, PROMPT, configure_probe
-from check_model_qualification import command as provider_command
-from check_model_qualification import terms
-from check_model_versions import capabilities
+from tools.assistant_prompt_fixture import INSTRUCTION, PROMPT, configure_probe
+from tools.check_model_qualification import command as provider_command
+from tools.check_model_qualification import terms
+from tools.check_model_versions import capabilities
 
 MODELS, PROVIDERS = "settings/ai/models", "settings/ai/providers"
 EMPTY = "00000000-0000-0000-0000-000000000000"

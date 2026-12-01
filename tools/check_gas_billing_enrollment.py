@@ -17,7 +17,7 @@ def run_checks(c, query, manifest, terms, frame, *, dotnet):
         f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic daily billing scope',publication_order,effective_at FROM trading.books WHERE(catalog_id,id)=('{catalog}','{terms['bookId']}');"
     )
     if query("SELECT to_regrole('pilot_fixture_scheduler') IS NULL;") == "t":
-        from check_pilot_close import prepare
+        from tools.check_pilot_close import prepare
 
         prepare(query, manifest)
     query(

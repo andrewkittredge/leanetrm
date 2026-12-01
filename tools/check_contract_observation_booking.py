@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_fixture import CAT, REV, R, identity
+from tools.preview_fixture import CAT, REV, R, identity
 
 
 def prepare(market, manifest):
@@ -74,7 +74,7 @@ END $fixture$;
         f"'final_contract_settlement','final','2021-01-28T15:30:00Z',"
         f"'{datetime.now(UTC).isoformat()}',50,NULL);"
     )
-    from check_contract_observation_sql import prepare as prepare_sql_parity
+    from tools.check_contract_observation_sql import prepare as prepare_sql_parity
 
     market = prepare_sql_parity(market, manifest)
     return market.rsplit("COMMIT;", 1)[0] + "\n" + "\n".join(rows) + "\nCOMMIT;\n"
@@ -121,10 +121,10 @@ def run(c, context, template, query, run_worker=None, *, manifest):
             "observations": observations,
         },
     )
-    from check_contract_observation_authoring import run as check_authoring
+    from tools.check_contract_observation_authoring import run as check_authoring
 
     check_authoring(c, context, body)
-    from check_contract_observation_sql import run as check_sql_parity
+    from tools.check_contract_observation_sql import run as check_sql_parity
 
     if query is not None:
         check_sql_parity(c, context, body, query)
@@ -132,13 +132,13 @@ def run(c, context, template, query, run_worker=None, *, manifest):
     saved = c.call("swaps/book", body)
     assert c.call("swaps/book", body) == saved
     if query is not None:
-        from check_sampled_calendar_admission import (
+        from tools.check_sampled_calendar_admission import (
             run_checks as check_sampled_admission,
         )
 
         check_sampled_admission(query, body)
     if query is not None:
-        from check_contract_observation_integrity import run as check_integrity
+        from tools.check_contract_observation_integrity import run as check_integrity
 
         check_integrity(query)
     original = c.call(
@@ -249,7 +249,7 @@ def run(c, context, template, query, run_worker=None, *, manifest):
             reference_revision_id,source_code,source_event_id,'{correction}',role,publication_state,
             observed_at,clock_timestamp(),value+10,id FROM market_data.observations
             WHERE catalog_id='{CAT}' AND id='{previous}';""")
-        from check_contract_observation_sql import reject_stale_actual_pin
+        from tools.check_contract_observation_sql import reject_stale_actual_pin
 
         reject_stale_actual_pin(body, query)
         corrected = c.call(
@@ -271,13 +271,13 @@ def run(c, context, template, query, run_worker=None, *, manifest):
             },
         )
         assert Fraction(old_knowledge["valuation"]["presentValue"]) == 806
-    from check_contract_observation_settlement import run as check_settlement
+    from tools.check_contract_observation_settlement import run as check_settlement
 
     settlement_fixture = check_settlement(c, context, body, query)
-    from check_contract_observation_risk import run as check_risk
+    from tools.check_contract_observation_risk import run as check_risk
 
     if query is not None:
-        from check_retained_swap_schedule_reads import projection_parity
+        from tools.check_retained_swap_schedule_reads import projection_parity
 
         projection_parity(query, manifest, "2021-01-15T08:00:00Z")
     check_risk(

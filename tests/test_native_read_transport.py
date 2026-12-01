@@ -1,10 +1,7 @@
 import json
-import sys
 import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from native_read_transport import NativeReadTransport
+from tools.native_read_transport import NativeReadTransport
 
 
 class NativeReadTransportChecks(unittest.TestCase):

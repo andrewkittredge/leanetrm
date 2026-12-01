@@ -137,7 +137,7 @@ def checks(query, migration):
     global retained
     if migration.name != MIGRATION:
         return
-    from assistant_context import migration_body
+    from tools.assistant_context import migration_body
 
     body = migration_body(migration.read_text())
     accepted = []

@@ -4,9 +4,9 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from check_gas_owned_holdings import checks as baseline
-from check_reference_editing import main
-from preview_fixture import fixture as native_fixture
+from tools.check_gas_owned_holdings import checks as baseline
+from tools.check_reference_editing import main
+from tools.preview_fixture import fixture as native_fixture
 
 
 def fixture(root):
@@ -161,7 +161,7 @@ def checks(query, manifest, after_amendments=None):
         "PASS fixed loan fee source: exact nonzero and explicit zero origins, no invented cash, retained gross fee and bank-allocation revisions",
         flush=True,
     )
-    from gas_fee_terms_cases import amendments
+    from tools.gas_fee_terms_cases import amendments
 
     packet = amendments(query, call, capture, record, read, manifest, fee, zero, at)
     if after_amendments is not None:

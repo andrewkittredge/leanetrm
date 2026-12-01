@@ -1,10 +1,7 @@
-import sys
 import unittest
 from decimal import Decimal
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from benchmark_blotter_stages import check_gas_values
+from tools.benchmark_blotter_stages import check_gas_values
 
 
 class GasBenchmarkOracleTests(unittest.TestCase):

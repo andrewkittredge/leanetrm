@@ -4,15 +4,13 @@ import hashlib
 import io
 import json
 import subprocess
-import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-from ci_dependencies import prepare_packages, select_installation
+from tools.ci_dependencies import prepare_packages, select_installation
 
 
 def digest(data):
@@ -253,7 +251,7 @@ class WorkflowCacheTests(unittest.TestCase):
             step,
         )
         self.assertNotIn("cache-hit", step)
-        self.assertIn("python3 tools/ci_dependencies.py", step)
+        self.assertIn("python3 -m tools.ci_dependencies", step)
         self.assertIn("hashFiles('tools/ci/postgresql.lock.json')", workflow)
         self.assertNotIn("restore-keys:", workflow)
         self.assertNotIn("ACCC4CF8.asc", workflow)

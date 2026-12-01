@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
-from preview_fixture import (
+from tools.preview_fixture import (
     CAT,
     CURRENCY,
     RCAT,
@@ -12,7 +12,7 @@ from preview_fixture import (
     identity,
     installed_tzdb,
 )
-from rate_curve_fixture import dated_curve, discount_default
+from tools.rate_curve_fixture import dated_curve, discount_default
 
 REFERENCE = "20000000-0000-0000-0000-000000000220"
 REVISION = "60000000-0000-0000-0000-000000000220"

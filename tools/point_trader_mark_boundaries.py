@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from point_trader_mark_fixture import literal
+from tools.point_trader_mark_fixture import literal
 
 
 def raw_observation(f, sample, fields):

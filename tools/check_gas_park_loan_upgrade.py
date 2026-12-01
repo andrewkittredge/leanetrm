@@ -3,8 +3,8 @@
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
-from gas_park_loan_fixture import ParkLoanFixture, fixture
+from tools.check_reference_editing import main
+from tools.gas_park_loan_fixture import ParkLoanFixture, fixture
 
 
 def run():
@@ -46,8 +46,8 @@ def run():
     def before(query, migration):
         if migration.name != "0338_gas_park_loan.sql":
             return
-        from assistant_context import migration_body
-        from gas_park_loan_fixture import rejected
+        from tools.assistant_context import migration_body
+        from tools.gas_park_loan_fixture import rejected
 
         signature = "risk.needs_gas(risk.jobs)"
         changes = [
@@ -123,7 +123,7 @@ def run():
             flush=True,
         )
         reference, market, security, manifest = fixture(root)
-        from seed_fixture_market import load_market
+        from tools.seed_fixture_market import load_market
 
         query(reference)
         security = load_market(query, market, security, manifest)

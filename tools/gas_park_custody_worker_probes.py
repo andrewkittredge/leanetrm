@@ -5,8 +5,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
-from check_risk_jobs_db import provision_worker
-from gas_park_loan_fixture import literal, rejected
+from tools.check_risk_jobs_db import provision_worker
+from tools.gas_park_loan_fixture import literal, rejected
 
 
 class CustodyWorkerProbes:

@@ -11,7 +11,7 @@ from decimal import Decimal as D
 from decimal import localcontext
 from pathlib import Path
 
-from gas_swing_reference import ROOT, TOLERANCE, analytic, distribution
+from tools.gas_swing_reference import ROOT, TOLERANCE, analytic, distribution
 
 ATOM = D("1e-18")
 
