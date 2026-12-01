@@ -3,8 +3,8 @@
 ## Cut swing periods across a running amendment (D501)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master `d85eb06f`
-with the rights change as migration 0450 and this change as 0451. All data is
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
+rights change as migration 0450 and this change as 0451. All data is
 synthetic. These are local results, not production activation.
 
 The gas swing check books a January trade of 1 000 a day with daily limits of
@@ -43,6 +43,20 @@ kept statement alone, the successor's term limits giving 15 000 to 16 000 and
 `firstPeriod`, and running the successor's source to 15 February refuses with
 `gas_amendment_swing_extension`.
 
+Amending again from 16 January before the first successor starts drops it. The
+cut-period read then names no kept statement and no suggestion, and the three
+statements of the new successor's first period; without them the amendment
+refuses on `firstPeriod`, and a kept statement refuses on `keptSwingPeriod`.
+With 15 500 to 16 200 and 6 changes it is made as revision 3: the kept binding
+keeps 14 000 to 16 500 and 3 changes for 1 to 15 January, and the new successor
+has its own limits for 16 to 31 January. From 20 January the read cuts that
+successor's January from 16 January, 4 of its 16 days kept, under its stated
+15 500 to 16 200 and 6 changes. For a January of 31 000 to 31 100 the read
+withholds both pro rata pairs and names them in `belowStep`. Previews of a new
+trade carrying a first-period or kept statement refuse with
+`gas_amendment_swing_split`, and the native booking writer refuses either on a
+new booking, naming the field.
+
 In the browser the Blotter opens the coupled trade's amendment; with 16 January
 as the effective day the ticket shows the cut January with 15 of 31 days kept
 and six empty fields. The suggestion button fills the four totals with the
@@ -70,23 +84,25 @@ commit where a kept share no completion could meet was accepted with no
 election recorded; the managed check failed where a binding with recorded cash
 evaluated its swing occurrences without its coverage ("Every cash day requires
 its retained physical gas day"); and the booking work's old signature was gone
-under the upgrade check's callers.
+under the upgrade check's callers. After the second review the API check failed
+where an amendment from the same day as an earlier cut found no cut period.
 
 | Check | Result |
 | --- | --- |
-| `tools/check_all.py --group repository` | Passed, 7 printed checks; 236 and 36 unit tests |
 | `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks, 31 browser checks |
-| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
-| `tools/check_all.py --group frontend` | 2,671 of 2,681 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
-| `tools/run_preview.py --check --gas-swing-workload-check` | 94 printed checks passed, including the booking work's structural fixtures; the 365-day point job then stopped at the 60-second worker limit (`risk_timeout`, 60.386 s). The rights tree without this change stopped the same way (60.556 s); the documented 50-second measurement was taken on a 14-processor machine |
-| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
-| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 109 printed checks |
-| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
-| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 184 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
+| `tools/check_all.py --group frontend` | 2,672 of 2,682 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-These ran on `c72e8038`; this record is the only later change.
+These ran on `b9b746e0`; master's merge after it changed only this file. Before
+the second review, on `c72e8038`, the exercise (110), imbalance (109), billing
+(150) and deal-ticket (100) checks passed, and `--gas-swing-workload-check`
+passed its 94 checks, including the booking work's structural fixtures, before
+its 365-day point job stopped at the 60-second worker limit (`risk_timeout`,
+60.386 s); the rights tree without this change stopped the same way (60.556 s).
+The documented 50-second measurement was taken on a 14-processor machine.
 
 Not exercised: a second amendment that cuts an already stated period again, a read at a knowledge cutoff before
 the amendment (which resolves the earlier head and so no statement), and the
