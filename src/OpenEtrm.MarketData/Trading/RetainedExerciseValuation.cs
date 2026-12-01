@@ -53,9 +53,9 @@ internal sealed class RetainedExerciseValuation
             if (!byOccurrence.TryGetValue(output.PaymentOrdinal!.Value, out var row))
             {
                 // An occurrence wholly outside the binding's coverage belongs to another binding (D500).
-                var from = output.Grid is {} grid ? program.Document.Grids[grid].Interval(0).OperatingDate : output.DeliveryFrom!.Value;
+                var from = output.Grid is { } grid ? program.Document.Grids[grid].Interval(0).OperatingDate : output.DeliveryFrom!.Value;
                 var to = output.Grid is null ? output.DeliveryTo!.Value : from.AddDays(1);
-                if (coverage is {} held && (to <= held.From || held.To <= from)) continue;
+                if (coverage is { } held && (to <= held.From || held.To <= from)) continue;
                 throw new MarketDataException("exercise_right", "An exercise right requires the lifecycle row of each occurrence its binding governs.");
             }
             var amount = (row.Expected?.Add(row.Paid) ?? row.Unrealized ??
@@ -114,7 +114,7 @@ internal sealed class RetainedExerciseValuation
     private static bool IsCertain(SchedulePriceFacts prices) => prices != SchedulePriceFacts.None && (prices & ~CertainFacts) == 0;
     private static void SetCurve(ref CurveKey? selected, CurveKey curve)
     {
-        if (selected is {} previous && previous != curve) throw OutsideModel();
+        if (selected is { } previous && previous != curve) throw OutsideModel();
         selected = curve;
     }
     private static MarketDataException OutsideModel() => new("exercise_model_scope",
@@ -146,7 +146,7 @@ internal sealed class RetainedExerciseValuation
             var month = new DateOnly(group.From.Year, group.From.Month, 1);
             var a = HalfEven18.Round(amounts.Receives);
             var b = HalfEven18.Round(amounts.Pays);
-            if (amounts.ReceiveCurve is {} first && first == amounts.PayCurve) throw OutsideModel();
+            if (amounts.ReceiveCurve is { } first && first == amounts.PayCurve) throw OutsideModel();
             var ticks = (group.ExerciseAt - context.UnitEvaluation.CalculationAt).Ticks;
             if (ticks <= 0) outcome = ExerciseDecisions.UndecidedForecast;
             var years = ticks <= 0 ? default : LatticeDecimal.Parse(ticks.ToString(CultureInfo.InvariantCulture)) /
@@ -170,7 +170,7 @@ internal sealed class RetainedExerciseValuation
 
     internal static MarkScope Scope(RetainedGasInstrument instrument, MarketSnapshot snapshot, DateTimeOffset at, PhysicalCashState held)
     {
-        ImmutableArray<ExerciseRight> rights = [..instrument.Rights.Select(right => right.Governed(held.Coverage))];
+        ImmutableArray<ExerciseRight> rights = [.. instrument.Rights.Select(right => right.Governed(held.Coverage))];
         var decisions = ExerciseDecisions.Resolve(rights, instrument.Members, held, snapshot, at);
         DateTimeOffset? firstEvent = null;
         void Boundary(DateTimeOffset boundary)
@@ -179,7 +179,7 @@ internal sealed class RetainedExerciseValuation
         }
         var modeled = rights.Where(right => right.Settlement == ExerciseSettlement.Physical)
             .SelectMany(right => right.Groups.Where(group => decisions.Outcome(right, group) == ExerciseDecisions.Undecided)).ToHashSet();
-        if (held.NextElectionEffectiveAt is {} next)
+        if (held.NextElectionEffectiveAt is { } next)
         {
             if (next <= snapshot.ValuationAt)
                 throw new MarketDataException("valuation_time_coverage", "Refresh election facts at the selected valuation instant.");
@@ -207,7 +207,7 @@ internal sealed class RetainedExerciseValuation
                 }
                 else
                 {
-                    if (instrument.Members[slot].Owned is {} owned)
+                    if (instrument.Members[slot].Owned is { } owned)
                         for (var day = row.DeliveryFrom; day <= row.DeliveryTo; day = day.AddDays(1))
                             Boundary(owned.Clock.Boundary(day));
                     Boundary(PaymentDatePolicy.Start(row.PaymentDate));
@@ -218,12 +218,12 @@ internal sealed class RetainedExerciseValuation
             {
                 if (!physical && PeriodPriceSelector.ProjectionAt(lookup, snapshot) is null) continue;
                 Boundary(lookup.Contract.Expiry);
-                if (!physical && lookup.Fixing is {} fixing) Boundary(fixing.FixingAt);
+                if (!physical && lookup.Fixing is { } fixing) Boundary(fixing.FixingAt);
                 if (selectedDays is null) continue;
                 foreach (var output in instruction.Consumers)
                 {
                     var guard = instructions[output].Output;
-                    var from = guard.Grid is {} g ? program.Document.Grids[g].Interval(0).OperatingDate : guard.DeliveryFrom!.Value;
+                    var from = guard.Grid is { } g ? program.Document.Grids[g].Interval(0).OperatingDate : guard.DeliveryFrom!.Value;
                     var to = guard.DeliveryTo ?? from.AddDays(1);
                     for (var day = from; day < to; day = day.AddDays(1))
                         if (selectedDays.TryGetValue(day, out var selected))
@@ -239,20 +239,20 @@ internal sealed class RetainedExerciseValuation
         foreach (var group in modeled) Boundary(group.ExerciseAt);
         foreach (var payment in held.KnownPayments(snapshot)) Boundary(payment.PaidAt);
         var swingMarks = ImmutableArray.CreateBuilder<(CurveKey Curve, DateOnly Month)>();
-        if (instrument.QuantityRight is {} terms && RetainedSwingQuantityValuation.Governing(terms, held, snapshot.ValuationAt) is {} swing)
+        if (instrument.QuantityRight is { } terms && RetainedSwingQuantityValuation.Governing(terms, held, snapshot.ValuationAt) is { } swing)
         {
             var curve = instrument.Sides[terms.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
-            if (swing.NextDeadline is {} deadline) Boundary(deadline);
+            if (swing.NextDeadline is { } deadline) Boundary(deadline);
             foreach (var day in swing.MarkedDays) swingMarks.Add((curve, new(day.Day.Year, day.Day.Month, 1)));
             foreach (var election in held.SwingElections) Boundary(election.EffectiveAt);
-            if (held.NextSwingElectionEffectiveAt is {} transition) Boundary(transition);
+            if (held.NextSwingElectionEffectiveAt is { } transition) Boundary(transition);
             // A shared period is valued with every one of its bindings' elections (D508).
             foreach (var election in swing.PeerElections) Boundary(election.EffectiveAt);
             foreach (var peerTransition in swing.PeerTransitions) Boundary(peerTransition);
         }
         if (firstEvent <= at)
             throw new MarketDataException("valuation_time_coverage", "The calculation clock crosses a retained valuation event.");
-        return new([..used], modeled.Count > 0, firstEvent, [..swingMarks.Distinct()]);
+        return new([.. used], modeled.Count > 0, firstEvent, [.. swingMarks.Distinct()]);
     }
 
     internal static UnitPricingContract Declare(UnitPricingContract contract, RetainedGasInstrument instrument, UnitValuationContext context)
@@ -272,8 +272,8 @@ internal sealed class RetainedExerciseValuation
         return contract with
         {
             ModelVersion = model,
-            Time = scope.NextEvent is {} boundary ? ValuationTimeDependency.Between(context.CalculationAt, boundary) : contract.Time,
-            Volatility = instrument.Marks is {} marks ? [..marks.OrderedVolatilities.Where(v => used.Contains((v.Curve, v.Month))).Select(v => v.Volatility)] : []
+            Time = scope.NextEvent is { } boundary ? ValuationTimeDependency.Between(context.CalculationAt, boundary) : contract.Time,
+            Volatility = instrument.Marks is { } marks ? [.. marks.OrderedVolatilities.Where(v => used.Contains((v.Curve, v.Month))).Select(v => v.Volatility)] : []
         };
     }
 }

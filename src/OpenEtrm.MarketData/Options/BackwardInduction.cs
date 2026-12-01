@@ -51,7 +51,7 @@ public sealed class InductionChoices<TState> where TState : struct, Enum
 
 public static class BackwardInduction
 {
-    private static readonly LatticeDecimal One=LatticeDecimal.Parse("1");
+    private static readonly LatticeDecimal One = LatticeDecimal.Parse("1");
     // Value = max over decisions of Immediate + Discount(step) * sum(p * value of
     // the decision's next state at each successor). Ties between equal values pick
     // the first decision in declared order. Cancellation is checked once per step.
@@ -80,8 +80,8 @@ public static class BackwardInduction
 
         var codeIds = recordDecisions ? new Dictionary<string, int>() : null;
         var chosen = recordDecisions ? new int[steps][] : null;
-        var continuations=new LatticeDecimal[width];
-        var calculated=new bool[width];
+        var continuations = new LatticeDecimal[width];
+        var calculated = new bool[width];
         for (var step = steps - 1; step >= 0; step--)
         {
             ct.ThrowIfCancellationRequested();
@@ -108,13 +108,13 @@ public static class BackwardInduction
                         // Decisions leading to the same next state share its exact
                         // discounted continuation at this node. Resolve lazily:
                         // an unreferenced state must not introduce a range error.
-                        if(!calculated[next])
+                        if (!calculated[next])
                         {
-                            var continuation=default(LatticeDecimal);
-                            foreach(var (successor,probability) in successors)
-                                continuation+=probability*values[successor*width+next];
-                            continuations[next]=discount*continuation;
-                            calculated[next]=true;
+                            var continuation = default(LatticeDecimal);
+                            foreach (var (successor, probability) in successors)
+                                continuation += probability * values[successor * width + next];
+                            continuations[next] = discount * continuation;
+                            calculated[next] = true;
                         }
                         var value = decision.Immediate + continuations[next];
                         if (best is null || value.CompareTo(bestValue) > 0) { best = decision; bestValue = value; }

@@ -26,7 +26,8 @@ public static class SchedulePreview
         var references = new ReferenceRevision(data.Definitions["revisions"][0].Id("reference_catalog_id"), data.Definitions["revisions"][0].Id("reference_revision_id"));
         var rows = data.Definitions["curve_members"].Where(r => r.Text("curve_code") == coverage.Curve)
             .OrderBy(r => r.GetProperty("ordinal").GetInt32()).ToArray();
-        var entries = rows.Select((row, i) => {
+        var entries = rows.Select((row, i) =>
+        {
             if (row.GetProperty("ordinal").GetInt32() != i) throw new MarketDataException("sequence_definition", "The retained curve order has a gap.");
             var contract = data.Contracts.Single(c => c.Key.Id == row.Id("contract_id"));
             if (contract.Kind != ContractKind.Future || contract.FuturesSeries is not { } series) throw new MarketDataException("sequence_source", "This source needs explicit supported futures terms.");
@@ -39,7 +40,7 @@ public static class SchedulePreview
             }
             var first = Milestone("first_trading"); var last = Milestone("last_trading");
             if (RequiredMilestoneInstant(last) != contract.Expiry) throw new MarketDataException("sequence_definition", "The contract expiry differs from its selected last-trading milestone.");
-            return new ContractSequenceEntry(i + 1, contract, FuturesStore.Binding(data,coverage.Curve,contract.Key.Id,contract.Key.Id,data.FuturesConvention).EligibleFrom,
+            return new ContractSequenceEntry(i + 1, contract, FuturesStore.Binding(data, coverage.Curve, contract.Key.Id, contract.Key.Id, data.FuturesConvention).EligibleFrom,
                 DateOnly.ParseExact(last.Text("business_date"), "yyyy-MM-dd", CultureInfo.InvariantCulture));
         });
         return new(new(revision, coverage.Curve), references, coverage.From, coverage.To, entries);
@@ -58,18 +59,34 @@ public static class SchedulePreview
     public static object DateRoleChoices => DateRoles.Select(r => new { code = r.Code, name = r.Name });
     public static DateTimeOffset ParseAt(string? value)
     {
-        if (!OpenEtrm.Shared.Temporal.UtcInstant.TryParse(value,out var at))
+        if (!OpenEtrm.Shared.Temporal.UtcInstant.TryParse(value, out var at))
             throw new MarketDataException("sequence_context", "Supply an explicit UTC valuation instant.");
         return at;
     }
-    public static object Describe(ScheduleShortcut shortcut) => new { shortcut.Name, shortcut.Symbol,
-        curve = shortcut.Sequence.Key.Code, shortcut.Position, dateRole = Role(shortcut.DateRole) };
+    public static object Describe(ScheduleShortcut shortcut) => new
+    {
+        shortcut.Name,
+        shortcut.Symbol,
+        curve = shortcut.Sequence.Key.Code,
+        shortcut.Position,
+        dateRole = Role(shortcut.DateRole)
+    };
     public static object Result(ScheduleShortcut shortcut, DateTimeOffset at)
     {
         var result = shortcut.Resolve(at);
-        return new { result.Symbol, result.Sequence, result.References, result.RuleVersion, result.Position,
-            dateRole = Role(result.DateRole), result.ValuationAt, contractId = result.Contract.Id,
-            contractKey = result.Contract, result.Date };
+        return new
+        {
+            result.Symbol,
+            result.Sequence,
+            result.References,
+            result.RuleVersion,
+            result.Position,
+            dateRole = Role(result.DateRole),
+            result.ValuationAt,
+            contractId = result.Contract.Id,
+            contractKey = result.Contract,
+            result.Date
+        };
     }
     public static string Role(ScheduleDateRole role) => DateRoles.Where(r => r.Value == role).Select(r => r.Code).SingleOrDefault()
         ?? throw new MarketDataException("shortcut_definition", "Unsupported date role.");

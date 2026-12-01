@@ -49,16 +49,16 @@ public sealed record PhysicalGasSide : Side
     public ReferenceKey Currency => Assignments[0].Quote.Currency;
     public Quantity UnitQuantity => new(ExactDecimal.Parse("1"), Quantities.Receipt.Specification);
     public CustomCurveProjectionBinding? ForecastCurve { get; }
-    public override DefinitionIdentity PricingBindingIdentity => ForecastCurve is {} source?
-        CurvePriceScheduleSource.PricingIdentity(DefinitionIdentity.For(new GasValuationBindings(Assignments)),source):
+    public override DefinitionIdentity PricingBindingIdentity => ForecastCurve is { } source ?
+        CurvePriceScheduleSource.PricingIdentity(DefinitionIdentity.For(new GasValuationBindings(Assignments)), source) :
         DefinitionIdentity.For(new GasValuationBindings(Assignments));
     private readonly Lazy<PhysicalGasSchedule> schedule;
-    public override ImmutableArray<CurveRequest> Dependencies => [..GenerateSchedule().Rows.SelectMany(row=>row.Prices).Select(price=>price.Lookup!.ProjectionRequest).Distinct()];
+    public override ImmutableArray<CurveRequest> Dependencies => [.. GenerateSchedule().Rows.SelectMany(row => row.Prices).Select(price => price.Lookup!.ProjectionRequest).Distinct()];
     public override ImmutableArray<CurveRequest> DependenciesAt(MarketSnapshot snapshot) =>
-        [..GenerateSchedule().Rows.SelectMany(row=>row.Prices).Select(price => PeriodPriceSelector.ProjectionAt(price.Lookup!, snapshot)).OfType<CurveRequest>().Distinct()];
+        [.. GenerateSchedule().Rows.SelectMany(row => row.Prices).Select(price => PeriodPriceSelector.ProjectionAt(price.Lookup!, snapshot)).OfType<CurveRequest>().Distinct()];
 
     public PhysicalGasSide(Guid id, GasDeliveryLocation location, ReferenceKey product, GasQuantityTerms quantities,
-        ImmutableArray<GasValuationAssignment> assignments,SideCalendarPolicy calendarPolicy, CustomCurveProjectionBinding? forecastCurve=null) : base(id,calendarPolicy)
+        ImmutableArray<GasValuationAssignment> assignments, SideCalendarPolicy calendarPolicy, CustomCurveProjectionBinding? forecastCurve = null) : base(id, calendarPolicy)
     {
         if (location is null) throw new MarketDataException("gas_delivery_location", "Select a complete gas delivery location.");
         var deliveryPoint = location.Point; Money.RequireKey(product);
@@ -69,25 +69,25 @@ public sealed record PhysicalGasSide : Side
             throw new MarketDataException("gas_quantity_basis", "Select a normalized one-unit gas daily or period-total profile in the supported retained horizon and one reference revision.");
         if (assignments.IsDefaultOrEmpty || assignments.Any(a => a is null || a.Location != location || a.Product != product ||
             a.Quote.Quantity != quantities.Receipt.Specification || a.Quote.Currency != assignments[0].Quote.Currency) ||
-            assignments.Select(a => (a.Key,a.From,a.To)).Distinct().Count() != assignments.Length)
+            assignments.Select(a => (a.Key, a.From, a.To)).Distinct().Count() != assignments.Length)
             throw new MarketDataException("gas_valuation_assignment", "Supply distinct compatible market assignments for this exact gas point, product and quantity.");
-        CalendarPolicy.RequirePurposes(true,false,false);
-        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(quantities.From,quantities.To);
-        var used = new HashSet<(ReferenceKey,DateOnly,DateOnly)>();
+        CalendarPolicy.RequirePurposes(true, false, false);
+        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(quantities.From, quantities.To);
+        var used = new HashSet<(ReferenceKey, DateOnly, DateOnly)>();
         for (var day = quantities.From; day < quantities.To; day = day.AddDays(1))
         {
             var candidates = assignments.Where(a => a.From <= day && a.To >= day.AddDays(1)).ToArray();
             if (candidates.Length != 1)
                 throw new MarketDataException("gas_valuation_assignment", "Every gas day requires exactly one complete market assignment without gaps or overlaps.");
-            used.Add((candidates[0].Key,candidates[0].From,candidates[0].To));
+            used.Add((candidates[0].Key, candidates[0].From, candidates[0].To));
         }
         if (used.Count != assignments.Length)
             throw new MarketDataException("gas_valuation_assignment", "Every supplied assignment must value part of this delivery term.");
         Location = location; Product = product; Quantities = quantities;
-        Assignments = [..assignments.OrderBy(a => a.From)];
-        if(forecastCurve is not null)foreach(var assignment in Assignments)
-            _=CurvePriceScheduleSource.Bind(assignment.Lookup,forecastCurve,new(assignment.From,assignment.To));
-        ForecastCurve=forecastCurve;
+        Assignments = [.. assignments.OrderBy(a => a.From)];
+        if (forecastCurve is not null) foreach (var assignment in Assignments)
+            _ = CurvePriceScheduleSource.Bind(assignment.Lookup, forecastCurve, new(assignment.From, assignment.To));
+        ForecastCurve = forecastCurve;
         schedule = new(() => new(this));
     }
 
@@ -119,7 +119,7 @@ public sealed record PhysicalGasSchedule : SideSchedule
         {
             var assignment = side.Assignments.Single(a => a.From <= quantity.OperatingDay && a.To > quantity.OperatingDay);
             var next = quantity.OperatingDay.AddDays(1); var one = ExactDecimal.Parse("1");
-            var lookup=side.ForecastCurve is {} source?CurvePriceScheduleSource.Bind(assignment.Lookup,source,new(quantity.OperatingDay,next)):assignment.Lookup;
+            var lookup = side.ForecastCurve is { } source ? CurvePriceScheduleSource.Bind(assignment.Lookup, source, new(quantity.OperatingDay, next)) : assignment.Lookup;
             var row = new ScheduleRow(side.Id, quantity.OperatingDay, next, quantity.End, side.Currency, side.UnitQuantity,
                 null, null, null, [new(one, null, lookup, assignment.Adjustment)], Implementation,
                 [new(quantity.OperatingDay, next, 0, one, Implementation)], Implementation);
@@ -131,7 +131,7 @@ public sealed record PhysicalGasSchedule : SideSchedule
 
     public override PhysicalGasSideValuation Evaluate(SideValuationContext context)
     {
-        if (context?.GasExecution is not {} execution)
+        if (context?.GasExecution is not { } execution)
             throw new MarketDataException("side_market_sources", "Gas valuation requires explicit certified base/scenario inputs and qualified market assignments.");
         var value = execution.Sources.Evaluate(Program, SideId, execution.Scenario, context.Discounting);
         return new(this, context, value);
@@ -141,7 +141,7 @@ public sealed record PhysicalGasSchedule : SideSchedule
 public sealed record PhysicalGasSideValuation : SideValuation
 {
     public BookedSideEvaluation Execution { get; }
-    public override SideScheduleSnapshot InspectSchedule(string manifest,ExactDecimal scale,OpenEtrm.Shared.Numerics.SignedRatio coefficient,Func<DateOnly,DateTimeOffset> boundary)=>SideScheduleSnapshot.FromProgramValue(this,Execution,((PhysicalGasSchedule)Schedule).Program,manifest,scale,coefficient,boundary);
+    public override SideScheduleSnapshot InspectSchedule(string manifest, ExactDecimal scale, OpenEtrm.Shared.Numerics.SignedRatio coefficient, Func<DateOnly, DateTimeOffset> boundary) => SideScheduleSnapshot.FromProgramValue(this, Execution, ((PhysicalGasSchedule)Schedule).Program, manifest, scale, coefficient, boundary);
     internal PhysicalGasSideValuation(PhysicalGasSchedule schedule, SideValuationContext context, BookedSideEvaluation execution)
         : base(schedule, context, execution.PresentValue) { Execution = execution; }
 }
@@ -155,7 +155,7 @@ public sealed record PhysicalGasInstrument : SidedInstrument
     public override ReferenceKey Currency => Delivery.Currency;
     public override Quantity UnitQuantity => Delivery.UnitQuantity;
     public override DefinitionIdentity PricingBindingIdentity => DefinitionIdentity.For(
-        new GasInstrumentPricingBindings([..Sides.Select(m => m.Side.PricingBindingIdentity?.Canonical)]));
+        new GasInstrumentPricingBindings([.. Sides.Select(m => m.Side.PricingBindingIdentity?.Canonical)]));
     internal override bool SupportsSettlement => false;
     public PhysicalGasInstrument(Guid id, PhysicalGasSide delivery, Side consideration, ImmutableArray<Side> usageFees,
         ExactDecimal direction, ExactDecimal? feeDirection) : base(id, Compose(delivery, consideration, usageFees, direction, feeDirection)) { }
@@ -170,14 +170,14 @@ public sealed record PhysicalGasInstrument : SidedInstrument
         var expected = delivery.GenerateSchedule().Quantities.TotalDelivery;
         foreach (var side in new[] { consideration }.Concat(fees))
         {
-            GasCashDelivery.Require(side,delivery,"gas_instrument");
+            GasCashDelivery.Require(side, delivery, "gas_instrument");
             if (side is not (FixedSide or FloatingSide) || side.GenerateSchedule() is not SidePaymentSchedule cash ||
                 cash.Currency != delivery.Currency || cash.UnitQuantity != delivery.UnitQuantity || cash.Rows.Count != 1) throw Invalid();
             var row = cash.Rows[0];
             if (row.DeliveryFrom != delivery.Quantities.From || row.DeliveryTo != delivery.Quantities.To ||
                 row.AllocatedQuantity != expected) throw Invalid();
         }
-        return [new(delivery, direction), new(consideration, direction * ExactDecimal.Parse("-1")), ..fees.Select(f => new SideMembership(f, feeDirection!.Value))];
+        return [new(delivery, direction), new(consideration, direction * ExactDecimal.Parse("-1")), .. fees.Select(f => new SideMembership(f, feeDirection!.Value))];
     }
     private static MarketDataException Invalid() => new("gas_instrument", "Select one gas delivery, matching whole-term linear cash, explicit receive/deliver direction and an independent pay/receive direction when fees exist.");
 }

@@ -29,7 +29,8 @@ internal static class GasCashoutTerms
                 var cash = new GasCashRequest(pair.Code + (owed ? ".to_us" : ".by_us"), "indexed_consideration",
                     owed ? "receive" : "pay", pair.Side, "delivery", null, null, null,
                     new(pair.Index, GasIndexedCash.Observation, GasIndexedCash.Payment, pair.PaymentDay,
-                        owed ? pair.SpreadOwedToUs : pair.SpreadOwedByUs, null)) { Share = "1", CalendarPolicy = pair.CalendarPolicy };
+                        owed ? pair.SpreadOwedToUs : pair.SpreadOwedByUs, null))
+                { Share = "1", CalendarPolicy = pair.CalendarPolicy };
                 result.Add((cash, balance));
             }
         }

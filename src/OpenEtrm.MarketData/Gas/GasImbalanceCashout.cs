@@ -63,7 +63,7 @@ public static class GasImbalanceCashout
         var accounts = days.ToDictionary(day => day, accountsOn);
         var scope = new Dictionary<DateOnly, ImmutableArray<Guid>>(accounts);
         if (preceding is not null) scope[preceding.Day] = preceding.Accounts;
-        var known = preceding is null ? balances : [..balances, ..preceding.Balances];
+        var known = preceding is null ? balances : [.. balances, .. preceding.Balances];
         RequireBalanceFacts(scope, known);
         var facts = known.ToDictionary(balance => (balance.AccountId, balance.Day));
         var openingMonth = new DateOnly(days[0].Year, days[0].Month, 1);
@@ -75,30 +75,30 @@ public static class GasImbalanceCashout
         var result = ImmutableArray.CreateBuilder<ImbalanceDay>(days.Length);
         foreach (var day in days)
         {
-            if (!ended(day)) { result.Add(new(day, NotApplicable, null, null, []){Reason="day_not_ended"}); continue; }
+            if (!ended(day)) { result.Add(new(day, NotApplicable, null, null, []) { Reason = "day_not_ended" }); continue; }
             var month = new DateOnly(day.Year, day.Month, 1);
             if (basis == StatementBasis.MonthToDateBalance && monthsWithTransfers.Contains(month))
                 throw new MarketDataException("gas_imbalance_transfer", "An accepted transfer makes the month-to-date cash-out ambiguous for that month.");
 
             var evidence = ImmutableArray.CreateBuilder<DeliveryQuantityEvidence>();
             var figures = new List<SignedRatio>();
-            string? reason=accounts[day].IsEmpty?"no_account":
-                basis == StatementBasis.MonthToDateBalance && !openingContinues && days[0].Day != 1 && month == openingMonth?"partial_first_month":null;
-            var complete=reason is null;
+            string? reason = accounts[day].IsEmpty ? "no_account" :
+                basis == StatementBasis.MonthToDateBalance && !openingContinues && days[0].Day != 1 && month == openingMonth ? "partial_first_month" : null;
+            var complete = reason is null;
             foreach (var account in accounts[day])
             {
-                if (!facts.TryGetValue((account, day), out var current)) { complete = false; reason??="statement_unavailable"; continue; }
+                if (!facts.TryGetValue((account, day), out var current)) { complete = false; reason ??= "statement_unavailable"; continue; }
                 evidence.Add(Evidence(current));
                 var figure = Quantity(current);
                 if (basis == StatementBasis.MonthToDateBalance && day.Day != 1)
                 {
-                    if (!facts.TryGetValue((account, day.AddDays(-1)), out var previous)) { complete = false; reason??="preceding_day_unavailable"; continue; }
+                    if (!facts.TryGetValue((account, day.AddDays(-1)), out var previous)) { complete = false; reason ??= "preceding_day_unavailable"; continue; }
                     evidence.Add(Evidence(previous));
                     figure -= Quantity(previous);
                 }
                 figures.Add(figure);
             }
-            if (!complete) { result.Add(new(day, Unassessed, null, null, evidence.ToImmutable()){Reason=reason}); continue; }
+            if (!complete) { result.Add(new(day, Unassessed, null, null, evidence.ToImmutable()) { Reason = reason }); continue; }
 
             var toUs = SignedRatio.Zero;
             var byUs = SignedRatio.Zero;
@@ -183,7 +183,7 @@ internal static class GasImbalanceCashoutEntries
 
     internal static void Require(GasCashComponent entry, PhysicalGasSide source)
     {
-        if (entry.Balance is not {} terms || entry.Role != "imbalance_cashout" || entry.Side is not FloatingSide side ||
+        if (entry.Balance is not { } terms || entry.Role != "imbalance_cashout" || entry.Side is not FloatingSide side ||
             entry.Share != ExactDecimal.Parse("1") || entry.Part is not null || entry.Stage != GasQuantityStage.Delivery ||
             entry.Direction != ExactDecimal.Parse(terms.OwedToUs ? "1" : "-1") ||
             side.DeliveryFrom != source.Quantities.From || side.DeliveryTo != source.Quantities.To ||

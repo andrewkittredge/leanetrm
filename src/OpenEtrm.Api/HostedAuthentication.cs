@@ -29,14 +29,14 @@ public sealed class HostedAuthentication : IAsyncDisposable
     public HostedAuthentication(HostedConfiguration settings)
     {
         this.settings = settings;
-        hashWork=new(settings.Limits.PasswordHashers,settings.Limits.PasswordHashers);
+        hashWork = new(settings.Limits.PasswordHashers, settings.Limits.PasswordHashers);
         source = NpgsqlDataSource.Create(HostedConfiguration.Connection(settings.AuthenticatorConnectionFile).ConnectionString);
     }
     public static void Configure(WebApplicationBuilder builder, HostedConfiguration settings)
     {
         builder.Services.AddDataProtection().SetApplicationName("OpenEtrm:" + settings.InstallationId)
             .PersistKeysToFileSystem(Directory.CreateDirectory(Path.Combine(settings.StateDirectory, "keys")))
-            .ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(settings.ProtectionCertificateFile,null));
+            .ProtectKeysWithCertificate(X509CertificateLoader.LoadPkcs12FromFile(settings.ProtectionCertificateFile, null));
         builder.Services.AddHttpContextAccessor();
         builder.Services.Configure<ForwardedHeadersOptions>(o =>
         {
@@ -70,7 +70,7 @@ public sealed class HostedAuthentication : IAsyncDisposable
     }
     public static HostedIdentity Current(HttpContext context) => context.Items[typeof(HostedIdentity)] as HostedIdentity
         ?? throw new PreviewDeniedException();
-    public static string SessionDigest(HttpContext context) => HostedAccess.TokenDigest(context.User.FindFirstValue("session")??throw new PreviewDeniedException());
+    public static string SessionDigest(HttpContext context) => HostedAccess.TokenDigest(context.User.FindFirstValue("session") ?? throw new PreviewDeniedException());
     public static HostedSignIn SignIn(HttpContext context) => new(SessionDigest(context), Current(context).Ends);
     public async Task<HostedIdentity?> Identity(string token, CancellationToken ct)
     {
@@ -85,13 +85,13 @@ public sealed class HostedAuthentication : IAsyncDisposable
     }
     public Guid Tenant { private get; set; }
     public Guid Workspace { private get; set; }
-    public async Task<string[]> EndedSessions(string[] digests,CancellationToken ct)
+    public async Task<string[]> EndedSessions(string[] digests, CancellationToken ct)
     {
-        if(digests.Length==0)return [];
-        await using var command=source.CreateCommand("SELECT d.digest FROM unnest($1::text[]) d(digest) WHERE NOT EXISTS(SELECT 1 FROM security.hosted_session_info(d.digest))");
-        command.Parameters.AddWithValue(digests);var ended=new List<string>();
-        await using var reader=await command.ExecuteReaderAsync(ct);
-        while(await reader.ReadAsync(ct))ended.Add(reader.GetString(0));
+        if (digests.Length == 0) return [];
+        await using var command = source.CreateCommand("SELECT d.digest FROM unnest($1::text[]) d(digest) WHERE NOT EXISTS(SELECT 1 FROM security.hosted_session_info(d.digest))");
+        command.Parameters.AddWithValue(digests); var ended = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) ended.Add(reader.GetString(0));
         return ended.ToArray();
     }
     // Told of each sign-out once its session is revoked, with the session's digest and subject, so the session's streams
@@ -103,8 +103,8 @@ public sealed class HostedAuthentication : IAsyncDisposable
         auth.MapGet("", async (HttpContext c, IAntiforgery antiforgery) =>
         {
             var csrf = HtmlEncoder.Default.Encode(antiforgery.GetAndStoreTokens(c).RequestToken!);
-            var policy=await AccessPolicy(c.RequestAborted);
-            return Results.Content(Page(csrf,policy.GetProperty("values").GetProperty("passwordMinimum").GetInt32()), "text/html; charset=utf-8");
+            var policy = await AccessPolicy(c.RequestAborted);
+            return Results.Content(Page(csrf, policy.GetProperty("values").GetProperty("passwordMinimum").GetInt32()), "text/html; charset=utf-8");
         });
         auth.MapGet("/script.js", () => Results.Content("""
             const token=location.hash.startsWith('#invite=')?location.hash.slice(8):'';
@@ -112,35 +112,35 @@ public sealed class HostedAuthentication : IAsyncDisposable
             if(location.search==='?claimed=1')document.getElementById('message').textContent='Password set. Sign in with your chosen login.';
             if(location.search==='?failed=1')document.getElementById('message').textContent='Sign-in or invitation could not be verified. Check your details or request a new invitation.';
             """, "text/javascript"));
-        auth.MapGet("/style.css",()=>Results.Content("""
+        auth.MapGet("/style.css", () => Results.Content("""
             /* The application's theme (web/src/app.css), whose stylesheet this page is served without: its colours are that theme's tokens. */
             :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#070a13;color:#f3f5fa;font:16px/1.5 "Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}main{width:100%;max-width:440px;background:#0d1220;border:1px solid #1e2740;border-radius:14px;padding:36px;box-shadow:0 12px 40px rgb(0 0 0/.6)}h1{display:flex;align-items:center;gap:10px;font-size:27px;font-weight:650;margin:0 0 12px;letter-spacing:-.7px}.mark{display:inline-grid;place-items:center;width:27px;height:30px;padding-right:2px;border-radius:6px;background:linear-gradient(135deg,#8bb6ff,#ffb267);color:#070a13;font:italic 25px/1 "Iowan Old Style","Palatino Linotype",Georgia,serif;letter-spacing:0}#message{font-size:14px;color:#b9c1d6;margin-bottom:24px}label{display:grid;gap:7px;font-size:14px;font-weight:600;color:#b9c1d6}input{width:100%;padding:11px 12px;border:1px solid #2f3b5c;border-radius:6px;background:#111728;color:#f3f5fa;font:inherit}input:focus,button:focus-visible{outline:2px solid #8bb6ff;outline-offset:2px}button{width:100%;border:0;border-radius:6px;background:#3462ff;color:#fff;padding:12px;font:600 15px system-ui;cursor:pointer;margin-top:10px}button:hover{background:#2a54e6}[hidden]{display:none!important}
-            ""","text/css"));
+            """, "text/css"));
         auth.MapPost("/claim", async (HttpContext c) =>
         {
-            if(c.User.Identity?.IsAuthenticated==true)return Results.StatusCode(409);
+            if (c.User.Identity?.IsAuthenticated == true) return Results.StatusCode(409);
             var form = await c.Request.ReadFormAsync(c.RequestAborted);
-            string login, digest, hash;int passwordLength;Guid expectedPolicy;
+            string login, digest, hash; int passwordLength; Guid expectedPolicy;
             try
             {
                 login = HostedAccess.Login(form["login"].ToString());
                 digest = HostedAccess.TokenDigest(form["invitation"].ToString());
-                var policy=await AccessPolicy(c.RequestAborted,digest);
-                expectedPolicy=policy.GetProperty("revisionId").GetGuid();
-                var minimum=policy.GetProperty("values").GetProperty("passwordMinimum").GetInt32();
-                var password = form["password"].ToString();passwordLength=password.Length;HostedAccess.Password(password,minimum);
+                var policy = await AccessPolicy(c.RequestAborted, digest);
+                expectedPolicy = policy.GetProperty("revisionId").GetGuid();
+                var minimum = policy.GetProperty("values").GetProperty("passwordMinimum").GetInt32();
+                var password = form["password"].ToString(); passwordLength = password.Length; HostedAccess.Password(password, minimum);
                 await hashWork.WaitAsync(c.RequestAborted);
-                try { hash = HostedAccess.HashPassword(password,minimum); } finally { hashWork.Release(); }
+                try { hash = HostedAccess.HashPassword(password, minimum); } finally { hashWork.Release(); }
             }
             catch (ArgumentException) { return Results.Redirect("/auth?failed=1"); }
             await using var command = source.CreateCommand("SELECT security.claim_hosted_invitation($1,$2,$3,$4,$5,$6)");
             foreach (var value in new[] { digest, login, form["name"].ToString(), hash }) command.Parameters.AddWithValue(value);
-            command.Parameters.AddWithValue(passwordLength);command.Parameters.AddWithValue(expectedPolicy);
+            command.Parameters.AddWithValue(passwordLength); command.Parameters.AddWithValue(expectedPolicy);
             return Results.Redirect(await command.ExecuteScalarAsync(c.RequestAborted) is Guid ? "/auth?claimed=1" : "/auth?failed=1");
         }).RequireRateLimiting("local-auth");
         auth.MapPost("/login", async (HttpContext c) =>
         {
-            if(c.User.Identity?.IsAuthenticated==true)return Results.Redirect("/");
+            if (c.User.Identity?.IsAuthenticated == true) return Results.Redirect("/");
             var form = await c.Request.ReadFormAsync(c.RequestAborted);
             string? login;
             try { login = HostedAccess.Login(form["login"].ToString()); }
@@ -148,22 +148,22 @@ public sealed class HostedAuthentication : IAsyncDisposable
             Guid id = Guid.Empty; long version = 0; string hash = dummyHash;
             await using (var lookup = source.CreateCommand("SELECT * FROM security.hosted_login_lookup($1)"))
             {
-                lookup.Parameters.AddWithValue(login??"");
+                lookup.Parameters.AddWithValue(login ?? "");
                 await using var reader = await lookup.ExecuteReaderAsync(c.RequestAborted);
                 if (await reader.ReadAsync(c.RequestAborted)) { id = reader.GetGuid(0); hash = reader.GetString(1); version = reader.GetInt64(2); }
             }
-            PasswordVerificationResult verification;string replacement;
+            PasswordVerificationResult verification; string replacement;
             await hashWork.WaitAsync(c.RequestAborted);
-            try { verification=HostedAccess.CheckPassword(hash,form["password"].ToString());replacement=verification==PasswordVerificationResult.SuccessRehashNeeded?HostedAccess.RehashPassword(form["password"].ToString()):hash; } finally { hashWork.Release(); }
+            try { verification = HostedAccess.CheckPassword(hash, form["password"].ToString()); replacement = verification == PasswordVerificationResult.SuccessRehashNeeded ? HostedAccess.RehashPassword(form["password"].ToString()) : hash; } finally { hashWork.Release(); }
             var token = HostedAccess.NewToken();
             await using var finish = source.CreateCommand("SELECT security.finish_hosted_login($1,$2,$3,$4,$5,$6)");
             finish.Parameters.AddWithValue(id); finish.Parameters.AddWithValue(version); finish.Parameters.AddWithValue(hash);
-            finish.Parameters.AddWithValue(verification!=PasswordVerificationResult.Failed && id != Guid.Empty); finish.Parameters.AddWithValue(HostedAccess.TokenDigest(token));finish.Parameters.AddWithValue(replacement);
-            if (await finish.ExecuteScalarAsync(c.RequestAborted) is not Guid || await Identity(token, c.RequestAborted) is not {} identity)
+            finish.Parameters.AddWithValue(verification != PasswordVerificationResult.Failed && id != Guid.Empty); finish.Parameters.AddWithValue(HostedAccess.TokenDigest(token)); finish.Parameters.AddWithValue(replacement);
+            if (await finish.ExecuteScalarAsync(c.RequestAborted) is not Guid || await Identity(token, c.RequestAborted) is not { } identity)
                 return Results.Redirect("/auth?failed=1");
             var claims = new ClaimsIdentity([new(ClaimTypes.NameIdentifier, identity.Subject), new("session", token)], Scheme);
-            c.Response.Cookies.Delete("__Host-openetrm_workspace",new CookieOptions{Secure=true,Path="/"});
-            await c.SignInAsync(Scheme, new ClaimsPrincipal(claims), new AuthenticationProperties { IsPersistent = false, ExpiresUtc=identity.Ends });
+            c.Response.Cookies.Delete("__Host-openetrm_workspace", new CookieOptions { Secure = true, Path = "/" });
+            await c.SignInAsync(Scheme, new ClaimsPrincipal(claims), new AuthenticationProperties { IsPersistent = false, ExpiresUtc = identity.Ends });
             return Results.Redirect("/");
         }).RequireRateLimiting("local-auth");
         app.MapPost("/api/logout", async (HttpContext c) =>
@@ -173,21 +173,21 @@ public sealed class HostedAuthentication : IAsyncDisposable
             await using var command = source.CreateCommand("SELECT security.revoke_hosted_session($1)");
             command.Parameters.AddWithValue(digest); await command.ExecuteNonQueryAsync(c.RequestAborted);
             SignedOut?.Invoke(digest, Current(c).Subject);
-            await c.SignOutAsync(Scheme); c.Response.Cookies.Delete("__Host-openetrm_workspace",new CookieOptions{Secure=true,Path="/"}); return Results.Ok(new{signedOut=true});
+            await c.SignOutAsync(Scheme); c.Response.Cookies.Delete("__Host-openetrm_workspace", new CookieOptions { Secure = true, Path = "/" }); return Results.Ok(new { signedOut = true });
         }).WithMetadata(new PreviewScope("baseline"));
     }
-    async Task<System.Text.Json.JsonElement> AccessPolicy(CancellationToken ct,string? invitation=null)
+    async Task<System.Text.Json.JsonElement> AccessPolicy(CancellationToken ct, string? invitation = null)
     {
-        await using var command=source.CreateCommand(invitation is null?"SELECT security.hosted_access_policy($1,$2)::text":"SELECT security.invitation_access_policy($1)::text");
-        if(invitation is null){command.Parameters.AddWithValue(Tenant);command.Parameters.AddWithValue(Workspace);}
+        await using var command = source.CreateCommand(invitation is null ? "SELECT security.hosted_access_policy($1,$2)::text" : "SELECT security.invitation_access_policy($1)::text");
+        if (invitation is null) { command.Parameters.AddWithValue(Tenant); command.Parameters.AddWithValue(Workspace); }
         else command.Parameters.AddWithValue(invitation);
-        if(await command.ExecuteScalarAsync(ct) is not string text)throw new ArgumentException("The invitation could not be verified.");
-        var policy=System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(text);
-        if(invitation is not null&&(policy.GetProperty("tenantId").GetGuid()!=Tenant||policy.GetProperty("workspaceId").GetGuid()!=Workspace))
+        if (await command.ExecuteScalarAsync(ct) is not string text) throw new ArgumentException("The invitation could not be verified.");
+        var policy = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(text);
+        if (invitation is not null && (policy.GetProperty("tenantId").GetGuid() != Tenant || policy.GetProperty("workspaceId").GetGuid() != Workspace))
             throw new ArgumentException("The invitation belongs to another workspace.");
         return policy;
     }
-    private static string Page(string csrf,int minimum) => $$"""
+    private static string Page(string csrf, int minimum) => $$"""
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>LeanETRM · Sign in</title><link rel="stylesheet" href="/auth/style.css"></head>
         <body><main><h1><span class="mark" aria-hidden="true">L</span>LeanETRM</h1><p id="message">Private workspace. Sign in with your invited account.</p>
         <form id="signin" method="post" action="/auth/login"><input type="hidden" name="__RequestVerificationToken" value="{{csrf}}"><p><label>Login <input name="login" autocomplete="username" required maxlength="48"></label></p><p><label>Password <input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label></p><button>Sign in</button></form>

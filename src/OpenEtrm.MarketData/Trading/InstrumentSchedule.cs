@@ -21,7 +21,7 @@ public class InstrumentSchedule
     protected internal InstrumentSchedule(SidedInstrument instrument)
     {
         Instrument = instrument;
-        Entries = [..instrument.Sides.Select((membership, slot) => new InstrumentScheduleEntry(slot, membership))];
+        Entries = [.. instrument.Sides.Select((membership, slot) => new InstrumentScheduleEntry(slot, membership))];
     }
 
     public virtual InstrumentValuation Evaluate(SideValuationContext context)
@@ -29,7 +29,7 @@ public class InstrumentSchedule
         if (context is null) throw new MarketDataException("side_context", "An explicit valuation context is required.");
         Instrument.RequireSideComposition();
         Instrument.RequireBeforeValuation(context);
-        var value = new InstrumentValuation(Instrument, context, [..Instrument.Sides.Select(m => context.Evaluate(m.Side))]);
+        var value = new InstrumentValuation(Instrument, context, [.. Instrument.Sides.Select(m => context.Evaluate(m.Side))]);
         Instrument.RequireAfterValuation(value);
         return value;
     }

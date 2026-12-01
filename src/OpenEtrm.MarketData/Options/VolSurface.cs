@@ -116,7 +116,8 @@ public static class VolSurfaces
                 return new SurfaceGridPoint(strike, k, model.Evaluate(fitted.Parameters, k));
             }).ToImmutableArray();
         var expiry = new SurfaceExpiry(input.ExpiryAt, input.UnderlyingCode, futures, "fitted", fitted.Parameters, fitted.Points, fitted.RmsResidual, fitted.MaxAbsResidual, grid,
-            atTheMoney) { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction };
+            atTheMoney)
+        { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction };
         return (expiry, results);
     }
 

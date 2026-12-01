@@ -7,4 +7,4 @@ namespace OpenEtrm.MarketData.Power;
 // Owner -1 is confined to an explicitly declared actual-only prefix: it has no
 // native forward contract and may never receive a projected price.
 public sealed record FlatBlockProjection(ImmutableArray<PowerInterval> Intervals,
-    ImmutableArray<(CurveRequest Request,MarketContract Contract)> Anchors,ImmutableArray<int> Owners);
+    ImmutableArray<(CurveRequest Request, MarketContract Contract)> Anchors, ImmutableArray<int> Owners);

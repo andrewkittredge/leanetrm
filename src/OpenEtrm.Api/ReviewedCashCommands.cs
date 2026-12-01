@@ -6,13 +6,13 @@ namespace OpenEtrm.Api;
 // Bind the typed contract without rewriting the raw journal payload. Replay is
 // looked up before new-command validation so predecessor wire forms still return
 // their exact first outcome (including noncanonical UUID casing and numeric text).
-public sealed class ReviewedCashRequest<T>(JsonElement raw) where T:ReviewedCashCommand
+public sealed class ReviewedCashRequest<T>(JsonElement raw) where T : ReviewedCashCommand
 {
-    public JsonElement Raw { get; }=raw;
-    public void Validate() => _=Raw.Deserialize<T>(JsonSerializerOptions.Web)??throw new JsonException("Missing cash command.");
+    public JsonElement Raw { get; } = raw;
+    public void Validate() => _ = Raw.Deserialize<T>(JsonSerializerOptions.Web) ?? throw new JsonException("Missing cash command.");
     public static async ValueTask<ReviewedCashRequest<T>> BindAsync(HttpContext context)
     {
-        using var document=await JsonDocument.ParseAsync(context.Request.Body,new(){MaxDepth=32,AllowDuplicateProperties=false},context.RequestAborted);
+        using var document = await JsonDocument.ParseAsync(context.Request.Body, new() { MaxDepth = 32, AllowDuplicateProperties = false }, context.RequestAborted);
         return new(document.RootElement.Clone());
     }
 }
@@ -31,6 +31,6 @@ public abstract record ReviewedCashCommand
     [JsonRequired] public required string Profile { get; init; }
     [JsonRequired] public required string EffectiveAt { get; init; }
     [JsonRequired] public required string Evidence { get; init; }
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public string? PreviewHash { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PreviewHash { get; init; }
     public JsonElement Payload() => JsonSerializer.SerializeToElement(this, GetType(), JsonSerializerOptions.Web);
 }

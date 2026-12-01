@@ -9,7 +9,7 @@ public static class AssessmentScheduleSource
         ContractObservationScheduleSource.Parameters(lookup.Assessment).SetItem("implementation", AssessmentPriceLookup.Implementation);
     internal static void Require(ScheduleDefinitionRow row)
     {
-        if(row.Parameters["implementation"] != AssessmentPriceLookup.Implementation || row.Parameters["expiryPolicy"] != ContractObservationExpiry.RequireLive.ToString())
+        if (row.Parameters["implementation"] != AssessmentPriceLookup.Implementation || row.Parameters["expiryPolicy"] != ContractObservationExpiry.RequireLive.ToString())
             throw AssessmentPriceLookup.Invalid();
         ContractObservationScheduleSource.Require(Underlying(row));
     }
@@ -21,7 +21,7 @@ public static class AssessmentScheduleSource
     public static AssessmentPriceLookup Read(ScheduleDefinitionRow row, IEnumerable<ScheduleDefinitionBinding> bindings,
         MarketContract assessment, MarketContract forecast, QuoteSpecification quote)
     {
-        if(row.Operation != Operation) throw AssessmentPriceLookup.Invalid();
+        if (row.Operation != Operation) throw AssessmentPriceLookup.Invalid();
         Require(row);
         var ports = bindings.ToDictionary(b => b.Port);
         ContractObservationLookup ReadOne(MarketContract contract, string prefix) => ContractObservationScheduleSource.Read(Underlying(row),

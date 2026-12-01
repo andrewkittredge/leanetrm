@@ -66,8 +66,8 @@ internal static class SwingPriceLattice
                 while (t < stop)
                 {
                     token.ThrowIfCancellationRequested();
-                    var (side,middle) = probabilities[t++];
-                    prefix *= side * values[last-1].Value + middle + side * values[last+1].Value;
+                    var (side, middle) = probabilities[t++];
+                    prefix *= side * values[last - 1].Value + middle + side * values[last + 1].Value;
                 }
                 normalizers[stop] = prefix;
             }
@@ -92,13 +92,13 @@ internal static class SwingPriceLattice
             var normalizer = decision is null ? default : new SwingLatticeNormalizer(normalizers[step]);
             int states = edges == null ? nextStates : edges.Start.Length - 1;
             var rewards = edges == null ? null : new SwingLatticeAmount[edges.Amounts.Length];
-            bool regular = step < steps && times[step+1]-times[step] == SwingUnitResources.Interval;
+            bool regular = step < steps && times[step + 1] - times[step] == SwingUnitResources.Interval;
             if (regular)
-                for (int s=0;s<nextStates;s++)
+                for (int s = 0; s < nextStates; s++)
                 {
                     token.ThrowIfCancellationRequested();
-                    next[s].RegularWeights(out down[s],out _);
-                    next[nextStates+s].RegularWeights(out followingSide[s],out middleWeight[s]);
+                    next[s].RegularWeights(out down[s], out _);
+                    next[nextStates + s].RegularWeights(out followingSide[s], out middleWeight[s]);
                 }
             int branchBlock = 0;
             for (int node = 0; node < 2 * step + 1; node++)
@@ -112,14 +112,14 @@ internal static class SwingPriceLattice
                     {
                         if (regular)
                         {
-                            next[child+2*nextStates].RegularWeights(out var up,out var nextMiddle);
-                            expectation[s]=SwingLatticeAmount.Sum(down[s],middleWeight[s],up);
-                            down[s]=followingSide[s];
-                            followingSide[s]=up;
-                            middleWeight[s]=nextMiddle;
+                            next[child + 2 * nextStates].RegularWeights(out var up, out var nextMiddle);
+                            expectation[s] = SwingLatticeAmount.Sum(down[s], middleWeight[s], up);
+                            down[s] = followingSide[s];
+                            followingSide[s] = up;
+                            middleWeight[s] = nextMiddle;
                         }
-                        else expectation[s]=SwingLatticeAmount.From(side * next[child].ToLattice() + middle * next[child+nextStates].ToLattice()
-                            + side * next[child+2*nextStates].ToLattice());
+                        else expectation[s] = SwingLatticeAmount.From(side * next[child].ToLattice() + middle * next[child + nextStates].ToLattice()
+                            + side * next[child + 2 * nextStates].ToLattice());
                         branchBlock += 3;
                         if (branchBlock >= 768)
                         {

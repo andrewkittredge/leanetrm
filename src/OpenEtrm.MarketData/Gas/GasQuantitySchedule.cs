@@ -52,16 +52,18 @@ public enum GasFuelConvention { None = 1, NetEqualsGrossTimesOneMinusFuel, NetEq
 
 public static class GasFuelRule
 {
-    public static OpenEtrm.Shared.Numerics.ExactRatio DeliveryFactor(GasFuelConvention convention,ExactDecimal fraction)
+    public static OpenEtrm.Shared.Numerics.ExactRatio DeliveryFactor(GasFuelConvention convention, ExactDecimal fraction)
     {
-        var one=ExactDecimal.Parse("1");var scale=ExactDecimal.WorkingScale;
-        if(!Enum.IsDefined(convention)||fraction.CompareTo(default)<0||fraction.CompareTo(one)>=0||convention==GasFuelConvention.None&&fraction!=default)
-            throw new MarketDataException("gas_fuel_terms","Select a supported fuel convention and fraction in [0,1); no-fuel terms require zero.");
-        return convention switch{
-            GasFuelConvention.None=>OpenEtrm.Shared.Numerics.ExactRatio.One,
-            GasFuelConvention.NetEqualsGrossTimesOneMinusFuel=>new(scale-fraction.ScaledValue,scale),
-            GasFuelConvention.NetEqualsGrossDividedByOnePlusFuel=>new(scale,scale+fraction.ScaledValue),
-            _=>throw new MarketDataException("gas_fuel_terms","Select an installed fuel convention.")};
+        var one = ExactDecimal.Parse("1"); var scale = ExactDecimal.WorkingScale;
+        if (!Enum.IsDefined(convention) || fraction.CompareTo(default) < 0 || fraction.CompareTo(one) >= 0 || convention == GasFuelConvention.None && fraction != default)
+            throw new MarketDataException("gas_fuel_terms", "Select a supported fuel convention and fraction in [0,1); no-fuel terms require zero.");
+        return convention switch
+        {
+            GasFuelConvention.None => OpenEtrm.Shared.Numerics.ExactRatio.One,
+            GasFuelConvention.NetEqualsGrossTimesOneMinusFuel => new(scale - fraction.ScaledValue, scale),
+            GasFuelConvention.NetEqualsGrossDividedByOnePlusFuel => new(scale, scale + fraction.ScaledValue),
+            _ => throw new MarketDataException("gas_fuel_terms", "Select an installed fuel convention.")
+        };
     }
 }
 
@@ -127,7 +129,7 @@ public sealed record GasQuantitySchedule
         var rows = ImmutableArray.CreateBuilder<GasQuantityRow>(count);
         var entered = ExactQuantity.FromQuantity(terms.Receipt);
         var start = terms.Clock.Boundary(terms.From);
-        var deliveryFactor=GasFuelRule.DeliveryFactor(terms.FuelConvention,terms.FuelFraction);
+        var deliveryFactor = GasFuelRule.DeliveryFactor(terms.FuelConvention, terms.FuelFraction);
         for (var n = 0; n < count; n++)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -142,7 +144,7 @@ public sealed record GasQuantitySchedule
                 GasQuantityBasis.PeriodTotalEqualOperatingDays => entered.ScaleFraction(1, count),
                 _ => throw new MarketDataException("gas_quantity_terms", "The gas quantity basis is unsupported.")
             };
-            var delivery=receipt.Scale(deliveryFactor);
+            var delivery = receipt.Scale(deliveryFactor);
             rows.Add(new(day, start, end, receipt, delivery, receipt.Add(delivery.Scale(ExactDecimal.Parse("-1")))));
             start = end;
         }

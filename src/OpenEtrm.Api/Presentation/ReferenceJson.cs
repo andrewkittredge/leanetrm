@@ -9,12 +9,12 @@ internal static class ReferenceJson
 {
     internal static JsonElement PreserveNumericLexemes(string json)
     {
-        var row=JsonNode.Parse(json)!.AsObject();
+        var row = JsonNode.Parse(json)!.AsObject();
         // Preserve database numeric lexemes over JSON. Only the ordering key
         // is consumed as an integer; financial arithmetic stays on the server.
-        foreach(var field in row.ToArray())
-            if(field.Key!="ordinal"&&field.Value is JsonValue value&&value.GetValueKind()==JsonValueKind.Number)
-                row[field.Key]=value.ToJsonString();
+        foreach (var field in row.ToArray())
+            if (field.Key != "ordinal" && field.Value is JsonValue value && value.GetValueKind() == JsonValueKind.Number)
+                row[field.Key] = value.ToJsonString();
         return JsonSerializer.SerializeToElement(row);
     }
 }

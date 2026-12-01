@@ -37,7 +37,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
             !(context.KnowledgeMode == "current" && context.Retained is null || context.KnowledgeMode == "retained" && context.Retained is not null)) throw Invalid();
         var day = DateWorkspace.Date(context.BusinessDate);
         var at = TradingInstant.Parse(context.EvaluationAt, "gas_billing_context");
-        if (day != DateOnly.FromDateTime(at.UtcDateTime) || context.Retained is {} retained && retained.EffectiveOn != context.BusinessDate) throw Invalid();
+        if (day != DateOnly.FromDateTime(at.UtcDateTime) || context.Retained is { } retained && retained.EffectiveOn != context.BusinessDate) throw Invalid();
         return (day, at);
     }
     internal async Task<GasBillingReadScope> Resolve(NpgsqlConnection c, GasBillingOperatingContext request, ScheduleContext? selected, CancellationToken ct)
@@ -79,10 +79,20 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
             throw new MarketDataException("gas_billing_profile", "The processing preview does not bill an indexed payment. Review it in Billing & corrections.");
         var scope = await Resolve(c, request.Context, selected, ct);
         var p = await Prepare(c, scope, request.Selection, ct);
-        return new { context = scope.Context, evaluationAt = scope.At, previewHash = p.Hash, sourceId = p.SourceId, previousId = p.PreviousId,
-            amount = p.Calculation.Amount.Amount.ToString(), contribution = p.Calculation.Contribution.Amount.ToString(),
-            currency = p.Calculation.Amount.Currency.Code, contractualDueAt = p.DueAt, alreadyDetermined = p.AlreadyDetermined,
-            reconciliation = GasCashBillingStore.ReconciliationView(p.Reconciliation) };
+        return new
+        {
+            context = scope.Context,
+            evaluationAt = scope.At,
+            previewHash = p.Hash,
+            sourceId = p.SourceId,
+            previousId = p.PreviousId,
+            amount = p.Calculation.Amount.Amount.ToString(),
+            contribution = p.Calculation.Contribution.Amount.ToString(),
+            currency = p.Calculation.Amount.Currency.Code,
+            contractualDueAt = p.DueAt,
+            alreadyDetermined = p.AlreadyDetermined,
+            reconciliation = GasCashBillingStore.ReconciliationView(p.Reconciliation)
+        };
     }
 
     public async Task<GasBillingWorklist> Worklist(NpgsqlConnection c, GasBillingWorklistRequest request, ScheduleContext? selected, CancellationToken ct)
@@ -92,7 +102,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
             request.BookIds.Distinct().Count() != request.BookIds.Length || from >= to || to.DayNumber - from.DayNumber > 366 ||
             request.Limit is < 1 or > 8 || request.Profile is not (GasCashBilling.Implementation or GasCashBilling.EntryImplementation) ||
             request.SelectionPolicy is not (GasDailyQuantitySelection.BillingPolicy or GasDailyQuantitySelection.FacilityBillingPolicy) ||
-            request.After is {} after && (after.TradeId == Guid.Empty || after.CashSlot < 0 || DateWorkspace.Date(after.Day) < from || DateWorkspace.Date(after.Day) >= to))
+            request.After is { } after && (after.TradeId == Guid.Empty || after.CashSlot < 0 || DateWorkspace.Date(after.Day) < from || DateWorkspace.Date(after.Day) >= to))
             throw new MarketDataException("gas_billing_scope", "Choose explicit books, a window of one to 366 gas dates, supported policies and a page of one to eight occurrences.");
         var scope = await Resolve(c, request.Context, selected, ct);
         return await Bound(c, scope, async () =>
@@ -144,7 +154,7 @@ public sealed class GasBillingOperatingStore(PreviewDatabase database)
             }
             return new GasBillingWorklist(scope.Context, scope.At, items, page.GetProperty("hasMore").GetBoolean(),
                 page.GetProperty("next").Deserialize<GasBillingWorkCursor>(LifecycleNative.Json),
-                [..page.GetProperty("refusedTrades").EnumerateArray().Select(t => new GasBillingRefusedTrade(t.Id("tradeId"), t.Id("bookId"), t.Text("reason")))]);
+                [.. page.GetProperty("refusedTrades").EnumerateArray().Select(t => new GasBillingRefusedTrade(t.Id("tradeId"), t.Id("bookId"), t.Text("reason")))]);
         }, ct);
     }
     static MarketDataException Invalid() => new("gas_billing_context", "Select an exact UTC processing instant on its explicit business date and a working or certified historical knowledge view.");

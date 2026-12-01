@@ -41,7 +41,7 @@ public sealed record RetainedLngInstrument : RetainedProgramInstrument<RetainedL
     public override DefinitionIdentity PricingBindingIdentity => DefinitionIdentity.For(Assignment);
 
     public RetainedLngInstrument(Guid id, LngValuationAssignment assignment, LngIncoterms incoterms,
-        ImmutableArray<RetainedLngMember> members) : base(id,members,new(ExactDecimal.Parse("1"),Required(assignment).Energy.Key),Required(assignment).Quote.Currency)
+        ImmutableArray<RetainedLngMember> members) : base(id, members, new(ExactDecimal.Parse("1"), Required(assignment).Energy.Key), Required(assignment).Quote.Currency)
     {
         if (assignment is null || incoterms is null || incoterms.Edition.Revision != assignment.Key.Revision ||
             members.IsDefault || members.Length != 2 || members.Any(m => m is null) ||
@@ -51,8 +51,8 @@ public sealed record RetainedLngInstrument : RetainedProgramInstrument<RetainedL
         LngProgramContract.RequireCash(members[1].Program.Document, assignment, members[0].Program.Document.Grids[0]);
         Assignment = assignment; Incoterms = incoterms; Members = members;
     }
-    private static LngValuationAssignment Required(LngValuationAssignment? assignment)=>assignment??
-        throw new MarketDataException("lng_membership","Select the exact retained source assignment before constructing its Side definitions.");
+    private static LngValuationAssignment Required(LngValuationAssignment? assignment) => assignment ??
+        throw new MarketDataException("lng_membership", "Select the exact retained source assignment before constructing its Side definitions.");
 
     public override void ValidateBinding(Quantity quantity, OpenEtrm.MarketData.Power.DeliveryCoverage? coverage)
     {
@@ -61,8 +61,9 @@ public sealed record RetainedLngInstrument : RetainedProgramInstrument<RetainedL
             throw new MarketDataException("lng_quantity", "Bind a positive total in the exact retained gross discharge-energy specification.");
     }
     public override UnitPricingContract Declare(UnitValuationContext context) => RetainedDeclaration(new(Id, "retained_lng_side_pv_v2",
-        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, context.Snapshot) is {} market ? [market] : [],
-        UnitQuantity.Specification, Currency) { Time = ValuationTimeDependency.Pinned,  ScheduleIdentity = RetainedScheduleIdentity });
+        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, context.Snapshot) is { } market ? [market] : [],
+        UnitQuantity.Specification, Currency)
+    { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
 
-    protected override ScheduleMarketSources Sources(CurveBuild basis) => ScheduleMarketSources.ForPhysicalLng(basis,[Assignment]);
+    protected override ScheduleMarketSources Sources(CurveBuild basis) => ScheduleMarketSources.ForPhysicalLng(basis, [Assignment]);
 }

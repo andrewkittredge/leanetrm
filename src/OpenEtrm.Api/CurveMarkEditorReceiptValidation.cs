@@ -24,7 +24,7 @@ internal static class CurveMarkEditorReceiptValidation
             {
                 if (cell is null || cell.Key != new CurveMarkEditorCellKey(change.FirstCurve, change.SecondCurve, change.Month) ||
                     cell.MarkId == Guid.Empty || !factIds.Add(cell.MarkId) || cell.Revision < 1 || cell.Value != change.Value ||
-                    cell.HeadAtPublication is not {} head || head.MarkId == Guid.Empty || head.Revision < cell.Revision ||
+                    cell.HeadAtPublication is not { } head || head.MarkId == Guid.Empty || head.Revision < cell.Revision ||
                     !TradingInstant.IsSupported(head.EffectiveAt) || head.EffectiveAt < receipt.EffectiveAt ||
                     CurveMarkEditorDraft.NormalizeValue(batch.Kind, head.Value) != head.Value)
                     throw Unavailable();

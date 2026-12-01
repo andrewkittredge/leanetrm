@@ -44,8 +44,8 @@ public sealed class ContractSequence
     }
     internal ContractSequenceEntry Resolve(int position, DateTimeOffset at)
     {
-        if(position<=0||position>Entries.Length)throw new MarketDataException("sequence_horizon", "Select a positive sequence position.");
-        return ObservationContractSelector.Prompt(position-1,ContractRollRule.AtExpiry()).Select(this,at);
+        if (position <= 0 || position > Entries.Length) throw new MarketDataException("sequence_horizon", "Select a positive sequence position.");
+        return ObservationContractSelector.Prompt(position - 1, ContractRollRule.AtExpiry()).Select(this, at);
     }
     private static bool FiniteUtc(DateTimeOffset value) => value.Offset == TimeSpan.Zero && value > DateTimeOffset.MinValue && value.Year < 9999;
     private static void Fail(string message) => throw new MarketDataException("sequence_definition", message);
@@ -62,7 +62,7 @@ public sealed class ScheduleShortcut
     public ScheduleShortcut(string symbol, string name, ContractSequence sequence, int position, ScheduleDateRole dateRole)
     {
         ArgumentNullException.ThrowIfNull(sequence);
-        if (symbol is null || !System.Text.RegularExpressions.Regex.IsMatch(symbol,@"\Aoe\.[a-z][a-z0-9_]{0,31}\z"))
+        if (symbol is null || !System.Text.RegularExpressions.Regex.IsMatch(symbol, @"\Aoe\.[a-z][a-z0-9_]{0,31}\z"))
             throw new MarketDataException("shortcut_symbol", "Use oe. followed by a lowercase name.");
         if (string.IsNullOrWhiteSpace(name) || name.Length > 80 || position <= 0 || position > sequence.Entries.Length || !Enum.IsDefined(dateRole))
             throw new MarketDataException("shortcut_definition", "Supply a name, available positive position and explicit date role.");
@@ -71,7 +71,8 @@ public sealed class ScheduleShortcut
     public ResolvedScheduleDate Resolve(DateTimeOffset at)
     {
         var entry = Sequence.Resolve(Position, at);
-        var date = DateRole switch {
+        var date = DateRole switch
+        {
             ScheduleDateRole.DeliveryStart => entry.Contract.DeliveryFrom,
             ScheduleDateRole.DeliveryEnd => entry.Contract.DeliveryTo,
             ScheduleDateRole.LastTradingDate => entry.LastTradingDate ?? throw new MarketDataException("sequence_date", "The selected last-trading business date is missing."),

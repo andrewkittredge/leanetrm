@@ -69,7 +69,7 @@ internal static class GasSwingAdmission
             throw InvalidDelivery();
         var one = ExactQuantity.FromQuantity(instrument.UnitQuantity);
         var lead = days[0].Start - calendar[0].ExerciseAt;
-        if (leadHours is {} hours && lead.Ticks / TimeSpan.TicksPerHour != hours || lead < TimeSpan.Zero || lead.Ticks % TimeSpan.TicksPerHour != 0)
+        if (leadHours is { } hours && lead.Ticks / TimeSpan.TicksPerHour != hours || lead < TimeSpan.Zero || lead.Ticks % TimeSpan.TicksPerHour != 0)
             throw InvalidDelivery();
         for (var index = 0; index < days.Length; index++)
         {
@@ -144,7 +144,7 @@ internal static class GasSwingAdmission
         foreach (var payment in payments)
         {
             var row = payment.Output;
-            if (row.Grid is not null || row.DeliveryFrom != day || row.DeliveryTo is not {} to || to <= day || to > end ||
+            if (row.Grid is not null || row.DeliveryFrom != day || row.DeliveryTo is not { } to || to <= day || to > end ||
                 row.Parameters.GetValueOrDefault("lifecycle") != ScheduleLifecycles.AccruedPayment)
                 throw InvalidPayment();
 

@@ -11,7 +11,7 @@ public sealed record SettlementDetermination
     private SettlementDetermination(Guid id, SwapPaymentCalculation calculation, SettlementDetermination? previous, DateTimeOffset dueAt)
     {
         Id = id; Calculation = calculation; PreviousId = previous?.Id; DueAt = dueAt;
-        Contribution = CashRestatement.Contribution(calculation.Amount,previous?.Total);
+        Contribution = CashRestatement.Contribution(calculation.Amount, previous?.Total);
     }
 
     public static SettlementDetermination Create(Guid id, SwapPaymentCalculation calculation,
@@ -28,7 +28,7 @@ public sealed record SettlementDetermination
         if (previous.Id == id || previous.Calculation.Occurrence != calculation.Occurrence ||
             previous.Calculation.Rounding != calculation.Rounding || previous.Calculation.ContractHash != calculation.ContractHash)
             throw new MarketDataException("settlement_continuity", "A correction must retain the original occurrence, currency precision and rounding policy.");
-        if (correctionDueAt is not {} due || !TradingInstant.IsSupported(due) || due == default)
+        if (correctionDueAt is not { } due || !TradingInstant.IsSupported(due) || due == default)
             throw new MarketDataException("settlement_correction_due", "Supply and retain an explicit UTC correction due instant.");
         if (previous.Calculation.InputHash == calculation.InputHash)
             throw new MarketDataException("settlement_no_change", "These final inputs already determine the occurrence.");

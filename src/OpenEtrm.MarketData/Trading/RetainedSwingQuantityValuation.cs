@@ -53,7 +53,7 @@ internal sealed class RetainedSwingQuantityValuation
     // binding that governs it (D508). Its entries still state every other source day's contract quantity, which fixes the
     // share of a payment over days on both sides of the coverage.
     internal static RetainedSwingQuantityValuation? Governing(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at) =>
-        right.Governed(held.Coverage, held.SwingPeriods, held.SharedSwing) is {} governed ? new(governed, held, at) : null;
+        right.Governed(held.Coverage, held.SwingPeriods, held.SharedSwing) is { } governed ? new(governed, held, at) : null;
 
     private RetainedSwingQuantityValuation(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at)
     {
@@ -70,15 +70,15 @@ internal sealed class RetainedSwingQuantityValuation
         if (owner.Values.Any(day => day.Contract != reference))
             throw PhysicalDeliveryQuantities.Invalid("Swing requires a constant retained reference-day quantity.");
         size = new(reference.NumeratorValue, reference.DenominatorValue);
-        ImmutableArray<SwingElection> elections = [..held.SwingElections.Where(e => coverage?.Contains(e.Day) != false)];
+        ImmutableArray<SwingElection> elections = [.. held.SwingElections.Where(e => coverage?.Contains(e.Day) != false)];
         ImmutableArray<SwingElection> Within(IEnumerable<SwingDay> calendar)
         {
             var held = calendar.Select(d => d.Day).ToHashSet();
-            return [..elections.Where(e => held.Contains(e.Day))];
+            return [.. elections.Where(e => held.Contains(e.Day))];
         }
         var independent = SwingFeasibility.Independent(right, held.SharedSwing);
         own = (independent, independent.Days.IsEmpty ? [] : SwingFeasibility.Resolve(independent, reference, Within(independent.Days), at));
-        shared = [..held.SharedSwing.Where(s => right.Days.Any(d => s.Holds(d.Day))).Select(s => Share(s, held, Within(right.Days.Where(d => s.Holds(d.Day)))))];
+        shared = [.. held.SharedSwing.Where(s => right.Days.Any(d => s.Holds(d.Day))).Select(s => Share(s, held, Within(right.Days.Where(d => s.Holds(d.Day)))))];
         var open = ImmutableArray.CreateBuilder<SwingDay>();
         var marked = ImmutableHashSet.CreateBuilder<SwingDay>();
         var display = ImmutableArray.CreateBuilder<SwingQuantityDayValue>();
@@ -101,11 +101,11 @@ internal sealed class RetainedSwingQuantityValuation
                     source.Source != PhysicalLifecycle.ContractQuantity;
                 var selected = operating ? source.Selected : fact?.Quantity;
                 ImmutableArray<DeliveryQuantityEvidence> evidence = fact is null ? [] :
-                    [new(PhysicalLifecycle.ElectedQuantity, fact.RevisionId, fact.Evidence), ..operating ? source.Evidence : []];
+                    [new(PhysicalLifecycle.ElectedQuantity, fact.RevisionId, fact.Evidence), .. operating ? source.Evidence : []];
                 display.Add(new(day, state, decision.CommercialRevision, selected, evidence, null, null, null, source.OperationalRecords));
                 var actual = selected is null ? SignedRatio.Zero : new SignedRatio(selected.NumeratorValue, selected.DenominatorValue);
                 counted.Add(new(day.Day, period.Reference, actual, actual, operating ? source.Source : state, evidence)
-                    { SwingSourceSlot = right.PhysicalSlot, SwingRight = right.Ordinal, SwingState = state });
+                { SwingSourceSlot = right.PhysicalSlot, SwingRight = right.Ordinal, SwingState = state });
                 if (pending) open.Add(day);
                 var parcel = pending ? period.Reference : SignedRatio.Zero;
                 parcels.Add(new(day.Day, period.Reference, parcel, parcel, "swing_reference", []));
@@ -119,10 +119,10 @@ internal sealed class RetainedSwingQuantityValuation
             counted.Add(outside);
             parcels.Add(outside);
         }
-        days = [..display.OrderBy(d => d.Day.Day)];
-        ordinary = [..counted.OrderBy(d => d.Day)];
-        hypothetical = [..parcels.OrderBy(d => d.Day)];
-        Pending = [..open.OrderBy(d => d.Day)];
+        days = [.. display.OrderBy(d => d.Day.Day)];
+        ordinary = [.. counted.OrderBy(d => d.Day)];
+        hypothetical = [.. parcels.OrderBy(d => d.Day)];
+        Pending = [.. open.OrderBy(d => d.Day)];
         MarkedDays = marked.ToImmutable();
     }
 
@@ -142,7 +142,7 @@ internal sealed class RetainedSwingQuantityValuation
                 throw new MarketDataException("valuation_time_coverage", "Refresh swing election facts at the selected valuation instant.");
             var terms = peer.Instrument.QuantityRight ?? throw Scope();
             if (Terms(terms) != Terms(right)) throw Scope();
-            ImmutableArray<SwingDay> governed = [..terms.Days.Where(d => period.Holds(d.Day) && state.Coverage?.Contains(d.Day) != false)];
+            ImmutableArray<SwingDay> governed = [.. terms.Days.Where(d => period.Holds(d.Day) && state.Coverage?.Contains(d.Day) != false)];
             var days = governed.Select(d => d.Day).ToHashSet();
             if (state.OwnerDays.Where(d => d.Slot == terms.PhysicalSlot && days.Contains(d.Day)).Any(d => d.Contract != reference))
                 throw Scope();
@@ -154,7 +154,7 @@ internal sealed class RetainedSwingQuantityValuation
             throw DeliveryDayCoverage.CutRight();
         var (joint, budget) = SwingFeasibility.Joint(right, period, calendar, joined, reference, at);
         var undecided = budget.AssessedDays().Where(d => d.State == Undecided).Select(d => d.Decision.Day).ToHashSet();
-        return new(period, joint, budget, mine, [..peers.Select(p => (p.Peer, (ImmutableArray<SwingDay>)[..p.Days.Where(undecided.Contains)]))]);
+        return new(period, joint, budget, mine, [.. peers.Select(p => (p.Peer, (ImmutableArray<SwingDay>)[.. p.Days.Where(undecided.Contains)]))]);
     }
 
     // Everything but the days and the source slots that hold them.
@@ -194,7 +194,7 @@ internal sealed class RetainedSwingQuantityValuation
             MarkedDays.Contains(day) ? LatticeDecimal.Parse(monthly[new(day.Day.Year, day.Day.Month, 1)].Volatility) : null);
         var unit = Pending.Concat(shared.SelectMany(s => s.Peers.SelectMany(p => p.Pending))).ToDictionary(d => d, Input);
         SwingUnitResult Solve(SwingQuantityRight r, ImmutableArray<SwingPeriodBudget> periods) => SwingChoice.Value(
-            new SwingUnitChoiceInputs(r, periods, [..periods.SelectMany(p => p.Days).Select(d => d.Day).Where(unit.ContainsKey).Select(d => unit[d])],
+            new SwingUnitChoiceInputs(r, periods, [.. periods.SelectMany(p => p.Days).Select(d => d.Day).Where(unit.ContainsKey).Select(d => unit[d])],
                 size, context.UnitEvaluation.CalculationAt, pricing), context.UnitEvaluation.Cancellation);
         // The binding's own periods and each shared period are separate budgets, solved apart. A shared period is valued once
         // over all its days and this binding takes exactly the fraction its gas days bear to them; nothing is rounded, so the
@@ -210,12 +210,12 @@ internal sealed class RetainedSwingQuantityValuation
             .ToDictionary(p => p.Day, p => ExactQuantity.FromRatio(p.QuantityRatio * size, reference.Specification));
         // A shared period blocked by a missed deadline on any binding leaves this binding's share of it unassessed too.
         ImmutableArray<DateOnly> Unassessed(SharedBudget s) => s.Budget.MissingCoupledPeriod
-            ? [..days.Where(d => s.Period.Holds(d.Day.Day) && d.State is not (Missing or Blocked)).Select(d => d.Day.Day)] : [];
+            ? [.. days.Where(d => s.Period.Holds(d.Day.Day) && d.State is not (Missing or Blocked)).Select(d => d.Day.Day)] : [];
         int missing = days.Count(d => d.State is Missing or Blocked) + shared.Sum(s => Unassessed(s).Length);
         var assessed = !(unit.Count == 0 && missing > 0);
-        return new SwingQuantityRightValue(right, reference, pricing, [..own.Periods, ..shared.Select(s => s.Budget)], [..days.Select(d => d with { Forward = forwards.GetValueOrDefault(d.Day.Day),
+        return new SwingQuantityRightValue(right, reference, pricing, [.. own.Periods, .. shared.Select(s => s.Budget)], [..days.Select(d => d with { Forward = forwards.GetValueOrDefault(d.Day.Day),
             PlannedQuantity = plan.GetValueOrDefault(d.Day), UnitPayoff = unit.GetValueOrDefault(d.Day) })],
-            [..monthly.Values], NextDeadline, "assessed_remaining_right", Pending.Length, assessed ? Held(countedToUs) : null,
+            [.. monthly.Values], NextDeadline, "assessed_remaining_right", Pending.Length, assessed ? Held(countedToUs) : null,
             unit.Count == 0 ? null : new(right.PlanRule, "assessed_unelected_days", plan.Count, missing, Held(intrinsicToUs)),
             results.Select(r => r.Result.Estimate).Aggregate((a, b) => a.Plus(b)), results.Select(r => r.Result.Work).Aggregate((a, b) => a.Plus(b)),
             sources, context.RetainedPrograms!.Scenario.Graph.Plan.Context.KnownAt)
@@ -247,12 +247,12 @@ internal sealed class RetainedSwingQuantityValuation
             if (physical)
             {
                 var run = side.Execution;
-                var receipts = run.SourceReceipt?.Cells ?? throw new MarketDataException("swing_model_scope","The swing forward requires its retained price receipt.");
+                var receipts = run.SourceReceipt?.Cells ?? throw new MarketDataException("swing_model_scope", "The swing forward requires its retained price receipt.");
                 var selected = ((RetainedProgramSchedule)side.Schedule).Program.Document.Instructions
-                    .Where(i=>i.Output.Operation=="price_lookup")
-                    .Select(i=>receipts.GetValueOrDefault(new(i.Output.Ordinal,0,run.ScenarioId)) ??
-                        receipts.GetValueOrDefault(new(i.Output.Ordinal,0,run.BaseScenarioId)))
-                    .OfType<ScheduleDatedPriceEvidence>().DistinctBy(e=>e.Lookup.Market);
+                    .Where(i => i.Output.Operation == "price_lookup")
+                    .Select(i => receipts.GetValueOrDefault(new(i.Output.Ordinal, 0, run.ScenarioId)) ??
+                        receipts.GetValueOrDefault(new(i.Output.Ordinal, 0, run.BaseScenarioId)))
+                    .OfType<ScheduleDatedPriceEvidence>().DistinctBy(e => e.Lookup.Market);
                 sources = [..selected.Where(e=>Enumerable.Range(0,e.Lookup.Contract.DeliveryTo.DayNumber-e.Lookup.Contract.DeliveryFrom.DayNumber)
                         .Any(offset=>uncertain.ContainsKey(e.Lookup.Contract.DeliveryFrom.AddDays(offset))))
                     .OrderBy(e=>e.Lookup.Contract.DeliveryFrom)

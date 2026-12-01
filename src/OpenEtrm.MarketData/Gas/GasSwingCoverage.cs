@@ -52,6 +52,6 @@ internal sealed record GasSwingCoverage(GasPhysicalComponent Source, ExactDecima
             catch (ArgumentOutOfRangeException) { throw SwingFeasibility.InvalidRight("Every swing deadline must lie in the supported instant range."); }
             days.Add(new(day.OperatingDay, deadline));
         }
-        return new(owner, owner.Quantity!.Value, slot, [..covered], days.ToImmutable());
+        return new(owner, owner.Quantity!.Value, slot, [.. covered], days.ToImmutable());
     }
 }

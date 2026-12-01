@@ -8,8 +8,8 @@ namespace OpenEtrm.MarketData;
 // Reference leaves arrive resolved through the database's exact-version FKs.
 public sealed partial class CurveModel
 {
-    internal Curve AssetDefinition(CurveKey key)=>curves.TryGetValue(key,out var curve)?curve:
-        throw new MarketDataException("missing_curve","The exact curve is absent from the resolved model.");
+    internal Curve AssetDefinition(CurveKey key) => curves.TryGetValue(key, out var curve) ? curve :
+        throw new MarketDataException("missing_curve", "The exact curve is absent from the resolved model.");
     public const string NumericalPolicy = "exact_18_fractional_abs_lt_1e24_v1";
     private static readonly DateTimeOffset End = new(9999, 12, 31, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateOnly EndDate = new(9999, 12, 31);
@@ -32,10 +32,10 @@ public sealed partial class CurveModel
         IEnumerable<QuantitySpecification> quantities, IEnumerable<QuoteSpecification> quotes,
         IEnumerable<MarketContract> contracts, IEnumerable<Curve> curves,
         IEnumerable<FuturesSeriesSpecification> futures,
-        IEnumerable<ValueSpecification> valueSpecs, IEnumerable<MarketSeries> series,Calculation.ConnectedCalculationCache? calculations=null)
+        IEnumerable<ValueSpecification> valueSpecs, IEnumerable<MarketSeries> series, Calculation.ConnectedCalculationCache? calculations = null)
     {
         this.revision = revision;
-        this.calculations=calculations;
+        this.calculations = calculations;
         this.reference = reference;
         this.quantities = Unique(quantities, q => q.Key);
         this.quotes = Unique(quotes, q => q.Key);
@@ -54,15 +54,15 @@ public sealed partial class CurveModel
             .ToFrozenDictionary(map => map.Key, map => map.Source);
     }
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<ReferenceKey,FuturesContract> contractInstruments = new();
-    public ContractKey MappedSource(CurveRequest target,InputSlot slot)=>
-        mappingSources.TryGetValue((target.Curve,slot,target.Contract),out var source)?source:
-            throw new MarketDataException("curve_mapping","The exact contract has no mapping for the requested input slot.");
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<ReferenceKey, FuturesContract> contractInstruments = new();
+    public ContractKey MappedSource(CurveRequest target, InputSlot slot) =>
+        mappingSources.TryGetValue((target.Curve, slot, target.Contract), out var source) ? source :
+            throw new MarketDataException("curve_mapping", "The exact contract has no mapping for the requested input slot.");
 
     public FuturesContract FuturesContract(ContractKey member)
     {
         if (!contracts.TryGetValue(member, out var projection) || projection.Kind != ContractKind.Future ||
-            projection.FuturesSeries is not {} key || !futures.TryGetValue(key, out var terms))
+            projection.FuturesSeries is not { } key || !futures.TryGetValue(key, out var terms))
             throw new MarketDataException("futures_definition", "An exact dated futures constituent is required.");
         return FuturesContract(key);
     }
@@ -72,7 +72,7 @@ public sealed partial class CurveModel
             throw new MarketDataException("futures_definition", "The exact futures-series primary key is unavailable.");
         return contractInstruments.GetOrAdd(key, _ => new(terms));
     }
-    public FuturesMarketBinding BindFutures(Guid bindingId, CurveRequest request, string settlementMethod,string implementation,DateTimeOffset? eligibleFrom=null)
+    public FuturesMarketBinding BindFutures(Guid bindingId, CurveRequest request, string settlementMethod, string implementation, DateTimeOffset? eligibleFrom = null)
     {
         var instrument = FuturesContract(request.Contract);
         if (!curves.TryGetValue(request.Curve, out var curve))
@@ -80,7 +80,7 @@ public sealed partial class CurveModel
         var quote = Quote(curve);
         RequireFuturesDefinition(request, contracts[request.Contract], instrument.Series, quote);
         return new(bindingId, request, contracts[request.Contract], instrument.Series, quote,
-            settlementMethod, implementation, instrument,eligibleFrom);
+            settlementMethod, implementation, instrument, eligibleFrom);
     }
 
     private static ImmutableDictionary<K, V> Unique<K, V>(IEnumerable<V> values, Func<V, K> key) where K : notnull
@@ -113,27 +113,27 @@ public sealed partial class CurveModel
             request.Contract != contract.Key || curve.Quote != quote.Key)
             Fail("futures_definition", "Held futures terms must equal the exact definitions used to build the market scenario.");
     }
-    internal QuoteSpecification QuoteFor(CurveRequest request)=>Quote(curves[request.Curve]);
-    internal MarketContract ContractDefinition(ContractKey key)=>contracts.TryGetValue(key,out var contract)?contract:
-        throw new MarketDataException("missing_contract","The exact contract is absent from the resolved model.");
+    internal QuoteSpecification QuoteFor(CurveRequest request) => Quote(curves[request.Curve]);
+    internal MarketContract ContractDefinition(ContractKey key) => contracts.TryGetValue(key, out var contract) ? contract :
+        throw new MarketDataException("missing_contract", "The exact contract is absent from the resolved model.");
     // The option and its underlying must agree with this model's exact definitions:
     // listed contracts and curves, daily settlements, one price unit and currency,
     // option expiry and clearing increment, and an expiry before the future's.
-    internal void RequireFuturesOptionDefinition(FuturesOptionSeriesSpecification option,CurveRequest underlying,CurveRequest settlement)
+    internal void RequireFuturesOptionDefinition(FuturesOptionSeriesSpecification option, CurveRequest underlying, CurveRequest settlement)
     {
-        if(!contracts.TryGetValue(underlying.Contract,out var future)||future.Kind!=ContractKind.Future||future.FuturesSeries!=option.UnderlyingSeries||
-            !futures.TryGetValue(option.UnderlyingSeries,out var spec)||
-            !contracts.TryGetValue(settlement.Contract,out var listed)||listed.Kind!=ContractKind.FutureOption||listed.FuturesSeries!=option.Key||
-            listed.Expiry!=option.Terms.ExpiryAt||
-            !curves.TryGetValue(underlying.Curve,out var futuresCurve)||!curveMembers[futuresCurve.Key].Contains(underlying.Contract)||
-            !curves.TryGetValue(settlement.Curve,out var optionCurve)||!curveMembers[optionCurve.Key].Contains(settlement.Contract)||
-            futuresCurve.DirectRole!=ObservationRole.DailySettlement||optionCurve.DirectRole!=ObservationRole.DailySettlement||
-            PriceUnit.FromQuote(Quote(futuresCurve))!=PriceUnit.FromQuote(Quote(optionCurve))||spec.Currency!=option.Currency||
-            option.Terms.ExpiryAt>=spec.LastTradingAt||Quote(optionCurve).ClearingIncrement!=option.ClearingIncrement)
-            Fail("option_definition",$"Option series {option.Key.Code}: the option and its underlying must equal this market's exact definitions.");
+        if (!contracts.TryGetValue(underlying.Contract, out var future) || future.Kind != ContractKind.Future || future.FuturesSeries != option.UnderlyingSeries ||
+            !futures.TryGetValue(option.UnderlyingSeries, out var spec) ||
+            !contracts.TryGetValue(settlement.Contract, out var listed) || listed.Kind != ContractKind.FutureOption || listed.FuturesSeries != option.Key ||
+            listed.Expiry != option.Terms.ExpiryAt ||
+            !curves.TryGetValue(underlying.Curve, out var futuresCurve) || !curveMembers[futuresCurve.Key].Contains(underlying.Contract) ||
+            !curves.TryGetValue(settlement.Curve, out var optionCurve) || !curveMembers[optionCurve.Key].Contains(settlement.Contract) ||
+            futuresCurve.DirectRole != ObservationRole.DailySettlement || optionCurve.DirectRole != ObservationRole.DailySettlement ||
+            PriceUnit.FromQuote(Quote(futuresCurve)) != PriceUnit.FromQuote(Quote(optionCurve)) || spec.Currency != option.Currency ||
+            option.Terms.ExpiryAt >= spec.LastTradingAt || Quote(optionCurve).ClearingIncrement != option.ClearingIncrement)
+            Fail("option_definition", $"Option series {option.Key.Code}: the option and its underlying must equal this market's exact definitions.");
     }
     // Every curve member that is the contract of one exact listed series, in curve order.
-    internal ImmutableArray<CurveRequest> ListedRequests(ContractKind kind,ReferenceKey series)=>
+    internal ImmutableArray<CurveRequest> ListedRequests(ContractKind kind, ReferenceKey series) =>
         [..curves.Values.OrderBy(c=>c.Key.Code,StringComparer.Ordinal).SelectMany(c=>c.Constituents
             .Where(k=>contracts[k].Kind==kind&&contracts[k].FuturesSeries==series).Select(k=>new CurveRequest(c.Key,k)))];
     private QuoteSpecification Quote(Curve c) => quotes.TryGetValue(c.Quote, out var q)
@@ -159,19 +159,19 @@ public sealed partial class CurveModel
             contract.Kind != ContractKind.Forward || contract.DeliveryFrom != fixing.From || contract.DeliveryTo != fixing.To)
             Fail("index_fixing_definition", "The actual series must retain the exact model-owned quote and observation period.");
     }
-    internal void RequireIntervalPriceSource(CurveRequest request,MarketContract contract,PriceUnit unit)
+    internal void RequireIntervalPriceSource(CurveRequest request, MarketContract contract, PriceUnit unit)
     {
-        if(!contracts.TryGetValue(contract.Key,out var retained) || retained!=contract ||
-            !curves.TryGetValue(request.Curve,out var curve) || request.Contract!=contract.Key ||
-            !curveMembers[curve.Key].Contains(contract.Key) || PriceUnit.FromQuote(Quote(curve))!=unit)
-            Fail("interval_price_source","Prepared sources must match the scenario's exact definitions and price unit.");
+        if (!contracts.TryGetValue(contract.Key, out var retained) || retained != contract ||
+            !curves.TryGetValue(request.Curve, out var curve) || request.Contract != contract.Key ||
+            !curveMembers[curve.Key].Contains(contract.Key) || PriceUnit.FromQuote(Quote(curve)) != unit)
+            Fail("interval_price_source", "Prepared sources must match the scenario's exact definitions and price unit.");
     }
-    internal IndexPriceLookup PeriodLookup(CurveRequest request,MarketContract contract,PriceSettlementSelection selection,IndexFixing? fixing)
+    internal IndexPriceLookup PeriodLookup(CurveRequest request, MarketContract contract, PriceSettlementSelection selection, IndexFixing? fixing)
     {
-        if(!curves.TryGetValue(request.Curve,out var curve))throw new MarketDataException("interval_price_source","The period curve is absent.");
-        var quote=Quote(curve);
-        RequireIndexProjection(request,contract,selection.CurveTargetIndex,quote);
-        return new(selection,quote,request,contract,null,fixing);
+        if (!curves.TryGetValue(request.Curve, out var curve)) throw new MarketDataException("interval_price_source", "The period curve is absent.");
+        var quote = Quote(curve);
+        RequireIndexProjection(request, contract, selection.CurveTargetIndex, quote);
+        return new(selection, quote, request, contract, null, fixing);
     }
 
     private QuantitySpecification Quantity(QuoteSpecification q) => quantities.TryGetValue(q.Quantity, out var x)
@@ -231,18 +231,18 @@ public sealed partial class CurveModel
                 if (!futures.TryGetValue(series, out var spec)) Fail("missing_reference", "Resolved dated futures specification is required.");
                 foreach (var key in new[] { spec.Key, spec.QuoteQuantity, spec.Currency, spec.Location, spec.DeliveryProfile, spec.LotQuantity }) Ref(key);
                 EnumValue(spec.LotBasis);
-                if(spec.BasisSettlement is {} basis)
+                if (spec.BasisSettlement is { } basis)
                 {
                     Ref(basis.Index); Ref(basis.BenchmarkSeries);
-                    if(basis.Implementation!="index_minus_future_v1" || !futures.TryGetValue(basis.BenchmarkSeries,out var benchmark) ||
-                        basis.BenchmarkSeries==spec.Key || benchmark.BasisSettlement is not null ||
-                        benchmark.QuoteQuantity!=spec.QuoteQuantity || benchmark.Currency!=spec.Currency || benchmark.Multiplier!=spec.Multiplier ||
-                        benchmark.DeliveryFrom!=spec.DeliveryFrom || benchmark.DeliveryTo!=spec.DeliveryTo)
-                        Fail("futures_specification","Basis settlement requires an exact compatible dated outright benchmark.");
+                    if (basis.Implementation != "index_minus_future_v1" || !futures.TryGetValue(basis.BenchmarkSeries, out var benchmark) ||
+                        basis.BenchmarkSeries == spec.Key || benchmark.BasisSettlement is not null ||
+                        benchmark.QuoteQuantity != spec.QuoteQuantity || benchmark.Currency != spec.Currency || benchmark.Multiplier != spec.Multiplier ||
+                        benchmark.DeliveryFrom != spec.DeliveryFrom || benchmark.DeliveryTo != spec.DeliveryTo)
+                        Fail("futures_specification", "Basis settlement requires an exact compatible dated outright benchmark.");
                 }
                 if (!quantities.ContainsKey(spec.QuoteQuantity) || !quantities.TryGetValue(spec.LotQuantity, out var lot) ||
                     spec.SettlementMethod is not ("cash" or "physical") || !Positive(spec.ContractSize) || !Positive(spec.Multiplier) || !Positive(spec.TradingTick) ||
-                    spec.FirstTradingAt is {} first&&(first.Offset != TimeSpan.Zero || first.Ticks % 10 != 0 || first>=spec.LastTradingAt) ||
+                    spec.FirstTradingAt is { } first && (first.Offset != TimeSpan.Zero || first.Ticks % 10 != 0 || first >= spec.LastTradingAt) ||
                     lot.Commodity != quantities[spec.QuoteQuantity].Commodity ||
                     contract.DeliveryFrom != spec.DeliveryFrom || contract.DeliveryTo != spec.DeliveryTo || contract.Expiry != spec.LastTradingAt)
                     Fail("futures_specification", "Dated contract conflicts with its authoritative futures specification.");
@@ -255,9 +255,9 @@ public sealed partial class CurveModel
             foreach (var key in new[] { curve.Quote, curve.Location, curve.DeliveryProfile }) Ref(key);
             EnumValue(curve.Rule); EnumValue(curve.Settlement.Kind);
             EnumValue(curve.ConstituentExpiry);
-            if(curve.ConstituentExpiry==ConstituentExpiryRule.FreezeFinalSettlement &&
-                (curve.Rule!=CurveRule.Direct || curve.Constituents.Any(k=>contracts.TryGetValue(k,out var c) && c.Interval is not null)))
-                Fail("unsupported_expiry","Frozen settlement anchors require a direct date-only block curve.");
+            if (curve.ConstituentExpiry == ConstituentExpiryRule.FreezeFinalSettlement &&
+                (curve.Rule != CurveRule.Direct || curve.Constituents.Any(k => contracts.TryGetValue(k, out var c) && c.Interval is not null)))
+                Fail("unsupported_expiry", "Frozen settlement anchors require a direct date-only block curve.");
             var output = Quote(curve);
             if (curve.Constituents.IsDefaultOrEmpty || curve.Inputs.IsDefault)
                 Fail("missing_members", "Explicit constituents and input collection are required.");
@@ -276,7 +276,7 @@ public sealed partial class CurveModel
                 {
                     var spec = futures[series];
                     if (curve.Rule != CurveRule.Direct || curve.DirectRole is not (ObservationRole.DailySettlement or ObservationRole.TraderMark) ||
-                        curve.Settlement.Kind != SettlementKind.FutureSeries || output.Kind != (spec.BasisSettlement is null?QuoteKind.Outright:QuoteKind.Basis) ||
+                        curve.Settlement.Kind != SettlementKind.FutureSeries || output.Kind != (spec.BasisSettlement is null ? QuoteKind.Outright : QuoteKind.Basis) ||
                         output.Quantity != spec.QuoteQuantity || output.Currency != spec.Currency || output.Multiplier != spec.Multiplier ||
                         output.TradingTick != spec.TradingTick || curve.Location != spec.Location || curve.DeliveryProfile != spec.DeliveryProfile)
                         Fail("futures_specification", "Futures curve must preserve resolved series/product specifications.");
@@ -398,15 +398,15 @@ public sealed partial class CurveModel
 
     // A snapshot is immutable, so this model validates one instance once. Only a snapshot that passed is retained; a `with`
     // copy is another instance and is validated itself.
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<MarketSnapshot,ImmutableDictionary<InputKey,SelectedObservation>> validatedSnapshots=new();
-    private ImmutableDictionary<InputKey,SelectedObservation> ValidateSnapshot(MarketSnapshot snapshot,CancellationToken cancellation)
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<MarketSnapshot, ImmutableDictionary<InputKey, SelectedObservation>> validatedSnapshots = new();
+    private ImmutableDictionary<InputKey, SelectedObservation> ValidateSnapshot(MarketSnapshot snapshot, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if(snapshot is null)Fail("snapshot_pin","Supply an exact selected snapshot.");
-        if(validatedSnapshots.TryGetValue(snapshot,out var validated))return validated;
-        return validatedSnapshots.GetValue(snapshot,input=>ValidateSnapshotInputs(input,cancellation));
+        if (snapshot is null) Fail("snapshot_pin", "Supply an exact selected snapshot.");
+        if (validatedSnapshots.TryGetValue(snapshot, out var validated)) return validated;
+        return validatedSnapshots.GetValue(snapshot, input => ValidateSnapshotInputs(input, cancellation));
     }
-    private ImmutableDictionary<InputKey,SelectedObservation> ValidateSnapshotInputs(MarketSnapshot snapshot,CancellationToken cancellation)
+    private ImmutableDictionary<InputKey, SelectedObservation> ValidateSnapshotInputs(MarketSnapshot snapshot, CancellationToken cancellation)
     {
         EnumValue(snapshot.SelectionPolicy);
         if (snapshot.Id == Guid.Empty || snapshot.Definitions != revision)
@@ -452,69 +452,69 @@ public sealed partial class CurveModel
         return inputs;
     }
 
-    public CurveBuild Build(MarketSnapshot snapshot,ImmutableArray<CurveRequest> requests,CancellationToken cancellation=default)
+    public CurveBuild Build(MarketSnapshot snapshot, ImmutableArray<CurveRequest> requests, CancellationToken cancellation = default)
     {
-        var inputs=ValidateSnapshot(snapshot,cancellation);
-        var receipt=Risk.QuoteScenario.Base(snapshot);
-        var context=new Calculation.ResolvedCalculationContext(snapshot.Knowledge?.ContextId??snapshot.Id,receipt.Id,snapshot.ValuationAt,
-            snapshot.Knowledge?.KnownAt??snapshot.MarketCutoff,snapshot.ValuationAt,snapshot.MarketCutoff);
-        var compiled=CompileValidated(snapshot,requests,false,context,inputs,cancellation);
-        var plan=Calculation.ConnectedCurves.Compile(compiled.Definitions,requests.Select(r=>compiled.Points[(r,InputUse.Variable)]).ToImmutableArray(),
-            context,new DefinitionBindings(this),cancellation);
-        return Materialize(snapshot,requests,compiled,Calculation.ConnectedScenario.Base(plan,calculations,cancellation),receipt,null,null,cancellation);
+        var inputs = ValidateSnapshot(snapshot, cancellation);
+        var receipt = Risk.QuoteScenario.Base(snapshot);
+        var context = new Calculation.ResolvedCalculationContext(snapshot.Knowledge?.ContextId ?? snapshot.Id, receipt.Id, snapshot.ValuationAt,
+            snapshot.Knowledge?.KnownAt ?? snapshot.MarketCutoff, snapshot.ValuationAt, snapshot.MarketCutoff);
+        var compiled = CompileValidated(snapshot, requests, false, context, inputs, cancellation);
+        var plan = Calculation.ConnectedCurves.Compile(compiled.Definitions, requests.Select(r => compiled.Points[(r, InputUse.Variable)]).ToImmutableArray(),
+            context, new DefinitionBindings(this), cancellation);
+        return Materialize(snapshot, requests, compiled, Calculation.ConnectedScenario.Base(plan, calculations, cancellation), receipt, null, null, cancellation);
     }
 
-    private CurveBuild Materialize(MarketSnapshot snapshot,ImmutableArray<CurveRequest> requests,Calculation.ConnectedCurveExport compiled,
-        Calculation.ConnectedScenario graph,Risk.QuoteScenario receipt,CurveBuild? parent,Risk.QuoteShock? shock,CancellationToken cancellation)
+    private CurveBuild Materialize(MarketSnapshot snapshot, ImmutableArray<CurveRequest> requests, Calculation.ConnectedCurveExport compiled,
+        Calculation.ConnectedScenario graph, Risk.QuoteScenario receipt, CurveBuild? parent, Risk.QuoteShock? shock, CancellationToken cancellation)
     {
-        var previous=parent?.Evaluations.ToDictionary(e=>(e.Result.Request,e.Use));
-        var values=new Dictionary<(CurveRequest,InputUse),BuiltValue>();
-        var evaluations=ImmutableArray.CreateBuilder<CurveEvaluation>();
-        var aliases=compiled.Points.GroupBy(p=>graph.Plan.IndexOf(p.Value)).ToDictionary(g=>g.Key,g=>g.GroupBy(p=>p.Key.Request).Select(r=>r.OrderByDescending(p=>p.Key.Use).First()).ToArray());
-        var reverse=compiled.Points.GroupBy(p=>p.Value).ToDictionary(g=>g.Key,g=>g.OrderByDescending(p=>p.Key.Use).First().Key);
-        var reused=0;
-        foreach(var node in graph.Plan.DependencyPlan.TopologicalOrder)
+        var previous = parent?.Evaluations.ToDictionary(e => (e.Result.Request, e.Use));
+        var values = new Dictionary<(CurveRequest, InputUse), BuiltValue>();
+        var evaluations = ImmutableArray.CreateBuilder<CurveEvaluation>();
+        var aliases = compiled.Points.GroupBy(p => graph.Plan.IndexOf(p.Value)).ToDictionary(g => g.Key, g => g.GroupBy(p => p.Key.Request).Select(r => r.OrderByDescending(p => p.Key.Use).First()).ToArray());
+        var reverse = compiled.Points.GroupBy(p => p.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.Key.Use).First().Key);
+        var reused = 0;
+        foreach (var node in graph.Plan.DependencyPlan.TopologicalOrder)
         {
             cancellation.ThrowIfCancellationRequested();
-            foreach(var item in aliases[node])
+            foreach (var item in aliases[node])
             {
-                var (request,use)=item.Key;var point=graph.Plan.GetPoint(item.Value);
-                var price=graph.Price(item.Value,cancellation);
+                var (request, use) = item.Key; var point = graph.Plan.GetPoint(item.Value);
+                var price = graph.Price(item.Value, cancellation);
                 CurveEvaluation evaluation;
-                if(previous is not null&&previous.TryGetValue(item.Key,out var old)&&ReferenceEquals(price,parent!.Graph.Price(item.Value,cancellation)))
-                {evaluation=old;reused++;}
+                if (previous is not null && previous.TryGetValue(item.Key, out var old) && ReferenceEquals(price, parent!.Graph.Price(item.Value, cancellation)))
+                { evaluation = old; reused++; }
                 else
                 {
-                    var dependencies=ImmutableArray<CurveEvaluationInput>.Empty;
-                    var lineage=ImmutableHashSet<ObservationKey>.Empty;
-                    NumericValue? multiplier=null;ObservationKey? multiplierObservation=null;
-                    if(point.Expression is Calculation.ConnectedSource source)lineage=lineage.Add(source.Observation.Key);
-                    else if(point.Expression is Calculation.ConnectedBuiltCurve built)
+                    var dependencies = ImmutableArray<CurveEvaluationInput>.Empty;
+                    var lineage = ImmutableHashSet<ObservationKey>.Empty;
+                    NumericValue? multiplier = null; ObservationKey? multiplierObservation = null;
+                    if (point.Expression is Calculation.ConnectedSource source) lineage = lineage.Add(source.Observation.Key);
+                    else if (point.Expression is Calculation.ConnectedBuiltCurve built)
                     {
-                        var b=reverse[new(((Calculation.ExactCurveReference)built.Base.Curve).Curve,built.Base.PointId)];
-                        var d=reverse[new(((Calculation.ExactCurveReference)built.Spread.Curve).Curve,built.Spread.PointId)];
-                        dependencies=[new(InputSlot.Base,b.Request,b.Use),new(InputSlot.Spread,d.Request,d.Use)];
-                        lineage=values[b].Lineage.Union(values[d].Lineage);multiplier=built.Multiplier;
-                        if(built.MultiplierInput is {} numeric){multiplierObservation=numeric.Observation.Key;lineage=lineage.Add(numeric.Observation.Key);}
+                        var b = reverse[new(((Calculation.ExactCurveReference)built.Base.Curve).Curve, built.Base.PointId)];
+                        var d = reverse[new(((Calculation.ExactCurveReference)built.Spread.Curve).Curve, built.Spread.PointId)];
+                        dependencies = [new(InputSlot.Base, b.Request, b.Use), new(InputSlot.Spread, d.Request, d.Use)];
+                        lineage = values[b].Lineage.Union(values[d].Lineage); multiplier = built.Multiplier;
+                        if (built.MultiplierInput is { } numeric) { multiplierObservation = numeric.Observation.Key; lineage = lineage.Add(numeric.Observation.Key); }
                     }
-                    var value=new BuiltValue(request,Quote(curves[request.Curve]),price.ToUnitPriceExact(),lineage);
-                    evaluation=new(value,use,dependencies,multiplier,multiplierObservation);
+                    var value = new BuiltValue(request, Quote(curves[request.Curve]), price.ToUnitPriceExact(), lineage);
+                    evaluation = new(value, use, dependencies, multiplier, multiplierObservation);
                 }
-                values.Add(item.Key,evaluation.Result);
-                if(use==InputUse.FrozenFact && compiled.Points.TryGetValue((request,InputUse.Variable),out var alias) && alias==item.Value)values.Add((request,InputUse.Variable),evaluation.Result);
+                values.Add(item.Key, evaluation.Result);
+                if (use == InputUse.FrozenFact && compiled.Points.TryGetValue((request, InputUse.Variable), out var alias) && alias == item.Value) values.Add((request, InputUse.Variable), evaluation.Result);
                 evaluations.Add(evaluation);
             }
         }
-        return new(this,snapshot,NumericalPolicy,requests.Select(r=>values[(r,InputUse.Variable)]).ToImmutableArray(),
-            snapshot.Selections.ToImmutableDictionary(s=>s.Input),checked((int)(parent is not null&&ReferenceEquals(graph,parent.Graph)?0:graph.Work.EvaluatedNodes)),evaluations.ToImmutable(),
-            graph,compiled,requests,parent,reused,shock,receipt);
+        return new(this, snapshot, NumericalPolicy, requests.Select(r => values[(r, InputUse.Variable)]).ToImmutableArray(),
+            snapshot.Selections.ToImmutableDictionary(s => s.Input), checked((int)(parent is not null && ReferenceEquals(graph, parent.Graph) ? 0 : graph.Work.EvaluatedNodes)), evaluations.ToImmutable(),
+            graph, compiled, requests, parent, reused, shock, receipt);
     }
 
-    private sealed class DefinitionBindings(CurveModel model):Calculation.ICurveBindingResolver
+    private sealed class DefinitionBindings(CurveModel model) : Calculation.ICurveBindingResolver
     {
-        public CurveKey Resolve(Calculation.LogicalCurveKey key,Calculation.ResolvedCalculationContext context)
-            =>throw new MarketDataException("curve_binding","A compiled market definition requires exact curve references.");
-        public void RequireVisible(CurveKey key,Calculation.ResolvedCalculationContext context)
-        {if(!model.curves.ContainsKey(key))throw new MarketDataException("definition_pin","The curve is outside the exact admitted model.");}
+        public CurveKey Resolve(Calculation.LogicalCurveKey key, Calculation.ResolvedCalculationContext context)
+            => throw new MarketDataException("curve_binding", "A compiled market definition requires exact curve references.");
+        public void RequireVisible(CurveKey key, Calculation.ResolvedCalculationContext context)
+        { if (!model.curves.ContainsKey(key)) throw new MarketDataException("definition_pin", "The curve is outside the exact admitted model."); }
     }
 }

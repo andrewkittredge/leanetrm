@@ -40,7 +40,8 @@ public sealed record CrudeValuationAssignment
         ExactDecimal standardTemperature, string temperatureScale, PriceSettlementSelection settlement,
         QuoteSpecification quote, SwapProjection projection, IndexFixing fixing)
         : this(key, commodity, grade, location, quantity, clock, standardTemperature, temperatureScale, settlement,
-            quote, projection, fixing, null) { }
+            quote, projection, fixing, null)
+    { }
 
     public CrudeValuationAssignment(ReferenceKey key, ReferenceKey commodity, ReferenceKey grade,
         CrudeDeliveryLocation location, QuantitySpecification quantity, ReferenceKey clock,
@@ -105,18 +106,18 @@ public sealed record PhysicalCrudeSide : Side
     public override DefinitionIdentity PricingBindingIdentity => DefinitionIdentity.For(Assignment);
     public override ImmutableArray<CurveRequest> Dependencies => [Assignment.Projection.Market];
     public override ImmutableArray<CurveRequest> DependenciesAt(MarketSnapshot snapshot) =>
-        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, snapshot) is {} market ? [market] : [];
+        PeriodPriceSelector.ProjectionAt(Assignment.Lookup, snapshot) is { } market ? [market] : [];
     private readonly CrudeDeliveryWindow window;
     private readonly Lazy<PhysicalCrudeSchedule> schedule;
 
     public PhysicalCrudeSide(Guid id, CrudeValuationAssignment assignment, DateTimeOffset deliveryFrom,
-        DateTimeOffset deliveryTo, ExactDecimal tolerance,SideCalendarPolicy calendarPolicy) : base(id,calendarPolicy)
+        DateTimeOffset deliveryTo, ExactDecimal tolerance, SideCalendarPolicy calendarPolicy) : base(id, calendarPolicy)
     {
         if (assignment is null) throw new MarketDataException("crude_valuation_assignment", "Select an exact crude valuation assignment.");
         if (tolerance != default) throw new MarketDataException("crude_tolerance", "This fixed-total crude profile requires explicit zero tolerance.");
         window = new(deliveryFrom, deliveryTo);
-        CalendarPolicy.RequirePurposes(true,false,false);
-        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(window.DateFrom,window.DateTo);
+        CalendarPolicy.RequirePurposes(true, false, false);
+        CalendarPolicy.For(CalendarPurpose.Delivery).RequireCoverage(window.DateFrom, window.DateTo);
         window.RequireCoveredBy(assignment.Projection.Contract);
         Assignment = assignment; DeliveryFrom = deliveryFrom; DeliveryTo = deliveryTo; Tolerance = tolerance;
         schedule = new(() => new(this));
@@ -138,24 +139,24 @@ public sealed record PhysicalCrudeSchedule : SideSchedule
         Side = side;
         var from = side.DeliveryDateFrom; var to = side.DeliveryDateTo; var one = ExactDecimal.Parse("1");
         var row = new ScheduleRow(side.Id, from, to, side.DeliveryTo, side.Currency, side.UnitQuantity, null, null, null,
-            [new(one,null,side.Assignment.Lookup,null)], Implementation, [new(from,to,0,one,Implementation)], Implementation);
+            [new(one, null, side.Assignment.Lookup, null)], Implementation, [new(from, to, 0, one, Implementation)], Implementation);
         Rows = [new ScheduleRow(row,side.Id,0,new(1,1,side.Quantity.Key)).WithPhysicalInterval(
             new(side.DeliveryFrom,side.DeliveryTo,from,side.DeliveryFrom.Hour,side.DeliveryFrom.Minute,1))];
         program = new(() => BookedSideProgram.Compile(ScheduleDefinitionCompiler.Generate(side)));
     }
     public override PhysicalCrudeSideValuation Evaluate(SideValuationContext context)
     {
-        if (context?.CrudeExecution is not {} execution)
+        if (context?.CrudeExecution is not { } execution)
             throw new MarketDataException("side_market_sources", "Crude delivery requires explicit certified market inputs and its qualified grade/custody assignment.");
-        return new(this,context,execution.Sources.Evaluate(Program,SideId,execution.Scenario,context.Discounting));
+        return new(this, context, execution.Sources.Evaluate(Program, SideId, execution.Scenario, context.Discounting));
     }
 }
 public sealed record PhysicalCrudeSideValuation : SideValuation
 {
     public BookedSideEvaluation Execution { get; }
-    public override SideScheduleSnapshot InspectSchedule(string manifest,ExactDecimal scale,OpenEtrm.Shared.Numerics.SignedRatio coefficient,Func<DateOnly,DateTimeOffset> boundary)=>SideScheduleSnapshot.FromProgramValue(this,Execution,((PhysicalCrudeSchedule)Schedule).Program,manifest,scale,coefficient,boundary);
-    internal PhysicalCrudeSideValuation(PhysicalCrudeSchedule schedule,SideValuationContext context,BookedSideEvaluation execution)
-        :base(schedule,context,execution.PresentValue) { Execution=execution; }
+    public override SideScheduleSnapshot InspectSchedule(string manifest, ExactDecimal scale, OpenEtrm.Shared.Numerics.SignedRatio coefficient, Func<DateOnly, DateTimeOffset> boundary) => SideScheduleSnapshot.FromProgramValue(this, Execution, ((PhysicalCrudeSchedule)Schedule).Program, manifest, scale, coefficient, boundary);
+    internal PhysicalCrudeSideValuation(PhysicalCrudeSchedule schedule, SideValuationContext context, BookedSideEvaluation execution)
+        : base(schedule, context, execution.PresentValue) { Execution = execution; }
 }
 
 [EconomicDefinition("physical_crude_instrument_v1")]
@@ -166,32 +167,32 @@ public sealed record PhysicalCrudeInstrument : SidedInstrument
     public override Quantity UnitQuantity => Delivery.UnitQuantity;
     public override DefinitionIdentity PricingBindingIdentity => Delivery.PricingBindingIdentity;
     internal override bool SupportsSettlement => false;
-    public PhysicalCrudeInstrument(Guid id,PhysicalCrudeSide delivery,FixedSide consideration,FixedSide? handlingFee,
-        ExactDecimal direction,ExactDecimal considerationDirection,ExactDecimal? feeDirection)
-        :base(id,Compose(delivery,consideration,handlingFee,direction,considerationDirection,feeDirection)) { }
+    public PhysicalCrudeInstrument(Guid id, PhysicalCrudeSide delivery, FixedSide consideration, FixedSide? handlingFee,
+        ExactDecimal direction, ExactDecimal considerationDirection, ExactDecimal? feeDirection)
+        : base(id, Compose(delivery, consideration, handlingFee, direction, considerationDirection, feeDirection)) { }
     public override void ValidateBinding(Quantity quantity, OpenEtrm.MarketData.Power.DeliveryCoverage? coverage)
     {
         base.ValidateBinding(quantity, coverage);
         if (quantity is null || quantity.Specification != UnitQuantity.Specification || quantity.Amount.CompareTo(default) <= 0)
             throw new MarketDataException("crude_quantity", "Select a positive fixed total in the exact admitted standard-volume quantity specification.");
     }
-    private static ImmutableArray<SideMembership> Compose(PhysicalCrudeSide delivery,FixedSide consideration,FixedSide? fee,
-        ExactDecimal direction,ExactDecimal considerationDirection,ExactDecimal? feeDirection)
+    private static ImmutableArray<SideMembership> Compose(PhysicalCrudeSide delivery, FixedSide consideration, FixedSide? fee,
+        ExactDecimal direction, ExactDecimal considerationDirection, ExactDecimal? feeDirection)
     {
-        static bool Sign(ExactDecimal value) => value==ExactDecimal.Parse("1") || value==ExactDecimal.Parse("-1");
-        if(delivery is null || consideration is null || !Sign(direction) || !Sign(considerationDirection) ||
+        static bool Sign(ExactDecimal value) => value == ExactDecimal.Parse("1") || value == ExactDecimal.Parse("-1");
+        if (delivery is null || consideration is null || !Sign(direction) || !Sign(considerationDirection) ||
             (fee is null ? feeDirection is not null : feeDirection is null || !Sign(feeDirection.Value))) throw Invalid();
-        foreach(var side in fee is null ? new[]{consideration} : new[]{consideration,fee})
+        foreach (var side in fee is null ? new[] { consideration } : new[] { consideration, fee })
         {
-            if(side.Price is not FlatPrice || side.GenerateSchedule() is not SidePaymentSchedule cash || cash.Rows.Count!=1 ||
-                cash.Currency!=delivery.Currency || cash.UnitQuantity!=delivery.UnitQuantity) throw Invalid();
-            var row=cash.Rows[0];
-            if(row.DeliveryFrom!=delivery.DeliveryDateFrom || row.DeliveryTo!=delivery.DeliveryDateTo ||
-                (side.Periods[0].DeliveryCompletionAt??PaymentDatePolicy.Start(side.Periods[0].DeliveryTo))!=delivery.DeliveryTo ||
-                row.AllocatedQuantity!=new ExactQuantity(1,1,delivery.Quantity.Key) || PaymentDatePolicy.Date(row.PaymentAt)<PaymentDatePolicy.Date(delivery.DeliveryTo)) throw Invalid();
+            if (side.Price is not FlatPrice || side.GenerateSchedule() is not SidePaymentSchedule cash || cash.Rows.Count != 1 ||
+                cash.Currency != delivery.Currency || cash.UnitQuantity != delivery.UnitQuantity) throw Invalid();
+            var row = cash.Rows[0];
+            if (row.DeliveryFrom != delivery.DeliveryDateFrom || row.DeliveryTo != delivery.DeliveryDateTo ||
+                (side.Periods[0].DeliveryCompletionAt ?? PaymentDatePolicy.Start(side.Periods[0].DeliveryTo)) != delivery.DeliveryTo ||
+                row.AllocatedQuantity != new ExactQuantity(1, 1, delivery.Quantity.Key) || PaymentDatePolicy.Date(row.PaymentAt) < PaymentDatePolicy.Date(delivery.DeliveryTo)) throw Invalid();
         }
-        return fee is null ? [new(delivery,direction),new(consideration,considerationDirection)] :
-            [new(delivery,direction),new(consideration,considerationDirection),new(fee,feeDirection!.Value)];
+        return fee is null ? [new(delivery, direction), new(consideration, considerationDirection)] :
+            [new(delivery, direction), new(consideration, considerationDirection), new(fee, feeDirection!.Value)];
     }
     private static MarketDataException Invalid() => new("crude_instrument", "Select matching one-unit fixed cash consideration and optional handling fee with independent explicit signs.");
 }

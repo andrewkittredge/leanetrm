@@ -7,7 +7,7 @@ namespace OpenEtrm.MarketData.Gas;
 
 // One gas day of a booked contract: its bounds, the month it is paid with and the curve contracts its flows are priced at.
 public sealed record GasStorageContractDay(DeliveryInterval GasDay, DateOnly PaymentFrom, DateOnly PaymentTo,
-    CurveRequest Injection, CurveRequest Withdrawal, ExactDecimal InjectionAdjustment=default, ExactDecimal WithdrawalAdjustment=default);
+    CurveRequest Injection, CurveRequest Withdrawal, ExactDecimal InjectionAdjustment = default, ExactDecimal WithdrawalAdjustment = default);
 // Commodity charges are per unit delivered in or out; the capacity charge is per unit of contracted capacity per month.
 public sealed record GasStorageCharges(UnitPrice Injection, UnitPrice Withdrawal, UnitPrice MonthlyCapacity);
 
@@ -41,11 +41,12 @@ public sealed record GasStorageInstrument : SidedInstrument
         OperatingSideTerms Terms(IEnumerable<OperatingSidePeriod> periods) =>
             new(unit, quote, payment, ComponentKind.Payment, [.. periods], OperatingSideTerms.SupportedImplementation, calendars);
         IEnumerable<OperatingSidePeriod> Flows(Func<GasStorageDay, Quantity> quantity, Func<GasStorageContractDay, CurveRequest>? projection,
-            Func<GasStorageContractDay,ExactDecimal>? adjustment=null) => days.Select((day,i)=>{
-                var amount=new OperatingQuantityTerm(null,quantity(plan[i]));
-                if(adjustment is not null && adjustment(day)!=default && projection is not null)
-                    return new LocationalOperatingSidePeriod(day.GasDay,day.PaymentFrom,day.PaymentTo,amount,projection(day),adjustment(day));
-                return new OperatingSidePeriod(day.GasDay,day.PaymentFrom,day.PaymentTo,amount,projection?.Invoke(day));
+            Func<GasStorageContractDay, ExactDecimal>? adjustment = null) => days.Select((day, i) =>
+            {
+                var amount = new OperatingQuantityTerm(null, quantity(plan[i]));
+                if (adjustment is not null && adjustment(day) != default && projection is not null)
+                    return new LocationalOperatingSidePeriod(day.GasDay, day.PaymentFrom, day.PaymentTo, amount, projection(day), adjustment(day));
+                return new OperatingSidePeriod(day.GasDay, day.PaymentFrom, day.PaymentTo, amount, projection?.Invoke(day));
             });
         // Capacity is charged once for each payment month the term touches, on that month's first gas day.
         var months = days.GroupBy(day => day.PaymentFrom).Select(month => month.First())

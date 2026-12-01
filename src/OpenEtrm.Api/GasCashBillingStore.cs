@@ -81,9 +81,9 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         return new(new(JsonSerializer.SerializeToElement(header), [.. Rows("obligations").Where(o => o.Id("instrument_id") == instrument)], Rows("heads"), [], null, programs, []),
             Rows("manualHeads"), Rows("history"));
     }
-    static bool SupportedEntry(JsonElement row)=>GasCashBilling.SupportsEntry(
-        new ExactRatio(BigInteger.Parse(row.Text("share_n")),BigInteger.Parse(row.Text("share_d"))),row.OptionalText("part_kind") is not null,
-        DateWorkspace.Date(row.Text("delivery_from")),DateWorkspace.Date(row.Text("delivery_to")),DateWorkspace.Date(row.Text("source_from")),DateWorkspace.Date(row.Text("source_to")));
+    static bool SupportedEntry(JsonElement row) => GasCashBilling.SupportsEntry(
+        new ExactRatio(BigInteger.Parse(row.Text("share_n")), BigInteger.Parse(row.Text("share_d"))), row.OptionalText("part_kind") is not null,
+        DateWorkspace.Date(row.Text("delivery_from")), DateWorkspace.Date(row.Text("delivery_to")), DateWorkspace.Date(row.Text("source_from")), DateWorkspace.Date(row.Text("source_to")));
     static bool RightDependent(JsonElement row) => row.GetProperty("right_dependent").GetBoolean();
     static bool Indexed(JsonElement row) => row.Text("role") == "indexed_consideration";
     // These conventions retain one published fixing for each payment day: a named daily or monthly index, or the index
@@ -115,9 +115,9 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         static string Exact(SignedRatio value) => value.Denominator.IsOne ? value.Numerator.ToString(CultureInfo.InvariantCulture)
             : value.Numerator.ToString(CultureInfo.InvariantCulture) + "/" + value.Denominator.ToString(CultureInfo.InvariantCulture);
         string Level(SignedRatio level) => Exact(level * entry.HeldBaseQuantity) + " " + row.Text("quantity_code");
-        var quantity = entry.Part is not {} part ? "whole final quantity" : part.Kind == QuantityPartKind.Shortfall
+        var quantity = entry.Part is not { } part ? "whole final quantity" : part.Kind == QuantityPartKind.Shortfall
             ? "shortfall below " + Level(part.Lower)
-            : "band from " + Level(part.Lower) + (part.Upper is {} upper ? " to " + Level(upper) : " without an upper limit");
+            : "band from " + Level(part.Lower) + (part.Upper is { } upper ? " to " + Level(upper) : " without an upper limit");
         return $"Share {Exact(new(entry.Share.Numerator, entry.Share.Denominator))}; {quantity}; delivery {entry.From:yyyy-MM-dd} through {entry.To.AddDays(-1):yyyy-MM-dd}.";
     }
 
@@ -146,25 +146,48 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         }
         var claims = components.SelectMany(m => contracts.Where(d => d.ObligationId == m.Id("obligation_id") && InTerm(m, d.Contract.Day)).Select(d => new
         {
-            cashSlot = Int(m, "slot"), instrumentId = m.Id("instrument_id"), code = m.Text("code"), role = m.Text("role"), stage = m.Text("stage"),
-            sideCode = d.SideCode, day = d.Contract.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            d.Contract.Start, d.Contract.End, price = m.OptionalText("price"), currency = m.Text("currency_code"),
-            decimalPlaces = Int(m, "display_minor_units"), direction = Int(m, "direction"),
-            supported = Billable(m), completed = frame.At >= d.Contract.End,
+            cashSlot = Int(m, "slot"),
+            instrumentId = m.Id("instrument_id"),
+            code = m.Text("code"),
+            role = m.Text("role"),
+            stage = m.Text("stage"),
+            sideCode = d.SideCode,
+            day = d.Contract.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            d.Contract.Start,
+            d.Contract.End,
+            price = m.OptionalText("price"),
+            currency = m.Text("currency_code"),
+            decimalPlaces = Int(m, "display_minor_units"),
+            direction = Int(m, "direction"),
+            supported = Billable(m),
+            completed = frame.At >= d.Contract.End,
             refusal = RightDependent(m) ? "gas_billing_rights" : Billable(m) ? null : "gas_billing_profile",
-            profiles = Profiles(m), entryDescription = EntryDescription(m),
-            index = Indexed(m) ? new { code = m.OptionalText("index_code"), name = m.OptionalText("index_code") is null ? null : names[IndexKey(m)].Name,
-                convention = m.Text("observation_convention"), spread = m.Text("spread") } : null
+            profiles = Profiles(m),
+            entryDescription = EntryDescription(m),
+            index = Indexed(m) ? new
+            {
+                code = m.OptionalText("index_code"),
+                name = m.OptionalText("index_code") is null ? null : names[IndexKey(m)].Name,
+                convention = m.Text("observation_convention"),
+                spread = m.Text("spread")
+            } : null
         })).ToArray();
-        return new { body.TradeId, expectedRevision = Int(header, "revision"), claims,
+        return new
+        {
+            body.TradeId,
+            expectedRevision = Int(header, "revision"),
+            claims,
             determinations = data.GetProperty("history"),
             profile = GasCashBilling.Implementation,
             profiles = new[] { GasCashBilling.Implementation, GasCashBilling.EntryImplementation, GasCashBilling.IndexedImplementation },
-            roundingPolicy = GasCashBilling.RoundingImplementation, fixingPolicy = GasCashBilling.FixingPolicy,
+            roundingPolicy = GasCashBilling.RoundingImplementation,
+            fixingPolicy = GasCashBilling.FixingPolicy,
             quantityPolicies = new[] { GasDailyQuantitySelection.BillingPolicy, GasDailyQuantitySelection.FacilityBillingPolicy },
             correctionReasons = new[] { "late_actuals", "quantity_correction", "allocation_correction", "index_fixing_correction" },
             canWrite = await daily.RecordRefusal(c, body.Context is { KnowledgeMode: "current", ContextId: null }, ct) is null,
-            scope = "commercial_daily_cash_only", valuationEffect = "contractual_pv_unchanged" };
+            scope = "commercial_daily_cash_only",
+            valuationEffect = "contractual_pv_unchanged"
+        };
     }
 
     internal Task<Prepared> Prepare(NpgsqlConnection c, InputFrame frame, GasBillingPreviewRequest request, CancellationToken ct) =>
@@ -181,10 +204,10 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         var component = Component(payments, request.CashSlot, day);
         if (component.ValueKind != JsonValueKind.Object && payments.Any(m => Int(m, "slot") == request.CashSlot))
             throw Error("gas_billing_interval", "Choose a gas day that a binding of this trade governs with this payment.");
-        if(component.ValueKind==JsonValueKind.Object && RightDependent(component))
+        if (component.ValueKind == JsonValueKind.Object && RightDependent(component))
             throw Error("gas_billing_rights", "Exercise-dependent payments and quantity sources require a separately qualified billing profile.");
-        if(component.ValueKind==JsonValueKind.Object && request.Profile == GasCashBilling.Implementation && !SupportedEntry(component))
-            throw Error("gas_billing_input","This billing profile requires a whole, full-term payment with share one.");
+        if (component.ValueKind == JsonValueKind.Object && request.Profile == GasCashBilling.Implementation && !SupportedEntry(component))
+            throw Error("gas_billing_input", "This billing profile requires a whole, full-term payment with share one.");
         var indexed = request.Profile == GasCashBilling.IndexedImplementation;
         if (component.ValueKind != JsonValueKind.Object || component.Text("stage") != "delivery" || Indexed(component) != indexed || indexed && !RetainedFixing(component))
             throw Error("gas_billing_profile", "Fixed profiles bill a retained fixed-price delivery component, and the indexed profile a payment on a named daily or monthly index or on point publications. Other stages and index conventions require another qualified profile.");
@@ -223,9 +246,23 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         var reconciliation = GasBillingReconciliation.Assess(source.ObligationId, source.Contract, scheduleEvidence, finalEvidence, GasBillingReconciliation.ManualScheduled);
         var hash = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            request.TradeId, request.ExpectedRevision, request.CashSlot, request.Day, request.Profile, request.SelectionPolicy,
-            request.DecimalPlaces, request.RoundingPolicy, view.Id, view.At, component, source.Contract,
-            source.Selected.RevisionId, source.Selected.Quantity, previousId, value, reconciliation,
+            request.TradeId,
+            request.ExpectedRevision,
+            request.CashSlot,
+            request.Day,
+            request.Profile,
+            request.SelectionPolicy,
+            request.DecimalPlaces,
+            request.RoundingPolicy,
+            view.Id,
+            view.At,
+            component,
+            source.Contract,
+            source.Selected.RevisionId,
+            source.Selected.Quantity,
+            previousId,
+            value,
+            reconciliation,
             fixingObservationId = pricing?.Indexed.Fixing.ObservationId
         }, Json)));
         return new(view.ContextId,
@@ -248,20 +285,48 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
     public async Task<object> Preview(NpgsqlConnection c, InputFrame frame, GasBillingPreviewRequest request, CancellationToken ct)
     {
         var p = await Prepare(c, frame, request, ct);
-        var names = await IndexDisplayNames.Read(c, p.Indexed is {} indexed ? [indexed.Index] : [], ct);
-        return new { previewHash = p.Hash, previousId = p.PreviousId, sourceId = p.SourceId,
-            amount = p.Calculation.Amount.Amount.ToString(), contribution = p.Calculation.Contribution.Amount.ToString(),
-            exactAmount = p.Calculation.ExactAmount.ToExactString(), currency = p.Calculation.Amount.Currency.Code,
-            contractualDueAt = p.DueAt, request.Profile, request.SelectionPolicy, request.RoundingPolicy,
-            alreadyDetermined = p.AlreadyDetermined, reconciliation = ReconciliationView(p.Reconciliation), scope = "commercial_daily_cash_only",
-            fixing = p.Indexed is not {} i ? null : new { observationId = i.Fixing.ObservationId, value = i.Fixing.Value.Value.ToString(), observedAt = i.Fixing.ObservedAt,
-                correctsId = i.CorrectsId, index = i.Index.Code, indexName = names[i.Index].Name, spread = i.Spread.Value.ToString(), unitPrice = i.Price.Value.ToString(), policy = GasCashBilling.FixingPolicy } };
+        var names = await IndexDisplayNames.Read(c, p.Indexed is { } indexed ? [indexed.Index] : [], ct);
+        return new
+        {
+            previewHash = p.Hash,
+            previousId = p.PreviousId,
+            sourceId = p.SourceId,
+            amount = p.Calculation.Amount.Amount.ToString(),
+            contribution = p.Calculation.Contribution.Amount.ToString(),
+            exactAmount = p.Calculation.ExactAmount.ToExactString(),
+            currency = p.Calculation.Amount.Currency.Code,
+            contractualDueAt = p.DueAt,
+            request.Profile,
+            request.SelectionPolicy,
+            request.RoundingPolicy,
+            alreadyDetermined = p.AlreadyDetermined,
+            reconciliation = ReconciliationView(p.Reconciliation),
+            scope = "commercial_daily_cash_only",
+            fixing = p.Indexed is not { } i ? null : new
+            {
+                observationId = i.Fixing.ObservationId,
+                value = i.Fixing.Value.Value.ToString(),
+                observedAt = i.Fixing.ObservedAt,
+                correctsId = i.CorrectsId,
+                index = i.Index.Code,
+                indexName = names[i.Index].Name,
+                spread = i.Spread.Value.ToString(),
+                unitPrice = i.Price.Value.ToString(),
+                policy = GasCashBilling.FixingPolicy
+            }
+        };
     }
     internal static object ReconciliationView(GasBillingReconciliation r) => new
     {
-        r.Status, r.ScheduledPolicy, contractual = r.Contractual.ToExactString(), scheduled = r.Scheduled?.Observation.Quantity.ToExactString(),
-        final = r.Final?.Observation.Quantity.ToExactString(), scheduledLessContract = r.ScheduledLessContract?.ToExactString(),
-        finalLessScheduled = r.FinalLessScheduled?.ToExactString(), scheduledSource = r.Scheduled, finalSource = r.Final,
+        r.Status,
+        r.ScheduledPolicy,
+        contractual = r.Contractual.ToExactString(),
+        scheduled = r.Scheduled?.Observation.Quantity.ToExactString(),
+        final = r.Final?.Observation.Quantity.ToExactString(),
+        scheduledLessContract = r.ScheduledLessContract?.ToExactString(),
+        finalLessScheduled = r.FinalLessScheduled?.ToExactString(),
+        scheduledSource = r.Scheduled,
+        finalSource = r.Final,
         automaticOriginalEligible = r.Status == "matched"
     };
     public async Task<object> Determine(NpgsqlConnection c, InputFrame frame, GasBillingDetermineRequest request, CancellationToken ct)
@@ -275,10 +340,15 @@ public sealed class GasCashBillingStore(PreviewDatabase database)
         var p = await TradingBookingRead.Run(database, c, frame, (_, pinned) => Prepare(c, pinned, body, ct), ct);
         if (p.SourceId != request.SourceId || p.Indexed?.Fixing.ObservationId != request.FixingObservationId || p.Hash != request.PreviewHash) throw Error("gas_billing_stale_preview", "Billing inputs or the accepted determination changed. Preview and review the current result.");
         if (request.ExpectedPreviousId != p.PreviousId) throw Error("gas_billing_conflict", "Retain the reviewed predecessor.");
-        if (request.CorrectionDueAt is {} due) _ = TradingInstant.Parse(due, "gas_billing_correction");
-        var calculation = JsonSerializer.Serialize(new { sourceId = p.SourceId, amount = p.Calculation.Amount.Amount.ToString(),
-            numerator = p.Calculation.ExactAmount.Numerator, denominator = p.Calculation.ExactAmount.Denominator,
-            fixingObservationId = p.Indexed?.Fixing.ObservationId }, Json);
+        if (request.CorrectionDueAt is { } due) _ = TradingInstant.Parse(due, "gas_billing_correction");
+        var calculation = JsonSerializer.Serialize(new
+        {
+            sourceId = p.SourceId,
+            amount = p.Calculation.Amount.Amount.ToString(),
+            numerator = p.Calculation.ExactAmount.Numerator,
+            denominator = p.Calculation.ExactAmount.Denominator,
+            fixingObservationId = p.Indexed?.Fixing.ObservationId
+        }, Json);
         await using var command = ScheduleStore.Command(c, "SELECT security.record_gas_billing($1,$2::jsonb,$3,$4,$5::jsonb)::text",
             database.Manifest.CatalogId, payload, frame.At, p.ContextId, calculation);
         return JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);

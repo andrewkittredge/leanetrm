@@ -64,10 +64,16 @@ public sealed class GasBillStore(PreviewDatabase database)
         kind = document.Kind,
         lines = document.Lines.Select(l => new
         {
-            determinationId = l.DeterminationId, cashSlot = l.CashSlot, day = Iso(l.Day), ordinal = l.Ordinal, amount = l.Amount.Amount.ToString(),
+            determinationId = l.DeterminationId,
+            cashSlot = l.CashSlot,
+            day = Iso(l.Day),
+            ordinal = l.Ordinal,
+            amount = l.Amount.Amount.ToString(),
             dueAt = inputs.Determinations.Single(d => d.Id("id") == l.DeterminationId).GetProperty("due_at")
         }),
-        payTotal = document.PayTotal.Amount.ToString(), receiveTotal = document.ReceiveTotal.Amount.ToString(), currency = document.PayTotal.Currency.Code
+        payTotal = document.PayTotal.Amount.ToString(),
+        receiveTotal = document.ReceiveTotal.Amount.ToString(),
+        currency = document.PayTotal.Currency.Code
     };
 
     public async Task<object> Read(NpgsqlConnection c, InputFrame frame, GasBillReadRequest body, CancellationToken ct)
@@ -82,12 +88,23 @@ public sealed class GasBillStore(PreviewDatabase database)
             catch (MarketDataException error) when (error.Code.StartsWith("gas_bill_", StringComparison.Ordinal)) { state = "refused"; refusal = error.Code; }
             return new
             {
-                month = Iso(month), state, refusal, missing = missing.Select(m => new { cashSlot = m.CashSlot, day = Iso(m.Day) }),
+                month = Iso(month),
+                state,
+                refusal,
+                missing = missing.Select(m => new { cashSlot = m.CashSlot, day = Iso(m.Day) }),
                 documents = inputs.Documents.Where(b => DateWorkspace.Date(b.Text("month")) == month).Select(b => new
                 {
-                    id = b.Id("id"), ordinal = Int(b, "ordinal"), kind = Int(b, "ordinal") == 1 ? GasMonthlyBill.Bill : GasMonthlyBill.AdjustmentNote,
-                    previousId = b.OptionalId("previous_id"), payTotal = b.Text("pay_total"), receiveTotal = b.Text("receive_total"), currency = b.Text("currency_code"),
-                    scopePolicy = b.Text("scope_policy"), contentDigest = b.Text("content_digest"), effectiveAt = b.GetProperty("effective_at"), evidence = b.Text("evidence"),
+                    id = b.Id("id"),
+                    ordinal = Int(b, "ordinal"),
+                    kind = Int(b, "ordinal") == 1 ? GasMonthlyBill.Bill : GasMonthlyBill.AdjustmentNote,
+                    previousId = b.OptionalId("previous_id"),
+                    payTotal = b.Text("pay_total"),
+                    receiveTotal = b.Text("receive_total"),
+                    currency = b.Text("currency_code"),
+                    scopePolicy = b.Text("scope_policy"),
+                    contentDigest = b.Text("content_digest"),
+                    effectiveAt = b.GetProperty("effective_at"),
+                    evidence = b.Text("evidence"),
                     lines = b.GetProperty("lines").EnumerateArray().Select(l => new
                     { determinationId = l.Id("determination_id"), cashSlot = Int(l, "cash_slot"), day = l.Text("day"), amount = l.Text("amount") })
                 })
@@ -95,13 +112,24 @@ public sealed class GasBillStore(PreviewDatabase database)
         }).ToArray();
         return new
         {
-            body.TradeId, expectedRevision = inputs.Revision, scopePolicy = GasMonthlyBill.ScopePolicy, amountPolicy = GasMonthlyBill.AmountPolicy,
+            body.TradeId,
+            expectedRevision = inputs.Revision,
+            scopePolicy = GasMonthlyBill.ScopePolicy,
+            amountPolicy = GasMonthlyBill.AmountPolicy,
             payments = inputs.Payments.Select(p => new
             {
-                cashSlot = Int(p, "slot"), instrumentId = p.Id("instrument_id"), coverageFrom = p.OptionalText("coverage_from"), coverageTo = p.OptionalText("coverage_to"), code = p.Text("code"), role = p.Text("role"), direction = Int(p, "direction"),
-                covered = p.OptionalText("reason") is null, reason = p.OptionalText("reason")
+                cashSlot = Int(p, "slot"),
+                instrumentId = p.Id("instrument_id"),
+                coverageFrom = p.OptionalText("coverage_from"),
+                coverageTo = p.OptionalText("coverage_to"),
+                code = p.Text("code"),
+                role = p.Text("role"),
+                direction = Int(p, "direction"),
+                covered = p.OptionalText("reason") is null,
+                reason = p.OptionalText("reason")
             }),
-            months, scope = "commercial_document_only",
+            months,
+            scope = "commercial_document_only",
             canWrite = await new GasDailyQuantities(database).RecordRefusal(c, body.Context is { KnowledgeMode: "current", ContextId: null }, ct) is null
         };
     }
@@ -120,9 +148,17 @@ public sealed class GasBillStore(PreviewDatabase database)
         var previousId = previous.ValueKind == JsonValueKind.Object ? previous.Id("id") : (Guid?)null;
         var hash = assessed.Document is not { } document ? null : Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            request.TradeId, request.ExpectedRevision, request.Month, request.ScopePolicy, frame.Id, frame.At, previousId, document.Kind,
+            request.TradeId,
+            request.ExpectedRevision,
+            request.Month,
+            request.ScopePolicy,
+            frame.Id,
+            frame.At,
+            previousId,
+            document.Kind,
             lines = document.Lines.Select(l => new { l.DeterminationId, amount = l.Amount.Amount.ToString() }),
-            pay = document.PayTotal.Amount.ToString(), receive = document.ReceiveTotal.Amount.ToString()
+            pay = document.PayTotal.Amount.ToString(),
+            receive = document.ReceiveTotal.Amount.ToString()
         }, Json)));
         return (new(assessed, previousId, hash, assessed.Document is null ? null : Digest(assessed.Document), context), inputs);
     }
@@ -132,9 +168,15 @@ public sealed class GasBillStore(PreviewDatabase database)
         var (p, inputs) = await Prepare(c, frame, request, ct);
         return new
         {
-            state = p.Assessment.State, missing = p.Assessment.Missing.Select(m => new { cashSlot = m.CashSlot, day = Iso(m.Day) }),
+            state = p.Assessment.State,
+            missing = p.Assessment.Missing.Select(m => new { cashSlot = m.CashSlot, day = Iso(m.Day) }),
             document = p.Assessment.Document is { } document ? DocumentView(document, inputs) : null,
-            previousId = p.PreviousId, previewHash = p.Hash, contentDigest = p.Digest, request.ScopePolicy, amountPolicy = GasMonthlyBill.AmountPolicy, scope = "commercial_document_only"
+            previousId = p.PreviousId,
+            previewHash = p.Hash,
+            contentDigest = p.Digest,
+            request.ScopePolicy,
+            amountPolicy = GasMonthlyBill.AmountPolicy,
+            scope = "commercial_document_only"
         };
     }
 

@@ -22,7 +22,7 @@ internal static class CrudePortfolio
         PreviewDatabase database, InputFrame frame, ImmutableArray<CrudePosition> positions,
         ImmutableArray<(PreviewData Data, InputFrame Frame)> supplied, bool requirePinnedSources, CancellationToken ct)
     {
-        if (positions.IsDefault || supplied.IsDefault || frame.ContextId is not {} contextId)
+        if (positions.IsDefault || supplied.IsDefault || frame.ContextId is not { } contextId)
             throw Invalid("Select explicit positions and source frames under one certified calculation context.");
         if (positions.IsEmpty) return [];
         var context = PinnedContext.Exact((await new KnowledgeResolver(database.Manifest.CatalogId).Read(connection, contextId, ct)).Context);
@@ -32,7 +32,7 @@ internal static class CrudePortfolio
         foreach (var group in positions.GroupBy(p => p.Definition).OrderBy(g => g.Key))
         {
             var source = await PhysicalMarketSelection.Crude.PortfolioSource(database, connection, frame, group.Key,
-                [..group.Select(p => p.Reference)], supplied, requirePinnedSources, ct);
+                [.. group.Select(p => p.Reference)], supplied, requirePinnedSources, ct);
             var snapshot = MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame), contextId, SchedulePreview.ParseAt(context.KnownAt));
             var instruments = new Dictionary<Guid, RetainedCrudeInstrument>();
             var trades = ImmutableArray.CreateBuilder<Trade>();
@@ -48,7 +48,7 @@ internal static class CrudePortfolio
                         throw Invalid("Every held crude instrument requires its complete retained delivery and cash programs.");
                     var members = programs.OrderBy(p => p.Slot).Select(p => new RetainedCrudeMember(p.SideId,
                         ExactDecimal.Parse(position.Head.Text(p.Slot switch { 0 => "direction", 1 => "consideration_direction", _ => "handling_fee_direction" })), p.Program)).ToImmutableArray();
-                    instrument = new(position.Binding, assignment, members,[..programs.SelectMany(p=>BookedScheduleLookups.Assessments(source.Data,p.Program))]);
+                    instrument = new(position.Binding, assignment, members, [.. programs.SelectMany(p => BookedScheduleLookups.Assessments(source.Data, p.Program))]);
                     instruments.Add(position.Binding, instrument);
                 }
                 var signs = new[] { "direction", "consideration_direction", "handling_fee_direction" };
@@ -64,7 +64,8 @@ internal static class CrudePortfolio
                     int.Parse(position.Head.Text("publication_order"), CultureInfo.InvariantCulture), quantity)
                 {
                     TradeReference = TradingReference.Trade(position.Head),
-                    InstrumentReference = TradingReference.Instrument(position.Head), InstrumentType = CrudePositions.Type
+                    InstrumentReference = TradingReference.Instrument(position.Head),
+                    InstrumentType = CrudePositions.Type
                 });
             }
             var portfolio = ValuationPortfolio.FromTrades(trades.ToImmutable(), new(ValuationMeasure.PresentValue,

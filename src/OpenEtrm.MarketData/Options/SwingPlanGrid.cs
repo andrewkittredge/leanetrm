@@ -42,7 +42,7 @@ internal sealed class SwingPlanGrid
     internal ImmutableArray<ImmutableArray<LevelPlanState>> Coordinates { get; }
     internal int MaximumChoices { get; }
     internal ImmutableArray<long> ActionCounts { get; }
-    private readonly ImmutableArray<Dictionary<LevelPlanState,SwingPlanMoves>> choices;
+    private readonly ImmutableArray<Dictionary<LevelPlanState, SwingPlanMoves>> choices;
     private readonly ImmutableArray<LevelCoordinates> levels;
     private readonly BigInteger last, rest;
     private readonly bool hasTotal;
@@ -54,7 +54,7 @@ internal sealed class SwingPlanGrid
     private sealed class LevelCoordinates
     {
         private readonly List<BigInteger> values = [];
-        private readonly Dictionary<BigInteger,int> indexes = [];
+        private readonly Dictionary<BigInteger, int> indexes = [];
         internal BigInteger Value(int index) => values[index];
         internal int Index(BigInteger value) => indexes[value];
         internal bool TryIndex(BigInteger value, out int index) => indexes.TryGetValue(value, out index);
@@ -93,7 +93,7 @@ internal sealed class SwingPlanGrid
                 throw new MarketDataException("swing_determination", "A missed election leaves the coupled limit period unassessed.");
         }
         if (eligible + 1L > budget.MaximumStates) throw Scope("state slots", budget.MaximumStates);
-        Days = [..period.Days.Where(d => d.Election is null && d.Day.ExerciseAt > period.AssessmentAt).Select(d => d.Day)];
+        Days = [.. period.Days.Where(d => d.Election is null && d.Day.ExerciseAt > period.AssessmentAt).Select(d => d.Day)];
         var bounds = SwingIndexBounds.From(period, eligible, arithmetic);
         (last, rest, TerminalMinimum, TerminalMaximum) = bounds;
         Opening = new(0, Math.Min(Days.Length, period.AvailableChanges ?? 0));
@@ -104,12 +104,12 @@ internal sealed class SwingPlanGrid
         origin.Intern(0, budget.MaximumLevels);
         levelMaps.Add(origin);
         layers.Add([Opening]);
-        var moves = ImmutableArray.CreateBuilder<Dictionary<LevelPlanState,SwingPlanMoves>>(Days.Length);
+        var moves = ImmutableArray.CreateBuilder<Dictionary<LevelPlanState, SwingPlanMoves>>(Days.Length);
         var actionCounts = ImmutableArray.CreateBuilder<long>(Days.Length);
         long stateCount = 1, visits = 0;
         for (var day = 0; day < Days.Length; day++)
         {
-            var from = new Dictionary<LevelPlanState,SwingPlanMoves>();
+            var from = new Dictionary<LevelPlanState, SwingPlanMoves>();
             var next = new SortedSet<LevelPlanState>(StateOrder);
             var nextLevels = new LevelCoordinates();
             long actions = 0;
@@ -118,7 +118,7 @@ internal sealed class SwingPlanGrid
                 cancellation.ThrowIfCancellationRequested();
                 var level = levelMaps[day].Value(state.Level);
                 var feasible = FeasibleMoves(level, state.Count, Days.Length - day - 1, budget.MaximumCandidates - visits);
-                MaximumChoices = Math.Max(MaximumChoices,feasible.Count);
+                MaximumChoices = Math.Max(MaximumChoices, feasible.Count);
                 visits += feasible.Count;
                 actions += feasible.Count;
                 from.Add(state, feasible);
@@ -153,7 +153,7 @@ internal sealed class SwingPlanGrid
         ActionCounts = actionCounts.MoveToImmutable();
     }
 
-    private static readonly IComparer<LevelPlanState> StateOrder = Comparer<LevelPlanState>.Create((a,b) =>
+    private static readonly IComparer<LevelPlanState> StateOrder = Comparer<LevelPlanState>.Create((a, b) =>
         a.Level == b.Level ? a.Count.CompareTo(b.Count) : a.Level.CompareTo(b.Level));
 
     internal SwingPlanMoves Moves(int day, LevelPlanState state) => choices[day][state];
@@ -173,14 +173,14 @@ internal sealed class SwingPlanGrid
         // minus k daily decrements to that level plus k daily increments.
         (BigInteger Low, BigInteger High) Range(int allowance)
         {
-            if (hasCount && allowance < 0) return (1,0);
-            if (!hasTotal) return (0,last);
+            if (hasCount && allowance < 0) return (1, 0);
+            if (!hasTotal) return (0, last);
             var k = hasCount ? Math.Min(remaining, allowance) : remaining;
             var fixedBase = arithmetic.Product(remaining - k, rest);
             var suffixMaximum = arithmetic.Add(fixedBase, arithmetic.Product(k, last));
             var low = BigInteger.Max(0, arithmetic.Add(arithmetic.Add(TerminalMinimum, -level), -suffixMaximum));
             var high = BigInteger.Min(last, arithmetic.Add(arithmetic.Add(TerminalMaximum, -level), -fixedBase));
-            return low > high ? (1,0) : (low, high);
+            return low > high ? (1, 0) : (low, high);
         }
         var same = Range(count);
         var changed = hasCount ? Range(count - 1) : same;

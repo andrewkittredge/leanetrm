@@ -10,8 +10,8 @@ namespace OpenEtrm.Api;
 internal sealed partial class PricePublicationStore(PreviewDatabase database)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new ExactDecimalJsonConverter() } };
-    internal Task<ImmutableArray<PricePublicationDefinition>> Read(NpgsqlConnection connection, CancellationToken ct) => Read(connection,database.Manifest.CatalogId,ct);
-    internal static async Task<ImmutableArray<PricePublicationDefinition>> Read(NpgsqlConnection connection,Guid catalog,CancellationToken ct)
+    internal Task<ImmutableArray<PricePublicationDefinition>> Read(NpgsqlConnection connection, CancellationToken ct) => Read(connection, database.Manifest.CatalogId, ct);
+    internal static async Task<ImmutableArray<PricePublicationDefinition>> Read(NpgsqlConnection connection, Guid catalog, CancellationToken ct)
     {
         await using var command = ScheduleStore.Command(connection, "SELECT market_data.read_price_publications($1)::text", catalog);
         return JsonSerializer.Deserialize<ImmutableArray<PricePublicationDefinition>>((string)(await command.ExecuteScalarAsync(ct))!, Json);
@@ -32,27 +32,27 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
     async Task<PreviewData> Data(NpgsqlConnection connection, CancellationToken ct, bool calendarDays = false,
         ReferenceRevision? references = null)
     {
-        var data=await database.Read(connection,ct,observationIds:[],referenceScope:ReferenceReadScope.AllVisible,includeCalendarDays:calendarDays);
-        if(references is {} selected&&selected!=data.ReferenceRevision)
-            throw new MarketDataException("publication_definition","The publication must use the exact reference source selected by the catalogue context.");
+        var data = await database.Read(connection, ct, observationIds: [], referenceScope: ReferenceReadScope.AllVisible, includeCalendarDays: calendarDays);
+        if (references is { } selected && selected != data.ReferenceRevision)
+            throw new MarketDataException("publication_definition", "The publication must use the exact reference source selected by the catalogue context.");
         return data;
     }
 
     internal async Task<PricePublicationCatalog> Catalog(NpgsqlConnection connection, PinnedContext pin, CancellationToken ct)
     {
         var data = await Data(connection, ct);
-        var names=await IndexDisplayNames.Read(connection,IndexDisplayNames.Keys(data),ct);
-        var publications = (await Read(connection, ct)).Where(p=>p.References==data.ReferenceRevision).ToImmutableArray();
+        var names = await IndexDisplayNames.Read(connection, IndexDisplayNames.Keys(data), ct);
+        var publications = (await Read(connection, ct)).Where(p => p.References == data.ReferenceRevision).ToImmutableArray();
         ImmutableArray<PricePublicationChoice> Choices(string table) => [..data.References[table].Select(row =>
             new PricePublicationChoice(new(data.ReferenceRevision, row.Text("code")),
                 row.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()! : row.Text("code")))];
         return new(database.Manifest.CatalogId, data.ReferenceRevision,
             pin.Context is null && await PreviewDatabase.HasPermission(connection, "WriteMarketDefinitions", ct),
             pin.Context is null && await PreviewDatabase.HasPermission(connection, "ImportObservations", ct),
-            [..publications.Select(p => p.Publisher).DistinctBy(p => p.Key)], publications,
-            Choices("commodities"), [..IndexChoices(data).Select(i=>i with{Name=names[i.Key].Name,CommodityName=names[i.Key].CommodityName,LocationName=names[i.Key].LocationName})], Choices("calendars"), Choices("clock_rules"), Choices("sources"),
-            [DatedGasPublication.DailyImplementation, DatedGasPublication.MonthlyImplementation, HourlyPowerPublication.Implementation, ..UnsupportedPricePublication.Implementations],
-            [..(await Occurrences(connection, ct)).Where(o=>publications.Any(p=>p.Key==o.Occurrence.Publication))],
+            [.. publications.Select(p => p.Publisher).DistinctBy(p => p.Key)], publications,
+            Choices("commodities"), [.. IndexChoices(data).Select(i => i with { Name = names[i.Key].Name, CommodityName = names[i.Key].CommodityName, LocationName = names[i.Key].LocationName })], Choices("calendars"), Choices("clock_rules"), Choices("sources"),
+            [DatedGasPublication.DailyImplementation, DatedGasPublication.MonthlyImplementation, HourlyPowerPublication.Implementation, .. UnsupportedPricePublication.Implementations],
+            [.. (await Occurrences(connection, ct)).Where(o => publications.Any(p => p.Key == o.Occurrence.Publication))],
             await Releases(connection, pin.RequireFrame().At, ct));
     }
 
@@ -61,21 +61,22 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
         ReferenceKey Key(string code) => new(data.ReferenceRevision, code);
         var choices = ImmutableArray.CreateBuilder<PricePublicationIndexChoice>();
         foreach (var index in data.References["price_index_definitions"])
-        foreach (var quote in data.Quotes.Where(q => q.Kind == QuoteKind.Outright && q.Currency.Code == index.Text("currency_code") &&
-            q.Multiplier == ExactDecimal.Parse(index.Text("quote_multiplier"))))
-        {
-            var quantity = data.References["quantity_specifications"].Single(q => q.Text("code") == quote.Quantity.Code);
-            if (quantity.Text("commodity_code") != index.Text("commodity_code") || quantity.Text("unit_code") != index.Text("quote_unit_code")) continue;
-            choices.Add(new(Key(index.Text("code")), Key(index.Text("commodity_code")), Key(index.Text("location_code")), quote.Key,
-                PriceUnit.FromQuote(quote), index.Text("code")){UnitLabel=data.UnitLabel(PriceUnit.FromQuote(quote))});
-        }
+            foreach (var quote in data.Quotes.Where(q => q.Kind == QuoteKind.Outright && q.Currency.Code == index.Text("currency_code") &&
+                q.Multiplier == ExactDecimal.Parse(index.Text("quote_multiplier"))))
+            {
+                var quantity = data.References["quantity_specifications"].Single(q => q.Text("code") == quote.Quantity.Code);
+                if (quantity.Text("commodity_code") != index.Text("commodity_code") || quantity.Text("unit_code") != index.Text("quote_unit_code")) continue;
+                choices.Add(new(Key(index.Text("code")), Key(index.Text("commodity_code")), Key(index.Text("location_code")), quote.Key,
+                    PriceUnit.FromQuote(quote), index.Text("code"))
+                { UnitLabel = data.UnitLabel(PriceUnit.FromQuote(quote)) });
+            }
         return choices.ToImmutable();
     }
 
     static PricePublicationDefinition Normalize(PricePublicationDefinition definition) => definition with
     {
-        Commodities = [..definition.Commodities.OrderBy(c => c.Code, StringComparer.Ordinal)],
-        Indices = [..definition.Indices.OrderBy(i => i.Key.Code, StringComparer.Ordinal)]
+        Commodities = [.. definition.Commodities.OrderBy(c => c.Code, StringComparer.Ordinal)],
+        Indices = [.. definition.Indices.OrderBy(i => i.Key.Code, StringComparer.Ordinal)]
     };
 
     static PricePublicationBehavior Validate(PricePublicationDefinition definition, PreviewData data)
@@ -130,9 +131,13 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
         }).ToArray();
         return new
         {
-            publication = request.Definition.Key, assessmentWindow = behavior.AssessmentWindow(request.Occurrence),
-            request.Occurrence.AssessmentDate, coveredPeriods = periods, expectedReleaseAt = behavior.ExpectedRelease(request.Occurrence),
-            bindings, note = "Expected release is operational metadata. Existing economic fixing boundaries remain explicit; no price is created by a schedule."
+            publication = request.Definition.Key,
+            assessmentWindow = behavior.AssessmentWindow(request.Occurrence),
+            request.Occurrence.AssessmentDate,
+            coveredPeriods = periods,
+            expectedReleaseAt = behavior.ExpectedRelease(request.Occurrence),
+            bindings,
+            note = "Expected release is operational metadata. Existing economic fixing boundaries remain explicit; no price is created by a schedule."
         };
     }
 
@@ -144,14 +149,20 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
             throw new MarketDataException("publication_occurrence", "Supply exact request, occurrence and publication identities.");
         var definition = (await Read(connection, ct)).SingleOrDefault(p => p.Key == request.Occurrence.Publication)
             ?? throw new MarketDataException("publication_missing", "Save and select an exact visible publication version before authoring occurrences.");
-        var data=await Data(connection,ct);
-        if(definition.References!=data.ReferenceRevision)throw new MarketDataException("publication_index","The occurrence must use its publication's exact admitted market.");
+        var data = await Data(connection, ct);
+        if (definition.References != data.ReferenceRevision) throw new MarketDataException("publication_index", "The occurrence must use its publication's exact admitted market.");
         var behavior = PricePublicationBehavior.Create(definition);
         _ = behavior.CoveredPeriods(request.Occurrence);
         var occurrence = request.Occurrence;
-        var body = JsonSerializer.Serialize(new { occurrence.Publication, assessmentFrom = Instant(occurrence.AssessmentFrom),
-            assessmentTo = Instant(occurrence.AssessmentTo), occurrence.AssessmentDate, occurrence.Periods,
-            expectedReleaseAt = Instant(occurrence.ExpectedReleaseAt) }, Json);
+        var body = JsonSerializer.Serialize(new
+        {
+            occurrence.Publication,
+            assessmentFrom = Instant(occurrence.AssessmentFrom),
+            assessmentTo = Instant(occurrence.AssessmentTo),
+            occurrence.AssessmentDate,
+            occurrence.Periods,
+            expectedReleaseAt = Instant(occurrence.ExpectedReleaseAt)
+        }, Json);
         await using var command = ScheduleStore.Command(connection, "SELECT market_data.save_price_publication_occurrence($1,$2,$3,$4::jsonb)::text",
             database.Manifest.CatalogId, request.RequestId, request.Id, body);
         return JsonSerializer.Deserialize<SavedPricePublicationOccurrence>((string)(await command.ExecuteScalarAsync(ct))!, Json)!;
@@ -172,8 +183,17 @@ internal sealed partial class PricePublicationStore(PreviewDatabase database)
             !data.References["sources"].Any(s => s.Text("code") == request.SourceCode))
             throw new MarketDataException("publication_index", "The selected publication index and source must belong to the exact visible reference bundle.");
         var value = ExactDecimal.Parse(request.Value);
-        var body = JsonSerializer.Serialize(new { request.OccurrenceId, request.IndexCode, request.SourceCode, request.SourceEventId,
-            request.SourceRevisionId, publishedAt = Instant(request.PublishedAt), value = value.ToString(), request.CorrectsReleaseId }, Json);
+        var body = JsonSerializer.Serialize(new
+        {
+            request.OccurrenceId,
+            request.IndexCode,
+            request.SourceCode,
+            request.SourceEventId,
+            request.SourceRevisionId,
+            publishedAt = Instant(request.PublishedAt),
+            value = value.ToString(),
+            request.CorrectsReleaseId
+        }, Json);
         await using var command = ScheduleStore.Command(connection, "SELECT market_data.ingest_price_publication_final($1,$2,$3,$4::jsonb)::text",
             database.Manifest.CatalogId, data.DefinitionRevision.RevisionId, request.RequestId, body);
         using var result = JsonDocument.Parse((string)(await command.ExecuteScalarAsync(ct))!);

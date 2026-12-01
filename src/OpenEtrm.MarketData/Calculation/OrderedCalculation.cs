@@ -34,6 +34,6 @@ internal static class OrderedCalculation
             foreach (var failure in failures) failure?.Throw();
         }
         cancellation.ThrowIfCancellationRequested();
-        return [..result];
+        return [.. result];
     }
 }

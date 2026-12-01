@@ -32,7 +32,7 @@ internal sealed partial class PricePublicationStore
         var metadata = await PowerHistory.Source(connection, request.SourceId, ct);
         ValidatePowerSource(publication, index, metadata, data, request.Market);
 
-        var clock = PublishedClocks.Resolve(data,metadata.Clock.Code);
+        var clock = PublishedClocks.Resolve(data, metadata.Clock.Code);
         var window = PowerImportProtocol.Window(request.FromDate, request.ThroughDate, clock, metadata.Minutes);
         var history = await PowerHistory.ReadPrices(connection, request.SourceId, window[0].Start, window[^1].End, request.KnownAt, ct);
         // Reuse the same start/end and completeness validation as delivery-price
@@ -41,13 +41,31 @@ internal sealed partial class PricePublicationStore
         var missing = chart.Count(point => point.Value is null);
         var receipt = new
         {
-            publication = publication.Key, index = index.Key, unit=index.Unit,unitLabel=data.UnitLabel(index.Unit), source = metadata.Display, request.Market,
-            request.FromDate, request.ThroughDate, history.KnownAt, contextId = history.ContextId,
-            publicationStatus = "collected", contractuallyFinal = false, bindingSaved = false,
-            expectedIntervals = window.Length, missingIntervals = missing, complete = missing == 0,
+            publication = publication.Key,
+            index = index.Key,
+            unit = index.Unit,
+            unitLabel = data.UnitLabel(index.Unit),
+            source = metadata.Display,
+            request.Market,
+            request.FromDate,
+            request.ThroughDate,
+            history.KnownAt,
+            contextId = history.ContextId,
+            publicationStatus = "collected",
+            contractuallyFinal = false,
+            bindingSaved = false,
+            expectedIntervals = window.Length,
+            missingIntervals = missing,
+            complete = missing == 0,
             rows = history.Rows.Select(row => new
             {
-                row.Start, row.End, row.Price, row.KnownAt, row.BatchId, sourceId = request.SourceId, revision = row.Revision
+                row.Start,
+                row.End,
+                row.Price,
+                row.KnownAt,
+                row.BatchId,
+                sourceId = request.SourceId,
+                revision = row.Revision
             }).ToArray()
         };
         return (index, metadata, data, window, history, receipt);

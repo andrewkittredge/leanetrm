@@ -46,16 +46,16 @@ internal sealed partial class CurveMarkEditorStore(PreviewDatabase database)
     {
         if (selected.ContextId == Guid.Empty || selected.BusinessDate == default || !TradingInstant.IsSupported(selected.AsOf) ||
             source.DefinitionRevisionId == Guid.Empty || source.ReferenceCatalogId == Guid.Empty || source.ReferenceRevisionId == Guid.Empty ||
-            session.MarketContext is {} historical && historical.ContextId != selected.ContextId)
+            session.MarketContext is { } historical && historical.ContextId != selected.ContextId)
             throw ContextError();
-        if (selected.SnapshotId is {} id && (!session.Frames.TryGetValue(id, out var frame) || frame.At != selected.AsOf ||
+        if (selected.SnapshotId is { } id && (!session.Frames.TryGetValue(id, out var frame) || frame.At != selected.AsOf ||
             frame.BusinessDate != selected.BusinessDate || frame.ContextId != session.MarketContext?.ContextId))
             throw ContextError();
 
         var admission = new CurveMarkEditorAdmission(Catalog, null, source, writing, until);
         await admission.RequireCommit(c, ct);
         var known = (await new KnowledgeResolver(Catalog).Read(c, selected.ContextId, ct)).Context;
-        if (known.ReadCut is not {} cut || PublishedSchedules.ContextDate(known) != selected.BusinessDate)
+        if (known.ReadCut is not { } cut || PublishedSchedules.ContextDate(known) != selected.BusinessDate)
             throw ContextError();
         if (session.MarketContext is not null) await cut.Bind(c, Catalog, known, ct);
         else if (writing) await cut.RegisterWriteSource(c, known, ct);

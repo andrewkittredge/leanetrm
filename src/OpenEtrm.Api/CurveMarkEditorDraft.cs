@@ -102,20 +102,20 @@ public static partial class CurveMarkEditorDraft
         var columns = matrix ? curveCount : strip ? 1 : months;
         var cells = ImmutableArray.CreateBuilder<CurveMarkEditorViewCell>(rows * columns);
         for (var row = 0; row < rows; row++)
-        for (var column = 0; column < columns; column++)
-        {
-            var address = new CurveMarkEditorAddress(row, column);
-            if (matrix && row == column)
+            for (var column = 0; column < columns; column++)
             {
-                cells.Add(new(address, null, false));
-                continue;
+                var address = new CurveMarkEditorAddress(row, column);
+                if (matrix && row == column)
+                {
+                    cells.Add(new(address, null, false));
+                    continue;
+                }
+                var month = matrix ? view.FromMonth : from.AddMonths(strip ? row : column).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                var first = view.Curves[strip ? 0 : row];
+                var second = view.Kind == Volatility ? null : view.Curves[matrix ? column : 1];
+                var key = NormalizeKey(view.Kind, new(first, second, month));
+                cells.Add(new(address, key, !matrix || row < column));
             }
-            var month = matrix ? view.FromMonth : from.AddMonths(strip ? row : column).ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            var first = view.Curves[strip ? 0 : row];
-            var second = view.Kind == Volatility ? null : view.Curves[matrix ? column : 1];
-            var key = NormalizeKey(view.Kind, new(first, second, month));
-            cells.Add(new(address, key, !matrix || row < column));
-        }
         return new(rows, columns, cells.MoveToImmutable());
     }
 
@@ -154,7 +154,7 @@ public static partial class CurveMarkEditorDraft
     }
 
     private static ImmutableArray<CurveMarkEditorCellKey> EditableKeys(CurveMarkEditorLayout layout) =>
-        [..layout.Cells.Where(cell => cell.Editable).Select(cell => cell.Key!)];
+        [.. layout.Cells.Where(cell => cell.Editable).Select(cell => cell.Key!)];
 
     private static Dictionary<CurveMarkEditorCellKey, T> Index<T>(string kind, HashSet<CurveMarkEditorCellKey> scope,
         ImmutableArray<T> inputs, Func<T, CurveMarkEditorCellKey> keyOf) where T : class
@@ -229,15 +229,15 @@ public static partial class CurveMarkEditorDraft
         var rows = ClipboardRows(paste.Text, layout.RowCount - start.Row, layout.ColumnCount - start.Column, "curve_mark_paste_bounds");
         var changes = ImmutableArray.CreateBuilder<CurveMarkEditorPasteChange>();
         for (var row = 0; row < rows.Count; row++)
-        for (var column = 0; column < rows[row].Length; column++)
-        {
-            var input = rows[row][column];
-            if (input.Length == 0) continue;
-            var cell = CellAt(layout, start.Row + row, start.Column + column);
-            if (!cell.Editable)
-                throw Error("curve_mark_paste_bounds", "The rectangle addresses a display-only cell.", cell.Key, cell.Address);
-            changes.Add(new(cell.Address, cell.Key!, ParseValue(kind, input, cell.Key, cell.Address).ToString()));
-        }
+            for (var column = 0; column < rows[row].Length; column++)
+            {
+                var input = rows[row][column];
+                if (input.Length == 0) continue;
+                var cell = CellAt(layout, start.Row + row, start.Column + column);
+                if (!cell.Editable)
+                    throw Error("curve_mark_paste_bounds", "The rectangle addresses a display-only cell.", cell.Key, cell.Address);
+                changes.Add(new(cell.Address, cell.Key!, ParseValue(kind, input, cell.Key, cell.Address).ToString()));
+            }
         return changes.ToImmutable();
     }
 
@@ -305,7 +305,7 @@ public static partial class CurveMarkEditorDraft
             }
             if (rows.Count > 0 && cells.Count != rows[0].Length)
                 throw Error("curve_mark_paste_shape", "Every pasted row must have the same number of columns.");
-            rows.Add([..cells]);
+            rows.Add([.. cells]);
         } while ((line = reader.ReadLine()) is not null);
         return rows;
     }

@@ -26,9 +26,9 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
 
     // These immutable point assignments and settlement selections are verified
     // on every dated price row. Cache only their canonical contract, by instance.
-    private static readonly ConditionalWeakTable<object,DefinitionIdentity> PointDefinitions = new();
+    private static readonly ConditionalWeakTable<object, DefinitionIdentity> PointDefinitions = new();
     public static DefinitionIdentity For(object definition) =>
-        definition is Gas.GasValuationAssignment or PriceSettlementSelection ? PointDefinitions.GetValue(definition,Compute) : Compute(definition);
+        definition is Gas.GasValuationAssignment or PriceSettlementSelection ? PointDefinitions.GetValue(definition, Compute) : Compute(definition);
 
     private static DefinitionIdentity Compute(object definition)
     {
@@ -43,31 +43,31 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
 
     internal static string CanonicalTerm(object term)
     {
-        using var stream=new MemoryStream();
-        using(var writer=new Utf8JsonWriter(stream))Write(writer,term);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream)) Write(writer, term);
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    private static string ContractVersion(object definition,EconomicDefinitionAttribute contract)=>
+    private static string ContractVersion(object definition, EconomicDefinitionAttribute contract) =>
         definition switch
         {
             Crude.CrudeValuationAssignment a when a.QuantityEquivalence is not null => "crude_valuation_assignment_v2",
             Crude.RetainedCrudeInstrument c when !c.Assessments.IsEmpty => "retained_indexed_crude_instrument_v1",
-            PpaInstrument p=>p.TermImplementation,
-            ProfileQuantity p when !p.HourlyFactors.IsDefaultOrEmpty=>"ppa_profile_quantity_v2",
-            FloatingSidePeriod p when !p.ContractObservations.IsDefaultOrEmpty=>"floating_side_period_v4",
-            FixedSide {OperatingDefinition:not null}=>"FixedSide_operating_v1",
-            FloatingSide {OperatingDefinition:not null}=>"FloatingSide_operating_v1",
-            FloatingProjectionBinding b when !b.ContractObservations.IsDefaultOrEmpty=>"floating_projection_binding_v2",
-            _=>contract.Version
+            PpaInstrument p => p.TermImplementation,
+            ProfileQuantity p when !p.HourlyFactors.IsDefaultOrEmpty => "ppa_profile_quantity_v2",
+            FloatingSidePeriod p when !p.ContractObservations.IsDefaultOrEmpty => "floating_side_period_v4",
+            FixedSide { OperatingDefinition: not null } => "FixedSide_operating_v1",
+            FloatingSide { OperatingDefinition: not null } => "FloatingSide_operating_v1",
+            FloatingProjectionBinding b when !b.ContractObservations.IsDefaultOrEmpty => "floating_projection_binding_v2",
+            _ => contract.Version
         };
 
     private static void Write(Utf8JsonWriter writer, object? value)
     {
         if (value is null) { writer.WriteNullValue(); return; }
-        if(value is IRetainedSideComposition retained) retained.RequireRetainedSides();
+        if (value is IRetainedSideComposition retained) retained.RequireRetainedSides();
         var type = value.GetType();
-        if (type.GetCustomAttribute<EconomicDefinitionAttribute>(false) is {} contract)
+        if (type.GetCustomAttribute<EconomicDefinitionAttribute>(false) is { } contract)
         {
             var fields = Fields.GetOrAdd(type, t => t.GetProperties().Where(p => p.IsDefined(typeof(IdentityFieldAttribute)))
                 .OrderBy(p => p.Name, StringComparer.Ordinal).ToArray());
@@ -75,35 +75,35 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
             writer.WriteStartObject(); writer.WriteString("contract", ContractVersion(value, contract));
             foreach (var field in fields)
             {
-                if(value is IRetainedSideComposition && field.Name == nameof(SidedInstrument.Sides)) continue;
-                if(field.Name == nameof(Gas.RetainedGasInstrument.Rights) &&
+                if (value is IRetainedSideComposition && field.Name == nameof(SidedInstrument.Sides)) continue;
+                if (field.Name == nameof(Gas.RetainedGasInstrument.Rights) &&
                     value is Gas.RetainedGasInstrument { Rights.IsEmpty: true } or Gas.GasCompositionInstrument { Rights.IsEmpty: true }) continue;
                 if (field.Name == nameof(Gas.RetainedGasInstrument.QuantityRight) &&
                     value is Gas.RetainedGasInstrument { QuantityRight: null } or Gas.GasCompositionInstrument { QuantityRight: null }) continue;
-                if(field.Name == nameof(Gas.GasInstrumentPricingBindings.Swing) && value is Gas.GasInstrumentPricingBindings { Swing: null }) continue;
-                if(field.Name == nameof(SwingQuantityRight.Stated) && value is SwingQuantityRight { Stated.IsEmpty: true }) continue;
-                if(field.Name==nameof(FloatingSidePeriod.ContractObservations)&&
-                    (value is FloatingSidePeriod p&&p.ContractObservations.IsDefaultOrEmpty||value is FloatingProjectionBinding b&&b.ContractObservations.IsDefaultOrEmpty))continue;
+                if (field.Name == nameof(Gas.GasInstrumentPricingBindings.Swing) && value is Gas.GasInstrumentPricingBindings { Swing: null }) continue;
+                if (field.Name == nameof(SwingQuantityRight.Stated) && value is SwingQuantityRight { Stated.IsEmpty: true }) continue;
+                if (field.Name == nameof(FloatingSidePeriod.ContractObservations) &&
+                    (value is FloatingSidePeriod p && p.ContractObservations.IsDefaultOrEmpty || value is FloatingProjectionBinding b && b.ContractObservations.IsDefaultOrEmpty)) continue;
                 if (field.Name == nameof(Crude.CrudeValuationAssignment.QuantityEquivalence) &&
                     value is Crude.CrudeValuationAssignment { QuantityEquivalence: null }) continue;
-                if(field.Name==nameof(ProfileQuantity.HourlyFactors)&&value is ProfileQuantity profileIdentity&&profileIdentity.HourlyFactors.IsDefaultOrEmpty)continue;
-                if(field.Name==nameof(Crude.RetainedCrudeInstrument.Assessments)&&value is Crude.RetainedCrudeInstrument { Assessments.IsEmpty:true })continue;
-                var selected=field.GetValue(value);
-                if(selected is null && value is Gas.RetainedGasMember &&
+                if (field.Name == nameof(ProfileQuantity.HourlyFactors) && value is ProfileQuantity profileIdentity && profileIdentity.HourlyFactors.IsDefaultOrEmpty) continue;
+                if (field.Name == nameof(Crude.RetainedCrudeInstrument.Assessments) && value is Crude.RetainedCrudeInstrument { Assessments.IsEmpty: true }) continue;
+                var selected = field.GetValue(value);
+                if (selected is null && value is Gas.RetainedGasMember &&
                     field.Name is nameof(Gas.RetainedGasMember.SourceSlot) or nameof(Gas.RetainedGasMember.QuantityPolicy)
                         or nameof(Gas.RetainedGasMember.Part) or nameof(Gas.RetainedGasMember.Owned) or nameof(Gas.RetainedGasMember.Balance)) continue;
-                if(selected is null && value is Gas.GasCompositionRole &&
+                if (selected is null && value is Gas.GasCompositionRole &&
                     field.Name is nameof(Gas.GasCompositionRole.Share) or nameof(Gas.GasCompositionRole.Part)
                         or nameof(Gas.GasCompositionRole.QuantityPolicy) or nameof(Gas.GasCompositionRole.Owned)
                         or nameof(Gas.GasCompositionRole.ClockSide) or nameof(Gas.GasCompositionRole.Balance)) continue;
-                if(field.Name==nameof(FixedSide.OperatingDefinition)&&selected is null&&value is FixedSide or FloatingSide)continue;
-                writer.WritePropertyName(field.Name);Write(writer,selected);
+                if (field.Name == nameof(FixedSide.OperatingDefinition) && selected is null && value is FixedSide or FloatingSide) continue;
+                writer.WritePropertyName(field.Name); Write(writer, selected);
             }
             writer.WriteEndObject();
         }
         else if (value is SideMembership member)
         {
-            writer.WriteStartArray(); Write(writer, member.Side); Write(writer, member.Coefficient); if(member.QuantityRatio is {} ratio) Write(writer,ratio); writer.WriteEndArray();
+            writer.WriteStartArray(); Write(writer, member.Side); Write(writer, member.Coefficient); if (member.QuantityRatio is { } ratio) Write(writer, ratio); writer.WriteEndArray();
         }
         else if (value is ExactDecimal number) writer.WriteStringValue(number.ToString());
         else if (value is IEnumerable sequence && value is not string)
@@ -142,9 +142,9 @@ public sealed record DefinitionIdentity(string Version, string Digest, string Ca
             OpenEtrm.Shared.Numerics.ExactRatio r => ["exact_ratio", r.Numerator.ToString(CultureInfo.InvariantCulture), r.Denominator.ToString(CultureInfo.InvariantCulture)],
             OpenEtrm.Shared.Numerics.SignedRatio r => ["signed_ratio", r.Numerator.ToString(CultureInfo.InvariantCulture), r.Denominator.ToString(CultureInfo.InvariantCulture)],
             UnitPrice p => ["price", p.Value, p.Unit],
-            ExactUnitPrice p => ["exact_unit_price_v1",p.Numerator,p.Denominator,p.Unit],
+            ExactUnitPrice p => ["exact_unit_price_v1", p.Numerator, p.Denominator, p.Unit],
             PriceUnit u => ["price_unit", u.Currency, u.Quantity, u.Multiplier],
-            FloatingObservation o => ["observation",o.From,o.To,o.AveragingQuantity],
+            FloatingObservation o => ["observation", o.From, o.To, o.AveragingQuantity],
             SwapProjection p => ["projection", p.Market, p.Contract, p.AveragingQuantity],
             CustomCurveProjectionBinding p => ["custom_projection", p.CatalogId, p.CurveId, p.Version,
                 p.OutputNode, p.Position, p.Selection, p.Implementation],
@@ -176,7 +176,7 @@ public sealed class InstrumentIdentityMap
     public Guid TradingCatalogId { get; }
     private readonly Dictionary<DefinitionIdentity, Instrument> definitions = [];
     private readonly Dictionary<Guid, DefinitionIdentity> identities = [];
-    private readonly Dictionary<Guid, (DefinitionIdentity Economics,DefinitionIdentity? Binding,string? Schedule)> sides = [];
+    private readonly Dictionary<Guid, (DefinitionIdentity Economics, DefinitionIdentity? Binding, string? Schedule)> sides = [];
     public int Count => definitions.Count;
     public InstrumentIdentityMap(Guid catalogId)
     {
@@ -191,12 +191,12 @@ public sealed class InstrumentIdentityMap
         if (instrument is FuturesContract future && definitions.TryGetValue(key, out var economic) && economic is FuturesContract retainedFuture && retainedFuture.Series != future.Series)
             throw new MarketDataException("instrument_identity", "An exact series key cannot reinterpret immutable contract terms.");
         var members = (instrument is SidedInstrument composed ? composed.Sides : []).Select(m => m.Side)
-            .Select(side => (side.Id, Identity: (Economics: DefinitionIdentity.For(side), Binding: side.PricingBindingIdentity,Schedule:side.RetainedSchedule?.Manifest))).ToArray();
+            .Select(side => (side.Id, Identity: (Economics: DefinitionIdentity.For(side), Binding: side.PricingBindingIdentity, Schedule: side.RetainedSchedule?.Manifest))).ToArray();
         if (members.GroupBy(m => m.Id).Any(g => g.Select(m => m.Identity).Distinct().Count() != 1) ||
             members.Any(m => sides.TryGetValue(m.Id, out var retainedSide) && retainedSide != m.Identity))
             throw new MarketDataException("side_identity", "An exact side identity cannot reinterpret its immutable economics.");
         definitions.TryGetValue(key, out var retained);
-        if (retained is not null && (retained.PricingBindingIdentity != instrument.PricingBindingIdentity||retained.RetainedScheduleIdentity!=instrument.RetainedScheduleIdentity))
+        if (retained is not null && (retained.PricingBindingIdentity != instrument.PricingBindingIdentity || retained.RetainedScheduleIdentity != instrument.RetainedScheduleIdentity))
             throw new MarketDataException("valuation_binding", "Shared contractual terms cannot replace explicitly different pricing bindings.");
         foreach (var member in members) sides[member.Id] = member.Identity;
         identities[instrument.Id] = key;

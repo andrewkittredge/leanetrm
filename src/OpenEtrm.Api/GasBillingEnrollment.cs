@@ -58,12 +58,23 @@ internal static class GasBillingEnrollmentJobs
                 )p WHERE mode IN('review','automatic') AND from_at<=$2 AND $2<until_at ORDER BY mode,id
                 """, [database.Manifest.CatalogId, scope.At], ct);
             await using var permission = ScheduleStore.Command(c, "SELECT security.has_permission('RunJobs') AND security.has_permission('AmendTrade')");
-            return new { context = scope.Context, books, policies = LifecycleSettingsTransport.Integers(policies, "revision"), canEnroll = await permission.ExecuteScalarAsync(ct) is true,
-                discoveryPolicy = GasBillingEnrollmentSource.Discovery, processingConvention = GasBillingOperatingStore.Clock,
-                knowledgePolicy = LifecycleScheduleDefinition.CurrentKnowledge, scheduledPolicy = GasBillingReconciliation.ManualScheduled,
+            return new
+            {
+                context = scope.Context,
+                books,
+                policies = LifecycleSettingsTransport.Integers(policies, "revision"),
+                canEnroll = await permission.ExecuteScalarAsync(ct) is true,
+                discoveryPolicy = GasBillingEnrollmentSource.Discovery,
+                processingConvention = GasBillingOperatingStore.Clock,
+                knowledgePolicy = LifecycleScheduleDefinition.CurrentKnowledge,
+                scheduledPolicy = GasBillingReconciliation.ManualScheduled,
                 profiles = new[] { GasCashBilling.Implementation, GasCashBilling.EntryImplementation },
                 selectionPolicies = new[] { GasDailyQuantitySelection.BillingPolicy, GasDailyQuantitySelection.FacilityBillingPolicy },
-                roundingPolicy = GasCashBilling.RoundingImplementation, maximumPage = 8, maximumTimeoutSeconds = 30, maximumAttempts = 3 };
+                roundingPolicy = GasCashBilling.RoundingImplementation,
+                maximumPage = 8,
+                maximumTimeoutSeconds = 30,
+                maximumAttempts = 3
+            };
         }, ct);
     }
 
@@ -79,9 +90,21 @@ internal static class GasBillingEnrollmentJobs
         await store.Bound(c, new(result.Context, result.EvaluationAt), () => LifecycleNative.Read(c,
             "SELECT lifecycle.check_action_policy($1,$2,$3,'gas.bill_daily',$4,$5)::text", ct,
             database.Manifest.CatalogId, source.PolicyId, source.PolicyRevision, result.EvaluationAt, source.Mode == "automatic"), ct);
-        return result with { Items = result.Items.Select(item => item.NativeEnd.AddSeconds(source.ReadinessDelaySeconds) > result.EvaluationAt
-            ? item with { State = "not_due", Reason = "readiness_delay", Amount = null, Currency = null, SourceId = null,
-                PreviousId = null, Reconciliation = null, ScheduledSourceId = null } : item).ToArray() };
+        return result with
+        {
+            Items = result.Items.Select(item => item.NativeEnd.AddSeconds(source.ReadinessDelaySeconds) > result.EvaluationAt
+            ? item with
+            {
+                State = "not_due",
+                Reason = "readiness_delay",
+                Amount = null,
+                Currency = null,
+                SourceId = null,
+                PreviousId = null,
+                Reconciliation = null,
+                ScheduledSourceId = null
+            } : item).ToArray()
+        };
     }
 
     internal static async Task<LifecycleScheduleWrite> Save(NpgsqlConnection c, PreviewDatabase database,

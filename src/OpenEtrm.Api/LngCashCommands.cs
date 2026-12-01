@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 namespace OpenEtrm.Api;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LngCashReadRequest([property:JsonRequired] FacilityQuantityContext Context,[property:JsonRequired] Guid TradeId);
+public sealed record LngCashReadRequest([property: JsonRequired] FacilityQuantityContext Context, [property: JsonRequired] Guid TradeId);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public abstract record LngCashCommand : ReviewedCashCommand;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -33,7 +33,7 @@ public sealed record LngCashDocumentCommand : LngCashCommand
     [JsonRequired] public required Guid[] Adjusts { get; init; }
 }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LngCashAllocation([property:JsonRequired] Guid DeterminationId,[property:JsonRequired] string Amount);
+public sealed record LngCashAllocation([property: JsonRequired] Guid DeterminationId, [property: JsonRequired] string Amount);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record LngCashPaymentCommand : LngCashCommand
 {

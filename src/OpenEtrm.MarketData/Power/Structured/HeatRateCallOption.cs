@@ -59,7 +59,8 @@ public sealed record SpreadCallMark(Guid Bucket, VolatilityInput PowerVolatility
 public sealed record HeatRateCallMarks(ImmutableArray<SpreadCallMark> Buckets, [property: IdentityField] string Convention)
 {
     public const string HeldLogReturn = "spread_marks_log_return_held_v1";
-    [IdentityField] public ImmutableArray<string> Canonical => [..Buckets.Select(b =>
+    [IdentityField]
+    public ImmutableArray<string> Canonical => [..Buckets.Select(b =>
         $"{b.Bucket:D}|{b.PowerVolatility.Id:D}|{b.PowerVolatility.Value}|{b.FuelVolatility.Id:D}|{b.FuelVolatility.Value}|{b.Correlation}")];
 
     internal ImmutableDictionary<Guid, SpreadCallMark> Require(HeatRateCallTerms terms)
@@ -97,13 +98,13 @@ public sealed record HeatRateCallSide : ValueSide
     private readonly ImmutableDictionary<Guid, SpreadCallMark>? marks;
     public override DefinitionIdentity? PricingBindingIdentity => Marks is null ? null : DefinitionIdentity.For(Marks);
     public override ImmutableArray<CurveRequest> Dependencies =>
-        [..CallTerms.Exercises.SelectMany(e => new[] { e.Power, e.Fuel }).Distinct()];
+        [.. CallTerms.Exercises.SelectMany(e => new[] { e.Power, e.Fuel }).Distinct()];
 
     internal HeatRateCallSide(Guid instrument, HeatRateCallTerms terms, HeatRateCallMarks? marks)
         : base(OperationIdentity.For("heat_rate_call_side_v1", instrument),
             (terms ?? throw new MarketDataException("heat_rate_call_terms", "Supply the strip's terms.")).Require().PowerQuote.Currency,
             new(ExactDecimal.Parse("1"), terms.Capacity), HeatRateCallInstrument.ModelVersion,
-            [..terms.Exercises.Select((e, n) => new ValueSideTerm(n, ComponentKind.Holding, null, null, e.ExerciseAt, null, e.Power))])
+            [.. terms.Exercises.Select((e, n) => new ValueSideTerm(n, ComponentKind.Holding, null, null, e.ExerciseAt, null, e.Power))])
     {
         CallTerms = terms; Marks = marks; this.marks = marks?.Require(terms);
     }
@@ -132,8 +133,8 @@ public sealed record HeatRateCallSide : ValueSide
         return new(instrument, HeatRateCallInstrument.ModelVersion, Dependencies, CallTerms.Capacity, Currency)
         {
             Time = ValuationTimeDependency.Between(context.CalculationAt, CallTerms.Exercises[0].ExerciseAt),
-            DiscountInputs = [..CallTerms.Exercises.Select((_, n) => new DiscountInput(Payment(n), provider))],
-            Volatility = [..Marks!.Buckets.SelectMany(b => new[] { b.PowerVolatility, b.FuelVolatility })]
+            DiscountInputs = [.. CallTerms.Exercises.Select((_, n) => new DiscountInput(Payment(n), provider))],
+            Volatility = [.. Marks!.Buckets.SelectMany(b => new[] { b.PowerVolatility, b.FuelVolatility })]
         };
     }
 
@@ -143,7 +144,7 @@ public sealed record HeatRateCallSide : ValueSide
         if (context.BindingState is not null)
             throw new MarketDataException("settlement_scope", "The option strip has no external settlement-state interpretation.");
         var inputs = context.Inputs;
-        var factors = inputs.Discounts([..CallTerms.Exercises.Select((_, n) => Payment(n))]);
+        var factors = inputs.Discounts([.. CallTerms.Exercises.Select((_, n) => Payment(n))]);
         var heatRate = LatticeDecimal.From(CallTerms.HeatRate.Value); var strike = LatticeDecimal.From(CallTerms.Strike.Value);
         var values = ImmutableArray.CreateBuilder<ScheduleRowValue>(rows.Count);
         for (var n = 0; n < rows.Count; n++)

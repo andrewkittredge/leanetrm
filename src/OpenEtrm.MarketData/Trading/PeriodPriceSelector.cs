@@ -4,7 +4,7 @@ using OpenEtrm.MarketData.CustomCurves;
 namespace OpenEtrm.MarketData.Trading;
 
 public enum PriceSettlementMode { CurveTarget = 1, Override }
-public sealed record SettlementProjection(Guid SideId,CurveKey Curve,PriceSettlementSelection Selection);
+public sealed record SettlementProjection(Guid SideId, CurveKey Curve, PriceSettlementSelection Selection);
 
 [EconomicDefinition("price_settlement_selection_v1")]
 public sealed record PriceSettlementSelection
@@ -46,10 +46,10 @@ public static class PeriodPriceSelector
     {
         if (lookup is null || lookup.Settlement is null || snapshot is null || !TradingInstant.IsSupported(snapshot.ValuationAt))
             throw new MarketDataException("price_settlement_selection", "An exact period lookup, settlement selection and valuation instant are required.");
-        if(lookup.PublishedWhenAvailable)
+        if (lookup.PublishedWhenAvailable)
         {
-            Qualify(lookup.Settlement,lookup.Contract,lookup.Fixing,lookup.CustomProjection is not null);
-            return IndexFixingPricing.ResolveSelected(snapshot,lookup) is null?lookup.ProjectionRequest:null;
+            Qualify(lookup.Settlement, lookup.Contract, lookup.Fixing, lookup.CustomProjection is not null);
+            return IndexFixingPricing.ResolveSelected(snapshot, lookup) is null ? lookup.ProjectionRequest : null;
         }
         return RequiresProjection(lookup.Settlement, lookup.Contract, lookup.Fixing, snapshot.ValuationAt, lookup.CustomProjection is not null) ? lookup.ProjectionRequest : null;
     }
@@ -93,8 +93,8 @@ public static class PeriodPriceSelector
         if (market is null || lookup is null || lookup.Settlement is null)
             throw new MarketDataException("price_settlement_selection", "Select an exact market context and explicit period settlement contract.");
         market.Model.RequireIndexProjection(lookup.Market, lookup.Contract, lookup.Settlement.CurveTargetIndex, lookup.Quote);
-        if (lookup.Fixing is {} fixing) market.Model.RequireIndexFixing(lookup, fixing);
-        if (DeliveryMarkAt(lookup, market.Snapshot) is not {} request)
+        if (lookup.Fixing is { } fixing) market.Model.RequireIndexFixing(lookup, fixing);
+        if (DeliveryMarkAt(lookup, market.Snapshot) is not { } request)
         {
             var series = market.Model.PriceSeries(lookup.Contract.Key, lookup.Quote.Key);
             if (!market.SelectedInputs.TryGetValue(new(series, InputUse.FrozenFact), out var selected) ||
@@ -118,7 +118,7 @@ public static class PeriodPriceSelector
         // consumers, including metadata checks before a future publication.
         var fixedPrice = IndexFixingPricing.Resolve(market, lookup);
         var projection = ProjectionAt(lookup, market.Snapshot);
-        if (fixedPrice is {} observed)
+        if (fixedPrice is { } observed)
             return new(lookup, null, ExactUnitPrice.FromPrice(observed.Price), observed.Lineage);
         if (projection is null)
             throw new MarketDataException("index_fixing_missing", "The selected due fixing is unavailable.");
@@ -129,7 +129,7 @@ public static class PeriodPriceSelector
         Func<CurveRequest, ExactUnitPrice> price, Func<CurveRequest, ImmutableHashSet<ObservationKey>> lineage)
     {
         var source = Admit(market, lookup);
-        if (source.Projection is not {} request)
+        if (source.Projection is not { } request)
             return new(source.FixingPrice!, SchedulePriceState.Actual, source.FixingLineage, source.Settlement);
         var value = price(request);
         if (value.Unit != PriceUnit.FromQuote(lookup.Quote))

@@ -24,6 +24,6 @@ public static class DailyDates
                 throw new TemporalException("no_business_day", "The daily rule extends beyond the calendar's known coverage.");
             dates = businessDays.Dates.Where(d => first <= d && d <= last);
         }
-        return [..dates.Select(d => new MonthlyOccurrence(new(d.Year, d.Month, 1), d, d))];
+        return [.. dates.Select(d => new MonthlyOccurrence(new(d.Year, d.Month, 1), d, d))];
     }
 }

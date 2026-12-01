@@ -34,12 +34,12 @@ public static partial class RateCurveMath
 {
     public const string Policy = "rate_curve_lattice30_to_even_18_v1";
 
-    public const string DiscountRatioPolicy=HalfEven18.Policy;
-    public static ExactDecimal DiscountRatio(ExactDecimal numerator,ExactDecimal denominator,string policy)
+    public const string DiscountRatioPolicy = HalfEven18.Policy;
+    public static ExactDecimal DiscountRatio(ExactDecimal numerator, ExactDecimal denominator, string policy)
     {
-        if(policy!=DiscountRatioPolicy||numerator.CompareTo(default)<=0||denominator.CompareTo(default)<=0)
-            throw new MarketDataException("discount_ratio","Select positive discount operands and the exact rational half-even 18 policy.");
-        var ratio=new SignedRatio(numerator.ScaledValue,denominator.ScaledValue);
+        if (policy != DiscountRatioPolicy || numerator.CompareTo(default) <= 0 || denominator.CompareTo(default) <= 0)
+            throw new MarketDataException("discount_ratio", "Select positive discount operands and the exact rational half-even 18 policy.");
+        var ratio = new SignedRatio(numerator.ScaledValue, denominator.ScaledValue);
         return ExactDecimal.Parse(HalfEven18.Report(ratio));
     }
 
@@ -133,41 +133,44 @@ public static partial class RateCurveMath
                 throw new MarketDataException("rate_maturity", "Pillars must follow the reference date in strictly increasing order.");
             return new RateNode(days, p.DecimalRate, Factor(p.DecimalRate, days, c));
         }).ToImmutableArray();
-        var used=RequiredPillars(referenceDate,[..pillars.Select(p=>p.Maturity)],payment,c);
+        var used = RequiredPillars(referenceDate, [.. pillars.Select(p => p.Maturity)], payment, c);
         var target = payment.DayNumber - referenceDate.DayNumber;
-        if (target == 0) return new(ExactDecimal.Parse("1"),used);
-        var right=used[^1];
-        if(nodes[right].Days==target)return new(nodes[right].Factor,used);
-        if(target<nodes[^1].Days)return new(Interpolate(used.Length==1?RateNode.Anchor(nodes[0]):nodes[used[0]],nodes[right],target,c),used);
+        if (target == 0) return new(ExactDecimal.Parse("1"), used);
+        var right = used[^1];
+        if (nodes[right].Days == target) return new(nodes[right].Factor, used);
+        if (target < nodes[^1].Days) return new(Interpolate(used.Length == 1 ? RateNode.Anchor(nodes[0]) : nodes[used[0]], nodes[right], target, c), used);
         var last = nodes.Length - 1;
         var before = last == 0 ? RateNode.Anchor(nodes[0]) : nodes[last - 1];
         var factor = Extrapolate(before, nodes[last], target, c);
-        return new(factor,used);
+        return new(factor, used);
     }
 
     // Dependency geometry is independent of mark levels. Equal rates cannot
     // erase a pillar that another scenario needs.
-    public static ImmutableArray<int> RequiredPillars(DateOnly reference,ImmutableArray<DateOnly> maturities,DateOnly payment,RateConventionSet conventions)
+    public static ImmutableArray<int> RequiredPillars(DateOnly reference, ImmutableArray<DateOnly> maturities, DateOnly payment, RateConventionSet conventions)
     {
-        if(maturities.IsDefaultOrEmpty||payment<reference||conventions is null)
-            throw new MarketDataException("discount_context","Select a nonempty exact tenor geometry and a date on or after its origin.");
-        if(maturities.Select((date,i)=>date<=reference||i>0&&date<=maturities[i-1]).Any(invalid=>invalid))
-            throw new MarketDataException("rate_maturity","Tenor maturities must follow the origin in strictly increasing order.");
-        if(payment==reference)return [];
-        var right=maturities.TakeWhile(date=>date<payment).Count();
-        if(right<maturities.Length)
+        if (maturities.IsDefaultOrEmpty || payment < reference || conventions is null)
+            throw new MarketDataException("discount_context", "Select a nonempty exact tenor geometry and a date on or after its origin.");
+        if (maturities.Select((date, i) => date <= reference || i > 0 && date <= maturities[i - 1]).Any(invalid => invalid))
+            throw new MarketDataException("rate_maturity", "Tenor maturities must follow the origin in strictly increasing order.");
+        if (payment == reference) return [];
+        var right = maturities.TakeWhile(date => date < payment).Count();
+        if (right < maturities.Length)
         {
-            if(maturities[right]==payment)return [right];
-            var left=right==0?reference:maturities[right-1];
-            if(maturities[right].DayNumber-left.DayNumber>DiscountInterpolation.MaximumPillarDays)
-                throw new MarketDataException("discount_interpolation","The requested bracket exceeds the supported interpolation span.");
-            return right==0?[0]:[right-1,right];
+            if (maturities[right] == payment) return [right];
+            var left = right == 0 ? reference : maturities[right - 1];
+            if (maturities[right].DayNumber - left.DayNumber > DiscountInterpolation.MaximumPillarDays)
+                throw new MarketDataException("discount_interpolation", "The requested bracket exceeds the supported interpolation span.");
+            return right == 0 ? [0] : [right - 1, right];
         }
-        var last=maturities.Length-1;
-        return conventions.Extrapolation switch{
-            "none"=>throw new MarketDataException("discount_coverage","This curve does not extrapolate after its last pillar."),
-            "flat_zero"=>[last],"flat_forward"=>last==0?[last]:[last-1,last],
-            _=>throw Unsupported(conventions.Extrapolation)};
+        var last = maturities.Length - 1;
+        return conventions.Extrapolation switch
+        {
+            "none" => throw new MarketDataException("discount_coverage", "This curve does not extrapolate after its last pillar."),
+            "flat_zero" => [last],
+            "flat_forward" => last == 0 ? [last] : [last - 1, last],
+            _ => throw Unsupported(conventions.Extrapolation)
+        };
     }
 
     private static readonly DateOnly Epoch = new(2000, 1, 1);

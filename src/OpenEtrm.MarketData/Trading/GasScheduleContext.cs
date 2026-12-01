@@ -17,7 +17,7 @@ public sealed partial class SideValuationContext
             throw new MarketDataException("side_market_sources", "Supply explicit base/scenario markets and qualified gas valuation assignments.");
         var sources = new ScheduleMarketSources(basis.Graph.Plan.Context, basis, null, null,
             IntervalKnowledgePolicy.ResolvedCutoff, PendingActualsPolicy.RequireActuals,
-            [..assignments.Select(a => a.Lookup).Distinct()], [], assignments);
+            [.. assignments.Select(a => a.Lookup).Distinct()], [], assignments);
         return new(scenario, discounting) { GasExecution = new(sources, scenario) };
     }
 }

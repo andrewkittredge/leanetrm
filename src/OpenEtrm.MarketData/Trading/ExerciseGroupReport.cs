@@ -7,7 +7,7 @@ public sealed record ExerciseGroupReport(int Right, DateOnly From, DateOnly To, 
     string ForwardSum, string Counted, ExerciseModelInputReport? Inputs)
 {
     public static ExerciseGroupReport FromValue(ExerciseGroupValue group) => new(group.Right, group.From, group.To, group.State,
-        group.ForwardSum.ToExactString(), group.Counted.ToExactString(), group.Inputs is {} inputs ? ExerciseModelInputReport.FromInputs(inputs) : null);
+        group.ForwardSum.ToExactString(), group.Counted.ToExactString(), group.Inputs is { } inputs ? ExerciseModelInputReport.FromInputs(inputs) : null);
 
     internal ExerciseSchedulePeriod SchedulePeriod() => new(Right, From, To,
         State is ExerciseDecisions.Undecided or ExerciseDecisions.UndecidedForecast ? "contingent" : State);

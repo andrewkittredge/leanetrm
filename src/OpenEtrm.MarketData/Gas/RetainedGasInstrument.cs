@@ -36,7 +36,7 @@ public sealed record RetainedGasMember : IRetainedProgramMember
         if (sideId == Guid.Empty || program is null || ratio is null || ratio.Numerator <= 0 ||
             (direction != ExactDecimal.Parse("1") && direction != ExactDecimal.Parse("-1")))
             throw new MarketDataException("gas_membership", "Retained gas members require a program, positive quantity ratio and explicit direction.");
-        if(sourceSlot is < 0 || quantityPolicy is not null && (quantityPolicy != GasHeldQuantities.DeliverySchedulePolicy || program.Document.Family != "gas") ||
+        if (sourceSlot is < 0 || quantityPolicy is not null && (quantityPolicy != GasHeldQuantities.DeliverySchedulePolicy || program.Document.Family != "gas") ||
             part is not null && (program.Document.Family == "gas" || sourceSlot is null))
             throw new MarketDataException("gas_membership", "A delivery policy belongs to a physical member; a quantity part requires a payment with an explicit physical source.");
         if (owned is not null && (sourceSlot is not null || quantityPolicy is not null || part is not null ||
@@ -71,9 +71,9 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
     public override DefinitionIdentity? PricingBindingIdentity => (SwingPricingBindings.IsEmpty, Marks) switch
     {
         (true, null) => null,
-        (true, {} marks) => DefinitionIdentity.For(marks),
+        (true, { } marks) => DefinitionIdentity.For(marks),
         (false, null) => DefinitionIdentity.For(SwingPricingBindings[0]),
-        (false, {} marks) => DefinitionIdentity.For(new RetainedGasPricingBindings(SwingPricingBindings[0], marks))
+        (false, { } marks) => DefinitionIdentity.For(new RetainedGasPricingBindings(SwingPricingBindings[0], marks))
     };
     // Existing component terms already own this connection. Keep legacy economic
     // bytes, while retaining the connection in the schedule's execution identity.
@@ -84,7 +84,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         base.RetainedScheduleIdentity + "/physical_sources_v1/" + string.Join('/', Members.Select((member, slot) =>
             member.Owned is not null ? "owned" : GeometrySource(slot)?.ToString(CultureInfo.InvariantCulture) ?? "pooled"));
     public ImmutableArray<IndexPriceLookup> PriceLookups { get; }
-    public ImmutableArray<SchedulePriceTerm> ActivePrices => PhysicalLifecycle.ActivePrices(Members.Select(m=>m.Program),PriceLookups);
+    public ImmutableArray<SchedulePriceTerm> ActivePrices => PhysicalLifecycle.ActivePrices(Members.Select(m => m.Program), PriceLookups);
     public override ReferenceKey Currency => Assignments[0].Quote.Currency;
     public override Quantity UnitQuantity => new(ExactDecimal.Parse("1"), Assignments[0].Quote.Quantity);
 
@@ -109,26 +109,26 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
             members.Any(m => m.Program.Document.Family is not ("gas" or "fixed" or "floating")) ||
             assignments.Select(a => (a.Quote.Currency, a.Quote.Quantity)).Distinct().Count() != 1)
             throw new MarketDataException("gas_membership", "Select complete retained physical, fixed or indexed cash programs with their exact compatible assignments.");
-        if(priceLookups.IsDefault&&members.Any(m=>m.Program.Document.Instructions.Any(i=>i.Output.Operation==CurvePriceScheduleSource.Operation)))
-            throw new MarketDataException("side_market_sources","Bound programs require their exact authorized retained price lookups.");
+        if (priceLookups.IsDefault && members.Any(m => m.Program.Document.Instructions.Any(i => i.Output.Operation == CurvePriceScheduleSource.Operation)))
+            throw new MarketDataException("side_market_sources", "Bound programs require their exact authorized retained price lookups.");
         var hasQuantityTerms = members.Any(m => m.QuantityPolicy is not null || m.Part is not null || m.Balance is not null);
         QuantityRight = quantityRight;
         var allowSources = quantityRight is not null || hasQuantityTerms || !rights.IsDefaultOrEmpty;
-        if (members.Where((m, slot) => m.SourceSlot is {} source
+        if (members.Where((m, slot) => m.SourceSlot is { } source
                 ? !allowSources || source >= members.Length || members[source].Program.Document.Family != "gas" ||
                     m.Program.Document.Family == "gas" && source != slot
                 : hasQuantityTerms && m.Owned is null).Any())
             throw new MarketDataException("gas_membership", "Retain each required physical source and its exact membership slot.");
         Members = members; Assignments = assignments.Distinct().ToImmutableArray();
-        if (physicalSources.IsDefault && hasQuantityTerms) physicalSources = [..members.Select(m => m.SourceSlot)];
+        if (physicalSources.IsDefault && hasQuantityTerms) physicalSources = [.. members.Select(m => m.SourceSlot)];
         if (!physicalSources.IsDefault && (physicalSources.Length != members.Length || physicalSources.Where((source, slot) =>
             members[slot].Owned is not null ? source is not null :
-            source is not {} owner || owner < 0 || owner >= members.Length || members[owner].Program.Document.Family != "gas" ||
+            source is not { } owner || owner < 0 || owner >= members.Length || members[owner].Program.Document.Family != "gas" ||
             members[slot].Program.Document.Family == "gas" && owner != slot ||
-            members[slot].SourceSlot is {} declared && declared != owner).Any()))
+            members[slot].SourceSlot is { } declared && declared != owner).Any()))
             throw new MarketDataException("gas_membership", "Every execution entry requires physical geometry consistent with its quantity terms; an owned charge cannot name a physical source.");
-        PhysicalSources=physicalSources;
-        PriceLookups=priceLookups.IsDefault?[..Assignments.Select(a=>a.Lookup).Distinct()]:priceLookups.Distinct().ToImmutableArray();
+        PhysicalSources = physicalSources;
+        PriceLookups = priceLookups.IsDefault ? [.. Assignments.Select(a => a.Lookup).Distinct()] : priceLookups.Distinct().ToImmutableArray();
         GasImbalanceCashoutEntries.RequireRetained(members);
         Rights = rights.IsDefault ? [] : rights;
         if (!Rights.IsEmpty) RequireRights();
@@ -146,7 +146,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
     {
         var scope = RetainedExerciseValuation.Scope(this, snapshot, snapshot.ValuationAt, held);
         foreach (var group in scope.Inputs.GroupBy(i => (i.Group, i.Month, i.Curve.Revision)))
-            yield return (group.Key.Month, [..group.Select(i => i.Curve).Distinct().OrderBy(c => c.Code, StringComparer.Ordinal)]);
+            yield return (group.Key.Month, [.. group.Select(i => i.Curve).Distinct().OrderBy(c => c.Code, StringComparer.Ordinal)]);
         foreach (var (curve, month) in scope.SwingMarks)
             yield return (month, [curve]);
     }
@@ -205,7 +205,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
                     case IntervalScheduleWindow { Interval: var interval }:
                         var day = interval.OperatingDate;
                         var retained = memberDays.GetValueOrDefault(day);
-                        if (retained.NativeStart is not {} start || interval.Start < start)
+                        if (retained.NativeStart is not { } start || interval.Start < start)
                             memberDays[day] = (interval.Start, retained.Dated);
                         break;
                     case DatedScheduleWindow(var from, var to):
@@ -238,7 +238,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
                 i.Output.Operation != "constant_price"))
             {
                 var matches = sources[instruction.Output.Ordinal].ToArray();
-                if (matches.Length != 1 || matches[0].Fixing is not {} fixing || fixing.Implementation != IndexFixing.SupportedImplementation ||
+                if (matches.Length != 1 || matches[0].Fixing is not { } fixing || fixing.Implementation != IndexFixing.SupportedImplementation ||
                     fixing.Index != matches[0].Index || fixing.Quote != matches[0].Quote.Key ||
                     fixing.From != matches[0].Contract.DeliveryFrom || fixing.To != matches[0].Contract.DeliveryTo ||
                     fixing.FixingAt == default || !TradingInstant.IsSupported(fixing.FixingAt))
@@ -308,7 +308,7 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
             for (var day = group.From; day < group.To; day = day.AddDays(1))
             {
                 if (!memberDays.TryGetValue(day, out var retained)) continue;
-                if (retained.NativeStart is {} start && group.ExerciseAt > start ||
+                if (retained.NativeStart is { } start && group.ExerciseAt > start ||
                     retained.Dated && group.ExerciseAt > CashDayStart(clock ??= ReadCashDayClock(program), day))
                     throw LatePhysicalExercise();
                 break;
@@ -355,9 +355,9 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         InvalidRight("Physical exercise must occur at or before each selected member's first retained gas-day start within the group.");
     private static MarketDataException InvalidRight(string message) => new("exercise_right", message);
 
-    private static GasValuationAssignment First(ImmutableArray<GasValuationAssignment> assignments)=>
-        !assignments.IsDefaultOrEmpty&&assignments[0] is {} first?first:
-        throw new MarketDataException("gas_membership","Select complete retained gas assignment terms before constructing their Side definitions.");
+    private static GasValuationAssignment First(ImmutableArray<GasValuationAssignment> assignments) =>
+        !assignments.IsDefaultOrEmpty && assignments[0] is { } first ? first :
+        throw new MarketDataException("gas_membership", "Select complete retained gas assignment terms before constructing their Side definitions.");
 
     // Runtime Side execution retains the selected started-delivery measure
     // and original whole-day delivery-mark policy in its explicit model version.
@@ -371,18 +371,22 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         // A binding that shares a swing budget prices its peers' open days with their own Sides in its scenario, so it
         // declares their price inputs as its own (D508).
         if (context.BindingState is PhysicalCashState { SwingPeers.IsEmpty: false } held)
-            declaration = declaration with { Dependencies = [..declaration.Dependencies.Concat(held.SwingPeers.SelectMany(peer =>
-                peer.Instrument.SideDeclaration(context.ForCoverage(null, peer.State)).Dependencies)).Distinct()] };
+            declaration = declaration with
+            {
+                Dependencies = [..declaration.Dependencies.Concat(held.SwingPeers.SelectMany(peer =>
+                peer.Instrument.SideDeclaration(context.ForCoverage(null, peer.State)).Dependencies)).Distinct()]
+            };
         return RetainedExerciseValuation.Declare(declaration, this, context);
     }
 
     // The price inputs and model of this instrument's Sides alone.
     internal UnitPricingContract SideDeclaration(UnitValuationContext context) => RetainedDeclaration(new(Id,
         (context.BindingState is PhysicalCashState ? PhysicalCashState.Policy + "/" : "") +
-        (Members.Select(m => m.QuantityPolicy).FirstOrDefault(p => p is not null) is {} policy ? policy + "/" : "") +
-        (Members.Any(m => PhysicalLifecycle.ReadsDeliveryMarks(m.Program)) ? PeriodPriceSelector.DeliveryMarkPolicy + "/" : "")+"retained_gas_side_pv_v3",
+        (Members.Select(m => m.QuantityPolicy).FirstOrDefault(p => p is not null) is { } policy ? policy + "/" : "") +
+        (Members.Any(m => PhysicalLifecycle.ReadsDeliveryMarks(m.Program)) ? PeriodPriceSelector.DeliveryMarkPolicy + "/" : "") + "retained_gas_side_pv_v3",
         PhysicalLifecycle.PriceDependencies(Members.Select(member => member.Program), PriceLookups, context.Snapshot),
-        UnitQuantity.Specification, Currency) { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
+        UnitQuantity.Specification, Currency)
+    { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
 
     // The one curve the swing source is priced from.
     internal CurveKey SwingCurve => Sides[QuantityRight!.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
@@ -423,11 +427,11 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         throw new MarketDataException(!HasSwing ? "exercise_model_scope" : "swing_model_scope", "The selected choice model requires explicitly undiscounted valuation.");
     }
 
-    private protected override RetainedProgramContext PrepareSides(UnitValuationContext context,CurveBuild basis,CurveBuild scenario)
+    private protected override RetainedProgramContext PrepareSides(UnitValuationContext context, CurveBuild basis, CurveBuild scenario)
     {
-        var input=new RetainedProgramContext(Sources(basis),scenario);
-        if(context.BindingState is not PhysicalCashState cash)return input;
-        var quantity=new SignedRatio(cash.Quantity.Amount.ScaledValue,ExactDecimal.WorkingScale);
+        var input = new RetainedProgramContext(Sources(basis), scenario);
+        if (context.BindingState is not PhysicalCashState cash) return input;
+        var quantity = new SignedRatio(cash.Quantity.Amount.ScaledValue, ExactDecimal.WorkingScale);
         var owners = new Dictionary<int, PhysicalLifecycleGeometry>();
         PhysicalLifecycleGeometry? pooled = null;
         PhysicalLifecycleGeometry? owned = null;
@@ -437,18 +441,23 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
                 return owned ??= PhysicalLifecycle.PrepareGeometry([], Members.Select((member, index) => (member, index))
                     .Where(entry => entry.member.Owned is not null)
                     .Select(entry => (entry.index, entry.member.Program, entry.member.Owned!)), context.Snapshot, cash.Coverage);
-            if (GeometrySource(slot) is not {} owner)
+            if (GeometrySource(slot) is not { } owner)
                 return pooled ??= PhysicalLifecycle.PrepareGeometry(Members.Where(m => m.Program.Document.Family == "gas").Select(m => m.Program), [], context.Snapshot, cash.Coverage);
             if (!owners.TryGetValue(owner, out var geometry))
                 owners.Add(owner, geometry = PhysicalLifecycle.PrepareGeometry([Members[owner].Program], [], context.Snapshot, cash.Coverage));
             return geometry;
         }
-        ImmutableArray<PhysicalLifecycleGeometry> geometries = [..Enumerable.Range(0, Members.Length).Select(Geometry)];
-        return input with{Cash=cash,Geometries=geometries,ReportedDays=GasBalanceQuantities.Build(Members,cash,geometries),
-            HeldFactors=[..Members.Select(m=>quantity*new SignedRatio(m.Direction.ScaledValue,ExactDecimal.WorkingScale)*new SignedRatio(m.Ratio.Numerator,m.Ratio.Denominator))],
+        ImmutableArray<PhysicalLifecycleGeometry> geometries = [.. Enumerable.Range(0, Members.Length).Select(Geometry)];
+        return input with
+        {
+            Cash = cash,
+            Geometries = geometries,
+            ReportedDays = GasBalanceQuantities.Build(Members, cash, geometries),
+            HeldFactors = [.. Members.Select(m => quantity * new SignedRatio(m.Direction.ScaledValue, ExactDecimal.WorkingScale) * new SignedRatio(m.Ratio.Numerator, m.Ratio.Denominator))],
             // The other bindings of a shared swing period are prepared in this market and scenario (D508).
-            SwingPeers=[..cash.SwingPeers.Select(peer=>(peer,peer.Instrument.PeerContext(context,peer.State,
-                peer.Instrument.SideDeclaration(context.ForCoverage(null,peer.State)),basis,scenario)))]};
+            SwingPeers = [..cash.SwingPeers.Select(peer=>(peer,peer.Instrument.PeerContext(context,peer.State,
+                peer.Instrument.SideDeclaration(context.ForCoverage(null,peer.State)),basis,scenario)))]
+        };
     }
     internal int? GeometrySource(int slot)
     {
@@ -462,23 +471,23 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
     // signed membership amounts in the held binding's exact quantity basis.
     public PhysicalLifecycleValue EvaluateLifecycle(UnitValuationContext context)
     {
-        if(context?.BindingState is not PhysicalCashState state)
-            throw new MarketDataException(PhysicalLifecycle.ContextRefusal,"Lifecycle valuation requires the held binding's explicit physical cash state.");
+        if (context?.BindingState is not PhysicalCashState state)
+            throw new MarketDataException(PhysicalLifecycle.ContextRefusal, "Lifecycle valuation requires the held binding's explicit physical cash state.");
         ValidateValuationState(state);
         return PhysicalLifecycle.FromValuation(EvaluateSides(context));
     }
     public override ExactMoney Value(UnitValuationContext context)
     {
-        if(context.BindingState is not PhysicalCashState)
+        if (context.BindingState is not PhysicalCashState)
         {
             ValidateValuationState(context.BindingState);
-            PhysicalLifecycle.RequireUnstarted(Members.Select(m=>m.Program),context.Snapshot.ValuationAt);
-            var unstarted=EvaluateSides(context);context.RecordEntries(unstarted);return unstarted.PresentValue;
+            PhysicalLifecycle.RequireUnstarted(Members.Select(m => m.Program), context.Snapshot.ValuationAt);
+            var unstarted = EvaluateSides(context); context.RecordEntries(unstarted); return unstarted.PresentValue;
         }
-        var value=EvaluateSides(context);context.RecordEntries(value);var zero=ExactMoney.Parse("0",Currency);
-        ExactMoney Component(Func<PhysicalLifecycleValue,ExactMoney> select)=>value.Sides.Aggregate(zero,(sum,side)=>
+        var value = EvaluateSides(context); context.RecordEntries(value); var zero = ExactMoney.Parse("0", Currency);
+        ExactMoney Component(Func<PhysicalLifecycleValue, ExactMoney> select) => value.Sides.Aggregate(zero, (sum, side) =>
             sum.Add(select(((RetainedProgramValuation)side.Value).Lifecycle!).Scale(side.QuantityRatio).Scale(side.Coefficient)));
-        context.RecordComponents([new(PhysicalLifecycle.UnrealizedComponent,Component(p=>p.Unrealized).Add(value.UndecidedUnitValue)),new(PhysicalLifecycle.RealizedUnsettledComponent,Component(p=>p.RealizedUnsettled))]);
+        context.RecordComponents([new(PhysicalLifecycle.UnrealizedComponent, Component(p => p.Unrealized).Add(value.UndecidedUnitValue)), new(PhysicalLifecycle.RealizedUnsettledComponent, Component(p => p.RealizedUnsettled))]);
         return value.PresentValue;
     }
 
@@ -488,14 +497,14 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         {
             if (Members.Any(m => m.Owned is not null))
                 throw new MarketDataException("gas_delivery_lifecycle", "A gas instrument with owned charges requires its held cash state from booking.");
-            if(!Rights.IsEmpty || HasSwing || Members.Any(m => m.QuantityPolicy is not null || m.Part is not null || m.Balance is not null))
+            if (!Rights.IsEmpty || HasSwing || Members.Any(m => m.QuantityPolicy is not null || m.Part is not null || m.Balance is not null))
                 throw PhysicalDeliveryQuantities.Invalid("An instrument with quantity terms requires its complete held owner-day inputs.");
             base.ValidateValuationState(state); return;
         }
         // A binding values the exercise groups and swing days its coverage holds, and refuses one that cuts a group (D500) or
         // a coupled swing period without its stated share (D503) or a budget it shares (D508). A balance cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
         // before it (D497).
-        if (cash.Coverage is {} coverage && Rights.Any(right => right.Cuts(coverage)))
+        if (cash.Coverage is { } coverage && Rights.Any(right => right.Cuts(coverage)))
             throw DeliveryDayCoverage.CutRight();
         _ = QuantityRight?.Governed(cash.Coverage, cash.SwingPeriods, cash.SharedSwing);
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);

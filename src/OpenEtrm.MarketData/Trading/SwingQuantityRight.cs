@@ -52,16 +52,16 @@ public sealed record SwingQuantityRight(
         ImmutableArray<SharedSwingPeriod> shared = default)
     {
         if (coverage is null) return this;
-        ImmutableArray<SwingDay> governed = [..Days.Where(day => coverage.Contains(day.Day))];
+        ImmutableArray<SwingDay> governed = [.. Days.Where(day => coverage.Contains(day.Day))];
         if (governed.IsEmpty) return null;
-        ImmutableArray<SwingPeriodLimits> stated = shares.IsDefaultOrEmpty ? Stated : [..Stated.Where(s => !shares.Any(k => k.From == s.From)), ..shares];
+        ImmutableArray<SwingPeriodLimits> stated = shares.IsDefaultOrEmpty ? Stated : [.. Stated.Where(s => !shares.Any(k => k.From == s.From)), .. shares];
         foreach (var period in Days.GroupBy(day => PeriodOf(day.Day)))
         {
             if (!StatesPeriods || !coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1))) continue;
             var from = period.First(day => coverage.Contains(day.Day)).Day;
             if (!stated.Any(s => s.From == from) && (shared.IsDefault || !shared.Any(s => s.Holds(from)))) throw DeliveryDayCoverage.CutRight();
         }
-        return this with { Days = governed, Stated = [..stated.Where(s => governed.Any(day => day.Day == s.From))] };
+        return this with { Days = governed, Stated = [.. stated.Where(s => governed.Any(day => day.Day == s.From))] };
     }
 }
 
@@ -119,7 +119,7 @@ public sealed record SwingPeriodBudget(SwingQuantityRight Right, ImmutableArray<
     }
 }
 
-public sealed class SwingTermFieldException(string code,string field,string message) : MarketDataException(code,message)
+public sealed class SwingTermFieldException(string code, string field, string message) : MarketDataException(code, message)
 {
     public string Field { get; } = field;
 }
@@ -144,7 +144,7 @@ public static partial class SwingFeasibility
     // The days of a binding's right outside the periods it shares: its own periods (D508). A shared first period leaves them.
     public static SwingQuantityRight Independent(SwingQuantityRight right, ImmutableArray<SharedSwingPeriod> shared)
     {
-        ImmutableArray<SwingDay> own = [..right.Days.Where(d => !shared.Any(s => s.Holds(d.Day)))];
+        ImmutableArray<SwingDay> own = [.. right.Days.Where(d => !shared.Any(s => s.Holds(d.Day)))];
         return right with { Days = own, FirstShared = right.FirstShared && own.FirstOrDefault()?.Day == right.Days[0].Day };
     }
 
@@ -153,10 +153,10 @@ public static partial class SwingFeasibility
     public static (SwingQuantityRight Right, SwingPeriodBudget Budget) Joint(SwingQuantityRight right, SharedSwingPeriod period,
         IEnumerable<SwingDay> days, IEnumerable<SwingElection> elections, ExactQuantity reference, DateTimeOffset assessmentAt)
     {
-        ImmutableArray<SwingDay> calendar = [..days.OrderBy(d => d.Day)];
+        ImmutableArray<SwingDay> calendar = [.. days.OrderBy(d => d.Day)];
         if (calendar.Length != period.Days || calendar.Any(d => !period.Holds(d.Day))) throw DeliveryDayCoverage.CutRight();
         var joint = right with { Days = calendar, Stated = [], FirstShared = false };
-        var budget = Resolve(joint, reference, [..elections], assessmentAt);
+        var budget = Resolve(joint, reference, [.. elections], assessmentAt);
         if (budget.Length != 1) throw DeliveryDayCoverage.CutRight();
         return (joint, budget[0]);
     }
@@ -165,7 +165,7 @@ public static partial class SwingFeasibility
     // valuation's, under the limits the held binding applies (D503).
     public static ImmutableHashSet<DateOnly> ElectedDays(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt) =>
-        [..Selected(right, reference, elections, assessmentAt).Where(fact => fact.Value.Quantity is not null).Select(fact => fact.Key)];
+        [.. Selected(right, reference, elections, assessmentAt).Where(fact => fact.Value.Quantity is not null).Select(fact => fact.Key)];
 
     private static Dictionary<DateOnly, (SwingElection Revision, SignedRatio? Quantity)> Selected(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt)
@@ -202,23 +202,23 @@ public static partial class SwingFeasibility
         var changed = 0;
         foreach (var day in days)
         {
-            if (day.QuantityRatio is not {} quantity) { open++; continue; }
+            if (day.QuantityRatio is not { } quantity) { open++; continue; }
             elected += quantity;
             if (quantity != SwingQuantityRight.Base) changed++;
         }
         var available = limit - changed;
         if (available < 0)
-            throw new SwingTermFieldException("swing_feasibility","changeCount","Elections exceed the changed-day count in this period.");
+            throw new SwingTermFieldException("swing_feasibility", "changeCount", "Elections exceed the changed-day count in this period.");
         var k = new SignedRatio(Math.Min(open, available ?? open), 1);
         var atBase = new SignedRatio(open, 1);
         var minimum = atBase - k * (SwingQuantityRight.Base - right.Minimum);
         var maximum = atBase + k * (right.Maximum - SwingQuantityRight.Base);
-        if (lower is {} low && (low-elected).CompareTo(maximum)>0)
-            throw new SwingTermFieldException("swing_feasibility","totalMinimum","The remaining days cannot reach the applied minimum.");
-        if (upper is {} high && (high-elected).CompareTo(minimum)<0)
-            throw new SwingTermFieldException("swing_feasibility","totalMaximum","The remaining days exceed the applied maximum.");
-        if (lower is {} l && (l-elected).CompareTo(minimum)>0) minimum=l-elected;
-        if (upper is {} u && (u-elected).CompareTo(maximum)<0) maximum=u-elected;
+        if (lower is { } low && (low - elected).CompareTo(maximum) > 0)
+            throw new SwingTermFieldException("swing_feasibility", "totalMinimum", "The remaining days cannot reach the applied minimum.");
+        if (upper is { } high && (high - elected).CompareTo(minimum) < 0)
+            throw new SwingTermFieldException("swing_feasibility", "totalMaximum", "The remaining days exceed the applied maximum.");
+        if (lower is { } l && (l - elected).CompareTo(minimum) > 0) minimum = l - elected;
+        if (upper is { } u && (u - elected).CompareTo(maximum) < 0) maximum = u - elected;
         return new(right, days, at, reference, lower, upper, elected, minimum, maximum, changed, available) { ChangeLimit = limit };
     }
 
@@ -228,32 +228,32 @@ public static partial class SwingFeasibility
         if (r is null || r.Ordinal < 0 || r.PhysicalSlot < 0 || r.Slots.IsDefaultOrEmpty || !r.Slots.Contains(r.PhysicalSlot) ||
             r.Slots.Any(slot => slot < 0) || r.Slots.Distinct().Count() != r.Slots.Length || !Enum.IsDefined(r.Holder))
             throw InvalidRight("Select one physical source, its covered slots and the contractual holder.");
-        static void Check(bool valid,string field,string message)
+        static void Check(bool valid, string field, string message)
         {
-            if (!valid) throw new SwingTermFieldException("swing_right",field,message);
+            if (!valid) throw new SwingTermFieldException("swing_right", field, message);
         }
-        Check(r.Period is SwingQuantityRight.Term or SwingQuantityRight.Month,"limitPeriod","Select term or delivery-month limits.");
+        Check(r.Period is SwingQuantityRight.Term or SwingQuantityRight.Month, "limitPeriod", "Select term or delivery-month limits.");
         Check(r.HasTotal ? r.TotalBasis is SwingQuantityRight.PerDay or SwingQuantityRight.PerPeriod : r.TotalBasis is null,
-            "totalBasis","Supply the total basis exactly when specifying a total.");
-        Check(r.ChangeCount is null or >=0,"changeCount","Supply a nonnegative changed-day count.");
-        Check(r.ChangeCount.HasValue ? r.CountRule==SwingQuantityRight.DiffersFromBase : r.CountRule is null,
-            "countRule","Select the reference-day count rule exactly when specifying a count.");
+            "totalBasis", "Supply the total basis exactly when specifying a total.");
+        Check(r.ChangeCount is null or >= 0, "changeCount", "Supply a nonnegative changed-day count.");
+        Check(r.ChangeCount.HasValue ? r.CountRule == SwingQuantityRight.DiffersFromBase : r.CountRule is null,
+            "countRule", "Select the reference-day count rule exactly when specifying a count.");
         Check(r.QuantityPolicy is SwingQuantityRight.Elected or SwingQuantityRight.ElectedDeliveryQuantity,
-            "quantityPolicy","Select the quantity governed by the physical source.");
-        Check(r.PlanRule==SwingQuantityRight.ForwardPlan,"planRule","Select the installed forward-planning rule.");
-        Check(r.DeadlineRule==SwingQuantityRight.Deadline,"deadlineRule","Select the installed deadline rule.");
-        Check(r.LeadHours>=0,"leadHours","Supply a nonnegative deadline lead.");
-        Check(!r.Days.IsDefaultOrEmpty && r.Days.Length<=GasQuantityTerms.MaximumOperatingDays,"side","Select a supported gas-day calendar.");
-        Check(Nonnegative(r.Step) && !r.Step.Numerator.IsZero,"planningStep","Supply a positive planning step.");
-        Check(Nonnegative(r.Minimum) && r.Minimum.CompareTo(SwingQuantityRight.Base)<=0,"dailyMinimum","The daily minimum must lie between zero and the reference quantity.");
-        Check(Nonnegative(r.Maximum) && r.Maximum.CompareTo(SwingQuantityRight.Base)>=0,"dailyMaximum","The daily maximum must include the reference quantity.");
-        Check(r.IndexOf(SwingQuantityRight.Base-r.Minimum).Denominator.IsOne && r.IndexOf(r.Maximum-r.Minimum).Denominator.IsOne,
-            "planningStep","The planning grid must contain the reference and both daily endpoints.");
-        Check(r.Lower is null || Nonnegative(r.Lower.Value),"totalMinimum","Supply a nonnegative minimum total.");
-        Check(r.Upper is null || Nonnegative(r.Upper.Value),"totalMaximum","Supply a nonnegative maximum total.");
-        Check(r.Upper-r.Lower is not {} width || width.CompareTo(r.Step)>=0,"totalMaximum","Paired stated limits must span at least one planning step.");
+            "quantityPolicy", "Select the quantity governed by the physical source.");
+        Check(r.PlanRule == SwingQuantityRight.ForwardPlan, "planRule", "Select the installed forward-planning rule.");
+        Check(r.DeadlineRule == SwingQuantityRight.Deadline, "deadlineRule", "Select the installed deadline rule.");
+        Check(r.LeadHours >= 0, "leadHours", "Supply a nonnegative deadline lead.");
+        Check(!r.Days.IsDefaultOrEmpty && r.Days.Length <= GasQuantityTerms.MaximumOperatingDays, "side", "Select a supported gas-day calendar.");
+        Check(Nonnegative(r.Step) && !r.Step.Numerator.IsZero, "planningStep", "Supply a positive planning step.");
+        Check(Nonnegative(r.Minimum) && r.Minimum.CompareTo(SwingQuantityRight.Base) <= 0, "dailyMinimum", "The daily minimum must lie between zero and the reference quantity.");
+        Check(Nonnegative(r.Maximum) && r.Maximum.CompareTo(SwingQuantityRight.Base) >= 0, "dailyMaximum", "The daily maximum must include the reference quantity.");
+        Check(r.IndexOf(SwingQuantityRight.Base - r.Minimum).Denominator.IsOne && r.IndexOf(r.Maximum - r.Minimum).Denominator.IsOne,
+            "planningStep", "The planning grid must contain the reference and both daily endpoints.");
+        Check(r.Lower is null || Nonnegative(r.Lower.Value), "totalMinimum", "Supply a nonnegative minimum total.");
+        Check(r.Upper is null || Nonnegative(r.Upper.Value), "totalMaximum", "Supply a nonnegative maximum total.");
+        Check(r.Upper - r.Lower is not { } width || width.CompareTo(r.Step) >= 0, "totalMaximum", "Paired stated limits must span at least one planning step.");
         RequireCalendar(r.Days);
-        Check(!r.FirstShared || r.StatesPeriods && !r.Stated.Any(s => s?.From == r.Days[0].Day),"firstPeriod",
+        Check(!r.FirstShared || r.StatesPeriods && !r.Stated.Any(s => s?.From == r.Days[0].Day), "firstPeriod",
             "A first period held in a shared budget is coupled by the right's own limits and states none of its own.");
         // A statement names the first retained day of one period and states exactly the per-period totals and count the
         // right couples that period with (D503).
@@ -261,15 +261,15 @@ public static partial class SwingFeasibility
         foreach (var s in r.Stated)
         {
             Check(s is not null && firsts.Contains(s.From) && r.StatesPeriods && r.Stated.Count(o => o?.From == s.From) == 1,
-                "firstPeriod","State limits once for the first retained day of a period the right couples by a per-period total or a count.");
+                "firstPeriod", "State limits once for the first retained day of a period the right couples by a per-period total or a count.");
             var totals = r.TotalBasis == SwingQuantityRight.PerPeriod;
             Check(s!.Lower.HasValue == (totals && r.Lower.HasValue) && (s.Lower is null || Nonnegative(s.Lower.Value)),
-                "firstPeriod.totalMinimum","State the period's own minimum exactly when the right has a per-period minimum.");
+                "firstPeriod.totalMinimum", "State the period's own minimum exactly when the right has a per-period minimum.");
             Check(s.Upper.HasValue == (totals && r.Upper.HasValue) && (s.Upper is null || Nonnegative(s.Upper.Value)),
-                "firstPeriod.totalMaximum","State the period's own maximum exactly when the right has a per-period maximum.");
+                "firstPeriod.totalMaximum", "State the period's own maximum exactly when the right has a per-period maximum.");
             Check(s.ChangeCount.HasValue == r.ChangeCount.HasValue && s.ChangeCount is null or >= 0,
-                "firstPeriod.changeCount","State the period's own changed-day count exactly when the right counts changed days.");
-            Check(s.Upper-s.Lower is not {} span || span.CompareTo(r.Step)>=0,"firstPeriod.totalMaximum","Paired stated limits must span at least one planning step.");
+                "firstPeriod.changeCount", "State the period's own changed-day count exactly when the right counts changed days.");
+            Check(s.Upper - s.Lower is not { } span || span.CompareTo(r.Step) >= 0, "firstPeriod.totalMaximum", "Paired stated limits must span at least one planning step.");
         }
     }
 }

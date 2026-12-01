@@ -18,7 +18,7 @@ internal abstract partial record ScheduleGraphValue
 }
 internal abstract partial record ScheduleGraphOperation
 {
-    internal sealed record Gather(ImmutableArray<(int Node, int Cell)> Links, UtcGrid Grid, bool Price) : ScheduleGraphOperation([..Links.Select(l => l.Node).Distinct()])
+    internal sealed record Gather(ImmutableArray<(int Node, int Cell)> Links, UtcGrid Grid, bool Price) : ScheduleGraphOperation([.. Links.Select(l => l.Node).Distinct()])
     {
         internal override int Cells => Grid.Count;
         internal override object Evidence
@@ -26,8 +26,12 @@ internal abstract partial record ScheduleGraphOperation
             get
             {
                 var sources = Dependencies.Select((node, ordinal) => (node, ordinal)).ToDictionary(p => p.node, p => p.ordinal);
-                return new { Kind = Price ? "gather_prices" : "gather_quantities", Grid = ScheduleGraph.GridEvidence(Grid),
-                    Cells = ScheduleGraph.HashArray(writer => { foreach (var link in Links) { writer.WriteNumberValue(sources[link.Node]); writer.WriteNumberValue(link.Cell); } }) };
+                return new
+                {
+                    Kind = Price ? "gather_prices" : "gather_quantities",
+                    Grid = ScheduleGraph.GridEvidence(Grid),
+                    Cells = ScheduleGraph.HashArray(writer => { foreach (var link in Links) { writer.WriteNumberValue(sources[link.Node]); writer.WriteNumberValue(link.Cell); } })
+                };
             }
         }
         internal override ScheduleGraphValue Evaluate(GraphInputs<ScheduleGraphValue> inputs, CancellationToken ct)
@@ -81,8 +85,13 @@ internal abstract partial record ScheduleGraphOperation
     internal sealed record QuantityTransform(int Input, UtcGrid Grid, ImmutableArray<(BigInteger Numerator, BigInteger Denominator)> Factors, ReferenceKey Target) : ScheduleGraphOperation([Input])
     {
         internal override int Cells => Grid.Count;
-        internal override object Evidence => new { Kind = "contract_quantity_transform", Grid = ScheduleGraph.GridEvidence(Grid), Target,
-            Factors = ScheduleGraph.HashArray(writer => { foreach (var factor in Factors) { writer.WriteStringValue(factor.Numerator.ToString(System.Globalization.CultureInfo.InvariantCulture)); writer.WriteStringValue(factor.Denominator.ToString(System.Globalization.CultureInfo.InvariantCulture)); } }) };
+        internal override object Evidence => new
+        {
+            Kind = "contract_quantity_transform",
+            Grid = ScheduleGraph.GridEvidence(Grid),
+            Target,
+            Factors = ScheduleGraph.HashArray(writer => { foreach (var factor in Factors) { writer.WriteStringValue(factor.Numerator.ToString(System.Globalization.CultureInfo.InvariantCulture)); writer.WriteStringValue(factor.Denominator.ToString(System.Globalization.CultureInfo.InvariantCulture)); } })
+        };
         internal override ScheduleGraphValue Evaluate(GraphInputs<ScheduleGraphValue> inputs, CancellationToken ct)
         {
             var values = ((ScheduleGraphValue.Quantities)inputs.Get(Input)).Values;
@@ -95,11 +104,20 @@ internal abstract partial record ScheduleGraphOperation
         QuantityStage InputStage, QuantityStage TargetStage, ImmutableArray<DateOnly> OperatingDates) : ScheduleGraphOperation([Input])
     {
         internal override int Cells => Grid.Count;
-        internal override object Evidence => new { Kind = AssetVolumes.Implementation, Definition.Key, Definition.Asset, State, InputStage, TargetStage,
-            Loss = Definition.Loss.ToString(), Availability = new { Definition.Availability.ReflectedInForecast, Factor = Definition.Availability.Factor?.ToString() },
+        internal override object Evidence => new
+        {
+            Kind = AssetVolumes.Implementation,
+            Definition.Key,
+            Definition.Asset,
+            State,
+            InputStage,
+            TargetStage,
+            Loss = Definition.Loss.ToString(),
+            Availability = new { Definition.Availability.ReflectedInForecast, Factor = Definition.Availability.Factor?.ToString() },
             Curtailment = new { Definition.Curtailment.ReflectedInForecast, Factor = Definition.Curtailment.Factor?.ToString() },
-            Degradation = Definition.Degradation is {} d ? new { Rate = d.Rate.ToString(), d.BaseDate, d.Basis } : null,
-            Dates = ScheduleGraph.HashArray(writer => { foreach (var date in OperatingDates) writer.WriteNumberValue(date.DayNumber); }) };
+            Degradation = Definition.Degradation is { } d ? new { Rate = d.Rate.ToString(), d.BaseDate, d.Basis } : null,
+            Dates = ScheduleGraph.HashArray(writer => { foreach (var date in OperatingDates) writer.WriteNumberValue(date.DayNumber); })
+        };
         internal override ScheduleGraphValue Evaluate(GraphInputs<ScheduleGraphValue> inputs, CancellationToken ct)
         {
             var values = ((ScheduleGraphValue.Quantities)inputs.Get(Input)).Values;
@@ -155,7 +173,7 @@ public sealed partial class ScheduleGraphBuilder
         foreach (var cell in cells) { Require(cell.Column); cell.Column.RequireCell(cell.Index); }
         if (cells.Select(c => c.Column.Unit).Distinct().Count() != 1) throw ScheduleGraph.Error("unit_mismatch", "Gathered prices require one exact unit.");
         for (var n = 0; n < cells.Length; n++) MatchCell(grid, n, cells[n].Column.Grid, cells[n].Index);
-        return new(owner, Append(new ScheduleGraphOperation.Gather([..cells.Select(c => (c.Column.Index, c.Index))], grid, true)), grid, cells[0].Column.Unit);
+        return new(owner, Append(new ScheduleGraphOperation.Gather([.. cells.Select(c => (c.Column.Index, c.Index))], grid, true)), grid, cells[0].Column.Unit);
     }
     internal void CountRowAmounts(ScheduleCashColumn column) { Require(column); rowAmounts.Add(column.Index); }
     internal SchedulePriceColumn ObservePeriods(UtcGrid grid, ImmutableArray<SchedulePriceCell> cells, ImmutableArray<DateOnly> operatingDates)
@@ -171,7 +189,7 @@ public sealed partial class ScheduleGraphBuilder
             if (operatingDates[n] < from || operatingDates[n] >= to) throw ScheduleGraph.Error("interval_alignment", "The explicit generation vintage must contain the row's operating date.");
         }
         if (cells.Select(c => c.Column.Unit).Distinct().Count() != 1) throw ScheduleGraph.Error("unit_mismatch", "Vintage prices require one exact unit.");
-        return new(owner, Append(new ScheduleGraphOperation.Gather([..cells.Select(c => (c.Column.Index, c.Index))], grid, true)), grid, cells[0].Column.Unit);
+        return new(owner, Append(new ScheduleGraphOperation.Gather([.. cells.Select(c => (c.Column.Index, c.Index))], grid, true)), grid, cells[0].Column.Unit);
     }
     public ScheduleQuantityColumn Gather(UtcGrid grid, ImmutableArray<ScheduleQuantityCell> cells)
     {
@@ -179,7 +197,7 @@ public sealed partial class ScheduleGraphBuilder
         foreach (var cell in cells) { Require(cell.Column); cell.Column.RequireCell(cell.Index); }
         if (cells.Select(c => (c.Column.Unit, c.Column.Basis)).Distinct().Count() != 1) throw ScheduleGraph.Error("quantity_mismatch", "Gathered quantities require one exact unit and external basis.");
         for (var n = 0; n < cells.Length; n++) MatchCell(grid, n, cells[n].Column.Grid, cells[n].Index);
-        return new(owner, Append(new ScheduleGraphOperation.Gather([..cells.Select(c => (c.Column.Index, c.Index))], grid, false)), grid, cells[0].Column.Unit, cells[0].Column.Basis);
+        return new(owner, Append(new ScheduleGraphOperation.Gather([.. cells.Select(c => (c.Column.Index, c.Index))], grid, false)), grid, cells[0].Column.Unit, cells[0].Column.Basis);
     }
     private static void MatchCell(UtcGrid a, int x, UtcGrid b, int y)
     { if (a.Start(x) != b.Start(y) || a.End(x) != b.End(y)) throw ScheduleGraph.Error("interval_alignment", "A cell reference must retain its exact interval; no resampling is inferred."); }
@@ -193,14 +211,14 @@ public sealed partial class ScheduleGraphBuilder
         if (columns.IsDefaultOrEmpty) throw ScheduleGraph.Error("schedule_graph_input", "Supply explicit quantity contributions.");
         foreach (var column in columns) Align(columns[0], column);
         if (columns.Select(c => (c.Unit, c.Basis)).Distinct().Count() != 1) throw ScheduleGraph.Error("quantity_mismatch", "Quantity contributions require one exact unit and external basis.");
-        return columns.Length == 1 ? columns[0] : new(owner, Append(new ScheduleGraphOperation.ColumnAdd([..columns.Select(c => c.Index)], columns[0].Grid, false)), columns[0].Grid, columns[0].Unit, columns[0].Basis);
+        return columns.Length == 1 ? columns[0] : new(owner, Append(new ScheduleGraphOperation.ColumnAdd([.. columns.Select(c => c.Index)], columns[0].Grid, false)), columns[0].Grid, columns[0].Unit, columns[0].Basis);
     }
     public ScheduleCashColumn Add(ImmutableArray<ScheduleCashColumn> columns)
     {
         if (columns.IsDefaultOrEmpty) throw ScheduleGraph.Error("schedule_graph_input", "Supply explicit cash contributions.");
         foreach (var column in columns) Align(columns[0], column);
         if (columns.Select(c => (c.Currency, c.Basis)).Distinct().Count() != 1) throw ScheduleGraph.Error("quantity_mismatch", "Cash contributions require one exact currency and external basis.");
-        return columns.Length == 1 ? columns[0] : new(owner, Append(new ScheduleGraphOperation.ColumnAdd([..columns.Select(c => c.Index)], columns[0].Grid, true)), columns[0].Grid, columns[0].Currency, columns[0].Basis);
+        return columns.Length == 1 ? columns[0] : new(owner, Append(new ScheduleGraphOperation.ColumnAdd([.. columns.Select(c => c.Index)], columns[0].Grid, true)), columns[0].Grid, columns[0].Currency, columns[0].Basis);
     }
     internal ScheduleQuantityColumn Transform(ScheduleQuantityColumn quantity, ImmutableArray<(BigInteger Numerator, BigInteger Denominator)> factors, ReferenceKey target)
     {
@@ -229,7 +247,7 @@ public sealed partial class ScheduleGraphBuilder
         Require(mark); if (values is null || values.Count == 0 || !Enum.IsDefined(method)) throw ScheduleGraph.Error("interval_shape", "Supply the exact prepared shape and its admitted method.");
         var duration = values[0].End - values[0].Start;
         if (values.Any(v => v.End - v.Start != duration)) throw ScheduleGraph.Error("interval_shape", "Shape cells must retain their exact native resolution.");
-        var grid = UtcGrid.Sparse([..values.Select(v => v.Start.UtcTicks)], duration); Grid(grid);
+        var grid = UtcGrid.Sparse([.. values.Select(v => v.Start.UtcTicks)], duration); Grid(grid);
         var source = Source(key, ScheduleInputUse.Frozen, new ScheduleGraphValue.ShapeCells(values), grid, n => new ScheduleShapeColumn(owner, n, grid));
         return new(owner, Append(new ScheduleGraphOperation.ShapePrices(mark.Index, source.Index, method, grid)), grid, mark.Unit);
     }

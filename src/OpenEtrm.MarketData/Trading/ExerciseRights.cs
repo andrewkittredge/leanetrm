@@ -29,7 +29,7 @@ public sealed record ExerciseRight(
 
     // The groups a binding governs (D500): those its coverage holds. A group the coverage cuts refuses.
     internal ExerciseRight Governed(DeliveryDayCoverage? coverage) => coverage is null ? this :
-        Cuts(coverage) ? throw DeliveryDayCoverage.CutRight() : this with { Groups = [..Groups.Where(group => coverage.Contains(group.From))] };
+        Cuts(coverage) ? throw DeliveryDayCoverage.CutRight() : this with { Groups = [.. Groups.Where(group => coverage.Contains(group.From))] };
 }
 
 public sealed record ExerciseElection(int Right, DateOnly From, string Outcome, DateTimeOffset EffectiveAt, Guid RevisionId, string Evidence)
@@ -137,9 +137,11 @@ public sealed record ExerciseMarks(ImmutableArray<CurveVolatilityMark> Volatilit
     [property: IdentityField] string Convention)
 {
     public const string HeldLogReturn = "curve_marks_log_return_held_v1";
-    [IdentityField] public ImmutableArray<CurveVolatilityMark> OrderedVolatilities => [..Volatilities
+    [IdentityField]
+    public ImmutableArray<CurveVolatilityMark> OrderedVolatilities => [..Volatilities
         .OrderBy(v => DefinitionIdentity.CanonicalTerm(v.Curve), StringComparer.Ordinal).ThenBy(v => v.Month)];
-    [IdentityField] public ImmutableArray<CurveCorrelationMark> OrderedCorrelations => [..Correlations
+    [IdentityField]
+    public ImmutableArray<CurveCorrelationMark> OrderedCorrelations => [..Correlations
         .Select(c => string.CompareOrdinal(c.First.Code, c.Second.Code) switch
         {
             < 0 => c,

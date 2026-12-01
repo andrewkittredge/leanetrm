@@ -21,15 +21,15 @@ public sealed record LngResolveRequest(Guid SnapshotId, string? Convention, stri
 public sealed record PhysicalLngWriteRequest(Guid SnapshotId, string? Convention, string? KnowledgeMode, string? Profile,
     Guid OperationId, Guid BookId, LngPhysicalSelection Physical, string? LoadFrom, string? LoadTo,
     string? DischargeFrom, string? DischargeTo, string? Quantity, string? QuantityCode, string? QuantityUnit,
-    [property:JsonRequired] string? ConversionCode, string? QuantityBasis, string? Tolerance,
+    [property: JsonRequired] string? ConversionCode, string? QuantityBasis, string? Tolerance,
     LngIncotermsSelection Incoterms, string? Direction, string? ConsiderationDirection, string? FixedPrice, string? PaymentAt,
     bool? Discounting, Guid? LegalEntityId, int? LegalEntityRevision, Guid? CounterpartyId, int? CounterpartyRevision)
 {
-    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
- public SideCalendarPolicyInput DeliveryCalendarPolicy { get; init; }=null!;
-    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
- public SideCalendarPolicyInput ConsiderationCalendarPolicy { get; init; }=null!;
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SideCalendarPolicyInput DeliveryCalendarPolicy { get; init; } = null!;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SideCalendarPolicyInput ConsiderationCalendarPolicy { get; init; } = null!;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public LngCertifiedCashInput? CertifiedCash { get; init; }
 }
 public sealed record PhysicalLngEditorRequest(FuturesReadRequest Context, Guid TradeId);
@@ -47,8 +47,10 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
     private static DateTimeOffset Instant(string? value) => TradingInstant.Parse(Required(value), "lng_input");
     private static ExactDecimal Sign(string? value, bool physical = false) => value switch
     {
-        "receive" => ExactDecimal.Parse("1"), "deliver" when physical => ExactDecimal.Parse("-1"),
-        "pay" when !physical => ExactDecimal.Parse("-1"), _ => throw Invalid("Choose each physical and consideration direction explicitly.")
+        "receive" => ExactDecimal.Parse("1"),
+        "deliver" when physical => ExactDecimal.Parse("-1"),
+        "pay" when !physical => ExactDecimal.Parse("-1"),
+        _ => throw Invalid("Choose each physical and consideration direction explicitly.")
     };
     internal async Task<ReferenceRevision> DeliveryRevision(NpgsqlConnection connection, CancellationToken ct)
     {
@@ -87,14 +89,22 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
             [revision.CatalogId, revision.RevisionId], ct);
         return new
         {
-            sideCalendars=await SideCalendarPolicies.Catalog(connection,ct),
-            referenceCatalogId = revision.CatalogId, referenceRevisionId = revision.RevisionId,
-            commodities = await Rows("commodities"), products = await Rows("lng_products"), custodyPoints = await Rows("lng_custody_points"),
-            locations = await Rows("locations"), quantities = await Rows("quantity_specifications"), units = await Rows("units"),
-            clocks = await Rows("clock_rules"), conversions = await Rows("lng_mass_energy_conversions"),
-            incotermsEditions = await Rows("incoterms_editions"), incotermsRules = await Rows("incoterms_rules"),
+            sideCalendars = await SideCalendarPolicies.Catalog(connection, ct),
+            referenceCatalogId = revision.CatalogId,
+            referenceRevisionId = revision.RevisionId,
+            commodities = await Rows("commodities"),
+            products = await Rows("lng_products"),
+            custodyPoints = await Rows("lng_custody_points"),
+            locations = await Rows("locations"),
+            quantities = await Rows("quantity_specifications"),
+            units = await Rows("units"),
+            clocks = await Rows("clock_rules"),
+            conversions = await Rows("lng_mass_energy_conversions"),
+            incotermsEditions = await Rows("incoterms_editions"),
+            incotermsRules = await Rows("incoterms_rules"),
             books = await PreviewDatabase.Rows(connection, "SELECT row_to_json(b)::text FROM trading.books b WHERE catalog_id=$1 ORDER BY name", [Catalog], ct),
-            legalEntities = await TradeParties.Catalog(connection, Catalog, true, ct), counterparties = await TradeParties.Catalog(connection, Catalog, false, ct),
+            legalEntities = await TradeParties.Catalog(connection, Catalog, true, ct),
+            counterparties = await TradeParties.Catalog(connection, Catalog, false, ct),
             canBook = await PreviewDatabase.HasPermission(connection, "BookTrade", ct),
             profiles = new[] { new { code = Profile, quantityBasis = "gross_discharge_energy_total", tolerance = "0", discounting = false,
                 label = "Forecast only · fixed gross discharge energy" },
@@ -121,9 +131,17 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
         var assignment = await Metadata(connection, data, body.Physical, selected.Text("assignmentCode"), Instant(body.DischargeFrom), Instant(body.DischargeTo), ct);
         var curve = One(data.Definitions["curves"].Where(c => c.Text("code") == selected.Text("curve")));
         var currency = One(data.References["currencies"].Where(c => c.Text("code") == assignment.Quote.Currency.Code)).Text("display_code");
-        return new { definitionRevisionId = data.DefinitionRevision.RevisionId, assignmentCode = selected.Text("assignmentCode"),
-            curve = curve.Text("code"), curveName = curve.Text("name"), energyQuantityCode = assignment.Energy.Key.Code,
-            energyUnit = Unit(data, assignment.Energy.Key), currency, quoteMultiplier = assignment.Quote.Multiplier.ToString() };
+        return new
+        {
+            definitionRevisionId = data.DefinitionRevision.RevisionId,
+            assignmentCode = selected.Text("assignmentCode"),
+            curve = curve.Text("code"),
+            curveName = curve.Text("name"),
+            energyQuantityCode = assignment.Energy.Key.Code,
+            energyUnit = Unit(data, assignment.Energy.Key),
+            currency,
+            quoteMultiplier = assignment.Quote.Multiplier.ToString()
+        };
     }
     private static QuantitySpecification Quantity(PreviewData data, string code)
     {
@@ -190,7 +208,7 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
         var input = Quantity(data, Required(body.QuantityCode));
         if (input.Unit.Code != Required(body.QuantityUnit)) throw Invalid("Choose the exact unit of the selected input quantity specification.");
         LngMassEnergyConversion? conversion = null;
-        if (body.ConversionCode is {} code)
+        if (body.ConversionCode is { } code)
         {
             var row = One(data.References["lng_mass_energy_conversions"].Where(c => c.Text("code") == code && c.Text("product_code") == body.Physical.Product));
             conversion = new(new(data.ReferenceRevision, code), Quantity(data, row.Text("mass_quantity_code")),
@@ -210,10 +228,10 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
     private async Task<(SidedInstrument Instrument, LngValuationAssignment Assignment, LngCargoQuantity Quantity)> Resolve(
         NpgsqlConnection connection, PreviewData data, InputFrame frame, PhysicalLngWriteRequest body, CancellationToken ct)
     {
-        data=await SideCalendarPolicies.Prepare(connection,data,[body.DeliveryCalendarPolicy,body.ConsiderationCalendarPolicy,
-            ..body.CertifiedCash?.Fees?.Select(f=>f.CalendarPolicy)??[]],ct);
+        data = await SideCalendarPolicies.Prepare(connection, data, [body.DeliveryCalendarPolicy,body.ConsiderationCalendarPolicy,
+            ..body.CertifiedCash?.Fees?.Select(f=>f.CalendarPolicy)??[]], ct);
         if (body.Convention != Convention || body.KnowledgeMode != "current" || body.Profile is not (Profile or LngCargoCash.Profile) ||
-            body.Profile==Profile&&body.CertifiedCash is not null ||
+            body.Profile == Profile && body.CertifiedCash is not null ||
             body.QuantityBasis != "gross_discharge_energy_total" || body.Tolerance is null || ExactDecimal.Parse(body.Tolerance) != default || body.Discounting != false)
             throw Invalid("Select the explicit fixed gross discharge-energy, zero-tolerance and undiscounted LNG profile.");
         var revision = await DeliveryRevision(connection, ct);
@@ -224,74 +242,84 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
             throw new MarketDataException("lng_market_context", "The physical mapping requires a different explicit LNG source revision.");
         var assignment = await Metadata(connection, data, body.Physical, mapping.Text("assignmentCode"), Instant(body.DischargeFrom), Instant(body.DischargeTo), ct);
         var cargo = new PhysicalLngCargoSide(Guid.NewGuid(), assignment, new(data.ReferenceRevision, body.Physical.LoadFacility),
-            new(data.ReferenceRevision, body.Physical.LoadCustody), Instant(body.LoadFrom), Instant(body.LoadTo), Instant(body.DischargeFrom), Instant(body.DischargeTo),SideCalendarPolicies.Resolve(data,body.DeliveryCalendarPolicy));
+            new(data.ReferenceRevision, body.Physical.LoadCustody), Instant(body.LoadFrom), Instant(body.LoadTo), Instant(body.DischargeFrom), Instant(body.DischargeTo), SideCalendarPolicies.Resolve(data, body.DeliveryCalendarPolicy));
         var price = ExactDecimal.Parse(Required(body.FixedPrice));
         if (price.CompareTo(ExactDecimal.Parse("1000000000000")) >= 0 || price.CompareTo(ExactDecimal.Parse("-1000000000000")) <= 0)
             throw Invalid("The fixed consideration price must have absolute value below 10^12.");
         var cash = new FixedSide(Guid.NewGuid(), new FlatPrice(new UnitPrice(price, assignment.Quote)), assignment.Quote, cargo.UnitQuantity,
-            [new(cargo.DateFrom, cargo.DateTo, Instant(body.PaymentAt), new(1, 1), null){DeliveryCompletionAt=cargo.DischargeTo}],SideCalendarPolicies.Resolve(data,body.ConsiderationCalendarPolicy));
+            [new(cargo.DateFrom, cargo.DateTo, Instant(body.PaymentAt), new(1, 1), null) { DeliveryCompletionAt = cargo.DischargeTo }], SideCalendarPolicies.Resolve(data, body.ConsiderationCalendarPolicy));
         var quantity = ResolveQuantity(data, body, assignment);
-        var incoterms=await ResolveIncoterms(connection,data,body.Incoterms,ct);
+        var incoterms = await ResolveIncoterms(connection, data, body.Incoterms, ct);
         SidedInstrument instrument;
-        if(body.Profile==Profile)instrument=new PhysicalLngInstrument(Guid.NewGuid(),cargo,cash,incoterms,Sign(body.Direction,true),Sign(body.ConsiderationDirection));
+        if (body.Profile == Profile) instrument = new PhysicalLngInstrument(Guid.NewGuid(), cargo, cash, incoterms, Sign(body.Direction, true), Sign(body.ConsiderationDirection));
         else
         {
-            var contract=CashContract(body);
-            var fees=body.CertifiedCash!.Fees.Select(f=>{
-                var amount=ExactDecimal.Parse(Required(f.Amount));
-                if(amount.CompareTo(ExactDecimal.Parse("1000000000000"))>=0||amount.CompareTo(ExactDecimal.Parse("-1000000000000"))<=0)
+            var contract = CashContract(body);
+            var fees = body.CertifiedCash!.Fees.Select(f =>
+            {
+                var amount = ExactDecimal.Parse(Required(f.Amount));
+                if (amount.CompareTo(ExactDecimal.Parse("1000000000000")) >= 0 || amount.CompareTo(ExactDecimal.Parse("-1000000000000")) <= 0)
                     throw Invalid("The independent fee amount must have absolute value below 10^12.");
-                return new SideMembership(new FixedSide(Guid.NewGuid(),new FlatPrice(new UnitPrice(amount,PriceUnit.FromQuote(assignment.Quote))),
-                    assignment.Quote,cargo.UnitQuantity,[new(cargo.DateFrom,cargo.DateTo,Instant(f.PaymentAt),new(1,1),null){DeliveryCompletionAt=cargo.DischargeTo}],
-                    SideCalendarPolicies.Resolve(data,f.CalendarPolicy)),Sign(f.Direction));
+                return new SideMembership(new FixedSide(Guid.NewGuid(), new FlatPrice(new UnitPrice(amount, PriceUnit.FromQuote(assignment.Quote))),
+                    assignment.Quote, cargo.UnitQuantity, [new(cargo.DateFrom, cargo.DateTo, Instant(f.PaymentAt), new(1, 1), null) { DeliveryCompletionAt = cargo.DischargeTo }],
+                    SideCalendarPolicies.Resolve(data, f.CalendarPolicy)), Sign(f.Direction));
             }).ToImmutableArray();
-            instrument=new CertifiedLngInstrument(Guid.NewGuid(),cargo,cash,incoterms,Sign(body.Direction,true),Sign(body.ConsiderationDirection),contract,quantity.Energy,fees);
+            instrument = new CertifiedLngInstrument(Guid.NewGuid(), cargo, cash, incoterms, Sign(body.Direction, true), Sign(body.ConsiderationDirection), contract, quantity.Energy, fees);
         }
         instrument.ValidateBinding(quantity.Energy, null);
         return (instrument, assignment, quantity);
     }
     private async Task<object> Value(NpgsqlConnection connection, PreviewData data, InputFrame frame, PhysicalLngWriteRequest body, Guid instrumentId,
         SidedInstrument? draft, LngValuationAssignment assignment, LngCargoQuantity quantity,
-        ImmutableArray<RetainedSideProgram>? retained, CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? inspectSlot=null)
+        ImmutableArray<RetainedSideProgram>? retained, CancellationToken ct, Action<int, SideViewInput>? inspect = null, int? inspectSlot = null)
     {
-        if (frame.ContextId is not {} contextId) throw Invalid("LNG valuation requires one certified calculation context.");
+        if (frame.ContextId is not { } contextId) throw Invalid("LNG valuation requires one certified calculation context.");
         if (frame.At >= Instant(body.LoadFrom)) throw new MarketDataException("lng_delivery_lifecycle", "This contractual LNG profile applies only before loading starts.");
         var programs = retained ?? [..draft!.Sides.Select((m, slot) => {
             var d = ScheduleDefinitionCompiler.Generate(m.Side, ct); var p = BookedSideProgram.Compile(d);
             return new RetainedSideProgram(slot, m.Side.Id, Guid.Empty, new(BookedSideProgram.Digest(p.Write()), d.Manifest, d.Family, d.EconomicIdentity, d.PricingBindingIdentity), p);
         })];
-        var instrument=Retain(instrumentId,body,assignment,await ResolveIncoterms(connection,data,body.Incoterms,ct),quantity.Energy,programs);
+        var instrument = Retain(instrumentId, body, assignment, await ResolveIncoterms(connection, data, body.Incoterms, ct), quantity.Energy, programs);
         var context = (await new KnowledgeResolver(Catalog).Read(connection, contextId, ct)).Context;
         var snapshot = MarketSnapshotBinding.Bind(data.Snapshot(frame), contextId, SchedulePreview.ParseAt(context.KnownAt));
-        if(inspectSlot is not null&&inspect is null)throw Invalid("A selected schedule inspection requires an evaluation consumer.");
-        if(inspectSlot is {} selectedSlot)programs=[programs.Single(p=>p.Slot==selectedSlot)];
-        var dependencies = programs.Any(p=>p.Program.Document.Instructions.Any(i=>i.Output.Operation=="price_lookup"))&&PeriodPriceSelector.ProjectionAt(assignment.Lookup, snapshot) is {} request ? ImmutableArray.Create(request) : [];
+        if (inspectSlot is not null && inspect is null) throw Invalid("A selected schedule inspection requires an evaluation consumer.");
+        if (inspectSlot is { } selectedSlot) programs = [programs.Single(p => p.Slot == selectedSlot)];
+        var dependencies = programs.Any(p => p.Program.Document.Instructions.Any(i => i.Output.Operation == "price_lookup")) && PeriodPriceSelector.ProjectionAt(assignment.Lookup, snapshot) is { } request ? ImmutableArray.Create(request) : [];
         var market = data.Model.Build(snapshot, dependencies, ct);
         var discount = new ExplicitDiscounting(ExactDecimal.Parse("1"), DiscountFactorSource.Undiscounted);
-        var sideContext=instrument switch{
-            RetainedLngInstrument legacy=>legacy.PrepareValuation(market,market,discount),
-            RetainedCertifiedLngInstrument certified=>certified.PrepareValuation(market,market,discount),
-            _=>throw Invalid("Retain an admitted LNG instrument.")};
+        var sideContext = instrument switch
+        {
+            RetainedLngInstrument legacy => legacy.PrepareValuation(market, market, discount),
+            RetainedCertifiedLngInstrument certified => certified.PrepareValuation(market, market, discount),
+            _ => throw Invalid("Retain an admitted LNG instrument.")
+        };
         var sides = new List<object>(); var total = ExactMoney.FromMoney(new(default, assignment.Quote.Currency));
         foreach (var program in programs.OrderBy(p => p.Slot))
         {
-            var member=instrument.Sides[program.Slot];var coefficient=member.Coefficient;
-            var evaluated=(RetainedProgramValuation)member.Side.PV(sideContext);
-            var ratio=member.QuantityRatio??new OpenEtrm.Shared.Numerics.ExactRatio(1,1);
-            var signed=new OpenEtrm.Shared.Numerics.SignedRatio(coefficient.Power(1).Numerator*ratio.Numerator,coefficient.Power(1).Denominator*ratio.Denominator);
-            inspect?.Invoke(program.Slot,evaluated.ViewInput($"side_{program.Slot}",quantity.Energy.Amount,signed,[]));
+            var member = instrument.Sides[program.Slot]; var coefficient = member.Coefficient;
+            var evaluated = (RetainedProgramValuation)member.Side.PV(sideContext);
+            var ratio = member.QuantityRatio ?? new OpenEtrm.Shared.Numerics.ExactRatio(1, 1);
+            var signed = new OpenEtrm.Shared.Numerics.SignedRatio(coefficient.Power(1).Numerator * ratio.Numerator, coefficient.Power(1).Denominator * ratio.Denominator);
+            inspect?.Invoke(program.Slot, evaluated.ViewInput($"side_{program.Slot}", quantity.Energy.Amount, signed, []));
             var amount = evaluated.PresentValue.Scale(quantity.Energy.Amount * coefficient).Scale(ratio);
             total = total.Add(amount);
-            sides.Add(new { role = program.Slot == 0 ? "cargo" : program.Slot==1?"consideration":body.CertifiedCash!.Fees[program.Slot-2].Role, presentValue = amount.ToExactString() });
+            sides.Add(new { role = program.Slot == 0 ? "cargo" : program.Slot == 1 ? "consideration" : body.CertifiedCash!.Fees[program.Slot - 2].Role, presentValue = amount.ToExactString() });
         }
-        return new { presentValue = total.ToExactString(), sides, originalQuantity = quantity.Original.Amount.ToString(),
-            energyQuantity = quantity.Energy.Amount.ToString(), energyUnit = Unit(data, quantity.Energy.Specification),
-            currency = One(data.References["currencies"].Where(c => c.Text("code") == assignment.Quote.Currency.Code)).Text("display_code") };
+        return new
+        {
+            presentValue = total.ToExactString(),
+            sides,
+            originalQuantity = quantity.Original.Amount.ToString(),
+            energyQuantity = quantity.Energy.Amount.ToString(),
+            energyUnit = Unit(data, quantity.Energy.Specification),
+            currency = One(data.References["currencies"].Where(c => c.Text("code") == assignment.Quote.Currency.Code)).Text("display_code")
+        };
     }
     public async Task<object> Preview(NpgsqlConnection connection, PreviewData data, InputFrame frame, PhysicalLngWriteRequest body, CancellationToken ct)
     { var resolved = await Resolve(connection, data, frame, body, ct); return await Value(connection, data, frame, body, resolved.Instrument.Id, resolved.Instrument, resolved.Assignment, resolved.Quantity, null, ct); }
     internal Task<RetainedScheduleTerms> Prepare(NpgsqlConnection connection, InputFrame frame, PhysicalLngWriteRequest body, CancellationToken ct) =>
-        TradingBookingRead.Run(database, connection, frame, async (data, pinned) => {
+        TradingBookingRead.Run(database, connection, frame, async (data, pinned) =>
+        {
             var resolved = await Resolve(connection, data, pinned, body, ct);
             _ = await Value(connection, data, pinned, body, resolved.Instrument.Id, resolved.Instrument, resolved.Assignment, resolved.Quantity, null, ct);
             return new RetainedScheduleTerms(data.DefinitionRevision, data.ReferenceRevision, resolved.Instrument);
@@ -306,7 +334,7 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
         await using var query = ScheduleStore.Command(connection, "SELECT security.book_physical_lng($1,$2::jsonb,$3)::text", Catalog, JsonSerializer.Serialize(body, Json), frame.At);
         return JsonSerializer.Deserialize<JsonElement>((string)(await query.ExecuteScalarAsync(ct))!);
     }
-    public async Task<object> Editor(NpgsqlConnection connection, PreviewData data, InputFrame frame, Guid trade, CancellationToken ct,Action<int,SideViewInput>? inspect=null,int? inspectSlot=null)
+    public async Task<object> Editor(NpgsqlConnection connection, PreviewData data, InputFrame frame, Guid trade, CancellationToken ct, Action<int, SideViewInput>? inspect = null, int? inspectSlot = null)
     {
         var row = One(await PreviewDatabase.Rows(connection, """
             SELECT jsonb_build_object('request',t.request,'instrumentId',i.instrument_id,'definition',i.definition_revision_id,
@@ -320,18 +348,39 @@ public sealed partial class PhysicalLngStore(PreviewDatabase database)
         var quantity = ResolveQuantity(data, body, assignment);
         if (quantity.Energy.Amount != ExactDecimal.Parse(row.Text("energyQuantity"))) throw Invalid("Retained conversion evidence must reproduce the booked energy quantity exactly.");
         var programs = await new RetainedScheduleStore(database).LoadPrograms(connection, row.Id("instrumentId"), frame.ContextId, frame.ContextId is null ? null : frame.At, ct);
-        return new { tradeId = trade, revision = int.Parse(row.Text("revision"), CultureInfo.InvariantCulture), terms = body,
-            valuation = await Value(connection, data, frame, body, row.Id("instrumentId"), null, assignment, quantity, programs, ct,inspect,inspectSlot) };
+        return new
+        {
+            tradeId = trade,
+            revision = int.Parse(row.Text("revision"), CultureInfo.InvariantCulture),
+            terms = body,
+            valuation = await Value(connection, data, frame, body, row.Id("instrumentId"), null, assignment, quantity, programs, ct, inspect, inspectSlot)
+        };
     }
     public async Task<object> Directory(NpgsqlConnection connection, CancellationToken ct)
     {
         var positions = await LngPositions.Read(connection, database.Manifest, [], [], ct);
-        return new { trades = positions.OrderByDescending(p => int.Parse(p.Head.Text("publication_order"), CultureInfo.InvariantCulture)).Take(256).Select(p => new {
-            tradeId = p.Trade, tradeReference = TradingReference.Trade(p.Head), revision = p.Head.Text("revision"), instrumentId = p.Binding, bookId = p.Book.Id("id"), bookName = p.Book.Text("name"),
-            direction = p.Head.Text("direction") == "1" ? "receive" : "deliver", quantity = p.Head.Text("original_quantity"),
-            energyQuantity = p.Head.Text("energy_quantity"), quantityUnit = p.Physical.Text("input_unit"),
-            loadFrom = p.Head.Text("load_from"), loadTo = p.Head.Text("load_to"), dischargeFrom = p.Head.Text("discharge_from"), dischargeTo = p.Head.Text("discharge_to"),
-            productName = p.Physical.Text("product_name"), loadFacilityName = p.Physical.Text("load_facility_name"), dischargeFacilityName = p.Physical.Text("discharge_facility_name")
-        }) };
+        return new
+        {
+            trades = positions.OrderByDescending(p => int.Parse(p.Head.Text("publication_order"), CultureInfo.InvariantCulture)).Take(256).Select(p => new
+            {
+                tradeId = p.Trade,
+                tradeReference = TradingReference.Trade(p.Head),
+                revision = p.Head.Text("revision"),
+                instrumentId = p.Binding,
+                bookId = p.Book.Id("id"),
+                bookName = p.Book.Text("name"),
+                direction = p.Head.Text("direction") == "1" ? "receive" : "deliver",
+                quantity = p.Head.Text("original_quantity"),
+                energyQuantity = p.Head.Text("energy_quantity"),
+                quantityUnit = p.Physical.Text("input_unit"),
+                loadFrom = p.Head.Text("load_from"),
+                loadTo = p.Head.Text("load_to"),
+                dischargeFrom = p.Head.Text("discharge_from"),
+                dischargeTo = p.Head.Text("discharge_to"),
+                productName = p.Physical.Text("product_name"),
+                loadFacilityName = p.Physical.Text("load_facility_name"),
+                dischargeFacilityName = p.Physical.Text("discharge_facility_name")
+            })
+        };
     }
 }

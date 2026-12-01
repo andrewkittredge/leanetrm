@@ -4,9 +4,9 @@ using OpenEtrm.MarketData.Physical;
 
 namespace OpenEtrm.MarketData.Trading;
 
-public sealed record DeliveryQuantityEvidence(string Source,Guid RevisionId,string Reference);
+public sealed record DeliveryQuantityEvidence(string Source, Guid RevisionId, string Reference);
 public sealed record HeldDeliveryRecord(string Kind, string Status, ExactQuantity Quantity, DeliveryQuantityEvidence Evidence);
-public sealed record HeldDayQuantity(int Slot,DateOnly Day,ExactQuantity Contract,ExactQuantity Selected,string Source,
+public sealed record HeldDayQuantity(int Slot, DateOnly Day, ExactQuantity Contract, ExactQuantity Selected, string Source,
     ImmutableArray<DeliveryQuantityEvidence> Evidence)
 {
     internal ImmutableArray<HeldDeliveryRecord> OperationalRecords { get; init; } = [];
@@ -20,9 +20,9 @@ internal static class PhysicalDeliveryQuantities
 {
     internal static void RequireFacts(ImmutableArray<HeldDayQuantity> quantities, ReferenceKey unit)
     {
-        if(quantities.IsDefault || quantities.Any(q => q is null || q.Slot < 0 || q.Day == default ||
+        if (quantities.IsDefault || quantities.Any(q => q is null || q.Slot < 0 || q.Day == default ||
             q.Contract is null || q.Selected is null || q.Contract.Specification != unit || q.Selected.Specification != unit ||
-            q.Contract.NumeratorValue <= 0 || q.Selected.NumeratorValue < 0 || q.Source is not(PhysicalLifecycle.ContractQuantity or
+            q.Contract.NumeratorValue <= 0 || q.Selected.NumeratorValue < 0 || q.Source is not (PhysicalLifecycle.ContractQuantity or
                 PhysicalLifecycle.ScheduledQuantity or PhysicalLifecycle.AllocatedFinalQuantity or PhysicalLifecycle.AllocatedProvisionalQuantity) ||
             q.Evidence.IsDefault || q.Evidence.Any(e => e is null || string.IsNullOrWhiteSpace(e.Source) || e.RevisionId == Guid.Empty || string.IsNullOrWhiteSpace(e.Reference)) ||
             q.Evidence.Select(e => (e.Source, e.RevisionId)).Distinct().Count() != q.Evidence.Length ||
@@ -40,16 +40,16 @@ internal static class PhysicalDeliveryQuantities
         var required = members.Select((m, slot) => (m, slot)).Where(p => quantityRightSource == p.slot || p.m.ValuationSourceSlot == p.slot &&
             (rightSources.Contains(p.slot) || p.m.ValuationQuantityPolicy is not null || members.Any(m => m.ValuationSourceSlot == p.slot &&
                 (m.ValuationPart is not null || m.ValuationBalance is not null)))).ToArray();
-        if(!required.Select(p => p.slot).ToHashSet().SetEquals(state.OwnerDays.Select(d => d.Slot)))
+        if (!required.Select(p => p.slot).ToHashSet().SetEquals(state.OwnerDays.Select(d => d.Slot)))
             throw Invalid("Held quantities cover exactly the physical owners required by the instrument's quantity terms.");
-        foreach(var (member, slot) in required)
+        foreach (var (member, slot) in required)
         {
             var ratio = member.ValuationRatio ?? ExactRatio.One;
             var scale = new ExactRatio(System.Numerics.BigInteger.Abs(state.Quantity.Amount.ScaledValue) * ratio.Numerator,
                 ExactDecimal.WorkingScale * ratio.Denominator);
             var expected = PhysicalDeliverySchedule.ReadLiteralQuantities(member.Program, scale);
             var actual = state.OwnerDays.Where(d => d.Slot == slot).ToDictionary(d => d.Day);
-            if(expected.Length != actual.Count || expected.Select(d => d.OperatingDate).Distinct().Count() != expected.Length ||
+            if (expected.Length != actual.Count || expected.Select(d => d.OperatingDate).Distinct().Count() != expected.Length ||
                 expected.Any(d => !actual.TryGetValue(d.OperatingDate, out var q) || q.Contract != d.Quantity) ||
                 quantityRightSource != slot && member.ValuationQuantityPolicy is null && actual.Values.Any(d => d.Source != PhysicalLifecycle.ContractQuantity))
                 throw Invalid("Owner days must match the complete booked contract; a contract-policy source has only contract-labelled quantities.");
@@ -59,28 +59,28 @@ internal static class PhysicalDeliveryQuantities
 }
 
 // Ratios over the original contractual quantity, shared by lifecycle value and its schedule projection.
-internal readonly record struct DeliveryQuantityFractions(SignedRatio Total,SignedRatio Ended)
+internal readonly record struct DeliveryQuantityFractions(SignedRatio Total, SignedRatio Ended)
 {
     // Of an occurrence over `total` equal days, a binding governs `governed`, of which `ended` have ended.
-    internal static DeliveryQuantityFractions EqualDays(int ended,int governed,int total) => new(new(governed,total),new(ended,total));
+    internal static DeliveryQuantityFractions EqualDays(int ended, int governed, int total) => new(new(governed, total), new(ended, total));
 
     // `days` are every day of the occurrence: they fix its contract quantity. Only governed days are taken.
-    internal static DeliveryQuantityFractions For(IEnumerable<EntryDayQuantity> days,Func<DateOnly,bool> ended,DeliveryDayCoverage? coverage=null)
+    internal static DeliveryQuantityFractions For(IEnumerable<EntryDayQuantity> days, Func<DateOnly, bool> ended, DeliveryDayCoverage? coverage = null)
     {
-        var contract=SignedRatio.Zero;var selected=SignedRatio.Zero;var accrued=SignedRatio.Zero;
-        foreach(var day in days)
+        var contract = SignedRatio.Zero; var selected = SignedRatio.Zero; var accrued = SignedRatio.Zero;
+        foreach (var day in days)
         {
-            contract+=day.Contract;
-            if(coverage?.Contains(day.Day)==false)continue;
-            var quantity=day.Taken;
-            selected+=quantity;if(ended(day.Day))accrued+=quantity;
+            contract += day.Contract;
+            if (coverage?.Contains(day.Day) == false) continue;
+            var quantity = day.Taken;
+            selected += quantity; if (ended(day.Day)) accrued += quantity;
         }
-        if(contract.Numerator<=0)throw PhysicalDeliveryQuantities.Invalid("Quantity scaling requires complete positive contractual coverage.");
-        return new(Ratio(selected,contract),Ratio(accrued,contract));
+        if (contract.Numerator <= 0) throw PhysicalDeliveryQuantities.Invalid("Quantity scaling requires complete positive contractual coverage.");
+        return new(Ratio(selected, contract), Ratio(accrued, contract));
     }
-    internal static SignedRatio Ratio(SignedRatio selected,SignedRatio contract)
+    internal static SignedRatio Ratio(SignedRatio selected, SignedRatio contract)
     {
-        if(contract.Numerator.IsZero)throw PhysicalDeliveryQuantities.Invalid("Quantity scaling requires nonzero contractual coverage.");
-        return selected*new SignedRatio(contract.Numerator.Sign*contract.Denominator,System.Numerics.BigInteger.Abs(contract.Numerator));
+        if (contract.Numerator.IsZero) throw PhysicalDeliveryQuantities.Invalid("Quantity scaling requires nonzero contractual coverage.");
+        return selected * new SignedRatio(contract.Numerator.Sign * contract.Denominator, System.Numerics.BigInteger.Abs(contract.Numerator));
     }
 }

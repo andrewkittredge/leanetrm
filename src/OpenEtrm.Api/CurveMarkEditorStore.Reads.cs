@@ -30,7 +30,7 @@ internal sealed partial class CurveMarkEditorStore
 
     private void AdmitEditability(NpgsqlConnection c, ReadScope scope, CatalogueSource source)
     {
-        if (scope.ImportUntil is {} until)
+        if (scope.ImportUntil is { } until)
             database.RegisterCommitAdmission(c, new CurveMarkEditorAdmission(Catalog, scope.Context.Selected, source, true, until));
     }
 
@@ -56,7 +56,7 @@ internal sealed partial class CurveMarkEditorStore
     private async Task<ImmutableArray<CurveMarkEditorCellState>> ViewStates(NpgsqlConnection c, CurveMarkEditorContext context,
         CatalogueSource source, CurveMarkEditorView view, CurveMarkEditorLayout layout, bool canPublish, CancellationToken ct)
     {
-        ImmutableArray<CurveMarkEditorCellKey> keys = [..layout.Cells.Where(cell => cell.Editable).Select(cell => cell.Key!)];
+        ImmutableArray<CurveMarkEditorCellKey> keys = [.. layout.Cells.Where(cell => cell.Editable).Select(cell => cell.Key!)];
         if (keys.Length > 0)
             return await Cells(c, context, source, view.Kind, keys, canPublish, ct);
 
@@ -92,7 +92,7 @@ internal sealed partial class CurveMarkEditorStore
         var layout = CurveMarkEditorDraft.ViewCells(request.View);
         var states = await ViewStates(c, request.Context, request.Source, request.View, layout, scope.ImportUntil.HasValue, ct);
         if (states.Any(state => state.EditBlock?.Code != "curve_mark_read_only")) AdmitEditability(c, scope, request.Source);
-        if (request.Paste is {} paste)
+        if (request.Paste is { } paste)
         {
             var result = CurveMarkEditorDraft.PreviewPaste(request.View, states, request.Edits, paste);
             return new(request.Source, scope.Context, request.View, result.Draft, result.Addressed);

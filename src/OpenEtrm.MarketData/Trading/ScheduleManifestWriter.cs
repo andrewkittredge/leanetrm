@@ -16,7 +16,8 @@ public sealed class ScheduleManifestWriter : IDisposable
 
     public ScheduleManifestWriter(ScheduleDefinition definition)
         : this(definition.Family, definition.EconomicIdentity, definition.PricingBindingIdentity,
-            definition.SchemaVersion, definition.GeneratorVersion) { }
+            definition.SchemaVersion, definition.GeneratorVersion)
+    { }
 
     public ScheduleManifestWriter(string family, string economicIdentity, string pricingBindingIdentity,
         string schemaVersion, string generatorVersion)
@@ -26,8 +27,11 @@ public sealed class ScheduleManifestWriter : IDisposable
         writer.WriteStartArray();
         JsonSerializer.Serialize(writer, new
         {
-            Family = family, EconomicIdentity = economicIdentity, PricingBindingIdentity = pricingBindingIdentity,
-            SchemaVersion = schemaVersion, GeneratorVersion = generatorVersion
+            Family = family,
+            EconomicIdentity = economicIdentity,
+            PricingBindingIdentity = pricingBindingIdentity,
+            SchemaVersion = schemaVersion,
+            GeneratorVersion = generatorVersion
         }, ScheduleDefinition.Json);
     }
 

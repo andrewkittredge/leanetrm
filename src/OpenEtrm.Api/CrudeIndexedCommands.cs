@@ -23,13 +23,13 @@ public sealed record CrudeIndexedDocumentCommand : CrudeIndexedCommand
     [JsonRequired] public required Guid[] Adjusts { get; init; }
 }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CrudeIndexedAllocation([property:JsonRequired] Guid DeterminationId, [property:JsonRequired] string Amount);
+public sealed record CrudeIndexedAllocation([property: JsonRequired] Guid DeterminationId, [property: JsonRequired] string Amount);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CrudeIndexedPaymentCommand : CrudeIndexedCommand
 {
     [JsonRequired] public required string Amount { get; init; }
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Guid? DeterminationId { get; init; }
-    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public CrudeIndexedAllocation[]? Allocations { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? DeterminationId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CrudeIndexedAllocation[]? Allocations { get; init; }
 }
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CrudeIndexedCreditCommand : CrudeIndexedCommand

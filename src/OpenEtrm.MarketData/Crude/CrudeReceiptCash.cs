@@ -16,11 +16,11 @@ public sealed record CrudePhysicalCashTerms(string Implementation, Guid TradeId,
 {
     public CrudeReceiptTerms Physical => new(TradeId, OwnerLegalEntityId, Location, Grade, ContractQuantity, Delivery);
     public DateTimeOffset? HandlingFeePaymentAt { get; init; }
-    public DateTimeOffset PaymentFor(CrudeCashComponent component)=>component switch
+    public DateTimeOffset PaymentFor(CrudeCashComponent component) => component switch
     {
-        CrudeCashComponent.Consideration=>PaymentAt,
-        CrudeCashComponent.HandlingFee when HandlingFee is not null&&HandlingFeePaymentAt is {} at=>at,
-        _=>throw Error("crude_receipt_terms","The cash component requires its own contractual payment date.")
+        CrudeCashComponent.Consideration => PaymentAt,
+        CrudeCashComponent.HandlingFee when HandlingFee is not null && HandlingFeePaymentAt is { } at => at,
+        _ => throw Error("crude_receipt_terms", "The cash component requires its own contractual payment date.")
     };
 }
 public sealed record CrudeAcceptedReceipt(Guid Id, DateTimeOffset AcceptedAt, Quantity Quantity,
@@ -71,7 +71,7 @@ public static class CrudeReceiptCash
 
     public static CrudeInvoiceAllocation AllocateInvoice(UnitPrice price, ExactDecimal direction,
         Quantity priorInvoiced, Quantity receipt, CrudeCashRounding rounding) =>
-        CrudeCashLedger.AllocateInvoice(price,direction,priorInvoiced,receipt,rounding);
+        CrudeCashLedger.AllocateInvoice(price, direction, priorInvoiced, receipt, rounding);
 
     public static CrudeReceiptCashResult Reconcile(CrudePhysicalCashTerms terms,
         ImmutableArray<CrudeAcceptedReceipt> receipts, ImmutableArray<CrudeReceiptDisposition> dispositions,
@@ -152,7 +152,7 @@ public static class CrudeReceiptCash
         foreach (var group in dispatches.GroupBy(d => d.DispositionId))
             if (Sum(group.Select(d => d.Quantity.Amount)).CompareTo(byDisposition[group.Key].Quantity.Amount) > 0)
                 throw Error("crude_dispatch_quantity", "Dispatch cannot exceed its reserved quantity.");
-        var cash=CrudeCashLedger.Reconcile(terms,[..receipts.Select(r=>new CrudeCashSource(r.Id,r.AcceptedAt,r.Quantity))],invoices,payments,asOf,reversedHistory);
+        var cash = CrudeCashLedger.Reconcile(terms, [.. receipts.Select(r => new CrudeCashSource(r.Id, r.AcceptedAt, r.Quantity))], invoices, payments, asOf, reversedHistory);
         Quantity Q(ExactDecimal value) => new(value, terms.Quantity.Key);
         return new(Q(accepted), Q(terms.ContractQuantity.Amount - accepted), Q(accepted - inventory - onward), Q(inventory), Q(onward),
             Q(accepted - dispatched), Q(onward - dispatched), Q(dispatched), cash.Invoices, cash.Cash);
