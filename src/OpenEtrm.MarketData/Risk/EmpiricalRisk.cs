@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Numerics;
 using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Risk;

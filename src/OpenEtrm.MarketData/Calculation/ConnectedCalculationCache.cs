@@ -1,5 +1,4 @@
 using OpenEtrm.Shared.Calculation;
-using OpenEtrm.MarketData.CustomCurves;
 
 namespace OpenEtrm.MarketData.Calculation;
 

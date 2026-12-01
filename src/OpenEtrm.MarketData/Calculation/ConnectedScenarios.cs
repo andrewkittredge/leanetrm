@@ -1,10 +1,7 @@
 using OpenEtrm.Shared.Calculation;
-using OpenEtrm.MarketData.Trading;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
-using OpenEtrm.MarketData.CustomCurves;
 
 namespace OpenEtrm.MarketData.Calculation;
 

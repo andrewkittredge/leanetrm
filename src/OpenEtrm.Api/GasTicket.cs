@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
-using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 

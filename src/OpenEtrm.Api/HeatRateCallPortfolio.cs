@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text.Json;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Power.Structured;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;

@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.Rates;
 
 namespace OpenEtrm.Api;
 

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;

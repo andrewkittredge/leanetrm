@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using OpenEtrm.Shared.Numerics;
 using System.Text.Json;
-using OpenEtrm.MarketData.Risk;
 
 namespace OpenEtrm.MarketData.Trading;
 

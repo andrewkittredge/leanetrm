@@ -4,7 +4,6 @@ using System.Text.Json;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
-using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 

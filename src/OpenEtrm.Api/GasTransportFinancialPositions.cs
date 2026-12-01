@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Npgsql;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 

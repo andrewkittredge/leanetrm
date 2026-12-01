@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Crude;
-using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 

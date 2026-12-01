@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Power;
 
 namespace OpenEtrm.Api;
 

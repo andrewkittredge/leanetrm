@@ -1,7 +1,6 @@
 using System.Globalization;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.Api;
 

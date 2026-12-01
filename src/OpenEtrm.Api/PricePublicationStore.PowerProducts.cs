@@ -1,6 +1,5 @@
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 
 namespace OpenEtrm.Api;

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Numerics;
-using OpenEtrm.MarketData.CustomCurves;
 
 namespace OpenEtrm.MarketData.Trading;
 

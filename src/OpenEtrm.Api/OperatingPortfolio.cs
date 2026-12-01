@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Globalization;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 

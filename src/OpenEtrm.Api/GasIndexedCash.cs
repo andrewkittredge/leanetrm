@@ -6,7 +6,6 @@ using System.Text.Json;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.Api;
 

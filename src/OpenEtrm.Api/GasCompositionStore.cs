@@ -7,7 +7,6 @@ using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.MarketData.Power;
 using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.Api;

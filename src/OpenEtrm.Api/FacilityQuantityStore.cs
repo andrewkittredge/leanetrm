@@ -5,7 +5,6 @@ using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Physical;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.Shared.Temporal;
 using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.Api;

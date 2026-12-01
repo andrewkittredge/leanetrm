@@ -1,4 +1,3 @@
-using OpenEtrm.MarketData.CustomCurves;
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.MarketData.Power;

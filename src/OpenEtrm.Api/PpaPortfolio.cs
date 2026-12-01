@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;

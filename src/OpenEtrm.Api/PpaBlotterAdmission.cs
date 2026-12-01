@@ -3,7 +3,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Power;
-using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 

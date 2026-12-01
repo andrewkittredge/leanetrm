@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Collections.Concurrent;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
 

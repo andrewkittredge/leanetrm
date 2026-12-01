@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace OpenEtrm.MarketData.Trading;
 
 public static partial class SideScheduleInspection

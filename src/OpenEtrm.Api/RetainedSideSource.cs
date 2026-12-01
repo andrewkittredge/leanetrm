@@ -1,5 +1,4 @@
 using Npgsql;
-using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;

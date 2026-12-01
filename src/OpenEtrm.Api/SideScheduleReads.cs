@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using System.Globalization;
 using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;

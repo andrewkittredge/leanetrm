@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Routing;
 using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;

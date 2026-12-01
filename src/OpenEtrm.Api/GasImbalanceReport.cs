@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Gas;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;

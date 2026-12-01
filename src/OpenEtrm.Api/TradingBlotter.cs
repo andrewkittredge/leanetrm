@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.CustomCurves;
 
 namespace OpenEtrm.Api;
 

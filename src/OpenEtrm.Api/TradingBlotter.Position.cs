@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 

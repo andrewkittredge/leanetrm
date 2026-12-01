@@ -1,6 +1,4 @@
-using System.Collections.Immutable;
 using Npgsql;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 

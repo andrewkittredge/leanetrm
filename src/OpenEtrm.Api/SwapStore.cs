@@ -5,11 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Npgsql;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Rates;
 using OpenEtrm.MarketData.Risk;
-using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.Api;
 

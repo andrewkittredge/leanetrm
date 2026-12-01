@@ -1,7 +1,5 @@
 using System.Collections.Immutable;
 using Npgsql;
-using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Calculation;
 using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 using System.Globalization;

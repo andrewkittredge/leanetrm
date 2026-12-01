@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 

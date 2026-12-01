@@ -1,8 +1,8 @@
-using OpenEtrm.Shared.Calculation;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OpenEtrm.MarketData.CustomCurves;
+using OpenEtrm.Shared.Calculation;
 using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.MarketData.Calculation;

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Numerics;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.Shared.Numerics;
 

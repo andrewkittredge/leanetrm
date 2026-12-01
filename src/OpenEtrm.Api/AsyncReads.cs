@@ -1,6 +1,4 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
-using OpenEtrm.MarketData;
 
 namespace OpenEtrm.Api;
 

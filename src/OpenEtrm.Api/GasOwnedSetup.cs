@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Npgsql;
-using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Gas;
 
 namespace OpenEtrm.Api;

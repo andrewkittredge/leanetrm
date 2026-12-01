@@ -5,7 +5,6 @@ using Npgsql;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
-using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.Api;
 

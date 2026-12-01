@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Trading;
-using static OpenEtrm.MarketData.Crude.CrudeReceiptCash;
 namespace OpenEtrm.MarketData.Crude;
 
 internal static class CrudePhysicalCashRules

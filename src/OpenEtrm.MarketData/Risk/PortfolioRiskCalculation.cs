@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.MarketData.Power;
 
 namespace OpenEtrm.MarketData.Risk;
 

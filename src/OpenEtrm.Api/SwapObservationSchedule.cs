@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.Api;
 

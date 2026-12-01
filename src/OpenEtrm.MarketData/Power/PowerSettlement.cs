@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using OpenEtrm.MarketData.CustomCurves;
 
 namespace OpenEtrm.MarketData.Power;
 

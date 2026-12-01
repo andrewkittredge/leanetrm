@@ -4,7 +4,6 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Power.Structured;
 using OpenEtrm.MarketData.Trading;

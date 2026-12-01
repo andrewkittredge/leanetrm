@@ -1,4 +1,3 @@
-using OpenEtrm.MarketData.CustomCurves;
 using OpenEtrm.Shared.Temporal;
 
 namespace OpenEtrm.MarketData.Power;

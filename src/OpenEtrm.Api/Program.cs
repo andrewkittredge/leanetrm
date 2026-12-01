@@ -2825,11 +2825,11 @@ void MapPreview(RouteGroupBuilder api, PreviewDatabase database, string cookieNa
         var body = GasSwingStore.Request<GasSwingRecordRequest>(request);
         return Locked(c, session =>
     {
-         if (!TradingReadSelection.IsWorking(session, body.Context)) throw new MarketDataException("historical_read_only", "Return to working data before recording swing elections.");
-         RequireConvention(body.Context, PhysicalGasStore.Convention);
-         var frame = Frame(session, body.Context.SnapshotId);
-         return database.WithIdentity(Profile(session), "AmendTrade", async (connection, ct) => Results.Ok(await GasSwingStore.Record(connection, database, body, frame, ct)), c.RequestAborted);
-     });
+        if (!TradingReadSelection.IsWorking(session, body.Context)) throw new MarketDataException("historical_read_only", "Return to working data before recording swing elections.");
+        RequireConvention(body.Context, PhysicalGasStore.Convention);
+        var frame = Frame(session, body.Context.SnapshotId);
+        return database.WithIdentity(Profile(session), "AmendTrade", async (connection, ct) => Results.Ok(await GasSwingStore.Record(connection, database, body, frame, ct)), c.RequestAborted);
+    });
     });
 
     api.MapPost("/gas/exercise/read", (HttpContext c, GasExerciseReadRequest body) => TradingRead(c, body.Context ?? throw new MarketDataException("exercise_election", "Select a financial context."),
@@ -3112,34 +3112,34 @@ void MapPreview(RouteGroupBuilder api, PreviewDatabase database, string cookieNa
      (_, _, _) => { RequireConvention(context, TradingBlotter.Convention); return Task.FromResult<int?>(null); }, async (connection, selection, _, resolve, ct) =>
     {
         // The reader's authority on the run's own connection and epoch, checked before every frame: start and each rows frame.
-         async Task Authorize(CancellationToken ct)
-         {
-             await RequireReadAccess(connection, ct);
-             await database.RequireSignedIn(connection, ct);
-             selection.RequireSession(session);
-         }
-         var view = await resolve();
-         var value = await tradeReads.WorkspaceRun(connection, view, body.View, body.Summaries.IsDefault ? [] : body.Summaries, body.BookingCatalog == "directory", async run =>
-     {
-          positions = run.Positions;
-          var start = new System.Text.Json.Nodes.JsonObject { ["positions"] = positions };
-          await Rights(connection, start, view, selection, true, ct);
-         // Refused here, nothing has started: the refusal is an ordinary HTTP error.
-          await Authorize(ct);
-          c.Response.StatusCode = StatusCodes.Status200OK;
-          c.Response.ContentType = BlotterStreamWriter.ContentType;
-          c.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-          await c.Response.StartAsync(ct);
-          await writer.Start(start, ct);
-          var rows = await writer.Rows(run.Units(ct), positions, body.View.Mode == "trades", Authorize, ct);
-         // The rows have been sent; complete carries the rest of the report.
-          return TradingBlotter.WithoutRows(run.Finish(rows));
-      }, ct);
-         var response = JsonSerializer.SerializeToNode(value, tradingJson)!.AsObject();
-         response["blotter"]!.AsObject().Remove("holdings");
-         foreach (var json in new[] { response["catalog"]!.AsObject(), response["blotter"]!.AsObject() }) await Rights(connection, json, view, selection, json["books"] is not null, ct);
-         return (response, view);
-     }, c.RequestAborted));
+        async Task Authorize(CancellationToken ct)
+        {
+            await RequireReadAccess(connection, ct);
+            await database.RequireSignedIn(connection, ct);
+            selection.RequireSession(session);
+        }
+        var view = await resolve();
+        var value = await tradeReads.WorkspaceRun(connection, view, body.View, body.Summaries.IsDefault ? [] : body.Summaries, body.BookingCatalog == "directory", async run =>
+    {
+        positions = run.Positions;
+        var start = new System.Text.Json.Nodes.JsonObject { ["positions"] = positions };
+        await Rights(connection, start, view, selection, true, ct);
+        // Refused here, nothing has started: the refusal is an ordinary HTTP error.
+        await Authorize(ct);
+        c.Response.StatusCode = StatusCodes.Status200OK;
+        c.Response.ContentType = BlotterStreamWriter.ContentType;
+        c.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+        await c.Response.StartAsync(ct);
+        await writer.Start(start, ct);
+        var rows = await writer.Rows(run.Units(ct), positions, body.View.Mode == "trades", Authorize, ct);
+        // The rows have been sent; complete carries the rest of the report.
+        return TradingBlotter.WithoutRows(run.Finish(rows));
+    }, ct);
+        var response = JsonSerializer.SerializeToNode(value, tradingJson)!.AsObject();
+        response["blotter"]!.AsObject().Remove("holdings");
+        foreach (var json in new[] { response["catalog"]!.AsObject(), response["blotter"]!.AsObject() }) await Rights(connection, json, view, selection, json["books"] is not null, ct);
+        return (response, view);
+    }, c.RequestAborted));
         var complete = new System.Text.Json.Nodes.JsonObject { ["valued"] = positions, ["positions"] = positions };
         foreach (var name in new[] { "blotter", "summaries", "catalog" }) { var node = result[name]; result.Remove(name); complete[name] = node; }
         await writer.Complete(complete, c.RequestAborted);

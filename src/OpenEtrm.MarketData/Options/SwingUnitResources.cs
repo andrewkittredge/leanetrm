@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.Shared.Numerics;
 
 namespace OpenEtrm.MarketData.Options;
 

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using OpenEtrm.MarketData;
-using OpenEtrm.MarketData.Power;
 using OpenEtrm.MarketData.Trading;
 using OpenEtrm.Shared.Temporal;
 

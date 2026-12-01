@@ -6,7 +6,6 @@ using OpenEtrm.Automation;
 using OpenEtrm.MarketData;
 using OpenEtrm.MarketData.Risk;
 using OpenEtrm.MarketData.Trading;
-using OpenEtrm.Rates;
 
 namespace OpenEtrm.Api;
 
