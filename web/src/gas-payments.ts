@@ -110,19 +110,18 @@ export function setupGasPayments(host:HTMLElement,o:{api:Api;context:()=>Record<
   if(!slot||!allocations.length){message.textContent='Allocate the payment to at least one occurrence.';return;}
   const body={context:cloneRead(o.context()),tradeId:o.tradeId,bindingId:o.bindingId,expectedRevision:view.expectedRevision,slot:slot.slot,
    businessKey:get<HTMLInputElement>('key').value.trim(),currency:slot.currency,amount:get<HTMLInputElement>('amount').value.trim(),allocations};
-  const question=asked,epoch=generation,zone=o.zone(),reviewScope=scope();
+  const question=asked,epoch=generation,zone=o.zone();busy=true;sync();
   const current=()=>{try{return !disposed&&question===asked&&epoch===generation&&writable()&&zone===o.zone()&&JSON.stringify(body.context)===JSON.stringify(o.context());}catch{return false;}};
-  let paidAt:string;
   try{
-   paidAt=await paidTime.instant();if(!current())return;
-   const total=await o.api<Review>('gas/payments/review',{...reviewScope,amount:body.amount,allocations});
+   const paidAt=await paidTime.instant();if(!current())return;
+   const total=await o.api<Review>('gas/payments/review',{context:body.context,tradeId:body.tradeId,bindingId:body.bindingId,expectedRevision:body.expectedRevision,slot:body.slot,amount:body.amount,allocations});
    if(!current())return;
    get('sum').textContent=`Allocated ${total.allocated} of ${total.amount} ${total.currency}`;
    if(!total.balanced){message.textContent='The allocation must add up to the amount before it can be recorded.';return;}
-  }catch(error){if(current())message.textContent=String(error);return;}
-  reviewed={...body,paidAt};const review=get('reviewed');review.hidden=false;
-  review.replaceChildren(userTime(paidAt,o.zone(),`${paymentLabels.get(String(slot.slot))} · ${body.businessKey} · paid `,`\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n')));
-  confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';sync();
+   reviewed={...body,paidAt};const review=get('reviewed');review.hidden=false;
+   review.replaceChildren(userTime(paidAt,o.zone(),`${paymentLabels.get(String(slot.slot))} · ${body.businessKey} · paid `,`\nAmount ${body.amount} ${slot.currency}\n`+allocations.map(a=>`Occurrence ${a.occurrence}: ${a.amount}`).join('\n')));
+   confirm.textContent='Record reviewed payment';confirm.hidden=false;message.textContent='Review the amount and allocation, then record.';
+  }catch(error){if(current())message.textContent=String(error);}finally{busy=false;if(!disposed)sync();}
  };
  confirm.onclick=()=>{
   if(!reviewed||!writable()||busy||!workflow||workflow.busy())return;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {commissionCell,commissionFacts,commissionRows,commissionStripItems,determinable} from '../dist/execution-commissions.js';
+import {brokerRows} from '../dist/execution-brokers.js';
 
 const fee=(status,reason)=>({kind:'clearing_commission',status,reason});
 
@@ -15,6 +16,15 @@ test('Determine commissions is offered for a fee not yet determined or one no ro
 test('a per-notional fee without a positive notional in its row\'s currency says why it is unassessed',()=>{
  assert.deepEqual(commissionRows([fee('unassessed','notional_unavailable')]),
   [['Clearing commission','Unassessed · its per-notional row needs a positive notional in the row\'s currency']]);
+});
+
+
+test('retained broker detail names are readable while their exact references stay unchanged',()=>{
+ const state={clearingBroker:{id:'clearing',revision:1,code:'clearing_code',name:'Clearing_broker'},
+  executingBroker:{id:'executing',revision:2,code:'executing_code',name:'Executing_broker'},positionEffect:'open'};
+ const retained=structuredClone(state);
+ assert.deepEqual(brokerRows(state),[['Clearing broker','Clearing Broker'],['Executing broker','Executing Broker'],['Position effect','Open']]);
+ assert.deepEqual(state,retained);
 });
 
 // D496: a trade's commission line and the Blotter's totals, worded from the backend's exact amounts. A plain formatter keeps

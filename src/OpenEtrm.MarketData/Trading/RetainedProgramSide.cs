@@ -224,7 +224,7 @@ public sealed record RetainedProgramValuation : SideValuation
         var factor = new SignedRatio(scale.ScaledValue, ExactDecimal.WorkingScale) * coefficient;
         var rows = PhysicalLifecycle.Scale(Lifecycle, factor).Rows;
         return SideScheduleSnapshot.FromLifecycle(SideId, Snapshot.Id, ViewInput(SideId.ToString(), scale, coefficient, []),
-            rows, ImmutableDictionary<int, ExactMoney>.Empty, boundary);
+            rows, ImmutableDictionary<int, ExactMoney>.Empty, boundary, Context.RetainedPrograms?.Cash?.Coverage);
     }
 }
 

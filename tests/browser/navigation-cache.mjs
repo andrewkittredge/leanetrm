@@ -32,6 +32,9 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     await check('returning to an unchanged Blotter keeps its selected position and detail tab',
       "document.querySelector('#desk-positions .standard-data-grid')===window.__retainedBlotterGrid&&document.querySelector('#desk-positions .standard-data-grid').dataset.selectedRow===window.__retainedPosition&&document.querySelector('#position-details-tabs-history')?.getAttribute('aria-selected')==='true'&&!!document.querySelector('#position-details-view .side-panel-section')");
     await set('#blotter-name','Synthetic retained desk');await evaluate("document.querySelector('#blotter-sidebar').checked=true");await click('#blotter-save');await wait("document.querySelector('#futures-page').dataset.pricingState==='complete'&&"+idle);
+    await check('saving the retained Blotter view succeeds with every displayed grid field',
+      "document.querySelector('#error').hidden&&!!document.querySelector('#nav-blotter-views button[aria-label=\"Blotter view · Synthetic retained desk\"]')",
+      "({error:document.querySelector('#error').textContent,views:document.querySelector('#nav-blotter-views').textContent})");
     await click('#blotter-risk');await wait("!document.querySelector('#risk-fields').disabled");
     await click('input[name=risk-choice][value=held]');
     const sizes=await evaluate("document.querySelectorAll('#risk-sizes input').length");

@@ -151,16 +151,17 @@ public sealed partial class FuturesStore
         // reconcile even after a newer revision, without rerunning a stale plan.
         TradeAnnotations.RequireServerFacts(body.ExecutedAt,body.TraderId,body.TraderRevision,body.TradeDate);
         Convention(body.Convention);
-        await using var command=ScheduleStore.Command(connection,
+        var brokers=Brokers(body);
+        await using var command=brokers.Command(connection,
+            "SELECT security.amend_futures_with_parties($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::numeric,$13::numeric,$14,$15,$16,$17,$18,$19,$20::jsonb)::text",
             "SELECT security.amend_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::numeric,$13::numeric,$14,$15,$16,$17,$18,$19,$20::jsonb,$21::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.TradeId,body.ExpectedRevision,body.BookId,data.DefinitionRevision.RevisionId,Text(body.Curve),body.ContractId,
             frame.At,SchedulePreview.ParseAt(body.EffectiveAt),DBNull.Value,ExactDecimal.Parse(Text(body.Lots)).ToString(),
-            ExactDecimal.Parse(Text(body.ExecutionPrice)).ToString(),Text(body.Reason).Trim(),body.Convention!,body.AmendmentConvention??"",DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),
-            Brokers(body).Json());
+            ExactDecimal.Parse(Text(body.ExecutionPrice)).ToString(),Text(body.Reason).Trim(),body.Convention!,body.AmendmentConvention??"",DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
         if(body.KnowledgeMode!="current")throw Error("futures_amendment","Amendments require current working data.");
         var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
         // The amendment reverses earlier fees and determines the new revision's, in the same transaction.
-        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Amendment,ct);
+        if(!brokers.IsAbsent)await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,body.TradeId,CommissionDeterminations.Amendment,ct);
         return outcome;
     }
 }
