@@ -9923,37 +9923,52 @@ cent and one tick of a cent are the same shock. A per-object choice between
 central and one-sided differences: the derivative policy's half, nominal and
 double central steps are a run's numerical policy, not a curve's.
 
-## D504 — A close can size its risk bumps by each curve's default shock
+## D504 — Existing-close risk can size its bumps by each curve's default shock
 
-Extends D502. Existing-close risk jobs and generated pilot closes sized every
-factor's symmetric bump as a number of its quote's trading ticks
-(`bumpBasis: trading_tick`, `bumpTicks` 1 to 100). Their valuation policy can now
-state `bumpBasis: curve_default` with `bumpTicks: null` instead: each factor is
-bumped by the default shock the curves publishing its quote give it at the
-close's context and knowledge cutoff, resolved by the same rule as the risk
-catalog's offered sizes (D502). The policy keeps its nine fields; each basis
+Extends D502. Existing-close risk jobs sized every factor's symmetric bump as a
+number of its quote's trading ticks (`bumpBasis: trading_tick`, `bumpTicks` 1 to
+100). Their valuation policy can now state `bumpBasis: curve_default` with
+`bumpTicks: null` instead: each factor is bumped by the default shock the curves
+publishing its quote give it at the close's context and knowledge cutoff,
+resolved by the same rule as the risk catalog's offered sizes (D502). The policy
+keeps its nine fields and must state `bumpTicks`, null for this basis; each basis
 states exactly its own terms.
 
-A close that selects curve defaults is refused with `close_risk_shock_defaults`,
-naming every factor without a single default and why, before anything is stored.
-It never sizes such a factor by ticks or any other value. An existing-close job
-pins each factor's resolved size when it is created, and its worker resolves the
-sizes again at the same retained context and refuses a run whose sizes differ,
-as it does for every other pin. A generated pilot close resolves them at each
-generated close. Both run under the automation worker's runtime login with the
-job's market context bound, so they read defaults through the ordinary read
-operation; the separate risk-job worker still does not.
+A job that selects curve defaults is refused with `close_risk_shock_defaults`,
+naming every factor without a single default and why, before anything is
+stored. It never sizes such a factor by ticks or any other value. The job pins
+each factor's resolved size when it is created, and its worker resolves the sizes
+again at the same retained context and refuses a run whose sizes differ, as it
+does for every other pin. The worker runs under the automation runtime login
+with the job's market context bound and reads defaults through the ordinary read
+operation; the separate risk-job worker still does not read them.
 
-The Risk view's curve-default table can record a first default, in a number of
-trading ticks the person enters with a reason, for every curve its targets are
-priced from that has never stated one, from each curve's start. Custom curves
-need an amount and are only named. `tools/curve_shock_backfill.py` does the same
-against a preview, and the interactive standard preview records one-tick
-defaults for its held seeded curves as an explicit synthetic demo policy.
+Only existing-close risk admits the basis. Generated pilot closes size their
+factors in a preflight and again in their report, at a later context, and pin
+no sizes between the two, so a revision recorded in between could change or
+refuse the report after the close is published; they keep trading ticks until
+they pin their sizes. Interactive risk, risk jobs and other consumers that carry
+the policy while a request states every size refuse the basis too.
+
+`POST /api/curve-shock-defaults/record-first` records, in one transaction, a
+first default of a stated number of trading ticks, from each curve's start and
+with a stated reason, for every stated curve that has never had a revision. A
+curve with revisions keeps its own history, and a custom curve, which needs an
+amount, is only named. Without `record` it returns exactly which curves it would
+record, keep and leave; each curve's command takes an identity derived from the
+request's, so a retry returns the first outcome and a changed retry conflicts.
+The Risk view's curve-default table reviews and then records the curves its
+targets are priced from that state no default, `tools/curve_shock_backfill.py`
+calls the same operation against a preview, and the interactive standard preview
+records one-tick defaults for its held seeded curves as an explicit synthetic
+demo policy.
 
 Rejected. Running a close with the factors that have defaults and listing the
 others: a close report that silently omits factors is incomplete in a way its
 totals do not show. Falling back to trading ticks for a factor without a default:
-the size would be one nobody stated. Backfilling defaults in a migration: a
-default is a dated fact with an author, a reason and a knowledge time, and a
-migration would invent all three.
+the size would be one nobody stated. Admitting the basis for generated pilot
+closes before they pin sizes across their phases. Recording first defaults one
+command at a time from the browser: the rule of which curves to record belongs to
+the server, and a partial loop leaves no single outcome. Backfilling defaults in a
+migration: a default is a dated fact with an author, a reason and a knowledge
+time, and a migration would invent all three.

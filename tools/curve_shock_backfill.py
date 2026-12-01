@@ -1,7 +1,7 @@
-"""D502: record a first default price shock, in trading ticks, for each curve that the selected books' risk targets are priced
-from and that has never stated one. It uses the same authorized operations as the Risk view's Record these defaults action: the
-risk catalog names the curves, and each default is recorded from the curve's start with the stated reason. Custom curves need an
-absolute amount and are only listed. Without --record it lists what it would record and changes nothing."""
+"""D504: record a first default price shock, in trading ticks, for each curve that the selected books' risk targets are priced
+from and that has never stated one. It calls the same operation as the Risk view's Record these defaults action: the risk catalog
+names the curves, and curve-shock-defaults/record-first records each from the curve's start with the stated reason, all or none.
+Custom curves need an absolute amount and are only listed. Without --record it lists what it would record and changes nothing."""
 import argparse
 from uuid import uuid4
 
@@ -9,42 +9,28 @@ from preview_client import PreviewClient
 
 
 def missing_owners(catalog):
-    """The catalog's source curves that state no default, each once: those ticks can size, and custom curves apart."""
-    seen, ticked, custom = set(), [], []
+    """The catalog's source curves that state no default, each once. The server decides what each one gets."""
+    seen, owners = set(), []
     for target in catalog['scenarioTargets']:
         for source in target['shockDefault']['sources']:
             key = repr(sorted(source['owner'].items()))
-            if source['default'] is not None or key in seen:
-                continue
-            seen.add(key)
-            (custom if source['owner']['kind'] == 'custom_curve' else ticked).append(source['owner'])
-    return ticked, custom
+            if source['default'] is None and key not in seen:
+                seen.add(key); owners.append(source['owner'])
+    return owners
 
 
 def backfill(url, snapshot_id, ticks, reason, record, books=(), reader='risk', writer='approver'):
-    if not isinstance(ticks, int) or not 1 <= ticks <= 1000:
-        raise ValueError('State a whole number of trading ticks from 1 to 1000.')
-    if not reason.strip():
-        raise ValueError('State why these defaults apply.')
     def client(profile):
         value = PreviewClient(url); value.bootstrap(); value.call('profile', {'profile': profile}); return value
     catalog = client(reader).call('portfolio/risk/catalog', {'context': {'snapshotId': snapshot_id, 'convention': 'trading_workspace_v1',
                                                                         'knowledgeMode': 'current'}, 'bookIds': list(books), 'portfolioIds': []})
-    ticked, custom = missing_owners(catalog)
-    recorded, kept = [], []
-    if ticked:
-        publisher = client(writer)
-        opened = publisher.call('curve-shock-defaults/setup', {'snapshotId': snapshot_id, 'owners': ticked})
-        for state in opened['states']:
-            # A curve with any revision keeps its own history; only one with none gets a first default from its start.
-            if state['headRevision'] != 0:
-                kept.append(state['owner']); continue
-            if record:
-                publisher.call('curve-shock-defaults/record', {'context': opened['context'], 'asOf': opened['asOf'], 'command': {
-                    'requestId': str(uuid4()), 'owner': state['owner'], 'expectedRevision': 0,
-                    'default': {'basis': 'trading_ticks', 'amount': None, 'ticks': ticks}, 'effectiveAt': None, 'reason': reason.strip()}})
-            recorded.append(state['owner'])
-    return {'recorded' if record else 'wouldRecord': recorded, 'keptWithRevisions': kept, 'customNeedingAmount': custom}
+    owners = missing_owners(catalog)
+    if not owners:
+        return {'recorded' if record else 'wouldRecord': [], 'keptWithRevisions': [], 'customNeedingAmount': []}
+    # One operation decides, records all or none and returns the exact curves (D504); the same request identity replays it.
+    result = client(writer).call('curve-shock-defaults/record-first', {'requestId': str(uuid4()), 'snapshotId': snapshot_id, 'owners': owners,
+                                                                    'ticks': ticks, 'reason': reason, 'record': record})
+    return {key: result[key] for key in ('recorded' if record else 'wouldRecord', 'keptWithRevisions', 'customNeedingAmount')}
 
 
 def main():
@@ -60,7 +46,7 @@ def main():
     for key, owners in result.items():
         print(f'{key}: {len(owners)}')
         for owner in owners:
-            print('  ' + (owner['curve']['code'] if owner['kind'] == 'native_curve' else f"{owner['kind']} {owner.get('definitionId') or owner.get('curveId')} v{owner['version']}"))
+            print('  ' + owner['label'])
 
 
 if __name__ == '__main__':

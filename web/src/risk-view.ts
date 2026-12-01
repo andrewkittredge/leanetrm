@@ -282,29 +282,37 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
   function drawBackfill(targets:ScenarioTarget[]){
     const host=get('risk-defaults-backfill');let missing:ReturnType<typeof ownersWithoutDefault>;
     try{missing=ownersWithoutDefault(targets);}catch{host.hidden=true;return;}
-    host.hidden=!missing.ticked.length&&!missing.custom.length;
+    host.hidden=!missing.ticked.length&&!missing.custom.length;backfill=undefined;
     const custom=missing.custom.length?` ${plural(missing.custom.length,'custom curve')} also need${missing.custom.length===1?'s':''} an absolute amount: open ${missing.custom.length===1?'its':'their'} row to state it.`:'';
     get('risk-defaults-missing').textContent=missing.ticked.length
-      ?`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. Record one for each, in trading ticks, from each curve's start.${custom}`:custom.trim();
-    for(const id of ['risk-defaults-ticks','risk-defaults-reason','risk-defaults-record'])get(id).hidden=!missing.ticked.length;
-    get('risk-defaults-record').onclick=()=>void options.act(()=>recordMissing(missing.ticked));
+      ?`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. Review a first default for each, in trading ticks, from each curve's start.${custom}`:custom.trim();
+    get('risk-defaults-entry').hidden=!missing.ticked.length;get('risk-defaults-preview').hidden=true;get('risk-defaults-backfill-status').textContent='';
+    get('risk-defaults-review').onclick=()=>void options.act(()=>reviewMissing(missing.ticked));
+    get('risk-defaults-record').onclick=()=>void options.act(recordMissing);
   }
-  async function recordMissing(owners:ShockOwner[]){
-    const snapshot=(scope?.context as {snapshotId?:string}|undefined)?.snapshotId,ticks=get<HTMLInputElement>('risk-defaults-ticks').value.trim(),reason=get<HTMLInputElement>('risk-defaults-reason').value.trim();
+  /** The server says exactly which curves the command records; the same request identity then records them, or returns its first outcome. */
+  let backfill:{body:Record<string,unknown>}|undefined;
+  type FirstDefaults={recorded:{label:string}[];wouldRecord:{label:string}[];keptWithRevisions:{label:string}[];customNeedingAmount:{label:string}[]};
+  async function reviewMissing(owners:ShockOwner[]){
+    const snapshot=(scope?.context as {snapshotId?:string}|undefined)?.snapshotId;
     if(!snapshot||!owners.length)throw Error('Read the risk catalog for the selected scope first.');
-    if(!/^[1-9][0-9]{0,3}$/.test(ticks))throw Error('Enter the whole number of trading ticks each default states.');
-    if(!reason)throw Error('State why these defaults apply.');
-    const setup=await options.api<{context:unknown;asOf:string;canEdit:boolean;states:{owner:ShockOwner;headRevision:number}[]}>('curve-shock-defaults/setup',{snapshotId:snapshot,owners});
-    if(!setup.canEdit)throw Error('Recording defaults requires authority to publish market definitions, in a working view.');
-    // A curve with any revision already has its own history; only those with none get a first default from their start.
-    const fresh=setup.states.filter(state=>state.headRevision===0);let recorded=0;
-    for(const state of fresh){
-      await options.api('curve-shock-defaults/record',{context:setup.context,asOf:setup.asOf,command:{requestId:crypto.randomUUID(),owner:state.owner,expectedRevision:0,
-        default:{basis:'trading_ticks',amount:null,ticks:Number(ticks)},effectiveAt:null,reason}});
-      recorded++;
-    }
-    const skipped=setup.states.length-fresh.length;
-    get('risk-defaults-backfill-status').textContent=`Recorded ${plural(recorded,'default')} of ${plural(Number(ticks),'trading tick')}.${skipped?` ${plural(skipped,'curve')} already ${skipped===1?'has':'have'} revisions and ${skipped===1?'was':'were'} left as ${skipped===1?'it is':'they are'}.`:''} This setup was read before them: read the books again to run with them.`;
+    const body={requestId:crypto.randomUUID(),snapshotId:snapshot,owners,ticks:Number(get<HTMLInputElement>('risk-defaults-ticks').value),
+      reason:get<HTMLInputElement>('risk-defaults-reason').value};
+    const preview=await options.api<FirstDefaults>('curve-shock-defaults/record-first',{...body,record:false});
+    backfill={body};
+    const rows=[...preview.wouldRecord.map(o=>[o.label,'Records the first default']),...preview.keptWithRevisions.map(o=>[o.label,'Keeps its own revisions']),
+      ...preview.customNeedingAmount.map(o=>[o.label,'Needs an absolute amount'])];
+    const table=get('risk-defaults-preview-table');table.replaceChildren();
+    renderDataGrid(table,'risk-defaults-preview','preview',['Curve','Outcome'],rows.map(r=>r.map(publicText)),[],()=>false,
+      {keys:['curve','outcome'],layout:emptyGridLayout(),onLayout(){},pageSize:25});
+    get('risk-defaults-preview').hidden=false;get<HTMLButtonElement>('risk-defaults-record').disabled=!preview.wouldRecord.length;
+    get('risk-defaults-record').textContent=`Record ${plural(preview.wouldRecord.length,'default')}`;
+  }
+  async function recordMissing(){
+    if(!backfill)throw Error('Review these defaults first.');
+    const result=await options.api<FirstDefaults>('curve-shock-defaults/record-first',{...backfill.body,record:true});
+    get('risk-defaults-preview').hidden=true;backfill=undefined;
+    get('risk-defaults-backfill-status').textContent=`Recorded ${plural(result.recorded.length,'first default')}. This setup was read before them: read the books again to run with them.`;
   }
   /** The default of each curve that publishes a target, and, with publishing authority, its next revision. A run reads it at a later close. */
   async function openDefaults(target:ScenarioTarget){

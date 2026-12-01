@@ -374,8 +374,8 @@ statement reconciliation and financial-accounting work for each.
   definitions and custom curves are published with one; seeded curves receive one
   by dated revision. The risk catalog states each target's default or why it has
   none, and the Risk view's presets can run with them while every request still
-  states its sizes. Existing-close and generated pilot-close risk can size each factor by
-  its curves' default and refuse a close with a factor that has none (D504). Volatility
+  states its sizes. Existing-close risk can size each factor by its curves' default and
+  refuses a job with a factor that has none (D504). Generated pilot closes, volatility
   and rate defaults are not yet covered. See
   [curve shock defaults](docs/risk-engine.md#curve-shock-defaults-d502).
 - **Joint stresses and cross-gamma:** named scenarios move multiple factors

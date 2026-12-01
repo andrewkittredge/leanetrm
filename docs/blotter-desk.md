@@ -323,10 +323,11 @@ Decided by the owner:
   used are prefilled visibly. **Curve default shocks at this close** lists each
   target with its default or why it has none; opening a row shows each source
   curve's revisions and, with publishing authority, records the next one, which
-  a later read of the books offers. **Record these defaults** records a first
-  default, in the trading ticks and with the reason entered, for every curve the
-  targets are priced from that has never stated one, from each curve's start
-  (D504); custom curves need an amount and are only named.
+  a later read of the books offers. **Review these defaults** asks the server
+  which curves the targets are priced from have never stated a default, and
+  **Record** then records a first default for each, in the trading ticks and with
+  the reason entered, from each curve's start, all or none (D504); a curve with
+  revisions keeps them, and custom curves need an amount and are only named.
 - More than 16 shocked factors exceed one holdings-detail request. The run is
   split into requests of at most 16 factors, all pinned to the same retained
   context. A queued run submits one job per part. The run bar shows the parts

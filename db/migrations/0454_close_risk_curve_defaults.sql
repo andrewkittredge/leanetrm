@@ -1,6 +1,7 @@
--- D504: a close sizes each factor's symmetric bump by a number of trading ticks, or by the default shock its curves give it
--- at the close (D502), stated with no tick count. The managed operation resolves and pins each factor's size; a factor without
--- one refuses the job before anything is stored. Existing profiles keep their tick policies.
+-- D504: an existing-close risk job sizes each factor's symmetric bump by a number of trading ticks, or by the default shock its
+-- curves give it at the close (D502), stated with no tick count. The managed operation resolves and pins each factor's size; a
+-- factor without one refuses the job before anything is stored. Existing profiles keep their tick policies, and generated pilot
+-- closes, which pin no sizes across their phases, keep trading ticks.
 BEGIN;
 SET LOCAL search_path=pg_catalog;
 SET LOCAL lock_timeout='5s';
@@ -14,21 +15,7 @@ DO $guard$ DECLARE p pg_proc;BEGIN
   OR NOT p.prosecdef OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog']
   OR p.proisstrict OR p.proleakproof OR p.provolatile<>'v' OR p.proparallel<>'u'
  THEN RAISE EXCEPTION 'close_risk_curve_default_upgrade: unexpected helper %',p.oid::regprocedure;END IF;
- IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='automation.pilot_close_profiles'::regclass AND conname='pilot_close_profiles_valuation_policy_check')
- THEN RAISE EXCEPTION 'close_risk_curve_default_upgrade: unexpected pilot profile constraint';END IF;
 END$guard$;
-
--- A generated pilot close states the same nine policy fields; its bump basis states exactly its own terms.
-ALTER TABLE automation.pilot_close_profiles DROP CONSTRAINT pilot_close_profiles_valuation_policy_check;
-ALTER TABLE automation.pilot_close_profiles ADD CONSTRAINT pilot_close_profiles_valuation_policy_check CHECK(jsonb_typeof(valuation_policy)='object'
-  AND valuation_policy-ARRAY['curveNumericalPolicy','riskNumericalPolicy','futuresConvention','swapConvention','rateNumericalPolicy','discountInterpolationPolicy','bumpConvention','bumpBasis','bumpTicks']='{}'::jsonb
-  AND valuation_policy ?& ARRAY['curveNumericalPolicy','riskNumericalPolicy','futuresConvention','swapConvention','rateNumericalPolicy','discountInterpolationPolicy','bumpConvention','bumpBasis','bumpTicks']
-  AND jsonb_typeof(valuation_policy->'curveNumericalPolicy')='string' AND jsonb_typeof(valuation_policy->'riskNumericalPolicy')='string'
-  AND jsonb_typeof(valuation_policy->'futuresConvention')='string' AND jsonb_typeof(valuation_policy->'swapConvention')='string'
-  AND jsonb_typeof(valuation_policy->'rateNumericalPolicy')='string' AND jsonb_typeof(valuation_policy->'discountInterpolationPolicy')='string'
-  AND jsonb_typeof(valuation_policy->'bumpConvention')='string'
-  AND(valuation_policy->>'bumpBasis'='trading_tick' AND jsonb_typeof(valuation_policy->'bumpTicks')='number'
-   OR valuation_policy->>'bumpBasis'='curve_default' AND jsonb_typeof(valuation_policy->'bumpTicks')='null'));
 
 -- An existing-close risk job admits either basis with exactly its own terms; the rest of the operation is unchanged.
 CREATE OR REPLACE FUNCTION automation.create_close_risk_job(request jsonb, context uuid, factors jsonb, declared_rows bigint, declared_row_scenarios bigint)

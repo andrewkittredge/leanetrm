@@ -81,8 +81,6 @@ public static class PilotCloseJobs
                 calendarPolicy=new[]{Choice("every_utc_calendar_day_v1","Every UTC calendar day — simulation, not an exchange calendar")},
                 closePolicy=new[]{Choice("utc_due_instant_v1","Scheduled UTC due instant")}},
             valuationPolicyChoices=new[]{new{value="mixed_futures_swaps_exact_v1",label="Futures execution P&L and swap PV; exact shared-scenario risk",policy=QualifiedPolicy}},
-            // D504: each factor's bump is a number of its quote's trading ticks or its curves' default shock at the close.
-            bumpBases=new[]{Choice(PortfolioValuation.TradingTickBasis,"A number of each quote's trading ticks"),Choice(PortfolioValuation.CurveDefaultBasis,"Each curve's default price shock")},
             scheduleChoices=new[]{new{value="once",label="Once",intervalSeconds=(int?)null},new{value="daily",label="Every UTC calendar day",intervalSeconds=(int?)86400}},
             schedulePolicy=new{timeZone="UTC",misfire="run_once",overlap="forbid"},
             fields=new{seed=new{minimum=0,maximum=int.MaxValue},maximumTicks=new{minimum=1,maximum=PilotMarkGenerator.MaximumTickMove},bumpTicks=new{minimum=1,maximum=100},

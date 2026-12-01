@@ -78,11 +78,18 @@ internal static class CurveShockSizing
                 factor.TradingTick*ExactDecimal.Parse(policy.BumpTicks!.Value.ToString(CultureInfo.InvariantCulture))))];
         var offers=await Offers(database,connection,prepared,at,axes,ct);
         var unsized=axes.Where(axis=>offers[axis.Id].Status!=CurveShockResolution.Configured)
-            .Select(axis=>$"{axis.Label} ({offers[axis.Id].Reason})").ToArray();
+            .Select(axis=>$"{axis.Label} ({Unsized(offers[axis.Id])})").ToArray();
         if(unsized.Length>0)
             throw new MarketDataException("close_risk_shock_defaults",
                 $"{unsized.Length} factor{(unsized.Length==1?" has":"s have")} no single curve default shock at this close: {string.Join("; ",unsized.Take(50))}"+
                 (unsized.Length>50?$"; and {unsized.Length-50} more":"")+". Record their curves' defaults, or select a number of trading ticks.");
         return [..axes.Select(axis=>new PortfolioCurveBump(axis,ExactDecimal.Parse(offers[axis.Id].Size!)))];
     }
+    // Why a close cannot size a factor, in the close's terms: it takes no entered size.
+    private static string Unsized(ShockDefaultOffer offer)=>offer.Status switch
+    {
+        CurveShockResolution.Missing=>offer.Sources.All(s=>s.Default is null)?"its curve has no default":"not every curve publishing it has a default",
+        CurveShockResolution.Conflict=>"its curves' defaults give different sizes",
+        _=>"its curves state ticks but it has no single trading tick"
+    };
 }
