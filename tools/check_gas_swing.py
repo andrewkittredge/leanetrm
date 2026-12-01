@@ -141,6 +141,10 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         error = client.call('gas/composition/book',invalid,expected=422)
         assert (error.get('code'),error.get('side'),error.get('field'))==('gas_composition_input',source['code'],'delivery_point'),error
         staged_booking(query,manifest,body,invalid,'gas_composition_input',fields=dict(side=source['code'],field='delivery_point'))
+    # D501: a cut swing period's statement belongs to a running amendment; the native writer refuses one on a new booking.
+    for key,stated,field in (('swingRights',[{**right,'firstPeriod':dict(totalMinimum='2900',totalMaximum='3100')}],'firstPeriod'),
+                             ('keptSwingPeriod',dict(periodFrom='2021-01-31',totalMinimum='1'),'keptSwingPeriod')):
+        staged_booking(query,manifest,body,{**body,'operationId':str(uuid4()),key:stated},'gas_amendment_swing_split',fields=dict(field=field))
     first = date(2021, 1, 31)
     assert terms(saved) == [dict(ordinal=0, physical_slot=0, slots=[0, 1], holder='us',
         daily_minimum=[7,10], daily_maximum=[11,10], planning_step=[1,10], total_minimum=[3,1], total_maximum=[31,10],

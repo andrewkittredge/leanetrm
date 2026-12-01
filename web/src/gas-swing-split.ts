@@ -6,7 +6,7 @@ export type SwingCut={periodFrom:string;periodThrough:string;keptDays:number;per
 export type SwingShareField='totalMinimum'|'totalMaximum'|'changeCount';
 export type SwingShares=Partial<Record<SwingShareField,string>>;
 export type SwingSplitRead={cut:SwingCut|null;kept:SwingShareField[];successor:SwingShareField[];
- suggestion:{kept:SwingShares;successor:SwingShares|null}|null};
+ suggestion:{kept:SwingShares|null;successor:SwingShares|null;belowStep:('kept'|'successor')[]}|null};
 export type SwingSplitEntry={kept:SwingShares;successor:SwingShares};
 
 const labels:Record<SwingShareField,string>={totalMinimum:'Minimum total',totalMaximum:'Maximum total',changeCount:'Changed days'};
@@ -28,10 +28,16 @@ export function suggestedEntry(read:SwingSplitRead,entry:SwingSplitEntry):SwingS
  return {kept:fill(read.kept,entry.kept,read.suggestion?.kept),successor:fill(read.successor,entry.successor,read.suggestion?.successor)};
 }
 
+/** The split section, or the backend's reason when the cut period could not be read. */
 export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry:SwingSplitEntry,quantityUnit:string|null,
- on:{edit:(part:'kept'|'successor',field:SwingShareField,value:string)=>void;suggest:()=>void},disabled:boolean){
+ on:{edit:(part:'kept'|'successor',field:SwingShareField,value:string)=>void;suggest:()=>void},disabled:boolean,refusal:string|null=null){
  const cut=read?.cut;
- host.hidden=!cut;host.replaceChildren();
+ host.hidden=!cut&&!refusal;host.replaceChildren();
+ if(refusal&&!cut){
+  const note=document.createElement('p');note.className='side-panel-status side-panel-error';note.setAttribute('role','alert');
+  note.dataset.role='swing-split-refusal';note.textContent=`The daily quantity limits at the effective day could not be read: ${refusal}`;
+  host.append(note);return;
+ }
  if(!cut||!read)return;
  const heading=document.createElement('h3');heading.textContent='Daily quantity limits cut by the effective day';
  const unit=quantityUnit?` ${quantityUnit}`:'';
@@ -63,5 +69,11 @@ export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry
   const note=document.createElement('p');note.className='side-panel-status';
   note.textContent='The suggestion fills the totals for review, the kept share rounded half-even to 18 places and the remainder on the new terms. Changed days are always entered.';
   host.append(suggest,note);
+  if(read.suggestion.belowStep.length){
+   const step=document.createElement('p');step.className='side-panel-status';step.dataset.role='swing-split-below-step';
+   step.textContent=`No pro rata totals are suggested for ${read.suggestion.belowStep.map(part=>part==='kept'?'the kept terms':'the new terms').join(' or ')}: `+
+    'rounded, their minimum and maximum would be less than one planning step apart. Enter those totals.';
+   host.append(step);
+  }
  }
 }

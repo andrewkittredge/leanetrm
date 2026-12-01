@@ -9851,9 +9851,11 @@ restated right (`firstPeriod`) when that right limits delivery months and its
 swing source starts inside the cut period after the first day of a month; a
 successor limiting its whole term states its share through its own term limits.
 A successor may restate the right in another shape, another limit period, total
-basis or coupling, and its own limits then apply. A statement belongs only to a
-running amendment that cuts such a period: a new booking or a whole replacement
-carrying one refuses. A per-day total is the contract's daily
+basis or coupling, and its own limits then apply. When an earlier amendment
+already cut the period at the same effective day, the binding it kept keeps its
+share and states nothing; only the new successor states its first period. A
+statement belongs only to a running amendment that cuts such a period: a new
+booking, its preview or a whole replacement carrying one refuses. A per-day total is the contract's daily
 figure times the gas days a binding holds of the period, so it is never stated;
 a changed-day count always is. A missing, unexpected or malformed statement
 refuses with `gas_amendment_swing_split`, naming its field, as do paired totals
@@ -9889,8 +9891,12 @@ in proportion to its gas days of the period, rounded half-even to the 18-place
 wire precision, with the remainder on the successor. The successor's remainder
 is suggested only when its right limits the period as the cut right does and its
 swing source holds every day of the period after the kept ones; otherwise a
-remaining-term total would fill a partial-month field. It records nothing and
-never suggests a changed-day count. The ticket shows that period, a field for
+remaining-term total would fill a partial-month field. Rounded shares of totals
+close together can be less than one planning step apart, which a statement may
+not be: that side then gets no suggestion and is named in `belowStep`; nothing
+is adjusted. Where the period was already cut at the effective day there is no
+total to divide and no suggestion. It records nothing and never suggests a
+changed-day count. The ticket shows that period, a field for
 each statement and a button that fills the suggested totals for review; the
 amendment carries what the person enters (`swingSplit`).
 

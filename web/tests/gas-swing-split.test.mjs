@@ -6,7 +6,7 @@ const cut={periodFrom:'2041-01-01',periodThrough:'2041-01-31',keptDays:15,period
  totalMinimum:'29000',totalMaximum:'32000',changeCount:10};
 const read={cut,kept:['totalMinimum','totalMaximum','changeCount'],successor:['totalMaximum','changeCount'],
  suggestion:{kept:{totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},
-  successor:{totalMinimum:'14967.741935483870967742',totalMaximum:'16516.129032258064516129'}}};
+  successor:{totalMinimum:'14967.741935483870967742',totalMaximum:'16516.129032258064516129'},belowStep:[]}};
 
 test('nothing is stated when the effective day cuts no coupled swing period',()=>{
  assert.deepEqual(swingSplitTerms(null,{kept:{changeCount:'3'},successor:{}}),{});
@@ -29,4 +29,9 @@ test('the suggestion fills the shown totals as the backend gave them and leaves 
 test('a successor share the backend does not suggest is left as typed',()=>{
  assert.deepEqual(suggestedEntry({...read,suggestion:{kept:read.suggestion.kept,successor:null}},{kept:{},successor:{totalMaximum:'2'}}),
   {kept:{totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},successor:{totalMaximum:'2'}});
+});
+
+test('a side whose suggested totals would span less than one planning step is left as typed',()=>{
+ assert.deepEqual(suggestedEntry({...read,suggestion:{kept:null,successor:null,belowStep:['kept','successor']}},{kept:{totalMinimum:'1'},successor:{}}),
+  {kept:{totalMinimum:'1'},successor:{}});
 });

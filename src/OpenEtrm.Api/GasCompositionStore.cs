@@ -587,6 +587,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   }
   if(body.PreviewContextId is not null)throw Invalid("A preview cutoff requires an explicit saved trade.");
   if(body.TradeId is not null)await GasAmendments.Require(c,database.Manifest.CatalogId,body,frame.At,ct);
+  else GasAmendments.RequireNoSwingStatement(body);
   await RequireSetup(c,data,body,ct);var d=await Resolve(c,data,body,frame.At,ct);
   var contract=ticket&&d.Instrument.QuantityRight is {} swing?GasSwingTicket.Projection(data,body,d.Members,swing):null;
   try
@@ -634,9 +635,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
  // A new trade names no amended trade; the ticket and the administrator in-term load both book new trades only.
  internal static void RequireNewTrade(GasCompositionRequest body)
  {if(body.TradeId is not null||body.ExpectedRevision is not null||body.BindingId is not null||body.Reason is not null||body.AmendmentPolicy is not null||body.EffectiveDay is not null||body.PreviewTradeId is not null||body.PreviewContextId is not null)throw Invalid("Use the explicit gas amendment operation to amend a trade.");
-  // A swing period's stated limits belong to a running amendment that cuts it (D501).
-  if(body.KeptSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
-   throw new MarketDataException("gas_amendment_swing_split",GasAmendments.Message("gas_amendment_swing_split")!);}
+  GasAmendments.RequireNoSwingStatement(body);}
  // Books, amends or (inTerm) loads one composition as the profile's identity: staging, locking and publication are
  // idempotent by operation id (D238), so a retried operation receives its first outcome.
  internal async Task<JsonElement> Book(string profile,InputFrame frame,GasCompositionRequest body,bool inTerm,CancellationToken ct,DateTimeOffset? sessionEnds=null)

@@ -10,8 +10,8 @@ D501 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
 its days of the period, which its elections and valuation use, and the backend
 suggests the totals pro rata by gas days for review. A per-day total needs no
-statement. Remaining: a budget shared across bindings, and dividing an exercise
-group.
+statement. Remaining: a budget shared across bindings, a share of a term whose successor
+runs past its end, and dividing an exercise group.
 
 ## Front-to-back coverage work
 

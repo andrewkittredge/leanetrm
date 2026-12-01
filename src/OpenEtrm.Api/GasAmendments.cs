@@ -102,6 +102,12 @@ internal static class GasAmendments
    "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
   return await q.ExecuteScalarAsync(ct) is true;
  }
+ // A swing period's stated limits belong to a running amendment that cuts it (D501): a new trade's booking or preview refuses them.
+ internal static void RequireNoSwingStatement(GasCompositionRequest body)
+ {
+  if(body.KeptSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
+   throw new MarketDataException("gas_amendment_swing_split",Message("gas_amendment_swing_split")!);
+ }
  internal static async Task Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
   if(body.AmendmentPolicy is not(Policy or RunningPolicy)||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
@@ -151,21 +157,29 @@ internal static class GasAmendments
   var fields=split.GetProperty("fields");
   string[] Names(string part)=>[..fields.GetProperty(part).EnumerateArray().Select(f=>f.GetString()!)];
   object? suggestion=null;
-  if(cut.Text("totalBasis")=="per_period_v1")
+  // A binding an earlier amendment already cut at this day keeps its share: there is no total to divide again.
+  if(cut.Text("totalBasis")=="per_period_v1"&&cut.GetProperty("keptCut").GetBoolean())
   {
    var shares=new[]{"totalMinimum","totalMaximum"}.Where(k=>cut.OptionalText(k) is not null).ToDictionary(k=>k,k=>{
     if(!SignedRatio.TryParse(cut.Text(k),out var total))throw new MarketDataException("swing_split","The period total is not an exact quantity.");
     return SwingPeriodSplit.ProRata(total,cut.GetProperty("keptDays").GetInt32(),cut.GetProperty("periodDays").GetInt32());});
    var right=terms.SwingRights is [var stated]?stated:null;
-   var source=right is null?null:terms.PhysicalSides.Single(p=>p.Code==right.Side);
+   var source=right is null?null:terms.PhysicalSides.SingleOrDefault(p=>p.Code==right.Side);
    var through=DateWorkspace.Date(cut.Text("periodThrough")).AddDays(1);
    var held=source is null?0:Math.Max(0,Min(DateWorkspace.Date(source.DeliveryTo),through).DayNumber-Max(DateWorkspace.Date(source.DeliveryFrom),effective).DayNumber);
    var alike=right is not null&&right.LimitPeriod==cut.Text("limitPeriod")&&right.TotalBasis==cut.Text("totalBasis")&&
     (right.TotalMinimum is not null)==(cut.OptionalText("totalMinimum") is not null)&&(right.TotalMaximum is not null)==(cut.OptionalText("totalMaximum") is not null)&&
     right.ChangeCount.HasValue==(cut.GetProperty("changeCount").ValueKind!=JsonValueKind.Null)&&
     held==cut.GetProperty("periodDays").GetInt32()-cut.GetProperty("keptDays").GetInt32();
-   suggestion=new{kept=shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Kept)),
-    successor=alike?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Successor)):null};
+   // Rounded shares of totals close together can span less than one planning step (D457), which a statement may not:
+   // that side's suggestion is withheld and named, never adjusted.
+   bool Spaced(Func<(SignedRatio Kept,SignedRatio Successor),SignedRatio> part,string? step)=>
+    shares.Count<2||!SignedRatio.TryParse(step??"",out var unit)||(part(shares["totalMaximum"])-part(shares["totalMinimum"])).CompareTo(unit)>=0;
+   var keptSpaced=Spaced(s=>s.Kept,cut.Text("planningStep"));
+   var successorSpaced=Spaced(s=>s.Successor,right?.PlanningStep);
+   suggestion=new{kept=keptSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Kept)):null,
+    successor=alike&&successorSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Successor)):null,
+    belowStep=new[]{keptSpaced?null:"kept",alike&&!successorSpaced?"successor":null}.OfType<string>().ToArray()};
   }
   return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion};
  }
