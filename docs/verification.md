@@ -66,7 +66,19 @@ to 9 January and 21 500 to 22 500 and 7 for 10 to 31 January. From 20 January
 inside the first successor, its 16 to 19 January share of 3 800 to 4 200 and 2
 changes and the new successor's 11 500 to 12 500 and 5 are booked. A whole
 replacement's preview carrying a statement refuses with
-`gas_amendment_swing_split`. For a January of 31 000 to 31 100 the read
+`gas_amendment_swing_split`.
+
+A January limited over its whole term is cut at 10 January, the kept binding
+stating 8 800 to 9 300 and 3 changes, and its successor carries a monthly right
+on a source from 10 to 24 January with 14 800 to 15 200 and 3 changes stated.
+From 20 January the read names that successor's January, cut now and ending
+24 January, but finds the term still in question to 31 January: a new successor
+whose source starts on 27 January must state its first period, refuses without
+it, and is booked with 4 800 to 5 200 and 2 changes for 27 to 31 January beside
+the first successor's 9 800 to 10 200 and 2 changes for 10 to 19 January. A term
+limited per day alone is extended past its end with no cut period and no
+statement. The read of a coupled term extended to 15 February names the
+`gas_amendment_swing_extension` refusal. For a January of 31 000 to 31 100 the read
 withholds both pro rata pairs and names them in `belowStep`. Previews of a new
 trade carrying a first-period or kept statement refuse with
 `gas_amendment_swing_split`, and the native booking writer refuses either on a
@@ -105,7 +117,11 @@ After the third review each new check was run on its own against the previous
 commit: the dropped-right and late-source chains found no cut period, the
 earlier-day and inside-successor reads lacked the period and reason fields, and
 the replacement preview was priced. Against the commit before the second
-review, a new trade's preview with a first-period statement was priced.
+review, a new trade's preview with a first-period statement was priced. After
+the fourth review, on its own against the previous commit: the successor
+starting after the named period was asked for no statement (the read's
+successor fields were empty), the per-day term read reported a cut period, and
+the extension read had no refusal field.
 
 | Check | Result |
 | --- | --- |
@@ -116,14 +132,13 @@ review, a new trade's preview with a first-period statement was priced.
 | `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
 | `tools/check_all.py --group frontend` | 2,672 of 2,682 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-The swing checks ran on `aa38fb0e`; the other checks on `ccd91495`, which differs
-only in that check's period day. Before the second review, on `c72e8038`, the
-exercise (110), imbalance (109), billing (150) and deal-ticket (100) checks
-passed, and `--gas-swing-workload-check` passed its 94 checks, including the
-booking work's structural fixtures, before its 365-day point job stopped at the
-60-second worker limit (`risk_timeout`, 60.386 s); the rights tree without this
-change stopped the same way (60.556 s). The documented 50-second measurement
-was taken on a 14-processor machine.
+These ran on `05fbdc1b`; this record is the only later change. Before the second
+review, on `c72e8038`, the exercise (110), imbalance (109), billing (150) and
+deal-ticket (100) checks passed, and `--gas-swing-workload-check` passed its 94
+checks, including the booking work's structural fixtures, before its 365-day
+point job stopped at the 60-second worker limit (`risk_timeout`, 60.386 s); the
+rights tree without this change stopped the same way (60.556 s). The documented
+50-second measurement was taken on a 14-processor machine.
 
 Not exercised: elections recorded on a binding whose stated share a later
 amendment cuts again (the chains above book without elections there); a read at
