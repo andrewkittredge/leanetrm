@@ -14,7 +14,20 @@ public sealed record GasSwingPricingRequest(string Model,string DayCount,string 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasSwingRightRequest(string Side,ImmutableArray<string> Entries,string Holder,string PlanningStep,string DailyMinimum,
  string DailyMaximum,string LimitPeriod,string? TotalMinimum,string? TotalMaximum,string? TotalBasis,int? ChangeCount,string? CountRule,
- string PlanRule,string DeadlineRule,[property:JsonRequired]int LeadHours,string? QuantityPolicy,GasSwingPricingRequest Pricing);
+ string PlanRule,string DeadlineRule,[property:JsonRequired]int LeadHours,string? QuantityPolicy,GasSwingPricingRequest Pricing)
+{
+ // A successor's own limits for its first period, stated by a running amendment that cuts a coupled period (D503).
+ public GasSwingPeriodRequest? FirstPeriod{get;init;}
+}
+// The per-period totals, as exact native quantities, and the changed-day count stated for one swing period (D503).
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GasSwingPeriodRequest([property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
+ [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
+// The limits the binding a running amendment keeps states for its days of the period the effective day cuts, from that
+// period's first day (D503).
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GasSwingKeptPeriodRequest(string PeriodFrom,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
+ [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
 
 internal static class GasSwingBooking
 {
@@ -34,7 +47,11 @@ internal static class GasSwingBooking
         var component = new GasSwingQuantityComponent(term.Side, term.Entries, Holder(term.Holder), Volume(term.DailyMinimum,"dailyMinimum"),
             Volume(term.DailyMaximum,"dailyMaximum"), Volume(term.PlanningStep,"planningStep"), term.LimitPeriod,
             term.TotalMinimum is {} low ? Volume(low,"totalMinimum") : null, term.TotalMaximum is {} high ? Volume(high,"totalMaximum") : null,
-            term.TotalBasis, term.ChangeCount, term.CountRule, term.PlanRule, term.DeadlineRule, term.LeadHours);
+            term.TotalBasis, term.ChangeCount, term.CountRule, term.PlanRule, term.DeadlineRule, term.LeadHours)
+        {
+            FirstPeriod = term.FirstPeriod is {} first ? new(first.TotalMinimum is {} firstLow ? Volume(firstLow, "firstPeriod.totalMinimum") : null,
+                first.TotalMaximum is {} firstHigh ? Volume(firstHigh, "firstPeriod.totalMaximum") : null, first.ChangeCount) : null
+        };
         return (component, [new(0, price.Model, price.DayCount, price.NumericalPolicy, price.MarksConvention)]);
     }
 
@@ -61,6 +78,12 @@ internal static class GasSwingBooking
                 term.Text("plan_rule"),term.Text("time_rule"),term.GetProperty("lead_hours").GetInt32(),
                 [..term.GetProperty("days").EnumerateArray().Select(day => new SwingDay(DateWorkspace.Date(day.Text("day")),
                     SchedulePreview.ParseAt(day.Text("exercise_at"))))]));
+            // A successor's own first period (D503).
+            if (term.GetProperty("first_total_minimum").ValueKind != JsonValueKind.Null || term.GetProperty("first_total_maximum").ValueKind != JsonValueKind.Null ||
+                term.GetProperty("first_change_count").ValueKind != JsonValueKind.Null)
+                rights[^1] = rights[^1] with { Stated = [new(rights[^1].Days[0].Day, Optional("first_total_minimum"), Optional("first_total_maximum"),
+                    term.GetProperty("first_change_count").Deserialize<int?>())] };
+            SignedRatio? Optional(string key) => term.GetProperty(key).ValueKind == JsonValueKind.Null ? null : Ratio(key);
             pricing.Add(new(ordinal, term.Text("model"), term.Text("day_count"), term.Text("numerical_policy"), term.Text("marks_convention")));
         }
         return (rights.ToImmutable(), pricing.ToImmutable());

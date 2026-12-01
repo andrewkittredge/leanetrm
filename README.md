@@ -114,8 +114,12 @@ are included in the implemented inventory.
   binding's own days; an eligible carried account continues month-to-date. Any new
   account lacking its eligible opening balance leaves the whole mid-month opening
   month unassessed. Retained charges can be cut between payment
-  rows when successor economics are unchanged. Later operations, rights and cuts
-  inside charge rows constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
+  rows when successor economics are unchanged. Exercise and daily quantity rights
+  carry across an amendment: each binding keeps and values its own exercise groups
+  and swing days with their elections; an election from the effective day onward
+  refuses until its withdrawal is in force, and an exercise group or a coupled
+  swing period the effective day would cut refuses. Later operations and cuts
+  inside charge rows also constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
 - **Gas exercise and swing rights:** physical exercise elections and automatic
   cash exercise over selected gas entries, plus bounded daily quantity elections
@@ -517,13 +521,15 @@ statement reconciliation and financial-accounting work for each.
 Open PR scope checked on **2026-12-01**. These features are not yet claims about
 master or the hosted release.
 
-- **Gas rights across running amendments:** daily exercise and daily-only swing
-  rights carry; each binding keeps and values its own groups and swing days with
-  their elections. An election from the effective day onward refuses until its
-  withdrawal is in force, and an exercise group or coupled swing period the
-  effective day would cut still refuses. See
-  [gas contracts](docs/physical-gas-side.md) and
-  [#425](https://github.com/zerodrift/leanetrm/pull/425).
+- **Swing periods cut by running amendments:** a swing month or term coupled by
+  a per-period total or a changed-day count no longer refuses an amendment that
+  cuts it. The amendment states each binding's own limits for its days of the
+  period, which its elections and valuation use, and the ticket fills a pro rata
+  suggestion of the totals for review. A per-day total needs no statement; a
+  budget shared across bindings and a term extended past its end remain future
+  work. See
+  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D503 in
+  [decisions](docs/decisions.md).
 
 ## In progress
 

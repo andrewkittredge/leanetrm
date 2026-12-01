@@ -44,11 +44,15 @@ def resource_cases(query):
     import json
     from pathlib import Path
     fixture = json.loads((Path(__file__).resolve().parents[1]/'tests/fixtures/gas-swing-unit-resource-v2.json').read_text())
+    # From D503 the booking work also takes a stated first period; the upgrade chain checks the published signature first.
+    stated = query("""SELECT to_regprocedure('trading.gas_swing_booking_work(date[],timestamptz[],timestamptz,numeric,numeric,
+      numeric,numeric,text,numeric,numeric,text,integer,boolean,numeric,numeric,integer)') IS NOT NULL""").strip() in ('t','true')
+    none = ',false,NULL,NULL,NULL' if stated else ''
     for case in fixture['Cases']:
         origin = f"timestamptz '{fixture['Origin']}'"
         call = f"""SELECT trading.gas_swing_booking_work(
             ARRAY[date '2041-01-01'],ARRAY[{origin}+{case['FirstDeadlineTicks']}*interval '6 hours'],{origin},
-            1,0,{case['DailyMaximum']},1,'term',NULL,NULL,NULL,NULL)"""
+            1,0,{case['DailyMaximum']},1,'term',NULL,NULL,NULL,NULL{none})"""
         try:
             work = json.loads(query(call))
         except RuntimeError as error:
@@ -77,13 +81,19 @@ def resource_cases(query):
         (365,'delivery_month',1005,'per_day_v1',(1457,59016138,23071872))):
         call=f"""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
           array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
-          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2) FROM generate_series(0,{days-1}) g"""
+          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2{none}) FROM generate_series(0,{days-1}) g"""
         actual=json.loads(query(call))
         assert (actual['timeSteps'],actual['operations'],actual['peakBytes'])==expected,(days,actual)
         try:query(call.replace('2040-12-31 12:00','2010-12-31 12:00'))
         except RuntimeError as error:
             if 'swing_numerical_scope' not in str(error):raise
         else:raise AssertionError('Admitted a thirty-year first deadline')
+    # A stated first period bounds its own work (D503): a term stated whole costs what the same term limit does.
+    if stated:
+     work=json.loads(query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
+      array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
+      1000,900,1100,100,'term',NULL,1,'per_period_v1',2,true,NULL,90100,2) FROM generate_series(0,89) g"""))
+     assert (work['timeSteps'],work['operations'],work['peakBytes'])==(357,3698739,5130080),work
     print('PASS native structural work matches the portable operation, byte and daily fan-out fixtures',flush=True)
 
 

@@ -63,12 +63,13 @@ public sealed partial class SideValuationContext
         var scopes = Occurrences();
         if (scopes.Exercised is not null) return scopes.Exercised;
         var inputs = RetainedPrograms!;
-        // A hypothetical exercise selects gross obligations. Recorded cash belongs only to the ordinary occurrences.
+        // A hypothetical exercise selects gross obligations. Recorded cash belongs only to the ordinary occurrences; the
+        // binding's coverage and stated swing limits stay.
         if (inputs.Cash is { Payments.IsEmpty: false } cash)
         {
             var gross = new PhysicalCashState(cash.TradeId, cash.BindingId, cash.Quantity, cash.BookId, [],
                 PhysicalCashState.Policy, cash.OwnerDays, cash.Elections, cash.NextElectionEffectiveAt, cash.Balances,
-                cash.SwingElections, cash.NextSwingElectionEffectiveAt);
+                cash.SwingElections, cash.NextSwingElectionEffectiveAt, cash.Coverage, cash.SwingPeriods);
             return scopes.Exercised = WithRetainedPrograms(inputs with { Cash = gross }).WithBindingState(gross);
         }
         return scopes.Exercised = WithRetainedPrograms(inputs);
