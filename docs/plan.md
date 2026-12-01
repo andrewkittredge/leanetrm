@@ -1,8 +1,8 @@
 # Delivery plan and acceptance criteria
 
-D504, pending merge and stacked on D503, lets a running amendment keep a cut
-swing period as one budget of the right's own limits shared by the bindings,
-chosen explicitly instead of statements. Elections on any binding draw on it,
+D504, pending merge, lets a running amendment keep a cut swing period as one
+budget of the right's own limits shared by the bindings, chosen explicitly
+instead of statements. Elections on any binding draw on it,
 and each binding values the period once over all its days and is attributed
 exactly its share by gas days, in base, up and down risk. Remaining: turning a
 shared budget into stated shares at a later amendment, which is refused until

@@ -396,6 +396,14 @@ def shared_review_checks(c, t, base):
     whole = counted(twin := t.book(coupled_january(base)), twin['instrumentId'], 1)
     parts = [counted(saved, binding, 3) for binding in (saved['instrumentId'], first['instrumentId'], third['instrumentId'])]
     assert parts == [whole * Fraction(days, 31) for days in (15, 4, 12)] and sum(parts) == whole, (parts, whole)
+    # A successor running on into February solves its own February apart: it counts its share of the shared January and
+    # the whole of its February, as twins of January and of February alone have them.
+    longer = t.book(coupled_january(base, last='2021-02-16', minimum='14000'))
+    on = t.amend(shared(t.amendment(longer, '2021-01-16')))
+    january = counted(twin := t.book(coupled_january(base, minimum='14000')), twin['instrumentId'], 1)
+    february = counted(twin := t.book(coupled_january(base, '2021-02-01', '2021-02-16', minimum='14000')), twin['instrumentId'], 1)
+    assert counted(longer, on['instrumentId'], 2) == january * Fraction(16, 31) + february, (january, february)
+    assert counted(longer, longer['instrumentId'], 2) == january * Fraction(15, 31)
     # A January an earlier amendment divided by statements is not shared later.
     stated = t.book(coupled_january(base))
     divided = t.amend(Chain.split(t.amendment(stated, '2021-01-16'), kept_share, first_share))
