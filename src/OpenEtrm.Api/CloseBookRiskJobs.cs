@@ -81,8 +81,7 @@ public static class CloseBookRiskJobs
         var prepared=await new PortfolioValuation(database).Prepare(connection,data,frame,data.Snapshot(frame),exact,definition.BookIds,
             definition.ValuationPolicy,[],[],ct,closePolicy:definition);
         RequireNativeEvidence(prepared);
-        var bumps=prepared.Factors.Select(factor=>new PortfolioCurveBump(CurveRiskAxes.Quote(prepared,factor,ct),
-            factor.TradingTick*ExactDecimal.Parse(definition.ValuationPolicy.BumpTicks.ToString(CultureInfo.InvariantCulture)))).ToImmutableArray();
+        var bumps=await CurveShockSizing.CloseBumps(database,connection,prepared,frame.At,definition.ValuationPolicy,ct);
         var work=prepared.Markets.Select(market=>RiskEngine.IntervalWork(market.Connected)).ToArray();
         var rowsCount=work.Sum(item=>item.Rows);var rowScenarios=work.Sum(item=>item.RowScenarios);
         CloseRiskAdmission.RequireRowScenarios(rowScenarios,bumps.Length);

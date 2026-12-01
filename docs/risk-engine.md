@@ -214,8 +214,10 @@ shows a run's parts as one run after a reload too, and how many shocks it ran. T
 market context, close and books they were run at; a report's `snapshotId` is the frame of the close its
 request named.
 
-The shared pricing policy's `bumpBasis` and `bumpTicks` select the generated-close
-operation's automatically constructed bumps. Interactive requests supply each
+The close valuation policy's `bumpBasis` and `bumpTicks` select the generated-close
+and existing-close operations' automatically constructed bumps: a number of each
+quote's trading ticks, or, with `curve_default` and no tick count, each curve's
+default shock (D504, below). Interactive requests supply each
 coordinate bump size and `absolute_curve_coordinate_symmetric_v1` convention
 explicitly; these govern their up/down evaluations and are not rescaled by
 `bumpTicks`.
@@ -263,9 +265,20 @@ different ticks) carry a reason and no size. The Risk view's presets use
 for the price units of the other targets. A request still states every size, so
 a retained run carries what it ran with.
 
-Generated-close risk keeps the shared tick policy above, saved run definitions
-keep their saved sizes, and the trading P&L report and option sensitivities keep
-their request-level bumps; moving those consumers is later work ([plan](plan.md)).
+A close valuation policy with `bumpBasis: curve_default` and `bumpTicks: null`
+(D504) sizes each factor of an existing-close risk job or generated pilot close by
+the same resolution at the close's context. A factor without a single default
+refuses the close with `close_risk_shock_defaults`, naming every such factor;
+nothing is sized by ticks instead. An existing-close job pins each resolved size
+when it is created, and its worker resolves them again at the same retained
+context and refuses sizes that differ. The Risk view's curve-default table can
+record a first default in trading ticks, with a reason, for every curve its
+targets are priced from that has never stated one; `tools/curve_shock_backfill.py`
+does the same against a preview.
+
+Saved run definitions keep their saved sizes, and the trading P&L report and option
+sensitivities keep their request-level bumps; moving those consumers is later work
+([plan](plan.md)).
 
 Both holding detail and book summaries retain rational base/up/down values,
 shock P&L, delta and gamma. Exact wire values use decimal strings when

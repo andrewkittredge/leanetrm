@@ -3130,22 +3130,22 @@ contract, not arbitrary future portfolios or tail accuracy. See the
 
 ### Curve-owned shock defaults (D502)
 
-Implemented on the PR branch, not merged: a curve owns the default size of its
-price shock ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and
-forward curve definitions and custom curves are published with one, seeded curves
-receive one by dated revision, the risk catalog states each target's default, and
-the Risk view's presets can run with them. Remaining, each its own increment with
-its own checks:
+Merged (D502): a curve owns the default size of its price shock
+([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and forward curve
+definitions and custom curves are published with one, seeded curves receive one by
+dated revision, the risk catalog states each target's default, and the Risk view's
+presets can run with them. Implemented on the PR branch, not merged (D504): existing-
+close risk jobs and generated pilot closes can size each factor by its curves'
+default, refusing a close that has a factor without one, and the Risk view and
+`tools/curve_shock_backfill.py` record first defaults in trading ticks for held
+curves that have none. Remaining, each its own increment with its own checks:
 
-1. **Generated-close risk.** A close policy that sizes each factor by its curve's
-   default at the close, refusing and listing a factor without one rather than
-   falling back to the shared tick count. The risk worker then reads defaults.
-2. **Volatility defaults.** Absolute volatility points, and relative bumps for
+1. **Volatility defaults.** Absolute volatility points, and relative bumps for
    volatility only, on curves that carry volatility marks and on listed option
    products, with a relative-volatility sensitivity axis. The option analytics'
    fixed volatility bump is the first consumer. Portfolio volatility Greeks and
    parallel rate risk are separate increments that would consume these defaults.
-3. **Other consumers.** Saved risk run definitions, the trading P&L report's
+2. **Other consumers.** Saved risk run definitions, the trading P&L report's
    opening Greeks and the joint-risk editor's derivative axes keep request-level
    sizes until they read defaults explicitly.
 

@@ -17,7 +17,7 @@ namespace OpenEtrm.Api;
 [System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
 public sealed record PortfolioValuationPolicy(string CurveNumericalPolicy,string RiskNumericalPolicy,
     string FuturesConvention,string SwapConvention,string RateNumericalPolicy,string DiscountInterpolationPolicy,
-    string BumpConvention,string BumpBasis,int BumpTicks,
+    string BumpConvention,string BumpBasis,int? BumpTicks,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]string? PpaPendingActuals=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]FuturesOptionValuationPolicy? FuturesOptions=null,
     [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]FuturesMarginValuationPolicy? NativeFutures=null,
@@ -135,13 +135,17 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         foreach(var (input,step) in declared)if(!steps.TryGetValue(input,out var largest)||largest.CompareTo(step)<0)steps[input]=step;
         return steps;
     }
+    // D504: a close sizes each factor's symmetric bump by a number of its quote's trading ticks, or by the default shock its
+    // curves give it at the close (D502), which states no tick count.
+    public const string TradingTickBasis="trading_tick",CurveDefaultBasis="curve_default";
     public static void ValidatePolicy(PortfolioValuationPolicy policy)
     {
         if(policy is null||policy.CurveNumericalPolicy!=CurveModel.NumericalPolicy||policy.RiskNumericalPolicy!=RiskEngine.ExactNumericalPolicy||
             (!FuturesMarginValuationPolicy.IsNative(policy.FuturesConvention)&&policy.FuturesConvention!=FuturesRisk.Implementation)||policy.SwapConvention!=SwapStore.Convention||
             policy.RateNumericalPolicy!=ZeroRateCurve.Policy||policy.DiscountInterpolationPolicy!=DiscountInterpolation.Policy||
-            policy.BumpConvention!=QuoteBump.Convention||policy.BumpBasis!="trading_tick"||policy.BumpTicks is <1 or >100)
-            throw new MarketDataException("portfolio_policy","Select the supported exact valuation policies and one to 100 symmetric trading ticks explicitly.");
+            policy.BumpConvention!=QuoteBump.Convention||
+            !(policy.BumpBasis==TradingTickBasis&&policy.BumpTicks is >=1 and <=100||policy.BumpBasis==CurveDefaultBasis&&policy.BumpTicks is null))
+            throw new MarketDataException("portfolio_policy","Select the supported exact valuation policies and symmetric bumps of one to 100 trading ticks, or each curve's default shock, explicitly.");
         policy.FuturesOptions?.Validate();
         policy.GasOwned?.Validate();
         if(FuturesMarginValuationPolicy.IsNative(policy.FuturesConvention))
@@ -158,8 +162,7 @@ public sealed class PortfolioValuation(PreviewDatabase database)
         var snapshot=data.Snapshot(frame);
         var prepared=await Prepare(connection,data,frame,snapshot,exact,bookIds,policy,[],excluded:[],ct);
         if(requireNativeEvidence)CloseBookRiskJobs.RequireNativeEvidence(prepared);
-        var bumps=prepared.Factors.Select(f=>new PortfolioCurveBump(CurveRiskAxes.Quote(prepared,f,ct),
-            f.TradingTick*ExactDecimal.Parse(policy.BumpTicks.ToString(CultureInfo.InvariantCulture)))).ToImmutableArray();
+        var bumps=await CurveShockSizing.CloseBumps(database,connection,prepared,frame.At,policy,ct);
         var result=Calculate(prepared,bumps,[],RiskDetail.Books,ct);
         await RequireValuationContext(connection,exact,snapshot.ValuationAt,ct);
         return result;

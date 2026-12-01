@@ -9922,3 +9922,38 @@ Comparing how sources state their defaults instead of the size they give: a
 cent and one tick of a cent are the same shock. A per-object choice between
 central and one-sided differences: the derivative policy's half, nominal and
 double central steps are a run's numerical policy, not a curve's.
+
+## D504 — A close can size its risk bumps by each curve's default shock
+
+Extends D502. Existing-close risk jobs and generated pilot closes sized every
+factor's symmetric bump as a number of its quote's trading ticks
+(`bumpBasis: trading_tick`, `bumpTicks` 1 to 100). Their valuation policy can now
+state `bumpBasis: curve_default` with `bumpTicks: null` instead: each factor is
+bumped by the default shock the curves publishing its quote give it at the
+close's context and knowledge cutoff, resolved by the same rule as the risk
+catalog's offered sizes (D502). The policy keeps its nine fields; each basis
+states exactly its own terms.
+
+A close that selects curve defaults is refused with `close_risk_shock_defaults`,
+naming every factor without a single default and why, before anything is stored.
+It never sizes such a factor by ticks or any other value. An existing-close job
+pins each factor's resolved size when it is created, and its worker resolves the
+sizes again at the same retained context and refuses a run whose sizes differ,
+as it does for every other pin. A generated pilot close resolves them at each
+generated close. Both run under the automation worker's runtime login with the
+job's market context bound, so they read defaults through the ordinary read
+operation; the separate risk-job worker still does not.
+
+The Risk view's curve-default table can record a first default, in a number of
+trading ticks the person enters with a reason, for every curve its targets are
+priced from that has never stated one, from each curve's start. Custom curves
+need an amount and are only named. `tools/curve_shock_backfill.py` does the same
+against a preview, and the interactive standard preview records one-tick
+defaults for its held seeded curves as an explicit synthetic demo policy.
+
+Rejected. Running a close with the factors that have defaults and listing the
+others: a close report that silently omits factors is incomplete in a way its
+totals do not show. Falling back to trading ticks for a factor without a default:
+the size would be one nobody stated. Backfilling defaults in a migration: a
+default is a dated fact with an author, a reason and a knowledge time, and a
+migration would invent all three.
