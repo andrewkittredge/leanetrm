@@ -82,11 +82,24 @@ The preview's demo users come from two places: `security_fixture` in `tools/prev
 Replace the check at `tools/check_admin_preview.py:24-26`. `operational_roles` stays as it is.
 
 ```python
-    operator_roles = {'facility_operator', 'facility_limits_admin', 'gas_operator', 'gas_service_admin', 'contracts_officer'}
-    operator = [m for m in directory['members'] if m['login'] == 'operator']
-    check('the demo operator holds the five operating roles, and no other existing member holds an operating, supervisory or bilateral role',
-          len(operator) == 1 and set(operator[0]['roles']) == operator_roles
-          and all(operational_roles.isdisjoint(m['roles']) for m in directory['members'] if m['login'] != 'operator'))
+operator_roles = {
+    "facility_operator",
+    "facility_limits_admin",
+    "gas_operator",
+    "gas_service_admin",
+    "contracts_officer",
+}
+operator = [m for m in directory["members"] if m["login"] == "operator"]
+check(
+    "the demo operator holds the five operating roles, and no other existing member holds an operating, supervisory or bilateral role",
+    len(operator) == 1
+    and set(operator[0]["roles"]) == operator_roles
+    and all(
+        operational_roles.isdisjoint(m["roles"])
+        for m in directory["members"]
+        if m["login"] != "operator"
+    ),
+)
 ```
 
 - [ ] **Step 2: Run it to see it fail**
@@ -138,49 +151,90 @@ git commit -s -m "Add a demo operator to the local preview"
 Add `from pathlib import Path`, `ROOT = Path(__file__).resolve().parents[1]` and `MIGRATION = '04NN_inventory_role_grants.sql'`. Replace lines 42-48 (the refusal labelled "installation grants no inventory authority" and the insert for Trader) with:
 
 ```python
-    def holders(permission):
-        return set(query("SELECT r.code FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id "
-                         f"WHERE p.permission='{permission}';").split())
+def holders(permission):
+    return set(
+        query(
+            "SELECT r.code FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id "
+            f"WHERE p.permission='{permission}';"
+        ).split()
+    )
 
-    agent_only = {'agent_reader', 'swap_settlement_operator', 'gas_lifecycle_operator'}
-    trade_readers = holders('ReadTrades') - agent_only
-    check('every human role that reads trades reads REC inventory, and no other role does',
-          holders('ReadRecInventory') == trade_readers)
-    check('every human role that reads trades reads owned gas, and the agent-only gas role is the only other reader',
-          holders('ReadGasOwnedHoldings') == trade_readers | {'gas_lifecycle_operator'})
-    check('Facility operations records and Contracts administration sets up REC inventory, and no other role does either',
-          holders('RecordRecInventory') == {'facility_operator'} and holders('ConfigureRecInventory') == {'contracts_officer'})
-    check('the two gas roles and the agent-only gas role record owned gas, and Gas service setup alone sets it up',
-          holders('RecordGasOwnedHoldings') == {'gas_operator', 'gas_service_admin', 'gas_lifecycle_operator'}
-          and holders('ConfigureGasOwnedHoldings') == {'gas_service_admin'})
-    check('only the two gas roles can be on the customer side of custody, and no role that books reads gas operations',
-          holders('ReadGasOperations') & holders('ReadGasOwnedHoldings') == {'gas_operator', 'gas_service_admin'}
-          and not holders('BookTrade') & holders('ReadGasOperations'))
-    check('neither gas role can bind an automatic action policy, which needs RunJobs',
-          not holders('RunJobs') & {'gas_operator', 'gas_service_admin'})
-    check('grants made by hand before the migration are kept, and the migration installs the rest',
-          query("SELECT count(*) FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id WHERE(r.code,p.permission) IN("
-                "('credit_officer','ReadRecInventory'),('credit_officer','ReadGasOwnedHoldings'),('facility_operator','RecordRecInventory'),"
-                "('trader','ReadRecInventory'),('trader','ReadGasOwnedHoldings'));") == '5')
-    migration = (ROOT / 'db/migrations' / MIGRATION).read_text()
-    grants = "SELECT(SELECT count(*) FROM security.role_permissions)::text||' '||(SELECT count(*) FROM security.role_grants)::text;"
-    installed = query(grants)
-    query(migration)
-    check('applying the grants again changes no role and gives no person a role', query(grants) == installed)
-    body = migration[migration.index('BEGIN;') + len('BEGIN;'):migration.rindex('COMMIT;')]
-    try:
-        query("BEGIN;UPDATE security.roles SET code='synthetic_renamed_role' WHERE code='credit_officer';" + body + 'ROLLBACK;')
-    except RuntimeError as error:
-        assert 'inventory_role_grants' in str(error) and 'credit_officer' in str(error), str(error)
-    else:
-        raise AssertionError('The grants accepted an installation without one of their roles')
-    check('an installation without one of the named roles is told which and receives no part of the grants',
-          query(grants) == installed)
-    for actor in ('trader', 'risk', 'viewer', 'editor', 'approver', 'admin'):
-        reject(configure(), '42501', actor)
-    check('a person without the setup role cannot set up a certificate account')
-    from preview_fixture import trading_fixture
-    query(trading_fixture(catalog))
+
+agent_only = {"agent_reader", "swap_settlement_operator", "gas_lifecycle_operator"}
+trade_readers = holders("ReadTrades") - agent_only
+check(
+    "every human role that reads trades reads REC inventory, and no other role does",
+    holders("ReadRecInventory") == trade_readers,
+)
+check(
+    "every human role that reads trades reads owned gas, and the agent-only gas role is the only other reader",
+    holders("ReadGasOwnedHoldings") == trade_readers | {"gas_lifecycle_operator"},
+)
+check(
+    "Facility operations records and Contracts administration sets up REC inventory, and no other role does either",
+    holders("RecordRecInventory") == {"facility_operator"}
+    and holders("ConfigureRecInventory") == {"contracts_officer"},
+)
+check(
+    "the two gas roles and the agent-only gas role record owned gas, and Gas service setup alone sets it up",
+    holders("RecordGasOwnedHoldings")
+    == {"gas_operator", "gas_service_admin", "gas_lifecycle_operator"}
+    and holders("ConfigureGasOwnedHoldings") == {"gas_service_admin"},
+)
+check(
+    "only the two gas roles can be on the customer side of custody, and no role that books reads gas operations",
+    holders("ReadGasOperations") & holders("ReadGasOwnedHoldings")
+    == {"gas_operator", "gas_service_admin"}
+    and not holders("BookTrade") & holders("ReadGasOperations"),
+)
+check(
+    "neither gas role can bind an automatic action policy, which needs RunJobs",
+    not holders("RunJobs") & {"gas_operator", "gas_service_admin"},
+)
+check(
+    "grants made by hand before the migration are kept, and the migration installs the rest",
+    query(
+        "SELECT count(*) FROM security.role_permissions p JOIN security.roles r ON r.id=p.role_id WHERE(r.code,p.permission) IN("
+        "('credit_officer','ReadRecInventory'),('credit_officer','ReadGasOwnedHoldings'),('facility_operator','RecordRecInventory'),"
+        "('trader','ReadRecInventory'),('trader','ReadGasOwnedHoldings'));"
+    )
+    == "5",
+)
+migration = (ROOT / "db/migrations" / MIGRATION).read_text()
+grants = "SELECT(SELECT count(*) FROM security.role_permissions)::text||' '||(SELECT count(*) FROM security.role_grants)::text;"
+installed = query(grants)
+query(migration)
+check(
+    "applying the grants again changes no role and gives no person a role",
+    query(grants) == installed,
+)
+body = migration[
+    migration.index("BEGIN;") + len("BEGIN;") : migration.rindex("COMMIT;")
+]
+try:
+    query(
+        "BEGIN;UPDATE security.roles SET code='synthetic_renamed_role' WHERE code='credit_officer';"
+        + body
+        + "ROLLBACK;"
+    )
+except RuntimeError as error:
+    assert "inventory_role_grants" in str(error) and "credit_officer" in str(error), (
+        str(error)
+    )
+else:
+    raise AssertionError(
+        "The grants accepted an installation without one of their roles"
+    )
+check(
+    "an installation without one of the named roles is told which and receives no part of the grants",
+    query(grants) == installed,
+)
+for actor in ("trader", "risk", "viewer", "editor", "approver", "admin"):
+    reject(configure(), "42501", actor)
+check("a person without the setup role cannot set up a certificate account")
+from preview_fixture import trading_fixture
+
+query(trading_fixture(catalog))
 ```
 
 Add the hook and pass it to `main(…, before_migration=before_migration)`:
@@ -189,9 +243,11 @@ Add the hook and pass it to `main(…, before_migration=before_migration)`:
 def before_migration(query, migration):
     if migration.name == MIGRATION:
         # An installation may already have granted some of these by hand; the migration keeps those grants.
-        query("INSERT INTO security.role_permissions SELECT r.id,g.permission FROM security.roles r JOIN(VALUES"
-              "('credit_officer','ReadRecInventory'),('credit_officer','ReadGasOwnedHoldings'),"
-              "('facility_operator','RecordRecInventory'))g(code,permission) ON g.code=r.code;")
+        query(
+            "INSERT INTO security.role_permissions SELECT r.id,g.permission FROM security.roles r JOIN(VALUES"
+            "('credit_officer','ReadRecInventory'),('credit_officer','ReadGasOwnedHoldings'),"
+            "('facility_operator','RecordRecInventory'))g(code,permission) ON g.code=r.code;"
+        )
 ```
 
 Then make the rest of the check act as installed roles:
@@ -233,10 +289,14 @@ Replace the two statements at `tools/run_preview.py:764-768` with one that grant
 In `tools/check_rec_http.py`, before the directory read at line 57:
 
 ```python
-    operator = PreviewClient(client.url); operator.bootstrap(); operator.call('profile', {'profile': 'operator'})
-    readonly = client.call('rec/directory', {'context': dates})
-    assert readonly['canConfigure'] is False and readonly['canRecord'] is False, 'A Trader reads REC inventory and changes nothing'
-    directory = operator.call('rec/directory', {'context': dates})
+operator = PreviewClient(client.url)
+operator.bootstrap()
+operator.call("profile", {"profile": "operator"})
+readonly = client.call("rec/directory", {"context": dates})
+assert readonly["canConfigure"] is False and readonly["canRecord"] is False, (
+    "A Trader reads REC inventory and changes nothing"
+)
+directory = operator.call("rec/directory", {"context": dates})
 ```
 
 Import `PreviewClient` beside `initial_frame`. `owner` is the operator's `ownerId`. Then:
@@ -247,8 +307,8 @@ Import `PreviewClient` beside `initial_frame`. `owner` is the operator's `ownerI
 - After the first issuance (line 76) add:
 
 ```python
-    assert client.call('rec/record', issue, expected=403)['code'] == 'access_denied'
-    assert client.call('rec/account', account, expected=403)['code'] == 'access_denied'
+assert client.call("rec/record", issue, expected=403)["code"] == "access_denied"
+assert client.call("rec/account", account, expected=403)["code"] == "access_denied"
 ```
 
 - [ ] **Step 3: Change the browser scenario**
@@ -288,11 +348,20 @@ The check gets its own preview run. It books a park and loan agreement, and the 
 - [ ] **Step 1: Write the failing runner test (no database)**
 
 ```python
-    def test_inventory_access_runs_once_in_physical_partition(self):
-        for group in ALL_GROUPS:
-            commands=[]
-            run_checks(Path('/pg'),Path('/dotnet'),Path('/browser'),group=group,run=lambda command,**options:commands.append(command))
-            self.assertEqual(sum('--inventory-access-check' in command for command in commands),int(group=='physical'))
+def test_inventory_access_runs_once_in_physical_partition(self):
+    for group in ALL_GROUPS:
+        commands = []
+        run_checks(
+            Path("/pg"),
+            Path("/dotnet"),
+            Path("/browser"),
+            group=group,
+            run=lambda command, **options: commands.append(command),
+        )
+        self.assertEqual(
+            sum("--inventory-access-check" in command for command in commands),
+            int(group == "physical"),
+        )
 ```
 
 Run: `python3 -m unittest discover -s tests -p 'test_check_all.py' -k inventory_access`
@@ -317,40 +386,100 @@ Change the signatures as in Interfaces. With `prepared=True`, `__init__` keeps o
 Follow the structure of `tools/check_operating_access_http.py`: one `PreviewClient`, `become(role)` that creates `inventory_access_<role>` through `admin/create` for the roles outside `BUILT_IN`, `refused(path, body, code='access_denied')` that expects 403 and that code, and a loop that prints `PASS inventory access HTTP: <role> holds exactly <capabilities>`. It runs the same thirteen roles as that check. Access administrator and Assistant prompt editor read no market data, cannot open a working view, and are covered by Task 2's holder sets.
 
 ```python
-BUILT_IN = dict(viewer='viewer', market_data_editor='editor', market_data_approver='approver', trader='trader',
-                risk_analyst='risk')
-READERS = ('trader', 'risk_analyst', 'facility_operator', 'facility_limits_admin', 'gas_operator', 'gas_service_admin',
-           'contracts_officer', 'credit_officer', 'trade_confirmations', 'trade_supervisor')
-PARTY_READERS = {'trader', 'risk_analyst', 'contracts_officer', 'credit_officer', 'trade_confirmations', 'trade_supervisor'}
-ACCESS = {role: {'certificates', 'gas'} for role in READERS}
-ACCESS['contracts_officer'] |= {'certificate_setup'}
-ACCESS['facility_operator'] |= {'certificate_record'}
-ACCESS['gas_operator'] |= {'gas_record'}
-ACCESS['gas_service_admin'] |= {'gas_record', 'gas_setup'}
-ACCESS['risk_analyst'] |= {'gas_pricing'}
+BUILT_IN = dict(
+    viewer="viewer",
+    market_data_editor="editor",
+    market_data_approver="approver",
+    trader="trader",
+    risk_analyst="risk",
+)
+READERS = (
+    "trader",
+    "risk_analyst",
+    "facility_operator",
+    "facility_limits_admin",
+    "gas_operator",
+    "gas_service_admin",
+    "contracts_officer",
+    "credit_officer",
+    "trade_confirmations",
+    "trade_supervisor",
+)
+PARTY_READERS = {
+    "trader",
+    "risk_analyst",
+    "contracts_officer",
+    "credit_officer",
+    "trade_confirmations",
+    "trade_supervisor",
+}
+ACCESS = {role: {"certificates", "gas"} for role in READERS}
+ACCESS["contracts_officer"] |= {"certificate_setup"}
+ACCESS["facility_operator"] |= {"certificate_record"}
+ACCESS["gas_operator"] |= {"gas_record"}
+ACCESS["gas_service_admin"] |= {"gas_record", "gas_setup"}
+ACCESS["risk_analyst"] |= {"gas_pricing"}
 ACCESS.update(viewer=set(), market_data_editor=set(), market_data_approver=set())
 ```
 
 The owned gas fixture is made first, by the two demo users as installed. Nothing here grants a permission; if a step is refused once the migration exists, that is a finding to report.
 
 ```python
-    f = ParkLoanFixture(query, {**manifest, 'identityIssuer': 'https://preview.invalid'}, prepared=True, actor='operator')
-    f.at, f.day = '2020-12-18T12:00:00Z', '2020-12-18'
-    owned, book = f.account('access_loan')
-    for action in ('gas.owned.receive_title', 'gas.owned.dispatch', 'gas.loan.borrow', 'gas.loan.repay'):
-        f.bind(owned, action)
-    booking = dict(operationId=str(uuid4()), profile='physical_gas_park_loan_v1', convention='physical_gas_fixed_quantity_v4',
-        knowledgeMode='current', contextId=f.capture(profile='trader'), snapshotId=str(uuid4()), bookId=book,
-        definitionRevisionId=manifest['revisionId'], legalEntityId=f.entity, legalEntityRevision=1, counterpartyId=f.party,
-        counterpartyRevision=1, ownedAccountId=owned, claimAccountId=None, serviceKind='loan', perspective='customer',
-        quantity='720', advanceAt='2020-12-20T10:00:00Z', returnAt='2020-12-21T12:00:00Z', fixedFeeAmount='-12.5',
-        feeDirection='pay', feeDueAt='2020-12-22T12:00:00Z', titlePolicy='fungible_gas_title_transfer_return_v1',
-        returnPolicy='same_quantity_partial_returns_v1', returnTiming='accepted_advance_then_returns_v1', carrying='nominal_mark_v1')
-    book_sql = lambda body: f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(body)},'{f.at}')::text;"
-    agreement = json.loads(f.call(book_sql(booking), profile='trader'))
-    # Booking needs BookTrade and the owned gas read: a reader who does not book and a person who reads no trades.
-    for profile, code in (('risk', 'gas_park_loan_denied'), ('viewer', 'gas_owned_denied')):
-        rejected(lambda: f.call(book_sql({**booking, 'operationId': str(uuid4())}), profile=profile), code)
+f = ParkLoanFixture(
+    query,
+    {**manifest, "identityIssuer": "https://preview.invalid"},
+    prepared=True,
+    actor="operator",
+)
+f.at, f.day = "2020-12-18T12:00:00Z", "2020-12-18"
+owned, book = f.account("access_loan")
+for action in (
+    "gas.owned.receive_title",
+    "gas.owned.dispatch",
+    "gas.loan.borrow",
+    "gas.loan.repay",
+):
+    f.bind(owned, action)
+booking = dict(
+    operationId=str(uuid4()),
+    profile="physical_gas_park_loan_v1",
+    convention="physical_gas_fixed_quantity_v4",
+    knowledgeMode="current",
+    contextId=f.capture(profile="trader"),
+    snapshotId=str(uuid4()),
+    bookId=book,
+    definitionRevisionId=manifest["revisionId"],
+    legalEntityId=f.entity,
+    legalEntityRevision=1,
+    counterpartyId=f.party,
+    counterpartyRevision=1,
+    ownedAccountId=owned,
+    claimAccountId=None,
+    serviceKind="loan",
+    perspective="customer",
+    quantity="720",
+    advanceAt="2020-12-20T10:00:00Z",
+    returnAt="2020-12-21T12:00:00Z",
+    fixedFeeAmount="-12.5",
+    feeDirection="pay",
+    feeDueAt="2020-12-22T12:00:00Z",
+    titlePolicy="fungible_gas_title_transfer_return_v1",
+    returnPolicy="same_quantity_partial_returns_v1",
+    returnTiming="accepted_advance_then_returns_v1",
+    carrying="nominal_mark_v1",
+)
+book_sql = lambda body: (
+    f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(body)},'{f.at}')::text;"
+)
+agreement = json.loads(f.call(book_sql(booking), profile="trader"))
+# Booking needs BookTrade and the owned gas read: a reader who does not book and a person who reads no trades.
+for profile, code in (("risk", "gas_park_loan_denied"), ("viewer", "gas_owned_denied")):
+    rejected(
+        lambda: f.call(
+            book_sql({**booking, "operationId": str(uuid4())}), profile=profile
+        ),
+        code,
+    )
 ```
 
 Each role then meets every route. Order the roles so the two setup roles go first and the two record-only roles second; the others are refused the same requests. Within a role, read the REC directory first, then set up, then record, then make the reads that need the account.
@@ -380,17 +509,28 @@ In this run only Risk analyst holds `RunScenario`, so every other role is refuse
 The last block is the refusal, in the form of `check_operating_access_http.py:153-165`:
 
 ```python
-    role = query("SELECT id FROM security.roles WHERE code='credit_officer';")
-    query(f"DELETE FROM security.role_permissions WHERE(role_id,permission)=('{role}','ReadGasOwnedHoldings');")
-    try:
-        frame = become('credit_officer')
-        check('a trade reader without the owned gas read is refused the whole positions read of a book that holds a park and loan agreement',
-              refused('trading/positions', positions(frame), code='gas_owned_denied'))
-    finally:
-        query(f"INSERT INTO security.role_permissions VALUES('{role}','ReadGasOwnedHoldings');")
-    frame = become('credit_officer')
-    check('the same person reads that book once the role holds the read',
-          any(p['tradeId'] == agreement['tradeId'] for p in client.call('trading/positions', positions(frame))['positions']))
+role = query("SELECT id FROM security.roles WHERE code='credit_officer';")
+query(
+    f"DELETE FROM security.role_permissions WHERE(role_id,permission)=('{role}','ReadGasOwnedHoldings');"
+)
+try:
+    frame = become("credit_officer")
+    check(
+        "a trade reader without the owned gas read is refused the whole positions read of a book that holds a park and loan agreement",
+        refused("trading/positions", positions(frame), code="gas_owned_denied"),
+    )
+finally:
+    query(
+        f"INSERT INTO security.role_permissions VALUES('{role}','ReadGasOwnedHoldings');"
+    )
+frame = become("credit_officer")
+check(
+    "the same person reads that book once the role holds the read",
+    any(
+        p["tradeId"] == agreement["tradeId"]
+        for p in client.call("trading/positions", positions(frame))["positions"]
+    ),
+)
 ```
 
 `gas_owned_denied` is what `Program.cs:189-192` makes of the native refusal in `security.gas_park_loan_authority`. If the run shows another code, stop and report it; do not accept any 403.

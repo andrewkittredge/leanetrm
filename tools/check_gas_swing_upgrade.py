@@ -1,13 +1,18 @@
 """Inspect the actual native contract between the unpublished swing migrations."""
 
-WRITER = 'security.write_gas_composition(uuid,jsonb,timestamptz,boolean)'
-PUBLISHED = '1918e843d3f761ae794312ab0ce254df33ef0197aedd8004e1893454bc701098'
+WRITER = "security.write_gas_composition(uuid,jsonb,timestamptz,boolean)"
+PUBLISHED = "1918e843d3f761ae794312ab0ce254df33ef0197aedd8004e1893454bc701098"
 
 
 def owner_only_prefix(query, prefix):
-    assert query("""SELECT to_regclass('security.gas_swing_booking_frames') IS NULL AND
-        to_regprocedure('security.attest_gas_swing_booking_frame(uuid,uuid,uuid,jsonb,uuid,timestamptz,timestamptz)') IS NULL""")=='t',prefix
-    digest = query(f"SELECT encode(sha256(convert_to(pg_get_functiondef('{WRITER}'::regprocedure),'UTF8')),'hex')")
+    assert (
+        query("""SELECT to_regclass('security.gas_swing_booking_frames') IS NULL AND
+        to_regprocedure('security.attest_gas_swing_booking_frame(uuid,uuid,uuid,jsonb,uuid,timestamptz,timestamptz)') IS NULL""")
+        == "t"
+    ), prefix
+    digest = query(
+        f"SELECT encode(sha256(convert_to(pg_get_functiondef('{WRITER}'::regprocedure),'UTF8')),'hex')"
+    )
     exposed = query("""
         WITH callers AS (SELECT unnest(ARRAY['openetrm_runtime','openetrm_risk_worker']) AS role),
         accessible AS (
@@ -24,93 +29,177 @@ def owner_only_prefix(query, prefix):
             OR has_table_privilege(role,c.oid,'DELETE,TRUNCATE,TRIGGER'))
         ) SELECT role||' '||object FROM accessible ORDER BY role,object""")
     if digest != PUBLISHED or exposed:
-        raise AssertionError(f'{prefix} must retain published writer {PUBLISHED}, found {digest}; accessible swing objects: {exposed}')
-    for role in ('openetrm_runtime','openetrm_risk_worker'):
-        for function,signature in (('trading.gas_swing_terms','NULL::uuid,NULL::uuid'),
-                ('security.gas_swing_write_until','NULL::uuid'),
-                ('security.require_gas_swing_binding','NULL::uuid,NULL::uuid,NULL::uuid'),
-                ('security.require_gas_swing_receipt','NULL::uuid,NULL::uuid,NULL::timestamptz'),
-                ('security.record_gas_swing_elections','NULL::uuid,NULL::jsonb,NULL::timestamptz'),
-                ('security.read_gas_swing_elections','NULL::uuid,NULL::uuid,NULL::uuid'),
-                ('trading.save_gas_swing','NULL::uuid,NULL::uuid,NULL::uuid,NULL::jsonb,NULL::timestamptz')):
-            try:query(f'SET ROLE {role};SELECT {function}({signature});')
+        raise AssertionError(
+            f"{prefix} must retain published writer {PUBLISHED}, found {digest}; accessible swing objects: {exposed}"
+        )
+    for role in ("openetrm_runtime", "openetrm_risk_worker"):
+        for function, signature in (
+            ("trading.gas_swing_terms", "NULL::uuid,NULL::uuid"),
+            ("security.gas_swing_write_until", "NULL::uuid"),
+            ("security.require_gas_swing_binding", "NULL::uuid,NULL::uuid,NULL::uuid"),
+            (
+                "security.require_gas_swing_receipt",
+                "NULL::uuid,NULL::uuid,NULL::timestamptz",
+            ),
+            (
+                "security.record_gas_swing_elections",
+                "NULL::uuid,NULL::jsonb,NULL::timestamptz",
+            ),
+            ("security.read_gas_swing_elections", "NULL::uuid,NULL::uuid,NULL::uuid"),
+            (
+                "trading.save_gas_swing",
+                "NULL::uuid,NULL::uuid,NULL::uuid,NULL::jsonb,NULL::timestamptz",
+            ),
+        ):
+            try:
+                query(f"SET ROLE {role};SELECT {function}({signature});")
             except RuntimeError as error:
-                if not any(word in str(error) for word in ('does not exist','permission denied')):raise
-            else:raise AssertionError(f'{prefix} allowed {role} to call {function}')
-    print(f'PASS {prefix} retains published 0402 composition writer and owner-only swing operations', flush=True)
+                if not any(
+                    word in str(error)
+                    for word in ("does not exist", "permission denied")
+                ):
+                    raise
+            else:
+                raise AssertionError(f"{prefix} allowed {role} to call {function}")
+    print(
+        f"PASS {prefix} retains published 0402 composition writer and owner-only swing operations",
+        flush=True,
+    )
 
 
 def resource_cases(query):
     import json
     from pathlib import Path
-    fixture = json.loads((Path(__file__).resolve().parents[1]/'tests/fixtures/gas-swing-unit-resource-v2.json').read_text())
+
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[1]
+            / "tests/fixtures/gas-swing-unit-resource-v2.json"
+        ).read_text()
+    )
     # From D503 the booking work also takes a stated first period; the upgrade chain checks the published signature first.
-    stated = query("""SELECT to_regprocedure('trading.gas_swing_booking_work(date[],timestamptz[],timestamptz,numeric,numeric,
-      numeric,numeric,text,numeric,numeric,text,integer,boolean,numeric,numeric,integer)') IS NOT NULL""").strip() in ('t','true')
-    none = ',false,NULL,NULL,NULL' if stated else ''
-    for case in fixture['Cases']:
+    stated = (
+        query("""SELECT to_regprocedure('trading.gas_swing_booking_work(date[],timestamptz[],timestamptz,numeric,numeric,
+      numeric,numeric,text,numeric,numeric,text,integer,boolean,numeric,numeric,integer)') IS NOT NULL""").strip()
+        in ("t", "true")
+    )
+    none = ",false,NULL,NULL,NULL" if stated else ""
+    for case in fixture["Cases"]:
         origin = f"timestamptz '{fixture['Origin']}'"
         call = f"""SELECT trading.gas_swing_booking_work(
-            ARRAY[date '2041-01-01'],ARRAY[{origin}+{case['FirstDeadlineTicks']}*interval '6 hours'],{origin},
-            1,0,{case['DailyMaximum']},1,'term',NULL,NULL,NULL,NULL{none})"""
+            ARRAY[date '2041-01-01'],ARRAY[{origin}+{case["FirstDeadlineTicks"]}*interval '6 hours'],{origin},
+            1,0,{case["DailyMaximum"]},1,'term',NULL,NULL,NULL,NULL{none})"""
         try:
             work = json.loads(query(call))
         except RuntimeError as error:
-            if case['Refusal'] is None or 'swing_numerical_scope' not in str(error):
+            if case["Refusal"] is None or "swing_numerical_scope" not in str(error):
                 raise
-            dimension=case['Refusal']
-            limit={'operations':100_000_000,'candidate visits':100_000_000,'modeled live bytes':268_435_456}[dimension]
-            detail=next(line.split('DETAIL:',1)[1] for line in str(error).splitlines() if 'DETAIL:' in line)
-            assert json.loads(detail)=={'field': 'numericalPolicy','dimension': dimension,'limit': limit},(case['Name'],detail)
+            dimension = case["Refusal"]
+            limit = {
+                "operations": 100_000_000,
+                "candidate visits": 100_000_000,
+                "modeled live bytes": 268_435_456,
+            }[dimension]
+            detail = next(
+                line.split("DETAIL:", 1)[1]
+                for line in str(error).splitlines()
+                if "DETAIL:" in line
+            )
+            assert json.loads(detail) == {
+                "field": "numericalPolicy",
+                "dimension": dimension,
+                "limit": limit,
+            }, (case["Name"], detail)
         else:
-            if case['Refusal'] is not None or (work['operations'],work['peakBytes']) != (case['Operations'],case['Bytes']):
-                raise AssertionError((case,work))
+            if case["Refusal"] is not None or (
+                work["operations"],
+                work["peakBytes"],
+            ) != (case["Operations"], case["Bytes"]):
+                raise AssertionError((case, work))
     # One elapsed choice and no remaining dates: exactly r+1 reachable terminal levels.
-    for slots in (65535,65536,65537):
-        call=f"SELECT states FROM trading.gas_swing_layer(1,1,{slots-1},1,true,0,{slots-1},NULL)"
+    for slots in (65535, 65536, 65537):
+        call = f"SELECT states FROM trading.gas_swing_layer(1,1,{slots - 1},1,true,0,{slots - 1},NULL)"
         try:
-            states=int(query(call))
+            states = int(query(call))
         except RuntimeError as error:
-            if slots!=65537 or 'swing_numerical_scope' not in str(error):raise
-            detail=next(line.split('DETAIL:',1)[1] for line in str(error).splitlines() if 'DETAIL:' in line)
-            assert json.loads(detail)=={'field': 'numericalPolicy','dimension': 'state slots','limit': 65536}
+            if slots != 65537 or "swing_numerical_scope" not in str(error):
+                raise
+            detail = next(
+                line.split("DETAIL:", 1)[1]
+                for line in str(error).splitlines()
+                if "DETAIL:" in line
+            )
+            assert json.loads(detail) == {
+                "field": "numericalPolicy",
+                "dimension": "state slots",
+                "limit": 65536,
+            }
         else:
-            assert states==slots<=65536
-    for days,period,upper,basis,expected in (
-        (90,'term',90100,'per_period_v1',(357,3698739,5130080)),
-        (365,'delivery_month',1005,'per_day_v1',(1457,59016138,23071872))):
-        call=f"""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
+            assert states == slots <= 65536
+    for days, period, upper, basis, expected in (
+        (90, "term", 90100, "per_period_v1", (357, 3698739, 5130080)),
+        (365, "delivery_month", 1005, "per_day_v1", (1457, 59016138, 23071872)),
+    ):
+        call = f"""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
           array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
-          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2{none}) FROM generate_series(0,{days-1}) g"""
-        actual=json.loads(query(call))
-        assert (actual['timeSteps'],actual['operations'],actual['peakBytes'])==expected,(days,actual)
-        try:query(call.replace('2040-12-31 12:00','2010-12-31 12:00'))
+          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2{none}) FROM generate_series(0,{days - 1}) g"""
+        actual = json.loads(query(call))
+        assert (
+            actual["timeSteps"],
+            actual["operations"],
+            actual["peakBytes"],
+        ) == expected, (days, actual)
+        try:
+            query(call.replace("2040-12-31 12:00", "2010-12-31 12:00"))
         except RuntimeError as error:
-            if 'swing_numerical_scope' not in str(error):raise
-        else:raise AssertionError('Admitted a thirty-year first deadline')
+            if "swing_numerical_scope" not in str(error):
+                raise
+        else:
+            raise AssertionError("Admitted a thirty-year first deadline")
     # A stated first period bounds its own work (D503): a term stated whole costs what the same term limit does.
     if stated:
-     work=json.loads(query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
+        work = json.loads(
+            query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
       array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
-      1000,900,1100,100,'term',NULL,1,'per_period_v1',2,true,NULL,90100,2) FROM generate_series(0,89) g"""))
-     assert (work['timeSteps'],work['operations'],work['peakBytes'])==(357,3698739,5130080),work
-    print('PASS native structural work matches the portable operation, byte and daily fan-out fixtures',flush=True)
+      1000,900,1100,100,'term',NULL,1,'per_period_v1',2,true,NULL,90100,2) FROM generate_series(0,89) g""")
+        )
+        assert (work["timeSteps"], work["operations"], work["peakBytes"]) == (
+            357,
+            3698739,
+            5130080,
+        ), work
+    print(
+        "PASS native structural work matches the portable operation, byte and daily fan-out fixtures",
+        flush=True,
+    )
 
 
 def install_chain(query, migrations):
     from check_fact_anchor_upgrade import run_checks
     from check_gas_swing import overload_guard, period_predecessor, predecessor
+
     first, elections, final = migrations
     predecessor(query, first)
     query(first.read_text())
-    owner_only_prefix(query,'0403')
+    owner_only_prefix(query, "0403")
     resource_cases(query)
-    overload_guard(query,elections,'0404','gas_swing_election_upgrade',['security.require_gas_cashout_binding(uuid,uuid,uuid)'])
-    run_checks(query,elections,number='0404',guard='gas_swing_election_upgrade',
-               signatures=['security.require_gas_cashout_binding(uuid,uuid,uuid)'])
+    overload_guard(
+        query,
+        elections,
+        "0404",
+        "gas_swing_election_upgrade",
+        ["security.require_gas_cashout_binding(uuid,uuid,uuid)"],
+    )
+    run_checks(
+        query,
+        elections,
+        number="0404",
+        guard="gas_swing_election_upgrade",
+        signatures=["security.require_gas_cashout_binding(uuid,uuid,uuid)"],
+    )
     query(elections.read_text())
-    owner_only_prefix(query,'0404')
-    shape = period_predecessor(query,final)
+    owner_only_prefix(query, "0404")
+    shape = period_predecessor(query, final)
     query(final.read_text())
     return shape
 
@@ -125,38 +214,66 @@ def native_prefixes(query, book, manifest, migrations, base, label, retained=Non
     from check_gas_swing_activation import january
 
     if retained is None:
-        assert query('SELECT count(*) FROM trading.gas_trade_revisions')=='0'
-    capture_context(query,manifest,'2020-12-18')
-    at='2020-12-18T16:00:00Z'
+        assert query("SELECT count(*) FROM trading.gas_trade_revisions") == "0"
+    capture_context(query, manifest, "2020-12-18")
+    at = "2020-12-18T16:00:00Z"
+
     def verify(prefix):
-        owner_only_prefix(query,prefix)
-        body=deepcopy(base)
-        body['operationId']=str(uuid4())
-        receipt=book(body)
-        saved=query(f"SELECT request::text FROM trading.trades WHERE id='{receipt['tradeId']}'").replace("'","''")
-        replay=runtime_query(query,manifest,f"SELECT security.book_gas_composition('{manifest['catalogId']}','{saved}'::jsonb,'{at}');")
-        assert json.loads(replay.splitlines()[-1])==receipt
-        before=query('SELECT count(*) FROM trading.trades')
-        proposed=dict(json.loads(saved),operationId=str(uuid4()),swingRights=january(body)['swingRights'])
-        try:stage_gas_composition(query,manifest,receipt['instrumentId'],proposed,at)
+        owner_only_prefix(query, prefix)
+        body = deepcopy(base)
+        body["operationId"] = str(uuid4())
+        receipt = book(body)
+        saved = query(
+            f"SELECT request::text FROM trading.trades WHERE id='{receipt['tradeId']}'"
+        ).replace("'", "''")
+        replay = runtime_query(
+            query,
+            manifest,
+            f"SELECT security.book_gas_composition('{manifest['catalogId']}','{saved}'::jsonb,'{at}');",
+        )
+        assert json.loads(replay.splitlines()[-1]) == receipt
+        before = query("SELECT count(*) FROM trading.trades")
+        proposed = dict(
+            json.loads(saved),
+            operationId=str(uuid4()),
+            swingRights=january(body)["swingRights"],
+        )
+        try:
+            stage_gas_composition(
+                query, manifest, receipt["instrumentId"], proposed, at
+            )
         except RuntimeError as error:
-            if 'gas_composition_input' not in str(error):raise
-        else:raise AssertionError(f'{prefix} admitted an expanded native booking')
-        assert query('SELECT count(*) FROM trading.trades')==before
-        if retained:retained()
-        print(f'PASS {label} {prefix} runtime ordinary booking/replay and expanded booking refusal without any trade',flush=True)
-    verify('0402')
+            if "gas_composition_input" not in str(error):
+                raise
+        else:
+            raise AssertionError(f"{prefix} admitted an expanded native booking")
+        assert query("SELECT count(*) FROM trading.trades") == before
+        if retained:
+            retained()
+        print(
+            f"PASS {label} {prefix} runtime ordinary booking/replay and expanded booking refusal without any trade",
+            flush=True,
+        )
+
+    verify("0402")
     for migration in migrations[:2]:
         query(migration.read_text())
         verify(migration.name[:4])
-    final=migrations[-1].read_text()
-    try:query(final[:final.rindex('COMMIT;')]+"DO $$BEGIN RAISE EXCEPTION 'synthetic rollback';END$$;COMMIT;")
+    final = migrations[-1].read_text()
+    try:
+        query(
+            final[: final.rindex("COMMIT;")]
+            + "DO $$BEGIN RAISE EXCEPTION 'synthetic rollback';END$$;COMMIT;"
+        )
     except RuntimeError as error:
-        if 'synthetic rollback' not in str(error):raise
-    else:raise AssertionError('final rollback fixture committed')
-    verify('rolled-back 0405')
+        if "synthetic rollback" not in str(error):
+            raise
+    else:
+        raise AssertionError("final rollback fixture committed")
+    verify("rolled-back 0405")
     query(final)
-    if retained:retained()
+    if retained:
+        retained()
 
 
 def populated_chain(query, book, manifest, migrations, base):
@@ -169,36 +286,114 @@ def populated_chain(query, book, manifest, migrations, base):
     from preview_fixture import CURRENCY
     from synthetic_side_calendars import side_calendar_policy
 
-    cat=manifest['catalogId']
-    at='2020-12-18T16:00:00Z'
-    ordinary=deepcopy(base)
+    cat = manifest["catalogId"]
+    at = "2020-12-18T16:00:00Z"
+    ordinary = deepcopy(base)
     ordinary.update(operationId=str(uuid4()))
-    ordinary['physicalSides'][0].update(deliveryFrom='2021-01-13',deliveryTo='2021-01-16')
-    calendar=ordinary['cashSides'][0]['calendarPolicy']['payment']['calendar']
-    assert query("SELECT to_regclass('trading.gas_swing_rights') IS NULL")=='t'
+    ordinary["physicalSides"][0].update(
+        deliveryFrom="2021-01-13", deliveryTo="2021-01-16"
+    )
+    calendar = ordinary["cashSides"][0]["calendarPolicy"]["payment"]["calendar"]
+    assert query("SELECT to_regclass('trading.gas_swing_rights') IS NULL") == "t"
+
     def saved(body):
-        receipt=book(body)
-        stored=json.loads(query(f"SELECT request::text FROM trading.trades WHERE id='{receipt['tradeId']}'"))
-        return stored,receipt
-    plain=saved(ordinary)
-    binary=saved(dict(ordinary,operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','strike'],
-        'period': 'delivery_day','holder': 'us','settlement': 'physical','leadHours': 6}]))
-    charges=saved(dict(ordinary,operationId=str(uuid4()),chargeSides=[dict(code='premium',basis='lump_sum',direction='pay',
-        price='2',clockSide='gas',dailyQuantity=None,paymentAt=at,paymentDay=None,
-        **{'from':None,'to':None},calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]))
-    cashout=saved(dict(ordinary,profile='indexed_gas_composition_v1',operationId=str(uuid4()),imbalanceCashouts=[{'code': 'balance','profile': 'daily_index_cashout_v1',
-        'side': 'gas','index': 'synthetic_entry_daily','spreadOwedToUs': '0','spreadOwedByUs': '0','paymentDay': 15,
-        'statementPolicy': 'final_statement_balance_v1','statementBasis': 'daily_imbalance_v1','accountNetting': 'net_accounts_v1',
-        'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=True,payment=True)}]))
-    capture_context(query,manifest,'2020-12-18')
-    payment={'operationId': str(uuid4()),'tradeId': charges[1]['tradeId'],'expectedRevision': 1,'slot': 2,'businessKey': 'synthetic-prefix-cash',
-                 'paidAt': at,'currency': CURRENCY,'amount': '-1','allocations': [{'occurrence': 0,'amount': '-1'}]}
-    def native(function,body):
-        wire=json.dumps(body).replace("'","''")
-        return json.loads(runtime_query(query,manifest,f"SELECT security.{function}('{cat}','{wire}'::jsonb,'{at}');").splitlines()[-1])
-    paid=native('record_gas_cash_payment',payment)
-    preserved=(plain,binary,charges,cashout)
-    ids=','.join("'"+r['instrumentId']+"'" for _,r in preserved)
+        receipt = book(body)
+        stored = json.loads(
+            query(
+                f"SELECT request::text FROM trading.trades WHERE id='{receipt['tradeId']}'"
+            )
+        )
+        return stored, receipt
+
+    plain = saved(ordinary)
+    binary = saved(
+        dict(
+            ordinary,
+            operationId=str(uuid4()),
+            exerciseRights=[
+                {
+                    "entries": ["gas", "strike"],
+                    "period": "delivery_day",
+                    "holder": "us",
+                    "settlement": "physical",
+                    "leadHours": 6,
+                }
+            ],
+        )
+    )
+    charges = saved(
+        dict(
+            ordinary,
+            operationId=str(uuid4()),
+            chargeSides=[
+                dict(
+                    code="premium",
+                    basis="lump_sum",
+                    direction="pay",
+                    price="2",
+                    clockSide="gas",
+                    dailyQuantity=None,
+                    paymentAt=at,
+                    paymentDay=None,
+                    **{"from": None, "to": None},
+                    calendarPolicy=side_calendar_policy(
+                        calendar, delivery=True, observation=False, payment=True
+                    ),
+                )
+            ],
+        )
+    )
+    cashout = saved(
+        dict(
+            ordinary,
+            profile="indexed_gas_composition_v1",
+            operationId=str(uuid4()),
+            imbalanceCashouts=[
+                {
+                    "code": "balance",
+                    "profile": "daily_index_cashout_v1",
+                    "side": "gas",
+                    "index": "synthetic_entry_daily",
+                    "spreadOwedToUs": "0",
+                    "spreadOwedByUs": "0",
+                    "paymentDay": 15,
+                    "statementPolicy": "final_statement_balance_v1",
+                    "statementBasis": "daily_imbalance_v1",
+                    "accountNetting": "net_accounts_v1",
+                    "calendarPolicy": side_calendar_policy(
+                        calendar, delivery=True, observation=True, payment=True
+                    ),
+                }
+            ],
+        )
+    )
+    capture_context(query, manifest, "2020-12-18")
+    payment = {
+        "operationId": str(uuid4()),
+        "tradeId": charges[1]["tradeId"],
+        "expectedRevision": 1,
+        "slot": 2,
+        "businessKey": "synthetic-prefix-cash",
+        "paidAt": at,
+        "currency": CURRENCY,
+        "amount": "-1",
+        "allocations": [{"occurrence": 0, "amount": "-1"}],
+    }
+
+    def native(function, body):
+        wire = json.dumps(body).replace("'", "''")
+        return json.loads(
+            runtime_query(
+                query,
+                manifest,
+                f"SELECT security.{function}('{cat}','{wire}'::jsonb,'{at}');",
+            ).splitlines()[-1]
+        )
+
+    paid = native("record_gas_cash_payment", payment)
+    preserved = (plain, binary, charges, cashout)
+    ids = ",".join("'" + r["instrumentId"] + "'" for _, r in preserved)
+
     def snapshot():
         return query(f"""SELECT to_jsonb(s)::text FROM trading.instrument_side_schedules s WHERE instrument_id IN({ids})
           UNION ALL SELECT to_jsonb(i)::text FROM trading.instruments i WHERE id IN({ids})
@@ -211,13 +406,19 @@ def populated_chain(query, book, manifest, migrations, base):
           UNION ALL SELECT to_jsonb(s)::text FROM trading.sides s JOIN trading.instrument_side_schedules m
            ON(s.catalog_id,s.id)=(m.catalog_id,m.side_id) WHERE m.instrument_id IN({ids})
           UNION ALL SELECT to_jsonb(p)::text FROM trading.gas_cash_payments p WHERE instrument_id IN({ids})
-          UNION ALL SELECT to_jsonb(a)::text FROM trading.gas_cash_payment_allocations a WHERE payment_id='{paid['paymentId']}'
-          UNION ALL SELECT trading.gas_exercise_terms('{cat}','{binary[1]['instrumentId']}')::text ORDER BY 1;""")
-    before=snapshot()
+          UNION ALL SELECT to_jsonb(a)::text FROM trading.gas_cash_payment_allocations a WHERE payment_id='{paid["paymentId"]}'
+          UNION ALL SELECT trading.gas_exercise_terms('{cat}','{binary[1]["instrumentId"]}')::text ORDER BY 1;""")
+
+    before = snapshot()
+
     def unchanged():
-        for body,receipt in preserved:
-            assert native('book_gas_composition',body)==receipt
-        assert native('record_gas_cash_payment',payment)==paid
-        assert snapshot()==before
-    native_prefixes(query,book,manifest,migrations,ordinary,'populated',unchanged)
-    print('PASS populated 0402 gas, D448, D450 charge/payment and D454 retained native terms, identity, programs and original command receipts survive actual activation',flush=True)
+        for body, receipt in preserved:
+            assert native("book_gas_composition", body) == receipt
+        assert native("record_gas_cash_payment", payment) == paid
+        assert snapshot() == before
+
+    native_prefixes(query, book, manifest, migrations, ordinary, "populated", unchanged)
+    print(
+        "PASS populated 0402 gas, D448, D450 charge/payment and D454 retained native terms, identity, programs and original command receipts survive actual activation",
+        flush=True,
+    )

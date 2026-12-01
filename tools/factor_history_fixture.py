@@ -3,17 +3,37 @@
 
 def calendar(reference, manifest):
     """Weekday UTC history and calendar-day New York windows; no exchange holiday claim."""
-    catalog, revision = (manifest[k] for k in ('referenceCatalogId', 'referenceRevisionId'))
+    catalog, revision = (
+        manifest[k] for k in ("referenceCatalogId", "referenceRevisionId")
+    )
     sql = f"INSERT INTO ref_data.calendars(catalog_id,revision_id,code,clock_code,weekend_mask,coverage_from,coverage_to) VALUES('{catalog}','{revision}','weekdays_utc','test_utc',96,'2020-01-01','2022-01-01');"
     from preview_fixture import fixture_clock_publications, installed_tzdb
+
     tzdb = installed_tzdb()
     sql += f"INSERT INTO ref_data.clock_rules(catalog_id,revision_id,code,kind,iana_zone,tzdb_version) VALUES('{catalog}','{revision}','new_york','iana','America/New_York','{tzdb}');"
     sql += f"INSERT INTO ref_data.calendars(catalog_id,revision_id,code,clock_code,weekend_mask,coverage_from,coverage_to) VALUES('{catalog}','{revision}','calendar_days_new_york','new_york',0,'2020-01-01','2022-01-01');"
-    sql += fixture_clock_publications(dict(referenceCatalogId=catalog,referenceRevisionId=revision,clocks=[{'code': 'new_york','kind': 'iana','fixedOffsetSeconds': None,'ianaZone': 'America/New_York','tzdbVersion': tzdb}],**{'from':'2020-01-01','to':'2022-01-01'}))
-    before, separator, after = reference.rpartition('COMMIT;')
+    sql += fixture_clock_publications(
+        dict(
+            referenceCatalogId=catalog,
+            referenceRevisionId=revision,
+            clocks=[
+                {
+                    "code": "new_york",
+                    "kind": "iana",
+                    "fixedOffsetSeconds": None,
+                    "ianaZone": "America/New_York",
+                    "tzdbVersion": tzdb,
+                }
+            ],
+            **{"from": "2020-01-01", "to": "2022-01-01"},
+        )
+    )
+    before, separator, after = reference.rpartition("COMMIT;")
     if not separator:
-        raise ValueError('The owned reference fixture must have an explicit commit boundary')
-    return before + sql + '\nCOMMIT;' + after
+        raise ValueError(
+            "The owned reference fixture must have an explicit commit boundary"
+        )
+    return before + sql + "\nCOMMIT;" + after
 
 
 def seed(query, manifest):
@@ -23,9 +43,12 @@ def seed(query, manifest):
     The deterministic weekly/cyclical paths are generated examples, not observed
     exchange prices. Every retry keeps the same business keys and values.
     """
-    catalog = manifest['catalogId']
-    revisions = [manifest['revisionId'], *(m['revisionId'] for m in manifest.get('inputMarkets', []))]
-    revision_sql = ','.join("'" + value + "'::uuid" for value in revisions)
+    catalog = manifest["catalogId"]
+    revisions = [
+        manifest["revisionId"],
+        *(m["revisionId"] for m in manifest.get("inputMarkets", [])),
+    ]
+    revision_sql = ",".join("'" + value + "'::uuid" for value in revisions)
     query(f"""WITH originals AS(
         SELECT DISTINCT ON(definition_revision_id,series_id,source_code,role,publication_state)
           catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,role,publication_state,value

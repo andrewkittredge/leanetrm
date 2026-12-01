@@ -257,13 +257,27 @@ Task<IResult> ServeRead(HttpContext c,string operation,object body);
 
 ```python
 # While an ordinary POST portfolio/risk of session A waits on LOCK market_data.observations:
-check('ordinary request proceeds beside an ungated read', get(A,'access').status==200)          # returns before the lock is released
-check('third ordinary read waits', third_read_started_after_first_released)                      # three POST evaluate; the third's reply follows a release
-check('profile switch refuses the waiting read', held.status==403 and held.json()['code']=='access_denied')
-check('revoked permission refuses the waiting read', revoked.status==403)                        # RunScenario revoked while the read waits, as expires() does for the channel
+check(
+    "ordinary request proceeds beside an ungated read", get(A, "access").status == 200
+)  # returns before the lock is released
+check(
+    "third ordinary read waits", third_read_started_after_first_released
+)  # three POST evaluate; the third's reply follows a release
+check(
+    "profile switch refuses the waiting read",
+    held.status == 403 and held.json()["code"] == "access_denied",
+)
+check(
+    "revoked permission refuses the waiting read", revoked.status == 403
+)  # RunScenario revoked while the read waits, as expires() does for the channel
 # With nothing held:
-check('history discovers frames over HTTP', post(fresh,'history',body).status==200)              # fresh session, no workspace/navigation first
-check('history refuses an unprepared channel', event(fresh,'curve.history.v1')['error']['code']=='async_workspace_not_ready')
+check(
+    "history discovers frames over HTTP", post(fresh, "history", body).status == 200
+)  # fresh session, no workspace/navigation first
+check(
+    "history refuses an unprepared channel",
+    event(fresh, "curve.history.v1")["error"]["code"] == "async_workspace_not_ready",
+)
 ```
 
 - [ ] **Step 2: Run to verify they fail**

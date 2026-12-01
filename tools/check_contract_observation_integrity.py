@@ -4,8 +4,11 @@
 def run(query):
     # The ordinary booking just completed with prompt selection and no selected
     # contract. Its definition must still be constrained despite that NULL key.
-    assert query("""SELECT EXISTS(SELECT 1 FROM trading.swap_contract_observation_terms
-        WHERE selection_mode='prompt_offset' AND selected_contract_id IS NULL);""") == 't'
+    assert (
+        query("""SELECT EXISTS(SELECT 1 FROM trading.swap_contract_observation_terms
+        WHERE selection_mode='prompt_offset' AND selected_contract_id IS NULL);""")
+        == "t"
+    )
     check_snapshots(query)
     # Direct stored-row mutations isolate FK enforcement from append-only policy.
     # Only this disposable transaction suspends the immutable trigger; rollback
@@ -43,7 +46,10 @@ END $check$;
 ROLLBACK;""")
     check_parent_snapshots(query)
     check_series_contract(query)
-    print('PASS stored prompt integrity: direct invalid definition/reference mutations rejected and rolled back', flush=True)
+    print(
+        "PASS stored prompt integrity: direct invalid definition/reference mutations rejected and rolled back",
+        flush=True,
+    )
 
 
 def check_snapshots(query):
@@ -95,7 +101,10 @@ BEGIN
  END LOOP;
 END $check$;
 ROLLBACK;""")
-    print('PASS contract observation integrity: exact snapshot foreign keys, nullable prompt contract, and wrong/missing revision rejection', flush=True)
+    print(
+        "PASS contract observation integrity: exact snapshot foreign keys, nullable prompt contract, and wrong/missing revision rejection",
+        flush=True,
+    )
 
 
 def check_parent_snapshots(query):
@@ -145,7 +154,10 @@ BEGIN
  END LOOP;
 END $check$;
 ROLLBACK;""")
-    print('PASS observation parent integrity: terms match the owning period and child snapshots match their terms', flush=True)
+    print(
+        "PASS observation parent integrity: terms match the owning period and child snapshots match their terms",
+        flush=True,
+    )
 
 
 def check_series_contract(query):
@@ -173,4 +185,7 @@ BEGIN
  END;
 END $check$;
 ROLLBACK;""")
-    print('PASS observation series integrity: another valid contract series is rejected on the stored observation', flush=True)
+    print(
+        "PASS observation series integrity: another valid contract series is rejected on the stored observation",
+        flush=True,
+    )

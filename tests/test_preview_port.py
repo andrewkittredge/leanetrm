@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import run_preview
 
 
@@ -16,21 +16,21 @@ class PreviewPortChecks(unittest.TestCase):
             with socket.socket() as listener:
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 with self.assertRaises(OSError):
-                    listener.bind(('127.0.0.1', port))
+                    listener.bind(("127.0.0.1", port))
         with socket.socket() as api:
-            api.bind(('127.0.0.1', port))
+            api.bind(("127.0.0.1", port))
 
     def test_requested_port_is_kept_and_left_free(self):
         with socket.socket() as probe:
-            probe.bind(('127.0.0.1', 0))
+            probe.bind(("127.0.0.1", 0))
             requested = probe.getsockname()[1]
         port, reservation = run_preview.reserve_port(requested)
         with reservation:
             self.assertEqual(requested, port)
             # An explicit port belongs to the caller; the reservation does not hold it.
             with socket.socket() as api:
-                api.bind(('127.0.0.1', requested))
+                api.bind(("127.0.0.1", requested))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

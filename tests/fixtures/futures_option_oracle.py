@@ -6,6 +6,7 @@ Uses only the standard library `decimal` at 60 digits, rounded half-even to
 30 fractional digits. Run: python3 -I tests/fixtures/futures_option_oracle.py
 Importers call black76 inside a 60-digit decimal context of their own.
 """
+
 import functools
 import json
 import pathlib
@@ -13,16 +14,55 @@ from decimal import ROUND_HALF_EVEN, Decimal, getcontext, localcontext
 
 QUANTUM = Decimal(1).scaleb(-30)
 
-POSITIVE = ["0.000000000001", "0.00000001", "0.000001", "0.001", "0.01", "0.05",
-            "0.1", "0.25", "0.5", "0.75", "0.9", "0.999999", "1", "1.000001",
-            "1.1", "1.5", "2", "2.5", "3", "3.141592653589793", "5", "7.5",
-            "10", "12.34", "20", "25", "35", "42.5", "50"]
+POSITIVE = [
+    "0.000000000001",
+    "0.00000001",
+    "0.000001",
+    "0.001",
+    "0.01",
+    "0.05",
+    "0.1",
+    "0.25",
+    "0.5",
+    "0.75",
+    "0.9",
+    "0.999999",
+    "1",
+    "1.000001",
+    "1.1",
+    "1.5",
+    "2",
+    "2.5",
+    "3",
+    "3.141592653589793",
+    "5",
+    "7.5",
+    "10",
+    "12.34",
+    "20",
+    "25",
+    "35",
+    "42.5",
+    "50",
+]
 # 55.262 lies just below the top of exp's range: its value is close to 10^24.
 EXPONENTS = POSITIVE + ["55", "55.2", "55.262"]
 # Range edges: the smallest representable value and values near 10^24.
 EDGES = ["0.000000000000000000000000000001", "123456789012345678901234"]
-NEGATIVE = ["-0.000001", "-0.01", "-0.1", "-0.5", "-1", "-2", "-3.7", "-5", "-10",
-            "-20", "-35", "-50"]
+NEGATIVE = [
+    "-0.000001",
+    "-0.01",
+    "-0.1",
+    "-0.5",
+    "-1",
+    "-2",
+    "-3.7",
+    "-5",
+    "-10",
+    "-20",
+    "-35",
+    "-50",
+]
 
 
 def q(value):
@@ -111,12 +151,14 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
     inversion at d2; the up and down factors are the ratios of the inversions
     at d1 and d2 and of their complements, so the tree is a martingale and
     its two middle terminal nodes lie either side of the strike."""
-    f, k, s, t, df = (Decimal(v) for v in (futures, strike, volatility, years, discount))
+    f, k, s, t, df = (
+        Decimal(v) for v in (futures, strike, volatility, years, discount)
+    )
     spread = s * t.sqrt()
     d1 = ((f / k).ln() + spread * spread / 2) / spread
     up_probability, tilted = peizer_pratt(d1 - spread, steps), peizer_pratt(d1, steps)
     up, down = tilted / up_probability, (1 - tilted) / (1 - up_probability)
-    ups, downs = [up ** n for n in range(steps + 1)], [down ** n for n in range(steps + 1)]
+    ups, downs = [up**n for n in range(steps + 1)], [down**n for n in range(steps + 1)]
     step_discount = (df.ln() / steps).exp()
 
     def intrinsic(step, node):
@@ -125,15 +167,33 @@ def leisen_reimer(right, futures, strike, volatility, years, discount, steps):
 
     values = [intrinsic(steps, node) for node in range(steps + 1)]
     for step in range(steps - 1, -1, -1):
-        values = [max(step_discount * (up_probability * values[node] + (1 - up_probability) * values[node + 1]),
-                      intrinsic(step, node)) for node in range(step + 1)]
+        values = [
+            max(
+                step_discount
+                * (
+                    up_probability * values[node]
+                    + (1 - up_probability) * values[node + 1]
+                ),
+                intrinsic(step, node),
+            )
+            for node in range(step + 1)
+        ]
     return values[0]
 
 
 def leisen_reimer_row(right, futures, strike, volatility, years, discount, steps):
-    return {"right": right, "futures": futures, "strike": strike, "volatility": volatility, "years": years,
-            "discount": discount, "steps": steps,
-            "value": q(leisen_reimer(right, futures, strike, volatility, years, discount, steps))}
+    return {
+        "right": right,
+        "futures": futures,
+        "strike": strike,
+        "volatility": volatility,
+        "years": years,
+        "discount": discount,
+        "steps": steps,
+        "value": q(
+            leisen_reimer(right, futures, strike, volatility, years, discount, steps)
+        ),
+    }
 
 
 def pi():
@@ -150,6 +210,7 @@ def machin_pi(precision):
             power /= n * n
             k, sign = k + 2, -sign
         return total
+
     with localcontext() as ctx:
         ctx.prec = precision + 10
         value = 16 * atan_inverse(5) - 4 * atan_inverse(239)
@@ -187,7 +248,9 @@ def ncdf(x):
 
 
 def black76(futures, strike, volatility, years, discount):
-    f, k, s, t, df = (Decimal(v) for v in (futures, strike, volatility, years, discount))
+    f, k, s, t, df = (
+        Decimal(v) for v in (futures, strike, volatility, years, discount)
+    )
     spread = s * t.sqrt()
     d1 = ((f / k).ln() + spread * spread / 2) / spread
     d2 = d1 - spread
@@ -199,9 +262,17 @@ def black76(futures, strike, volatility, years, discount):
 def black76_row(futures, strike, volatility, years, discount):
     call, put = black76(futures, strike, volatility, years, discount)
     forward_call, forward_put = black76(futures, strike, volatility, years, "1")
-    return {"futures": futures, "strike": strike, "volatility": volatility,
-            "years": years, "discount": discount, "call": q(call), "put": q(put),
-            "undiscounted_call": q(forward_call), "undiscounted_put": q(forward_put)}
+    return {
+        "futures": futures,
+        "strike": strike,
+        "volatility": volatility,
+        "years": years,
+        "discount": discount,
+        "call": q(call),
+        "put": q(put),
+        "undiscounted_call": q(forward_call),
+        "undiscounted_put": q(forward_put),
+    }
 
 
 def black76_greeks_row(futures, strike, price, seconds):
@@ -213,14 +284,26 @@ def black76_greeks_row(futures, strike, price, seconds):
     low, high = Decimal("0.01"), Decimal(3)
     for _ in range(140):
         middle = (low + high) / 2
-        low, high = (middle, high) if black76(f, k, middle, years, "1")[0] < target else (low, middle)
+        low, high = (
+            (middle, high)
+            if black76(f, k, middle, years, "1")[0] < target
+            else (low, middle)
+        )
     volatility = (low + high) / 2
     spread = volatility * years.sqrt()
     d1 = ((f / k).ln() + spread * spread / 2) / spread
     density = (-d1 * d1 / 2).exp() / (2 * pi()).sqrt()
-    return {"futures": futures, "strike": strike, "call": price, "seconds": seconds, "volatility": q(volatility),
-            "delta_call": q(ncdf(d1)), "delta_put": q(ncdf(d1) - 1), "gamma": q(density / (f * spread)),
-            "vega": q(f * density * years.sqrt())}
+    return {
+        "futures": futures,
+        "strike": strike,
+        "call": price,
+        "seconds": seconds,
+        "volatility": q(volatility),
+        "delta_call": q(ncdf(d1)),
+        "delta_put": q(ncdf(d1) - 1),
+        "gamma": q(density / (f * spread)),
+        "vega": q(f * density * years.sqrt()),
+    }
 
 
 def main():
@@ -231,8 +314,16 @@ def main():
         "sqrt": rows(POSITIVE + EDGES, lambda x: x.sqrt()),
         "black76": [black76_row(*case) for case in BLACK76],
         "leisen_reimer": [leisen_reimer_row(*case) for case in LEISEN_REIMER],
-        "black76_wide": [{"futures": f, "strike": k, "volatility": s, "years": t, "undiscounted_call": q(black76(f, k, s, t, "1")[0])}
-                         for f, k, s, t in BLACK76_WIDE],
+        "black76_wide": [
+            {
+                "futures": f,
+                "strike": k,
+                "volatility": s,
+                "years": t,
+                "undiscounted_call": q(black76(f, k, s, t, "1")[0]),
+            }
+            for f, k, s, t in BLACK76_WIDE
+        ],
         "black76_greeks": [black76_greeks_row(*case) for case in BLACK76_GREEKS],
     }
     path = pathlib.Path(__file__).with_name("futures-option-oracle.json")

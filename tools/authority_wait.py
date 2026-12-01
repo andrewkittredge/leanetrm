@@ -9,13 +9,15 @@ def lock_holder(application, lock, ended, released=None):
     which is not the case under test. Any waiting session counts, so `lock` must be one that only the operation takes,
     and only after its first guard. An operation that enters with no authority has none to end: with `false` for
     `ended` the holder shows only that a session waited, and `released` must say when it may go on."""
-    return (f"SET application_name='{application}';BEGIN;{lock};"
-            "DO $wait$DECLARE until_at timestamptz=clock_timestamp()+interval '25 seconds';waited boolean=false;BEGIN LOOP "
-            "PERFORM pg_stat_clear_snapshot();"
-            "IF NOT waited AND EXISTS(SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))) THEN "
-            f"IF ({ended}) IS NOT FALSE THEN RAISE EXCEPTION 'A session waited without live authority';END IF;waited=true;"
-            f"ELSIF NOT waited AND ({ended}) THEN RAISE EXCEPTION 'The authority ended before any session waited';END IF;"
-            f"EXIT WHEN waited AND ({released or ended});"
-            "IF clock_timestamp()>=until_at THEN RAISE EXCEPTION '%',CASE WHEN waited THEN 'The held lock was never due for release' "
-            "ELSE 'No session waited for the held lock' END;END IF;"
-            "PERFORM pg_sleep(.01);END LOOP;END$wait$;COMMIT;")
+    return (
+        f"SET application_name='{application}';BEGIN;{lock};"
+        "DO $wait$DECLARE until_at timestamptz=clock_timestamp()+interval '25 seconds';waited boolean=false;BEGIN LOOP "
+        "PERFORM pg_stat_clear_snapshot();"
+        "IF NOT waited AND EXISTS(SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))) THEN "
+        f"IF ({ended}) IS NOT FALSE THEN RAISE EXCEPTION 'A session waited without live authority';END IF;waited=true;"
+        f"ELSIF NOT waited AND ({ended}) THEN RAISE EXCEPTION 'The authority ended before any session waited';END IF;"
+        f"EXIT WHEN waited AND ({released or ended});"
+        "IF clock_timestamp()>=until_at THEN RAISE EXCEPTION '%',CASE WHEN waited THEN 'The held lock was never due for release' "
+        "ELSE 'No session waited for the held lock' END;END IF;"
+        "PERFORM pg_sleep(.01);END LOOP;END$wait$;COMMIT;"
+    )

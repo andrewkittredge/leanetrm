@@ -1,9 +1,10 @@
 """Independent storage guard check: a plan header cannot omit accepted-target revisions."""
+
 from check_booked_side_programs import runtime_query
 
 
 def check(query, manifest, ledger, plan):
-    catalog=manifest['catalogId']
+    catalog = manifest["catalogId"]
     query("""CREATE FUNCTION security.synthetic_incomplete_adoption(cat uuid,ledger uuid,plan uuid) RETURNS void
       LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $test$
       DECLARE prior trading.facility_quantity_adoptions;publication integer;actor uuid;BEGIN
@@ -18,12 +19,28 @@ def check(query, manifest, ledger, plan):
       ALTER FUNCTION security.synthetic_incomplete_adoption(uuid,uuid,uuid) OWNER TO openetrm_security_owner;
       REVOKE ALL ON FUNCTION security.synthetic_incomplete_adoption(uuid,uuid,uuid) FROM PUBLIC;
       GRANT EXECUTE ON FUNCTION security.synthetic_incomplete_adoption(uuid,uuid,uuid) TO openetrm_runtime;""")
-    before=query(f"SELECT count(*) FROM trading.facility_quantity_adoptions WHERE catalog_id='{catalog}';")
+    before = query(
+        f"SELECT count(*) FROM trading.facility_quantity_adoptions WHERE catalog_id='{catalog}';"
+    )
     try:
-        runtime_query(query,manifest,f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);SELECT security.synthetic_incomplete_adoption('{catalog}','{ledger}','{plan}');")
+        runtime_query(
+            query,
+            manifest,
+            f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);SELECT security.synthetic_incomplete_adoption('{catalog}','{ledger}','{plan}');",
+        )
     except RuntimeError as error:
-        assert 'facility_quantity_target' in str(error), str(error)
+        assert "facility_quantity_target" in str(error), str(error)
     else:
-        raise AssertionError('A definer header without the complete resulting accepted set was admitted')
-    assert query(f"SELECT count(*) FROM trading.facility_quantity_adoptions WHERE catalog_id='{catalog}';")==before
-    print('PASS final allocation integrity: an independent incomplete writer cannot reuse incompatible old accepted targets',flush=True)
+        raise AssertionError(
+            "A definer header without the complete resulting accepted set was admitted"
+        )
+    assert (
+        query(
+            f"SELECT count(*) FROM trading.facility_quantity_adoptions WHERE catalog_id='{catalog}';"
+        )
+        == before
+    )
+    print(
+        "PASS final allocation integrity: an independent incomplete writer cannot reuse incompatible old accepted targets",
+        flush=True,
+    )

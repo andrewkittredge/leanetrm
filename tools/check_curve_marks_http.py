@@ -1,4 +1,5 @@
 """Exercise the market editor with certified browser inputs on a disposable preview."""
+
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,7 @@ def add_grid_curves(market):
     # The maximum-size browser desk shares the synthetic future's admitted contracts.
     # Its display names exercise both a spaced name and a long unbroken label.
     from preview_fixture import M
+
     curves = f"""
         INSERT INTO market_data.curves
         SELECT (jsonb_populate_record(c, jsonb_build_object(
@@ -26,7 +28,7 @@ def add_grid_curves(market):
         FROM market_data.curve_members m CROSS JOIN generate_series(1,20) n
         WHERE (m.catalog_id,m.revision_id,m.curve_code)=({M},'future');
     """
-    marker = 'UPDATE market_data.revisions SET'
+    marker = "UPDATE market_data.revisions SET"
     assert marker in market
     return market.replace(marker, curves + marker, 1)
 
@@ -35,179 +37,433 @@ def run_checks(url, query, manifest):
     def client(profile):
         c = PreviewClient(url)
         c.bootstrap()
-        c.call('profile', {"profile": profile})
+        c.call("profile", {"profile": profile})
         return c
 
-    day = '2020-12-18'
-    at = day + 'T16:00:00Z'
+    day = "2020-12-18"
+    at = day + "T16:00:00Z"
+
     def capture(c):
-        known = c.call('date-schedules/context', {"effectiveOn": day, "mode": 'current'})['context']
-        return {"contextId": known['contextId'], "asOf": at, "businessDate": day, "snapshotId": None}
+        known = c.call(
+            "date-schedules/context", {"effectiveOn": day, "mode": "current"}
+        )["context"]
+        return {
+            "contextId": known["contextId"],
+            "asOf": at,
+            "businessDate": day,
+            "snapshotId": None,
+        }
 
     def call(c, route, body, expected=200):
-        return c.call('curve-marks/editor/' + route, body, expected=expected)
+        return c.call("curve-marks/editor/" + route, body, expected=expected)
 
-    editor = client('editor')
+    editor = client("editor")
     query("DELETE FROM security.role_permissions WHERE permission='ReadTrades';")
-    source = {"definitionRevisionId": manifest['revisionId'], "referenceCatalogId": manifest['referenceCatalogId'],
-                  "referenceRevisionId": manifest['referenceRevisionId']}
+    source = {
+        "definitionRevisionId": manifest["revisionId"],
+        "referenceCatalogId": manifest["referenceCatalogId"],
+        "referenceRevisionId": manifest["referenceRevisionId"],
+    }
     original = capture(editor)
-    frames = editor.bootstrap()['frames']
-    frame = next(f for f in frames if f['at'].startswith(at[:-1]) and f['businessDate'] == day)
-    original['snapshotId'] = frame['id']
-    setup = {"context": original, "source": source, "view": None, "search": '', "offset": 0, "limit": 50}
-    choices = call(editor, 'setup', setup)
-    assert choices['canPublish'] and choices['source'] == source and choices['context']['mode'] == 'working'
-    first = choices['curves'][0]['code']
-    key = {"firstCurve": first, "secondCurve": None, "month": '2024-06'}
-    view = {"kind": 'volatility', "mode": 'grid', "curves": [first], "fromMonth": key['month'], "toMonth": key['month']}
-    diagonal = {**view,'kind':'correlation'}
-    one = call(editor,'setup',{**setup,'view':diagonal})
-    assert one['layout']['cells'] == [{"address": {"row": 0,"column": 0},"key": None,"editable": False}]
-    assert one['draft']['coverage'] == {"marked": 0,"missing": 0,"changed": 0,"invalid": 0}
-    assert call(editor,'setup',{**setup,'view':{**diagonal,'curves':['absent_curve']}},422)['code'] == 'curve_mark_source'
-    setup['view'] = view
-    batch = {"policy": 'curve_mark_batch_v1', "kind": 'volatility', "ownerId": choices['ownerId'], "operationId": str(uuid4()),
-                 "context": original, "source": source, "changes": [dict(**key, expectedRevision=0, value='0.50')],
-                 "reason": 'Synthetic publisher review'}
-    status = {k: batch[k] for k in ('kind', 'ownerId', 'operationId')}
-    assert call(editor, 'status', status) == {"status": 'absent', "receipt": None}
+    frames = editor.bootstrap()["frames"]
+    frame = next(
+        f for f in frames if f["at"].startswith(at[:-1]) and f["businessDate"] == day
+    )
+    original["snapshotId"] = frame["id"]
+    setup = {
+        "context": original,
+        "source": source,
+        "view": None,
+        "search": "",
+        "offset": 0,
+        "limit": 50,
+    }
+    choices = call(editor, "setup", setup)
+    assert (
+        choices["canPublish"]
+        and choices["source"] == source
+        and choices["context"]["mode"] == "working"
+    )
+    first = choices["curves"][0]["code"]
+    key = {"firstCurve": first, "secondCurve": None, "month": "2024-06"}
+    view = {
+        "kind": "volatility",
+        "mode": "grid",
+        "curves": [first],
+        "fromMonth": key["month"],
+        "toMonth": key["month"],
+    }
+    diagonal = {**view, "kind": "correlation"}
+    one = call(editor, "setup", {**setup, "view": diagonal})
+    assert one["layout"]["cells"] == [
+        {"address": {"row": 0, "column": 0}, "key": None, "editable": False}
+    ]
+    assert one["draft"]["coverage"] == {
+        "marked": 0,
+        "missing": 0,
+        "changed": 0,
+        "invalid": 0,
+    }
+    assert (
+        call(
+            editor,
+            "setup",
+            {**setup, "view": {**diagonal, "curves": ["absent_curve"]}},
+            422,
+        )["code"]
+        == "curve_mark_source"
+    )
+    setup["view"] = view
+    batch = {
+        "policy": "curve_mark_batch_v1",
+        "kind": "volatility",
+        "ownerId": choices["ownerId"],
+        "operationId": str(uuid4()),
+        "context": original,
+        "source": source,
+        "changes": [dict(**key, expectedRevision=0, value="0.50")],
+        "reason": "Synthetic publisher review",
+    }
+    status = {k: batch[k] for k in ("kind", "ownerId", "operationId")}
+    assert call(editor, "status", status) == {"status": "absent", "receipt": None}
+
     def counts():
-        return query('SELECT jsonb_build_array((SELECT count(*) FROM trading.curve_mark_requests),'
-                     '(SELECT count(*) FROM trading.curve_mark_facts),(SELECT count(*) FROM trading.publications));')
-    native_status = check_native_receipt(query, manifest, editor, batch, choices['curves'], counts)
+        return query(
+            "SELECT jsonb_build_array((SELECT count(*) FROM trading.curve_mark_requests),"
+            "(SELECT count(*) FROM trading.curve_mark_facts),(SELECT count(*) FROM trading.publications));"
+        )
+
+    native_status = check_native_receipt(
+        query, manifest, editor, batch, choices["curves"], counts
+    )
     before = counts()
-    first_review = call(editor, 'review', batch)
-    assert first_review['changes'][0]['wouldChange'] and not first_review['alreadyRecorded']
-    assert set(first_review['changes'][0]['headAfterReview']) == {'revision','value','effectiveAt'}
+    first_review = call(editor, "review", batch)
+    assert (
+        first_review["changes"][0]["wouldChange"]
+        and not first_review["alreadyRecorded"]
+    )
+    assert set(first_review["changes"][0]["headAfterReview"]) == {
+        "revision",
+        "value",
+        "effectiveAt",
+    }
     assert counts() == before
-    assert call(editor, 'status', status)['status'] == 'absent'
-    first_receipt = call(editor, 'record', batch)
-    assert first_receipt['cells'][0]['value'] == '0.5'
-    assert call(client('editor'), 'status', status) == {"status": 'committed', "receipt": first_receipt}
-    renewed = client('editor')
-    assert frame['id'] not in [f['id'] for f in renewed.bootstrap()['frames']]
-    assert call(renewed, 'record', batch) == first_receipt
-    assert call(renewed, 'record', {**batch, 'reason':'Different reason'}, 409)['code'] == 'curve_mark_request_conflict'
-    pinned = call(editor, 'setup', setup)['draft']
-    assert pinned['coverage'] == {"marked": 0, "missing": 1, "changed": 0, "invalid": 0}
-    assert pinned['cells'][0]['state']['writeHead'] is None
+    assert call(editor, "status", status)["status"] == "absent"
+    first_receipt = call(editor, "record", batch)
+    assert first_receipt["cells"][0]["value"] == "0.5"
+    assert call(client("editor"), "status", status) == {
+        "status": "committed",
+        "receipt": first_receipt,
+    }
+    renewed = client("editor")
+    assert frame["id"] not in [f["id"] for f in renewed.bootstrap()["frames"]]
+    assert call(renewed, "record", batch) == first_receipt
+    assert (
+        call(renewed, "record", {**batch, "reason": "Different reason"}, 409)["code"]
+        == "curve_mark_request_conflict"
+    )
+    pinned = call(editor, "setup", setup)["draft"]
+    assert pinned["coverage"] == {"marked": 0, "missing": 1, "changed": 0, "invalid": 0}
+    assert pinned["cells"][0]["state"]["writeHead"] is None
     fresh = capture(editor)
-    check_catalogue_read_only(query, lambda: call(editor,'setup',{**setup,'context':fresh}))
-    mismatched = {**original,'asOf':day+'T16:01:00Z'}
-    assert call(editor,'setup',{**setup,'context':mismatched},422)['code'] == 'curve_mark_context'
-    validated = {"context": fresh, "source": source, "view": view, "edits": [{"key": key,"value": '0.600000000001'}]}
-    draft = call(editor, 'validate', validated)['draft']
-    assert draft['coverage'] == {"marked": 1,"missing": 0,"changed": 1,"invalid": 0}
-    assert draft['cells'][0]['difference'] == '0.100000000001'
-    assert call(editor, 'validate', {**validated, 'edits':[{"key": key,"value": ''}]})['draft']['coverage']['invalid'] == 1
-    assert call(editor, 'validate', {**validated, 'edits':[{"key": key,"value": None}]}, 400)['code'] == 'request_format'
-    duplicate = json.dumps(validated).replace('"edits":', '"edits": [], "edits":').encode()
-    assert call(editor, 'validate', duplicate, 400)['code'] == 'request_format'
-    paste = call(editor, 'validate', {**validated, 'paste':{"mode": 'rectangle',"start": {"row": 0,"column": 0},"text": '0.25'}})
-    assert paste['addressed'][0]['key'] == key and paste['draft']['cells'][0]['difference'] == '-0.25'
-    invalid = call(editor, 'validate', {**validated, 'paste':{"mode": 'rectangle',"start": {"row": 0,"column": 0},"text": '=4'}}, 422)
-    assert invalid['code'] == 'curve_mark_value' and invalid['address'] == {"row": 0,"column": 0}
-    for changes in [{"businessDate": '2020-12-19'},{"snapshotId": str(uuid4())},{"contextId": str(uuid4())}]:
-        assert call(editor,'setup',{**setup,'context':{**fresh,**changes}},422)['code'] in ('curve_mark_context','temporal_context')
-    assert call(editor,'setup',{**setup,'source':{**source,'definitionRevisionId':str(uuid4())}},422)['code'] == 'curve_mark_source'
+    check_catalogue_read_only(
+        query, lambda: call(editor, "setup", {**setup, "context": fresh})
+    )
+    mismatched = {**original, "asOf": day + "T16:01:00Z"}
+    assert (
+        call(editor, "setup", {**setup, "context": mismatched}, 422)["code"]
+        == "curve_mark_context"
+    )
+    validated = {
+        "context": fresh,
+        "source": source,
+        "view": view,
+        "edits": [{"key": key, "value": "0.600000000001"}],
+    }
+    draft = call(editor, "validate", validated)["draft"]
+    assert draft["coverage"] == {"marked": 1, "missing": 0, "changed": 1, "invalid": 0}
+    assert draft["cells"][0]["difference"] == "0.100000000001"
+    assert (
+        call(editor, "validate", {**validated, "edits": [{"key": key, "value": ""}]})[
+            "draft"
+        ]["coverage"]["invalid"]
+        == 1
+    )
+    assert (
+        call(
+            editor,
+            "validate",
+            {**validated, "edits": [{"key": key, "value": None}]},
+            400,
+        )["code"]
+        == "request_format"
+    )
+    duplicate = (
+        json.dumps(validated).replace('"edits":', '"edits": [], "edits":').encode()
+    )
+    assert call(editor, "validate", duplicate, 400)["code"] == "request_format"
+    paste = call(
+        editor,
+        "validate",
+        {
+            **validated,
+            "paste": {
+                "mode": "rectangle",
+                "start": {"row": 0, "column": 0},
+                "text": "0.25",
+            },
+        },
+    )
+    assert (
+        paste["addressed"][0]["key"] == key
+        and paste["draft"]["cells"][0]["difference"] == "-0.25"
+    )
+    invalid = call(
+        editor,
+        "validate",
+        {
+            **validated,
+            "paste": {
+                "mode": "rectangle",
+                "start": {"row": 0, "column": 0},
+                "text": "=4",
+            },
+        },
+        422,
+    )
+    assert invalid["code"] == "curve_mark_value" and invalid["address"] == {
+        "row": 0,
+        "column": 0,
+    }
+    for changes in [
+        {"businessDate": "2020-12-19"},
+        {"snapshotId": str(uuid4())},
+        {"contextId": str(uuid4())},
+    ]:
+        assert call(editor, "setup", {**setup, "context": {**fresh, **changes}}, 422)[
+            "code"
+        ] in ("curve_mark_context", "temporal_context")
+    assert (
+        call(
+            editor,
+            "setup",
+            {**setup, "source": {**source, "definitionRevisionId": str(uuid4())}},
+            422,
+        )["code"]
+        == "curve_mark_source"
+    )
 
     def change(value, revision, context=fresh):
-        return {**batch,'operationId':str(uuid4()),'context':context,'changes':[dict(**key,expectedRevision=revision,value=value)]}
+        return {
+            **batch,
+            "operationId": str(uuid4()),
+            "context": context,
+            "changes": [dict(**key, expectedRevision=revision, value=value)],
+        }
 
-    contender = change('0.7',1)
-    assert call(editor,'review',contender)['changes'][0]['wouldChange']
-    second = call(editor,'record',change('0.6',1))
-    replay_review = call(renewed,'review',batch)
-    assert replay_review['alreadyRecorded'] and not replay_review['changes'][0]['wouldChange']
-    assert replay_review['changes'][0]['acknowledgedRevision'] == 1 and replay_review['changes'][0]['headAfterReview'] is None
-    assert call(renewed,'status',status)['receipt'] == first_receipt
-    assert call(editor,'record',contender,409)['code'] == 'curve_mark_stale'
-    old = change('0.5',0)
-    review = call(editor,'review',old)['changes'][0]
-    assert not review['wouldChange'] and review['acknowledgedRevision'] == 1 and review['headAfterReview']['value'] == '0.6'
-    ack = call(editor,'record',old)['cells'][0]
-    assert ack['markId'] == first_receipt['cells'][0]['markId'] and not ack['changed']
-    assert ack['headAtPublication']['markId'] == second['cells'][0]['markId'] and ack['headAtPublication']['revision'] == 2
-    later = change('0.8',2,{**fresh,'asOf':day+'T17:00:00Z'})
-    call(editor,'record',later)
+    contender = change("0.7", 1)
+    assert call(editor, "review", contender)["changes"][0]["wouldChange"]
+    second = call(editor, "record", change("0.6", 1))
+    replay_review = call(renewed, "review", batch)
+    assert (
+        replay_review["alreadyRecorded"]
+        and not replay_review["changes"][0]["wouldChange"]
+    )
+    assert (
+        replay_review["changes"][0]["acknowledgedRevision"] == 1
+        and replay_review["changes"][0]["headAfterReview"] is None
+    )
+    assert call(renewed, "status", status)["receipt"] == first_receipt
+    assert call(editor, "record", contender, 409)["code"] == "curve_mark_stale"
+    old = change("0.5", 0)
+    review = call(editor, "review", old)["changes"][0]
+    assert (
+        not review["wouldChange"]
+        and review["acknowledgedRevision"] == 1
+        and review["headAfterReview"]["value"] == "0.6"
+    )
+    ack = call(editor, "record", old)["cells"][0]
+    assert ack["markId"] == first_receipt["cells"][0]["markId"] and not ack["changed"]
+    assert (
+        ack["headAtPublication"]["markId"] == second["cells"][0]["markId"]
+        and ack["headAtPublication"]["revision"] == 2
+    )
+    later = change("0.8", 2, {**fresh, "asOf": day + "T17:00:00Z"})
+    call(editor, "record", later)
     current = capture(editor)
-    latest = call(editor,'setup',{**setup,'context':current})['draft']['cells'][0]['state']
-    assert (latest['selected']['value'],latest['writeHead']['value'],latest['expectedRevision'],latest['editBlock']['code']) == ('0.6','0.8',None,'curve_mark_time')
-    hist = {"source": source,"context": current,"kind": 'volatility',"key": key,"offset": 0,"limit": 2}
-    result = call(editor,'history',hist)
-    assert result['hasMore'] and [r['effectiveEligible'] for r in result['revisions']] == [False, True]
-    assert [r['mark']['value'] for r in result['revisions']] == ['0.8','0.6']
+    latest = call(editor, "setup", {**setup, "context": current})["draft"]["cells"][0][
+        "state"
+    ]
+    assert (
+        latest["selected"]["value"],
+        latest["writeHead"]["value"],
+        latest["expectedRevision"],
+        latest["editBlock"]["code"],
+    ) == ("0.6", "0.8", None, "curve_mark_time")
+    hist = {
+        "source": source,
+        "context": current,
+        "kind": "volatility",
+        "key": key,
+        "offset": 0,
+        "limit": 2,
+    }
+    result = call(editor, "history", hist)
+    assert result["hasMore"] and [
+        r["effectiveEligible"] for r in result["revisions"]
+    ] == [False, True]
+    assert [r["mark"]["value"] for r in result["revisions"]] == ["0.8", "0.6"]
     # Canonical pair writes and mirror reads use one stored mark per month.
-    currency = choices['curves'][0]['currency']
-    second_curve = next(c['code'] for c in choices['curves'] if c['code'] != first and c['currency'] == currency)
-    pair = {"firstCurve": second_curve,"secondCurve": first,"month": key['month']}
-    correlation = {**batch,'operationId':str(uuid4()),'kind':'correlation','context':current,
-                   'changes':[dict(**pair,value='-0.25',expectedRevision=0)]}
-    pair_review = call(editor,'review',correlation)
-    pair_key = {"firstCurve": min(first,second_curve),"secondCurve": max(first,second_curve),"month": key['month']}
-    assert pair_review['changes'][0]['key'] == pair_key
-    assert call(editor,'record',correlation)['cells'][0]['key'] == pair_key
-    matrix = {**diagonal,'curves':[second_curve,first]}
-    grid = call(editor,'setup',{**setup,'context':capture(editor),'view':matrix})
-    assert [cell['key'] for cell in grid['layout']['cells']] == [None,pair_key,pair_key,None]
-    assert grid['draft']['coverage'] == {"marked": 1,"missing": 0,"invalid": 0,"changed": 0}
-    assert grid['draft']['cells'][0]['state']['selected']['value'] == '-0.25'
-    before = call(editor,'setup',{**setup,'context':fresh})['context']
-    editor.call('market/context',{"effectiveOn": day,"mode": 'at',"knownAt": before['knownAt'],"selection": 'latest_correction'})
-    historical = call(editor,'setup',{**setup,'context':fresh})
-    state = historical['draft']['cells'][0]['state']
-    assert historical['context']['mode'] == 'historical' and not historical['canPublish']
-    assert (state['selected']['value'],state['writeHead'],state['expectedRevision']) == ('0.5',None,None)
-    assert len(call(editor,'history',{**hist,'context':fresh})['revisions']) == 1
-    assert call(editor,'setup',{**setup,'context':current},422)['code'] == 'curve_mark_context'
-    assert call(editor,'review',batch,422)['code'] == 'historical_read_only'
-    reader = client('viewer')
-    read = call(reader,'setup',{**setup,'context':capture(reader)})
-    assert not read['canPublish'] and read['draft']['cells'][0]['state']['writeHead'] is None
-    readonly = call(reader,'validate',{**validated,'context':capture(reader)})
-    assert readonly['draft']['cells'][0]['error']['code'] == 'curve_mark_read_only'
-    for route in ['review','record']:
-        assert call(reader,route,{**batch,'ownerId':read['ownerId']},403)['code'] == 'curve_mark_denied'
+    currency = choices["curves"][0]["currency"]
+    second_curve = next(
+        c["code"]
+        for c in choices["curves"]
+        if c["code"] != first and c["currency"] == currency
+    )
+    pair = {"firstCurve": second_curve, "secondCurve": first, "month": key["month"]}
+    correlation = {
+        **batch,
+        "operationId": str(uuid4()),
+        "kind": "correlation",
+        "context": current,
+        "changes": [dict(**pair, value="-0.25", expectedRevision=0)],
+    }
+    pair_review = call(editor, "review", correlation)
+    pair_key = {
+        "firstCurve": min(first, second_curve),
+        "secondCurve": max(first, second_curve),
+        "month": key["month"],
+    }
+    assert pair_review["changes"][0]["key"] == pair_key
+    assert call(editor, "record", correlation)["cells"][0]["key"] == pair_key
+    matrix = {**diagonal, "curves": [second_curve, first]}
+    grid = call(editor, "setup", {**setup, "context": capture(editor), "view": matrix})
+    assert [cell["key"] for cell in grid["layout"]["cells"]] == [
+        None,
+        pair_key,
+        pair_key,
+        None,
+    ]
+    assert grid["draft"]["coverage"] == {
+        "marked": 1,
+        "missing": 0,
+        "invalid": 0,
+        "changed": 0,
+    }
+    assert grid["draft"]["cells"][0]["state"]["selected"]["value"] == "-0.25"
+    before = call(editor, "setup", {**setup, "context": fresh})["context"]
+    editor.call(
+        "market/context",
+        {
+            "effectiveOn": day,
+            "mode": "at",
+            "knownAt": before["knownAt"],
+            "selection": "latest_correction",
+        },
+    )
+    historical = call(editor, "setup", {**setup, "context": fresh})
+    state = historical["draft"]["cells"][0]["state"]
+    assert (
+        historical["context"]["mode"] == "historical" and not historical["canPublish"]
+    )
+    assert (
+        state["selected"]["value"],
+        state["writeHead"],
+        state["expectedRevision"],
+    ) == ("0.5", None, None)
+    assert len(call(editor, "history", {**hist, "context": fresh})["revisions"]) == 1
+    assert (
+        call(editor, "setup", {**setup, "context": current}, 422)["code"]
+        == "curve_mark_context"
+    )
+    assert call(editor, "review", batch, 422)["code"] == "historical_read_only"
+    reader = client("viewer")
+    read = call(reader, "setup", {**setup, "context": capture(reader)})
+    assert (
+        not read["canPublish"]
+        and read["draft"]["cells"][0]["state"]["writeHead"] is None
+    )
+    readonly = call(reader, "validate", {**validated, "context": capture(reader)})
+    assert readonly["draft"]["cells"][0]["error"]["code"] == "curve_mark_read_only"
+    for route in ["review", "record"]:
+        assert (
+            call(reader, route, {**batch, "ownerId": read["ownerId"]}, 403)["code"]
+            == "curve_mark_denied"
+        )
     for owned in (status, native_status):
-        assert call(reader,'status',owned,403)['code'] == 'curve_mark_owner_changed'
-    assert call(reader,'status',{**status,'ownerId':read['ownerId']})['status'] == 'absent'
-    expiring = change('0.4',0,capture(renewed))
-    expiring['changes'][0]['month'] = '2024-07'
-    check_expired(query, manifest, lambda: call(renewed,'record',expiring,403))
-    assert call(renewed,'status',{**status,'operationId':expiring['operationId']})['status'] == 'absent'
+        assert call(reader, "status", owned, 403)["code"] == "curve_mark_owner_changed"
+    assert (
+        call(reader, "status", {**status, "ownerId": read["ownerId"]})["status"]
+        == "absent"
+    )
+    expiring = change("0.4", 0, capture(renewed))
+    expiring["changes"][0]["month"] = "2024-07"
+    check_expired(query, manifest, lambda: call(renewed, "record", expiring, 403))
+    assert (
+        call(renewed, "status", {**status, "operationId": expiring["operationId"]})[
+            "status"
+        ]
+        == "absent"
+    )
     # Even a read-only original publisher may reconcile a committed request.
-    query("DELETE FROM security.role_permissions WHERE permission='ImportObservations';")
-    assert call(renewed,'status',status)['receipt'] == first_receipt
-    query(f"DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{source['referenceCatalogId']}';")
+    query(
+        "DELETE FROM security.role_permissions WHERE permission='ImportObservations';"
+    )
+    assert call(renewed, "status", status)["receipt"] == first_receipt
+    query(
+        f"DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{source['referenceCatalogId']}';"
+    )
     for owned in (status, native_status):
-        assert call(renewed,'status',owned,403)['code'] == 'curve_mark_denied'
-    print('PASS curve mark HTTP publisher, temporal analytics, review, stale race, receipt recovery and source revocation',flush=True)
+        assert call(renewed, "status", owned, 403)["code"] == "curve_mark_denied"
+    print(
+        "PASS curve mark HTTP publisher, temporal analytics, review, stale race, receipt recovery and source revocation",
+        flush=True,
+    )
 
 
 def check_native_receipt(query, manifest, editor, batch, curves, counts):
-    catalog = manifest['catalogId']
+    catalog = manifest["catalogId"]
+
     def native(sql):
-        return runtime_query(query, manifest, sql, profile='editor')
+        return runtime_query(query, manifest, sql, profile="editor")
 
     def capture(day):
-        return native(f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
+        return native(
+            f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);"
+        )
 
-    day = batch['context']['businessDate']
-    context = {**batch['context'], 'contextId':capture(day)}
-    at = context['asOf']
-    cells = [{**batch['changes'][0], 'month':month, 'value':'0.5'} for month in ('2027-03','2027-04')]
-    canonical = {k:v for k,v in batch.items() if k != 'context'}
-    canonical.update(operationId=str(uuid4()), snapshotId=context['snapshotId'], changes=cells,
-                     reason='Synthetic\u00a0reason '.ljust(500, '🌱'))
+    day = batch["context"]["businessDate"]
+    context = {**batch["context"], "contextId": capture(day)}
+    at = context["asOf"]
+    cells = [
+        {**batch["changes"][0], "month": month, "value": "0.5"}
+        for month in ("2027-03", "2027-04")
+    ]
+    canonical = {k: v for k, v in batch.items() if k != "context"}
+    canonical.update(
+        operationId=str(uuid4()),
+        snapshotId=context["snapshotId"],
+        changes=cells,
+        reason="Synthetic\u00a0reason ".ljust(500, "🌱"),
+    )
 
-    def publish(body, selected=context, settings=''):
-        return json.loads(native(f"{settings}SELECT security.record_curve_mark_batch("
-                                 f"'{catalog}','{selected['contextId']}','{at}',{literal(body)});"))
+    def publish(body, selected=context, settings=""):
+        return json.loads(
+            native(
+                f"{settings}SELECT security.record_curve_mark_batch("
+                f"'{catalog}','{selected['contextId']}','{at}',{literal(body)});"
+            )
+        )
 
     def status(body):
-        return editor.call('curve-marks/editor/status', {"kind": body['kind'], "ownerId": body['ownerId'],
-                                                            "operationId": str(UUID(body['operationId']))})
+        return editor.call(
+            "curve-marks/editor/status",
+            {
+                "kind": body["kind"],
+                "ownerId": body["ownerId"],
+                "operationId": str(UUID(body["operationId"])),
+            },
+        )
 
     def refused(body, error, selected=context):
         before = counts()
@@ -217,62 +473,86 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
             assert error in str(problem), problem
         else:
             raise AssertionError(f"Expected native refusal {error}")
-        assert counts() == before and status(body) == {"status": 'absent', "receipt": None}
+        assert counts() == before and status(body) == {
+            "status": "absent",
+            "receipt": None,
+        }
 
     outcome = publish(canonical, settings="SET LOCAL TIME ZONE 'America/Chicago';")
     after = counts()
     recovered = status(canonical)
-    retry = {k:v for k,v in canonical.items() if k != 'snapshotId'}
-    replayed = editor.call('curve-marks/editor/record', {**retry, 'context':context})
-    assert recovered == {"status": 'committed', "receipt": replayed}
-    receipt = recovered['receipt']
-    assert receipt == outcome and receipt['reason'] == canonical['reason']
-    assert [c['key']['month'] for c in receipt['cells']] == ['2027-03', '2027-04']
+    retry = {k: v for k, v in canonical.items() if k != "snapshotId"}
+    replayed = editor.call("curve-marks/editor/record", {**retry, "context": context})
+    assert recovered == {"status": "committed", "receipt": replayed}
+    receipt = recovered["receipt"]
+    assert receipt == outcome and receipt["reason"] == canonical["reason"]
+    assert [c["key"]["month"] for c in receipt["cells"]] == ["2027-03", "2027-04"]
     assert counts() == after
 
     # A native client may spell JSON differently. Only canonical field values and
     # ordinal key order can cross the durable boundary shared with the editor.
-    for amount in ('0.50','00.5','-0'):
-        changes = [{**cells[0], 'month':'2027-01'}, {**cells[1], 'value':amount}]
-        refused({**canonical, 'operationId':str(uuid4()), 'changes':changes}, 'curve_mark_value')
-    first, second, third = sorted(c['code'] for c in curves if c['currency'] == curves[0]['currency'])[:3]
+    for amount in ("0.50", "00.5", "-0"):
+        changes = [{**cells[0], "month": "2027-01"}, {**cells[1], "value": amount}]
+        refused(
+            {**canonical, "operationId": str(uuid4()), "changes": changes},
+            "curve_mark_value",
+        )
+    first, second, third = sorted(
+        c["code"] for c in curves if c["currency"] == curves[0]["currency"]
+    )[:3]
+
     def pair(left, right):
-        return {**cells[0], 'firstCurve':left, 'secondCurve':right}
+        return {**cells[0], "firstCurve": left, "secondCurve": right}
+
     variants = [
         {"changes": list(reversed(cells))},
-        {"kind": 'correlation', "changes": [pair(second,third), pair(first,third)]},
-        {"kind": 'correlation', "changes": [pair(first,third), pair(first,second)]},
-        {"reason": ' Padded'}, {"reason": 'Padded\u00a0'}, {"reason": '\u0085Padded'}, {"reason": 'Padded\u3000'},
-        {"reason": canonical['reason']+'x'}, {"operationId": '{'+str(uuid4())+'}'},
-        {"operationId": '01234567-89AB-4CDE-8FAB-0123456789AB'},
-        {"snapshotId": canonical['snapshotId'].replace('-','')},
+        {"kind": "correlation", "changes": [pair(second, third), pair(first, third)]},
+        {"kind": "correlation", "changes": [pair(first, third), pair(first, second)]},
+        {"reason": " Padded"},
+        {"reason": "Padded\u00a0"},
+        {"reason": "\u0085Padded"},
+        {"reason": "Padded\u3000"},
+        {"reason": canonical["reason"] + "x"},
+        {"operationId": "{" + str(uuid4()) + "}"},
+        {"operationId": "01234567-89AB-4CDE-8FAB-0123456789AB"},
+        {"snapshotId": canonical["snapshotId"].replace("-", "")},
     ]
-    for field, value in canonical['source'].items():
-        variants.append({"source": {**canonical['source'], field:'{'+value+'}'}})
+    for field, value in canonical["source"].items():
+        variants.append({"source": {**canonical["source"], field: "{" + value + "}"}})
     for variant in variants:
-        refused({**canonical, 'operationId':str(uuid4()), **variant}, 'curve_mark_input')
-    refused({**canonical, 'operationId':str(uuid4())}, 'curve_mark_context',
-            {**context, 'contextId':capture('0001-01-01')})
+        refused(
+            {**canonical, "operationId": str(uuid4()), **variant}, "curve_mark_input"
+        )
+    refused(
+        {**canonical, "operationId": str(uuid4())},
+        "curve_mark_context",
+        {**context, "contextId": capture("0001-01-01")},
+    )
 
-    print('PASS native canonical admission, atomic refusals, owner HTTP receipt and exact retry', flush=True)
-    return {k:canonical[k] for k in ('kind','ownerId','operationId')}
+    print(
+        "PASS native canonical admission, atomic refusals, owner HTTP receipt and exact retry",
+        flush=True,
+    )
+    return {k: canonical[k] for k in ("kind", "ownerId", "operationId")}
 
 
 def check_catalogue_read_only(query, setup):
     """Model a grant gap deterministically: catalogue sampling sees no import grant."""
-    signature = 'security.curve_mark_editor_setup(uuid,uuid,timestamptz,jsonb,text,integer,integer)'
+    signature = "security.curve_mark_editor_setup(uuid,uuid,timestamptz,jsonb,text,integer,integer)"
     original = query.raw(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     sample = "import_until timestamptz=security.authority_until('ImportObservations')"
-    assert original.count(sample) == 1, 'Expected the native catalogue import sample'
+    assert original.count(sample) == 1, "Expected the native catalogue import sample"
     # Preserve every source/authority check and the normal cell provider. Only the
     # optional catalogue capability is marked unavailable in this disposable fixture.
-    query.raw(original.replace(sample, 'import_until timestamptz=NULL'))
+    query.raw(original.replace(sample, "import_until timestamptz=NULL"))
     try:
         result = setup()
-        state = result['draft']['cells'][0]['state']
-        assert not result['canPublish'] and state['selected']['revision'] == 1
-        assert state['writeHead'] is None and state['expectedRevision'] is None, 'Read-only catalogue exposed a write predecessor'
-        assert state['editBlock']['code'] == 'curve_mark_read_only'
+        state = result["draft"]["cells"][0]["state"]
+        assert not result["canPublish"] and state["selected"]["revision"] == 1
+        assert state["writeHead"] is None and state["expectedRevision"] is None, (
+            "Read-only catalogue exposed a write predecessor"
+        )
+        assert state["editBlock"]["code"] == "curve_mark_read_only"
     finally:
         query.raw(original)
 
@@ -280,19 +560,32 @@ def check_catalogue_read_only(query, setup):
 def check_expired(query, manifest, attempt):
     """A later import grant cannot replace the deadline captured before the status lock."""
     role = query("SELECT id FROM security.roles WHERE code='market_data_editor';")
-    actor = query("SELECT principal_id FROM security.identity_bindings WHERE subject='editor';")
+    actor = query(
+        "SELECT principal_id FROM security.identity_bindings WHERE subject='editor';"
+    )
     temporary = str(uuid4())
-    tenant, workspace = manifest['tenantId'], manifest['workspaceId']
+    tenant, workspace = manifest["tenantId"], manifest["workspaceId"]
     with ThreadPoolExecutor(max_workers=1) as pool:
         # The lock is kept until the request has waited for it under the first grant and the successor is active.
-        blocker = pool.submit(query, lock_holder('curve_editor_http_wait', 'SELECT pg_advisory_xact_lock(730849102)',
-            f"(SELECT bool_or(granted_to<=clock_timestamp()) FROM security.role_grants WHERE role_id='{temporary}')",
-            f"(SELECT bool_and(granted_from<=clock_timestamp()) FROM security.role_grants WHERE role_id='{temporary}')"))
+        blocker = pool.submit(
+            query,
+            lock_holder(
+                "curve_editor_http_wait",
+                "SELECT pg_advisory_xact_lock(730849102)",
+                f"(SELECT bool_or(granted_to<=clock_timestamp()) FROM security.role_grants WHERE role_id='{temporary}')",
+                f"(SELECT bool_and(granted_from<=clock_timestamp()) FROM security.role_grants WHERE role_id='{temporary}')",
+            ),
+        )
         until = time.monotonic() + 4
-        while query("SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='curve_editor_http_wait' "
-                   "AND wait_event='PgSleep');") != 't':
-            assert time.monotonic() < until, 'The publication wait did not start'
-            time.sleep(.02)
+        while (
+            query(
+                "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name='curve_editor_http_wait' "
+                "AND wait_event='PgSleep');"
+            )
+            != "t"
+        ):
+            assert time.monotonic() < until, "The publication wait did not start"
+            time.sleep(0.02)
         query(f"""BEGIN;
             DELETE FROM security.role_permissions WHERE(role_id,permission)=('{role}','ImportObservations');
             INSERT INTO security.roles VALUES('{temporary}','synthetic_curve_timer','Synthetic publication timer');
@@ -302,7 +595,7 @@ def check_expired(query, manifest, attempt):
               (gen_random_uuid(),'{actor}','{temporary}','{tenant}','{workspace}',clock_timestamp()+interval '3 seconds',clock_timestamp()+interval '30 seconds',false);
             COMMIT;""")
         try:
-            assert attempt()['code'] == 'curve_mark_denied'
+            assert attempt()["code"] == "curve_mark_denied"
             blocker.result(timeout=10)
         finally:
             query(f"""BEGIN;

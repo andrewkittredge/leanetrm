@@ -1,4 +1,5 @@
 """Final risk publication authority checks in the caller's disposable preview."""
+
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -7,25 +8,55 @@ from preview_client import initial_frame
 
 
 def run_checks(Client, query, check, manifest, temporary):
-    risk = Client(); risk.bootstrap(); risk.call('profile', {'profile': 'risk'})
-    frame = initial_frame(risk.call('workspace'), '2020-12-18')
-    context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
-    catalog = risk.call('portfolio/risk/catalog', {'context': context, 'bookIds': [], 'portfolioIds': []})
-    factor = catalog['factors'][0]
-    request = {'context': {**context, 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']},
-               'bookIds': [], 'portfolioIds': [], 'detail': 'books', 'stress': [],
-               'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'],
-               'pricingPolicy': catalog['pricingPolicy'],
-               'bumps': [{'factor': factor['factor'], 'size': '0.1',
-                          'convention': catalog['bumpConvention']}]}
-    actor = query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='risk';")
-    tenant, workspace = (manifest[key] for key in ('tenantId', 'workspaceId'))
-    original = json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('id',id,'revoked',revoked)) FROM security.role_grants WHERE principal_id='{actor}';"))
-    original_ids = ','.join("'" + row['id'] + "'" for row in original)
-    log = Path(temporary) / 'postgres.log'
-    for permission in ('ReadMarketData', 'RunScenario'):
+    risk = Client()
+    risk.bootstrap()
+    risk.call("profile", {"profile": "risk"})
+    frame = initial_frame(risk.call("workspace"), "2020-12-18")
+    context = {
+        "snapshotId": frame["id"],
+        "convention": "trading_workspace_v1",
+        "knowledgeMode": "current",
+    }
+    catalog = risk.call(
+        "portfolio/risk/catalog",
+        {"context": context, "bookIds": [], "portfolioIds": []},
+    )
+    factor = catalog["factors"][0]
+    request = {
+        "context": {
+            **context,
+            "knowledgeMode": "retained",
+            "contextId": catalog["context"]["contextId"],
+        },
+        "bookIds": [],
+        "portfolioIds": [],
+        "detail": "books",
+        "stress": [],
+        "convention": catalog["convention"],
+        "numericalPolicy": catalog["numericalPolicy"],
+        "pricingPolicy": catalog["pricingPolicy"],
+        "bumps": [
+            {
+                "factor": factor["factor"],
+                "size": "0.1",
+                "convention": catalog["bumpConvention"],
+            }
+        ],
+    }
+    actor = query(
+        "SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='risk';"
+    )
+    tenant, workspace = (manifest[key] for key in ("tenantId", "workspaceId"))
+    original = json.loads(
+        query(
+            f"SELECT jsonb_agg(jsonb_build_object('id',id,'revoked',revoked)) FROM security.role_grants WHERE principal_id='{actor}';"
+        )
+    )
+    original_ids = ",".join("'" + row["id"] + "'" for row in original)
+    log = Path(temporary) / "postgres.log"
+    for permission in ("ReadMarketData", "RunScenario"):
         persistent, expiring, grant = str(uuid4()), str(uuid4()), str(uuid4())
-        marker = 'synthetic_risk_publication_' + uuid4().hex
+        marker = "synthetic_risk_publication_" + uuid4().hex
         # The wrapper delays only the final capability projection, after the
         # financial report and its earlier authorization checks have completed.
         # Log markers survive the denied request's rollback and prove both live
@@ -65,16 +96,25 @@ def run_checks(Client, query, check, manifest, temporary):
             COMMIT;""")
         try:
             try:
-                refused = risk.call('portfolio/risk', request, expected=403)
+                refused = risk.call("portfolio/risk", request, expected=403)
             except AssertionError as error:
-                if 'expected 403, got 200:' in str(error):
-                    raise AssertionError(f'Portfolio risk published after {permission} expired during response assembly') from None
+                if "expected 403, got 200:" in str(error):
+                    raise AssertionError(
+                        f"Portfolio risk published after {permission} expired during response assembly"
+                    ) from None
                 raise
-            logs = log.read_text(errors='replace')
-            check(f'portfolio publication rechecks independently expiring {permission} after response assembly',
-                  refused['code'] == 'access_denied' and marker + '_admitted' in logs and marker + '_expired' in logs)
+            logs = log.read_text(errors="replace")
+            check(
+                f"portfolio publication rechecks independently expiring {permission} after response assembly",
+                refused["code"] == "access_denied"
+                and marker + "_admitted" in logs
+                and marker + "_expired" in logs,
+            )
         finally:
-            restore = ';'.join(f"UPDATE security.role_grants SET revoked={str(row['revoked']).lower()} WHERE id='{row['id']}'" for row in original)
+            restore = ";".join(
+                f"UPDATE security.role_grants SET revoked={str(row['revoked']).lower()} WHERE id='{row['id']}'"
+                for row in original
+            )
             query(f"""BEGIN;DROP FUNCTION security.has_permission(text);
                 ALTER FUNCTION security.risk_probe_has_permission(text) RENAME TO has_permission;
                 DELETE FROM security.role_grants WHERE role_id IN('{persistent}','{expiring}');
