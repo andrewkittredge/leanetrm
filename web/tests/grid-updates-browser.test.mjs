@@ -70,6 +70,17 @@ test('incremental search reconciles changed explanatory text even when every raw
  assert.deepEqual(result,['b']);
 }));
 
+test('incremental timezone labels refresh search and filter choices without changing exact values',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
+ const result=await evaluate(`(async()=>{
+  const {renderDataGrid,emptyGridLayout}=await import('/data-grid.js'),host=document.querySelector('#host');
+  const values=[['2026-11-01T06:30:00Z'],['2026-11-01T07:30:00Z']],options={keys:['at'],rowKeys:['first','second'],initial:{query:'CDT',columns:[]},layout:emptyGridLayout(),onLayout(){},patchValues:true,displayRows:[['Nov 1, 2026, 1:30 AM CDT'],['Nov 1, 2026, 1:30 AM CST']]};
+  const grid=renderDataGrid(host,'times','synthetic',['Instant'],values,[],()=>false,options);${ready}
+  await grid.reconfigure(values,{...options,displayRows:[['Nov 1, 2026, 3:30 PM GMT+9'],['Nov 1, 2026, 4:30 PM GMT+9']]});
+  const visible=[...host.querySelectorAll('.tabulator-row[data-row-key]')].map(row=>row.dataset.rowKey),labels=[...host.querySelector('[aria-label="Filter Instant"]').options].map(option=>option.textContent);grid.destroy();return {visible,labels};
+ })()`);
+ assert.deepEqual(result.visible,[]);assert.deepEqual(result.labels,['All values','Nov 1, 2026, 3:30 PM GMT+9','Nov 1, 2026, 4:30 PM GMT+9']);
+}));
+
 test('incremental values refresh changed SVG geometry and revision tooltips while retaining unchanged cells',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage(page,async evaluate=>{
  const result=await evaluate(`(async()=>{
   const {renderDataGrid,emptyGridLayout}=await import('/data-grid.js');

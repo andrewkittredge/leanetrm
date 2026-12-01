@@ -1,17 +1,16 @@
 # Time, delivery calendars and TOU
 
-## Pending profile-timezone completion
+## Profile-timezone presentation
 
-As of 2026-11-30, [#416](https://github.com/zerodrift/leanetrm/pull/416) extends
-profile-timezone presentation to remaining publication, trade/physical, facility,
+Profile-timezone presentation covers publication, trade/physical, facility,
 exercise and payment instant controls and readable evidence. Managed resolution
 preserves exact UTC instants and requires an explicit offset for a repeated local
 hour. Resolved instants reformat when the profile zone changes while other draft
 terms remain; unresolved local entries require re-entry, and stale resolutions
 cannot submit edited requests. Contractual dates, market clocks and literal
-interchange/authorization evidence retain their own semantics. This is pending
-branch scope, not a claim about master or a deployed release. Integration is
-pending through [#417](https://github.com/zerodrift/leanetrm/pull/417).
+interchange/authorization evidence retain their own semantics. Qualification is
+recorded in [verification](verification.md); implemented source capability does
+not establish hosted activation.
 
 Status: baseline approved for implementation and publication on 2026-10-16.
 These are baseline contracts, not a claim that every combination is implemented.
@@ -147,8 +146,17 @@ retain their exact source instant separately from the displayed text. A profile
 zone change reformats those labels and their table filters and exports without
 rereading business facts. Structured-power and certificate valuation rows expose
 their existing `ValueTiming` (`Instant` or `UtcPaymentDay`) explicitly so the
-browser preserves contractual payment dates. Exact source evidence and machine
-interchange fields keep their original UTC representation.
+browser preserves contractual payment dates. Readable receipts format known
+instant fields in the profile zone; literal evidence, exact authorization
+payloads and machine interchange fields keep their original representation.
+
+Manual instant controls for publication cutoffs, assessments, REC delivery and
+inventory, operating states, hedge buckets, curve marks, exercise notices and
+recorded payments use the profile zone and the managed time resolver. Repeated
+local times require an explicit offset choice. A profile change redraws retained
+instants, including open trade and exercise tickets; unresolved local entries
+must be entered again. Resolution never changes contractual business, operating
+or payment dates, and a late response cannot submit an edited request.
 
 Clock rules, calendar versions, TOU definitions and source mappings are retained
 reference data selected under the same historical context as other inputs. Pin

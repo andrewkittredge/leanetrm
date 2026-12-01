@@ -10,7 +10,7 @@ type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Member={id:string;login:string;name:string;kind:string;enabled:boolean;version:number;roles:string[]};
 type Audit={operationId:string;at:string;actor:string;action:string;before:Member|null;after:Member};
 // Every role and kind is listed so each account can be named; only assignable roles and creatable kinds are offered.
-type Directory={members:Member[];roles:{code:string;name:string;permissions:string[];assignable:boolean}[];audit:Audit[];kinds:{code:string;name:string;creatable:boolean}[];canCreate?:boolean};
+type Directory={members:Member[];roles:{code:string;name:string;permissions:string[]|null;assignable:boolean}[];audit:Audit[];kinds:{code:string;name:string;creatable:boolean}[];canCreate?:boolean};
 
 export function knownAdministrationRejection(code:string|undefined):boolean{
   return !!code&&['admin_conflict','admin_input','last_administrator','self_access_change','admin_limit','agent_managed',
@@ -60,7 +60,8 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
     const kind=field('admin-kind').value,first=el('option','Choose a kind…');first.value='';
     const kinds=directory.kinds.filter(k=>k.creatable);
     get('admin-kind').replaceChildren(first,...kinds.map(k=>{const o=el('option',k.name);o.value=k.code;return o;}));field('admin-kind').value=kinds.some(k=>k.code===kind)?kind:'';
-    const assignable=directory.roles.filter(role=>role.assignable);
+    // The native empty permission aggregate is null; it contributes no rows or grants to this comparison.
+    const assignable=directory.roles.filter(role=>role.assignable).map(role=>({...role,permissions:role.permissions===null?[]:role.permissions}));
     get('admin-roles').replaceChildren(...assignable.map(role=>{
       const block=el('div'),label=el('label'),box=el('input');box.type='checkbox';box.value=role.code;box.checked=selected?.roles.includes(role.code)??false;
       label.append(box,document.createTextNode(' '+role.name));block.className='admin-role';block.append(label);return block;
@@ -86,7 +87,11 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
   async function load(){
     // A denied reload must not leave a cached directory visible.
     const selectedId=selected?.id;clearDirectory();get('admin-pending').hidden=true;
-    directory=await api<Directory>('admin');
+    const read=await api<Directory>('admin');
+    // Only the native null shape means an empty list. Refuse missing or malformed lists before exposing the directory.
+    if(read.roles.some(role=>role.permissions!==null&&(!Array.isArray(role.permissions)||!role.permissions.every(permission=>typeof permission==='string'))))
+      throw Error('The account directory is inconsistent. Refresh accounts.');
+    directory=read;
     selected=directory.members.find(m=>m.id===selectedId);get('admin-form').hidden=false;
     try{const stored=sessionStorage.getItem(storageKey());pending.command=stored?{...JSON.parse(stored),uncertain:true}:undefined;}catch{pending.clear();}
     render();

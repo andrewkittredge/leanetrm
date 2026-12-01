@@ -21,8 +21,9 @@ export function userZone(zone:string){
  const node=document.createElement('span');node.dataset.userTimeZone='';node.textContent=zone;return node;
 }
 export function refreshUserTimes(root:ParentNode,zone:string){
+ for(const node of root.querySelectorAll<HTMLElement>('[data-user-time-ticket]'))node.dispatchEvent(new Event('user-time-change'));
  for(const node of root.querySelectorAll<HTMLElement>('[data-user-time-zone]'))node.textContent=zone;
- for(const input of root.querySelectorAll<HTMLInputElement>('[data-user-time-input]'))input.dispatchEvent(new Event('user-time-change'));
+ for(const node of root.querySelectorAll<HTMLElement>('[data-user-time-input],[data-user-time-evidence]'))node.dispatchEvent(new Event('user-time-change'));
  const tables=new Set<HTMLElement>();
  for(const node of root.querySelectorAll<HTMLElement>('[data-user-instant]')){
   setUserTime(node,node.dataset.userInstant!,zone,node.dataset.timeBefore,node.dataset.timeAfter);

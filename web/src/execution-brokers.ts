@@ -1,4 +1,5 @@
 import {partyChoices,partyValue,type PartyChoice} from './trade-annotations.js';
+import {referenceName} from './market-view.js';
 
 // D494: the clearing broker, optional executing broker and optional position effect of a futures or futures-option
 // execution. The backend requires the clearing broker and validates every choice; nothing here is inferred.
@@ -19,7 +20,7 @@ export function brokerFields(brokers:ExecutionBrokers):BrokerFields{
 export function brokerRows(brokers:ExecutionBrokers):[string,string][]{
  if(!brokers)return [['Clearing broker','Not recorded'],['Executing broker','Not recorded'],['Position effect','Not recorded']];
  const effect=effects.find(([value])=>value===(brokers.positionEffect??''))![1];
- return [['Clearing broker',brokers.clearingBroker.name],['Executing broker',brokers.executingBroker?.name??'None'],['Position effect',effect]];
+ return [['Clearing broker',referenceName(brokers.clearingBroker.name,brokers.clearingBroker.code)],['Executing broker',brokers.executingBroker?referenceName(brokers.executingBroker.name,brokers.executingBroker.code):'None'],['Position effect',effect]];
 }
 
 /** Appends the three broker fields to `host`, with ids prefixed by `prefix`. */

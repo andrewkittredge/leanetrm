@@ -48,6 +48,7 @@ internal static class CommissionDeterminations
         string? Optional(string name) => facts.GetProperty(name).ValueKind == JsonValueKind.Null ? null : facts.Text(name);
         var product = Text("product");
         var referenceCatalog = Guid.Parse(Text("referenceCatalogId"));
+        var referenceRevision = Guid.Parse(Text("referenceRevisionId"));
         var productCode = Text("productCode");
         var tradeDate = DateOnly.ParseExact(Text("tradeDate"), "yyyy-MM-dd", CultureInfo.InvariantCulture);
         var rows = (await PreviewDatabase.Rows(connection, """
@@ -68,11 +69,11 @@ internal static class CommissionDeterminations
         {
             if (Optional(brokerField) is not { } broker) continue;
             var row = ExecutionCommission.Select(rows, kind, Guid.Parse(broker), product, referenceCatalog, productCode, tradeDate);
-            // The notional is the execution's own; its currency is compared with the row's by code within the same reference catalog.
+            // The notional retains the execution's exact currency reference; equal codes in other revisions are not a mapping.
             // A missing lot quantity, multiplier or currency leaves no notional, so a per-notional fee is unassessed.
             var notional = row is not null && Optional("lotQuantity") is { } lotQuantity && Optional("multiplier") is { } multiplier && Optional("currency") is { } currency
                 ? new CommissionNotional(ExactDecimal.Parse(lotQuantity), ExactDecimal.Parse(Text("executionPrice")), ExactDecimal.Parse(multiplier),
-                    new ReferenceKey(row.Currency.Revision, currency))
+                    new ReferenceKey(new(referenceCatalog, referenceRevision), currency))
                 : null;
             var result = ExecutionCommission.Determine(row, new CommissionExecution(tradeDate, lots, Optional("positionEffect"), notional));
             managed.Add(new

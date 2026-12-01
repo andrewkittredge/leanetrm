@@ -112,9 +112,28 @@ def run_checks(url, query, manifest, client=None):
           added == (Fraction('-4.54'), 0, 1) and read['blotter']['commissions']['incompleteTrades'] == before['blotter']['commissions']['incompleteTrades'], added)
 
     fees = {f['kind']: f for f in c.call('futures/editor', {'context': context(first), 'tradeId': trade, 'revision': None})['state']['commissions']}
-    c.call('cash-payments/record', {'snapshotId': first['id'], 'knowledgeMode': 'current', 'operationId': str(uuid4()), 'allocationId': str(uuid4()),
+    # Known nonzero fees are not zero merely because one required native cash header is inaccessible.
+    # Hide their headers, not their determinations: the state still certifies both original amounts and cash bindings.
+    assert all(Fraction(f['amount']) < 0 and f['cash'] for f in fees.values()), fees
+    bindings = ','.join("'" + f['cash'] + "'::uuid" for f in fees.values())
+    instruments = query(f"SELECT string_agg(quote_literal(instrument_id::text)||'::uuid',',') FROM trading.cash_payment_memberships "
+        f"WHERE(catalog_id,trade_id)=('{manifest['catalogId']}','{trade}') AND binding_id=ANY(ARRAY[{bindings}]);")
+    assert instruments
+    query('CREATE POLICY synthetic_commission_cash_header_hidden ON trading.cash_payment_instruments '
+          f'AS RESTRICTIVE FOR SELECT TO openetrm_runtime USING(instrument_id<>ALL(ARRAY[{instruments}]));')
+    try:
+        visible = c.call('futures/editor', {'context': context(first), 'tradeId': trade, 'revision': None})['state']['commissions']
+        check('inaccessible cash headers do not erase the known nonzero determinations',
+              {(f['kind'], f['amount'], f['cash']) for f in visible} == {(f['kind'], f['amount'], f['cash']) for f in fees.values()}, visible)
+        refused = c.call('futures/holdings', context(first), expected=422)
+        check('a commission line refuses an inaccessible required cash header instead of reporting complete zero',
+              refused['code'] == 'commission_line', refused)
+    finally:
+        query('DROP POLICY synthetic_commission_cash_header_hidden ON trading.cash_payment_instruments;')
+    execution_payment = {'snapshotId': first['id'], 'knowledgeMode': 'current', 'operationId': str(uuid4()), 'allocationId': str(uuid4()),
                                     'tradeId': trade, 'bindingId': fees['execution_commission']['cash'], 'expectedRevision': 0,
-                                    'paidAt': first['at'].replace('+00:00', 'Z'), 'amount': '-3.3', 'policy': 'explicit_paid_cash_nominal_due_v1'})
+                                    'paidAt': first['at'].replace('+00:00', 'Z'), 'amount': '-3.3', 'policy': 'explicit_paid_cash_nominal_due_v1'}
+    c.call('cash-payments/record', execution_payment)
     check('a recorded payment moves the execution commission from unpaid to paid',
           line(blotter(first), trade) == (True, [(label, '-1.24', '-3.3')]), line(blotter(first), trade))
 
@@ -159,6 +178,12 @@ def run_checks(url, query, manifest, client=None):
     position = c.call('futures/holdings', context(later))
     check('the futures holdings read states the same line on its holding',
           next(h for h in position['holdings'] if h['tradeId'] == pending)['commissions'] == row(blotter(later), pending)['commissions'])
+    # One existing allocation is revised, never appended as a second payment: another 0.20 paid leaves another 0.20 receivable.
+    c.call('cash-payments/record', {**execution_payment, 'snapshotId': later['id'], 'operationId': str(uuid4()), 'expectedRevision': 1, 'amount': '-3.5'})
+    check('a payment correction changes paid and unpaid oppositely while retaining the net live fee',
+          line(blotter(later), trade) == (True, [(label, '1.71', '-4.74')]), line(blotter(later), trade))
+    check('a payment correction cannot enter an earlier pinned knowledge cutoff',
+          line(blotter(later, retained), trade) == (True, [(label, '0.27', '-3.3')]), line(blotter(later, retained), trade))
     print(f'PASS commission value: {passed()} futures checks', flush=True)
 
 
@@ -259,4 +284,7 @@ def run_option_checks(url, query, manifest):
           and all(Fraction(totals(with_fee)[k]['amount']) == Fraction(totals(without)[k]['amount']) for k in ('economicPnl', 'cash', 'priorCash'))
           and len(fee_rows) == 1 and fee_rows[0]['state'] == 'cash_only' and Fraction(fee_rows[0]['values']['economicPnl']['amount']) == 0,
           (totals(with_fee), totals(without), fee_rows))
+    from check_commission_cash_ledger_upgrade import run_checks as check_ledger_upgrade
+    source = c.call('options/catalog', context)['context']
+    check_ledger_upgrade(query, manifest, source, frame['at'], book, charged['tradeId'], held['commissions'][0]['cash'], charged['premiumInstrumentId'])
     print(f'PASS commission value: {passed()} option checks', flush=True)

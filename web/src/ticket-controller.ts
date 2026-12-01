@@ -109,6 +109,9 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  // Local date-times whose resolution is out or was refused, by field, with the latest entry's number: none may be booked as an earlier instant.
  const unresolved=new Set<string>(),entered=new Map<string,number>();
  const lifetime=new AbortController(),choiceReads=new Map<string,AbortController>();
+ host.dataset.userTimeTicket='';
+ host.addEventListener('user-time-change',()=>draw(),{signal:lifetime.signal});
+ let drawnZone=o.zone();
  let fieldReads:Promise<void>=Promise.resolve(),lookupRead:AbortController|undefined,previewRead:AbortController|undefined;
  // Field reads share a server session lock. Dispatch one at a time so queued
  // fields do not spend their transport deadline waiting behind obsolete work.
@@ -159,7 +162,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  const previewCurrent=()=>descriptionReady()&&settling===undefined&&bookable!==undefined&&bookable===previewIdentity();
  const descriptionSelectors=()=>initialDescription?.tradeFields.filter(f=>f.refreshDescription)??[];
  const selectedDescriptionKey=()=>JSON.stringify(descriptionSelectors().map(f=>[f.id,state?.trade[f.id]?.value??'']));
- const electionAction=(kind:'exercise'|'swing')=>o.product==='physical_gas'&&o.opened?setupExerciseAction({kind,
+ const electionAction=(kind:'exercise'|'swing')=>o.product==='physical_gas'&&o.opened?setupExerciseAction({kind,zone:o.zone,
   api:o.api,context:o.context,current,signal:lifetime.signal,owner,tradeId:o.opened.tradeId,bindingId:o.opened.bindingId,revision:o.opened.revision,
   writable:o.exerciseWritable===true,reread:readTrade
  }):undefined;
@@ -185,7 +188,11 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   const labelsOnly=mode==='booked'&&tab!=='links';
   const key=JSON.stringify({...shown,choices:labelsOnly?null:shown.choices,schedule:null,previous:null,closed:[...closed]});
   if(!drawn||key!==drawnKey||shown.schedule!==drawnSchedules[0]||shown.previous!==drawnSchedules[1]){
-   const at=focusIn(view);drawn?.destroy();drawn=undefined;
+   // A local wall time from the previous zone must not overwrite the converted
+   // model value when restoring focus. Other unfinished fields keep their text.
+   const zoneChanged=drawnZone!==shown.zone;
+   const at=zoneChanged&&document.activeElement instanceof HTMLInputElement&&document.activeElement.type==='datetime-local'?undefined:focusIn(view);
+   drawnZone=shown.zone;drawn?.destroy();drawn=undefined;
    // A view the ticket cannot draw says why in its place.
    try{drawn=renderTicket(view,shown);}
    catch(error){fail(error);return;}
@@ -609,6 +616,6 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   reviewed:()=>state&&!blocked()&&!hasUnresolvedFields()&&previewCurrent()&&previewSource?{draft:draft(),definitionRevisionId:previewSource.definitionRevisionId}:undefined,
   unsaved:()=>!!exercise?.unsaved()||!!swing?.unsaved()||!!day||!!entry&&!!state&&booked===undefined&&(!!pending.command||sent()!==opened||!!amendment&&!!reason),
   pending:()=>!!exercise?.pending()||!!swing?.pending()||recording||!!pending.command||!!day?.pending.command,
-  destroy(){alive=false;lifetime.abort();clearTimeout(settling);drawn?.destroy();host.replaceChildren();},
+  destroy(){alive=false;lifetime.abort();clearTimeout(settling);drawn?.destroy();delete host.dataset.userTimeTicket;host.replaceChildren();},
  };
 }

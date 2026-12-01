@@ -86,12 +86,12 @@ class CheckAllTests(unittest.TestCase):
             workloads[group] = [command for command in commands
                                 if command[0] == sys.executable and command[1].startswith('tools/')]
         previews = workloads['gas']
-        self.assertEqual(len(previews), 12)
+        self.assertEqual(len(previews), 11)
         self.assertTrue(all(command[1] == 'tools/run_preview.py' for command in previews))
         preview_flags = {
             '--gas-basis-demo-check', '--gas-operations-check', '--gas-billing-check',
             '--gas-daily-quantity-check', '--gas-amendments-check', '--gas-indexed-check',
-            '--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-pricing-check', '--gas-exercise-check', '--gas-charges-check', '--gas-imbalance-check', '--gas-swing-check'}
+            '--gas-in-term-check', '--gas-delivery-quantity-check', '--gas-pricing-check', '--gas-exercise-check', '--gas-charges-check', '--gas-swing-check'}
         self.assertEqual({part for command in previews for part in command if part in preview_flags},
                          preview_flags)
         exercise=[command for command in previews if '--gas-exercise-check' in command]
@@ -107,14 +107,34 @@ class CheckAllTests(unittest.TestCase):
         self.assertIn('--browser-check',quantity)
         self.assertNotIn('--gas-composition-check',quantity)
         native = workloads['gas-native']
-        self.assertEqual(len(native), 24)
+        self.assertEqual(len(native), 25)
         self.assertTrue(all(command[1] != 'tools/run_preview.py' and '--browser' not in command
                             for command in native))
         browsers = workloads['gas-browser']
-        self.assertEqual(len(browsers), 9)
-        self.assertTrue(all(command[1].endswith('_browser.py') and '--browser' in command
-                            for command in browsers))
+        self.assertEqual(len(browsers), 10)
+        helpers = [command for command in browsers if command[1].endswith('_browser.py')]
+        self.assertEqual(len(helpers), 9)
+        self.assertTrue(all('--browser' in command for command in helpers))
+        cashout, = [command for command in browsers if command[1] == 'tools/run_preview.py']
+        self.assertTrue({'--gas-imbalance-check', '--browser-check', '--browser'}.issubset(cashout))
         self.assertEqual(sum('--provider-only' in command for command in browsers), 1)
+
+    def test_cashout_browser_workflow_runs_once_outside_the_long_gas_queue(self):
+        expected = [sys.executable, 'tools/run_preview.py', '--pg-bin', '/stock pg',
+                    '--dotnet', '/selected sdk', '--no-build', '--check',
+                    '--gas-imbalance-check', '--browser-check', '--browser', '/selected browser']
+        for group in ('all', *ALL_GROUPS):
+            selected = []
+            def run(command, **options):
+                if '--gas-imbalance-check' in command:
+                    selected.append(command)
+                    self.assertTrue(options['check'])
+                    self.assertEqual(options['env']['CHROME_BIN'], '/selected browser')
+                    self.assertEqual(options['env']['DOTNET'], '/selected sdk')
+            with self.subTest(group=group), redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock pg'), Path('/selected sdk'), Path('/selected browser'),
+                           group=group, run=run)
+                self.assertEqual(selected, [expected] if group in ('all', 'gas-browser') else [])
 
     def test_point_trader_mark_native_upgrade_and_browser_are_required_once_with_selected_tools(self):
         helpers = POINT_TRADER_MARKS
@@ -609,6 +629,43 @@ class CheckAllTests(unittest.TestCase):
                 selected = [command for command in commands if '--exercise-rights' in command]
                 self.assertEqual(selected, [expected] if group in ('managed', 'all') else [])
 
+    def test_cashout_upgrade_gates_populated_receipts_with_selected_tools(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/stock database/bin'), Path('/selected sdk/dotnet'), Path('/browser'),
+                           group=group, run=lambda command, **options: commands.append(command))
+            upgrades = [command for command in commands if 'tools/check_gas_cashout_upgrade.py' in command]
+            self.assertEqual(upgrades, [[sys.executable, 'tools/check_gas_cashout_upgrade.py',
+                '--pg-bin', '/stock database/bin', '--dotnet', '/selected sdk/dotnet']]
+                if group in ('all', 'gas-native') else [], group)
+            if upgrades:
+                target = commands.index(upgrades[0])
+                action = 'build' if group == 'gas-native' else 'run'
+                self.assertTrue(any(command[:2] == ['/selected sdk/dotnet', action] and
+                    'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj' in command for command in commands[:target]), group)
+
+
+    def test_execution_commission_checks_gate_business_native_and_upgrade_behaviour(self):
+        for group in ('all', *ALL_GROUPS):
+            commands = []
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'), Path('/sdk'), Path('/browser'), group=group,
+                           run=lambda command, **options: commands.append(command))
+            managed = [command for command in commands if '--execution-commissions' in command]
+            self.assertEqual(managed, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj', '--', '--execution-commissions']]
+                if group in ('all', 'managed') else [], group)
+            compatibility = [command for command in commands if '--execution-broker-compatibility' in command]
+            self.assertEqual(compatibility, [['/sdk', 'run', '--no-restore', '--project',
+                'tests/OpenEtrm.Api.Checks/OpenEtrm.Api.Checks.csproj', '--', '--execution-broker-compatibility']]
+                if group in ('all', 'managed') else [], group)
+            previews = [command for command in commands if '--execution-commissions-check' in command]
+            self.assertEqual(len(previews), int(group in ('all', 'trading')), group)
+            regressions = [command for command in commands if 'tools/check_execution_commission_regressions.py' in command]
+            self.assertEqual(regressions, [[sys.executable, 'tools/check_execution_commission_regressions.py', '--pg-bin', '/pg']]
+                if group in ('all', 'trading') else [], group)
+
     def test_schedule_pivot_business_and_adapter_checks_run_once_in_managed(self):
         expected = {
             '--schedule-pivot': 'tests/OpenEtrm.MarketData.Checks/OpenEtrm.MarketData.Checks.csproj',
@@ -633,7 +690,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual([c[c.index('--project') + 2:] for c in runs],
                          [[], ['--', '--futures-options'], ['--', '--spread-options'], ['--', '--exercise-rights'],
                           ['--', '--gas-swing'], ['--', '--vol-surface'], ['--', '--calendar-policy'], ['--', '--payment-date-policy'],
-                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'],
+                          ['--', '--schedule-pivot'], ['--', '--hybrid-monte-carlo-risk'], ['--', '--execution-commissions'],
                           *[['--', flag] for flag in ('--power-flat', '--power-atc', '--power-product-averages',
                                                       '--power-interval-quantities', '--ppa-sides')]])
         restores = [c for c in commands if 'restore' in c and c[c.index('restore') + 1] == market]
@@ -738,7 +795,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--execution-broker-compatibility', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',

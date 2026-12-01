@@ -9,7 +9,7 @@ const wait=async(evaluate,condition)=>{
   if(await evaluate(condition))return;
   await new Promise(resolve=>setTimeout(resolve,20));
  }
- assert.fail('Expected browser condition '+condition);
+ assert.fail('Expected browser condition '+condition+' · '+await evaluate("document.querySelector('#marks').textContent"));
 };
 const load=async evaluate=>{
  await evaluate(`(async()=>{
@@ -78,7 +78,7 @@ const load=async evaluate=>{
    }
    throw Error('Unexpected fixture route '+path);
   };
-  window.workspace=setupCurveMarks(document.querySelector('#marks'),{zone:()=> 'UTC',api,actor:()=>window.actor??'synthetic-actor',clock:()=>({stamp:window.clockStamp??'working',unavailable:false}),
+  window.workspace=setupCurveMarks(document.querySelector('#marks'),{zone:()=> 'UTC',api,actor:()=>window.actor??'synthetic-actor',clock:()=>({stamp:window.clockStamp??'working',unavailable:false,frame:{id:id(5),at:asOf,businessDate}}),
    active:()=>true,busy:()=>false,permission:()=>true,sources:()=>[{source,label:'Synthetic source'}],changed:()=>{}});
   window.at=name=>document.querySelector('[data-mark="'+name+'"]');
   window.field=name=>document.querySelector('[name="'+name+'"]');
@@ -88,7 +88,7 @@ const load=async evaluate=>{
   window.metric=name=>document.querySelector('[data-metric="'+name+'"] strong').textContent;
   window.inspectorAction=label=>[...at('inspector').querySelectorAll('button')].find(button=>button.textContent===label);
   workspace.load();
-  field('markSource').selectedIndex=1;field('markDate').value=businessDate;field('markAsOf').value=asOf;
+  field('markSource').selectedIndex=1;at('frame').click();
   at('clock-form').requestSubmit();
  })()`);
  await wait(evaluate,"!at('selector').hidden");

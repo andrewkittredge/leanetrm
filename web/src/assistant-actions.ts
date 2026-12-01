@@ -1,5 +1,6 @@
 import {friendly} from './market-view.js';
 import {evidenceText} from './evidence-display.js';
+import {userTime} from './user-time-display.js';
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type Reference={turnId:string;step:number};
 type Review={operation:string;page:string;publishesTo?:string|null;body:unknown;parameters:Record<string,string>;context:{mode:string;cutoff:string|null;frameId:string|null};status:string};
@@ -13,7 +14,7 @@ export function publicationNotice(review:{publishesTo?:string|null}):string|null
     :`Authorizing posts this report to ${review.publishesTo}, where anyone can read it. Check that it leaves out trades, counterparties, prices and account details.`;
 }
 
-export function setupAssistantActions(options:{api:Api;identity:()=>string;changed:()=>Promise<void>}){
+export function setupAssistantActions(options:{api:Api;identity:()=>string;zone:()=>string;changed:()=>Promise<void>}){
   let active:HTMLDialogElement|undefined;
   function close(){active?.close();active?.remove();active=undefined;}
   async function review(reference:Reference,signal?:AbortSignal,available:()=>boolean=()=>true){
@@ -25,9 +26,9 @@ export function setupAssistantActions(options:{api:Api;identity:()=>string;chang
     close();const dialog=document.createElement('dialog');dialog.className='assistant-action-review';active=dialog;
     const title=document.createElement('h2');title.textContent='Review assistant proposal';
     const summary=document.createElement('p');summary.textContent=`${value.operation.split('.').map(friendly).join(' › ')} · awaiting your authorization`;
-    const frame=document.createElement('p');frame.textContent=value.context.cutoff===null
-      ?'This proposal used no financial context. The backend checks current permissions and versions when you authorize.'
-      :`Prepared using knowledge through ${value.context.cutoff}. The backend checks current permissions and versions when you authorize.`;
+    const frame=document.createElement('p');
+    if(value.context.cutoff===null)frame.textContent='This proposal used no financial context. The backend checks current permissions and versions when you authorize.';
+    else frame.append(userTime(value.context.cutoff,options.zone(),'Prepared using knowledge through ','. The backend checks current permissions and versions when you authorize.'));
     const payload=document.createElement('pre');payload.textContent=evidenceText({body:value.body,parameters:value.parameters},{exactValues:true});
     const consent=document.createElement('input');consent.type='checkbox';const label=document.createElement('label');label.append(consent,document.createTextNode(' I authorize this exact change.'));
     const authorize=document.createElement('button');authorize.type='button';authorize.textContent='Authorize change';authorize.disabled=true;

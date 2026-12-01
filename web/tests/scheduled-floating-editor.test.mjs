@@ -10,7 +10,7 @@ function dom(){
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
   replaceChildren(...children){this.children=[];this.append(...children);}
   querySelector(selector){return nodes.find(n=>selector.startsWith('#')?n.id===selector.slice(1):n.tag===selector);}
-  setAttribute(){} after(){} remove(){}
+  setAttribute(){} before(){} after(){} remove(){} addEventListener(){}
   set value(value){this._value=this.tag==='select'&&!this.children.some(c=>c.value===value)?'':value;}
   get value(){return this._value;}
   get firstElementChild(){return this.children[0];}

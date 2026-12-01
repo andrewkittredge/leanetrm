@@ -66,6 +66,12 @@ public static class GasImbalanceCashout
         var known = preceding is null ? balances : [..balances, ..preceding.Balances];
         RequireBalanceFacts(scope, known);
         var facts = known.ToDictionary(balance => (balance.AccountId, balance.Day));
+        var openingMonth = new DateOnly(days[0].Year, days[0].Month, 1);
+        // A carried account cannot supply a new account's opening basis. Every account
+        // used in the successor's opening month must have eligible preceding-day scope.
+        var openingAccounts = accounts.Where(entry => entry.Key.Year == openingMonth.Year && entry.Key.Month == openingMonth.Month)
+            .SelectMany(entry => entry.Value);
+        var openingContinues = preceding is not null && openingAccounts.All(account => preceding.Accounts.Contains(account));
         var result = ImmutableArray.CreateBuilder<ImbalanceDay>(days.Length);
         foreach (var day in days)
         {
@@ -77,7 +83,7 @@ public static class GasImbalanceCashout
             var evidence = ImmutableArray.CreateBuilder<DeliveryQuantityEvidence>();
             var figures = new List<SignedRatio>();
             string? reason=accounts[day].IsEmpty?"no_account":
-                basis == StatementBasis.MonthToDateBalance && preceding is null && days[0].Day != 1 && month <= days[0]?"partial_first_month":null;
+                basis == StatementBasis.MonthToDateBalance && !openingContinues && days[0].Day != 1 && month == openingMonth?"partial_first_month":null;
             var complete=reason is null;
             foreach (var account in accounts[day])
             {

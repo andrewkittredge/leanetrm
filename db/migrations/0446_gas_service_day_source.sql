@@ -16,7 +16,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
  PERFORM security.require_gas_operations(catalog,'read');
  PERFORM security.require_gas_quantity_trade(catalog,o.trade_id,false) FROM trading.gas_delivery_obligations o WHERE(o.catalog_id,o.id)=(catalog,obligation);
- IF EXISTS(SELECT 1 FROM trading.gas_delivery_obligations o
+ IF flow_day IS NOT NULL AND EXISTS(SELECT 1 FROM trading.gas_delivery_obligations o
    JOIN LATERAL(SELECT r.revision,r.effective_at,r.publication_order FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=(o.catalog_id,o.trade_id)
     AND(security.current_write_context() OR security.trading_visible(r.catalog_id,r.publication_order,r.effective_at)) ORDER BY r.revision DESC LIMIT 1)h ON true
    JOIN trading.gas_revision_bindings b ON(b.catalog_id,b.trade_id,b.revision,b.instrument_id)=(o.catalog_id,o.trade_id,h.revision,o.instrument_id)
