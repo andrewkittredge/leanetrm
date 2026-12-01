@@ -627,8 +627,10 @@
   </fieldset>
   <fieldset id="risk-preset" class="risk-preset" hidden disabled>
    <p id="risk-preset-summary" class="field-help"></p>
+   <label class="risk-use-defaults"><input type="checkbox" id="risk-use-defaults" checked> Shock each target by its curve's default shock, where it has one</label>
+   <details id="risk-defaults" class="risk-defaults" hidden><summary>Curve default shocks at this close</summary><div id="risk-defaults-table"></div><div id="risk-defaults-owner"></div></details>
    <div id="risk-sizes" class="risk-sizes"></div>
-   <p class="field-help">Each size is a positive absolute bump in its price unit. There are no built-in sizes.</p>
+   <p class="field-help">A curve's default shock is set on its definition. An entered size is a positive absolute bump in its price unit. There are no built-in sizes.</p>
    <p id="risk-preset-gaps" class="field-help" hidden></p>
   </fieldset>
   <fieldset id="risk-custom" class="risk-custom" hidden disabled>

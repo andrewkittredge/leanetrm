@@ -12,7 +12,9 @@ public sealed record CurveNodePosition(decimal X,decimal Y);
 public sealed record CustomCurveSaveRequest(Guid RequestId,RecipeDefinition Definition,
     ImmutableDictionary<string,CurveNodePosition> Layout,Guid SnapshotId,Guid? Id=null,int? Version=null,int? Generation=null,string? ExpectedState=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CustomCurvePublishRequest(Guid RequestId,Guid Id,int Version,int Generation,[property:JsonRequired]Guid SnapshotId);
+// A custom curve is published with its default price shock (D502), an absolute amount: its computed output has no trading tick.
+public sealed record CustomCurvePublishRequest(Guid RequestId,Guid Id,int Version,int Generation,[property:JsonRequired]Guid SnapshotId,
+    [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] OpenEtrm.MarketData.Risk.CurveShockDefault? ShockDefault=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CustomCurveCompileRequest(string Formula,string Code,string Name,Guid SnapshotId);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -343,6 +345,10 @@ INSERT INTO market_data.custom_curve_generation_savers(catalog_id,curve_id,versi
         if(await Replay(connection,body.RequestId,"publish",payload,"SealMarketDefinitions",ct) is {} replay)return replay;
         var row=await RequireVersion(connection,body.Id,body.Version,ct);
         if(row.Generation!=body.Generation)throw Conflict();
+        var shock=body.ShockDefault?.Normalize()??throw new MarketDataException("curve_shock_default_required",
+            "State the curve's default price shock as an absolute amount in its output's price unit.");
+        if(shock.Basis!=OpenEtrm.MarketData.Risk.CurveShockDefault.Absolute)
+            throw new MarketDataException("curve_shock_default","A custom curve's output has no trading tick; state an absolute amount.");
         CustomCurves.Validate(row.Definition);
         await CustomCurves.ValidatePublication(connection,database,pin,row,ct);
         await using var command=ScheduleStore.Command(connection,"SELECT security.publish_custom_curve($1,$2,$3,$4)",Catalog,body.Id,body.Version,body.Generation);
@@ -351,6 +357,7 @@ INSERT INTO market_data.custom_curve_generation_savers(catalog_id,curve_id,versi
         {throw new MarketDataException("recipe_units","Derived prices require compatible exact currencies, quantities and quote multipliers on every combined output.");}
         catch(PostgresException error)when(error.SqlState=="P0001"&&error.MessageText.StartsWith("power_interval_",StringComparison.Ordinal))
         {throw new MarketDataException(error.MessageText,"The exact power interval graph has incompatible policies, source units, grid terms or port bindings.");}
+        await CurveShockDefaultStore.PublishInitial(connection,Catalog,new OpenEtrm.MarketData.Risk.CustomCurveShockOwner(Catalog,body.Id,body.Version),shock,body.RequestId,ct);
         var result=(await Read(connection,ct)).Single(v=>v.Id==body.Id&&v.Version==body.Version);
         await Record(connection,body.RequestId,"publish",payload,result,"SealMarketDefinitions",ct);
         return result;

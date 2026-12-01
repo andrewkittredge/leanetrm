@@ -70,7 +70,8 @@ the application; see [the accounting design](accounting-policy-boundary.md).
 
 ## Operations and presentation
 
-`custom-curves/publish` requires `snapshotId` for the topology's business date.
+`custom-curves/publish` requires `snapshotId` for the topology's business date and the
+curve's absolute default price shock, `shockDefault` (D502).
 Accepted-command recovery runs before ephemeral snapshot lookup, retaining the
 original request outcome under current authority.
 

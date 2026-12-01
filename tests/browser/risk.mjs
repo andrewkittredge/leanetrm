@@ -15,6 +15,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   // A person's own typing, which the setup holds as an edit, unlike a value a script sets.
   const typeInto=async(selector,text)=>{await evaluate(`(()=>{const n=document.querySelector(${JSON.stringify(selector)});n.focus();n.select();})()`);await command('Input.insertText',{text});};
   const catalog="window.__riskReads.findLast(r=>r.path==='/api/portfolio/risk/catalog').data";
+  // D502: a preset shocks a target by its curves' configured default, and any other by the size entered for its unit.
+  const sizeOf="t=>t.shockDefault.status==='configured'?t.shockDefault.size:'0.05'";
   const panelRisk="(()=>{const panel=document.querySelector('#position-details');return !panel.hidden&&panel.dataset.mode==='risk'&&document.querySelector('#position-details-view').contains(document.querySelector('#risk-report'))&&!document.querySelector('#risk-report').hidden;})()";
   // The risk status the summary strip states (blotter-workbench.md, Layout): its first item's value.
   const tileSays=state=>`[...document.querySelectorAll('#blotter-strip .strip-item')].filter(i=>i.querySelector('.strip-label').textContent.startsWith('Risk'))[0].querySelector('.strip-value').textContent===${JSON.stringify(state)}`;
@@ -65,8 +67,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await shot('risk-held-desktop');
   const requestsBefore=await evaluate('window.__riskRequests.length');
   await submit('#risk-form',60000);await wait(inline+'&&'+idle,60000);
-  await check('the run shocks every held contract target once by its size, in parts of at most sixteen made one after another, all at the catalog\'s one retained context',
-    `(()=>{const c=${catalog},targets=${heldTargets},parts=window.__riskRequests.slice(${requestsBefore});return parts.length===Math.ceil(targets.length/16)&&parts.every(r=>r.bumps.length>=1&&r.bumps.length<=16&&r.stress.length===0&&r.context.knowledgeMode==='retained'&&r.context.contextId===c.context.contextId&&r.convention===c.convention&&JSON.stringify(r.pricingPolicy)===JSON.stringify(c.pricingPolicy))&&JSON.stringify(parts.flatMap(r=>r.bumps.map(b=>b.factor)))===JSON.stringify(targets.map(t=>t.factor))&&parts.every(r=>r.bumps.every(b=>b.size==='0.05'&&b.convention===c.bumpConvention));})()`);
+  await check('the run shocks every held contract target once, by its curve\'s default shock where it has one and otherwise its unit\'s size, in parts of at most sixteen made one after another, all at the catalog\'s one retained context',
+    `(()=>{const c=${catalog},targets=${heldTargets},parts=window.__riskRequests.slice(${requestsBefore});return parts.length===Math.ceil(targets.length/16)&&parts.every(r=>r.bumps.length>=1&&r.bumps.length<=16&&r.stress.length===0&&r.context.knowledgeMode==='retained'&&r.context.contextId===c.context.contextId&&r.convention===c.convention&&JSON.stringify(r.pricingPolicy)===JSON.stringify(c.pricingPolicy))&&JSON.stringify(parts.flatMap(r=>r.bumps.map(b=>b.factor)))===JSON.stringify(targets.map(t=>t.factor))&&parts.every(r=>r.bumps.every(b=>b.convention===c.bumpConvention))&&JSON.stringify(parts.flatMap(r=>r.bumps.map(b=>b.size)))===JSON.stringify(targets.map(${sizeOf}));})()`);
   await check('the run comes back inline: the run bar says what ran, at which close and knowledge, and the panel keeps the setup and shows no results',
     `${panelRisk}&&!document.querySelector('#risk-results')&&document.querySelector('#desk-run-title').textContent.startsWith('Risk report · Shock every held contract · ')&&document.querySelector('#desk-run-detail').textContent.startsWith(${heldTargets}.length+' held contracts · Dec 18, 2020')&&document.querySelector('#desk-run-detail').textContent.includes(' close · current knowledge · ran ')&&document.querySelector('#error').hidden&&!document.querySelector('#risk-export').disabled`,
     "[document.querySelector('#desk-run-title').textContent,document.querySelector('#desk-run-detail').textContent]");
@@ -154,8 +156,8 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `(()=>{const units=[...new Set(${curveTargets}.map(t=>t.unit))],inputs=[...document.querySelectorAll('#risk-sizes input')];return inputs.map(i=>i.dataset.unit).join('|')===units.join('|')&&inputs.every(i=>i.value==='0.05');})()`);
   await shot('risk-parallel-desktop');
   await submit('#risk-form',60000);await wait(inline+'&&'+idle,60000);
-  await check('it shifts each held curve as a whole, by its unit\'s size, in one part',
-    `(()=>{const r=window.__riskRequests.at(-1);return JSON.stringify(r.bumps.map(b=>b.factor))===JSON.stringify(${curveTargets}.map(t=>t.factor))&&r.bumps.every(b=>b.size==='0.05')&&document.querySelector('#desk-run-detail').textContent.startsWith(${curveTargets}.length+' held curve')&&${shocksShown}===${curveTargets}.length;})()`,
+  await check('it shifts each held curve as a whole, by its curve\'s default shock where it has one and otherwise its unit\'s size, in one part',
+    `(()=>{const r=window.__riskRequests.at(-1);return JSON.stringify(r.bumps.map(b=>b.factor))===JSON.stringify(${curveTargets}.map(t=>t.factor))&&JSON.stringify(r.bumps.map(b=>b.size))===JSON.stringify(${curveTargets}.map(${sizeOf}))&&document.querySelector('#desk-run-detail').textContent.startsWith(${curveTargets}.length+' held curve')&&${shocksShown}===${curveTargets}.length;})()`,
     "document.querySelector('#desk-run-detail').textContent");
   // Values shows the positions' values again, and the chart their long and short sizes; Risk shows the run.
   await click('#desk-lens [data-lens=values]');await wait(idle);

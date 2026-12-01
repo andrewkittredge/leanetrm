@@ -3128,6 +3128,27 @@ contract, not arbitrary future portfolios or tail accuracy. See the
    report sample limitations. Recurring execution requires explicit configuration
    through the existing automation boundary.
 
+### Curve-owned shock defaults (D502)
+
+Implemented on the PR branch, not merged: a curve owns the default size of its
+price shock ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and
+forward curve definitions and custom curves are published with one, seeded curves
+receive one by dated revision, the risk catalog states each target's default, and
+the Risk view's presets can run with them. Remaining, each its own increment with
+its own checks:
+
+1. **Generated-close risk.** A close policy that sizes each factor by its curve's
+   default at the close, refusing and listing a factor without one rather than
+   falling back to the shared tick count. The risk worker then reads defaults.
+2. **Volatility defaults.** Absolute volatility points, and relative bumps for
+   volatility only, on curves that carry volatility marks and on listed option
+   products, with a relative-volatility sensitivity axis. The option analytics'
+   fixed volatility bump is the first consumer. Portfolio volatility Greeks and
+   parallel rate risk are separate increments that would consume these defaults.
+3. **Other consumers.** Saved risk run definitions, the trading P&L report's
+   opening Greeks and the joint-risk editor's derivative axes keep request-level
+   sizes until they read defaults explicitly.
+
 **EWMA calibration** remains a separate explicit estimator increment with its own
 weighting/initialization and qualification contract. It is not silently bundled
 into hybrid Monte Carlo valuation or EVT. No implementation, benchmark, production

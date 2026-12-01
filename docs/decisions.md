@@ -9853,3 +9853,72 @@ the new roles.
 The [implemented contract](cross-trade-swap-netting.md) records API, UI, numerical
 examples and bounded correction behavior. Cross-margining, collateral and
 close-out netting remain proposed in the [broader design](cross-trade-netting-margin-design.md).
+
+## D502 — A curve owns the default size of its price shock
+
+Before, every risk run carried each bump size explicitly: the Risk view asked
+for one size per price unit, and generated closes bumped every factor by one
+shared number of trading ticks. A default that belongs to an instrument's curve
+had nowhere to live, and a desk that shocks gas by a cent and power by fifty
+cents entered both by hand for each run.
+
+A curve now owns the default size of the price shock applied to it, stated as an
+exact positive amount in the curve's price unit or as 1 to 1000 trading ticks of
+the shocked quote (`CurveShockDefault`). The owner is the curve whose coordinate
+a shock moves: an exact curve-definition version, an exact custom-curve version,
+or a seeded curve in its market revision. A seeded curve materialized from a
+definition is owned by that definition version. A custom curve's output has no
+trading tick, so its default is an absolute amount.
+
+A futures or forward curve-definition version, and a custom-curve version, is
+published with its default (`shockDefault` on the publish command); publishing
+without one is refused with `curve_shock_default_required`, and a deferred
+constraint on the version tables refuses a publication that records none.
+Publishing a version again with the default it was published with returns the
+existing outcome; a version published earlier with another default, or before
+this decision, is refused with `curve_shock_default_publication` and takes a
+revision instead. An
+interest-rate curve takes none; rate shocks are not part of this decision. The
+editors pre-fill a new version from the default in force for the version it
+follows, for the person to review, and fill in nothing when there is none.
+Versions published before this decision and seeded curves have no default until
+one is recorded. Nothing is backfilled.
+
+Later changes are revisions (`market_data.curve_shock_defaults`), recorded on
+the certified trading publication chain with publishing authority
+(`SealMarketDefinitions`), a reason and an effective instant. A first revision,
+or one following revisions that all do, may apply from the owner's start
+instead. A revision cannot take effect before the revision it follows. The
+existing fact at an instant is its latest revision there: stating that default
+again returns it (D238), while restating a default it superseded records a new
+revision. A retried command returns its first outcome. A read selects, at its business instant and knowledge
+cutoff, the latest known revision whose instant has arrived.
+
+The portfolio risk catalog states each target's `shockDefault`: the curves that
+publish its points, each with the revision it reads, and either the size they
+give it or why there is none. Every curve reading a shocked market quote is a
+source, and the sources must give one size; how each states it does not matter.
+A source without a default, sources that differ, or a default in ticks for a
+target without one trading tick leaves the target without a size, with the
+reason. The Risk view's presets shock each target with a configured default by
+that size when the person keeps "Shock each target by its curve's default
+shock" selected, and ask for a size only for the price units of the other
+targets. A request still carries every size explicitly, so a retained run states
+the sizes it ran with; the run's setup says how many targets their curves'
+defaults sized.
+
+Not changed here: generated-close risk keeps its shared tick policy, saved run
+definitions keep their saved sizes, and the trading P&L report and option
+sensitivities keep their request-level bumps. Volatility defaults, including
+relative ones, and rate shocks are later work (plan.md).
+
+Rejected. Settings that are optional when an object is defined and required
+only when risk runs: the default would then be missing exactly when a run needs
+it. A default on the immutable definition version only: changing a bump would
+need a new curve version, which changes curve identity for every consumer.
+Defaults on the curve evaluation classes: they are dated facts resolved at a
+context, and risk must apply generic shocks without reading pricing objects.
+Comparing how sources state their defaults instead of the size they give: a
+cent and one tick of a cent are the same shock. A per-object choice between
+central and one-sided differences: the derivative policy's half, nominal and
+double central steps are a run's numerical policy, not a curve's.
