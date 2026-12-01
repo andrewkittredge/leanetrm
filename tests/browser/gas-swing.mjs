@@ -241,8 +241,12 @@ async function splitAmendment(actions,trade){
 // D504: another coupled January is amended from 16 January as one budget shared by both bindings. The ticket previews the
 // successor in that budget, so the amendment can be made from the shared choice alone, with no limits entered.
 async function sharedAmendment(actions,trade){
- const {click,check,wait,idle}=actions;
+ const {command,evaluate,persona,url,click,check,wait,idle}=actions;
  const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
+ // Start from a fresh workspace: the saved split amendment still holds the details.
+ await command('Page.navigate',{url});
+ await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);await persona('trader');
+ await blotterAt(actions,await decemberClose(evaluate));
  await openCutJanuary(actions,trade,'Synthetic browser shared budget');
  await click(section+' [data-role=swing-split-budget] input[value=shared]');
  await helpers.until(at(section+' [data-role=swing-split-shared]')+'?.checkVisibility()');
@@ -250,9 +254,9 @@ async function sharedAmendment(actions,trade){
   all(section+' input:not([type=radio])')+'.length===0&&'+at(section+' [data-role=swing-split-shared]')+'.textContent.includes("valued once")');
  await helpers.until(helpers.current());
  await click(ticket+' .ticket-book',60000);
- await wait('window.splitAmends.length===2&&window.splitAmends[1].receipt.revision===2&&'+idle,60000);
+ await wait('window.splitAmends.length===1&&window.splitAmends[0].receipt.revision===2&&'+idle,60000);
  await check('the amendment records the shared budget of the cut January',
-  'JSON.stringify(window.splitAmends[1].body.swingSplit)==='+q(JSON.stringify({periodFrom:'2021-01-01',shared:true})),'window.splitAmends');
+  'JSON.stringify(window.splitAmends[0].body.swingSplit)==='+q(JSON.stringify({periodFrom:'2021-01-01',shared:true})),'window.splitAmends');
 }
 
 // Opens the amendment of a booked coupled January from 16 January, its gas and strike restated from that day unchanged, and
