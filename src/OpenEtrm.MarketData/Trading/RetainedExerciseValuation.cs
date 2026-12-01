@@ -52,7 +52,7 @@ internal sealed class RetainedExerciseValuation
             var output = program.Document.Instructions[contribution.Instruction].Output;
             if (!byOccurrence.TryGetValue(output.PaymentOrdinal!.Value, out var row))
             {
-                // An occurrence wholly outside the binding's coverage belongs to another binding (D499).
+                // An occurrence wholly outside the binding's coverage belongs to another binding (D500).
                 var from = output.Grid is {} grid ? program.Document.Grids[grid].Interval(0).OperatingDate : output.DeliveryFrom!.Value;
                 var to = output.Grid is null ? output.DeliveryTo!.Value : from.AddDays(1);
                 if (coverage is {} held && (to <= held.From || held.To <= from)) continue;

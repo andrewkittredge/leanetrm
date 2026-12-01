@@ -457,7 +457,7 @@ binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
 the effective day, exercise groups the effective day would cut, a cut coupled
-swing period without each binding's stated limits (D500), and cuts inside
+swing period without each binding's stated limits (D501), and cuts inside
 retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
@@ -475,7 +475,7 @@ month the effective day cuts is settled once by each binding, for its own days:
 settles, which a trade with one binding may omit. Settled cash for a day on or
 after the effective day refuses the amendment as any recorded payment does.
 
-Exercise and daily quantity rights run on across an amendment (D499). Each
+Exercise and daily quantity rights run on across an amendment (D500). Each
 binding keeps the exercise groups and swing days its coverage holds, with their
 elections, and records new elections only for them; the successor's restated
 right takes the days its own schedule derives from the effective day. A
@@ -488,7 +488,7 @@ nothing of it.
 
 A swing month or term coupled by a total or a changed-day count that the
 effective day cuts is divided by the limits each binding states for its own
-days of it (D500). The amendment states the kept binding's share
+days of it (D501). The amendment states the kept binding's share
 (`keptSwingPeriod`, from the period's first day) and, in the restated right,
 the successor's first period (`firstPeriod`) when it limits delivery months and
 its swing source starts inside the cut period after the 1st; a successor

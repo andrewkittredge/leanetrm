@@ -9734,10 +9734,10 @@ bindings. Limiting a read that names no binding to the trade's own accounts:
 D480 keeps that read unchanged, and an imbalance transfer may name a
 counterparty's account of another trade.
 
-## D499 — Exercise and daily quantity rights carry across a running amendment
+## D500 — Exercise and daily quantity rights carry across a running amendment
 
 Extends D448, D457, D470 and D497. Policy selected by the owner on 2026-11-30.
-D500 replaces the refusal of a cut swing period with a stated split of it.
+D501 replaces the refusal of a cut swing period with a stated split of it.
 A running amendment no longer refuses a trade because it has an exercise right,
 a daily quantity right or a recorded election.
 
@@ -9793,9 +9793,9 @@ exercise instruction, which stays on the instrument it retires; such an
 instruction no longer refuses a running amendment, but it is left with no
 binding.
 
-## D500 — A running amendment divides a cut swing period by the limits each binding states
+## D501 — A running amendment divides a cut swing period by the limits each binding states
 
-Extends D457 and D499. Policy selected by the owner on 2026-11-30, with the
+Extends D457 and D500. Policy selected by the owner on 2026-11-30, with the
 successor's shape and a term's extension decided on 2026-12-01. A swing
 period coupled by a per-period total or a changed-day count that the effective
 day cuts, the delivery month or the whole term, no longer refuses a running

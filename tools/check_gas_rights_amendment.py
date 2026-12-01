@@ -1,4 +1,4 @@
-"""Exercise and daily quantity rights carry across a running gas amendment (D499).
+"""Exercise and daily quantity rights carry across a running gas amendment (D500).
 
 Each binding keeps the swing days and exercise groups its coverage holds and records elections only for them. Its value
 is that of a separately booked twin with the same terms over only its days."""
@@ -71,7 +71,7 @@ def coupled_january(base, first='2021-01-01', last='2021-02-01', price='3', mini
 
 
 def split_trade(url, context, base):
-    """A coupled January with one recorded election, which the ticket offers to amend from a gas day (D500)."""
+    """A coupled January with one recorded election, which the ticket offers to amend from a gas day (D501)."""
     c = PreviewClient(url); c.bootstrap(); c.call('profile', dict(profile='trader'))
     saved = Trades(c, context).book(coupled_january(base))
     ids = dict(tradeId=saved['tradeId'], instrumentId=saved['instrumentId'])
@@ -102,7 +102,7 @@ def swing_checks(url, context, base, run_worker):
     def ids(saved, binding=None):
         return dict(tradeId=saved['tradeId'], instrumentId=binding or saved['instrumentId'])
 
-    # A monthly total couples every January day: the month is cut only by the limits each binding states for it (D500).
+    # A monthly total couples every January day: the month is cut only by the limits each binding states for it (D501).
     monthly = t.book(body('2021-01-01', '2021-02-01', daily=False))
     t.refused(t.amendment(monthly, '2021-01-16'), 'gas_amendment_swing_split')
     split_checks(c, t, base, body, elect, ids, context, run_worker)
@@ -192,7 +192,7 @@ def half_even(value):
 
 
 def split_checks(c, t, base, body, elect, ids, context, run_worker):
-    """D500: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
+    """D501: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
     binding's own limits for it; each binding then elects and is valued under them, as its twin booked with those limits."""
     def coupled(first, last, price='3', **limits):
         return coupled_january(base, first, last, price, **limits)
@@ -265,13 +265,13 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     assert c.call('tickets/amend-split', request)['kept'] == [], request
     t.amend(request)
     split_review_checks(c, t, base)
-    print(f'PASS split of a cut swing period (D500): a coupled January refuses without each binding\'s statement and with an incomplete, '
+    print(f'PASS split of a cut swing period (D501): a coupled January refuses without each binding\'s statement and with an incomplete, '
           f'unspaced or infeasible one; the suggestion is {split_text(expected)}; each binding elects and is valued under its own limits '
           f'as its twin ({values[kept]}, {values[successor]}) in base, up and down risk; a per-day total needs no statement', flush=True)
 
 
 def split_review_checks(c, t, base):
-    """D500 edges: a share no completion can meet, statements on a new booking, a successor of another shape and a term
+    """D501 edges: a share no completion can meet, statements on a new booking, a successor of another shape and a term
     right cut at the effective day, with and without an extension past its end."""
     def refused(request, code, field=None):
         got = t.amend(request, expected=422)

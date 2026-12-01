@@ -84,7 +84,7 @@ def resource_cases(query):
         except RuntimeError as error:
             if 'swing_numerical_scope' not in str(error):raise
         else:raise AssertionError('Admitted a thirty-year first deadline')
-    # A stated first period bounds its own work (D500): a term stated whole costs what the same term limit does.
+    # A stated first period bounds its own work (D501): a term stated whole costs what the same term limit does.
     stated=json.loads(query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
       array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
       1000,900,1100,100,'term',NULL,1,'per_period_v1',2,true,NULL,90100,2) FROM generate_series(0,89) g"""))

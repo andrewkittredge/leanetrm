@@ -724,7 +724,7 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   When that day cuts a swing period coupled by a per-period total or a
   changed-day count, they also take `swingSplit`: the period's first day and the
   kept binding's and the successor's own totals and changed-day count, as typed
-  (D500). `amend-split` takes the same request and returns the cut period (its
+  (D501). `amend-split` takes the same request and returns the cut period (its
   held days, the days kept and the limits in force), the statements each
   binding owes and, for per-period totals, a pro rata suggestion by gas days for
   review, with no successor share when the successor limits the period another

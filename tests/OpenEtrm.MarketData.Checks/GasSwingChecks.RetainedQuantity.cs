@@ -287,7 +287,7 @@ internal static partial class GasSwingChecks
         RetainedScenarioCoverage(f, instrument, terms, fact);
     }
 
-    // D499: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
+    // D500: a binding values the swing days its coverage holds. Daily limits alone, or a coupled period wholly on one side
     // of the cut, divide exactly, so complementary bindings add up to the uncut right. A cut coupled period refuses, and a
     // binding that governs none of the right's days takes nothing of it.
     private static void RetainedRightCoverage(HeldFixture f, ExerciseMarks marks)
@@ -314,7 +314,7 @@ internal static partial class GasSwingChecks
         Refuse("physical_lifecycle_coverage", () => Value(monthly, new(days[0].Day, days[1].Day)));
         Refuse("physical_lifecycle_coverage", () => Value(QuantityTerms(f) with { Upper = R(31, 10), TotalBasis = SwingQuantityRight.PerPeriod },
             new(days[0].Day, days[2].Day)));
-        // D500: a kept binding plans its day of the cut January under its stated share of a per-period total. That share
+        // D501: a kept binding plans its day of the cut January under its stated share of a per-period total. That share
         // equals the per-day total of the same daily figure over the binding's one day, and a larger share is worth more.
         InstrumentValuation Share(SwingQuantityRight terms, ImmutableArray<SwingPeriodLimits> stated) =>
             f.Inspect(f.State([], coverage: new(days[0].Day, days[1].Day), stated: stated), f.Before, Expanded(f, terms, marks: marks));

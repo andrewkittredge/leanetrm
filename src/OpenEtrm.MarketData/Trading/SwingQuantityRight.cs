@@ -36,14 +36,14 @@ public sealed record SwingQuantityRight(
     internal SignedRatio IndexOf(SignedRatio aboveMinimum) => aboveMinimum * new SignedRatio(Step.Denominator, Step.Numerator);
     internal int PeriodOf(DateOnly day) => Period == Term ? 0 : day.Year * 12 + day.Month;
 
-    // Limits stated for single periods, each named by the first retained day of its period (D500): a successor's first
+    // Limits stated for single periods, each named by the first retained day of its period (D501): a successor's first
     // period, and a binding's own share of a period an amendment cut. They replace the right's per-period totals and
     // changed-day count for that period only; a per-day total always follows the days a binding holds.
     [IdentityField] public ImmutableArray<SwingPeriodLimits> Stated { get; init; } = [];
     internal bool StatesPeriods => HasTotal && TotalBasis == PerPeriod || ChangeCount.HasValue;
 
-    // The days a binding governs (D499), or none of the right when it holds none of its days. A period its coverage cuts
-    // takes the binding's stated share (D500); one coupled by a per-period total or a changed-day count refuses without it.
+    // The days a binding governs (D500), or none of the right when it holds none of its days. A period its coverage cuts
+    // takes the binding's stated share (D501); one coupled by a per-period total or a changed-day count refuses without it.
     public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage, ImmutableArray<SwingPeriodLimits> shares = default)
     {
         if (coverage is null) return this;
@@ -68,7 +68,7 @@ public sealed record SwingPeriodLimits(
     [property: IdentityField] SignedRatio? Upper,
     [property: IdentityField] int? ChangeCount);
 
-// A suggestion for review, never a recorded split (D500): the kept binding's share of a period total in proportion to the
+// A suggestion for review, never a recorded split (D501): the kept binding's share of a period total in proportion to the
 // gas days it holds, rounded once half-even to the 18-place wire precision, and the remainder on the successor.
 public static class SwingPeriodSplit
 {
@@ -124,7 +124,7 @@ public static partial class SwingFeasibility
     }
 
     // The days whose commercial election selected at the assessment names a quantity. The budgets of their periods are the
-    // valuation's, under the limits the held binding applies (D500).
+    // valuation's, under the limits the held binding applies (D501).
     public static ImmutableHashSet<DateOnly> ElectedDays(SwingQuantityRight right, ExactQuantity reference,
         ImmutableArray<SwingElection> elections, DateTimeOffset assessmentAt) =>
         [..Selected(right, reference, elections, assessmentAt).Where(fact => fact.Value.Quantity is not null).Select(fact => fact.Key)];
@@ -210,7 +210,7 @@ public static partial class SwingFeasibility
         Check(r.Upper-r.Lower is not {} width || width.CompareTo(r.Step)>=0,"totalMaximum","Paired stated limits must span at least one planning step.");
         RequireCalendar(r.Days);
         // A statement names the first retained day of one period and states exactly the per-period totals and count the
-        // right couples that period with (D500).
+        // right couples that period with (D501).
         var firsts = r.Days.GroupBy(d => r.PeriodOf(d.Day)).Select(p => p.First().Day).ToHashSet();
         foreach (var s in r.Stated)
         {

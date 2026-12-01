@@ -27,7 +27,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public ImmutableArray<SlotBalances> Balances { get; }
     // Null when the binding governs every gas day of its instrument.
     public DeliveryDayCoverage? Coverage { get; }
-    // The binding's stated limits for swing periods its coverage cuts (D500).
+    // The binding's stated limits for swing periods its coverage cuts (D501).
     public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.
@@ -101,7 +101,7 @@ public sealed record DeliveryDayCoverage
     public bool Contains(DateOnly day)=>From<=day&&day<To;
     // Whether the half-open gas days [from, to) lie on both sides of an edge of the coverage.
     internal bool Cuts(DateOnly from,DateOnly to)=>from<To&&From<to&&(from<From||To<to);
-    // One exercise decision, or one swing total or changed-day count, binds all the days of its period (D499).
+    // One exercise decision, or one swing total or changed-day count, binds all the days of its period (D500).
     internal static MarketDataException CutRight()=>new("physical_lifecycle_coverage",
         "A binding governs whole exercise groups and whole swing periods coupled by a total or a changed-day count.");
 }

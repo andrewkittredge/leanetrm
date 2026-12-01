@@ -167,7 +167,7 @@ internal static partial class GasSwingChecks
         Refuse("swing_determination", () => SwingPlanGrid.Build(late, PlanBudget));
     }
 
-    // D500: limits stated for one period replace the right's own for that period only. A delivery month cut by a running
+    // D501: limits stated for one period replace the right's own for that period only. A delivery month cut by a running
     // amendment states each binding's own share of a per-period total and changed-day count, which the budget then applies.
     private static void StatedPeriodBudgets()
     {

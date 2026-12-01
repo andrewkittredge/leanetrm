@@ -8,13 +8,13 @@ a carried account of our legal entity whose terms span that day, from a side
 that delivered the day before with a month-to-date cash-out; otherwise its
 opening month is unassessed, as for a term that starts mid-month.
 
-D499 carries exercise and daily quantity rights across a running amendment.
+D500 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
 elections, and is valued over them. An exercise group that the effective day
 would cut still refuses, as does an election that has not been withdrawn from
 the days the new terms take over.
 
-D500 divides a swing period coupled by a per-period total or a changed-day count
+D501 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
 its days of the period, which its elections and valuation use, and the backend
 suggests the totals pro rata by gas days for review. A per-day total needs no
@@ -213,8 +213,8 @@ take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
-imbalance cash-out, D499 carries rights whose periods the effective day does
-not cut and D500 divides a cut swing period by the limits each binding states.
+imbalance cash-out, D500 carries rights whose periods the effective day does
+not cut and D501 divides a cut swing period by the limits each binding states.
 Remaining: dividing an exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
