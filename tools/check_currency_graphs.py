@@ -28,7 +28,7 @@ def run_checks(url, query, manifest, regional):
         return client.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=frame,definition=definition,layout={}))
     def publish(saved,expected=200):
         client.call('profile',{'profile':'approver'})
-        return client.call('custom-curves/publish',dict(snapshotId=frame,requestId=str(uuid4()),id=saved['id'],version=saved['version'],generation=saved['generation']),expected=expected)
+        return client.call('custom-curves/publish',dict(snapshotId=frame,requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},id=saved['id'],version=saved['version'],generation=saved['generation']),expected=expected)
     bad=save(graph('currency_sum_'+uuid4().hex[:8],(1,1)))
     error=publish(bad,422)
     assert error['code'] in ('recipe_input','recipe_definition','recipe_units'),error
@@ -39,7 +39,7 @@ def run_checks(url, query, manifest, regional):
     except RuntimeError as error:assert 'recipe_units' in str(error),str(error)
     else:raise AssertionError('Direct native publication accepted incompatible currencies')
     good=save(graph('currency_positions_'+uuid4().hex[:8],(1,2)))
-    request=dict(snapshotId=frame,requestId=str(uuid4()),id=good['id'],version=good['version'],generation=good['generation'])
+    request=dict(snapshotId=frame,requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},id=good['id'],version=good['version'],generation=good['generation'])
     client.call('profile',{'profile':'approver'})
     published=client.call('custom-curves/publish',request)
     assert published['state']=='published'

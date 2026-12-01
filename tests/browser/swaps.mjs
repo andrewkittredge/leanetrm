@@ -348,7 +348,7 @@ export async function run({command,evaluate,wait,click,set:setValue,submit,perso
   window.__customVersion={snapshotId:${JSON.stringify(frame)},id:saved.id,version:saved.version,generation:saved.generation};
   window.__customProjection={catalogId:catalog.sources.find(s=>s.code==='base_forward').catalogId,curveId:saved.id,version:saved.version,outputNode:definition.output,position:1,selection:'single_output_position_v1',implementation:'published_custom_curve_projection_v1'};
  })()`);
- await persona('approver');await evaluate("window.__customCall('custom-curves/publish',{requestId:crypto.randomUUID(),...window.__customVersion})");
+ await persona('approver');await evaluate("window.__customCall('custom-curves/publish',{requestId:crypto.randomUUID(),shockDefault:{basis:'absolute',amount:'0.01',ticks:null},...window.__customVersion})");
  await persona('trader');await set('#snapshot',frame);await wait(idle);await click('#nav-futures');
  await start('base_forward','monthly');await fill('0','monthly','none');await set('#swap-quantity','10');
  const published=await evaluate("(()=>{const i=window.__swaps.filter(r=>r.path==='/api/swaps/catalog').at(-1).data.indices.find(i=>i.curve==='base_forward'),choice=i.customProjections.find(p=>p.reference.curveId===window.__customProjection.curveId);if(!choice)throw Error('Published compatible projection missing');window.__customProjection=choice.reference;return JSON.stringify(choice.reference);})()");

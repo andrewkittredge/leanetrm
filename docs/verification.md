@@ -1,5 +1,73 @@
 # Local verification and continuous integration
 
+## Curve shock defaults (D502, local)
+
+Verified on 1 December 2026 on the PR branch (base `f9ccdc32`) in a Linux x86-64
+container with .NET SDK 10.0.402, Node 22.23.5, stock PostgreSQL 19.0 and
+Chromium 1243 (headless, run without its sandbox because the container runs as
+root). Database scenarios use isolated disposable resources and synthetic data.
+
+| Check | Result |
+| --- | --- |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --curve-shock-defaults` | Passed: absolute and tick sizes, bounds shared with the database, exact half steps, agreement by size, missing/conflict/invalid reporting |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 233 passed |
+| Frontend build and checks (`npm test --prefix web`) | 2,656 passed, 10 failed. The 10 are the deal-ticket day-quantity browser checks; they fail the same way on unmodified master in this container and are unrelated to D502 |
+| Stock database schema (`tools/check_reference_schema.py --market --security`) | 173 passed, migration 0448 (now 0453) applied |
+| Contract price terms (`tools/check_contract_price_terms.py`) | Passed, with the raw-SQL publication recording its first default |
+| Shared contract-date library (`--contract-dates-check --browser-check`) | Passed, 165 printed checks and 63 browser checks; includes publication with and without a default, retries, re-publication and rate curves taking none |
+| Custom curve graphs and editor (`--custom-curves-check --browser-check`) | Passed, 334 printed checks and 238 browser checks; includes the required absolute default, its refusal in ticks, the UI refusing to publish without one and the retried request keeping it |
+| Isolated nested risk and durable workers (`--risk-jobs-check --browser-check`) | Passed, 444 printed checks and 344 browser checks; the D502 checks record a seeded curve's default by revision and read it back through the risk catalog at earlier and later knowledge cutoffs |
+
+Independent adversarial review covered authorization, temporal, idempotency and
+numerical behavior. Fixed findings: an older superseded revision was treated as
+the existing fact; two raw-SQL fixtures committed a publication without its
+default; re-publishing a pre-D502 version returned a misleading authority
+refusal; the publish path returned a first default without checking visibility;
+the C# and SQL amount ranges differed; and owner lookups scanned the table. JSON
+instants are now rendered in UTC. The full CI groups were not run locally.
+
+## Cross-trade swap payment netting (D501)
+
+The [payment-netting contract](cross-trade-swap-netting.md) is implemented.
+Local synthetic qualification on 30 November 2026 used .NET SDK 10.0.402,
+Node 24.22.0, Chromium and isolated, unmodified PostgreSQL 19.0 databases. The
+native netting and legacy swap suites also passed on PostgreSQL 18 before the
+last base reconciliation.
+
+| Check | Result |
+| --- | --- |
+| MarketData checks `--swap-settlement` | Passed independent full, partial and zero-net examples, eligibility refusals and existing settlement/bridge checks. |
+| API build and `--lifecycle-actions` | Passed; build has no warnings or errors. |
+| `tools/check_cross_trade_netting.py` | Passed managed/native record, status and retries, repairs/reversals, knowledge cutoffs, authority expiry/revocation, shared-writer races and migration source-drift guards. Separate cash sources can retain the same reference/time without false conflict or duplicate cash. |
+| `tools/check_lifecycle_swaps.py` | Passed existing determination, same-trade settlement, scheduler, close-sweep and retained-source regressions with the netting migrations installed. |
+| Focused frontend suite | 40 passed, none skipped, across netting browser, same-trade lifecycle browser, regular tables, user time and pending commands. Delayed success, rejection and connection failure cannot replace a newer pending command. |
+| Repository verification partition | Passed, including 230 Python checks, 36 settlement specification checks, standalone dependencies, process/browser ownership and check orchestration. The lifecycle partition invokes the cross-trade native runner. |
+| Documentation and UI inspection | Local links/heading references and whitespace checks passed; shared-table details and settlement review inspected at desktop and narrow widths. |
+
+After integrating the commission migrations from master, the netting migrations
+are 0451/0452. The netting native suite, all 50 operating-facility checks, REC
+inventory suite and repository partition passed again on PostgreSQL 19. All nine
+theme checks pass with the workspace using shared color tokens. The new
+role regression verifies the exact D444/D460 read prerequisites, separate netting
+capabilities and zero automatic assignments before synthetic fixture grants.
+
+The full local frontend suite passed 2,644 checks with none skipped, and the
+complete standard preview/API/browser run passed. On commit `f856fa84`,
+[CI run 46537801322](https://github.com/zerodrift/leanetrm/actions/runs/46537801322)
+passed all twenty verification groups, the aggregate gate and DCO. Hosted
+publishing was skipped for the pull request. After the subsequent integration of
+profile-timezone changes from master, the UI build and 88 focused netting,
+settlement, grid, timezone, evidence, recovery and theme checks passed without
+skips. Independent review found no remaining temporal/UI integration issues.
+
+Independent backend, async UI and documentation/release review findings are
+resolved. The guarded migration checks refuse helper drift; they do not establish
+a populated production upgrade or downgrade procedure. Local checks do not replace
+the full CI/release matrix; production rollout and workload qualification remain
+separate. Cross-margining,
+collateral operations, official margin models and external payment execution are
+not implemented or qualified by this payment-netting slice.
+
 ## Rights across a running amendment (D500)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with

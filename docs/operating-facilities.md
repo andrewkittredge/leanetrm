@@ -91,6 +91,9 @@ Facility operating limits, Gas delivery operations, Gas service setup, Contracts
 administration, Counterparty credit, Trade confirmations and Trade supervisor.
 Viewer, Market data approver, Access administrator, Assistant prompt editor and
 the agent-only roles hold neither. The migration assigns no role to any person.
+Migration 0445 applies the same read prerequisite to the two opt-in netting roles,
+Netting agreement setup and Net settlement operations, without granting setup
+or physical mutation authority.
 
 | A person holding | Can |
 | --- | --- |

@@ -185,7 +185,7 @@ internal sealed class SwapLifecycleActions(PreviewDatabase database,Func<Guid,In
                         return new LifecycleInputChoice(d.Id("id").ToString(),$"{p.Text("delivery_from")} to {p.Text("delivery_to")} · contribution {d.Text("ordinal")} · {amount.Subtract(paid).ToExactString()} {currency.Code.ToUpperInvariant()} outstanding");
                     }).ToImmutableArray();
                     choices=choices.Add("determinationId",contributions);
-                    var reversalChoices=state.GetProperty("payments").EnumerateArray().Where(payment=>payment.OptionalId("reverses_id") is null&&
+                    var reversalChoices=state.GetProperty("payments").EnumerateArray().Where(payment=>payment.OptionalId("group_settlement_id") is null&&payment.OptionalId("reverses_id") is null&&
                         !state.GetProperty("payments").EnumerateArray().Any(other=>other.OptionalId("reverses_id")==payment.Id("id")))
                         .Select(payment=>(Payment:payment,Allocations:state.GetProperty("allocations").EnumerateArray().Where(a=>a.Id("payment_id")==payment.Id("id")).ToArray()))
                         .Where(value=>value.Allocations.Length==1&&state.GetProperty("determinations").EnumerateArray().Any(d=>

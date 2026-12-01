@@ -146,10 +146,13 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
  await check('opening another curve shows Outputs with its Preview call to action',`${tab('outputs')}.getAttribute('aria-selected')==='true'&&!${body('outputs')}.hidden&&!document.querySelector('#custom-curves-outputs-empty').hidden`);
  await persona('approver');await click('#example');await click('#nav-custom-curves');
  await evaluate("{const choice=[...document.querySelectorAll('#custom-curves-library [data-recipe]')].find(item=>item.textContent.includes('Synthetic browser prompt'));if(!choice)throw Error('Saved draft is missing');choice.click();}");await wait(idle);
+ await click('#custom-curves-publish');
+ await check('a draft is not published without its default price shock, and no request is sent',"document.querySelector('#error').textContent.includes('default price shock')&&!window.customCurveRequests.some(r=>r.path.endsWith('/custom-curves/publish'))");
+ await set('#custom-curves-shock-basis','absolute');await set('#custom-curves-shock-amount','0.01');
  await evaluate('window.dropCustomPublish=true');await click('#custom-curves-publish');
  await check('an approver can retry an uncertain publication without authoring rights',"!document.querySelector('#custom-curves-pending').hidden&&!document.querySelector('#custom-curves-retry').disabled&&document.querySelector('#custom-curves-save').disabled");
  await click('#custom-curves-retry');
- await check('publication retry retains the original exact request',"(()=>{const requests=window.customCurveRequests.filter(request=>request.path.endsWith('/custom-curves/publish'));return requests.length===2&&JSON.stringify(requests[0].body)===JSON.stringify(requests[1].body)&&requests[1].status===200;})()");
+ await check('publication retry retains the original exact request, with the stated default price shock',"(()=>{const requests=window.customCurveRequests.filter(request=>request.path.endsWith('/custom-curves/publish'));return requests.length===2&&JSON.stringify(requests[0].body)===JSON.stringify(requests[1].body)&&requests[1].status===200&&requests[0].body.shockDefault.amount==='0.01'&&requests[0].body.shockDefault.basis==='absolute';})()");
  await check('a saved draft publishes with its exact optimistic version',"document.querySelector('#custom-curves-state').textContent.includes('Published')&&document.querySelector('#custom-curves-publish').disabled&&document.querySelector('#error').hidden");
  await check('the library chip of the selected curve turns Published',"document.querySelector('#custom-curves-library [aria-current=true] .curve-state-chip')?.textContent==='Published'");
  await persona('editor');await click('#example');await click('#nav-custom-curves');

@@ -88,6 +88,9 @@ const string malformed="The request is incomplete or malformed.";
 (int Status,string Code,string Message) Failure(Exception e,PathString apiPath,HttpContext context)=>e switch
 {
     MarketDataException m when m.Code=="desk_profile_changed"=>(409,m.Code,m.Message),
+    PostgresException p when p.MessageText.StartsWith("netting_",StringComparison.Ordinal) =>
+        (p.SqlState=="42501"?403:p.MessageText.Contains("conflict",StringComparison.Ordinal)||p.MessageText=="netting_stale_preview"?409:422,p.MessageText,
+        p.MessageText switch { "netting_allocation"=>"Allocations must match eligible gross balances and the exact observed net amount.", "netting_backdated_unsupported"=>"Choose an effective time no earlier than the latest affected settlement activity.", "netting_group_reversal_required"=>"Reverse this payment from Cross-trade netting so all applications remain consistent.", _=>"Refresh the agreement and trade balances, then review the explicit settlement terms again." }),
     PostgresException p when p.SqlState=="42501" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)=>(403,p.MessageText,"Your current authority does not allow this commission operation."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)
         =>(p.MessageText is "commission_stale" or "commission_request_conflict"?409:422,p.MessageText,CommissionSchedule.Error(p.MessageText)),
@@ -114,6 +117,9 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText=="exercise_election_conflict" => (409,p.MessageText,"Reload the trade and its current election revisions."),
     PostgresException p when p.MessageText=="exercise_election_denied" => (403,"access_denied","This account cannot access the selected trade and exercise facts."),
     PostgresException p when p.MessageText=="exercise_election" => (422,p.MessageText,"Select a retained physical group, its outcome or withdrawal, evidence and an effective UTC instant by exercise."),
+    PostgresException p when p.MessageText.StartsWith("curve_shock_default",StringComparison.Ordinal)||p.MessageText=="curve_shock_owner"
+        =>(p.SqlState=="42501"?403:p.MessageText is "curve_shock_default_stale" or "curve_shock_default_request_conflict" or "curve_shock_default_publication"?409:422,
+            p.MessageText,CurveShockDefaultStore.Refusal(p.MessageText)),
     MarketDataException m when m.Code=="curve_mark_request_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="curve_mark_receipt" => (503,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("curve_mark_",StringComparison.Ordinal)
@@ -725,6 +731,7 @@ InputFrame Frame(PreviewSession session,Guid id)
 LifecycleEndpoints.Map(api,database,Locked,Profile,Frame);
 PointTraderMarkEndpoints.Map(api,database,Locked,Profile);
 CurveMarkEditorEndpoints.Map(api,database,Locked,Profile);
+CurveShockDefaultStore.Map(api,database,Locked,Profile,Frame);
 async Task<SessionFramePlan> DiscoverFrames(NpgsqlConnection connection,PreviewSession session,CancellationToken ct,bool reuseRecordedInputs=false)
 {
     if(session.Live is not null)return new([],session.FrameCatalog);
@@ -1465,7 +1472,8 @@ api.MapPost("/curve-definitions/preview",(HttpContext c,CurveDefinitionPreviewRe
 api.MapGet("/curve-definitions",(Func<HttpContext,Task<IResult>>)(c=>Locked(c,session=>database.WithIdentity(Profile(session),"ReadMarketData",async(connection,ct)=>
 {
     if(session.MarketContext is {} selected)await MarketContextStore.Bind(connection,database.Manifest.CatalogId,selected,ct);
-    return Results.Ok(new{definitions=await curveDefinitionStore.Read(connection,ct),canEdit=await PreviewDatabase.HasPermission(connection,"WriteMarketDefinitions",ct),
+    // The catalog names a version's exact owner of its default price shock (D502).
+    return Results.Ok(new{catalogId=database.Manifest.CatalogId,definitions=await curveDefinitionStore.Read(connection,ct),canEdit=await PreviewDatabase.HasPermission(connection,"WriteMarketDefinitions",ct),
         canPublish=await PreviewDatabase.HasPermission(connection,"SealMarketDefinitions",ct)});
 },c.RequestAborted))));
 api.MapPost("/curve-definitions/save",(HttpContext c,CurveDefinitionSaveRequest body)=>Locked(c,session=>database.WithIdentity(Profile(session),"WriteMarketDefinitions",async(connection,ct)=>
@@ -2447,6 +2455,17 @@ api.MapPost("/gas/billing/determine",(HttpContext c,GasBillingDetermineRequest b
  if(!TradingReadSelection.IsWorking(session,GasCashBillingStore.RequirePreview(body).Context))throw new MarketDataException("historical_read_only","Return to working data before determining billing.");
  return Results.Ok(await gasBilling.Determine(connection,Frame(session,body.Preview.Context.SnapshotId),body,ct));
 },c.RequestAborted)));
+var crossNetting = new CrossTradeNettingStore(database);
+api.MapPost("/swaps/netting/read", (HttpContext c, CrossNetReadRequest body) => TradingRead(c, body.Context ?? throw new MarketDataException("netting_context","Select an explicit swap context."),
+ (connection, view, ct) => tradeReads.ReadBound(connection, view, () => crossNetting.Read(connection, view.CalculationFrame, body, ct), ct), expectedConvention: SwapStore.Convention));
+api.MapPost("/swaps/netting/preview", (HttpContext c, CrossNetPreviewRequest body) => TradingRead(c, body.Context ?? throw new MarketDataException("netting_context","Select an explicit swap context."),
+ (connection, view, ct) => tradeReads.ReadBound(connection, view, () => crossNetting.Preview(connection, view.CalculationFrame, body, ct), ct), expectedConvention: SwapStore.Convention));
+api.MapPost("/swaps/netting/record", (HttpContext c, CrossNetCommand body) => Locked(c, session => database.WithIdentity(Profile(session), "AmendTrade", async (connection, ct) => {
+ if (body.Preview?.Context is not {} selected || !TradingReadSelection.IsWorking(session, selected)) throw new MarketDataException("historical_read_only", "Return to working data before recording netting.");
+ return Results.Ok(await crossNetting.Record(connection, Frame(session, selected.SnapshotId), body, ct));
+}, c.RequestAborted)));
+api.MapPost("/swaps/netting/status", (HttpContext c, FuturesStatusRequest body) => Locked(c, session => database.WithIdentity(Profile(session), "ReadTrades",
+ async (connection, ct) => Results.Ok(await crossNetting.Status(connection, body.OperationId, ct)), c.RequestAborted)));
 var gasBills=new GasBillStore(database);
 api.MapPost("/gas/bills/read",(HttpContext c,GasBillReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_bill_context","Supply the selected bill context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasBills.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));

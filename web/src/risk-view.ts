@@ -13,7 +13,10 @@ import {pricerCallText,requirePricerCalls,riskWorkDetails,type ExcludedPosition,
 import {PendingCommand} from './pending-command.js';
 import {publicText,timeLabels,friendly} from './market-view.js';
 import {scenarioShift,knownRiskRejection,type ScenarioTarget,type ScenarioShift} from './risk-scenarios.js';
-import {presetGaps,presetRequest,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
+import {presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits,type RiskLimits,type Preset} from './risk-presets.js';
+import {emptyGridLayout,renderDataGrid} from './data-grid.js';
+import {shockDefaultPanel} from './shock-default-panel.js';
+import type {ShockOwner} from './shock-defaults.js';
 import {valuationReason} from './valuation-status.js';
 import {trackEdits} from './edit-tracking.js';
 import type {SidePanel} from './side-panel.js';
@@ -50,10 +53,10 @@ type Job=RiskJob;
 type Part={request?:Request;report?:RiskReport;job?:Job;failure?:string;recovery?:PendingCommand;unlisted?:boolean};
 type Choice=Preset|'custom'|'scenarios'|'derivatives';
 /**
- * What a run was set up as: its report, its shock size for each price unit, and the held prices or curves the preset did not shock,
- * as no whole target covers them. A custom scenario's sizes are its factors' own.
+ * What a run was set up as: its report, its shock size for each price unit entered, how many targets its curves' default shocks sized
+ * (D502), and the held prices or curves the preset did not shock, as no whole target covers them. A custom scenario's sizes are its factors' own.
  */
-type RunSetup={report:Choice;label:string;sizes:Record<string,string>;withoutTarget:string[]};
+type RunSetup={report:Choice;label:string;sizes:Record<string,string>;defaulted:number;withoutTarget:string[]};
 /**
  * A run on screen: run now or queued, its parts in the order of its shocks, the context it was made at, and its setup and the choices it
  * was made from, which a retained job read from the history does not record. `key` tells one run on screen from another; `id` is the
@@ -75,7 +78,7 @@ export type RunView={key:number;queued:boolean;running:boolean;retained:boolean;
  * The person's choices in the setup, carried over to a catalog read at changed inputs: the report, the sizes, the custom scenario's own
  * fields and its stresses, and each chosen scenario target by the catalog's id, with its label to name it by when it is no longer offered.
  */
-type Choices={choice:Choice|null;sizes:Map<string,{value:string;prefilled:boolean}>;fields:Record<string,string>;stressOpen:boolean;
+type Choices={choice:Choice|null;useDefaults:boolean;sizes:Map<string,{value:string;prefilled:boolean}>;fields:Record<string,string>;stressOpen:boolean;
   targets:Record<'risk'|'risk-stress',{id:string;label:string}|null>;stress:StressLayer[];joint?:JointChoices};
 
 /** Why an account without the Risk Analyst role cannot run a scenario. */
@@ -100,7 +103,8 @@ const customFields=['risk-coordinate','risk-target-kind','risk-from','risk-to','
 function setupText(setup:RunSetup|undefined):string{
   if(!setup)return 'A retained run: its report and sizes are not recorded with it, and each shock states its size.';
   if(setup.report==='custom'||setup.report==='scenarios'||setup.report==='derivatives')return setup.label;
-  const text=presetText[setup.report],sizes=Object.entries(setup.sizes).map(([unit,size])=>`±${size} ${unit}`).join(', ');
+  const text=presetText[setup.report],sizes=[...setup.defaulted?[`${plural(setup.defaulted,text.noun)} by ${setup.defaulted===1?'its curve\'s default shock':'their curves\' default shocks'}`]:[],
+    ...Object.entries(setup.sizes).map(([unit,size])=>`±${size} ${unit}`)].join(', ');
   const left=setup.withoutTarget;
   return `${setup.label} · ${sizes} · ${left.length?`${text.left} ${left.length===1?'it':'them'}: ${left.join('; ')}`:text.complete}`;
 }
@@ -161,6 +165,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     for(const prefix of ['risk','risk-stress']){get<HTMLSelectElement>(prefix+'-coordinate').value='all';get<HTMLSelectElement>(prefix+'-target-kind').value='all';get(prefix+'-bucket').hidden=true;
       for(const suffix of ['from','to']){const input=get<HTMLInputElement>(prefix+'-'+suffix);input.value='';input.required=false;input.disabled=true;}}
     for(const choice of choices())choice.checked=false;
+    get<HTMLInputElement>('risk-use-defaults').checked=true;
   }
   /** Forgets everything the report holds but the submissions whose outcome is unknown, which are kept until they are settled. */
   function reset(){
@@ -231,13 +236,22 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     for(const input of choices().filter(c=>c.value==='scenarios'||c.value==='derivatives'))input.disabled=!catalog?.joint;
     if(presetShown)drawPreset(choice);else get('risk-sizes').replaceChildren();
   }
+  const useDefaults=()=>get<HTMLInputElement>('risk-use-defaults').checked;
+  // D502: which of a preset's targets their curves' default shocks size, and which take the size entered for their price unit.
+  function sizing(targets:ScenarioTarget[]):ReturnType<typeof presetSizing>|{error:string}{
+    try{return presetSizing(targets,useDefaults());}catch(error){return {error:failure(error,'The risk catalog is inconsistent. Reload it.')};}
+  }
   function drawPreset(kind:Preset){
     const shown=preset(kind),text=presetText[kind],targets='error' in shown?[]:shown.targets,gaps='error' in shown?[]:shown.gaps;
+    const sized=sizing(targets),defaulted='error' in sized?[]:sized.defaulted,entered='error' in sized?[]:sized.entered;
     const parts=catalog?splitBumps(targets,catalog.limits.maxHoldingsBumps).length:0;
-    get('risk-preset-summary').textContent='error' in shown?shown.error:!targets.length?text.none
-      :`${plural(targets.length,text.noun)}, ${text.each} by the size entered for its price unit.${parts>1?` The run is made in ${parts} parts of at most ${catalog!.limits.maxHoldingsBumps} shocks, at one market context.`:''}`;
+    const how=[...defaulted.length?[`${defaulted.length} by ${defaulted.length===1?'its curve\'s':'their curves\''} default shock`]:[],
+      ...entered.length?[`${entered.length} by the size entered for ${entered.length===1?'its':'their'} price unit`]:[]].join(', ');
+    get('risk-preset-summary').textContent='error' in shown?shown.error:'error' in sized?sized.error:!targets.length?text.none
+      :`${plural(targets.length,text.noun)}, ${text.each}: ${how}.${parts>1?` The run is made in ${parts} parts of at most ${catalog!.limits.maxHoldingsBumps} shocks, at one market context.`:''}`;
     get('risk-preset-gaps').hidden=!gaps.length;get('risk-preset-gaps').textContent=gaps.length?publicText(`${text.gaps} ${gaps.join('; ')}.`):'';
-    get('risk-sizes').replaceChildren(...sizesByUnit(targets).map((unit,index)=>{
+    drawDefaults(targets);
+    get('risk-sizes').replaceChildren(...sizesByUnit(entered).map((unit,index)=>{
       const entry=sizes.get(unit)??{value:'',prefilled:false};sizes.set(unit,entry);
       const field=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input'),note=document.createElement('span');
       field.className='risk-size';input.id=`risk-size-${index}`;input.dataset.unit=unit;input.type='text';input.inputMode='decimal';input.required=true;input.maxLength=45;input.autocomplete='off';
@@ -247,6 +261,33 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
       input.oninput=()=>{sizes.set(unit,{value:input.value,prefilled:false});note.hidden=true;input.removeAttribute('aria-describedby');edit();};
       field.append(label,input,note);return field;
     }));
+  }
+  /** Each target of the preset and the default shock its curves give it at this close, or why it has none (D502). */
+  function drawDefaults(targets:ScenarioTarget[]){
+    const host=get('risk-defaults');host.hidden=!targets.length;
+    const rows=targets.map(target=>{
+      const offered=target.shockDefault;
+      return [publicText(target.label),target.unit,offered?.status==='configured'&&offered.size?`±${offered.size}`:'None',
+        offered?.status==='configured'?'From the curve':publicText(offered?.reason??'The catalog states no default for this target.')];
+    });
+    const table=get('risk-defaults-table');table.replaceChildren();get('risk-defaults-owner').replaceChildren();
+    if(targets.length)renderDataGrid(table,'risk-defaults','preset',['Target','Price unit','Curve default','Basis'],rows,[],()=>false,
+      {keys:['target','unit','default','basis'],rowKeys:targets.map(t=>t.id),layout:emptyGridLayout(),onLayout(){},pageSize:25,
+        onRowOpen:index=>{void options.act(()=>openDefaults(targets[index]));return true;}});
+  }
+  /** The default of each curve that publishes a target, and, with publishing authority, its next revision. A run reads it at a later close. */
+  async function openDefaults(target:ScenarioTarget){
+    const host=get('risk-defaults-owner'),snapshot=(scope?.context as {snapshotId?:string}|undefined)?.snapshotId;
+    host.replaceChildren();if(!snapshot)return;
+    const sources=(target.shockDefault?.sources??[]) as {owner:ShockOwner}[],note=document.createElement('p');
+    note.className='field-help';note.hidden=true;
+    note.textContent='Recorded. This setup was read before it, so read the books again to run with the new default.';
+    for(const source of sources){
+      const panel=shockDefaultPanel({api:options.api,zone:options.zone,snapshotId:()=>snapshot,owner:source.owner,label:publicText(target.label),
+        absoluteOnly:source.owner.kind==='custom_curve',onRecorded:()=>{note.hidden=false;}});
+      host.append(panel.element);await panel.load();
+    }
+    host.append(note);
   }
   async function open(){
     const owner=options.profile(),retained=submissions.get(owner);
@@ -282,7 +323,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
   /** The person's choices in the setup as they stand, to carry over to a catalog read at changed inputs. */
   function choicesNow():Choices{
     const target=(prefix:'risk'|'risk-stress')=>{const found=catalog?.scenarioTargets.find(t=>t.id===get<HTMLSelectElement>(prefix+'-factor').value);return found?{id:found.id,label:found.label}:null;};
-    return {choice:chosen(),sizes:new Map(sizes),fields:Object.fromEntries(customFields.map(id=>[id,get<HTMLInputElement|HTMLSelectElement>(id).value])),
+    return {choice:chosen(),useDefaults:useDefaults(),sizes:new Map(sizes),fields:Object.fromEntries(customFields.map(id=>[id,get<HTMLInputElement|HTMLSelectElement>(id).value])),
       stressOpen:get<HTMLDetailsElement>('risk-stress').open,targets:{risk:target('risk'),'risk-stress':target('risk-stress')},stress:[...stress],joint:jointEditor.choices()};
   }
   /** Offers the setup what the catalog read for the Blotter on screen holds: its scenario targets, and the sizes last used, prefilled. */
@@ -299,6 +340,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     if(kept.joint)jointEditor.put(kept.joint);
     const offered=new Set(catalog!.scenarioTargets.map(t=>t.id)),gone:string[]=[];
     for(const input of choices())input.checked=input.value===kept.choice;
+    get<HTMLInputElement>('risk-use-defaults').checked=kept.useDefaults;
     sizes=new Map([...sizes,...kept.sizes]);
     for(const [id,value] of Object.entries(kept.fields))get<HTMLInputElement|HTMLSelectElement>(id).value=value;
     get<HTMLDetailsElement>('risk-stress').open=kept.stressOpen;
@@ -311,7 +353,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     }
     stress=kept.stress.filter(layer=>{if(offered.has(layer.id))return true;gone.push(layer.label);return false;});
     if(kept.choice==='held'||kept.choice==='parallel'){
-      const shown=preset(kept.choice),units='error' in shown?[]:sizesByUnit(shown.targets);
+      const shown=preset(kept.choice),sized='error' in shown?undefined:sizing(shown.targets),units=!sized||'error' in sized?[]:sizesByUnit(sized.entered);
       for(const [unit,entry] of kept.sizes)if(!entry.prefilled&&entry.value.trim()&&!units.includes(unit))gone.push(`the shock size for ${unit}`);
     }
     return gone;
@@ -338,6 +380,7 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     if(prefix==='risk')for(const field of ['from','to'])get(prefix+'-'+field).oninput=edit;
   }
   for(const choice of choices())choice.onchange=()=>{edit();showChoice();};
+  get('risk-use-defaults').onchange=()=>{edit();showChoice();};
   function renderStress(){
     get('risk-stress-stack').replaceChildren(...stress.map((layer,index)=>{const item=document.createElement('li'),level=document.createElement('span'),label=document.createElement('strong'),amount=document.createElement('span');level.className='risk-layer-number';level.textContent=String(index+1);label.textContent=publicText(layer.label);amount.textContent=`Add ${layer.shift.size} ${layer.unit} to parent`;item.append(level,label,amount);return item;}));
     get('risk-scenario').textContent=stress.length?`Risk around ${stress.length} nested ${stress.length===1?'stress':'stresses'}. Base, up and down values all include this stress stack.`:'Risk around the selected unchanged market.';
@@ -368,17 +411,18 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     const choice=chosen();
     if(choice===null)throw Error('Choose a report: Shock every held contract, Parallel shift or Custom scenario.');
     if(choice==='scenarios'||choice==='derivatives')return {parts:[cloneRead({...base,bumps:[],stress:stress.map(layer=>layer.shift),joint:jointEditor.request()})],
-      setup:{report:choice,label:choice==='scenarios'?'Named joint scenarios':'Selected Greeks and cross-gamma',sizes:{},withoutTarget:[]}};
+      setup:{report:choice,label:choice==='scenarios'?'Named joint scenarios':'Selected Greeks and cross-gamma',sizes:{},defaulted:0,withoutTarget:[]}};
     if(choice==='custom'){
       const target=catalog.scenarioTargets.find(f=>f.id===select.value);
       return {parts:[cloneRead({...base,bumps:[scenarioShift(target,bump.value,catalog.bumpConvention,bucket('risk'))],stress:stress.map(layer=>layer.shift)})],
-        setup:{report:'custom',label:'Custom scenario',sizes:{},withoutTarget:[]}};
+        setup:{report:'custom',label:'Custom scenario',sizes:{},defaulted:0,withoutTarget:[]}};
     }
     const targets=presetTargets(catalog,choice),withoutTarget=presetGaps(catalog,choice);
     if(!targets.length)throw Error(presetText[choice].none);
-    const entered=Object.fromEntries(sizesByUnit(targets).map(unit=>[unit,sizes.get(unit)?.value.trim()??'']));
-    const parts=splitBumps(presetRequest(targets,entered,catalog.bumpConvention),catalog.limits.maxHoldingsBumps).map(part=>cloneRead({...base,bumps:part,stress:[]}));
-    return {parts,setup:{report:choice,label:presetText[choice].label,sizes:entered,withoutTarget:[...withoutTarget]},sizes:entered};
+    const defaults=useDefaults(),sized=presetSizing(targets,defaults);
+    const entered=Object.fromEntries(sizesByUnit(sized.entered).map(unit=>[unit,sizes.get(unit)?.value.trim()??'']));
+    const parts=splitBumps(presetRequest(targets,entered,catalog.bumpConvention,defaults),catalog.limits.maxHoldingsBumps).map(part=>cloneRead({...base,bumps:part,stress:[]}));
+    return {parts,setup:{report:choice,label:presetText[choice].label,sizes:entered,defaulted:sized.defaulted.length,withoutTarget:[...withoutTarget]},sizes:entered};
   }
 
   // --- running and queueing --------------------------------------------------------------------------------------------------

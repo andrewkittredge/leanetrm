@@ -10,7 +10,8 @@ const setup=`(async()=>{
  const context={contextId:'synthetic-context',knownAt:'2026-01-01T00:00:00Z',knownThrough:1,effectiveOn:'2026-01-01'};
  window.basePolicy={implementation:'synthetic-base',gasOwned:null};
  window.nativePolicy={implementation:'synthetic-base',gasOwned:{implementation:'synthetic-native',source:'exact-owned-mark'}};
- const target={id:'synthetic-target',label:'Synthetic contract',coordinate:'market_quote',kind:'contract',unit:'USD',priceUnit:{},factor:{coordinate:'market_quote',target:{}}};
+ const target={id:'synthetic-target',label:'Synthetic contract',coordinate:'market_quote',kind:'contract',unit:'USD',priceUnit:{},factor:{coordinate:'market_quote',target:{}},
+  shockDefault:{status:'missing',size:null,reason:'Synthetic curve without a default shock.',sources:[]}};
  window.api=async(path,body)=>{
   calls.push({path,body});
   if(path==='portfolio/risk/setup')return{selectedPricingPolicyId:'base',pricingPolicies:[{id:'base',label:'Contractual positions',pricingPolicy:basePolicy,wholeBooksOnly:false},...(body.tradeIds===null&&nativeOffered?[{id:'native-gas-v1',label:'Contractual positions and native gas ownership',pricingPolicy:nativePolicy,wholeBooksOnly:true}]:[])]};
