@@ -153,11 +153,13 @@ removed, its two reasons swapped, the refusal unmarked.
 | `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks, 31 browser checks |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 184 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
-| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
-| `tools/check_all.py --group frontend` | 2,674 of 2,684 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+| `tools/check_all.py --group managed` | Passed, 3,013 printed checks |
+| `tools/check_all.py --group lifecycle` | Passed, 2,124 printed checks, including cross-trade netting and swap settlement |
+| `tools/check_all.py --group frontend` | 2,688 of 2,698 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-These ran on `d3b456d7`; this record is the only later change. Before the second
+These ran on `2f35c476`, the merge with cross-trade netting (0451, 0452, D501); this record is the only later change. Before the second
 review, on `c72e8038`, the exercise (110), imbalance (109), billing (150) and
 deal-ticket (100) checks passed, and `--gas-swing-workload-check` passed its 94
 checks, including the booking work's structural fixtures, before its 365-day
