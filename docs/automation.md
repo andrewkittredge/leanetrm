@@ -39,6 +39,46 @@ The managed API exposes:
 | `POST /api/jobs/collection/update` | Amend an existing collection job's name, schedule switch and inclusive delivery-day offsets, with its exact generation |
 | `POST /api/infrastructure/availability` | Pause/resume scheduling or drain an idle approved worker node, with exact node version |
 | `POST /api/infrastructure/resolve` | Preserve observed availability and fence a previous uncertain conditional node update |
+| `GET /api/infrastructure/pool` | Current registered risk pool capacity, tasks and diagnostic capability |
+| `POST /api/infrastructure/pool/scale` | Request a permitted replica count with the pool generation and retained request identity |
+| `GET /api/infrastructure/logs/{kind}` | Latest 100 workspace worker or node events under current `ViewWorkerDiagnostics` authority |
+
+### Inspecting jobs and infrastructure
+
+The page separates schedules, recent attempts, managed workers and cluster nodes.
+**Run history** opens a filterable table of the selected job's recent recorded
+attempts, including outcomes and available error/observation details. This uses
+the already authorized directory's bounded history; it is not container stdout
+or a complete historical archive. **Worker app logs** and **Node events** open
+the [diagnostic console](managed-risk-pool.md) under their separate permission.
+Worker assignment cards show an active job's method and admitted book scope
+only to its currently authorized owner. The scope projection is read-only and
+does not extend administration or diagnostic permissions into financial reads.
+See the [worker scope contract](managed-risk-pool.md) for attempt fencing,
+book limits and the distinction between requested work and progress.
+
+Every node offers **View details**, even when no mutation is permitted. Details
+show observed capacity, health and scheduling state. The row explicitly reports
+when no controls are available. Stale observations, manager roles and non-ready
+health have specific explanations; otherwise the view describes the eligibility
+and operator requirements without guessing which unreturned condition failed.
+CPU and memory values are capacity, not live utilization. Process listings,
+utilization, uptime, restart, delete and recreate are not implemented here.
+
+Availability changes require a fresh ready worker with an approved nonempty
+`openetrm.workloads` label, current `ManageInfrastructure` authority and an
+unexpired installation-operator registration. Pending/uncertain commands and
+physical work awaiting cleanup can also prevent control. General workspace
+administration alone is insufficient. **Pause scheduling** leaves current tasks
+running. **Drain idle node** additionally refuses nonterminal tasks; it does not
+migrate active work. Manager maintenance and host operations remain external.
+The browser renders only the server's returned actions and keeps the existing
+versioned, idempotent request protocol.
+
+**Add a worker node** explains the installation-owned Swarm enrollment workflow.
+See [adding a worker node](managed-risk-pool.md#adding-a-worker-node) for the
+placement labels, capacity and validation steps. The page neither issues join
+tokens nor changes node labels or installation permissions.
 
 All writes use the existing authenticated identity transaction and request-token
 boundary. Retain the original request identity and body after a lost response.

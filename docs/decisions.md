@@ -9743,3 +9743,32 @@ side delivers: the terms are the pipeline account's, which D481 carries across
 bindings. Limiting a read that names no binding to the trade's own accounts:
 D480 keeps that read unchanged, and an imbalance transfer may name a
 counterparty's account of another trade.
+
+## D499 — Retain large risk reports in verified, attempt-owned chunks
+
+Selected 2026-11-30. The implemented format requires the coordinated schema
+and worker rollout described in the retained-report contract.
+The current consumer is queued full-PV Monte Carlo with complete source,
+generation and scenario evidence exceeding the former 30 MB report limit.
+
+Keep small reports inline up to 8 MiB and admit complete retained UTF-8 reports
+up to 256 MiB in at most 256 private 1 MiB chunks. Preserve exact financial
+content and the existing numerical, history and request limits. PostgreSQL
+owns storage and compression. Do not raise the generic 16 MiB async-read limit.
+
+Each chunk belongs to an exact running attempt under its current lease and
+service authority. Identical staging retries are no-ops. Atomic completion
+validates ordered lengths and hashes; unpublished bytes remain unreadable and
+failed/cancelled/replaced attempts discard staging. Keep heartbeat renewal alive
+through serialization and publication. An exact private completion receipt
+reconciles lost acknowledgements, including overlapping retries, under current
+owner and worker authority without permitting a new write under an old lease.
+
+Job status carries a bounded manifest and policy/availability summary. Each
+chunk read uses current exact-owner permissions and retained source coordinates.
+The client verifies the entire sequence, reconstructs UTF-8, and exposes a result
+only after complete parsing under an unchanged account/context. Storage bounds
+are not browser-memory or throughput guarantees. Whole-job dispatch, instrument
+unit PV reuse and subsequent declared quantity application remain unchanged.
+See [the retained report contract](risk-engine.md#large-retained-reports-d499)
+and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30).

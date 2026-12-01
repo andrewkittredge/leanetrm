@@ -50,6 +50,7 @@ internal static class AsyncReadContractChecks
             ("portfolio.risk.scope.v1",new{context}),("portfolio.risk.catalog.v1",new{context}),
             ("portfolio.risk.calculate.v1",new{context}),("portfolio.risk.history.v1",scope),
             ("portfolio.risk.jobs.list.v1",new{}),("portfolio.risk.jobs.read.v1",new{id=Guid.NewGuid()}),
+            ("portfolio.risk.jobs.chunk.v1",new{id=Guid.NewGuid(),digest=new string('a',64),index=255}),
             ("portfolio.risk.archive.v1",new{method="statistical",limit=25})})
         {
             var decoded=AsyncReadContract.Decode(new(channel,Guid.NewGuid(),operation,JsonSerializer.SerializeToElement(body,AsyncReadContract.Json)));var typed=AsyncReadContract.Input(operation,decoded.Body);
@@ -61,6 +62,9 @@ internal static class AsyncReadContractChecks
             ("curve.evaluate.v1",new HistoryRequest(snapshot,"synthetic"),"async_request"),
             ("curve.evaluate.v1",new BuildRequest(Guid.Empty,"synthetic"),"async_request"),
             ("portfolio.risk.jobs.read.v1",new AsyncReadJob(Guid.Empty),"async_request"),
+            ("portfolio.risk.jobs.chunk.v1",new AsyncReadReportChunk(Guid.NewGuid(),new string('a',64),256),"async_request"),
+            ("portfolio.risk.jobs.chunk.v1",new AsyncReadReportChunk(Guid.NewGuid(),new string('a',64),-1),"async_request"),
+            ("portfolio.risk.jobs.chunk.v1",new AsyncReadReportChunk(Guid.NewGuid(),"unbound",0),"async_request"),
             ("portfolio.risk.archive.v1",new AsyncReadArchive("other",25,null,null),"async_request"),
             ("trades.book.v1",new FuturesReadRequest(snapshot,TradingBlotter.Convention,"current"),"async_operation")})
         {

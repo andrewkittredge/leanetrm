@@ -1,5 +1,55 @@
 # Local verification and continuous integration
 
+## Large retained risk reports and infrastructure views (D499)
+
+Checked on 30 November 2026 using isolated test installations. These checks
+preceded the coordinated application and production-schema rollout; they do not
+themselves qualify or perform that rollout.
+
+| Check | Result |
+|---|---|
+| Managed encoder and typed read contracts | Exact >30 MB UTF-8/decimal reconstruction, chunk/manifest hashes, cancellation, size refusal and chunk-route validation passed; build completed without warnings or errors. |
+| `tools/run_preview.py --risk-report-check` on stock PostgreSQL 19 | Guarded migration drift checks, fenced staging, identical/conflicting retries, invalid manifests, private owner reads, failed/cancelled cleanup and overlapping completion retry passed. A real 1,024-path long-history MC report completed at 36,430,126 bytes in 35 chunks, with independent exact loss/VaR/ES checks. |
+| `tools/run_preview.py --monte-carlo-risk-check` | Existing smaller-report full-PV/hybrid and direct/retained equivalence checks passed. |
+| Focused Node transport/artifact checks | 45 passed, including corruption, identity changes, UTF-8 chunk boundaries and complete reconstruction. |
+| Independent loss/tail oracle regression | A complete two-currency example passes; eight incomplete/duplicate-evidence variants refuse. The real 36.4 MB integration report passed again with mandatory exposure, column, native-partition and row-width coverage and no exclusions. |
+| Headless Chrome artifact check | Reconstructed a >30 MB report and discarded a read interrupted by an identity change. This exercises the helper, not end-to-end graphics/export or the maximum 256 MiB report. |
+| Complete application large-report browser check | The public `--risk-report-check --browser-check` entry point reconstructed the 36,430,126-byte report from 35 chunks, rendered all five expected Monte Carlo/calibration charts by title, and exported 69,097,746 bytes. The complete exported Monte Carlo study matched the producer study by SHA-256, with all 1,024 results, matrix rows and generated draws. This does not qualify a maximum-size 256 MiB report. |
+| Infrastructure presentation and custody | 51 focused UI/table/scheduling/navigation checks, desktop/phone rendering, owner/admin separation, revocation and stale/expired/ended attempt checks passed; see the [workload evidence](managed-risk-pool.md#local-workload-evidence-2026-11-30). |
+| Independent adversarial source review | Publication retry races, migration custody and final authority checks were reviewed and corrected; no remaining material source findings. |
+| Actual two-node grid, isolated synthetic installation | Paired 8,192-path scheduled-swap jobs completed on attempt one in 259.764 / 235.339 s, returning 71,815,685 / 71,816,107 bytes in 69 chunks each. Strict complete loss/VaR/ES and direct eight-path prefix checks passed. Per-worker Linux RSS high-water marks were 1,604.8 / 1,551.1 MiB under 2 GiB limits. Owned service, secrets, database, fixture, volume and overlay were removed; existing service IDs/replica counts were unchanged. |
+
+The report ceiling is a storage contract, not a capacity claim. History,
+scenario-value and option-tree limits remain enforced independently. Actual
+grid workload definitions and measurements are recorded in the
+[managed-worker guide](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
+The standard runner includes the encoder in its managed group and the large
+report custody, complete application graphics/export and active-workload authority
+suites in its risk group.
+Before reconciliation with the published prefix, the branch chain through 0447
+also passed the 55 runner/inventory
+checks, the large-report custody suite and the active-workload authority suite
+with the exact 0441–0445 predecessor source integrated. All 36 Jobs checks through
+the actual API and headless browser passed, including owner/admin separation,
+node controls, console access, schedule editing and paging. Each database was
+removed after its check. Migration regressions retain public function OIDs,
+owners/grants and existing parsed view dependencies, deny direct access to the
+private implementation copies and check that a preexisting parsed summary caller
+sees artifact availability while preserving inline behavior.
+
+After reconciliation with the published migration prefix, the complete chain
+through 0449 passed again with 0441–0447 unchanged. A fresh managed build had no
+warnings or errors; encoder and typed-read checks, all 55 runner checks and the
+two independent-oracle checks passed. The 0449 custody and full-application
+browser check reproduced the 36,430,126-byte report, all five charts and exact
+69,097,746-byte export. The 0448 workload check passed both concurrent
+1,024-path simulations, the complete-book delta ladder, authority checks and all
+36 Jobs browser checks. Both disposable databases and browser sessions were
+removed. Independent integration review found only two stale documentation
+anchors, which were corrected. After incorporating the final predecessor CI
+grouping, all 56 combined runner checks passed; application, migration and
+workflow bytes were unchanged. Production release qualification remains separate.
+
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 
 On 30 November 2026, the synthetic mixed-product benchmark compared master

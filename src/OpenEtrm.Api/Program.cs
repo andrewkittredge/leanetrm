@@ -3544,6 +3544,7 @@ ReadPlan Plan(PreviewSession session,ReadInput input)
     {
         AsyncReadEmpty=>await RiskJobs.List(connection,database.Manifest.CatalogId,PortfolioRiskPreview.Convention,ct),
         AsyncReadJob job=>await RiskJobs.Read(connection,database.Manifest.CatalogId,job.Id,ct,expectedConvention:PortfolioRiskPreview.Convention),
+        AsyncReadReportChunk chunk=>await RiskJobs.ReadChunk(connection,database.Manifest.CatalogId,chunk,ct),
         AsyncReadArchive archive=>await RiskJobs.StatisticalArchive(connection,database.Manifest.CatalogId,archive.Limit,
             archive.Before is null?null:SchedulePreview.ParseAt(archive.Before),archive.Id,archive.Method,ct),
         _=>throw AsyncReadContract.Invalid()
@@ -3628,6 +3629,7 @@ api.MapPost("/portfolio/risk/history",(HttpContext c,PortfolioHistoryRequest bod
     Selected(body,body.Scope?.Context,"risk_context","Select the retained risk scope and context.")));
 api.MapGet("/portfolio/risk/jobs",(Func<HttpContext,Task<IResult>>)(c=>ServeRead(c,"portfolio.risk.jobs.list.v1",new AsyncReadEmpty())));
 api.MapGet("/portfolio/risk/jobs/{id:guid}",(HttpContext c,Guid id)=>ServeRead(c,"portfolio.risk.jobs.read.v1",new AsyncReadJob(id)));
+api.MapGet("/portfolio/risk/jobs/{id:guid}/result/{digest}/{index:int}",(HttpContext c,Guid id,string digest,int index)=>ServeRead(c,"portfolio.risk.jobs.chunk.v1",new AsyncReadReportChunk(id,digest,index)));
 Task<IResult> StatisticalArchive(HttpContext c,string method)
 {
     if(!int.TryParse(c.Request.Query["limit"],out var limit)||limit is <1 or >100)throw new MarketDataException("risk_archive_input","Choose a report page size from 1 to 100.");

@@ -1,4 +1,5 @@
 import {attachReadReferences,readReferenceHeaders,retainedKnowledge} from './read-references.js';
+import {hydrateRiskReport} from './risk-report-artifact.js';
 import {workspaceView} from './workspace-view.js';
 import {coalescedRead} from './coalesced-read.js';
 import {requestDeadlines} from './request-deadline.js';
@@ -62,7 +63,10 @@ async function transport<T>(path:string,body?:unknown,signal?:AbortSignal):Promi
 }
 // Every read is followed by a check of the account: an action's at its end, and one made in the background, as a risk job's timer makes, at once.
 async function api<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
-  const payload=await transport<T>(path,body,signal),displayed=shownAmounts(path,payload);
+  const identity=()=>JSON.stringify([profile,scope,latest,applied,ended]),captured=identity();
+  const payload=await hydrateRiskReport(await transport<T>(path,body,signal),chunk=>transport(chunk,undefined,signal),()=>{
+    signal?.throwIfAborted();if(ended||identity()!==captured)throw Error('The account or market context changed. Reload the report.');
+  }),displayed=shownAmounts(path,payload);
   if(displayed!==undefined)await prepareAmountDisplay(displayed,request=>transport<string[]>('amounts/display',request,signal));
   if(!busy)checkAccount();
   return payload;
