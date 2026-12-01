@@ -26,6 +26,9 @@ async function setup(evaluate,reply=directory){
    if(path==='admin')return window.deliveredDirectory=structuredClone(reply);
    if(path==='assistant/grants/workspace')return {current:[],history:[],vendors:[]};
    if(path==='admin/update')return reply.members[0];
+   if(path==='admin/reviews')return {reviews:window.reviews??[]};
+   if(path==='admin/reviews/record')return window.recorded={id:body.operationId,at:'2026-01-03T12:00:00Z',reviewer:'Synthetic administrator',reviewerLogin:'synthetic_admin',
+    note:body.note,accounts:body.members.length,members:body.members};
    throw Error('Unexpected synthetic API request.');
   },()=>false,()=>'UTC',()=>'synthetic-administrator',async()=>{});
   await view.load();
@@ -80,12 +83,25 @@ test('Accounts rejects missing or malformed permission lists and clears previous
  }
 }));
 
-test('Accounts removes empty-role details when either directory or workspace-grant access is denied',options,()=>withBrowserPage(page,async evaluate=>{
- for(const path of ['admin','assistant/grants/workspace']){
+test('Accounts removes empty-role details when either directory, workspace-grant or review access is denied',options,()=>withBrowserPage(page,async evaluate=>{
+ for(const path of ['admin','assistant/grants/workspace','admin/reviews']){
   await setup(evaluate);
   await evaluate(`deniedPath=${JSON.stringify(path)}`);
   assert.equal(await evaluate("view.load().then(()=>null,error=>error.code)"),'access_denied');
   await assertCleared(evaluate);
   assert.equal((await evaluate('requests')).filter(r=>r.body).length,0);
  }
+}));
+
+test('An access review confirms exactly the accounts read, and shows what it confirmed',options,()=>withBrowserPage(page,async evaluate=>{
+ await setup(evaluate);
+ await evaluate("document.querySelector('#admin-review-note').value=' Quarterly review ';document.querySelector('#admin-review-form').requestSubmit();action");
+ const writes=(await evaluate('requests')).filter(r=>r.body);
+ assert.equal(writes.length,1);assert.equal(writes[0].path,'admin/reviews/record');
+ const {operationId,...body}=writes[0].body;
+ assert.match(operationId,/^[0-9a-f-]{36}$/);
+ assert.deepEqual(body,{note:'Quarterly review',members:directory.members});
+ assert.equal(await evaluate("document.querySelector('#admin-review-pending').hidden"),true);
+ assert.match(await evaluate("document.querySelector('#admin-review-detail tbody').textContent"),/Synthetic personsynthetic_personPersonActiveReserved access/);
+ assert.equal(await evaluate("document.querySelector('#admin-review-export').hidden"),false);
 }));
