@@ -120,7 +120,7 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText.StartsWith("curve_shock_default",StringComparison.Ordinal)||p.MessageText=="curve_shock_owner"
         =>(p.SqlState=="42501"?403:p.MessageText is "curve_shock_default_stale" or "curve_shock_default_request_conflict" or "curve_shock_default_publication"?409:422,
             p.MessageText,CurveShockDefaultStore.Refusal(p.MessageText)),
-    MarketDataException m when m.Code=="curve_mark_request_conflict" => (409,m.Code,m.Message),
+    MarketDataException m when m.Code is "curve_mark_request_conflict" or "curve_shock_default_request_conflict" => (409,m.Code,m.Message),
     MarketDataException m when m.Code=="curve_mark_receipt" => (503,m.Code,m.Message),
     PostgresException p when p.MessageText.StartsWith("curve_mark_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "curve_mark_stale" or "curve_mark_request_conflict"?409:422,

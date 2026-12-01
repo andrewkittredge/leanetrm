@@ -57,6 +57,12 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
   await check('each preset says what it shocks at this read, from the held targets the backend names',
     `(()=>{const c=${catalog};return c.heldContractTargets.length>0&&c.heldCurveTargets.length>0&&document.querySelector('#risk-choice-held-detail').textContent.startsWith(c.heldContractTargets.length+' held contract')&&document.querySelector('#risk-choice-parallel-detail').textContent.startsWith(c.heldCurveTargets.length+' held curve');})()`);
 
+  // D504: the curves these targets are priced from that state no default shock. Running risk does not grant recording them.
+  const unsized=`[...new Set(${catalog}.scenarioTargets.flatMap(t=>t.shockDefault.sources).filter(s=>s.default===null&&s.owner.kind!=='custom_curve').map(s=>JSON.stringify(s.owner)))]`;
+  const missingNote="document.querySelector('#risk-defaults-missing').textContent";
+  await check('the report names how many curves its targets are priced from state no default shock, and that a market-data approver records them',
+    `(()=>{const n=${unsized}.length;return n>0&&!document.querySelector('#risk-defaults-backfill').hidden&&${missingNote}.startsWith(n+' curve')&&${missingNote}.includes('A market-data approver records their first defaults.')&&document.querySelector('#risk-defaults-entry').hidden;})()`,missingNote);
+
   // Shock every held contract: one size for each price unit the held contracts are quoted in, none of them built in.
   await choose('held');
   const heldTargets=`${catalog}.scenarioTargets.filter(t=>${catalog}.heldContractTargets.includes(t.id))`;
@@ -479,7 +485,7 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     // bundled application; initialize it from the actual authorized directory.
     (await import('/market-view.js')).setCurveNames(await(await window.workspaceFetch('/api/curve-names')).json());
     const refused=error=>{if(window.__riskScopeChanged){window.__riskScopeRefused=error.message;return;}throw error;};
-    window.__riskHarness=(await import('/risk-view.js')).setupRisk({api,act:work=>work().catch(refused),failed:refused,busy:()=>false,zone:()=> 'America/Chicago',canRun:()=>true,profile:()=> 'synthetic-risk-races',scope:()=>{if(window.__riskScopeChanged)throw Error('Synthetic selected financial context changed.');return window.__riskJobs.at(-1).request;},onDenied:()=>{},onChange:()=>{}});
+    window.__riskHarness=(await import('/risk-view.js')).setupRisk({api,act:work=>work().catch(refused),failed:refused,busy:()=>false,zone:()=> 'America/Chicago',canRun:()=>true,canRecordShockDefaults:()=>false,profile:()=> 'synthetic-risk-races',scope:()=>{if(window.__riskScopeChanged)throw Error('Synthetic selected financial context changed.');return window.__riskJobs.at(-1).request;},onDenied:()=>{},onChange:()=>{}});
     await window.__riskHarness.open();
   })()`);
   await choose('custom');await set('#risk-factor',factor);await set('#risk-bump','0.1');await click('#risk-queue',60000);await wait('window.__riskRaceResponses.length===1');
@@ -561,6 +567,36 @@ export async function run({command,evaluate,wait,click,set,submit,persona,check,
     `${noRun}&&(${notice}).includes(${JSON.stringify(cleared)})&&${typedDate}==='2099-01-03'&&${knowledgeRead('2099-01-03')}`,
     `[${notice},${typedDate},${noRun},document.querySelector('#error').hidden?'(hidden)':document.querySelector('#error').textContent]`);
   await click('#current-view-context');await wait(idle);
+  // D504: an account that both runs risk and publishes market definitions reviews a first default for each of those curves; the review
+  // records nothing. Recording sends the reviewed request identity, whose outcome the API checks cover; here its reply is the review's.
+  await persona('admin');
+  await evaluate(`(async()=>{const b=await(await window.workspaceFetch('/api/bootstrap')).json();const r=await window.workspaceFetch('/api/admin/create',{method:'POST',headers:{'Content-Type':'application/json','X-Preview-CSRF':b.csrfToken},body:JSON.stringify({operationId:crypto.randomUUID(),login:'shock_default_risk_browser',name:'Synthetic risk and market-data approver account',kind:'human',roles:['risk_analyst','market_data_approver']})});if(!r.ok)throw Error(await r.text());})()`);
+  await persona('shock_default_risk_browser');
+  await set('#close-session','demo_close_1600');await wait(idle);
+  await set('#snapshot',frame);await wait(idle);await click('#nav-futures');await wait("document.querySelector('#desk-positions .tabulator-row:not(.tabulator-group)')&&!document.querySelector('#blotter-risk').disabled");
+  await openReport();
+  await check('with publishing authority the report offers a first default for each of those curves, in trading ticks and with a reason',
+    `!document.querySelector('#risk-defaults-entry').hidden&&${missingNote}.startsWith(${unsized}.length+' curve')&&${missingNote}.includes('Review a first default for each')`,missingNote);
+  await evaluate(`(()=>{const send=window.fetch;window.__beforeFirstDefaults=send;window.__firstDefaults=[];window.fetch=async(input,init)=>{if(String(input)!=='/api/curve-shock-defaults/record-first')return send(input,init);
+    const body=JSON.parse(init.body);window.__firstDefaults.push(body);if(!body.record)return send(input,init);
+    const review=window.__firstDefaults.find(b=>!b.record).reply;return new Response(JSON.stringify({...review,recorded:review.wouldRecord,wouldRecord:[]}),{status:200,headers:{'Content-Type':'application/json'}});};
+    const read=window.fetch;window.fetch=async(input,init)=>{const r=await read(input,init);if(String(input)==='/api/curve-shock-defaults/record-first'&&!JSON.parse(init.body).record)window.__firstDefaults.at(-1).reply=await r.clone().json();return r;};})()`);
+  await click('#risk-defaults > summary');await set('#risk-defaults-ticks','1');await set('#risk-defaults-reason','Synthetic first defaults');
+  await click('#risk-defaults-review');await wait("!document.querySelector('#risk-defaults-preview').hidden&&"+idle);
+  const previewRows="[...document.querySelectorAll('#risk-defaults-preview-table .tabulator-row')].map(r=>r.textContent)";
+  await check('the review lists each curve it would record and records nothing, offering to record exactly those',
+    `(async()=>{const [review]=window.__firstDefaults,n=${unsized}.length,rows=${previewRows},boot=await(await window.workspaceFetch('/api/bootstrap')).json(),after=await(await window.workspaceFetch('/api/portfolio/risk/catalog',{method:'POST',headers:{'Content-Type':'application/json','X-Preview-CSRF':boot.csrfToken},body:JSON.stringify({context:{snapshotId:${JSON.stringify(frame)},convention:'trading_workspace_v1',knowledgeMode:'current'},bookIds:[],portfolioIds:[]})})).json();
+      return review.record===false&&review.ticks===1&&review.owners.length===n&&review.reply.wouldRecord.length===n&&rows.length===Math.min(n,25)&&rows.every(r=>r.includes('Records the first default'))
+        &&document.querySelector('#risk-defaults-record').textContent===\`Record \${n} default\${n===1?'':'s'}\`&&!document.querySelector('#risk-defaults-record').disabled
+        &&after.scenarioTargets.flatMap(t=>t.shockDefault.sources).every(s=>s.owner.kind==='custom_curve'||s.default===null);})()`,
+    `[window.__firstDefaults.map(b=>[b.record,b.ticks,b.owners.length,b.reply?.wouldRecord?.length]),${previewRows}.length,document.querySelector('#risk-defaults-record').textContent]`);
+  await click('#risk-defaults-record');await wait("document.querySelector('#risk-defaults-backfill-status').textContent!==''&&"+idle);
+  await check('Record sends the reviewed request with its own identity, then says the setup was read before the defaults',
+    `(()=>{const [review,recorded]=window.__firstDefaults;const {record:_r,reply:_p,...a}=review,{record:_s,...b}=recorded;return window.__firstDefaults.length===2&&recorded.record===true&&JSON.stringify(a)===JSON.stringify(b)
+      &&document.querySelector('#risk-defaults-preview').hidden&&document.querySelector('#risk-defaults-backfill-status').textContent.startsWith(\`Recorded \${review.reply.wouldRecord.length} first default\`);})()`,
+    "document.querySelector('#risk-defaults-backfill-status').textContent");
+  await evaluate("window.fetch=window.__beforeFirstDefaults;delete window.__beforeFirstDefaults;delete window.__firstDefaults");
+
   // An account that may amend trades and run risk, so that the change waits for the amendment its panel holds.
   await persona('admin');
   await evaluate(`(async()=>{const b=await(await window.workspaceFetch('/api/bootstrap')).json();const r=await window.workspaceFetch('/api/admin/create',{method:'POST',headers:{'Content-Type':'application/json','X-Preview-CSRF':b.csrfToken},body:JSON.stringify({operationId:crypto.randomUUID(),login:'context_risk_browser',name:'Synthetic context and risk account',kind:'human',roles:['trader','risk_analyst']})});if(!r.ok)throw Error(await r.text());})()`);

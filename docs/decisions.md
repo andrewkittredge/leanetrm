@@ -9961,7 +9961,10 @@ The Risk view's curve-default table reviews and then records the curves its
 targets are priced from that state no default, `tools/curve_shock_backfill.py`
 calls the same operation against a preview, and the interactive standard preview
 records one-tick defaults for its held seeded curves as an explicit synthetic
-demo policy.
+demo policy. Reviewing or recording needs `SealMarketDefinitions` and the Risk
+view needs `RunScenario`; no standard role holds both, so the view offers the
+entry only to an account that does and otherwise says a market-data approver
+records the defaults, rather than weakening either role.
 
 Rejected. Running a close with the factors that have defaults and listing the
 others: a close report that silently omits factors is incomplete in a way its

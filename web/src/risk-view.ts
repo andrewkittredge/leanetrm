@@ -115,7 +115,8 @@ function setupText(setup:RunSetup|undefined):string{
  * start or stop holding the person's edits, which the panel asks about before they are left; `onChange` hears whatever the report
  * shows change, however it changed: an action, a part that finished on the report's own timer, or a reset.
  */
-export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;canRun:()=>boolean;profile:()=>string;
+export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;canRun:()=>boolean;
+  /** Whether this session may record curve default shocks; the server decides each request (D504). */canRecordShockDefaults:()=>boolean;profile:()=>string;
   scope:()=>Scope;/** What the scope asked for covers when it is narrower than the books on screen, said in place of the report's own line. */scopeNote?:()=>string|null;onDenied:()=>void;onChange:()=>void;failed?:(error:unknown)=>void;failureCleared?:()=>void;ranNow?:()=>void;edited?:()=>void;prefix?:string}){
   const prefix=options.prefix??'';
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(prefix+id) as T;
@@ -283,10 +284,14 @@ export function setupRisk(options:{api:Api;act:(work:()=>Promise<void>)=>Promise
     const host=get('risk-defaults-backfill');let missing:ReturnType<typeof ownersWithoutDefault>;
     try{missing=ownersWithoutDefault(targets);}catch{host.hidden=true;return;}
     host.hidden=!missing.ticked.length&&!missing.custom.length;backfill=undefined;
-    const custom=missing.custom.length?` ${plural(missing.custom.length,'custom curve')} also need${missing.custom.length===1?'s':''} an absolute amount: open ${missing.custom.length===1?'its':'their'} row to state it.`:'';
+    // Recording needs market-data publishing authority, which running risk does not grant; the server decides each request.
+    const record=options.canRecordShockDefaults();
+    const custom=missing.custom.length?` ${plural(missing.custom.length,'custom curve')} also need${missing.custom.length===1?'s':''} an absolute amount${record
+      ?`: open ${missing.custom.length===1?'its':'their'} row to state it`:''}.`:'';
     get('risk-defaults-missing').textContent=missing.ticked.length
-      ?`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. Review a first default for each, in trading ticks, from each curve's start.${custom}`:custom.trim();
-    get('risk-defaults-entry').hidden=!missing.ticked.length;get('risk-defaults-preview').hidden=true;get('risk-defaults-backfill-status').textContent='';
+      ?`${plural(missing.ticked.length,'curve')} these targets are priced from state${missing.ticked.length===1?'s':''} no default shock. ${record
+        ?'Review a first default for each, in trading ticks, from each curve\'s start.':'A market-data approver records their first defaults.'}${custom}`:custom.trim();
+    get('risk-defaults-entry').hidden=!missing.ticked.length||!record;get('risk-defaults-preview').hidden=true;get('risk-defaults-backfill-status').textContent='';
     get('risk-defaults-review').onclick=()=>void options.act(()=>reviewMissing(missing.ticked));
     get('risk-defaults-record').onclick=()=>void options.act(recordMissing);
   }

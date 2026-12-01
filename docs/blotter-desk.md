@@ -328,6 +328,9 @@ Decided by the owner:
   **Record** then records a first default for each, in the trading ticks and with
   the reason entered, from each curve's start, all or none (D504); a curve with
   revisions keeps them, and custom curves need an amount and are only named.
+  Running risk does not grant publishing authority: the standard Risk Analyst
+  role sees how many curves state no default and that a market-data approver
+  records them, and only an account holding both roles is offered the entry.
 - More than 16 shocked factors exceed one holdings-detail request. The run is
   split into requests of at most 16 factors, all pinned to the same retained
   context. A queued run submits one job per part. The run bar shows the parts

@@ -24,7 +24,7 @@ test(`the ${page} editor stays usable while recent jobs load or need a retry`,{s
    if(path==='portfolio/risk/jobs')return new Promise((resolve,reject)=>reads.push({resolve,reject,signal}));
    if(path.startsWith('portfolio/risk/jobs/'))return new Promise(resolve=>receipts.push({path,resolve}));
    throw Error('Unexpected read '+path);
-  },prefix,act:work=>work(),busy:()=>false,zone:()=>'UTC',profile:()=>actor,canRun:()=>true,scope:()=>scope,
+  },prefix,act:work=>work(),busy:()=>false,zone:()=>'UTC',profile:()=>actor,canRun:()=>true,canRecordShockDefaults:()=>false,scope:()=>scope,
    onDenied:()=>denials++,failed:error=>failures.push(error.code),onChange(){}});
   window.fields=control('risk-fields');window.jobs=control('risk-job-history');
   risk.open().then(()=>opened=true);await settle();

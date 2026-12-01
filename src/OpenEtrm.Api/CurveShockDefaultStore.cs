@@ -188,23 +188,30 @@ internal sealed class CurveShockDefaultStore(PreviewDatabase database)
             throw new MarketDataException("curve_shock_default_input","State the request identity, distinct curves, 1 to 1000 trading ticks and a reason.");
         _=await Deadline(c,true,ct);
         var (context,states)=await Opened(c,session,frame,request.Owners,ct);var at=frame.At;
-        var stated=new CurveShockDefault(CurveShockDefault.TradingTicks,null,request.Ticks);
+        var stated=new CurveShockDefault(CurveShockDefault.TradingTicks,null,request.Ticks);var reason=request.Reason.Trim();
         var first=new List<CurveShockOwner>();var recorded=new List<CurveShockOwner>();var kept=new List<CurveShockOwner>();var custom=new List<CurveShockOwner>();
         foreach(var state in states.DistinctBy(s=>s.Owner))
         {
             if(state.Owner is CustomCurveShockOwner){custom.Add(state.Owner);continue;}
-            var operation=Operation(request.RequestId,state.Owner);
-            var status=await Result(c,"SELECT security.curve_shock_default_status($1,$2)::text",ct,Catalog,operation);
-            if(status.Text("state")=="recorded")recorded.Add(state.Owner);
-            else if(state.HeadRevision==0)first.Add(state.Owner);
-            else kept.Add(state.Owner);
+            var status=await Result(c,"SELECT security.curve_shock_default_status($1,$2)::text",ct,Catalog,Operation(request.RequestId,state.Owner));
+            if(status.Text("state")!="recorded"){(state.HeadRevision==0?first:kept).Add(state.Owner);continue;}
+            // This request already recorded the curve. The owner, revision and start are fixed by the derived identity; a preview that
+            // changes the ticks or reason conflicts, as recording it would.
+            var prior=status.GetProperty("command");
+            if(!request.Record&&(prior.GetProperty("default").GetProperty("ticks").GetInt32()!=request.Ticks||prior.Text("reason")!=reason))
+                throw new MarketDataException("curve_shock_default_request_conflict",Refusal("curve_shock_default_request_conflict"));
+            recorded.Add(state.Owner);
         }
+        // All or none: a request that recorded curves would have recorded every curve it stated with no revision then.
+        if(recorded.Count>0&&first.Count>0)
+            throw new MarketDataException("curve_shock_default_request_conflict",Refusal("curve_shock_default_request_conflict"));
         if(request.Record)
-            foreach(var owner in first)
-            {
-                await Record(c,session,new(context,at,new(Operation(request.RequestId,owner),owner,0,stated,null,request.Reason)),ct);
-                recorded.Add(owner);
-            }
+        {
+            // A curve this request already recorded is replayed: the database returns its first outcome, or refuses a changed command.
+            foreach(var owner in recorded.Concat(first))
+                await Record(c,session,new(context,at,new(Operation(request.RequestId,owner),owner,0,stated,null,reason)),ct);
+            recorded.AddRange(first);first.Clear();
+        }
         return new{requestId=request.RequestId,ticks=request.Ticks,recorded=await Labels(c,request.Record?recorded:[],ct),
             wouldRecord=await Labels(c,request.Record?[]:[..recorded,..first],ct),keptWithRevisions=await Labels(c,kept,ct),customNeedingAmount=await Labels(c,custom,ct)};
     }

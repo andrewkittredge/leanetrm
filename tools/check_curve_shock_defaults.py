@@ -109,13 +109,16 @@ def run_checks(Client, check, query):
         for source in target['shockDefault']['sources']:
             if source['default'] is None and source['owner'] not in missing:
                 missing.append(source['owner'])
-    first = {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'owners': missing + [owner], 'ticks': 1,
+    ticked = [o for o in missing if o['kind'] != 'custom_curve']
+    held_back = ticked[-1]
+    stated = [o for o in missing if o != held_back]
+    first = {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'owners': stated + [owner], 'ticks': 1,
              'reason': 'Synthetic first defaults', 'record': False}
     assert viewer.call('curve-shock-defaults/record-first', first, expected=403)['code'] == 'curve_shock_default_denied'
     preview = approver.call('curve-shock-defaults/record-first', first)
     check('a preview names each curve it would record and keeps a curve with its own revisions, recording nothing',
-          missing and len(preview['wouldRecord']) == len([o for o in missing if o['kind'] != 'custom_curve'])
-          and len(preview['customNeedingAmount']) == len([o for o in missing if o['kind'] == 'custom_curve'])
+          len(ticked) > 1 and len(preview['wouldRecord']) == len(ticked) - 1
+          and len(preview['customNeedingAmount']) == len(missing) - len(ticked)
           and [k['label'] for k in preview['keptWithRevisions']] == [owner['curve']['code']]
           and catalog()['scenarioTargets'] and all(s['default'] is None for t in catalog()['scenarioTargets'] for s in t['shockDefault']['sources']
                                                    if s['owner'] in missing))
@@ -123,7 +126,12 @@ def run_checks(Client, check, query):
     check('recording writes every previewed first default and a retry returns its first outcome',
           [k['label'] for k in recorded['recorded']] == [k['label'] for k in preview['wouldRecord']]
           and approver.call('curve-shock-defaults/record-first', {**first, 'record': True}) == recorded)
-    assert approver.call('curve-shock-defaults/record-first', {**first, 'record': True, 'ticks': 2}, expected=409)['code'] == 'curve_shock_default_request_conflict'
+    check('a request identity that recorded first defaults cannot record or preview other ticks, another reason or another curve',
+          all(approver.call('curve-shock-defaults/record-first', {**first, **changed}, expected=409)['code'] == 'curve_shock_default_request_conflict'
+              for changed in ({'record': True, 'ticks': 2}, {'record': True, 'reason': 'Another reason'}, {'ticks': 2},
+                              {'record': True, 'owners': first['owners'] + [held_back]})))
+    later = approver.call('curve-shock-defaults/record-first', {**first, 'requestId': str(uuid4()), 'owners': [held_back], 'record': True})
+    check('another request records the curve the first one did not state', len(later['recorded']) == 1)
     after = catalog()
     check('the recorded first defaults size every target their curves publish at a later cutoff',
           all(t['shockDefault']['status'] == 'configured' for t in after['scenarioTargets']
