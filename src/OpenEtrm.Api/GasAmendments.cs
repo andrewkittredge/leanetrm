@@ -102,7 +102,8 @@ internal static class GasAmendments
    "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
   return await q.ExecuteScalarAsync(ct) is true;
  }
- // A swing period's stated limits belong to a running amendment that cuts it (D501): a new trade's booking or preview refuses them.
+ // A swing period's stated limits belong to a running amendment that cuts it (D501): a new trade's booking or preview and a
+ // whole replacement refuse them.
  internal static void RequireNoSwingStatement(GasCompositionRequest body)
  {
   if(body.KeptSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
@@ -121,7 +122,7 @@ internal static class GasAmendments
    effective=day;
   }
   if(await Refusal(c,catalog,trade,binding,revision,at,ct,effective) is {} code)throw new MarketDataException(code,Message(code)??"The gas amendment is unavailable.");
-  if(effective is not {} cut)return;
+  if(effective is not {} cut){RequireNoSwingStatement(body);return;}
   if(body.SwingRights is {Length:>1})throw new MarketDataException("swing_right","Select at most one physical swing right.");
   var split=await SwingSplit(c,catalog,trade,binding,revision,at,cut,body,ct);
   if(split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refusal)
@@ -153,19 +154,24 @@ internal static class GasAmendments
   var terms=Terms(body with{SwingSplit=null},Guid.Empty);
   var split=await SwingSplit(c,catalog,body.TradeId,body.BindingId,body.ExpectedRevision,at,effective,terms,ct);
   var cut=split.GetProperty("cut");
-  if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),suggestion=(object?)null};
+  if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),suggestion=(object?)null,withheld=(string?)null};
   var fields=split.GetProperty("fields");
   string[] Names(string part)=>[..fields.GetProperty(part).EnumerateArray().Select(f=>f.GetString()!)];
   object? suggestion=null;
-  // A binding an earlier amendment already cut at this day keeps its share: there is no total to divide again.
-  if(cut.Text("totalBasis")=="per_period_v1"&&cut.GetProperty("keptCut").GetBoolean())
+  // A pro rata share needs the right's own total for a whole period the cut binding governs. A period cut before keeps
+  // each binding's share, and a binding's stated share or part of a period has no pro rata base: none is suggested, and
+  // the answer names why.
+  var whole=cut.GetProperty("periodDays").GetInt32()==cut.GetProperty("calendarDays").GetInt32()&&!cut.GetProperty("stated").GetBoolean();
+  var withheld=cut.Text("totalBasis")!="per_period_v1"?null:!cut.GetProperty("keptCut").GetBoolean()?"period_already_cut":!whole?"stated_share":null;
+  if(cut.Text("totalBasis")=="per_period_v1"&&withheld is null)
   {
    var shares=new[]{"totalMinimum","totalMaximum"}.Where(k=>cut.OptionalText(k) is not null).ToDictionary(k=>k,k=>{
     if(!SignedRatio.TryParse(cut.Text(k),out var total))throw new MarketDataException("swing_split","The period total is not an exact quantity.");
     return SwingPeriodSplit.ProRata(total,cut.GetProperty("keptDays").GetInt32(),cut.GetProperty("periodDays").GetInt32());});
    var right=terms.SwingRights is [var stated]?stated:null;
    var source=right is null?null:terms.PhysicalSides.SingleOrDefault(p=>p.Code==right.Side);
-   var through=DateWorkspace.Date(cut.Text("periodThrough")).AddDays(1);
+   // The successor holds every day of the period after the kept ones, to the period's own last day.
+   var through=DateWorkspace.Date(cut.Text("periodEnd")).AddDays(1);
    var held=source is null?0:Math.Max(0,Min(DateWorkspace.Date(source.DeliveryTo),through).DayNumber-Max(DateWorkspace.Date(source.DeliveryFrom),effective).DayNumber);
    var alike=right is not null&&right.LimitPeriod==cut.Text("limitPeriod")&&right.TotalBasis==cut.Text("totalBasis")&&
     (right.TotalMinimum is not null)==(cut.OptionalText("totalMinimum") is not null)&&(right.TotalMaximum is not null)==(cut.OptionalText("totalMaximum") is not null)&&
@@ -181,7 +187,7 @@ internal static class GasAmendments
     successor=alike&&successorSpaced?shares.ToDictionary(s=>s.Key,s=>HalfEven18.Report(s.Value.Successor)):null,
     belowStep=new[]{keptSpaced?null:"kept",alike&&!successorSpaced?"successor":null}.OfType<string>().ToArray()};
   }
-  return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion};
+  return new{cut=JsonNode.Parse(cut.GetRawText()),kept=Names("kept"),successor=Names("successor"),suggestion,withheld};
  }
  static DateOnly Min(DateOnly a,DateOnly b)=>a<b?a:b;
  static DateOnly Max(DateOnly a,DateOnly b)=>a>b?a:b;

@@ -1,12 +1,19 @@
 // The split of a swing period a running amendment's effective day cuts (D501). The backend describes the period, names the
 // limits each binding states for it and suggests pro rata totals for review; the ticket shows those figures and sends what
 // the person enters. It computes none of them.
-export type SwingCut={periodFrom:string;periodThrough:string;keptDays:number;periodDays:number;limitPeriod:string;totalBasis:string|null;
+// periodFrom/periodThrough are the binding's held days of the period, periodStart/periodEnd the period's own; keptCut says
+// whether that binding is cut now and states its share, or keeps the share an earlier amendment gave it.
+export type SwingCut={periodFrom:string;periodThrough:string;keptDays:number;periodDays:number;periodStart:string;periodEnd:string;
+ calendarDays:number;keptCut:boolean;stated:boolean;limitPeriod:string;totalBasis:string|null;
  totalMinimum:string|null;totalMaximum:string|null;changeCount:number|null};
 export type SwingShareField='totalMinimum'|'totalMaximum'|'changeCount';
 export type SwingShares=Partial<Record<SwingShareField,string>>;
 export type SwingSplitRead={cut:SwingCut|null;kept:SwingShareField[];successor:SwingShareField[];
- suggestion:{kept:SwingShares|null;successor:SwingShares|null;belowStep:('kept'|'successor')[]}|null};
+ suggestion:{kept:SwingShares|null;successor:SwingShares|null;belowStep:('kept'|'successor')[]}|null;
+ withheld:'period_already_cut'|'stated_share'|null};
+
+/** Refusals of the split read itself; any other refusal of the amendment is the preview's to show. */
+export const splitRefusals=new Set(['gas_amendment_swing_split','gas_amendment_swing_extension','gas_amendment_swing_feasibility','swing_right','swing_split']);
 export type SwingSplitEntry={kept:SwingShares;successor:SwingShares};
 
 const labels:Record<SwingShareField,string>={totalMinimum:'Minimum total',totalMaximum:'Maximum total',changeCount:'Changed days'};
@@ -45,8 +52,12 @@ export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry
   cut.changeCount!==null?`${cut.changeCount} changed days`:''].filter(Boolean).join(', ');
  const basis=cut.totalBasis==='per_day_v1'?' per retained day':cut.totalBasis==='per_period_v1'?' for the period':'';
  const summary=document.createElement('p');summary.dataset.role='swing-split-period';
- summary.textContent=`Gas days ${cut.periodFrom} to ${cut.periodThrough}: ${cut.keptDays} of ${cut.periodDays} are kept as booked. `+
-  `The period's limits are ${limits}${basis}. State each binding's own limits for its days.`;
+ const held=`${cut.stated?'their stated share':'the limits'} of ${limits}${basis}`;
+ summary.textContent=cut.keptCut
+  ?`Gas days ${cut.periodStart} to ${cut.periodEnd}: ${cut.keptDays} of ${cut.calendarDays} are kept as booked. The kept terms hold `+
+   `${cut.periodFrom} to ${cut.periodThrough} under ${held}. State each binding's own limits for its days.`
+  :`Gas days ${cut.periodStart} to ${cut.periodEnd}: earlier terms hold ${cut.periodFrom} to ${cut.periodThrough} under ${held}, `+
+   'which stay. State the new terms\' own limits for their first period.';
  host.append(heading,summary);
  const group=(part:'kept'|'successor',fields:SwingShareField[],legend:string)=>{
   if(!fields.length)return;
@@ -63,17 +74,24 @@ export function renderSwingSplit(host:HTMLElement,read:SwingSplitRead|null,entry
  };
  group('kept',read.kept,'Kept terms, their days of the period');
  group('successor',read.successor,'New terms, their first period');
- if(read.suggestion){
+ if(read.withheld){
+  const note=document.createElement('p');note.className='side-panel-status';note.dataset.role='swing-split-withheld';
+  note.textContent=read.withheld==='period_already_cut'
+   ?'No totals are suggested: an earlier amendment already divided this period, and its shares stay.'
+   :'No totals are suggested: the kept terms hold a stated share or part of the period, which has no pro rata base.';
+  host.append(note);
+ }
+ if(read.suggestion&&(read.suggestion.kept||read.suggestion.successor)){
   const suggest=document.createElement('button');suggest.type='button';suggest.className='secondary';suggest.dataset.role='swing-split-suggest';
   suggest.textContent='Suggest totals pro rata by days';suggest.disabled=disabled;suggest.onclick=on.suggest;
   const note=document.createElement('p');note.className='side-panel-status';
   note.textContent='The suggestion fills the totals for review, the kept share rounded half-even to 18 places and the remainder on the new terms. Changed days are always entered.';
   host.append(suggest,note);
-  if(read.suggestion.belowStep.length){
-   const step=document.createElement('p');step.className='side-panel-status';step.dataset.role='swing-split-below-step';
-   step.textContent=`No pro rata totals are suggested for ${read.suggestion.belowStep.map(part=>part==='kept'?'the kept terms':'the new terms').join(' or ')}: `+
-    'rounded, their minimum and maximum would be less than one planning step apart. Enter those totals.';
-   host.append(step);
-  }
+ }
+ if(read.suggestion?.belowStep.length){
+  const step=document.createElement('p');step.className='side-panel-status';step.dataset.role='swing-split-below-step';
+  step.textContent=`No pro rata totals are suggested for ${read.suggestion.belowStep.map(part=>part==='kept'?'the kept terms':'the new terms').join(' or ')}: `+
+   'rounded, their minimum and maximum would be less than one planning step apart. Enter those totals.';
+  host.append(step);
  }
 }

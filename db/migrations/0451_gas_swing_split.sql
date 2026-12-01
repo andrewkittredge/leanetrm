@@ -47,16 +47,19 @@ RETURNS SETOF record LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  ORDER BY x.priority DESC LIMIT 1
 $$;
 
--- The swing period coupled by a total or a changed-day count that a binding of the head revision holds days of before the
--- effective day while the period runs on from it: its binding, first and last held days, the days before the effective
--- day, the period's and the right's own last days, the limits the binding applies to it, as exact native quantities, and
--- the parts of them the kept binding states. A binding that holds days from the effective day too is cut now and states
--- its share (keptCut); one an earlier amendment already cut at that day keeps its share, and only the successor states
--- its first period. Null when the effective day starts no such period's remainder.
+-- The swing period coupled by a total or a changed-day count that runs on into the effective day while a binding of the
+-- head revision, kept or earlier, governs days of it before that day. A binding that holds days from the effective day
+-- too is cut now and states its share (keptCut); otherwise the period was cut before and its bindings keep their shares,
+-- and only a successor whose swing source starts inside it states its first period. Of the bindings that govern such a
+-- period, the one cut now is named, else the one holding its latest day before the effective day. The answer gives that
+-- binding, its first and last held days of the period and those before the effective day, the period's own first and
+-- last days and day count, the right's last day, the limits the binding applies to the period, as exact native
+-- quantities, whether they are a statement, and the parts of them the binding states if cut now. Null when there is none.
 CREATE FUNCTION trading.gas_swing_cut(catalog uuid,trade uuid,head integer,effective date) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT jsonb_build_object('bindingId',r.instrument_id,'right',r.ordinal,'periodFrom',c.period_from,'periodThrough',c.period_through,
-  'keptDays',c.kept_days,'periodDays',c.period_days,'periodEnd',c.period_end,'keptCut',c.cuts,'rightThrough',(SELECT max(d.day) FROM trading.gas_swing_days d
+  'keptDays',c.kept_days,'periodDays',c.period_days,'periodStart',c.period_start,'periodEnd',c.period_end,'calendarDays',c.calendar_days,
+  'keptCut',c.cuts,'stated',coalesce(l.stated,false),'rightThrough',(SELECT max(d.day) FROM trading.gas_swing_days d
    WHERE(d.catalog_id,d.instrument_id,d.ordinal)=(catalog,r.instrument_id,r.ordinal)),'limitPeriod',r.limit_period,'totalBasis',r.total_basis,'countRule',r.count_rule,
   'totalMinimum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_minimum ELSE r.total_minimum END,q.independent_quantity))::text,
   'totalMaximum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_maximum ELSE r.total_maximum END,q.independent_quantity))::text,
@@ -66,14 +69,15 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
    CASE WHEN r.total_basis='per_period_v1' AND r.total_maximum IS NOT NULL THEN 'totalMaximum' END,
    CASE WHEN r.change_count IS NOT NULL THEN 'changeCount' END],NULL)) ELSE '[]' END)
  FROM(SELECT b.instrument_id,x.ordinal,min(d.day) FILTER(WHERE h.held) AS period_from,max(d.day) FILTER(WHERE h.held) AS period_through,
-    count(*) FILTER(WHERE h.held AND d.day<effective) AS kept_days,count(*) FILTER(WHERE h.held) AS period_days,max(d.day) AS period_end,
-    bool_or(h.held AND d.day>=effective) AS cuts
+    count(*) FILTER(WHERE h.held AND d.day<effective) AS kept_days,count(*) FILTER(WHERE h.held) AS period_days,
+    min(d.day) AS period_start,max(d.day) AS period_end,count(*) AS calendar_days,bool_or(h.held AND d.day>=effective) AS cuts
    FROM trading.gas_bindings(catalog,trade,head) b JOIN trading.gas_swing_rights x ON(x.catalog_id,x.instrument_id)=(b.catalog_id,b.instrument_id)
    JOIN trading.gas_swing_days d ON(d.catalog_id,d.instrument_id,d.ordinal)=(x.catalog_id,x.instrument_id,x.ordinal)
    CROSS JOIN LATERAL(SELECT(b.coverage_from IS NULL OR b.coverage_from<=d.day) AND(b.coverage_to IS NULL OR d.day<b.coverage_to) AS held)h
-   WHERE(x.total_basis IS NOT NULL OR x.change_count IS NOT NULL) AND(b.coverage_to IS NULL OR b.coverage_to>=effective)
+   WHERE x.total_basis IS NOT NULL OR x.change_count IS NOT NULL
    GROUP BY b.instrument_id,x.ordinal,CASE WHEN x.limit_period='delivery_month' THEN date_trunc('month',d.day) END
-   HAVING bool_or(h.held AND d.day<effective) AND effective<=max(d.day))c
+   HAVING bool_or(h.held AND d.day<effective) AND effective<=max(d.day)
+   ORDER BY bool_or(h.held AND d.day>=effective) DESC,max(d.day) FILTER(WHERE h.held AND d.day<effective) DESC LIMIT 1)c
  JOIN trading.gas_swing_rights r ON(r.catalog_id,r.instrument_id,r.ordinal)=(catalog,c.instrument_id,c.ordinal)
  JOIN trading.gas_component_terms q ON(q.catalog_id,q.instrument_id,q.slot)=(catalog,r.instrument_id,r.physical_slot)
  LEFT JOIN LATERAL trading.gas_swing_stated_limits(catalog,trade,head,r,c.period_from) l ON true

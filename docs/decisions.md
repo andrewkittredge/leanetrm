@@ -9851,10 +9851,20 @@ restated right (`firstPeriod`) when that right limits delivery months and its
 swing source starts inside the cut period after the first day of a month; a
 successor limiting its whole term states its share through its own term limits.
 A successor may restate the right in another shape, another limit period, total
-basis or coupling, and its own limits then apply. When an earlier amendment
-already cut the period at the same effective day, the binding it kept keeps its
-share and states nothing; only the new successor states its first period. A
-statement belongs only to a running amendment that cuts such a period: a new
+basis or coupling, and its own limits then apply.
+
+The rule is decided per period over the bindings of the head revision, kept
+ones included. A coupled period of the right on a binding is in question when
+that binding governs some of its days before the effective day and the period
+runs on to the effective day or later. The successor states its first period
+when its swing source starts inside such a period, as above, whichever binding
+governs the earlier days: one cut now, one an earlier amendment kept, even after
+a successor that dropped the right or whose source started later. A binding
+states a share only when it is cut now, governing days of the period on both
+sides of the effective day; a binding an earlier amendment cut keeps its share
+and states nothing. When several bindings govern such a period, the read names
+the one cut now, else the one holding its latest day before the effective day.
+A statement belongs only to a running amendment that cuts such a period: a new
 booking, its preview or a whole replacement carrying one refuses. A per-day total is the contract's daily
 figure times the gas days a binding holds of the period, so it is never stated;
 a changed-day count always is. A missing, unexpected or malformed statement
@@ -9888,10 +9898,15 @@ its first and last held days, the days before the effective day and in all,
 and the limits the binding applies to it. It names the statements each binding
 owes for the stated terms and, for per-period totals, suggests the kept share
 in proportion to its gas days of the period, rounded half-even to the 18-place
-wire precision, with the remainder on the successor. The successor's remainder
-is suggested only when its right limits the period as the cut right does and its
-swing source holds every day of the period after the kept ones; otherwise a
-remaining-term total would fill a partial-month field. Rounded shares of totals
+wire precision, with the remainder on the successor. A suggestion needs the
+right's own total for a whole period that the binding cut now governs: it is
+withheld, and the read names why, when the period was cut before
+(`period_already_cut`) and when the binding holds a stated share or only part of
+the period (`stated_share`), neither having a pro rata base. The successor's
+remainder is suggested only when its right limits the period as the cut right
+does and its swing source holds every day of the period after the kept ones, to
+the period's own last day; otherwise a remaining-term total would fill a
+partial-month field. Rounded shares of totals
 close together can be less than one planning step apart, which a statement may
 not be: that side then gets no suggestion and is named in `belowStep`; nothing
 is adjusted. Where the period was already cut at the effective day there is no

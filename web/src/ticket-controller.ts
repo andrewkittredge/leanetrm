@@ -11,7 +11,7 @@ import {actorTransport,PendingCommand,restoreTradeRequest,type RequestCommand} f
 import {fieldVisible,acceptOffer,acceptPreview,addSide,applyLookup,draftOf,dropLookup,termFieldVisible,newTicket,nextPreview,removeSide,resolveChoice,setValue,setCalendarPolicy,ticketOf,type FieldValue,type TicketState,type TicketSide} from './ticket-model.js';
 import {previewed,reasonOf,type SchedulePanel} from './ticket-preview.js';
 import {retainedDays} from './gas-retained-days.js';
-import {renderSwingSplit,suggestedEntry,swingSplitTerms,type SwingSplitEntry,type SwingSplitRead} from './gas-swing-split.js';
+import {renderSwingSplit,splitRefusals,suggestedEntry,swingSplitTerms,type SwingSplitEntry,type SwingSplitRead} from './gas-swing-split.js';
 import type {GasMeasures} from './lifecycle-text.js';
 import type {LifecycleTarget} from './lifecycle-model.js';
 import type {FacilityAllocationTrack,ScheduleView,TicketChoice,TicketDescription,TicketDraft,TicketField,TicketLookup,TicketPreview,TicketReceipt,TicketTrade,TradeActions} from './ticket-types.js';
@@ -147,7 +147,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
   if(!amendment||policy!==forward||!effectiveDay){if(split||splitRefusal){split=null;splitRefusal=null;drawSplit();}return;}
   let read:SwingSplitRead|null,refusal:string|null=null;
   try{read=await o.api<SwingSplitRead>('tickets/amend-split',{context:o.context(),draft:value,...amendmentTerms()},signal);}
-  catch(error){if(signal.aborted)return;read=null;refusal=reasonOf(error);}
+  catch(error){if(signal.aborted)return;read=null;refusal=splitRefusals.has((error as {code?:string}).code??'')?reasonOf(error):null;}
   if(JSON.stringify([read,refusal])!==JSON.stringify([split,splitRefusal])){split=read;splitRefusal=refusal;drawSplit();}
  }
  async function suggestSplit(){
