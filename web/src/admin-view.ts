@@ -4,6 +4,7 @@ import {PendingCommand as PendingAdministration} from './pending-command.js';
 import {inForceRow,historyRow,type WorkspaceGrants} from './agent-grants.js';
 import type {RequestCommand as AdministrativeCommand} from './pending-command.js';
 import {accessChange,setupAccessLog,type Member} from './access-log.js';
+import {setupAccessReview} from './access-review.js';
 export {accessChange} from './access-log.js';
 export {PendingCommand as PendingAdministration} from './pending-command.js';
 export type {RequestCommand as AdministrativeCommand} from './pending-command.js';
@@ -26,6 +27,7 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
   const pending=new PendingAdministration(knownAdministrationRejection);
   const storageKey=()=>`openetrm.admin.request.${profile()}`;
   const accessLog=setupAccessLog(run,api,busy,zone,profile);
+  const accessReview=setupAccessReview(run,api,busy,zone,profile,()=>directory?.members,{role:code=>roleName(code),kind:code=>kindName(code)},()=>clearDirectory());
   function store(){try{if(pending.command)sessionStorage.setItem(storageKey(),JSON.stringify(pending.command));else sessionStorage.removeItem(storageKey());}catch{/* In-memory retry identity is still retained for this visit. */}}
   function pendingNote(){get('admin-pending').hidden=!pending.command;}
   function clearDirectory(){
@@ -33,7 +35,7 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
     get('admin-new').hidden=true;
     for(const id of ['admin-members','admin-audit','admin-roles','admin-role-permissions','admin-grants','admin-grant-history'])get(id).replaceChildren();
     for(const id of ['admin-grants-card','admin-grant-history-card'])get(id).hidden=true;
-    accessLog.clear();
+    accessLog.clear();accessReview.clear();
   }
   function fill(member?:Member){
     selected=member;get<HTMLFormElement>('admin-form').reset();
@@ -94,6 +96,7 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
     try{grants=await api<WorkspaceGrants>('assistant/grants/workspace');}
     catch(error){if((error as {code?:string}).code==='access_denied')clearDirectory();throw error;}
     renderGrants();
+    await accessReview.load();
   }
   async function send(command:AdministrativeCommand){
     const owner=profile(),previouslyUncertain=pending.sending();store();let member:Member;
@@ -118,5 +121,5 @@ export function setupAdministration(run:(work:()=>Promise<void>)=>Promise<void>,
   get('admin-retry').onclick=()=>void run(async()=>{if(pending.command)await send(pending.command);});
   get('admin-discard').onclick=()=>{if(busy())return;pending.clear();store();pendingNote();};
   get('admin-new').onclick=()=>{if(!busy()&&directory&&!pending.command)fill();};get('admin-refresh').onclick=()=>void run(load);
-  return {load,unconfirmed:()=>!!pending.command,reset(){clearDirectory();pending.clear();},refresh(){render();}};
+  return {load,unconfirmed:()=>!!pending.command||accessReview.unconfirmed(),reset(){clearDirectory();pending.clear();accessReview.reset();},refresh(){render();}};
 }

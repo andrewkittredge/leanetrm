@@ -230,6 +230,8 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.MessageText.StartsWith("delivery_workbench_",StringComparison.Ordinal)||p.MessageText.StartsWith("delivery_nomination_batch_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText.Contains("conflict",StringComparison.Ordinal)||p.MessageText.Contains("stale",StringComparison.Ordinal)?409:422,
             p.MessageText,"Review the exact delivery sources, allocation plan, native targets and current authority before recording the operation."),
+    // JSON the API reads but jsonb cannot hold, such as a lone surrogate escape or an out-of-range number (D505).
+    PostgresException p when apiPath.StartsWithSegments("/api/admin/reviews/record")&&p.SqlState is "22P02" or "22003" or "22P05" => (422,"access_review_input",AccessLog.Refusal("access_review_input")),
     PostgresException p when apiPath.StartsWithSegments("/api/delivery/workbench")&&p.SqlState is "23503" or "23514" or "22P02" or "22003" or "22001" or "22008"
         =>(422,"delivery_workbench_input","Supply compatible exact delivery sources, target occurrences, quantities and evidence."),
     PostgresException p when apiPath.StartsWithSegments("/api/delivery/workbench")&&p.SqlState=="23505"
@@ -403,6 +405,9 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="agent_runtime_unavailable" => (503,p.MessageText,ModelCatalog.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "report_zone_invalid" or "report_range_invalid" => (422,p.MessageText,UsageReports.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_log_zone" or "access_log_range" or "access_log_cursor" => (422,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_input" => (422,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_stale" or "access_review_conflict" => (409,p.MessageText,AccessLog.Refusal(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && p.MessageText is "access_review_not_found" => (404,p.MessageText,AccessLog.Refusal(p.MessageText)),
     PostgresException p when p.SqlState=="P0001" && p.MessageText=="amount_format_conflict" => (409,"amount_format_conflict","This deal display changed. Reload its precision controls before saving."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "amount_format" or "futures_lot" => (422,p.MessageText,"Supply exact supported contract lot terms or deal display precision."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText is "interval_series_conflict" or "interval_series_revision_conflict" => (409,p.MessageText,IntervalSeriesStore.Refusal(p.MessageText)),
@@ -3331,6 +3336,22 @@ api.MapGet("/admin/audit",(HttpContext c,string? zone,string? from,string? to,st
         return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
     },c.RequestAborted));
 });
+// Access reviews (D505): an administrator confirms the members, access and roles they read, a request identity at a time.
+api.MapGet("/admin/reviews",(HttpContext c,Guid? id)=>Locked(c,session=>database.WithIdentity(Profile(session),"ManageAccess",async(connection,ct)=>
+{
+    await using var command=new NpgsqlCommand("SELECT security.access_reviews($1)::text",connection);
+    command.Parameters.Add(new NpgsqlParameter{Value=id is {} review?review:DBNull.Value,NpgsqlDbType=NpgsqlTypes.NpgsqlDbType.Uuid});
+    return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
+},c.RequestAborted)));
+// PostgreSQL's jsonb cannot carry NUL, so a body with one is refused here as malformed.
+api.MapPost("/admin/reviews/record",(HttpContext c,JsonElement body)=>body.GetRawText().Contains("\\u0000",StringComparison.OrdinalIgnoreCase)
+    ?Task.FromResult<IResult>(Results.Json(new{code="access_review_input",message=AccessLog.Refusal("access_review_input")},statusCode:422))
+    :Locked(c,session=>database.WithIdentity(Profile(session),"ManageAccess",async(connection,ct)=>
+{
+    c.Items["administration_attempted"]=true;
+    await using var command=ScheduleStore.Command(connection,"SELECT security.record_access_review($1::jsonb)::text",body.GetRawText());
+    return Results.Ok(JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!));
+},c.RequestAborted,admission:Admission.Administration)));
 async Task<IResult> AdminMutation(HttpContext c,object body,string action)=>await Locked(c,async session=>
 {
     c.Items["administration_attempted"]=true;

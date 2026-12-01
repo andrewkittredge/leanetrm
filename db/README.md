@@ -26,6 +26,10 @@ application. See [current implementation](../docs/implementation.md) and
 
 Recent schema groups and their contracts:
 
+- [0456](migrations/0456_access_reviews.sql) records
+  [access reviews](../docs/security.md#access-reviews-d505): an access
+  administrator's confirmation of exactly the current accounts, access and roles,
+  immutable and idempotent on its request identity (D505).
 - [0455](migrations/0455_access_audit_export.sql) reads the workspace's
   [access log](../docs/security.md#access-log-d504) for explicit days in a named
   zone, a keyset page at a time, for access administrators, and records each

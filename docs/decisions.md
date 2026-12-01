@@ -10064,3 +10064,37 @@ so pages could repeat or skip; the keyset cannot. An export assembled on the
 server as a file: the shared table and its paging already read the period, and
 one read path keeps what is shown and what is saved the same. Recording every
 page read: reading on from a cursor continues one recorded read.
+
+## D505 — Access reviews
+
+Before, an administrator could see who held which role, but there was no record
+that anyone had checked it. Auditors of regulated operators ask for periodic
+access reviews: who confirmed which accounts, access and roles, and when.
+
+An access administrator (`ManageIdentities` and `ManageAccess`) can now confirm
+the workspace's current access (`security.record_access_review`,
+`POST /api/admin/reviews/record`). The request carries the members exactly as the
+administration directory listed them, an optional one-line note of at most 500
+characters and a request identity. It is recorded only if those members are the
+workspace's current members exactly, in the same order, with the same workspace
+access, roles and versions; otherwise it is refused as stale and the reviewer
+reads access again. The review (`security.access_reviews`, immutable) keeps that
+list, the reviewer, the instant and the note. The same request identity returns
+its first review (D238); the same identity with another request is a conflict.
+The review runs under the exclusive administration admission, so no account
+change interleaves with it. Users & access lists the latest 100 reviews, shows
+the accounts a selected review confirmed and exports it as CSV with its exact
+UTC instant, logins and role codes.
+
+A review names its reviewer by current name and login. It covers workspace
+accounts, their access and roles; agent grants are listed and revoked on their
+own card and are not part of a review. A review records a confirmation, not a
+decision about any account: changes are
+still made, and audited, as account changes, and the access log (D504) shows
+both.
+
+Rejected. A review the server snapshots without the reviewer's list: it could
+confirm access the reviewer never saw. Per-account approve or revoke steps in
+the review: the account editor already changes access with its own audit, and a
+second path would duplicate it. Scheduled review reminders: an operator's review
+cadence is policy, not product behavior, until a consumer needs one.
