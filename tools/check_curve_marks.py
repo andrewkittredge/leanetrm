@@ -1,8 +1,9 @@
 """Atomic curve marks over exact synthetic sources and certified read inputs."""
-from concurrent.futures import ThreadPoolExecutor
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 
 
@@ -39,12 +40,12 @@ def run_checks(query, manifest):
     assert len(curves) >= 3, curves
     a,b,c = curves[:3]
     def key(first,second=None,month='2021-01'):
-        return dict(firstCurve=first,secondCurve=second,month=month)
+        return {"firstCurve": first,"secondCurve": second,"month": month}
     def change(k,value,revision=0):
         return dict(**k,value=value,expectedRevision=revision)
     def batch(kind,changes):
-        return dict(policy='curve_mark_batch_v1',kind=kind,source=source,ownerId=owner,operationId=str(uuid4()),
-                    snapshotId=None,reason='Synthetic editor publication',changes=changes)
+        return {"policy": 'curve_mark_batch_v1',"kind": kind,"source": source,"ownerId": owner,"operationId": str(uuid4()),
+                    "snapshotId": None,"reason": 'Synthetic editor publication',"changes": changes}
     def record(body,context=original,effective=at):
         return f"security.record_curve_mark_batch('{cat}','{context}','{effective}',{literal(body)})"
     def counts():
@@ -130,8 +131,8 @@ def run_checks(query, manifest):
     else:
         raise AssertionError('Writing from bound historical input was accepted')
     assert delta(before)==[0,0,0]
-    legacy=dict(operationId=str(uuid4()),convention='curve_marks_log_return_held_v1',definitionRevisionId=source['definitionRevisionId'],
-                curve=b,reason='Exact legacy command',marks=[dict(month='2021-03',expectedRevision=0,volatility='0.50')])
+    legacy={"operationId": str(uuid4()),"convention": 'curve_marks_log_return_held_v1',"definitionRevisionId": source['definitionRevisionId'],
+                "curve": b,"reason": 'Exact legacy command',"marks": [{"month": '2021-03',"expectedRevision": 0,"volatility": '0.50'}]}
     old=f"security.record_volatility_marks('{cat}',{literal(legacy)},'{at}')"
     receipt=read(old)
     assert read(old)==receipt and set(receipt)=={'operationId','marks'} and set(receipt['marks'][0])=={'markId','month','revision','changed'}
@@ -228,8 +229,8 @@ def check_upgrade_overlap(query, migration):
         reference,market,security,manifest = fixture(migration.parents[2])
         load_fixture(local,reference,market,security,manifest)
         catalog,definition = manifest['catalogId'],manifest['revisionId']
-        body = dict(operationId=str(uuid4()),definitionRevisionId=definition,convention='curve_marks_log_return_held_v1',
-                    reason='Synthetic in-flight legacy mark',curve='local_gas',marks=[dict(month='2021-01',expectedRevision=0,volatility='0.5')])
+        body = {"operationId": str(uuid4()),"definitionRevisionId": definition,"convention": 'curve_marks_log_return_held_v1',
+                    "reason": 'Synthetic in-flight legacy mark',"curve": 'local_gas',"marks": [{"month": '2021-01',"expectedRevision": 0,"volatility": '0.5'}]}
         writer = f"""SET LOCAL application_name='curve_upgrade_writer';
           DO $wait$ DECLARE migrator integer;until_at timestamptz=clock_timestamp()+interval '10 seconds';BEGIN
             LOOP

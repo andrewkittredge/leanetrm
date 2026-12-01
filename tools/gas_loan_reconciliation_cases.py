@@ -10,9 +10,9 @@ def checks(query,call,record,evidence,capture,state,manifest):
     title=evidence('synthetic_loan_title','title_receipt','0.125',when,2)
     agreement=evidence('synthetic_loan_agreement','loan_agreement','0.125',when,2)
     context=capture();operation=str(uuid4());policy=state['policy']
-    body=dict(loanId=loan['id'],expectedRevision=2,stockExpectedRevision=2,returnExpectedRevision=2,quantity='0.125',
-        titleEvidenceId=title,agreementEvidenceId=agreement,sourceAllocation='preserve_unallocated_source_quantity_v1',
-        feeDisposition='retain_fixed_fee_memberships_v1',consumptions=[],evidence='Synthetic complete loan source correction')
+    body={'loanId': loan['id'],'expectedRevision': 2,'stockExpectedRevision': 2,'returnExpectedRevision': 2,'quantity': '0.125',
+        'titleEvidenceId': title,'agreementEvidenceId': agreement,'sourceAllocation': 'preserve_unallocated_source_quantity_v1',
+        'feeDisposition': 'retain_fixed_fee_memberships_v1','consumptions': [],'evidence': 'Synthetic complete loan source correction'}
     def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     def command(selection,op=operation):
         return f"SELECT security.reconcile_gas_loan_quantities('{catalog}','{op}','{account}',{literal(selection)},'{at}','{context}','{policy}',1,false)::text;"
@@ -24,7 +24,7 @@ def checks(query,call,record,evidence,capture,state,manifest):
     assert query(f"SELECT max(revision) FROM trading.gas_owned_loan_quantities WHERE(catalog_id,loan_id)=('{catalog}','{loan['id']}');")=='2'
     title=evidence('synthetic_loan_title','title_receipt','0.5',when,3)
     agreement=evidence('synthetic_loan_agreement','loan_agreement','0.5',when,3)
-    context=capture();body=body|dict(quantity='0.5',titleEvidenceId=title,agreementEvidenceId=agreement)
+    context=capture();body=body|{'quantity': '0.5','titleEvidenceId': title,'agreementEvidenceId': agreement}
     # Establish that every negative uses an otherwise executable same producer.
     assert json.loads(call(command(body)+'SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;',rollback=True))['changed']
     before=query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
@@ -55,8 +55,8 @@ def checks(query,call,record,evidence,capture,state,manifest):
     from gas_loan_final_authority import checks as final_authority_checks
     final_authority_checks(query,call,command(body),manifest)
     # Global acknowledgement retains the old existing A; it must never rewind B.
-    old=body|dict(expectedRevision=1,stockExpectedRevision=1,returnExpectedRevision=1,quantity='1',
-        titleEvidenceId=state['originalTitle'],agreementEvidenceId=state['originalAgreement'])
+    old=body|{'expectedRevision': 1,'stockExpectedRevision': 1,'returnExpectedRevision': 1,'quantity': '1',
+        'titleEvidenceId': state['originalTitle'],'agreementEvidenceId': state['originalAgreement']}
     acknowledged=json.loads(call(command(old,str(uuid4()))))
     assert acknowledged['semanticAcknowledgement'] and not acknowledged['changed']
     assert acknowledged['acknowledgedRevision']==1 and acknowledged['currentRevision']==2 and Decimal(acknowledged['currentQuantity'])==Decimal('.75')
@@ -69,7 +69,7 @@ def checks(query,call,record,evidence,capture,state,manifest):
     refused(foreign_command,['gas_loan_quantity_source'])
     # A fresh value must require the named source even when current head numbers
     # can be guessed. Use a new exact evidence proposal, not an acknowledged fact.
-    unseen_body=body|dict(quantity='0.375',expectedRevision=3,stockExpectedRevision=3,returnExpectedRevision=3)
+    unseen_body=body|{'quantity': '0.375','expectedRevision': 3,'stockExpectedRevision': 3,'returnExpectedRevision': 3}
     unseen=command(unseen_body,str(uuid4())).replace(f"'{context}'",f"'{uuid4()}'")
     refused(unseen,['gas_owned_context'])
     principal=query(f"SELECT principal_id FROM security.identity_bindings WHERE issuer='{manifest['identityIssuer']}' AND subject='trader';")
@@ -82,6 +82,8 @@ def checks(query,call,record,evidence,capture,state,manifest):
         query("INSERT INTO security.role_permissions SELECT * FROM jsonb_populate_recordset(NULL::security.role_permissions,'"+saved.replace("'","''")+"'::jsonb) ON CONFLICT DO NOTHING;")
     assert json.loads(call(command(body)))==corrected
     assert int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))==int(before)+1
-    from gas_loan_reconciliation_acknowledgements import checks as acknowledgement_checks
+    from gas_loan_reconciliation_acknowledgements import (
+        checks as acknowledgement_checks,
+    )
     acknowledgement_checks(query,call,lambda identity:command(body,identity),catalog)
     print('PASS loan source closure: all persisted request/outcome faults refuse at immediate/COMMIT; original grant waits/commit, old acknowledgement and exact correction preserve financial history',flush=True)

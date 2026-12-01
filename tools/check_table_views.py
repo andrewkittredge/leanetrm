@@ -1,6 +1,7 @@
 """Account-owned table layouts against a disposable synthetic preview."""
 import json
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
@@ -14,9 +15,9 @@ def run_checks(url, query):
     def client(profile):
         c = PreviewClient(url); c.bootstrap(); c.call('profile', {'profile': profile}); return c
     trader = client('trader'); other_browser = client('trader'); viewer = client('viewer')
-    layout = dict(version=6, name='Account view', sidebar=False, mode='trades', rowGroup='book', columns=['book','quantity','unit'],
-                  bookIds=[], portfolioIds=[], groupBy=[], measures=[], query='Jan', columnFilters={}, splitBy=[],
-                  grid=dict(order=[], widths={}, sort=[]), panes=dict(layout=dict(kind='split', direction='column', ratio=0.06, children=[dict(kind='group', tabs=['summary'], active='summary'), dict(kind='split', direction='column', ratio=0.6, children=[dict(kind='group', tabs=['grid'], active='grid'), dict(kind='split', direction='column', ratio=0.5, children=[dict(kind='group', tabs=['details'], active='details'), dict(kind='group', tabs=['charts'], active='charts')])])]), collapsed=['details']), chart=dict(visible=False, measure='quantity', kind='bar'))
+    layout = {'version': 6, 'name': 'Account view', 'sidebar': False, 'mode': 'trades', 'rowGroup': 'book', 'columns': ['book','quantity','unit'],
+                  'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'query': 'Jan', 'columnFilters': {}, 'splitBy': [],
+                  'grid': {'order': [], 'widths': {}, 'sort': []}, 'panes': {'layout': {'kind': 'split', 'direction': 'column', 'ratio': 0.06, 'children': [{'kind': 'group', 'tabs': ['summary'], 'active': 'summary'}, {'kind': 'split', 'direction': 'column', 'ratio': 0.6, 'children': [{'kind': 'group', 'tabs': ['grid'], 'active': 'grid'}, {'kind': 'split', 'direction': 'column', 'ratio': 0.5, 'children': [{'kind': 'group', 'tabs': ['details'], 'active': 'details'}, {'kind': 'group', 'tabs': ['charts'], 'active': 'charts'}]}]}]}, 'collapsed': ['details']}, 'chart': {'visible': False, 'measure': 'quantity', 'kind': 'bar'}}
     check('account starts without saved layouts', trader.call('table-views/blotter') == [])
     saved = trader.call('table-views/blotter', {'layout': layout, 'expectedVersion': None})
     check('layout follows account into a separate browser session', other_browser.call('table-views/blotter') == [saved])
@@ -58,18 +59,18 @@ def run_checks(url, query):
     viewer.call('table-views/blotter', {'layout': layout,'expectedVersion':None}, expected=403)
     check('market-only identity cannot read or change trading layouts')
     admin = client('admin')
-    member = admin.call('admin/create', dict(operationId=str(uuid4()),login='layout_other',name='Synthetic layout user',kind='human',roles=['trader']))
+    member = admin.call('admin/create', {'operationId': str(uuid4()),'login': 'layout_other','name': 'Synthetic layout user','kind': 'human','roles': ['trader']})
     admin.call('profile', {'profile':'layout_other'})
     check('another trader has an independent layout namespace', admin.call('table-views/blotter') == [])
     admin.call('table-views/blotter/delete', {'name':layout['name'],'expectedVersion':changed['version']}, expected=409)
     own = admin.call('table-views/blotter', {'layout':layout,'expectedVersion':None})
     check('same layout name belongs independently to each account',own['version'] != changed['version'] and trader.call('table-views/blotter') == [changed])
     control = client('admin')
-    disabled = control.call('admin/update',dict(operationId=str(uuid4()),id=member['id'],expectedVersion=member['version'],name=member['name'],enabled=False,roles=['trader']))
+    disabled = control.call('admin/update',{'operationId': str(uuid4()),'id': member['id'],'expectedVersion': member['version'],'name': member['name'],'enabled': False,'roles': ['trader']})
     admin.call('table-views/blotter', expected=403)
     admin.call('table-views/blotter', {'layout':layout,'expectedVersion':own['version']}, expected=403)
     check('current revocation blocks saved-layout reads and writes')
-    control.call('admin/update',dict(operationId=str(uuid4()),id=member['id'],expectedVersion=disabled['version'],name=member['name'],enabled=True,roles=['trader']))
+    control.call('admin/update',{'operationId': str(uuid4()),'id': member['id'],'expectedVersion': disabled['version'],'name': member['name'],'enabled': True,'roles': ['trader']})
     check('restored account retains its own layout',admin.call('table-views/blotter') == [own])
     trader.call('table-views/blotter/delete', {'name':layout['name'],'expectedVersion':changed['version']})
     check('deleting a layout removes it across sessions', other_browser.call('table-views/blotter') == [])

@@ -2,19 +2,19 @@
 """Qualify an 18-to-19 copy upgrade using only a newly owned Docker container."""
 import argparse
 import difflib
-from datetime import datetime, timedelta, timezone
 import json
-from pathlib import Path
 import shlex
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
-from preview_fixture import fixture, catalogue_fixture
-from seed_fixture_market import load_fixture
-from deploy_release import schema_fingerprint, SCHEMA_DUMP
-from check_risk_jobs_db import provision_worker
 from check_pilot_close import prepare as prepare_pilot_worker
+from check_risk_jobs_db import provision_worker
+from deploy_release import SCHEMA_DUMP, schema_fingerprint
+from preview_fixture import catalogue_fixture, fixture
+from seed_fixture_market import load_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 OLD = 'postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35'
@@ -135,7 +135,7 @@ WHERE(m.catalog_id,m.revision_id,m.curve_code)=('{catalog}','{revision}','future
                   'tickBasis': 'clearing_increment', 'parameterPolicy': 'carry_exact_anchor_v1',
                   'frozenPolicy': 'carry_exact_anchor_frozen_facts_v1', 'membershipPolicy': 'retained_live_members_v1',
                   'calendarPolicy': 'every_utc_calendar_day_v1', 'closePolicy': 'utc_due_instant_v1', 'valuationPolicy': valuation_policy}
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     schedule = {'requestId': str(uuid4()), 'name': 'Synthetic upgrade occurrence', 'operation': 'generated_pilot_close_v1',
                 'dueAt': (now+timedelta(minutes=10)).isoformat(), 'expiresAt': (now+timedelta(hours=1)).isoformat(),
                 'intervalSeconds': None, 'timeZone': 'UTC', 'misfire': 'run_once', 'overlap': 'forbid',
@@ -169,7 +169,7 @@ def main():
         command = ['docker', *map(str, arguments)]
         if args.ssh_host:
             command = ['ssh', '-o', 'BatchMode=yes', args.ssh_host, shlex.join(command)]
-        result = subprocess.run(command, input=data, capture_output=True, text=True)
+        result = subprocess.run(command, input=data, capture_output=True, text=True, check=False)
         if result.returncode:
             raise RuntimeError(result.stderr + result.stdout[-2000:])
         return result.stdout

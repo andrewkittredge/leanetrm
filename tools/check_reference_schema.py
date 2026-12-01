@@ -7,14 +7,13 @@ server. No Python packages, application credentials or network listeners needed.
 
 import argparse
 import os
-from pathlib import Path
 import select
 import shlex
 import shutil
 import subprocess
 import tempfile
 import time
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = "10000000-0000-0000-0000-000000000001"
@@ -45,7 +44,7 @@ def main():
 
     def run(command, **kwargs):
         return subprocess.run(command, env=environment, text=True,
-                              capture_output=True, timeout=30, **kwargs)
+                              capture_output=True, timeout=30, **kwargs, check=False)
 
     directory = tempfile.mkdtemp(prefix="openetrm-reference-")
     safe_to_remove = True
@@ -234,9 +233,8 @@ def main():
                     _, error = second.communicate(timeout=10)
                     if writer_first and second.returncode:
                         raise AssertionError(error)
-                    if not writer_first:
-                        if second.returncode == 0 or not any(code in error for code in ("55000:", "40001:")):
-                            raise AssertionError(f"Writer passed the seal: {error}")
+                    if not writer_first and (second.returncode == 0 or not any(code in error for code in ("55000:", "40001:"))):
+                        raise AssertionError(f"Writer passed the seal: {error}")
                     count = query("SELECT count(*) FROM ref_data.currencies "
                                   f"WHERE catalog_id='{CAT}' AND revision_id='{race_revision}';")
                     if count != ("1" if writer_first else "0"):

@@ -2,8 +2,9 @@
 import json
 from uuid import uuid4
 
+from check_gas_pending_writes import checks as pending_checks
+from check_gas_pending_writes import upgrade_checks
 from check_reference_editing import main
-from check_gas_pending_writes import checks as pending_checks, upgrade_checks
 
 
 def checks(query,manifest):
@@ -24,18 +25,18 @@ def checks(query,manifest):
             +(f"'{policy['id']}',{policy['revision']}" if policy else 'NULL,NULL')+",false)::text;"))
     at='2020-12-20T16:00:00Z';future='2020-12-24T16:00:00Z';movement='2020-12-23T12:00:00Z'
     def evidence(account,kind,quantity,when,recorded_at):
-        return command(account,'evidence',dict(sourceKey=str(uuid4()),kind=kind,quantity=quantity,occurredAt=when,
-            evidence='Synthetic captured dependency',expectedRevision=0),recorded_at)['id']
+        return command(account,'evidence',{'sourceKey': str(uuid4()),'kind': kind,'quantity': quantity,'occurredAt': when,
+            'evidence': 'Synthetic captured dependency','expectedRevision': 0},recorded_at)['id']
     receipt=evidence(owned['id'],'title_receipt','2','2020-12-20T14:00:00Z',at)
-    stock=command(owned['id'],'receive_title',dict(evidenceId=receipt,quantity='2',titleAt='2020-12-20T14:00:00Z',availableAt='2020-12-20T14:00:00Z',
-        originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'),at,'gas.owned.receive_title')['id']
+    stock=command(owned['id'],'receive_title',{'evidenceId': receipt,'quantity': '2','titleAt': '2020-12-20T14:00:00Z','availableAt': '2020-12-20T14:00:00Z',
+        'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'},at,'gas.owned.receive_title')['id']
     statement=evidence(operator,'operator_statement','-1',movement,future)
     delivery=evidence(owned['id'],'physical_delivery','1',movement,future)
     before=capture('2020-12-20')
-    claim=command(operator,'operator_claim',dict(evidenceId=statement,quantity='-1',effectiveAt=movement,dueAt='2020-12-25T12:00:00Z',
-        carrying='nominal_mark_v1',settlementMode='return_quantity_v1',cashout=None),future,'gas.operator.record')['id']
-    command(operator,'operator_settle',dict(positionId=claim,quantity='1',ownedAccountId=owned['id'],lotId=stock,reservationId=None,evidenceId=delivery,
-        effectiveAt=movement,availableAt=None,sourceObservationId=None),future,'gas.operator.settle')
+    claim=command(operator,'operator_claim',{'evidenceId': statement,'quantity': '-1','effectiveAt': movement,'dueAt': '2020-12-25T12:00:00Z',
+        'carrying': 'nominal_mark_v1','settlementMode': 'return_quantity_v1','cashout': None},future,'gas.operator.record')['id']
+    command(operator,'operator_settle',{'positionId': claim,'quantity': '1','ownedAccountId': owned['id'],'lotId': stock,'reservationId': None,'evidenceId': delivery,
+        'effectiveAt': movement,'availableAt': None,'sourceObservationId': None},future,'gas.operator.settle')
     after=capture('2020-12-20')
     # Test-only definer exposes the private graph without a financial write or
     # a current-head fence. Its grant is removed with the disposable probe.

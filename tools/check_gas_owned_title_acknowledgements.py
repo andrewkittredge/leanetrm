@@ -1,8 +1,9 @@
 """Original title and borrower commands acknowledge exact accepted snapshots."""
 from check_reference_editing import main
-from gas_loan_quantity_fixture import fixture,configure
+from gas_loan_quantity_fixture import configure, fixture
 from gas_owned_title_acknowledgements import checks as fact_checks
-from gas_owned_title_upgrade import checks as upgrade_checks,verify
+from gas_owned_title_upgrade import checks as upgrade_checks
+from gas_owned_title_upgrade import verify
 
 
 def checks(query,manifest):

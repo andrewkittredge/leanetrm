@@ -1,7 +1,7 @@
 """Reject mismatched protected worker inputs before claiming financial work."""
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -18,7 +18,7 @@ def run_checks(query,manifest,claim,worker_command,worker_environment,owned_root
     wrong_manifest=root/'pilot.wrong.manifest.json'
     wrong_manifest.write_text(json.dumps({**manifest,'catalogId':other}));wrong_manifest.chmod(0o600)
     for change in [{'OPENETRM_PILOT_RUNTIME_CONNECTION_FILE':str(wrong_runtime)}, {'OPENETRM_PILOT_MANIFEST_FILE':str(wrong_manifest)}]:
-        result=subprocess.run(worker_command,cwd=repository,env={**worker_environment,**change},capture_output=True,text=True,timeout=30)
+        result=subprocess.run(worker_command,cwd=repository,env={**worker_environment,**change},capture_output=True,text=True,timeout=30, check=False)
         assert result.returncode!=0,'A worker accepted a mismatched registered runtime/catalog configuration'
         assert state()==before,'A mismatched worker configuration consumed a financial attempt or changed its fence'
         assert 'must match this registered worker' in result.stderr,result.stdout+result.stderr

@@ -1,6 +1,6 @@
 """Operator receipt correction requires an explicit surviving ordinary-use plan."""
-from datetime import datetime,timezone
 import json
+from datetime import UTC, datetime
 from uuid import uuid4
 
 PRESERVE='preserve_unallocated_source_quantity_v1'
@@ -22,17 +22,17 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
     receipt=next(row for row in before['positions'] if row['id']==lot)
     def revised(evidence_id,quantity):
         old=next(row for row in before['evidence'] if row['id']==evidence_id)
-        occurred=datetime.fromisoformat(old['occurred_at']).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-        return record('evidence',dict(sourceKey=old['source_key'],kind=old['kind'],quantity=quantity,occurredAt=occurred,
-            expectedRevision=old['revision'],evidence='Synthetic explicit operator receipt and ordinary-use correction'),target=old['account_id'])['id']
+        occurred=datetime.fromisoformat(old['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+        return record('evidence',{'sourceKey': old['source_key'],'kind': old['kind'],'quantity': quantity,'occurredAt': occurred,
+            'expectedRevision': old['revision'],'evidence': 'Synthetic explicit operator receipt and ordinary-use correction'},target=old['account_id'])['id']
     claim_evidence=revised(before['claim']['evidenceId'],'1');receipt_evidence=revised(step['evidenceId'],'1');loss_evidence=revised(use['evidenceId'],'1')
-    body=dict(implementation='gas_operator_quantity_reconciliation_v1',rootClaimId=claim,claims=[dict(claimId=claim,
-        expectedRevision=before['claim']['expectedRevision'],quantity='1',evidenceId=claim_evidence,sourceAllocation=PRESERVE,
-        settlements=[dict(settlementId=step['id'],expectedRevision=step['expectedRevision'],quantity='1',evidenceId=receipt_evidence,
-            sourceObservationId=None,expectedReceiptRevision=receipt['expectedRevision'],expectedConsumptionRevision=None,
-            lotId=None,reservationId=None,sourceAllocation=PRESERVE)])],consumptions=[],
-        cashout=dict(ordering='replay_original_settlement_publication_prefix_v1',adjustmentDueAt=None),
-        evidence='Synthetic complete selected claim, title receipt and ordinary loss closure')
+    body={'implementation': 'gas_operator_quantity_reconciliation_v1','rootClaimId': claim,'claims': [{'claimId': claim,
+        'expectedRevision': before['claim']['expectedRevision'],'quantity': '1','evidenceId': claim_evidence,'sourceAllocation': PRESERVE,
+        'settlements': [{'settlementId': step['id'],'expectedRevision': step['expectedRevision'],'quantity': '1','evidenceId': receipt_evidence,
+            'sourceObservationId': None,'expectedReceiptRevision': receipt['expectedRevision'],'expectedConsumptionRevision': None,
+            'lotId': None,'reservationId': None,'sourceAllocation': PRESERVE}]}],'consumptions': [],
+        'cashout': {'ordering': 'replay_original_settlement_publication_prefix_v1','adjustmentDueAt': None},
+        'evidence': 'Synthetic complete selected claim, title receipt and ordinary loss closure'}
     context=capture('2020-12-23')
     def correct(selection,operation,selected_context=context):return json.loads(call(f"SELECT security.reconcile_gas_operator_quantities("
         f"'{catalog}','{operation}','{packet['accountId']}',{_literal(selection)},'{at}','{selected_context}','{packet['policyId']}',{packet['policyRevision']},false)::text;"))
@@ -41,8 +41,8 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
     except RuntimeError as error:assert 'gas_stock_capacity' in str(error),str(error)
     else:raise AssertionError('A reduced operator title silently resized or omitted its independent surviving loss.')
     assert query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")==publication
-    body['consumptions']=[dict(consumptionId=loss,expectedRevision=use['expectedRevision'],lotId=lot,quantity='1',retracted=False,
-        evidenceId=loss_evidence,reservationId=use['reservation_id'],sourceAllocation=PRESERVE)]
+    body['consumptions']=[{'consumptionId': loss,'expectedRevision': use['expectedRevision'],'lotId': lot,'quantity': '1','retracted': False,
+        'evidenceId': loss_evidence,'reservationId': use['reservation_id'],'sourceAllocation': PRESERVE}]
     operation=str(uuid4());outcome=correct(body,operation)
     assert outcome['changed'] and not outcome['semanticAcknowledgement'] and outcome['cashChanges']==[]
     assert len(outcome['consumptions'])==1
@@ -68,9 +68,9 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
     withdrawn=json.loads(json.dumps(body));chosen=withdrawn['claims'][0];chosen_step=chosen['settlements'][0];chosen_use=withdrawn['consumptions'][0]
     def zero(evidence_id):
         previous=next(row for row in current['evidence'] if row['id']==evidence_id)
-        occurred=datetime.fromisoformat(previous['occurred_at']).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-        return record('evidence',dict(sourceKey=previous['source_key'],kind=previous['kind'],quantity='0',occurredAt=occurred,
-            expectedRevision=previous['revision'],evidence='Synthetic explicit all-zero operator allocation withdrawal'),target=previous['account_id'])['id']
+        occurred=datetime.fromisoformat(previous['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+        return record('evidence',{'sourceKey': previous['source_key'],'kind': previous['kind'],'quantity': '0','occurredAt': occurred,
+            'expectedRevision': previous['revision'],'evidence': 'Synthetic explicit all-zero operator allocation withdrawal'},target=previous['account_id'])['id']
     withdraw='withdraw_all_source_allocations_v1'
     chosen.update(expectedRevision=current['claim']['expectedRevision'],quantity='0',evidenceId=zero(current['claim']['evidenceId']),sourceAllocation=withdraw)
     chosen_step.update(expectedRevision=current['settlements'][0]['expectedRevision'],quantity='0',evidenceId=zero(current['settlements'][0]['evidenceId']),

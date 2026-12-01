@@ -1,5 +1,6 @@
 """Whole-term gas upgrade qualification in the caller's owned database."""
 import re
+
 from assistant_context import check_guard, migration_body
 
 

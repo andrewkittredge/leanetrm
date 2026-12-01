@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Independent native REC forward authority and atomic-admission checks."""
-from uuid import uuid4
 import json
+from uuid import uuid4
+
 from check_reference_editing import main
-from preview_fixture import fixture,trading_fixture,trade_booking
+from preview_fixture import fixture, trade_booking, trading_fixture
 from rec_fixture import extend
 
 
@@ -29,15 +30,15 @@ def run_checks(query,manifest):
     reject('SELECT count(*) FROM trading.rec_forward_instruments;','permission denied')
     print('PASS REC forward storage: absent receipts remain absent and malformed direct booking cannot create facts or access raw tables',flush=True)
     owner=runtime(f"SELECT security.rec_trade_owner('{catalog}');")
-    terms=dict(definitionRevisionId=manifest['revisionId'],assignmentCode='synthetic_rec_2019',productCode='synthetic_rec',
-        vintageFrom='2019-01-01',vintageTo='2020-01-01',deliveryFrom='2021-02-15T00:00:00Z',deliveryTo='2021-02-16T00:00:00Z',
-        quantity='10',physicalDirection='deliver',considerationDirection='receive',
-        consideration=dict(mode='fixed',quoteCode='synthetic_rec_quote',fixedPrice='40',curveCode=None,contractId=None),
-        paymentRule=dict(frequency='monthly',rule='days_after_period_end',days=10,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,
-            adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1'),
-        calendarPolicy=dict(implementation='side_calendar_policy_v1',delivery=dict(applicable=False,calendar=None),
-            observation=dict(applicable=False,calendar=None),payment=dict(applicable=False,calendar=None)),discounting=False)
-    body=dict(context=dict(snapshotId=str(uuid4()),convention='rec_forward_v1',knowledgeMode='current',contextId=None),
+    terms={'definitionRevisionId': manifest['revisionId'],'assignmentCode': 'synthetic_rec_2019','productCode': 'synthetic_rec',
+        'vintageFrom': '2019-01-01','vintageTo': '2020-01-01','deliveryFrom': '2021-02-15T00:00:00Z','deliveryTo': '2021-02-16T00:00:00Z',
+        'quantity': '10','physicalDirection': 'deliver','considerationDirection': 'receive',
+        'consideration': {'mode': 'fixed','quoteCode': 'synthetic_rec_quote','fixedPrice': '40','curveCode': None,'contractId': None},
+        'paymentRule': {'frequency': 'monthly','rule': 'days_after_period_end','days': 10,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,
+            'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'},
+        'calendarPolicy': {'implementation': 'side_calendar_policy_v1','delivery': {'applicable': False,'calendar': None},
+            'observation': {'applicable': False,'calendar': None},'payment': {'applicable': False,'calendar': None}},'discounting': False}
+    body=dict(context={'snapshotId': str(uuid4()),'convention': 'rec_forward_v1','knowledgeMode': 'current','contextId': None},
         operationId=str(uuid4()),tradeId=str(uuid4()),ownerId=owner,bookId='d1000000-0000-0000-0000-000000000001',tradeDate='2020-12-15',**trade_booking(),terms=terms)
     def book():
         text=json.dumps(body).replace("'","''")

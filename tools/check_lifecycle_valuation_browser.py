@@ -2,14 +2,15 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
+from check_physical_option_value import checks, fixture
 from check_reference_editing import main as native_main
-from check_physical_option_value import fixture,checks
 from close_session_fixture import sql_session
-from owned_lifecycle_browser import run as run_browser,build_assets,ROOT
+from owned_lifecycle_browser import ROOT, build_assets
+from owned_lifecycle_browser import run as run_browser
 from owned_process import stop_owned_groups
 from preview_fixture import futures_brokers_sql
 
@@ -68,15 +69,15 @@ def browser_checks(query,manifest,packet,frozen,setup,*,dotnet,browser,children)
     future=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{saved['bookId']}','{primary}',"
         f"'nymex_ng','{saved['contractId']}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
     context=call(f"SELECT security.resolve_operation_context('{catalog}','{saved['at'][:10]}',NULL);")
-    call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=future['tradeId'],bindingId=future['bindingId'],
-        expectedRevision=1,policyId=setup['marginId'],policyRevision=1,contextId=context,asOf=saved['at'],adoption='native_execution_inception_v1'))});")
+    call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({'operationId': str(uuid4()),'tradeId': future['tradeId'],'bindingId': future['bindingId'],
+        'expectedRevision': 1,'policyId': setup['marginId'],'policyRevision': 1,'contextId': context,'asOf': saved['at'],'adoption': 'native_execution_inception_v1'})});")
     policy=query(f"SELECT policy_id::text||'|'||policy_revision::text FROM lifecycle.option_profiles WHERE(catalog_id,trade_id,action,revision)=('{catalog}','{saved['tradeId']}','option.expiry',1);").split('|')
     assert len(policy)==2
-    call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=setup['foreignTradeId'],action='option.expiry',expectedRevision=0,
-        policyId=policy[0],policyRevision=int(policy[1]),marginPolicyId=setup['marginId'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
+    call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal({'operationId': str(uuid4()),'tradeId': setup['foreignTradeId'],'action': 'option.expiry','expectedRevision': 0,
+        'policyId': policy[0],'policyRevision': int(policy[1]),'marginPolicyId': setup['marginId'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'})});")
     close,source_session=record_source(query,manifest,saved,call,['nymex_ng','nymex_on'],[(secondary,'synthetic_inventory')])
-    target=dict(kind='physical',closeId=close,sourceSession=source_session,at=saved['at'],bookId=saved['bookId'],futureTradeIds=[future['tradeId']],
-        optionTradeIds=[saved['tradeId'],setup['foreignTradeId']],sourceFactorCount=2,economicSession='synthetic_physical_option_economic',pricingValue='native_full_economic')
+    target={"kind": 'physical',"closeId": close,"sourceSession": source_session,"at": saved['at'],"bookId": saved['bookId'],"futureTradeIds": [future['tradeId']],
+        "optionTradeIds": [saved['tradeId'],setup['foreignTradeId']],"sourceFactorCount": 2,"economicSession": 'synthetic_physical_option_economic',"pricingValue": 'native_full_economic'}
     run_application(query,manifest,packet,frozen,target,'synthetic_physical_option_worker',dotnet=dotnet,browser=browser,children=children)
 
 
@@ -87,8 +88,8 @@ def cash_browser_checks(query,manifest,packet,frozen,*,dotnet,browser,children):
         f"'futureMarkCurve',future_mark_curve,'expiryCurve',expiry_curve)::text FROM lifecycle.option_profiles WHERE(catalog_id,trade_id,action,revision)=('{catalog}','{saved['tradeId']}','option.expiry',1);"))
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=saved['foreign']['tradeId'],action='option.expiry',expectedRevision=0,**profile))});")
     close,source_session=record_source(query,manifest,saved,call,['ice_cfb','synthetic_cash_option'])
-    target=dict(kind='cash',closeId=close,sourceSession=source_session,at=saved['at'],bookId=saved['bookId'],futureTradeIds=[],
-        optionTradeIds=[saved['tradeId'],saved['foreign']['tradeId']],sourceFactorCount=1,economicSession='synthetic_cash_option_economic',pricingValue='native_full_economic')
+    target={"kind": 'cash',"closeId": close,"sourceSession": source_session,"at": saved['at'],"bookId": saved['bookId'],"futureTradeIds": [],
+        "optionTradeIds": [saved['tradeId'],saved['foreign']['tradeId']],"sourceFactorCount": 1,"economicSession": 'synthetic_cash_option_economic',"pricingValue": 'native_full_economic'}
     run_application(query,manifest,packet,frozen,target,'synthetic_cash_option_worker',dotnet=dotnet,browser=browser,children=children)
 
 
@@ -103,9 +104,11 @@ if __name__=='__main__':
     os.environ['DOTNET']=str(args.dotnet.resolve())
     if not args.no_build:build_assets(args.dotnet.resolve())
     children=[]
-    options=dict(dotnet=args.dotnet.resolve(),browser=args.browser.resolve(),children=children)
+    options={"dotnet": args.dotnet.resolve(),"browser": args.browser.resolve(),"children": children}
     if args.kind=='cash':
-        from check_cash_option_value import fixture as cash_fixture,checks as cash_checks,upgrade_checks
+        from check_cash_option_value import checks as cash_checks
+        from check_cash_option_value import fixture as cash_fixture
+        from check_cash_option_value import upgrade_checks
         native_main(checks=lambda q,m:cash_checks(q,m,economic=True,browser=lambda *values:cash_browser_checks(*values,**options)),
             fixture_factory=cash_fixture,before_migration=upgrade_checks,arguments=['--pg-bin',str(args.pg_bin.resolve())],cleanup_ready=lambda:not children)
     else:

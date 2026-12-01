@@ -1,17 +1,23 @@
 """Saved margin policies and exact native booking adoption in owned PostgreSQL."""
-from copy import deepcopy
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from copy import deepcopy
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main
-from preview_fixture import catalogue_fixture, fixture, trade_booking, trading_fixture, futures_brokers_sql
+from preview_fixture import (
+    catalogue_fixture,
+    fixture,
+    futures_brokers_sql,
+    trade_booking,
+    trading_fixture,
+)
 
 
 def margin_fixture(root):
@@ -140,14 +146,14 @@ def checks(query, manifest):
                              f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{parties},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     trade, binding = booked['tradeId'], booked['bindingId']
     original_context = capture()
-    policy = dict(id=str(uuid4()), definitionRevisionId=manifest['revisionId'], contractId=contract, settlementCurve='future',
-                  referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'], currency='usd',
-                  fromAt='2020-01-01T00:00:00Z', untilAt='2021-01-01T00:00:00Z', opening='include_opening_instant',
-                  increment='0.01', tie='to_even', stage='payment_total', roundingScope='held_binding_difference_payment_total_v1',
-                  implementation='dated_futures_margin_policy_v1',
-                  occurrences=[dict(id=str(uuid4()), at='2020-12-18T16:00:00Z', dueAt='2020-12-19T12:00:00Z', phase='daily'),
-                               dict(id=str(uuid4()), at='2020-12-28T15:30:00Z', dueAt='2020-12-29T12:00:00Z', phase='final')])
-    save = dict(operationId=str(uuid4()), expectedRevision=0, contextId=original_context, asOf='2020-12-18T16:00:00Z', policy=policy)
+    policy = {"id": str(uuid4()), "definitionRevisionId": manifest['revisionId'], "contractId": contract, "settlementCurve": 'future',
+                  "referenceCatalogId": manifest['referenceCatalogId'], "referenceRevisionId": manifest['referenceRevisionId'], "currency": 'usd',
+                  "fromAt": '2020-01-01T00:00:00Z', "untilAt": '2021-01-01T00:00:00Z', "opening": 'include_opening_instant',
+                  "increment": '0.01', "tie": 'to_even', "stage": 'payment_total', "roundingScope": 'held_binding_difference_payment_total_v1',
+                  "implementation": 'dated_futures_margin_policy_v1',
+                  "occurrences": [{"id": str(uuid4()), "at": '2020-12-18T16:00:00Z', "dueAt": '2020-12-19T12:00:00Z', "phase": 'daily'},
+                               {"id": str(uuid4()), "at": '2020-12-28T15:30:00Z', "dueAt": '2020-12-29T12:00:00Z', "phase": 'final'}]}
+    save = {"operationId": str(uuid4()), "expectedRevision": 0, "contextId": original_context, "asOf": '2020-12-18T16:00:00Z', "policy": policy}
 
     def save_policy(body):
         return json.loads(call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(body)})::text;", 'editor'))
@@ -167,9 +173,9 @@ def checks(query, manifest):
     assert restored['revision'] == 1, 'A same-fact save returns the exact existing policy version for explicit selection'
     print('PASS saved margin policy: versioned terms, exact retry and distinct same-fact receipts without duplicate configuration', flush=True)
 
-    request = dict(operationId=str(uuid4()), tradeId=trade, bindingId=binding, expectedRevision=1,
-                   policyId=policy['id'], policyRevision=1, contextId=capture(), asOf='2020-12-18T16:00:00Z',
-                   adoption='native_execution_inception_v1')
+    request = {"operationId": str(uuid4()), "tradeId": trade, "bindingId": binding, "expectedRevision": 1,
+                   "policyId": policy['id'], "policyRevision": 1, "contextId": capture(), "asOf": '2020-12-18T16:00:00Z',
+                   "adoption": 'native_execution_inception_v1'}
 
     def adopt(body):
         return json.loads(call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(body)})::text;"))
@@ -264,19 +270,19 @@ def checks(query, manifest):
     value_context = capture()
     size = Decimal(query(f"SELECT contract_size FROM ref_data.futures_products WHERE(catalog_id,revision_id,code)="
                          f"('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','test_gas_future');"))
-    samples = [dict(contextId=request['contextId'], tradeId=trade, at='2020-12-18T16:40:00Z', available=False, priced=False),
-               dict(contextId=later_context, tradeId=later_trade, at='2020-12-18T16:15:00Z', available=False, priced=False)]
+    samples = [{"contextId": request['contextId'], "tradeId": trade, "at": '2020-12-18T16:40:00Z', "available": False, "priced": False},
+               {"contextId": later_context, "tradeId": later_trade, "at": '2020-12-18T16:15:00Z', "available": False, "priced": False}]
     for selected_trade, lots in ((trade, 2), (later_trade, 3)):
         known = query(f"SELECT k.known_from FROM settlement_data.futures_margin_adoptions a JOIN trading.knowledge_receipts k "
                       "ON(k.catalog_id,k.publication_order)=(a.catalog_id,a.publication_order) "
                       f"WHERE(a.catalog_id,a.trade_id)=('{catalog}','{selected_trade}');")
-        samples.append(dict(contextId=value_context, tradeId=selected_trade, at='2020-12-18T16:40:00Z', available=True,
-                            priced=True, adoptedKnownAt=known, expectedPv=str(Decimal('0.2')*size*lots)))
+        samples.append({"contextId": value_context, "tradeId": selected_trade, "at": '2020-12-18T16:40:00Z', "available": True,
+                            "priced": True, "adoptedKnownAt": known, "expectedPv": str(Decimal('0.2')*size*lots)})
     for sample in samples:
         sample['token'] = issue('risk')
     host = query('SHOW unix_socket_directories;')
     assert Path(host).resolve().name.startswith('oetrm-ref-')
-    packet = dict(manifest=manifest, host=host, samples=samples, observation=observation, contract=contract, executionAt='2020-12-18T16:00:00Z')
+    packet = {"manifest": manifest, "host": host, "samples": samples, "observation": observation, "contract": contract, "executionAt": '2020-12-18T16:00:00Z'}
     path = Path(host)/'margin-adoption-check.json'
     path.write_text(json.dumps(packet))
     path.chmod(0o600)
@@ -284,7 +290,7 @@ def checks(query, manifest):
         path.write_text(json.dumps(packet))
         result = subprocess.run([os.environ.get('DOTNET', 'dotnet'), 'run', '--no-build', '--no-restore', '--project',
                                  'tests/OpenEtrm.Api.Checks', '--', '--futures-margin-adoption', str(path)],
-                                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60)
+                                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=60, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout+result.stderr)
         print(result.stdout.strip(), flush=True)
@@ -309,7 +315,7 @@ def checks(query, manifest):
                     'futures_margin_policy_sealed')
     for bad_count, bad_hash in ((3, None), (2, '0'*64)):
         new_id = str(uuid4())
-        patch = dict(id=new_id, occurrence_count=bad_count)
+        patch = {"id": new_id, "occurrence_count": bad_count}
         if bad_hash is not None:
             patch['terms_hash'] = bad_hash
         # Copy already-admitted, complete input evidence while faulting only the
@@ -442,15 +448,15 @@ def checks(query, manifest):
         # still cannot use the old deferred check to bypass commit admission.
         body = {**body, 'operationId': str(uuid4())}
         before = financial_counts()
-        command_check = dict(profile=profile, kind='policy_save' if operation=='save_futures_margin_policy' else 'adopt', request=body)
+        command_check = {"profile": profile, "kind": 'policy_save' if operation=='save_futures_margin_policy' else 'adopt', "request": body}
         with successor_grants(query, manifest, profile, permission):
             try:
-                managed_check(dict(manifest=manifest,host=host,command={**command_check,'expire':True}))
+                managed_check({"manifest": manifest,"host": host,"command": {**command_check,'expire':True}})
             except RuntimeError as error:
                 managed_failures.append(str(error))
             if financial_counts() != before:
                 managed_failures.append('The owned expired request retained a receipt')
-            managed_check(dict(manifest=manifest,host=host,command={**command_check,'expire':False}))
+            managed_check({"manifest": manifest,"host": host,"command": {**command_check,'expire':False}})
     assert not managed_failures, '\n'.join(managed_failures)
 
     principal = query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")

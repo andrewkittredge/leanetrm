@@ -1,16 +1,16 @@
 """Qualify retained route source membership and exact conservation on stock PostgreSQL."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
 
 from check_reference_editing import main
-from gas_transport_route_fixture import RouteFixture,fixture
 from gas_transport_route_authority import authority
-from gas_transport_route_seals import seals
-from gas_transport_route_future import future_memberships
-from gas_transport_route_numerics import microseconds
 from gas_transport_route_concurrency import concurrency
+from gas_transport_route_fixture import RouteFixture, fixture
+from gas_transport_route_future import future_memberships
 from gas_transport_route_managed import checkpoint
+from gas_transport_route_numerics import microseconds
+from gas_transport_route_seals import seals
 
 
 def refuses(action,code):
@@ -74,8 +74,8 @@ def checks(query,manifest):
     print('PASS source stream exclusivity spans another route and another logical stream of the same route; no foreign owner identities are disclosed.',flush=True)
     # Witness flags, totals, exact identities and full arrays are independently
     # reconstructed by the native counterpart rather than trusted.
-    release=dict(kind='release',routeId=body['routeId'],definitionId=accepted['definitionId'],expectedStateVersion=original['stateVersion'],expectedPreviousId=selected,
-        businessKey=plan['businessKey'],admissionPolicy='explicit_route_membership_release_v1',evidence='Synthetic explicit own-stream release')
+    release={'kind': 'release','routeId': body['routeId'],'definitionId': accepted['definitionId'],'expectedStateVersion': original['stateVersion'],'expectedPreviousId': selected,
+        'businessKey': plan['businessKey'],'admissionPolicy': 'explicit_route_membership_release_v1','evidence': 'Synthetic explicit own-stream release'}
     released=f.route_record(release)
     checkpoint(f,body['routeId'],'released',revision=released['revisionId'])
     available=f.route_read(second_body['routeId']);adopt=f.route_plan(available)
@@ -108,13 +108,13 @@ def checks(query,manifest):
     # Input operands have their own4096-bit envelope, independently of reduced
     # numerical results; a huge equal ratio must not bypass authoring bounds.
     raw=f.route_definition('synthetic_raw_fraction_boundary')
-    raw['segments'][0]['fuelFraction']=dict(n=str(2**4096),d=str(2**4096))
+    raw['segments'][0]['fuelFraction']={'n': str(2**4096),'d': str(2**4096)}
     refuses(lambda:f.route_record(raw),'gas_transport_route_input')
     print('PASS fraction input operands enforce4096-bit limits before reduction.',flush=True)
     boundary=f.route_definition('synthetic_maximum_input_fraction')
-    boundary['segments'][0]['fuelFraction']=dict(n=str(2**4095),d=str(2**4095))
+    boundary['segments'][0]['fuelFraction']={'n': str(2**4095),'d': str(2**4095)}
     assert f.route_record(boundary)['changed']
-    for key,change in [('synthetic_sum_fractions',lambda b:b['segments'][0].update(fuelFraction=dict(n='2',d='3'),lossFraction=dict(n='1',d='2'))),
+    for key,change in [('synthetic_sum_fractions',lambda b:b['segments'][0].update(fuelFraction={'n': '2','d': '3'},lossFraction={'n': '1','d': '2'})),
         ('synthetic_duplicate_segment',lambda b:b['segments'].append(deepcopy(b['segments'][0]))),
         ('synthetic_wrong_join',lambda b:b['segments'][0].update(fromNodeId=b['segments'][1]['fromNodeId'],fromNodeKey=b['segments'][1]['fromNodeKey']))]:
         bad=f.route_definition(key);change(bad)

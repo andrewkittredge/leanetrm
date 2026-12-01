@@ -1,8 +1,8 @@
 """Qualify exact frozen actual carry using only the caller's owned fixture."""
-from copy import deepcopy
-from datetime import datetime,timedelta,timezone
 import json
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
+
 from close_session_fixture import sql_session
 
 
@@ -44,7 +44,7 @@ def run_checks(query,manifest,choices):
     register([pins[0],{**fixed,'inputUse':'variable'}],'pilot_close_inputs')
     register([pins[0],{**fixed,'observationId':preliminary}],'pilot_close_inputs')
     anchor=register(pins)
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     definition={'session':'test_pilot_morning','priorCloseId':anchor,'bookIds':[query(f"SELECT id FROM trading.books WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1")],
         'curveCodes':['future'],'sourceCode':'fixture','seed':17,'leafMoves':[{'curve':'future','maxTicks':7}],
         **{key:values[0]['value'] for key,values in choices['policies'].items()},'valuationPolicy':choices['valuationPolicyChoices'][0]['policy']}

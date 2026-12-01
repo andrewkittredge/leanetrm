@@ -12,7 +12,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
     target[target.index('-d') + 1] = name
     def upgraded(sql):
         result = subprocess.run([str(p) for p in target], input=sql, text=True, capture_output=True,
-                                env=environment, cwd=root, timeout=30)
+                                env=environment, cwd=root, timeout=30, check=False)
         if result.returncode:
             raise AssertionError(result.stderr)
         return result.stdout.strip()
@@ -132,7 +132,7 @@ def run_checks(query, psql, environment, root, fixture, manifest):
         party_json=json.dumps(trade_booking())
         amended=runtime(f"SELECT security.amend_futures_with_parties('{catalog}','{uuid4()}','{result['tradeId']}',1,'d1000000-0000-0000-0000-000000000001','{manifest['revisionId']}','future','{contracts[0]}','2020-12-18T16:00:00Z','2020-12-18T16:00:00Z',NULL,3,2.9,'Synthetic legacy quantity correction','fixed_total_cash_execution_pnl_v1','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,'{party_json}'::jsonb);")
         assert json.loads(amended)['revision']==2
-        rule=lambda days:json.dumps(dict(frequency='monthly',rule='days_after_period_end',days=days,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1'))
+        rule=lambda days:json.dumps({'frequency': 'monthly','rule': 'days_after_period_end','days': days,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'})
         amended_swap=runtime(f"SELECT security.save_swap_with_parties('{catalog}','{uuid4()}','{legacy['tradeId']}',1,'d1000000-0000-0000-0000-000000000001','{manifest['revisionId']}','{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','base_forward','{index}','usd','usd','2021-01-01','2021-02-01','2021-02-18T00:00:00Z','2021-01-01','2021-02-01','2020-12-31T12:00:00Z','2021-03-18T00:00:00Z','monthly_index_price',3,200,-1,false,'2020-12-18T16:00:00Z',NULL,'2020-12-18T16:00:00Z','Synthetic legacy quantity correction','independent_side_financial_swap_v2','{rule(18)}'::jsonb,'{rule(46)}'::jsonb,'test_gas',NULL,NULL,NULL,'{party_json}'::jsonb);")
         assert json.loads(amended_swap)['revision']==2
         assert upgraded("SELECT bool_and(r.trade_date IS NULL) FROM(SELECT trade_date FROM trading.trade_revisions WHERE revision=1 UNION ALL SELECT trade_date FROM trading.swap_trade_revisions WHERE revision=1)r;")=='t'

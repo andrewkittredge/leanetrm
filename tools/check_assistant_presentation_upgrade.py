@@ -1,5 +1,6 @@
 """Presentation runtime upgrade predecessors, inside an owned preview only."""
 import re
+
 from assistant_context import check_guard
 
 

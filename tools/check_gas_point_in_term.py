@@ -1,10 +1,12 @@
 """Location-derived daily and monthly cash in an owned in-term fixture."""
+import json
 from copy import deepcopy
 from decimal import Decimal
-import json
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
-from gas_in_term_fixture import ADMINISTRATOR,POINT,LOCATION,trade
+
+from gas_in_term_fixture import ADMINISTRATOR, LOCATION, POINT, trade
+from preview_client import PreviewClient, initial_frame
+
 
 def run_checks(url,query,manifest,admin_load):
  c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'editor'})

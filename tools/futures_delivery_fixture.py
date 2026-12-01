@@ -14,19 +14,19 @@ def configure(query,manifest,call,capture,*,curve,contract,book,entity,entity_re
         "JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(m.reference_catalog_id,m.reference_revision_id,m.quote_code) "
         f"WHERE(c.catalog_id,c.revision_id,c.id,m.code)=('{catalog}','{manifest['revisionId']}','{contract}','{curve}');"))
     account=str(uuid4())
-    terms=dict(code=account_code,kind='owned_inventory',bookId=book,legalEntityId=entity,legalEntityRevision=entity_revision,
-        counterpartyId=None,counterpartyRevision=None,referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
-        definitionRevisionId=mark_definition_revision_id or manifest['revisionId'],markCurve=mark_curve or curve,markContractId=mark_contract,quantity=source['quantity'],currency=source['currency'],
-        location=source['location'],titlePolicy='explicit_accepted_title_v1',lossPolicy='separate_evidenced_loss_v1',effectiveAt=account_effective_at)
+    terms={'code': account_code,'kind': 'owned_inventory','bookId': book,'legalEntityId': entity,'legalEntityRevision': entity_revision,
+        'counterpartyId': None,'counterpartyRevision': None,'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],
+        'definitionRevisionId': mark_definition_revision_id or manifest['revisionId'],'markCurve': mark_curve or curve,'markContractId': mark_contract,'quantity': source['quantity'],'currency': source['currency'],
+        'location': source['location'],'titlePolicy': 'explicit_accepted_title_v1','lossPolicy': 'separate_evidenced_loss_v1','effectiveAt': account_effective_at}
     call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','account','{account}',{lit(terms)},'{as_of}','{capture()}',NULL,NULL,false);")
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='gas.futures.delivery',mode='manual',
-        fromAt=policy_from,untilAt=policy_until,implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'gas.futures.delivery','mode': 'manual',
+        'fromAt': policy_from,'untilAt': policy_until,'implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(policy)});")
-    profile=dict(id=str(uuid4()),name='Synthetic gas delivery',implementation='gas_future_physical_delivery_v1',definitionRevisionId=manifest['revisionId'],
-        contractId=contract,accountId=account,fromAt=delivery_from,toAt=delivery_to,cashDueAt=cash_due,carrying=carrying,
-        principalIncrement='0.01',principalTie='to_even',principalScope='delivery_cumulative_principal_total_v1',
-        correctionDuePolicy='contractual_principal_due_v1',actionPolicyId=policy['policyId'],actionPolicyRevision=1)
-    request=dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=as_of,profile=profile)
+    profile={'id': str(uuid4()),'name': 'Synthetic gas delivery','implementation': 'gas_future_physical_delivery_v1','definitionRevisionId': manifest['revisionId'],
+        'contractId': contract,'accountId': account,'fromAt': delivery_from,'toAt': delivery_to,'cashDueAt': cash_due,'carrying': carrying,
+        'principalIncrement': '0.01','principalTie': 'to_even','principalScope': 'delivery_cumulative_principal_total_v1',
+        'correctionDuePolicy': 'contractual_principal_due_v1','actionPolicyId': policy['policyId'],'actionPolicyRevision': 1}
+    request={'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': as_of,'profile': profile}
     saved=json.loads(call(f"SELECT settlement_data.save_futures_delivery_profile('{catalog}',{lit(request)})::text;"))
     assert saved['revision']==1
-    return dict(accountId=account,accountTerms=terms,actionPolicy=policy,profile=profile,request=request)
+    return {'accountId': account,'accountTerms': terms,'actionPolicy': policy,'profile': profile,'request': request}

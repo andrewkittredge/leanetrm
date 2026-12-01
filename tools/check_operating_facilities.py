@@ -3,12 +3,12 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,18 +42,18 @@ def run_checks(query, manifest, psql=None, environment=None):
     def literal(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 
-    thermal = dict(minimumOutputMw='2', maximumOutputMw='10', rampUpMwPerHour='10',
-        rampDownMwPerHour='10', startupMaximumOutputMw='5', shutdownMaximumOutputMw='5',
-        minimumUpMinutes=60, minimumDownMinutes=60, startupLeadMinutes=30, maximumStarts=4,
-        consumptionHeatRate='7', consumptionNoLoadFuelPerHour='1', consumptionStartupFuel='2')
-    terms = dict(kind='thermal', definitionCatalogId=catalog, definitionRevisionId=definition,
-        referenceCatalogId=reference, referenceRevisionId=revision, facilityCode='test_facility_a',
-        clockCode='test_utc', intervalMinutes=60, powerQuantityCode='test_power_megawatt',
-        energyQuantityCode='test_power_quantity', fuelQuantityCode='test_gas_quantity',
-        battery=None, thermal=thermal, solar=None,
-        implementation='structured_power_facility_v1')
-    facility = dict(id=str(uuid4()), version=1, effectiveFrom='2020-01-01T00:00:00Z',
-                    effectiveTo='2022-01-01T00:00:00Z', terms=terms)
+    thermal = {'minimumOutputMw': '2', 'maximumOutputMw': '10', 'rampUpMwPerHour': '10',
+        'rampDownMwPerHour': '10', 'startupMaximumOutputMw': '5', 'shutdownMaximumOutputMw': '5',
+        'minimumUpMinutes': 60, 'minimumDownMinutes': 60, 'startupLeadMinutes': 30, 'maximumStarts': 4,
+        'consumptionHeatRate': '7', 'consumptionNoLoadFuelPerHour': '1', 'consumptionStartupFuel': '2'}
+    terms = {'kind': 'thermal', 'definitionCatalogId': catalog, 'definitionRevisionId': definition,
+        'referenceCatalogId': reference, 'referenceRevisionId': revision, 'facilityCode': 'test_facility_a',
+        'clockCode': 'test_utc', 'intervalMinutes': 60, 'powerQuantityCode': 'test_power_megawatt',
+        'energyQuantityCode': 'test_power_quantity', 'fuelQuantityCode': 'test_gas_quantity',
+        'battery': None, 'thermal': thermal, 'solar': None,
+        'implementation': 'structured_power_facility_v1'}
+    facility = {'id': str(uuid4()), 'version': 1, 'effectiveFrom': '2020-01-01T00:00:00Z',
+                    'effectiveTo': '2022-01-01T00:00:00Z', 'terms': terms}
 
     def save(body=facility, request=None, expected=0):
         return (f"SELECT physical.save_power_operating_facility('{catalog}','{request or uuid4()}',"
@@ -168,7 +168,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     for label, mutate in [
         ('unknown physical field', lambda v: v['terms']['thermal'].update(guaranteedHeatRate='8')),
         ('missing physical input', lambda v: v['terms']['thermal'].pop('consumptionHeatRate')),
-        ('inactive variant', lambda v: v['terms'].update(solar=dict(stage='generated'))),
+        ('inactive variant', lambda v: v['terms'].update(solar={'stage': 'generated'})),
         ('unknown envelope field', lambda v: v.update(name='Unretained duplicate master')),
     ]:
         bad = json.loads(json.dumps(facility))
@@ -256,7 +256,7 @@ def run_checks(query, manifest, psql=None, environment=None):
 
     solar = json.loads(json.dumps(facility))
     solar['id'] = str(uuid4())
-    solar['terms'].update(kind='solar', thermal=None, solar=dict(stage='generated'), fuelQuantityCode=None, powerQuantityCode=None)
+    solar['terms'].update(kind='solar', thermal=None, solar={'stage': 'generated'}, fuelQuantityCode=None, powerQuantityCode=None)
     solar_result = json.loads(query(runtime(save(solar))))
     check('solar consumes exact MWh and measurement stage without an unused MW relationship',
           solar_result['facility']['terms']['solar'] == solar['terms']['solar'] and solar_result['facility']['terms']['powerQuantityCode'] is None)
@@ -270,11 +270,11 @@ def run_checks(query, manifest, psql=None, environment=None):
     check('a planned meter deadline without a current consumer cannot enter saved parameters')
     battery = json.loads(json.dumps(facility))
     battery['id'] = str(uuid4())
-    battery['terms'].update(kind='battery', intervalMinutes=5, thermal=None, fuelQuantityCode=None, battery=dict(
-        maximumChargeMw='0', maximumDischargeMw='3', minimumStoredMwh='0', maximumStoredMwh='12',
-        chargeEfficiency='0.9', dischargeEfficiency='0.9', meterBoundary='grid_side_ac',
-        lossPolicy='zero_auxiliary_and_self_discharge', capacityPolicy='fixed', simultaneousPolicy='prohibited',
-        chargingOrigin='grid', throughputPolicy='uncapped', maximumThroughputMwh=None))
+    battery['terms'].update(kind='battery', intervalMinutes=5, thermal=None, fuelQuantityCode=None, battery={
+        'maximumChargeMw': '0', 'maximumDischargeMw': '3', 'minimumStoredMwh': '0', 'maximumStoredMwh': '12',
+        'chargeEfficiency': '0.9', 'dischargeEfficiency': '0.9', 'meterBoundary': 'grid_side_ac',
+        'lossPolicy': 'zero_auxiliary_and_self_discharge', 'capacityPolicy': 'fixed', 'simultaneousPolicy': 'prohibited',
+        'chargingOrigin': 'grid', 'throughputPolicy': 'uncapped', 'maximumThroughputMwh': None})
     battery_result = json.loads(query(runtime(save(battery))))
     check('battery supports a declared one-direction limit without a fabricated charge capability',
           battery_result['facility']['terms']['battery']['maximumChargeMw'] == '0')
@@ -374,7 +374,7 @@ def main():
     safe_to_remove = True
 
     def run(command, **kwargs):
-        return subprocess.run(command, env=environment, text=True, capture_output=True, timeout=60, **kwargs)
+        return subprocess.run(command, env=environment, text=True, capture_output=True, timeout=60, **kwargs, check=False)
 
     try:
         result = run([str(binaries['initdb']), '-D', str(data), '--auth-local=trust', '--auth-host=reject',

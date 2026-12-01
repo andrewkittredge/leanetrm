@@ -2,6 +2,7 @@
 import json
 from copy import deepcopy
 from uuid import uuid4
+
 from synthetic_schedule_stage import copy_stage
 
 

@@ -1,8 +1,9 @@
 """Synthetic selection, temporal visibility and held valuation checks."""
 import json
 from copy import deepcopy
-from uuid import uuid4
 from fractions import Fraction
+from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from native_read_transport import select_context_inputs
 from preview_client import PreviewClient, initial_frame
@@ -66,27 +67,27 @@ def run_checks(url,query,manifest,run_worker):
     assert next(h for h in heads if h['day']=='2021-01-14' and h['kind']=='scheduled')['status']=='withdrawn'
     print('PASS delivery quantity storage: explicit booking policy, replay, linked refusal, native heads and earlier knowledge cutoff',flush=True)
     usage_fee_checks(c,body,after)
-    return dict(tradeId=trade,instrumentId=instrument,snapshotId=after['snapshotId'],tradeReference=query(f"SELECT reference_number FROM trading.trade_references WHERE trade_id='{trade}';"))
+    return {'tradeId': trade,'instrumentId': instrument,'snapshotId': after['snapshotId'],'tradeReference': query(f"SELECT reference_number FROM trading.trade_references WHERE trade_id='{trade}';")}
 
 
 def initial_route_checks(c,context,booked,preview):
     from check_portfolio_risk import VIEW
     trade=booked['tradeId']
-    read=c.call('gas/composition/editor',dict(context=context,tradeId=trade))['valuation']
+    read=c.call('gas/composition/editor',{'context': context,'tradeId': trade})['valuation']
     expected=[Fraction(12800),Fraction(-12000)]
     assert [Fraction(s['presentValue']) for s in preview['sides']]==expected
     assert [Fraction(s['presentValue']) for s in read['sides']]==expected
     assert Fraction(preview['presentValue'])==Fraction(read['presentValue'])==800
     shared={**context,'convention':'trading_workspace_v1'}
-    blotter=c.call('trading/blotter',dict(context=shared,view=VIEW))
+    blotter=c.call('trading/blotter',{'context': shared,'view': VIEW})
     assert Fraction(next(h for h in blotter['holdings'] if h['tradeId']==trade)['presentValue'])==800
     c.call('profile',{'profile':'risk'})
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[trade])
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [trade]}
     catalog=c.call('portfolio/risk/catalog',scope)
     result=c.call('portfolio/risk',{**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},
         'detail':'holdings','convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],
         'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-        'bumps':[dict(factor=f['factor'],size='0.1',convention=catalog['bumpConvention']) for f in catalog['factors'][:16]]})
+        'bumps':[{'factor': f['factor'],'size': '0.1','convention': catalog['bumpConvention']} for f in catalog['factors'][:16]]})
     assert result['factors']
     assert all(Fraction(p['values']['base'])==800 for f in result['factors'] for p in f['positions'])
     c.call('profile',{'profile':'trader'})
@@ -94,10 +95,10 @@ def initial_route_checks(c,context,booked,preview):
 
 
 def legacy_ticket_replay(c,query,manifest,context,body,booked):
-    draft=c.call('tickets/trade',dict(context=context,tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1))['draft']
+    draft=c.call('tickets/trade',{'context': context,'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1})['draft']
     for side in draft['sides']:
         if side['kind']=='physical':del side['values']['quantity_policy']
-    request=dict(context=context,draft=draft,definitionRevisionId=body['definitionRevisionId'],operationId=body['operationId'])
+    request={'context': context,'draft': draft,'definitionRevisionId': body['definitionRevisionId'],'operationId': body['operationId']}
     assert c.call('tickets/book',request)==booked, 'A completed legacy ticket must retain its first outcome'
     changed=deepcopy(request);changed['draft']['sides'][0]['values']['quantity']='1100'
     assert c.call('tickets/book',changed,expected=409)['code']=='gas_conflict', 'Replay must still reach native payload comparison'
@@ -121,7 +122,7 @@ def legacy_ticket_replay(c,query,manifest,context,body,booked):
     assert c.call('tickets/book',other,expected=422)['code']=='ticket_input'
     amendment=deepcopy(request);amendment.update(tradeId=resumed['tradeId'],bindingId=resumed['instrumentId'],expectedRevision=1,
         operationId=str(uuid4()),reason='Synthetic retained price correction',policy='future_gas_composition_replace_v1')
-    amendment['draft']=c.call('tickets/trade',dict(context=context,tradeId=resumed['tradeId'],bindingId=resumed['instrumentId'],revision=1))['draft']
+    amendment['draft']=c.call('tickets/trade',{'context': context,'tradeId': resumed['tradeId'],'bindingId': resumed['instrumentId'],'revision': 1})['draft']
     amendment['draft']['sides'][0]['values']['quantity_policy']='contract'
     amendment['draft']['sides'][1]['values']['cash_price']='3.1'
     amended=c.call('tickets/amend',amendment)
@@ -145,37 +146,37 @@ def upgrade_checks(query,migration):
 
 
 def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obligation,first,record,quantities):
-    from check_portfolio_risk import financial,VIEW
+    from check_portfolio_risk import VIEW, financial
     cat=manifest['catalogId'];trade=booked['tradeId'];binding=booked['instrumentId']
-    def editor(selected=context):return c.call('gas/composition/editor',dict(context=selected,tradeId=trade))['valuation']
-    def selected():return c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='delivery_schedule_valuation_v1'))
+    def editor(selected=context):return c.call('gas/composition/editor',{'context': selected,'tradeId': trade})['valuation']
+    def selected():return c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'delivery_schedule_valuation_v1'})
     value=editor();m=value['measures']
     assert [Fraction(m[k]) for k in ('unrealized','realizedUnsettled','total')]==[380,-6090,-5710],m
-    ticket=c.call('tickets/trade',dict(context=context,tradeId=trade,bindingId=binding,revision=1))
+    ticket=c.call('tickets/trade',{'context': context,'tradeId': trade,'bindingId': binding,'revision': 1})
     assert ticket['measures']==m and ticket['draft']['sides'][0]['values']['quantity_policy']=='delivery_schedule_v1'
     days={r['key']:r for r in ticket['schedule']['rows'] if r['level']=='day'}
     assert [days[d]['cells']['delivery.quantity']['value'] for d in ('2021-01-13','2021-01-14','2021-01-15','2021-01-16')]==['980','1050','900','1000']
     assert 'allocated_final' in days['2021-01-13']['cells']['delivery.quantity']['sources']
     assert days['2021-01-13']['cells']['delivery.quantity']['quantityEvidence'][0]['revisionId']==first['revisionId']
     assert 'contract' in days['2021-01-16']['cells']['delivery.quantity']['sources']
-    old=c.call('gas/composition/editor',dict(context=context,tradeId=legacy['tradeId']))['valuation']['measures']
+    old=c.call('gas/composition/editor',{'context': context,'tradeId': legacy['tradeId']})['valuation']['measures']
     assert [Fraction(old[k]) for k in ('unrealized','realizedUnsettled','total')]==[400,-6000,-5600],old
     # Blotter and retained instrument evaluations share the same selected held state.
     shared={**context,'convention':'trading_workspace_v1'}
-    blotter=c.call('trading/blotter',dict(context=shared,view=VIEW))
+    blotter=c.call('trading/blotter',{'context': shared,'view': VIEW})
     assert Fraction(next(h for h in blotter['holdings'] if h['tradeId']==trade)['presentValue'])==-5710
     c.call('profile',{'profile':'risk'})
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[trade])
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [trade]}
     catalog=c.call('portfolio/risk/catalog',scope)
     request={**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
              'convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-             'bumps':[dict(factor=f['factor'],size='0.1',convention=catalog['bumpConvention']) for f in catalog['factors'][:16]]}
+             'bumps':[{'factor': f['factor'],'size': '0.1','convention': catalog['bumpConvention']} for f in catalog['factors'][:16]]}
     result=c.call('portfolio/risk',request)
     assert result['factors'],result
     for f in result['factors']:
         position=f['positions'][0]
         assert Fraction(position['values']['base'])==-5710 and Fraction(position['values']['up'])==-5520 and Fraction(position['values']['delta'])==1900 and Fraction(position['components']['realizedUnsettled']['up'])==-6090,position
-    job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))
+    job=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})
     c.call('profile',{'profile':'trader'})
     correction=record('2021-01-14','allocated','1020','final')
     assert Fraction(editor()['measures']['realizedUnsettled'])==-6000
@@ -195,18 +196,18 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
     def facility(command,at='2021-01-15T08:00:00Z'):
         payload=json.dumps(command).replace("'","''")
         return json.loads(runtime_query(query,manifest,f"SELECT security.resolve_operation_context('{cat}','2021-01-15',NULL);SELECT security.record_facility_quantity_command('{cat}','{uuid4()}','{payload}'::jsonb,'{at}');").splitlines()[-1])
-    ledger=facility(dict(kind='create',obligationId=obligation,day='2021-01-13',facility=body['physicalSides'][0]['deliveryPoint']))['ledgerId']
-    source=facility(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='1000',evidence='Synthetic facility total'))['revisionId']
+    ledger=facility({'kind': 'create','obligationId': obligation,'day': '2021-01-13','facility': body['physicalSides'][0]['deliveryPoint']})['ledgerId']
+    source=facility({'kind': 'source','ledgerId': ledger,'expectedPreviousId': None,'quantity': '1000','evidence': 'Synthetic facility total'})['revisionId']
     plan=None;adoption=None
     def adopt(amount,at='2021-01-15T08:00:00Z'):
         nonlocal plan,adoption
-        plan=facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=plan,sourceRevisionId=source,evidence='Synthetic allocation plan',
-                          allocations=[dict(obligationId=obligation,tradeRevision=1,quantity=amount)]),at)['revisionId']
-        adoption=facility(dict(kind='adopt',ledgerId=ledger,planRevisionId=plan,sourceRevisionId=source,expectedPreviousId=adoption,evidence='Synthetic accepted allocation'),at)['adoptionId']
+        plan=facility({'kind': 'allocate','ledgerId': ledger,'expectedPreviousId': plan,'sourceRevisionId': source,'evidence': 'Synthetic allocation plan',
+                          'allocations': [{'obligationId': obligation,'tradeRevision': 1,'quantity': amount}]},at)['revisionId']
+        adoption=facility({'kind': 'adopt','ledgerId': ledger,'planRevisionId': plan,'sourceRevisionId': source,'expectedPreviousId': adoption,'evidence': 'Synthetic accepted allocation'},at)['adoptionId']
     adopt('975')
-    assert c.call('gas/composition/editor',dict(context=context,tradeId=trade),expected=422)['code']=='gas_quantity_selection'
-    assert c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='delivery_schedule_valuation_v1'),expected=422)['code']=='gas_quantity_selection'
-    rows=c.call('trading/blotter',dict(context=shared,view=VIEW))['holdings']
+    assert c.call('gas/composition/editor',{'context': context,'tradeId': trade},expected=422)['code']=='gas_quantity_selection'
+    assert c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'delivery_schedule_valuation_v1'},expected=422)['code']=='gas_quantity_selection'
+    rows=c.call('trading/blotter',{'context': shared,'view': VIEW})['holdings']
     refused=next(h for h in rows if h['tradeId']==trade)
     assert refused['presentValue'] is None and 'gas_quantity_selection' in json.dumps(refused),refused
     assert next(h for h in rows if h['tradeId']==legacy['tradeId'])['presentValue'] is not None
@@ -215,7 +216,7 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
     assert c.call('portfolio/risk/catalog',scope,expected=422)['code']=='gas_quantity_selection'
     blocked_request={**request,'context':{**shared,'knowledgeMode':'retained','contextId':conflict_context['contextId']}}
     assert c.call('portfolio/risk',blocked_request,expected=422)['code']=='gas_quantity_selection'
-    blocked=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=blocked_request),expected=(200,422))
+    blocked=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': blocked_request},expected=(200,422))
     if c.last_status==200:
         run_worker();failed=c.call('portfolio/risk/jobs/'+blocked['id'])
         assert failed['state']=='failed' and failed['errorCode']=='gas_quantity_selection',failed
@@ -227,7 +228,7 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
     withdrawn=record('2021-01-13','allocated',None,'withdrawn',first['revisionId'])
     assert selected()['rows'][0]['selected']=={'numerator':'980','denominator':'1'}
     assert Fraction(editor()['measures']['realizedUnsettled'])==-6000
-    adoption=facility(dict(kind='retract_adoption',ledgerId=ledger,planRevisionId=plan,sourceRevisionId=source,expectedPreviousId=adoption,evidence='Synthetic acceptance withdrawal'))['adoptionId']
+    adoption=facility({'kind': 'retract_adoption','ledgerId': ledger,'planRevisionId': plan,'sourceRevisionId': source,'expectedPreviousId': adoption,'evidence': 'Synthetic acceptance withdrawal'})['adoptionId']
     assert selected()['rows'][0]['selected']=={'numerator':'1000','denominator':'1'},'Withdrawal must not revive the prior manual allocation'
     # Known later-effective adoption is excluded at the earlier financial instant.
     adopt('900','2021-01-15T20:00:00Z')
@@ -238,8 +239,8 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
     print('PASS adopted allocations: conflict refuses the complete valuation, equal ranks retain both references, independent withdrawals and financial business-time admission',flush=True)
 
     # Payment remains a recorded fact when both ended quantities correct to zero.
-    payment=dict(operationId=str(uuid4()),tradeId=trade,expectedRevision=1,slot=1,businessKey='synthetic-selected-remittance',
-                 paidAt='2021-01-15T07:00:00Z',currency='usd',amount='-2940',allocations=[dict(occurrence=0,amount='-2940')])
+    payment={'operationId': str(uuid4()),'tradeId': trade,'expectedRevision': 1,'slot': 1,'businessKey': 'synthetic-selected-remittance',
+                 'paidAt': '2021-01-15T07:00:00Z','currency': 'usd','amount': '-2940','allocations': [{'occurrence': 0,'amount': '-2940'}]}
     command=f"SELECT security.record_gas_cash_payment('{cat}','{json.dumps(payment)}'::jsonb,'2021-01-15T08:00:00Z');"
     paid=runtime_query(query,manifest,command)
     assert runtime_query(query,manifest,command)==paid
@@ -247,8 +248,8 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
     record('2021-01-14','allocated','0','final',correction['revisionId'])
     zero=editor()['measures']
     assert [Fraction(zero[k]) for k in ('unrealized','realizedUnsettled','total')]==[380,2940,3320],zero
-    position=dict(context=shared,tradeId=trade,bindingId=binding,revision=1,instrumentType='physical_gas')
-    row=c.call('trading/side-schedules',dict(position=position,sideSlot=1,contribution=None,offset=0,limit=128))['page']['rows'][0]
+    position={'context': shared,'tradeId': trade,'bindingId': binding,'revision': 1,'instrumentType': 'physical_gas'}
+    row=c.call('trading/side-schedules',{'position': position,'sideSlot': 1,'contribution': None,'offset': 0,'limit': 128})['page']['rows'][0]
     assert (row['lifecycle']['cash'],row['accrued'],row['paid'],row['outstanding'])==('Overpaid','0','-2940','2940'),row
     c.select_inputs(catalog['context'])
     assert Fraction(editor(historical)['measures']['realizedUnsettled'])==-6090
@@ -257,7 +258,7 @@ def valuation_checks(c,query,manifest,run_worker,context,body,booked,legacy,obli
 
 def worker_scope_checks(c,query,manifest,request,booked,legacy):
     cat=manifest['catalogId'];trade=booked['tradeId'];binding=booked['instrumentId']
-    job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))
+    job=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})
     engine=query(f"SELECT request->>'engineVersion' FROM risk.jobs WHERE id='{job['id']}';")
     claim=json.loads(query(f"SET SESSION AUTHORIZATION preview_risk_worker;SELECT risk.claim(120,'{engine}');"))
     assert claim['jobId']==job['id'],claim
@@ -287,11 +288,11 @@ def worker_scope_checks(c,query,manifest,request,booked,legacy):
 def usage_fee_checks(c,body,context):
     fee=deepcopy(body);fee['operationId']=str(uuid4());fee['cashSides'].append({**fee['cashSides'][0],'code':'usage','role':'fee','share':'1','price':None,'tariffCode':'synthetic_gas_usage_a'})
     booked=c.call('gas/composition/book',fee);trade=booked['tradeId']
-    obligation=c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    obligation=c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
     for day,kind,status,quantity in [('2021-01-13','allocated','final','980'),('2021-01-14','scheduled','provisional','1050'),('2021-01-15','scheduled','provisional','900')]:
-        c.call('gas/quantities/record',dict(context=context,tradeId=trade,expectedRevision=1,operationId=str(uuid4()),obligationId=obligation,
-            day=day,kind=kind,status=status,quantity=quantity,evidence='Synthetic usage basis',expectedPreviousId=None))
-    value=c.call('gas/composition/editor',dict(context=context,tradeId=trade))['valuation']
+        c.call('gas/quantities/record',{'context': context,'tradeId': trade,'expectedRevision': 1,'operationId': str(uuid4()),'obligationId': obligation,
+            'day': day,'kind': kind,'status': status,'quantity': quantity,'evidence': 'Synthetic usage basis','expectedPreviousId': None})
+    value=c.call('gas/composition/editor',{'context': context,'tradeId': trade})['valuation']
     assert [Fraction(value['measures'][k]) for k in ('unrealized','realizedUnsettled','total')]==[152,Fraction('-6333.6'),Fraction('-6181.6')],value['measures']
     usage=next(s for s in value['sides'] if s['code']=='usage')
     assert Fraction(int(usage['quantity']['numerator']),int(usage['quantity']['denominator']))==3930

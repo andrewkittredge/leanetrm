@@ -1,6 +1,7 @@
 """A display rename must remain usable with a populated futures reference catalog."""
 import json
 from uuid import uuid4
+
 from check_reference_editing import main
 
 

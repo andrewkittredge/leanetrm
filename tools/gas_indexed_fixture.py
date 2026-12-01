@@ -1,7 +1,8 @@
 """Synthetic monthly physical marks and varying daily index projections for checks."""
 from datetime import date, timedelta
 from decimal import Decimal
-from preview_fixture import CAT, REV, R, M, identity
+
+from preview_fixture import CAT, REV, M, R, identity
 
 
 def add_fixture(reference, market, security, manifest):

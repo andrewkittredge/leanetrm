@@ -1,12 +1,12 @@
 """Gateway rendering checks; live routing uses the explicit owned nginx command."""
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from check_public_routes import render_template
+from gateway_configuration import render_template
 
 
 class PublicRouteRendering(unittest.TestCase):
@@ -70,7 +70,7 @@ class PublicRouteRendering(unittest.TestCase):
             sentinel.chmod(0o700)
             command = Path(__file__).resolve().parents[1] / 'tools/check_public_routes.py'
             result = subprocess.run([sys.executable, '-O', str(command), '--nginx', str(sentinel)],
-                                    capture_output=True, text=True, timeout=20)
+                                    capture_output=True, text=True, timeout=20, check=False)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('Assertion-enabled Python is required', result.stderr)
             self.assertFalse(Path(str(sentinel) + '.started').exists(), 'Optimized verification must never execute nginx.')

@@ -1,12 +1,13 @@
 """Qualify Blotter close-out drafts against real isolated bookings and recorded settlement."""
-from synthetic_side_calendars import all_dates_policy
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
+
+from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
 from preview_client import PreviewClient
-from lifecycle_swap_client import LifecycleSwapClient,SYNTHETIC_SWAP_REVIEW
-from preview_fixture import CAT, R, REV, identity, trade_booking, futures_brokers
+from preview_fixture import CAT, REV, R, futures_brokers, identity, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 # A close after the January and February monthly index fixings, before March's: two periods can then be settled.
 FEBRUARY='2021-02-01T08:00:00Z'
@@ -126,8 +127,8 @@ def run_checks(url,query,dotnet,owned_root,environment):
         assert removed,'The booking close pins no price of '+what
         return {**booking,'id':str(uuid4()),'originCloseId':None,'close':None,'observationIds':[o for o in booking['observationIds'] if o not in removed]}
     # March of the forward curve and of each curve it is built from.
-    march=(f"SELECT m.contract_id FROM market_data.curve_members m JOIN market_data.contracts k ON(k.catalog_id,k.revision_id,k.id)=(m.catalog_id,m.revision_id,m.contract_id) "
-           f"WHERE m.curve_code IN ('base_forward','future','bridge_basis') AND k.delivery_from='2021-03-01'")
+    march=("SELECT m.contract_id FROM market_data.curve_members m JOIN market_data.contracts k ON(k.catalog_id,k.revision_id,k.id)=(m.catalog_id,m.revision_id,m.contract_id) "
+           "WHERE m.curve_code IN ('base_forward','future','bridge_basis') AND k.delivery_from='2021-03-01'")
     fixture={'workingOrigins':{'unpriced':'booking','swapUnpriced':'booking'},'frames':{'booking':booking,'february':february,'unpriced':without(f"'{contract['id']}'",'the future contract'),'swapUnpriced':without(march,'the March forward')},
              'earlierContext':earlier,'unsettledContext':unsettled,
              'positions':{'future':position(future,definitionRevisionId=contract['definitionRevisionId'],contractId=contract['id'],curve=contract['curve'],mark=future_row['mark'],

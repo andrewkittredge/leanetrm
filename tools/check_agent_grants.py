@@ -7,7 +7,19 @@ import subprocess
 import threading
 from datetime import datetime, timedelta
 from uuid import uuid4
-from assistant_context import ADMINISTRATOR_ROLE, ISSUER, WINDOW, Contexts, check_guard, expect, holding, migration_body, refused, waiting
+
+from assistant_context import (
+    ADMINISTRATOR_ROLE,
+    ISSUER,
+    WINDOW,
+    Contexts,
+    check_guard,
+    expect,
+    holding,
+    migration_body,
+    refused,
+    waiting,
+)
 from assistant_fixture import AGENTS, Fixture
 from preview_client import PreviewClient
 

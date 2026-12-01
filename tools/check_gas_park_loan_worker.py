@@ -1,9 +1,9 @@
 """Qualify actual frozen-clock service PRICE jobs on disposable stock PostgreSQL."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main
@@ -39,26 +39,26 @@ def checks(query, manifest):
     connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2')
     connection.chmod(0o600)
     config = directory / 'service-price-worker.json'
-    config.write_text(json.dumps(dict(connectionFile=str(connection), leaseSeconds=30, pollSeconds=1, timeoutSeconds=60)))
+    config.write_text(json.dumps({'connectionFile': str(connection), 'leaseSeconds': 30, 'pollSeconds': 1, 'timeoutSeconds': 60}))
     config.chmod(0o600)
 
     def managed(path, verify=False):
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.Checks.dll'),
             '--gas-park-loan-worker-verify' if verify else '--gas-park-loan-worker-submit', str(path)],
-            cwd=ROOT, capture_output=True, text=True, timeout=120)
+            cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         print(result.stdout.strip(), flush=True)
         return json.loads(path.with_suffix('.price-worker.json').read_text())
 
     def submit(booked, book, exposure, fee, components, label, native=True, selected_trade=False):
-        packet = dict(host=str(directory), manifest=manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
-            bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-            expectedBase=str(exposure * 3 + fee), expectedUp=str(exposure * 4 + fee), expectedDown=str(exposure * 2 + fee),
-            expectedServiceComponents=components, checkpoint=label, nativeOwnership=native, selectedTrade=selected_trade)
+        packet = {'host': str(directory), 'manifest': manifest, 'at': f.at, 'businessDate': f.day, 'contextId': f.capture(),
+            'bookId': book, 'tradeId': booked['tradeId'], 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+            'expectedBase': str(exposure * 3 + fee), 'expectedUp': str(exposure * 4 + fee), 'expectedDown': str(exposure * 2 + fee),
+            'expectedServiceComponents': components, 'checkpoint': label, 'nativeOwnership': native, 'selectedTrade': selected_trade}
         native_holdings = f.holdings(book, context=packet['contextId'])
-        packet['expectedNativePositions'] = [dict(ownerId=row['id'], bindingId=row['id']) for row in native_holdings['positions']] + [
-            dict(ownerId=row['position_id'], bindingId=row['id']) for key in ['fees', 'deliveryCash'] for row in native_holdings[key]]
+        packet['expectedNativePositions'] = [{'ownerId': row['id'], 'bindingId': row['id']} for row in native_holdings['positions']] + [
+            {'ownerId': row['position_id'], 'bindingId': row['id']} for key in ['fees', 'deliveryCash'] for row in native_holdings[key]]
         path = directory / (label + '.json')
         path.write_text(json.dumps(packet)); path.chmod(0o600)
         saved = managed(path)
@@ -66,9 +66,9 @@ def checks(query, manifest):
             'A retained service requires current original-actor and worker gas authority even before native holdings exist.'
         if not native:
             retained_request = json.loads(query(f"SELECT request::text FROM risk.jobs WHERE id='{saved['id']}';"))
-            for change in [dict(context_id=booked['beforeContextId']),
-                           dict(request={**retained_request, 'bookIds': ['d1000000-0000-0000-0000-000000000001']}),
-                           dict(request={**retained_request, 'tradeIds': [str(uuid4())]})]:
+            for change in [{'context_id': booked['beforeContextId']},
+                           {'request': {**retained_request, 'bookIds': ['d1000000-0000-0000-0000-000000000001']}},
+                           {'request': {**retained_request, 'tradeIds': [str(uuid4())]}}]:
                 assert query(f"SELECT NOT risk.needs_gas(jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal(change)})) "
                     f"FROM risk.jobs j WHERE id='{saved['id']}';") == 't', 'Service discovery escaped its source-known book/trade scope.'
         return path, saved
@@ -77,12 +77,12 @@ def checks(query, manifest):
         counts = query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_loan_commands),(SELECT count(*) FROM trading.gas_owned_commands))::text;")
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.dll'), '--risk-worker', 'once'], cwd=ROOT,
-            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90)
+            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         actual = json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        assert actual['state'] == 'completed' and actual['result'] == saved['report'], dict(state=actual['state'], error=actual['error'],
-            differencePaths=differences(saved['report'], actual['result'])[:12], workerDiagnostics=result.stdout + result.stderr)
+        assert actual['state'] == 'completed' and actual['result'] == saved['report'], {'state': actual['state'], 'error': actual['error'],
+            'differencePaths': differences(saved['report'], actual['result'])[:12], 'workerDiagnostics': result.stdout + result.stderr}
         managed(path, True)
         assert counts == query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_loan_commands),(SELECT count(*) FROM trading.gas_owned_commands))::text;")
@@ -197,15 +197,15 @@ def checks(query, manifest):
                     f.bind(account, action)
         fee = -12 if perspective == 'customer' else 12
         f.at = '2020-12-19T16:00:00Z'; f.day = '2020-12-19'
-        body = dict(operationId=str(uuid4()), profile='physical_gas_park_loan_v1', convention='physical_gas_fixed_quantity_v4',
-            knowledgeMode='current', contextId=f.capture(), snapshotId=str(uuid4()), bookId=book,
-            definitionRevisionId=manifest['revisionId'], legalEntityId=f.entity, legalEntityRevision=1,
-            counterpartyId=f.party, counterpartyRevision=1, ownedAccountId=owned, claimAccountId=claim,
-            serviceKind=kind, perspective=perspective, quantity='720', advanceAt='2020-12-20T10:00:00Z',
-            returnAt='2020-12-21T12:00:00Z', fixedFeeAmount=str(fee), feeDirection='pay' if fee < 0 else 'receive',
-            feeDueAt='2020-12-22T12:00:00Z', titlePolicy='fungible_gas_title_transfer_return_v1',
-            returnPolicy='same_quantity_partial_returns_v1', returnTiming='accepted_advance_then_returns_v1',
-            carrying='nominal_mark_v1')
+        body = {'operationId': str(uuid4()), 'profile': 'physical_gas_park_loan_v1', 'convention': 'physical_gas_fixed_quantity_v4',
+            'knowledgeMode': 'current', 'contextId': f.capture(), 'snapshotId': str(uuid4()), 'bookId': book,
+            'definitionRevisionId': manifest['revisionId'], 'legalEntityId': f.entity, 'legalEntityRevision': 1,
+            'counterpartyId': f.party, 'counterpartyRevision': 1, 'ownedAccountId': owned, 'claimAccountId': claim,
+            'serviceKind': kind, 'perspective': perspective, 'quantity': '720', 'advanceAt': '2020-12-20T10:00:00Z',
+            'returnAt': '2020-12-21T12:00:00Z', 'fixedFeeAmount': str(fee), 'feeDirection': 'pay' if fee < 0 else 'receive',
+            'feeDueAt': '2020-12-22T12:00:00Z', 'titlePolicy': 'fungible_gas_title_transfer_return_v1',
+            'returnPolicy': 'same_quantity_partial_returns_v1', 'returnTiming': 'accepted_advance_then_returns_v1',
+            'carrying': 'nominal_mark_v1'}
         booked = json.loads(f.call(f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(body)},'{f.at}')::text;"))
         booked['beforeContextId'] = body['contextId']
         f.at = '2020-12-20T16:00:00Z'; f.day = '2020-12-20'
@@ -223,8 +223,8 @@ def checks(query, manifest):
             evidence = f.evidence(owned, label + '_funding', 'title_receipt', '720', '2020-12-19T08:00:00Z')
             policy = query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)="
                 f"('{f.catalog}','{owned}','gas.owned.receive_title') ORDER BY revision DESC LIMIT 1;")
-            lot = f.native(owned, 'receive_title', dict(evidenceId=evidence, quantity='720', titleAt='2020-12-19T08:00:00Z',
-                availableAt='2020-12-19T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=policy)['id']
+            lot = f.native(owned, 'receive_title', {'evidenceId': evidence, 'quantity': '720', 'titleAt': '2020-12-19T08:00:00Z',
+                'availableAt': '2020-12-19T08:00:00Z', 'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=policy)['id']
         else:
             lot = None
         agreement = f.evidence(owned, label + '_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z')
@@ -233,8 +233,8 @@ def checks(query, manifest):
         selected = f.capture()
         state = json.loads(f.call(f"SELECT security.use_market_context('{f.catalog}','{selected}');SELECT security.use_trading_context('{f.catalog}','{f.at}');"
             f"SELECT security.read_gas_park_loan('{f.catalog}','{booked['tradeId']}','{selected}','{f.at}')::text;"))
-        action = dict(expectedVersion=state['stateVersion'], agreementEvidenceId=agreement, evidenceId=title,
-            claimEvidenceId=claim_evidence, lotId=lot, reservationId=None, effectiveAt='2020-12-20T10:00:00Z')
+        action = {'expectedVersion': state['stateVersion'], 'agreementEvidenceId': agreement, 'evidenceId': title,
+            'claimEvidenceId': claim_evidence, 'lotId': lot, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'}
         f.call(f"SELECT security.record_gas_park_loan('{f.catalog}','{uuid4()}','{booked['tradeId']}','advance',"
             f"{literal(action)},'{f.at}','{selected}',false);")
         # A later accepted handoff cannot enter the earlier job's source context.
@@ -253,7 +253,7 @@ def checks(query, manifest):
 if __name__ == '__main__':
     if not os.environ.get('DOTNET'):
         raise ValueError('Set DOTNET to the installed SDK executable; actual managed workers are required.')
-    built = subprocess.run([os.environ['DOTNET'], 'build', 'tests/OpenEtrm.Api.Checks'], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    built = subprocess.run([os.environ['DOTNET'], 'build', 'tests/OpenEtrm.Api.Checks'], cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
     if built.returncode:
         raise RuntimeError(built.stdout + built.stderr)
     main(checks=checks, fixture_factory=fixture)

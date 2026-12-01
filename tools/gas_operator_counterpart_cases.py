@@ -1,7 +1,7 @@
 """Independent operator title and debt counterpart corrections."""
-from datetime import datetime,timezone
-from decimal import Decimal
 import json
+from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import uuid4
 
 PRESERVE='preserve_unallocated_source_quantity_v1'
@@ -13,22 +13,22 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
         claim=case['claimId'];before_context=capture();source=read(claim,before_context)
         assert len(source['settlements'])==1
         step=source['settlements'][0];positive=step['receiptLotId'] is not None
-        original_quantity=Decimal('10') if positive else Decimal('2')
-        revised=Decimal('9') if positive else Decimal('1.5')
+        original_quantity=Decimal(10) if positive else Decimal(2)
+        revised=Decimal(9) if positive else Decimal('1.5')
         assert Decimal(step['quantity'])==original_quantity
         old_evidence=next(row for row in source['evidence'] if row['id']==step['evidenceId'])
         assert old_evidence['capturedHead']
         source_quantity=Decimal(old_evidence['quantity'])
         revised_source=(abs(source_quantity)-(original_quantity-revised))*(1 if source_quantity>=0 else -1)
-        occurred=datetime.fromisoformat(old_evidence['occurred_at']).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-        evidence=record('evidence',dict(sourceKey=old_evidence['source_key'],kind=old_evidence['kind'],quantity=str(revised_source),occurredAt=occurred,
-            expectedRevision=old_evidence['revision'],evidence='Synthetic explicit operator counterpart source correction'),target=old_evidence['account_id'])['id']
+        occurred=datetime.fromisoformat(old_evidence['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+        evidence=record('evidence',{'sourceKey': old_evidence['source_key'],'kind': old_evidence['kind'],'quantity': str(revised_source),'occurredAt': occurred,
+            'expectedRevision': old_evidence['revision'],'evidence': 'Synthetic explicit operator counterpart source correction'},target=old_evidence['account_id'])['id']
         claim_quantity=source['claim']['quantity'];claim_evidence=source['claim']['evidenceId']
         if positive:
             statement=next(row for row in source['evidence'] if row['id']==claim_evidence)
-            when=datetime.fromisoformat(statement['occurred_at']).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-            claim_evidence=record('evidence',dict(sourceKey=statement['source_key'],kind=statement['kind'],quantity=str(Decimal(statement['quantity'])-1),
-                occurredAt=when,expectedRevision=statement['revision'],evidence='Synthetic revised operator entitlement with exact title counterpart'),target=statement['account_id'])['id']
+            when=datetime.fromisoformat(statement['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+            claim_evidence=record('evidence',{'sourceKey': statement['source_key'],'kind': statement['kind'],'quantity': str(Decimal(statement['quantity'])-1),
+                'occurredAt': when,'expectedRevision': statement['revision'],'evidence': 'Synthetic revised operator entitlement with exact title counterpart'},target=statement['account_id'])['id']
             claim_quantity='9'
         receipt=next((row for row in source['positions'] if row['id']==step['receiptLotId']),None)
         used=next((row for row in source['consumptions'] if row['id']==step['consumptionId']),None)
@@ -37,18 +37,18 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
             "SELECT '"+table+"'::text name,(SELECT md5(coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id),'[]')::text) FROM trading."+table+f" x WHERE x.catalog_id='{catalog}') digest"
             for table in ['gas_owned_positions','gas_owned_consumptions','gas_owned_claim_settlements','gas_owned_fees','gas_owned_fee_payments'])+")s;")
         original=state();pub=int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))
-        body=dict(implementation='gas_operator_quantity_reconciliation_v1',rootClaimId=claim,claims=[dict(claimId=claim,
-            expectedRevision=source['claim']['expectedRevision'],quantity=claim_quantity,evidenceId=claim_evidence,sourceAllocation=PRESERVE,
-            settlements=[dict(settlementId=step['id'],expectedRevision=step['expectedRevision'],quantity=str(revised),evidenceId=evidence,
-                sourceObservationId=None,expectedReceiptRevision=receipt['expectedRevision'] if positive else None,
-                expectedConsumptionRevision=used['expectedRevision'] if not positive else None,lotId=used['lotId'] if not positive else None,
-                reservationId=used['reservation_id'] if not positive else None,sourceAllocation=PRESERVE)])],consumptions=[],cashout=dict(ordering='replay_original_settlement_publication_prefix_v1',adjustmentDueAt=None),
-            evidence='Synthetic complete exact operator title or debt counterpart correction')
+        body={'implementation': 'gas_operator_quantity_reconciliation_v1','rootClaimId': claim,'claims': [{'claimId': claim,
+            'expectedRevision': source['claim']['expectedRevision'],'quantity': claim_quantity,'evidenceId': claim_evidence,'sourceAllocation': PRESERVE,
+            'settlements': [{'settlementId': step['id'],'expectedRevision': step['expectedRevision'],'quantity': str(revised),'evidenceId': evidence,
+                'sourceObservationId': None,'expectedReceiptRevision': receipt['expectedRevision'] if positive else None,
+                'expectedConsumptionRevision': used['expectedRevision'] if not positive else None,'lotId': used['lotId'] if not positive else None,
+                'reservationId': used['reservation_id'] if not positive else None,'sourceAllocation': PRESERVE}]}],'consumptions': [],'cashout': {'ordering': 'replay_original_settlement_publication_prefix_v1','adjustmentDueAt': None},
+            'evidence': 'Synthetic complete exact operator title or debt counterpart correction'}
         operation=str(uuid4());context=capture();outcome=amend(body,operation,context)
         assert outcome['changed'] and not outcome['semanticAcknowledgement'] and outcome['cashChanges']==[]
         current_context=capture();current=read(claim,current_context);assert current['claim']['expectedRevision']==(2 if positive else source['claim']['expectedRevision'])
         assert current['claim']['quantity']==claim_quantity and current['claim']['evidenceId']==claim_evidence
-        assert Decimal(current['claim']['remainingQuantity'])==(Decimal('0') if positive else Decimal('-1.5'))
+        assert Decimal(current['claim']['remainingQuantity'])==(Decimal(0) if positive else Decimal('-1.5'))
         current_step=current['settlements'][0]
         assert current_step['id']==step['id'] and current_step['expectedRevision']==2 and Decimal(current_step['quantity'])==revised
         assert current_step['receiptLotId']==step['receiptLotId'] and current_step['consumptionId']==step['consumptionId']
@@ -108,10 +108,10 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
         assert int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))==pub+1
         retained=read(claim,capture());assert retained['settlements'][0]['expectedRevision']==2 and Decimal(retained['settlements'][0]['quantity'])==revised
         assert state()==original
-        results.append(dict(claimId=claim,accountId=source['accountId'],settlementId=step['id'],receiptLotId=step['receiptLotId'],
-            consumptionId=step['consumptionId'],fundingLotId=used['lotId'] if used else None,
-            lossIds=[row['id'] for row in source['consumptions'] if row['kind']=='loss' and row['lotId']==step['receiptLotId']],
-            originalContextId=before_context,currentContextId=current_context,asOf=packet['at'],body=body,
-            operationId=operation,contextId=context,outcome=outcome,originalSource=source,source=current))
+        results.append({'claimId': claim,'accountId': source['accountId'],'settlementId': step['id'],'receiptLotId': step['receiptLotId'],
+            'consumptionId': step['consumptionId'],'fundingLotId': used['lotId'] if used else None,
+            'lossIds': [row['id'] for row in source['consumptions'] if row['kind']=='loss' and row['lotId']==step['receiptLotId']],
+            'originalContextId': before_context,'currentContextId': current_context,'asOf': packet['at'],'body': body,
+            'operationId': operation,'contextId': context,'outcome': outcome,'originalSource': source,'source': current})
         print('PASS exact operator '+('receipt' if positive else 'debt funding')+': same native IDs, revised paired quantity/evidence, retained future use/original cash and bank, historical prefix, first receipt and fresh-nonce old-fact acknowledgement without rewind',flush=True)
     return results

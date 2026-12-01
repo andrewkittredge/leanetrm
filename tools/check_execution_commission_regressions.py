@@ -5,8 +5,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main
-from preview_fixture import fixture as baseline, trading_fixture, catalogue_fixture, trade_booking, futures_brokers
-
+from preview_fixture import (
+    catalogue_fixture,
+    futures_brokers,
+    trade_booking,
+    trading_fixture,
+)
+from preview_fixture import fixture as baseline
 
 LEGACY_SIGNATURES = (
     'security.book_futures_with_parties(uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,numeric,numeric,text,uuid,integer,text,jsonb)',
@@ -47,8 +52,8 @@ def upgrade_guards(query, migration, helpers, valid_row):
     for helper in helpers:
         signature = helper['signature']
         for change in (
-            f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
-            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic predecessor drift */ ');END$$;",
+            (f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
+            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic predecessor drift */ ');END$$;"),
             f'ALTER FUNCTION {signature} OWNER TO openetrm_runtime;',
             f'GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;',
             f"ALTER FUNCTION {signature} SET work_mem='64kB';",
@@ -134,10 +139,10 @@ def checks(query, manifest, case):
         f"WHERE(c.catalog_id,c.revision_id,c.id)=('{catalog}','{manifest['revisionId']}','{contract}');").split('|')
 
     def row(**changes):
-        return dict(rowId=None, expectedRevision=0, kind='clearing_commission', brokerId=brokers['clearingBrokerId'],
-            brokerRevision=brokers['clearingBrokerRevision'], product='futures', referenceCatalogId=rcat, referenceRevisionId=rrev,
-            productCode=product, validFrom='2020-01-01', validTo=None, status='active', basis='per_lot_per_side_v1', rate='1.25',
-            currencyCode=currency, decimalPlaces=2, rounding='currency_minor_units_to_even_v1', dueRule='trade_date_utc_v1', dueParameter=None) | changes
+        return {'rowId': None, 'expectedRevision': 0, 'kind': 'clearing_commission', 'brokerId': brokers['clearingBrokerId'],
+            'brokerRevision': brokers['clearingBrokerRevision'], 'product': 'futures', 'referenceCatalogId': rcat, 'referenceRevisionId': rrev,
+            'productCode': product, 'validFrom': '2020-01-01', 'validTo': None, 'status': 'active', 'basis': 'per_lot_per_side_v1', 'rate': '1.25',
+            'currencyCode': currency, 'decimalPlaces': 2, 'rounding': 'currency_minor_units_to_even_v1', 'dueRule': 'trade_date_utc_v1', 'dueParameter': None} | changes
 
     def save(terms):
         return json.loads(call(f"SELECT security.save_execution_commission_row('{catalog}','{uuid4()}',{literal(terms)})::text;"))
@@ -316,8 +321,8 @@ def checks(query, manifest, case):
     before = query(f"SELECT count(*) FROM settlement_data.execution_commission_determinations WHERE(catalog_id,trade_id)=('{catalog}','{trade}');")
     if case == 'noop-retry':
         # Independent flat per-lot oracle: two lots at 1.25 payable, due on the execution's recorded trade date.
-        managed = [dict(kind='clearing_commission', status='determined', reason=None, rowId=selected['id'], rowRevision=1,
-            exactAmount='-2.5', amount='-2.5', paymentDate=facts['tradeDate'])]
+        managed = [{'kind': 'clearing_commission', 'status': 'determined', 'reason': None, 'rowId': selected['id'], 'rowRevision': 1,
+            'exactAmount': '-2.5', 'amount': '-2.5', 'paymentDate': facts['tradeDate']}]
         retried = determine(managed)
         assert retried == first, (first, retried)
         assert query(f"SELECT count(*) FROM settlement_data.execution_commission_determinations WHERE(catalog_id,trade_id)=('{catalog}','{trade}');") == before
@@ -344,8 +349,8 @@ def checks(query, manifest, case):
     assert facts['referenceRevisionId'] == rrev and rrev != successor, facts
     assert facts['lotQuantity'] is not None and facts['currency'] == currency, facts
     # Equal codes are different exact currencies across reference revisions. No denomination mapping was supplied.
-    expected = [dict(kind='clearing_commission', status='unassessed', reason='notional_unavailable', rowId=None, rowRevision=None,
-        exactAmount=None, amount=None, paymentDate=None)]
+    expected = [{'kind': 'clearing_commission', 'status': 'unassessed', 'reason': 'notional_unavailable', 'rowId': None, 'rowRevision': None,
+        'exactAmount': None, 'amount': None, 'paymentDate': None}]
     outcome = determine(expected)
     assert [(fee['status'], fee['reason'], fee['amount']) for fee in outcome['commissions']] == [('unassessed', 'notional_unavailable', None)], outcome
     print('PASS a per-notional fee never treats an execution currency and a successor-revision currency as the same exact reference', flush=True)

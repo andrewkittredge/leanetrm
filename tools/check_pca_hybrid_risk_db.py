@@ -1,7 +1,8 @@
 """Owned-database qualification of PCA / hybrid policy custody and atomic upgrades."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
 from native_read_transport import select_owned_inputs
 
 

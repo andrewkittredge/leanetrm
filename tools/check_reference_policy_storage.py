@@ -2,7 +2,6 @@
 import json
 from uuid import UUID, uuid4
 
-
 TABLES = ('calendar_days','calendars','clearing_houses','clock_rules',
           'commodities','commodity_locations','commodity_units','currencies','delivery_profiles','dimensions',
           'exchange_clearing_houses','exchanges','futures_execution_admissions','futures_milestones',
@@ -73,7 +72,7 @@ def run_checks(query, manifest):
     # the bound branch additionally requires its selected market scope.
     unbound = f"SET SESSION AUTHORIZATION preview_owner;DELETE FROM security.market_catalog_scopes WHERE catalog_id='{catalog}';SET SESSION AUTHORIZATION preview_runtime;"+count
     check('independent unbound reference authority is preserved', int(query(runtime(issue(),unbound,rollback=True)))>0)
-    viewer=f"(SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='viewer')"
+    viewer="(SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='viewer')"
     for edit, name in [(f'UPDATE security.principals SET enabled=false WHERE id={viewer};','disabled identity'),
                        (f'UPDATE security.role_grants SET revoked=true WHERE principal_id={viewer};','revoked role grant')]:
         sql=bind+'SET SESSION AUTHORIZATION preview_owner;'+edit+'SET SESSION AUTHORIZATION preview_runtime;'+count

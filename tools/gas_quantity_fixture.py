@@ -1,8 +1,7 @@
 """Independent literal principal totals for the owned 6.03 gas fixture."""
 import json
-from decimal import Decimal
 from datetime import datetime
-
+from decimal import Decimal
 
 # Independent cumulative eighth-unit values at the fixture's locked 6.03.
 # The half-even 9.045 case is retained explicitly rather than recomputed by
@@ -14,7 +13,7 @@ def principal_plan(query,catalog,holding,updates=None,added=None):
     updates={} if updates is None else updates
     rows=json.loads(query(f"SELECT coalesce(jsonb_agg(to_jsonb(p)),'[]') FROM trading.gas_futures_performances_current p WHERE(catalog_id,position_id)=('{catalog}','{holding}');"))
     if added is not None:rows.append(added)
-    rows.sort(key=lambda row:(datetime.fromisoformat(row['performed_at'].replace('Z','+00:00')),row['business_reference'].encode('utf-8')))
+    rows.sort(key=lambda row:(datetime.fromisoformat(row['performed_at']),row['business_reference'].encode('utf-8')))
     owner=json.loads(query(f"SELECT to_jsonb(p) FROM trading.gas_owned_positions p WHERE(catalog_id,id)=('{catalog}','{holding}');"))
     native_link=json.loads(query(f"SELECT to_jsonb(l) FROM settlement_data.futures_delivery_obligations l WHERE(catalog_id,position_id)=('{catalog}','{holding}');"))
     current=json.loads(query(f"SELECT to_jsonb(r) FROM trading.gas_futures_delivery_principal_runs r WHERE(catalog_id,position_id)=('{catalog}','{holding}') ORDER BY revision DESC LIMIT 1;"))
@@ -27,7 +26,7 @@ def principal_plan(query,catalog,holding,updates=None,added=None):
         quantity=Decimal(str(updates.get(row['id'],row['quantity'])));parts=quantity/Decimal('.125')
         assert parts==int(parts) and quantity>=0
         units+=int(parts);total=sign*Decimal(rounded[units]);contribution=total-before;old=previous.get(row['id'])
-        steps.append(dict(performanceId=row['id'],previousDeterminationId=old['id'] if old else None,cumulativeQuantity=str(-sign*Decimal('.125')*units),
-            exactTotal=str(sign*Decimal(exact[units])),roundedTotal=str(total),contribution=str(contribution),adjustment=str(contribution-(Decimal(str(old['contribution'])) if old else 0))))
+        steps.append({'performanceId': row['id'],'previousDeterminationId': old['id'] if old else None,'cumulativeQuantity': str(-sign*Decimal('.125')*units),
+            'exactTotal': str(sign*Decimal(exact[units])),'roundedTotal': str(total),'contribution': str(contribution),'adjustment': str(contribution-(Decimal(str(old['contribution'])) if old else 0))})
         before=total
-    return dict(implementation='gas_futures_delivery_continuation_v1',positionId=holding,expectedVersion=version,finalOccurrenceId=native_link['final_occurrence_id'],sourceObservationId=source,steps=steps)
+    return {'implementation': 'gas_futures_delivery_continuation_v1','positionId': holding,'expectedVersion': version,'finalOccurrenceId': native_link['final_occurrence_id'],'sourceObservationId': source,'steps': steps}

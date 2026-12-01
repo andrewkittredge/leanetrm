@@ -3,8 +3,8 @@ from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
+from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
 from preview_fixture import CAT, identity
-from lifecycle_swap_client import LifecycleSwapClient,SYNTHETIC_SWAP_REVIEW
 
 
 def run(c, context, body, query):
@@ -17,17 +17,17 @@ def run(c, context, body, query):
     clone = deepcopy(body)
     clone['operationId'] = str(uuid4())
     trade = c.call('swaps/book', clone)['tradeId']
-    currency = c.call('swaps/editor', dict(context=close, tradeId=trade, revision=None))['valuation']['currency']
+    currency = c.call('swaps/editor', {'context': close, 'tradeId': trade, 'revision': None})['valuation']['currency']
     def preview(selected, slot=1):
-        return dict(context=selected, tradeId=trade, expectedRevision=1, membershipOrdinal=slot,
-                    paymentOrdinal=0, currency=currency, decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+        return {'context': selected, 'tradeId': trade, 'expectedRevision': 1, 'membershipOrdinal': slot,
+                    'paymentOrdinal': 0, 'currency': currency, 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
     def command(p, value, version, due=None):
-        return dict(preview=p, operationId=str(uuid4()), expectedVersion=version, previewHash=value['previewHash'],
-                    duePolicy='swap_due_nominal_v1', recognitionPolicy='swap_completed_period_trading_pnl_v1',
-                    correctionPolicy='swap_explicit_correction_due_v1', correctionDueAt=due)
+        return {'preview': p, 'operationId': str(uuid4()), 'expectedVersion': version, 'previewHash': value['previewHash'],
+                    'duePolicy': 'swap_due_nominal_v1', 'recognitionPolicy': 'swap_completed_period_trading_pnl_v1',
+                    'correctionPolicy': 'swap_explicit_correction_due_v1', 'correctionDueAt': due}
     def inspect(selected):
-        return c.call('swaps/settlement/inspect', dict(context=selected, tradeId=trade, revision=None,
-            duePolicy='swap_due_nominal_v1', recognitionPolicy='swap_completed_period_trading_pnl_v1'))
+        return c.call('swaps/settlement/inspect', {'context': selected, 'tradeId': trade, 'revision': None,
+            'duePolicy': 'swap_due_nominal_v1', 'recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})
     # Before all contractual anchors are due the same source cannot determine cash.
     early = c.call('swaps/settlement/preview', preview(partial), expected=422)
     assert early['code'] == 'settlement_not_final'
@@ -46,9 +46,9 @@ def run(c, context, body, query):
     fixed_p = preview(close, 0)
     fixed = c.call('swaps/settlement/preview', fixed_p)
     c.call('swaps/settlement/determine', command(fixed_p, fixed, 1))
-    payment = dict(context=close, tradeId=trade, operationId=str(uuid4()), expectedRevision=1, expectedVersion=2,
-        determinationId=accepted['determinationId'], amount='816', currency=currency,
-        effectiveAt='2021-02-01T08:00:00Z', reference='Synthetic dated-observation payment', reversesId=None)
+    payment = {'context': close, 'tradeId': trade, 'operationId': str(uuid4()), 'expectedRevision': 1, 'expectedVersion': 2,
+        'determinationId': accepted['determinationId'], 'amount': '816', 'currency': currency,
+        'effectiveAt': '2021-02-01T08:00:00Z', 'reference': 'Synthetic dated-observation payment', 'reversesId': None}
     paid_result = c.call('swaps/settlement/payment', payment)
     assert c.call('swaps/settlement/payment', payment) == paid_result
     paid = inspect(close)
@@ -87,7 +87,7 @@ def run(c, context, body, query):
     source = carry['scheduled']['second']['periods'][0]['floating']
     source['curve'] = 'future_carry'
     source['contractObservations']['expiryPolicy'] = 'carry_final_settlement'
-    source['contractObservations']['selection'] = dict(mode='exact', contract=prices[0]['contractObservation']['contract']['key'], promptOffset=None, roll=None, boundaries=None)
+    source['contractObservations']['selection'] = {'mode': 'exact', 'contract': prices[0]['contractObservation']['contract']['key'], 'promptOffset': None, 'roll': None, 'boundaries': None}
     trade = c.call('swaps/book', carry)['tradeId']
     carry_p = preview(close)
     carry_value = c.call('swaps/settlement/preview', carry_p)
@@ -98,8 +98,8 @@ def run(c, context, body, query):
     carry_result = c.call('swaps/settlement/determine', carry_request)
     assert carry_result['total'] == '859' and c.call('swaps/settlement/determine', carry_request) == carry_result
     print('PASS dated-observation cash: finality, exact source evidence, gross determination, retry, payment, correction, stale refusal and retained replay')
-    return dict(paidTradeId=paid_trade, carryTradeId=trade, paidContext=pinned, currentContext=close,
-                correctedBase='1', carryBase='859')
+    return {'paidTradeId': paid_trade, 'carryTradeId': trade, 'paidContext': pinned, 'currentContext': close,
+                'correctedBase': '1', 'carryBase': '859'}
 
 
 def check_unavailable_redetermination(c, settlement):
@@ -109,12 +109,12 @@ def check_unavailable_redetermination(c, settlement):
         for trade, expected in ((settlement['paidTradeId'], settlement['correctedBase']),
                                 (settlement['carryTradeId'], settlement['carryBase'])):
             selected = settlement['currentContext']
-            held = c.call('swaps/settlement/inspect', dict(context=selected, tradeId=trade, revision=None,
-                duePolicy='swap_due_nominal_v1', recognitionPolicy='swap_completed_period_trading_pnl_v1'))
+            held = c.call('swaps/settlement/inspect', {'context': selected, 'tradeId': trade, 'revision': None,
+                'duePolicy': 'swap_due_nominal_v1', 'recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})
             assert held['valuation']['remainingValue'] == expected, held
-            missing = c.call('swaps/settlement/preview', dict(context=selected, tradeId=trade,
-                expectedRevision=1, membershipOrdinal=1, paymentOrdinal=0, currency=held['currency'],
-                decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1'), expected=422)
+            missing = c.call('swaps/settlement/preview', {'context': selected, 'tradeId': trade,
+                'expectedRevision': 1, 'membershipOrdinal': 1, 'paymentOrdinal': 0, 'currency': held['currency'],
+                'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}, expected=422)
             assert missing['code'] == 'missing_observation', missing
     finally:
         c.call('profile', {'profile': 'risk'})

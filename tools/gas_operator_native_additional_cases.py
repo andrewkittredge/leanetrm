@@ -1,7 +1,8 @@
 """Exact physical, ambiguous and zero-born operator continuation facts."""
-from decimal import Decimal
 import json
+from decimal import Decimal
 from uuid import uuid4
+
 from gas_operator_cashout_cases import _body
 from gas_operator_native_continuation_cases import _financial_state
 
@@ -25,15 +26,15 @@ def _seed(query,manifest,record,packet,minute,price,quantity):
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{point}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         f"source_code,'{tag}','1',role,'final','2020-12-19T15:{minute}:00Z',clock_timestamp(),{price},NULL "
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
-    statement=record('evidence',dict(sourceKey=tag+'_statement',kind='operator_statement',quantity=quantity,occurredAt='2020-12-19T12:00:00Z',
-        expectedRevision=0,evidence='Synthetic independent native continuation'))['id']
-    claim=record('operator_claim',dict(evidenceId=statement,quantity=quantity,effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-            observedAt=f'2020-12-19T15:{minute}:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')['id']
-    document=record('evidence',dict(sourceKey=tag+'_determination',kind='cashout_determination',quantity=quantity,occurredAt='2020-12-20T13:00:00Z',
-        expectedRevision=0,evidence='Synthetic independent native continuation'))['id']
-    def body(quantity,observation=point):return dict(positionId=claim,quantity=quantity,ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,
-        effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=observation)
+    statement=record('evidence',{"sourceKey": tag+'_statement',"kind": 'operator_statement',"quantity": quantity,"occurredAt": '2020-12-19T12:00:00Z',
+        "expectedRevision": 0,"evidence": 'Synthetic independent native continuation'})['id']
+    claim=record('operator_claim',{"evidenceId": statement,"quantity": quantity,"effectiveAt": '2020-12-19T12:00:00Z',"dueAt": '2020-12-24T12:00:00Z',
+        "carrying": 'currency_curve_v1',"settlementMode": 'cashout_final_price_v1',"cashout": {"source": terms['source_code'],"role": terms['role'],
+            "observedAt": f'2020-12-19T15:{minute}:00Z',"cashDueAt": '2020-12-24T12:00:00Z',"rounding": terms['rounding']}},'gas.operator.record')['id']
+    document=record('evidence',{"sourceKey": tag+'_determination',"kind": 'cashout_determination',"quantity": quantity,"occurredAt": '2020-12-20T13:00:00Z',
+        "expectedRevision": 0,"evidence": 'Synthetic independent native continuation'})['id']
+    def body(quantity,observation=point):return {"positionId": claim,"quantity": quantity,"ownedAccountId": None,"lotId": None,"reservationId": None,"evidenceId": document,
+        "effectiveAt": '2020-12-20T13:00:00Z',"availableAt": None,"sourceObservationId": observation}
     return point,claim,body
 
 
@@ -86,8 +87,8 @@ def _physical(query,manifest,call,capture,read,record,packet):
     assert acknowledged['id']==step['id'] and acknowledged['acknowledgedFinancialRevision']==acknowledged['currentFinancialRevision']==2
     assert acknowledged['originalCashAmount'] is None and acknowledged['acknowledgedCashAmount'] is None and acknowledged['currentCashAmount'] is None
     after_financial,after_commands=_financial_state(query,catalog);assert after_financial==financial and after_commands==commands+1
-    document=record('evidence',dict(sourceKey='synthetic_operator_final_debt_'+uuid4().hex,kind='physical_delivery',quantity='1.5',occurredAt='2020-12-20T15:00:00Z',
-        expectedRevision=0,evidence='Synthetic explicitly identified remaining operator debt'),target=selected['ownedAccountId'])['id']
+    document=record('evidence',{"sourceKey": 'synthetic_operator_final_debt_'+uuid4().hex,"kind": 'physical_delivery',"quantity": '1.5',"occurredAt": '2020-12-20T15:00:00Z',
+        "expectedRevision": 0,"evidence": 'Synthetic explicitly identified remaining operator debt'},target=selected['ownedAccountId'])['id']
     added=record('operator_settle',{**selected,'evidenceId':document,'effectiveAt':'2020-12-20T15:00:00Z'},'gas.operator.settle')
     assert added['changed'] and added['id']!=step['id']
     after=read(claim,capture());assert Decimal(after['claim']['remainingQuantity'])==0

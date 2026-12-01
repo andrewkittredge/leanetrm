@@ -1,8 +1,8 @@
 """Physical gas swing booking through HTTP and the authenticated native writer."""
-from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 import json
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from assistant_context import check_guard
@@ -12,7 +12,6 @@ from check_gas_pricing import request, staged_booking
 from native_read_transport import select_context_inputs
 from preview_client import PreviewClient, initial_frame
 from synthetic_side_calendars import side_calendar_policy
-
 
 WRITER = 'security.write_gas_composition(uuid,jsonb,timestamptz,boolean)'
 SHAPE = ('trading.require_gas_program_shape(uuid,uuid,integer,date,date,timestamptz,numeric,numeric,'
@@ -92,7 +91,7 @@ def overlapping_upgrade(client, query, manifest, prior, context, base, right):
 def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, check_prefix,book_native):
     client = PreviewClient(url)
     client.bootstrap()
-    client.call('profile', dict(profile='trader'))
+    client.call('profile', {'profile': 'trader'})
     context, template = request(client)
     catalog = client.call('gas/catalog', context)
     path = next(p for p in catalog['locations'] if p['deliveryPoint'] == 'synthetic_swing_point')
@@ -102,12 +101,19 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     source.update({key: path[key] for key in ('pipeline', 'zone', 'deliveryPoint', 'product')},
                   quantity='1000', deliveryFrom='2021-01-31', deliveryTo='2021-02-03')
     calendar = source['calendarPolicy']['delivery']['calendar']
-    base.update(profile='fixed_gas_composition_v1', cashSides=[dict(code='strike', role='consideration',
-        source='gas', direction='pay', stage='delivery', share='1', price='3', tariffCode=None,
-        paymentAt='2021-04-10T00:00:00Z', calendarPolicy=side_calendar_policy(calendar, delivery=True,
-            observation=False, payment=True))])
-    from check_gas_swing_activation import january_http, january_native, signed_parcel, booking_fields, earned_cash_and_amendment, long_transport
-    from check_gas_swing_activation import january
+    base.update(profile='fixed_gas_composition_v1', cashSides=[{'code': 'strike', 'role': 'consideration',
+        'source': 'gas', 'direction': 'pay', 'stage': 'delivery', 'share': '1', 'price': '3', 'tariffCode': None,
+        'paymentAt': '2021-04-10T00:00:00Z', 'calendarPolicy': side_calendar_policy(calendar, delivery=True,
+            observation=False, payment=True)}])
+    from check_gas_swing_activation import (
+        booking_fields,
+        earned_cash_and_amendment,
+        january,
+        january_http,
+        january_native,
+        long_transport,
+        signed_parcel,
+    )
     right = dict(january(base)['swingRights'][0],entries=['strike','gas'],dailyMinimum='700',dailyMaximum='1100',
         limitPeriod='term',totalBasis='per_period_v1',totalMinimum='3000',totalMaximum='3100',changeCount=None,countRule=None)
     pricing = right['pricing']
@@ -129,8 +135,8 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     for absent in (None, []):
         assert terms(book({**base, 'operationId': str(uuid4()), 'swingRights': absent})) == []
     def cut(trade):
-        return client.call('gas/quantities/read', dict(context=context, tradeId=trade['tradeId'],
-            selectionPolicy='operational_projection_v1'))['context']
+        return client.call('gas/quantities/read', {'context': context, 'tradeId': trade['tradeId'],
+            'selectionPolicy': 'operational_projection_v1'})['context']
 
     before = cut(plain)
     body = {**base, 'operationId': str(uuid4()), 'swingRights': [right]}
@@ -140,22 +146,22 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         invalid = {**body,'operationId':str(uuid4()),'physicalSides':[{**source,'deliveryPoint':point}]}
         error = client.call('gas/composition/book',invalid,expected=422)
         assert (error.get('code'),error.get('side'),error.get('field'))==('gas_composition_input',source['code'],'delivery_point'),error
-        staged_booking(query,manifest,body,invalid,'gas_composition_input',fields=dict(side=source['code'],field='delivery_point'))
+        staged_booking(query,manifest,body,invalid,'gas_composition_input',fields={'side': source['code'],'field': 'delivery_point'})
     # D503 and D508: a cut swing period's statement or shared budget belongs to a running amendment; the native writer refuses
     # either on a new booking.
-    for key,stated,field in (('swingRights',[{**right,'firstPeriod':dict(totalMinimum='2900',totalMaximum='3100')}],'firstPeriod'),
-                             ('keptSwingPeriod',dict(periodFrom='2021-01-31',totalMinimum='1'),'keptSwingPeriod'),
-                             ('sharedSwingPeriod',dict(periodFrom='2021-01-31'),'sharedSwingPeriod')):
-        staged_booking(query,manifest,body,{**body,'operationId':str(uuid4()),key:stated},'gas_amendment_swing_split',fields=dict(field=field))
+    for key,stated,field in (('swingRights',[{**right,'firstPeriod':{'totalMinimum': '2900','totalMaximum': '3100'}}],'firstPeriod'),
+                             ('keptSwingPeriod',{'periodFrom': '2021-01-31','totalMinimum': '1'},'keptSwingPeriod'),
+                             ('sharedSwingPeriod',{'periodFrom': '2021-01-31'},'sharedSwingPeriod')):
+        staged_booking(query,manifest,body,{**body,'operationId':str(uuid4()),key:stated},'gas_amendment_swing_split',fields={'field': field})
     first = date(2021, 1, 31)
-    assert terms(saved) == [dict(ordinal=0, physical_slot=0, slots=[0, 1], holder='us',
-        daily_minimum=[7,10], daily_maximum=[11,10], planning_step=[1,10], total_minimum=[3,1], total_maximum=[31,10],
-        quantity_policy=right['quantityPolicy'], limit_period='term',total_basis='per_period_v1',change_count=None,count_rule=None,
-        first_total_minimum=None,first_total_maximum=None,first_change_count=None,first_shared=False,
-        plan_rule=right['planRule'],time_rule=right['deadlineRule'],lead_hours=6,model=pricing['model'],day_count=pricing['dayCount'],
-        numerical_policy=pricing['numericalPolicy'],marks_convention=pricing['marksConvention'],
-        days=[dict(day=str(first+timedelta(days=n)),
-                   exercise_at=(datetime(2021, 1, 31, 3, 15, tzinfo=timezone.utc)+timedelta(days=n)).isoformat()) for n in range(3)])]
+    assert terms(saved) == [{'ordinal': 0, 'physical_slot': 0, 'slots': [0, 1], 'holder': 'us',
+        'daily_minimum': [7,10], 'daily_maximum': [11,10], 'planning_step': [1,10], 'total_minimum': [3,1], 'total_maximum': [31,10],
+        'quantity_policy': right['quantityPolicy'], 'limit_period': 'term','total_basis': 'per_period_v1','change_count': None,'count_rule': None,
+        'first_total_minimum': None,'first_total_maximum': None,'first_change_count': None,'first_shared': False,
+        'plan_rule': right['planRule'],'time_rule': right['deadlineRule'],'lead_hours': 6,'model': pricing['model'],'day_count': pricing['dayCount'],
+        'numerical_policy': pricing['numericalPolicy'],'marks_convention': pricing['marksConvention'],
+        'days': [{'day': str(first+timedelta(days=n)),
+                   'exercise_at': (datetime(2021, 1, 31, 3, 15, tzinfo=UTC)+timedelta(days=n)).isoformat()} for n in range(3)]}]
     catalog_id = manifest['catalogId']
     for selected, count in [(before, 0), (cut(saved), 1)]:
         coordinates = select_context_inputs(catalog_id, selected)
@@ -166,21 +172,21 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     forced = {**base, 'operationId':str(uuid4()), 'swingRights':[{**right, 'dailyMinimum':'1000',
         'dailyMaximum':'1000', 'totalMinimum':None, 'totalMaximum':None, 'totalBasis':None}]}
     fixed = book(forced)
-    fixed_view = client.call('gas/composition/editor', dict(context=context, tradeId=fixed['tradeId']))
-    assert Decimal(fixed_view['valuation']['presentValue']) == Decimal('300')
+    fixed_view = client.call('gas/composition/editor', {'context': context, 'tradeId': fixed['tradeId']})
+    assert Decimal(fixed_view['valuation']['presentValue']) == Decimal(300)
     # The financial header and its child terms have independent visibility predicates.
     # Exercise the real held loader with the header readable and its pricing child withheld.
     query(f"""CREATE POLICY swing_hidden_price ON trading.gas_swing_pricing AS RESTRICTIVE FOR SELECT
         TO openetrm_runtime USING (instrument_id <> '{fixed['instrumentId']}'::uuid);""")
     try:
-        predecessor_view = client.call('gas/composition/editor', dict(context=context, tradeId=plain['tradeId']))
+        predecessor_view = client.call('gas/composition/editor', {'context': context, 'tradeId': plain['tradeId']})
         assert predecessor_view['valuation']['presentValue'] == '300'
-        assert client.call('gas/composition/editor', dict(context=context, tradeId=fixed['tradeId']),
+        assert client.call('gas/composition/editor', {'context': context, 'tradeId': fixed['tradeId']},
                            expected=422)['code'] == 'holder_choice_inputs'
     finally:
         query('DROP POLICY swing_hidden_price ON trading.gas_swing_pricing;')
     print('PASS held swing header with hidden pricing refuses; predecessor no-right header retains PV 300', flush=True)
-    for endpoint, payload in [('gas/composition/editor', dict(context=context, tradeId=saved['tradeId'])),
+    for endpoint, payload in [('gas/composition/editor', {'context': context, 'tradeId': saved['tradeId']}),
                               ('gas/composition/preview', body)]:
         assert client.call(endpoint, payload, expected=422)['code'] == 'exercise_marks'
     deny = query(f"SET SESSION AUTHORIZATION preview_runtime;SELECT trading.gas_swing_terms('{manifest['catalogId']}','{saved['instrumentId']}');")
@@ -222,16 +228,16 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         staged_booking(query, manifest, original, invalid, code)
 
     for edits, code in [
-        (dict(entries=['gas','gas']), 'swing_right'), (dict(entries=['gas']), 'swing_right'),
-        (dict(dailyMinimum='0700'), 'swing_right'), (dict(dailyMinimum='707'), 'swing_right'), (dict(totalMinimum='3400', totalMaximum='3500'), 'swing_feasibility'),
-        (dict(totalMaximum='2050'), 'swing_right'), (dict(pricing=None), 'swing_model_scope'),
-        (dict(pricing={**pricing, 'model':'unknown'}), 'swing_model_scope'), (dict(side='strike'), 'swing_right'),
-        (dict(leadHours=-1), 'swing_right'), (dict(leadHours=2147483647), 'swing_right'),
-        (dict(quantityPolicy='delivery_schedule_v1'), 'swing_right')]:
+        ({'entries': ['gas','gas']}, 'swing_right'), ({'entries': ['gas']}, 'swing_right'),
+        ({'dailyMinimum': '0700'}, 'swing_right'), ({'dailyMinimum': '707'}, 'swing_right'), ({'totalMinimum': '3400', 'totalMaximum': '3500'}, 'swing_feasibility'),
+        ({'totalMaximum': '2050'}, 'swing_right'), ({'pricing': None}, 'swing_model_scope'),
+        ({'pricing': {**pricing, 'model':'unknown'}}, 'swing_model_scope'), ({'side': 'strike'}, 'swing_right'),
+        ({'leadHours': -1}, 'swing_right'), ({'leadHours': 2147483647}, 'swing_right'),
+        ({'quantityPolicy': 'delivery_schedule_v1'}, 'swing_right')]:
         reject(base, [{**right, **edits}], code)
     reject(base, [right, right], 'swing_right')
-    for changes in (dict(swingRights=[{**right, 'unknownKey': 1}]),
-                    dict(swingRights=[{**right, 'pricing': {**pricing, 'unknownKey': 1}}]), dict(unknownKey=1)):
+    for changes in ({'swingRights': [{**right, 'unknownKey': 1}]},
+                    {'swingRights': [{**right, 'pricing': {**pricing, 'unknownKey': 1}}]}, {'unknownKey': 1}):
         invalid = {**body, **changes, 'operationId': str(uuid4())}
         assert client.call('gas/composition/book', invalid, expected=400)['code'] == 'request_format'
         code = 'gas_composition_input' if 'unknownKey' in changes else ('swing_right' if 'unknownKey' in changes['swingRights'][0] else 'swing_model_scope')
@@ -260,7 +266,7 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     book({**body, 'operationId':str(uuid4()), 'physicalSides':[{**source,'deliveryFrom':'2021-01-01'}],
         'swingRights':[{**right,'totalMinimum':None,'totalMaximum':None,'totalBasis':None}]})
     source_case([source, {**source, 'code':'linked', 'direction':'deliver', 'quantity':None,
-                          'link':dict(source='gas', formula='gross_less_fraction', fraction='0.02')}])
+                          'link':{'source': 'gas', 'formula': 'gross_less_fraction', 'fraction': '0.02'}}])
     adjusted = next(p for p in catalog['locations'] if p.get('valuation') and
                     Decimal(p['valuation']['groupAdjustment']) + Decimal(p['valuation']['locationAdjustment']) != 0)
     source_case([{**source, **{key:adjusted[key] for key in ('pipeline','zone','deliveryPoint','product')}}], 'swing_model_scope')
@@ -275,8 +281,8 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     indexed['cashSides'][0].pop('part')
     book(indexed)
     reject(indexed, [right], 'swing_right')
-    exercise = {**base, 'operationId':str(uuid4()), 'exerciseRights':[dict(entries=['gas','strike'], period='delivery_day',
-                holder='us', settlement='physical', leadHours=8)]}
+    exercise = {**base, 'operationId':str(uuid4()), 'exerciseRights':[{'entries': ['gas','strike'], 'period': 'delivery_day',
+                'holder': 'us', 'settlement': 'physical', 'leadHours': 8}]}
     book(exercise)
     reject(exercise, [right], 'swing_right')
     # A same-source reported-balance pair and an independently owned premium retain their own quantities.
@@ -286,10 +292,10 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     outside['bookId']=route_book
     outside.update(operationId=str(uuid4()), profile='indexed_gas_composition_v1')
     outside['physicalSides'][0].update(deliveryFrom='2021-01-13', deliveryTo='2021-01-16')
-    outside['imbalanceCashouts'] = [dict(code='balance', profile='daily_index_cashout_v1', side='gas',
-        index='synthetic_entry_daily', spreadOwedToUs='0', spreadOwedByUs='0', paymentDay=15,
-        statementPolicy='final_statement_balance_v1', statementBasis='daily_imbalance_v1', accountNetting='net_accounts_v1',
-        calendarPolicy=template['cashSides'][0]['calendarPolicy'])]
+    outside['imbalanceCashouts'] = [{'code': 'balance', 'profile': 'daily_index_cashout_v1', 'side': 'gas',
+        'index': 'synthetic_entry_daily', 'spreadOwedToUs': '0', 'spreadOwedByUs': '0', 'paymentDay': 15,
+        'statementPolicy': 'final_statement_balance_v1', 'statementBasis': 'daily_imbalance_v1', 'accountNetting': 'net_accounts_v1',
+        'calendarPolicy': template['cashSides'][0]['calendarPolicy']}]
     outside['chargeSides'] = [dict(code='premium', basis='lump_sum', direction='pay', price='2', clockSide='gas',
         dailyQuantity=None, paymentDay=None, paymentAt='2021-02-10T00:00:00Z', calendarPolicy=base['cashSides'][0]['calendarPolicy'],
         **{'from':None,'to':None})]
@@ -304,12 +310,16 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
     election_checks(client, query, manifest, context, body, plain, run_worker)
     writer = PreviewClient(url)
     writer.bootstrap()
-    writer.call('profile',dict(profile='editor'))
-    writer.call('volatility-marks/record', dict(context=context,definitionRevisionId=body['definitionRevisionId'],
-        operationId=str(uuid4()),reason='Synthetic swing monthly inputs',curve='synthetic_swing_location',
-        marks=[dict(month=m,volatility='0',expectedRevision=0) for m in ('2021-01','2021-02')]))
+    writer.call('profile',{'profile': 'editor'})
+    writer.call('volatility-marks/record', {'context': context,'definitionRevisionId': body['definitionRevisionId'],
+        'operationId': str(uuid4()),'reason': 'Synthetic swing monthly inputs','curve': 'synthetic_swing_location',
+        'marks': [{'month': m,'volatility': '0','expectedRevision': 0} for m in ('2021-01','2021-02')]})
     assert client.call('gas/composition/preview',body)['presentValue']=='310'
-    from check_gas_swing_routes import book_coverage_case, check_coverage_ticket, reported_cash_checks
+    from check_gas_swing_routes import (
+        book_coverage_case,
+        check_coverage_ticket,
+        reported_cash_checks,
+    )
     reported_cash_checks(client, query, manifest, context, outside_saved)
     coverage,coverage_context=book_coverage_case(client,context,body)
     check_coverage_ticket(client,coverage,coverage_context,priced=False)
@@ -318,17 +328,17 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         # Zero is outside the mandatory contract's daily limits. Qualify it on its own optional right.
         optional = book({**body,'operationId':str(uuid4()),'swingRights':[{**right,'dailyMinimum':'0','limitPeriod':'delivery_month','totalMinimum':None,'totalMaximum':'1005','totalBasis':'per_day_v1','changeCount':1,'countRule':'differs_from_base_v1'}]})
         january = initial_frame(client.call('workspace'),'2021-01-31')
-        position = dict(context={**context,'snapshotId':january['id'],'convention':'trading_workspace_v1'},
-            tradeId=outside_saved['tradeId'],bindingId=outside_saved['instrumentId'],revision=1,instrumentType='physical_gas')
+        position = {'context': {**context,'snapshotId':january['id'],'convention':'trading_workspace_v1'},
+            'tradeId': outside_saved['tradeId'],'bindingId': outside_saved['instrumentId'],'revision': 1,'instrumentType': 'physical_gas'}
         cashout_reference = client.call('trading/position',position)['holding']['tradeReference']
         from check_gas_rights_amendment import split_trade
         split,shared=split_trade(client.url,context,base),split_trade(client.url,context,base)
-        try:browse(dict(optionalTrade=optional,coverageTrade=coverage,cashoutTrade={**outside_saved,'tradeReference':cashout_reference},
-            splitTrade=split,sharedTrade=shared))
-        except Exception as error:browser_failure=error
-    writer.call('volatility-marks/record',dict(context=context,definitionRevisionId=body['definitionRevisionId'],
-        operationId=str(uuid4()),reason='Synthetic February coverage check',curve='synthetic_swing_long_location',
-        marks=[dict(month='2021-02',volatility='0',expectedRevision=0)]))
+        try:browse({'optionalTrade': optional,'coverageTrade': coverage,'cashoutTrade': {**outside_saved,'tradeReference':cashout_reference},
+            'splitTrade': split,'sharedTrade': shared})
+        except Exception as error:browser_failure=error  # noqa: BLE001 - the harness records any failure and reports it
+    writer.call('volatility-marks/record',{'context': context,'definitionRevisionId': body['definitionRevisionId'],
+        'operationId': str(uuid4()),'reason': 'Synthetic February coverage check','curve': 'synthetic_swing_long_location',
+        'marks': [{'month': '2021-02','volatility': '0','expectedRevision': 0}]})
     check_coverage_ticket(client,coverage,coverage_context,priced=True)
     long_transport(client,context,base,book_native)
     check_prefix(base)
@@ -356,9 +366,9 @@ def observed_operation(operation, read):
 
 
 def workload_routes(url, query, manifest, run_worker, api_pid, length):
+    import subprocess
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
-    import subprocess
     from time import monotonic
     stopped=Event()
     samples=[]
@@ -404,17 +414,17 @@ def require_host_memory(api_kib,workers_kib):
 def workload_values(url, query, manifest, run_worker, samples, lengths):
     """Qualify single-binding seasonal and monthly jobs under the ordinary preview budgets."""
     from time import monotonic
-    from check_gas_swing_activation import january
-    from preview_fixture import gas_purchase
 
+    from check_gas_swing_activation import january
     from check_gas_swing_upgrade import resource_cases
+    from preview_fixture import gas_purchase
     resource_cases(query)
     trader, writer, risk = (PreviewClient(url) for _ in range(3))
     for client, profile in ((trader,'trader'),(writer,'editor'),(risk,'risk')):
         client.bootstrap()
-        client.call('profile',dict(profile=profile))
+        client.call('profile',{'profile': profile})
     frame = initial_frame(trader.call('workspace'),'2040-12-31')
-    context = dict(snapshotId=frame['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
+    context = {'snapshotId': frame['id'],'convention': 'physical_gas_fixed_quantity_v4','knowledgeMode': 'current'}
     template = gas_purchase(context,trader.call('gas/catalog',context),point='synthetic_swing_workload_point',fee=None)
     source, = template['physicalSides']
     source.update(quantityBasis='per_operating_day',deliveryFrom='2041-01-01')
@@ -423,9 +433,9 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
     definition = template['definitionRevisionId']
     writer_frame=initial_frame(writer.call('workspace'),'2020-12-18')
     risk_frame=initial_frame(risk.call('workspace'),'2040-12-31')
-    writer.call('volatility-marks/record',dict(context=dict(context,snapshotId=writer_frame['id']),definitionRevisionId=definition,
-        curve='synthetic_swing_workload_location',operationId=str(uuid4()),reason='Synthetic marked swing workload',
-        marks=[dict(month=f'2041-{month:02d}',volatility='0.20' if month%2 else '0.25',expectedRevision=0) for month in range(1,13)]))
+    writer.call('volatility-marks/record',{'context': dict(context,snapshotId=writer_frame['id']),'definitionRevisionId': definition,
+        'curve': 'synthetic_swing_workload_location','operationId': str(uuid4()),'reason': 'Synthetic marked swing workload',
+        'marks': [{'month': f'2041-{month:02d}','volatility': '0.20' if month%2 else '0.25','expectedRevision': 0} for month in range(1,13)]})
     values_to_verify=[]
     worker_peaks={}
     for length in lengths:
@@ -448,12 +458,12 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
         print(f'WORKLOAD {length} booking {elapsed:.3f}s authority/request seconds remaining at commit {headroom} '
               f'API peak {max((rss for t,rss in samples if t>=start),default=0)} KiB',flush=True)
         start = monotonic()
-        editor = trader.call('gas/composition/editor',dict(context=context,tradeId=saved['tradeId']))['valuation']
+        editor = trader.call('gas/composition/editor',{'context': context,'tradeId': saved['tradeId']})['valuation']
         read_seconds=monotonic()-start
         assert read_seconds<15
         print(f'WORKLOAD {length} retained {read_seconds:.3f}s PV {editor["presentValue"]} '
               f'API peak {max((rss for t,rss in samples if t>=start),default=0)} KiB',flush=True)
-        scope = dict(context=dict(context,snapshotId=risk_frame['id'],convention='trading_workspace_v1'),bookIds=[],portfolioIds=[],tradeIds=[saved['tradeId']])
+        scope = {'context': dict(context,snapshotId=risk_frame['id'],convention='trading_workspace_v1'),'bookIds': [],'portfolioIds': [],'tradeIds': [saved['tradeId']]}
         catalog = risk.call('portfolio/risk/catalog',scope)
         months = 3 if length==90 else 12
         assert not catalog['excludedPositions'] and len(catalog['factors'])==len(catalog['volatilityInputs'])==months
@@ -472,18 +482,18 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
                 for direction, amount in [('up','0.01'),('down','-0.01')]:
                     label = f'{kind}-{month:02d}-{direction}'
                     cases[label]={kind:(month,amount)}
-                    sample = dict(id=label,label=label,shifts=[])
+                    sample = {'id': label,'label': label,'shifts': []}
                     if kind=='price':
-                        sample['shifts']=[dict(factor=entry['factor'],size=amount,convention=contract['shiftConvention'])]
+                        sample['shifts']=[{'factor': entry['factor'],'size': amount,'convention': contract['shiftConvention']}]
                     else:
-                        sample['volatility']=[dict(inputId=entry['id'],size=amount,convention=contract['volatilityShiftConvention'])]
+                        sample['volatility']=[{'inputId': entry['id'],'size': amount,'convention': contract['volatilityShiftConvention']}]
                     scenarios.append(sample)
             assert set(cases)=={f'{kind}-{month:02d}-{direction}' for month in range(1,months+1) for direction in ('up','down')}
             request = dict(scope,context=pinned,detail='books',convention=catalog['convention'],numericalPolicy=catalog['numericalPolicy'],
-                pricingPolicy=catalog['pricingPolicy'],stress=[],bumps=[],joint=dict(convention=contract['convention'],derivatives=None,
-                scenarios=dict(id='swing-'+kind,version='1',convention=contract['scenarioConvention'],scenarios=scenarios)))
+                pricingPolicy=catalog['pricingPolicy'],stress=[],bumps=[],joint={'convention': contract['convention'],'derivatives': None,
+                'scenarios': {'id': 'swing-'+kind,'version': '1','convention': contract['scenarioConvention'],'scenarios': scenarios}})
             start = monotonic()
-            job = risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))
+            job = risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})
             print(f'WORKLOAD {length} {kind} submitted {monotonic()-start:.3f}s',flush=True)
             job_id=job['id']
             lease_sql=f"SELECT lease_expires_at FROM risk.jobs WHERE id='{job_id}' AND state='running'"
@@ -532,35 +542,35 @@ def workload_values(url, query, manifest, run_worker, samples, lengths):
               f'{sum(w["totalUnitPricerCalls"] for w in completed)} unit calls (including both preparations), '
               f'{sum(w["reusedUnitScenarioValues"] for w in completed)} reused unit scenario values',flush=True)
         warm_start=monotonic()
-        repeated=trader.call('gas/composition/editor',dict(context=context,tradeId=saved['tradeId']))['valuation']
+        repeated=trader.call('gas/composition/editor',{'context': context,'tradeId': saved['tradeId']})['valuation']
         assert repeated['presentValue']==editor['presentValue']
         print(f'WORKLOAD {length} repeated retained read {monotonic()-warm_start:.3f}s',flush=True)
         if length==90:
-            ids=dict(tradeId=saved['tradeId'],instrumentId=saved['instrumentId'])
+            ids={'tradeId': saved['tradeId'],'instrumentId': saved['instrumentId']}
             heads=trader.call('gas/swing/read',dict(context=context,**ids))['heads']
             day='2041-02-15'
             at='2040-12-31T12:00:00Z'
-            statement=dict(day=day,quantity='1050',exercisingParty='us',submittedAt=at,effectiveAt=at,
-                evidence='Synthetic seasonal off-grid reservation')
+            statement={'day': day,'quantity': '1050','exercisingParty': 'us','submittedAt': at,'effectiveAt': at,
+                'evidence': 'Synthetic seasonal off-grid reservation'}
             trader.call('gas/swing/record',dict(context=context,**ids,operationId=str(uuid4()),expectedRevision=1,right=0,
                 expectedHeads=[{k:h[k] for k in ('day','revisionId')} for h in heads],elections=[statement]))
-            reserved=trader.call('gas/composition/editor',dict(context=context,tradeId=saved['tradeId']))['valuation']
+            reserved=trader.call('gas/composition/editor',{'context': context,'tradeId': saved['tradeId']})['valuation']
             right,=reserved['swingRights']
             assert right['modeledDays']==89 and Decimal(reserved['presentValue'])-Decimal(right['counted'])==Decimal('52.5')
-            values_to_verify.append((length,right['counted'],dict(election=45)))
+            values_to_verify.append((length,right['counted'],{'election': 45}))
         else:
             cut=dict(context,snapshotId=initial_frame(trader.call('workspace'),'2041-01-02')['id'])
-            missed=trader.call('gas/composition/editor',dict(context=cut,tradeId=saved['tradeId']))['valuation']
+            missed=trader.call('gas/composition/editor',{'context': cut,'tradeId': saved['tradeId']})['valuation']
             right,=missed['swingRights']
             assert missed['incomplete'] and missed['unassessedDays']==31 and right['modeledDays']==334
             assert [d['state'] for d in right['days'][:31]]==['missing_election']*2+['period_unassessed']*29
-            values_to_verify.append((length,right['counted'],dict(missed=True)))
+            values_to_verify.append((length,right['counted'],{'missed': True}))
 
             # Run the same complete retained request. Cancel a real running attempt
             # and wait for its ordinary heartbeat to acknowledge the command.
             from concurrent.futures import ThreadPoolExecutor
             from time import sleep
-            cancelled=risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))['id']
+            cancelled=risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})['id']
             with ThreadPoolExecutor(max_workers=1) as pool:
                 running=pool.submit(run_worker,measure=True)
                 limit=monotonic()+20
@@ -593,6 +603,7 @@ def kernel_workloads(root, dotnet, no_build):
     import platform
     import subprocess
     import tempfile
+
     from gas_swing_reference import check_long_value
     cases=[(1,'standard'),(3,'standard'),(3,'dense'),(3,'dst'),(31,'standard'),(31,'dst'),(90,'standard'),
            (90,'reserved'),(365,'standard'),(365,'missed'),(1,'prefix'),(1,'memory')]
@@ -602,8 +613,8 @@ def kernel_workloads(root, dotnet, no_build):
         subprocess.run([dotnet,'build',str(project),'-c','Release'],cwd=root,check=True)
     from hashlib import sha256
     artifacts=(dll,dll.parent/'OpenEtrm.MarketData.dll',dll.with_suffix('.runtimeconfig.json'))
-    print('KERNEL Release host '+json.dumps(dict(host=platform.platform(),
-        sha256={f.name:sha256(f.read_bytes()).hexdigest() for f in artifacts})),flush=True)
+    print('KERNEL Release host '+json.dumps({'host': platform.platform(),
+        'sha256': {f.name:sha256(f.read_bytes()).hexdigest() for f in artifacts}}),flush=True)
     for days,variant in cases:
         with tempfile.TemporaryFile(mode='w+t') as out:
             process=subprocess.Popen([dotnet,str(dll),'--gas-swing-unit-workload',str(days),variant],cwd=root,stdout=out)
@@ -630,9 +641,9 @@ def kernel_workloads(root, dotnet, no_build):
 if __name__ == '__main__':
     import argparse
     import os
-    from pathlib import Path
     import subprocess
     import sys
+    from pathlib import Path
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workloads',action='store_true',required=True)
@@ -651,7 +662,7 @@ if __name__ == '__main__':
         for days in (90,365):
             preview=subprocess.run([sys.executable,str(root/'tools/run_preview.py'),'--check','--gas-swing-workload-check',
                                     '--gas-swing-workload-days',str(days),'--pg-bin',os.environ['PG_BIN'],'--dotnet',os.environ['DOTNET'],
-                                    *(['--no-build'] if args.no_build or days==365 and not failures else [])],cwd=root)
+                                    *(['--no-build'] if args.no_build or days==365 and not failures else [])],cwd=root, check=False)
             if preview.returncode:
                 failures.append(days)
         if failures:

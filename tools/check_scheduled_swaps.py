@@ -1,17 +1,30 @@
 """Synthetic end-to-end scheduled swap contracts; independent cash oracles."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
+from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import uuid4
-from preview_client import PreviewClient
-from lifecycle_swap_client import LifecycleSwapClient,SYNTHETIC_SWAP_REVIEW
-from preview_fixture import trade_booking, CAT, R, REV, identity, installed_tzdb
-from datetime import datetime, timezone
-import json
 from fractions import Fraction
+from uuid import uuid4
+
 from check_blotter_desk_fields import check_money_totals, exact, total, unvalued
-from check_blotter_valuation_status import BY_BOOK, blotter, book_key, excluded, key, risk_catalog, risk_request, unvalued_rows
-from check_swap_settlement import check_settlement_keeps_facts, check_stated_sides, held_row
+from check_blotter_valuation_status import (
+    BY_BOOK,
+    blotter,
+    book_key,
+    excluded,
+    key,
+    risk_catalog,
+    risk_request,
+    unvalued_rows,
+)
+from check_swap_settlement import (
+    check_settlement_keeps_facts,
+    check_stated_sides,
+    held_row,
+)
+from lifecycle_swap_client import SYNTHETIC_SWAP_REVIEW, LifecycleSwapClient
+from preview_client import PreviewClient
+from preview_fixture import CAT, REV, R, identity, installed_tzdb, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 # A close after the January determinations whose pins leave out the February future, so that no swap still projecting February can be
 # valued there. The scheduled power markets are observed there as at every close.
@@ -40,10 +53,12 @@ def prepare(market,manifest):
             f"INSERT INTO market_data.index_fixing_observations(catalog_id,revision_id,index_code,observation_from,observation_to,reference_catalog_id,reference_revision_id,quote_code,series_id,source_code,fixing_at,implementation) VALUES ('{CAT}','{REV}','test_power_price','{start}','{end}',{R},'test_power_outright','{series}','fixture','{start} 00:00:00+00','published_index_observations_v1');"])
         for sample,frame in enumerate(manifest['frames']):
             oid=identity('7',8500000+ordinal*100+sample);frame['observationIds'].append(oid)
-            observations.append(f"INSERT INTO market_data.observations VALUES ('{CAT}','{oid}','{REV}','{series}',{R},'fixture','scheduled_{ordinal}_{sample}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',{price},NULL);")
+            observations.append(f"INSERT INTO market_data.observations VALUES ('{CAT}','{oid}','{REV}','{series}',{R},'fixture','scheduled_{ordinal}_{sample}','1','trader_mark','final','{frame['at']}','{datetime.now(UTC).isoformat()}',{price},NULL);")
     market=market.replace('UPDATE market_data.revisions SET','\n'.join(definitions)+'\nUPDATE market_data.revisions SET',1)
     market=market.rsplit('COMMIT;',1)[0]+'\n'+'\n'.join(observations)+'\nCOMMIT;\n'
-    from check_contract_observation_booking import prepare as prepare_contract_observations
+    from check_contract_observation_booking import (
+        prepare as prepare_contract_observations,
+    )
     return prepare_contract_observations(market,manifest)
 
 
@@ -106,9 +121,9 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     at={**context,'snapshotId':partial['id']}
     running=deepcopy(body);running['operationId']=str(uuid4())
     trade=c.call('swaps/book',running)['tradeId']
-    policies=dict(duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
-    january=dict(context=at,tradeId=trade,expectedRevision=1,membershipOrdinal=1,paymentOrdinal=0,currency=currency,decimalPlaces=2,
-        roundingPolicy='currency_minor_units_to_even_v1')
+    policies={'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
+    january={'context': at,'tradeId': trade,'expectedRevision': 1,'membershipOrdinal': 1,'paymentOrdinal': 0,'currency': currency,'decimalPlaces': 2,
+        'roundingPolicy': 'currency_minor_units_to_even_v1'}
     settled=c.call('swaps/settlement/determine',dict(preview=january,operationId=str(uuid4()),expectedVersion=0,
         previewHash=c.call('swaps/settlement/preview',january)['previewHash'],correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None,**policies))
     fixed_january={**january,'membershipOrdinal':0}
@@ -119,8 +134,8 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     inspect=dict(context=at,tradeId=trade,revision=None,**policies)
     opening=c.call('swaps/settlement/inspect',inspect)
     def remaining(read):return {(p['membershipOrdinal'],p['ordinal']):Fraction(p['remainingValue']) for p in read['valuation']['payments']}
-    detail=c.call('swaps/editor',dict(context=at,tradeId=trade,revision=None))
-    assert detail['canAmend'] and detail['lockedPeriods']==[dict(deliveryFrom='2021-01-01',deliveryTo='2021-02-01',reason='settled')],detail.get('lockedPeriods')
+    detail=c.call('swaps/editor',{'context': at,'tradeId': trade,'revision': None})
+    assert detail['canAmend'] and detail['lockedPeriods']==[{'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','reason': 'settled'}],detail.get('lockedPeriods')
     # The amendment restates the terms the read returns, as the ticket does, not the request that booked them.
     amend=deepcopy(running);amend.update(snapshotId=partial['id'],operationId=str(uuid4()),tradeId=trade,expectedRevision=1,effectiveAt=partial['at'],
         reason='Synthetic extension of a running swap',scheduled=deepcopy(detail['state']['terms']['scheduled']))
@@ -134,10 +149,10 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     def shorten(s):
         for side in (s['first'],s['second']):side['periods']=side['periods'][:1]
     refused(shorten,'swap_amendment_term')
-    for change in (dict(firstCoefficient='1'),dict(discounting=True)):
+    for change in ({'firstCoefficient': '1'},{'discounting': True}):
         refusal=c.call('swaps/preview',{**deepcopy(amend),**change},expected=422)
         assert refusal['code']=='swap_amendment_locked' and 'direction and the discounting' in refusal['message'],refusal
-    def reindexed(s):s['second']['periods'][1]['floating']['settlement']=dict(mode='override',index='synthetic_other_index',projectionPolicy='forward_curve_no_basis_v1')
+    def reindexed(s):s['second']['periods'][1]['floating']['settlement']={'mode': 'override','index': 'synthetic_other_index','projectionPolicy': 'forward_curve_no_basis_v1'}
     refused(reindexed,'swap_amendment_locked','price settlement')
     # An As of before the swap's latest settlement activity: January settled in mid-January, the amendment dated in December.
     behind=deepcopy(running);behind['operationId']=str(uuid4())
@@ -151,7 +166,7 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     for path in ('swaps/preview','swaps/amend'):
         refusal=c.call(path,backdated,expected=422)
         assert refusal['code']=='swap_amendment_backdated' and '2021-01-15 08:00 UTC' in refusal['message'] and 'Amend behind settlement' in refusal['message'],refusal
-    earlier_read=c.call('swaps/editor',dict(context=context,tradeId=behind_trade,revision=None))
+    earlier_read=c.call('swaps/editor',{'context': context,'tradeId': behind_trade,'revision': None})
     assert not earlier_read['canAmend'] and '2021-01-15 08:00 UTC' in earlier_read['amendUnavailableReason'] and 'lifecycleReason' not in earlier_read,earlier_read['amendUnavailableReason']
     # A composed swap's amendment is not previewed by its save, so only the owned write's guard can refuse it.
     single=deepcopy(composed);single['operationId']=str(uuid4())
@@ -186,7 +201,7 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     spring=[('2021-02-01','2021-03-01'),('2021-03-01','2021-04-01')]
     later=shifted(deepcopy(running),spring);later['operationId']=str(uuid4())
     later_trade=c.call('swaps/book',later)['tradeId']
-    unstarted=c.call('swaps/editor',dict(context=at,tradeId=later_trade,revision=None))
+    unstarted=c.call('swaps/editor',{'context': at,'tradeId': later_trade,'revision': None})
     assert unstarted['canAmend'] and unstarted['lockedPeriods']==[]
     earlier=shifted(deepcopy(amend),[('2021-01-01','2021-02-01')]+spring);earlier.update(operationId=str(uuid4()),tradeId=later_trade)
     refusal=c.call('swaps/amend',earlier,expected=422)
@@ -199,7 +214,7 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
         return body
     whole=allocated(deepcopy(running));whole['operationId']=str(uuid4())
     whole_trade=c.call('swaps/book',whole)['tradeId']
-    assert c.call('swaps/editor',dict(context=at,tradeId=whole_trade,revision=None))['lockedPeriods']==[dict(deliveryFrom='2021-01-01',deliveryTo='2021-02-01',reason='in_progress')]
+    assert c.call('swaps/editor',{'context': at,'tradeId': whole_trade,'revision': None})['lockedPeriods']==[{'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','reason': 'in_progress'}]
     longer=allocated(deepcopy(amend));longer.update(operationId=str(uuid4()),tradeId=whole_trade)
     for kind,side in (('fixed',longer['scheduled']['first']),('floating',longer['scheduled']['second'])):
         added=deepcopy(side['periods'][1]);added[kind].update(deliveryFrom='2021-03-01',deliveryTo='2021-04-01');side['periods'].append(added)
@@ -221,17 +236,17 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     # The trade pays fixed and receives floating; discounting is off, so each month's value is its signed cash.
     expected={**remaining(opening),(0,1):Fraction(-700),(0,2):Fraction(-150),(1,2):60*march_mark}
     preview=c.call('swaps/preview',amend)
-    assert preview['valuation'] is None and remaining(dict(valuation=preview['settlementValuation']))==expected
+    assert preview['valuation'] is None and remaining({'valuation': preview['settlementValuation']})==expected
     assert preview['changeReview']['action']=='amend_trade' and preview['expectedRevision']==1
-    ticket=c.call('swaps/scheduled-price',dict(terms=amend,priceMode='agreed',parRatePolicy=None))
-    assert ticket['valuation'] is None and remaining(dict(valuation=ticket['settlementValuation']))==expected and ticket['changeReview']==preview['changeReview']
+    ticket=c.call('swaps/scheduled-price',{'terms': amend,'priceMode': 'agreed','parRatePolicy': None})
+    assert ticket['valuation'] is None and remaining({'valuation': ticket['settlementValuation']})==expected and ticket['changeReview']==preview['changeReview']
     amended=c.call('swaps/amend',amend)
     assert amended['revision']==2 and c.call('swaps/amend',amend)==amended
     closing=c.call('swaps/settlement/inspect',inspect)
     assert remaining(closing)==expected and closing['settlement']['version']==opening['settlement']['version']
     assert [d['id'] for d in closing['settlement']['determinations']]==[settled['determinationId']]
-    held=next(h for h in c.call('trading/blotter',dict(context={**at,'convention':'trading_workspace_v1'},
-        view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)))['holdings'] if h['tradeId']==trade)
+    held=next(h for h in c.call('trading/blotter',{'context': {**at,'convention':'trading_workspace_v1'},
+        'view': {'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}})['holdings'] if h['tradeId']==trade)
     assert held['presentValue']==closing['valuation']['remainingValue'] and Fraction(held['presentValue'])==sum(expected.values()),held
     again=c.call('swaps/settlement/preview',{**january,'expectedRevision':2})
     assert again['previousTotal']==settled['total'] and not again['inputsChanged']
@@ -249,7 +264,7 @@ def check_running_amendment(c,w,context,body,composed,currency,query):
     impact=Fraction(-100)+Fraction(-150)+60*march_mark
     assert Fraction(bridge['contractualAmendment'])==impact and Fraction(bridge['continuingEconomics'])==0 and Fraction(bridge['economicPnl'])==impact,bridge
     print('PASS the amendment of a running swap reports as one continuing trade with its own impact, independent of market movement')
-    again=c.call('swaps/editor',dict(context=at,tradeId=trade,revision=None))
+    again=c.call('swaps/editor',{'context': at,'tradeId': trade,'revision': None})
     assert again['canAmend'] and again['state']['revision']==2 and again['lockedPeriods']==detail['lockedPeriods']
     second=remaining(c.call('swaps/settlement/inspect',inspect))
     resized=deepcopy(amend);resized.update(operationId=str(uuid4()),expectedRevision=2,reason='Synthetic second amendment',scheduled=deepcopy(again['state']['terms']['scheduled']))
@@ -282,21 +297,21 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     c=LifecycleSwapClient(c,**SYNTHETIC_SWAP_REVIEW)
     w=c.call('workspace');f=next(f for f in w['frames'] if f['at'].startswith('2020-12-18'))
-    context=dict(snapshotId=f['id'],knowledgeMode='current',convention='independent_side_financial_swap_v2')
+    context={'snapshotId': f['id'],'knowledgeMode': 'current','convention': 'independent_side_financial_swap_v2'}
     catalog=c.call('swaps/catalog',context)
     index=next(i for i in catalog['indices'] if i['curve']=='base_forward')
-    payment=dict(frequency='monthly',rule='days_after_period_end',days=18,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    payment={'frequency': 'monthly','rule': 'days_after_period_end','days': 18,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     def floating(start,end):
-        return dict(settlement=dict(mode='curve_target',index=None,projectionPolicy=None),curve=index['curve'],index=index['index'],currency=index['currencyCode'],deliveryFrom=start,deliveryTo=end,paymentSchedule=payment,resetFrequency='monthly',averagingMethod='none',spread='0')
+        return {'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None},'curve': index['curve'],'index': index['index'],'currency': index['currencyCode'],'deliveryFrom': start,'deliveryTo': end,'paymentSchedule': payment,'resetFrequency': 'monthly','averagingMethod': 'none','spread': '0'}
     def fixed(start,end):
-        return dict(price='3',currency=index['currencyCode'],deliveryFrom=start,deliveryTo=end,paymentSchedule=payment)
+        return {'price': '3','currency': index['currencyCode'],'deliveryFrom': start,'deliveryTo': end,'paymentSchedule': payment}
     periods=[('2021-01-01','2021-02-01'),('2021-02-01','2021-03-01')]
     def side(fixed_side,amounts):
-        return dict(calendarPolicy=all_dates_policy(observation=not fixed_side), basis='period_total',quantity=index['quantityChoices'][0]['specification'],amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,
-            periods=[dict(amount=amount,fixed=fixed(*period) if fixed_side else None,floating=None if fixed_side else floating(*period)) for period,amount in zip(periods,amounts)])
+        return {'calendarPolicy': all_dates_policy(observation=not fixed_side), 'basis': 'period_total','quantity': index['quantityChoices'][0]['specification'],'amount': None,'allocation': None,'priceApplication': 'period_average_times_quantity_v1','power': None,
+            'periods': [{'amount': amount,'fixed': fixed(*period) if fixed_side else None,'floating': None if fixed_side else floating(*period)} for period,amount in zip(periods,amounts)]}
     body={**context,'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'executedAt':None,'quantity':None,'fixedCoefficient':None,'discounting':False,'fixed':None,'floating':None,
           'definitionRevisionId':index['definitionRevisionId'],'commodity':index['commodity'],'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-          'scheduled':dict(implementation='whole_term_scheduled_financial_swap_v1',first=side(True,['100','200']),second=side(False,['150','100'])),**trade_booking()}
+          'scheduled':{'implementation': 'whole_term_scheduled_financial_swap_v1','first': side(True,['100','200']),'second': side(False,['150','100'])},**trade_booking()}
     if query:
         from check_swap_settlement import check_pnl_scope
         check_pnl_scope(c,query,body,context,f['at'])
@@ -316,8 +331,8 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     saved=c.call('swaps/book',body);assert c.call('swaps/book',body)==saved
     # Exact retained instruments support quantity scaling; a second position must
     # not rebuild its graph or repeat its unit valuation within this read.
-    report_request=dict(context={**context,'convention':'trading_workspace_v1'},
-        view=dict(mode='trades',bookIds=[body['bookId']],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None),bookingCatalog='directory')
+    report_request={'context': {**context,'convention':'trading_workspace_v1'},
+        'view': {'mode': 'trades','bookIds': [body['bookId']],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None},'bookingCatalog': 'directory'}
     before_shared=c.call('trading/workspace',report_request)
     doubled=deepcopy(body);doubled['operationId']=str(uuid4())
     for side in (doubled['scheduled']['first'],doubled['scheduled']['second']):
@@ -334,7 +349,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     retained_shared=c.call('trading/workspace',retained_request)
     assert all(retained_shared['blotter'][key]==before_shared['blotter'][key] for key in ('holdings','work','context','asOf')), 'Reuse must not carry positions or values across knowledge contexts'
     print('PASS scheduled positions share one exact unit valuation while retaining independent quantities and historical scope')
-    detail=c.call('swaps/editor',dict(context=context,tradeId=saved['tradeId'],revision=None))
+    detail=c.call('swaps/editor',{'context': context,'tradeId': saved['tradeId'],'revision': None})
     assert detail['valuation']['presentValue']==value['presentValue']
     assert detail['state']['terms']['scheduled']['first']['basis']=='period_total'
     daily=deepcopy(body);daily['operationId']=str(uuid4())
@@ -360,16 +375,16 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert c.call('swaps/preview',unchanged)['changeReview']['action']=='keep_booked_terms'
     c.call('swaps/amend',unchanged,expected=422)
     amend['scheduled']['first']['periods'][1]['amount']='210'
-    priced=c.call('swaps/scheduled-price',dict(terms=amend,priceMode='agreed',parRatePolicy=None))
+    priced=c.call('swaps/scheduled-price',{'terms': amend,'priceMode': 'agreed','parRatePolicy': None})
     assert priced['expectedRevision']==1 and priced['changeReview']['bookedRevision']==1
     review=c.call('swaps/preview',amend)['changeReview']
     assert review['action']=='amend_trade' and review['bookedRevision']==1
     assert not any(r['field']=='Quantity' for r in review['changes'])
     assert any(r['field'].endswith('periods / 2 / amount') and r['before']=='200' and r['after']=='210' for r in review['changes'])
     amended=c.call('swaps/amend',amend);assert amended['revision']==2
-    original=c.call('swaps/editor',dict(context=context,tradeId=saved['tradeId'],revision=1))
+    original=c.call('swaps/editor',{'context': context,'tradeId': saved['tradeId'],'revision': 1})
     assert original['valuation']['presentValue']==value['presentValue']
-    changed=c.call('swaps/editor',dict(context=context,tradeId=saved['tradeId'],revision=2))
+    changed=c.call('swaps/editor',{'context': context,'tradeId': saved['tradeId'],'revision': 2})
     assert Decimal(changed['valuation']['presentValue'])==expected-30
     changed_shared=c.call('trading/workspace',report_request)['blotter']
     assert changed_shared['work']['swapValuations']==shared['blotter']['work']['swapValuations']+1
@@ -381,7 +396,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     if query:
         # Commercial terms decide the admission. Under a credit hold a memo correction still carries the admitted terms while
         # a quantity change is refused, and an explicitly chosen other agreement makes even a memo correction commercial.
-        admissions=lambda:{row['revision']:row for row in c.call('desk/directory',dict(snapshotId=f['id']))['trades'] if row['trade_id']==saved['tradeId']}
+        admissions=lambda:{row['revision']:row for row in c.call('desk/directory',{'snapshotId': f['id']})['trades'] if row['trade_id']==saved['tradeId']}
         parties="(catalog_id,legal_entity_id,counterparty_id)=('{}','{}','{}')".format(CAT,trade_booking()['legalEntityId'],trade_booking()['counterpartyId'])
         def decide(revision,status):
             query(f"INSERT INTO desk.clearances SELECT catalog_id,gen_random_uuid(),{revision},legal_entity_id,legal_entity_revision,counterparty_id,counterparty_revision,product,"
@@ -400,7 +415,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
                     f"'Second synthetic master',agreement_type,ARRAY['financial_swap'],clock_timestamp(),NULL,'executed',procedure,provisions,filename,digest,actor_id,publication_order,"
                     f"sha256(convert_to('second_swap_master','UTF8')) FROM desk.agreements WHERE {parties} AND 'financial_swap'=ANY(products) AND revision=1 RETURNING id;").strip()
         chosen=deepcopy(noted);chosen.update(operationId=str(uuid4()),expectedRevision=3,memo='Synthetic desk note under the second master')
-        assert c.call('desk/choose',dict(operationId=chosen['operationId'],agreementId=other))=={'agreementId':other}
+        assert c.call('desk/choose',{'operationId': chosen['operationId'],'agreementId': other})=={'agreementId':other}
         assert c.call('swaps/amend',chosen)['revision']==4
         query(f"INSERT INTO desk.agreements SELECT catalog_id,gen_random_uuid(),code,2,legal_entity_id,legal_entity_revision,counterparty_id,counterparty_revision,name,agreement_type,products,"
               f"clock_timestamp(),NULL,'terminated',procedure,provisions,filename,digest,actor_id,publication_order,sha256(convert_to('second_swap_master ended','UTF8')) "
@@ -422,7 +437,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert [p['resolvedQuantity'] for p in thirds_value['sides'][0]['payments']]==['100/3']*3
     assert Decimal(thirds_value['presentValue'])==Decimal('-142.25')
     thirds['operationId']=str(uuid4());thirds_saved=c.call('swaps/book',thirds)
-    thirds_read=c.call('swaps/editor',dict(context=context,tradeId=thirds_saved['tradeId'],revision=None))
+    thirds_read=c.call('swaps/editor',{'context': context,'tradeId': thirds_saved['tradeId'],'revision': None})
     assert thirds_read['valuation']['presentValue']==thirds_value['presentValue']
     discounted=deepcopy(body);discounted['discounting']=True
     for p in discounted['scheduled']['second']['periods']:p['floating']['paymentSchedule']={**payment,'days':46}
@@ -433,7 +448,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert Decimal(preview(reversed_body)['presentValue'])==-expected
     mixed_prices=deepcopy(body);mixed_prices['operationId']=str(uuid4());mixed_prices['scheduled']['first']['periods'][1]['fixed']['price']='4';mixed_prices['scheduled']['second']['periods'][1]['floating']['curve']='local_gas'
     mixed_saved=c.call('swaps/book',mixed_prices)
-    report=c.call('trading/blotter',dict(context={**context,'convention':'trading_workspace_v1'},view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)))
+    report=c.call('trading/blotter',{'context': {**context,'convention':'trading_workspace_v1'},'view': {'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}})
     uniform=next(row for row in report['holdings'] if row['tradeId']==saved['tradeId'])
     assert uniform['fixedPrice']=='3',uniform
     reported=next(r for r in report['holdings'] if r['tradeId']==mixed_saved['tradeId'])
@@ -443,7 +458,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     ordinary['fixed']['calendarPolicy']=deepcopy(body['scheduled']['first']['calendarPolicy'])
     ordinary['floating']['calendarPolicy']=deepcopy(body['scheduled']['second']['calendarPolicy'])
     ordinary_saved=c.call('swaps/book',ordinary)
-    assert c.call('swaps/editor',dict(context=context,tradeId=ordinary_saved['tradeId'],revision=None))['valuation']['presentValue']=='10'
+    assert c.call('swaps/editor',{'context': context,'tradeId': ordinary_saved['tradeId'],'revision': None})['valuation']['presentValue']=='10'
     negative=deepcopy(body);negative['scheduled']['first']['periods'][0]['fixed']['price']='-3';negative['scheduled']['first']['periods'][1]['fixed']['price']='-4'
     assert Decimal(preview(negative)['presentValue'])==expected+2000
     shifted=deepcopy(body)
@@ -454,20 +469,20 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert Decimal(shifted_value['presentValue'])==Decimal('-105.75')
     par=deepcopy(body)
     for p in par['scheduled']['first']['periods']:p['fixed']['price']=None
-    par_result=c.call('swaps/scheduled-price',dict(terms=par,priceMode='par',parRatePolicy=dict(implementation='par_fixed_price_to_even_v1',decimalPlaces=8,tieRule='to_even')))
+    par_result=c.call('swaps/scheduled-price',{'terms': par,'priceMode': 'par','parRatePolicy': {'implementation': 'par_fixed_price_to_even_v1','decimalPlaces': 8,'tieRule': 'to_even'}})
     assert all(p['fixed']['price'] for p in par_result['terms']['scheduled']['first']['periods'])
     assert abs(Decimal(par_result['valuation']['presentValue']))<=Decimal('0.000003')
-    c.call('swaps/scheduled-price',dict(terms=par,priceMode='agreed',parRatePolicy=None),expected=422)
+    c.call('swaps/scheduled-price',{'terms': par,'priceMode': 'agreed','parRatePolicy': None},expected=422)
     identical=deepcopy(body);identical['operationId']=str(uuid4());identical['scheduled']['first']=deepcopy(identical['scheduled']['second'])
     offset=c.call('swaps/book',identical)
-    offset_view=c.call('swaps/editor',dict(context=context,tradeId=offset['tradeId'],revision=None))
+    offset_view=c.call('swaps/editor',{'context': context,'tradeId': offset['tradeId'],'revision': None})
     assert Decimal(offset_view['valuation']['presentValue'])==0
     power_index=next(i for i in catalog['indices'] if i['curve']=='scheduled_power')
     power=deepcopy(body);power.update(operationId=str(uuid4()),commodity=power_index['commodity'])
     mw=next(q['specification'] for q in catalog['scheduledOptions']['powerQuantities'] if q['commodity']==power_index['commodity'])
     london=next(q['reference'] for q in catalog['scheduledOptions']['clocks'] if q['reference']['code']=='synthetic_london')
     for slot,name in enumerate(['first','second']):
-        side=power['scheduled'][name];side.update(basis='selected_interval_power',quantity=mw,power=dict(clock=london,product='all_hours',startHour=None,endHour=None,saturday=None,calendar=None))
+        side=power['scheduled'][name];side.update(basis='selected_interval_power',quantity=mw,power={'clock': london,'product': 'all_hours','startHour': None,'endHour': None,'saturday': None,'calendar': None})
         for n,p in enumerate(side['periods']):
             p['amount']='2' if slot==0 else '1'
             term=p['fixed'] or p['floating'];term.update(deliveryFrom=['2021-10-01','2021-11-01'][n],deliveryTo=['2021-11-01','2021-12-01'][n])
@@ -477,15 +492,15 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert [Decimal(p['resolvedQuantity']) for s in power_value['sides'] for p in s['payments']]==[1490,1440,745,720]
     assert Decimal(power_value['presentValue'])==-47675
     power_saved=c.call('swaps/book',power)
-    retained=c.call('swaps/editor',dict(context=context,tradeId=power_saved['tradeId'],revision=None))
+    retained=c.call('swaps/editor',{'context': context,'tradeId': power_saved['tradeId'],'revision': None})
     assert retained['valuation']['presentValue']==power_value['presentValue']
     if query:
         assert query(f"SELECT count(*)::text FROM trading.swap_power_quantity_intervals WHERE trade_id='{power_saved['tradeId']}';").strip()=='2930'
-    lineage=c.call('swaps/quantity-schedule',dict(context=context,tradeId=power_saved['tradeId'],revision=1))
+    lineage=c.call('swaps/quantity-schedule',{'context': context,'tradeId': power_saved['tradeId'],'revision': 1})
     assert [q['slot'] for q in lineage['quantityInputs']]==[0,1] and lineage['intervals'][0]['slot']==0 and lineage['intervals'][0]['period']==0
     assert len(lineage['intervals'])==2930 and lineage['quantityInputs'][0]['periods'][0]['deliveryHours']=='745'
     retained_context={**context,'knowledgeMode':'retained','contextId':retained['context']['contextId']}
-    replay=c.call('swaps/quantity-schedule',dict(context=retained_context,tradeId=power_saved['tradeId'],revision=1))
+    replay=c.call('swaps/quantity-schedule',{'context': retained_context,'tradeId': power_saved['tradeId'],'revision': 1})
     assert replay['intervals']==lineage['intervals'] and replay['quantityInputs']==lineage['quantityInputs']
     assert lineage['canBook'] and not replay['canBook']
     if query:
@@ -497,7 +512,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
         END$$; RESET SESSION AUTHORIZATION;""")
         query('REVOKE EXECUTE ON FUNCTION security.read_swap_power_quantity_intervals(uuid,uuid,integer) FROM openetrm_runtime;')
         try:
-            assert c.call('swaps/quantity-schedule',dict(context=context,tradeId=power_saved['tradeId'],revision=1),expected=403)['code']=='access_denied'
+            assert c.call('swaps/quantity-schedule',{'context': context,'tradeId': power_saved['tradeId'],'revision': 1},expected=403)['code']=='access_denied'
         finally:
             query('GRANT EXECUTE ON FUNCTION security.read_swap_power_quantity_intervals(uuid,uuid,integer) TO openetrm_runtime;')
     if query and run_worker is not None:
@@ -512,32 +527,32 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     assert [p['resolvedQuantity'] for s in clocked_value['sides'] for p in s['payments']]==['1488','1442','744','721']
     assert clocked_value['presentValue']=='-47670'
     clocked_saved=c.call('swaps/book',clocked)
-    clocked_request=dict(context=context,tradeId=clocked_saved['tradeId'],expectedRevision=1,membershipOrdinal=0,paymentOrdinal=0,
-        currency=clocked_value['currency'],decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    clocked_request={'context': context,'tradeId': clocked_saved['tradeId'],'expectedRevision': 1,'membershipOrdinal': 0,'paymentOrdinal': 0,
+        'currency': clocked_value['currency'],'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     clocked_preview=c.call('swaps/settlement/preview',clocked_request)
     assert clocked_preview['calculation']['completion']['at'].startswith('2021-11-01T04:00:00')
     assert clocked_preview['calculation']['completion']['source']=='retained_contract_clock_v1'
-    c.call('swaps/settlement/determine',dict(preview=clocked_request,operationId=str(uuid4()),expectedVersion=0,previewHash=clocked_preview['previewHash'],
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None))
+    c.call('swaps/settlement/determine',{'preview': clocked_request,'operationId': str(uuid4()),'expectedVersion': 0,'previewHash': clocked_preview['previewHash'],
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1','correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': None})
     if query:
         assert query(f"SELECT extract(hour FROM completion_at AT TIME ZONE 'UTC') FROM settlement_data.swap_occurrences WHERE trade_id='{clocked_saved['tradeId']}';").strip()=='4'
     print('PASS clocked financial settlement pins retained New York interval completion, independent of UTC date labels')
     old_context={**context,'snapshotId':next(f['id'] for f in w['frames'] if f['at'].startswith('2020-12-15'))}
-    c.call('swaps/quantity-schedule',dict(context=old_context,tradeId=power_saved['tradeId'],revision=1),expected=422)
+    c.call('swaps/quantity-schedule',{'context': old_context,'tradeId': power_saved['tradeId'],'revision': 1},expected=422)
     c.call('profile',{'profile':'risk'})
     selected={**context,'convention':'trading_workspace_v1'}
-    risk_catalog=c.call('portfolio/risk/catalog',dict(context=selected,bookIds=[body['bookId']],portfolioIds=[]))
-    risk=c.call('portfolio/risk',dict(context={**selected,'knowledgeMode':'retained','contextId':risk_catalog['context']['contextId']},bookIds=[body['bookId']],portfolioIds=[],detail='holdings',bumps=[dict(factor=f['factor'],size='0.1',convention=risk_catalog['bumpConvention']) for f in risk_catalog['factors']],stress=[],convention=risk_catalog['convention'],numericalPolicy=risk_catalog['numericalPolicy'],pricingPolicy=risk_catalog['pricingPolicy']))
+    risk_catalog=c.call('portfolio/risk/catalog',{'context': selected,'bookIds': [body['bookId']],'portfolioIds': []})
+    risk=c.call('portfolio/risk',{'context': {**selected,'knowledgeMode':'retained','contextId':risk_catalog['context']['contextId']},'bookIds': [body['bookId']],'portfolioIds': [],'detail': 'holdings','bumps': [{'factor': f['factor'],'size': '0.1','convention': risk_catalog['bumpConvention']} for f in risk_catalog['factors']],'stress': [],'convention': risk_catalog['convention'],'numericalPolicy': risk_catalog['numericalPolicy'],'pricingPolicy': risk_catalog['pricingPolicy']})
     power_factors=[f for f in risk['factors'] if any(p['tradeId']==power_saved['tradeId'] and Decimal(p['values']['delta'])!=0 for p in f['positions'])]
     assert sorted(Decimal(next(p['values']['delta'] for p in f['positions'] if p['tradeId']==power_saved['tradeId'])) for f in power_factors)==[720,745]
     c.call('profile',{'profile':'trader'})
     partial=next(f for f in w['frames'] if f['at'].startswith('2021-01-15T08:00:00'))
-    mixed=c.call('swaps/editor',dict(context={**context,'snapshotId':partial['id']},tradeId=saved['tradeId'],revision=1))
+    mixed=c.call('swaps/editor',{'context': {**context,'snapshotId':partial['id']},'tradeId': saved['tradeId'],'revision': 1})
     assert [p['resets'][0]['fixingState'] for p in mixed['valuation']['sides'][1]['payments']]==['Actual','Projected']
     assert not mixed['canAmend']
     settlement_context={**context,'snapshotId':partial['id']}
-    settlement=dict(context=settlement_context,tradeId=thirds_saved['tradeId'],expectedRevision=1,membershipOrdinal=1,paymentOrdinal=0,
-        currency=thirds_value['currency'],decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    settlement={'context': settlement_context,'tradeId': thirds_saved['tradeId'],'expectedRevision': 1,'membershipOrdinal': 1,'paymentOrdinal': 0,
+        'currency': thirds_value['currency'],'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     determined=c.call('swaps/settlement/preview',settlement)
     assert determined['calculation']['exactAmount']=='175/3'
     assert determined['calculation']['amount']=='58.33'
@@ -552,10 +567,10 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     for required in ('membershipOrdinal','paymentOrdinal','decimalPlaces','expectedRevision'):
         missing={k:v for k,v in settlement.items() if k!=required}
         c.call('swaps/settlement/preview',missing,expected=400)
-    determine=dict(preview=settlement,operationId=str(uuid4()),expectedVersion=0,previewHash=determined['previewHash'],
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',
-        correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None)
-    inspect=dict(context=settlement_context,tradeId=thirds_saved['tradeId'],revision=None,duePolicy=determine['duePolicy'],recognitionPolicy=determine['recognitionPolicy'])
+    determine={'preview': settlement,'operationId': str(uuid4()),'expectedVersion': 0,'previewHash': determined['previewHash'],
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1',
+        'correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': None}
+    inspect={'context': settlement_context,'tradeId': thirds_saved['tradeId'],'revision': None,'duePolicy': determine['duePolicy'],'recognitionPolicy': determine['recognitionPolicy']}
     initial_lifecycle=c.call('swaps/settlement/inspect',inspect)
     projected=held_row(c,settlement_context,thirds_saved['tradeId'])
     accepted=c.call('swaps/settlement/determine',determine)
@@ -572,8 +587,8 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     if query:
         assert query(f"SELECT count(*) FROM settlement_data.swap_determinations WHERE trade_id='{thirds_saved['tradeId']}';").strip()=='1'
     print('PASS swap settlement determination: durable original, exact retry, immutable history and certified replay')
-    payment=dict(context=settlement_context,tradeId=thirds_saved['tradeId'],operationId=str(uuid4()),expectedRevision=1,expectedVersion=1,
-        determinationId=accepted['determinationId'],amount='40',currency=thirds_value['currency'],effectiveAt=partial['at'],reference='Synthetic partial cash receipt',reversesId=None)
+    payment={'context': settlement_context,'tradeId': thirds_saved['tradeId'],'operationId': str(uuid4()),'expectedRevision': 1,'expectedVersion': 1,
+        'determinationId': accepted['determinationId'],'amount': '40','currency': thirds_value['currency'],'effectiveAt': partial['at'],'reference': 'Synthetic partial cash receipt','reversesId': None}
     paid=c.call('swaps/settlement/payment',payment)
     assert paid['amount']=='40' and paid['version']==2
     assert c.call('swaps/settlement/payment',payment)==paid
@@ -596,7 +611,7 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
         if old['membershipOrdinal']==1 and old['ordinal']==0:continue
         assert old['remainingValue']==new['remainingValue']
     assert F(lifecycle['valuation']['remainingValue'])+F(lifecycle['valuation']['netCash'])-F(initial_lifecycle['valuation']['remainingValue'])==F('-1/300')
-    blotter=c.call('trading/blotter',dict(context={**settlement_context,'convention':'trading_workspace_v1'},view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)))
+    blotter=c.call('trading/blotter',{'context': {**settlement_context,'convention':'trading_workspace_v1'},'view': {'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}})
     settled=next(h for h in blotter['holdings'] if h['tradeId']==thirds_saved['tradeId'])
     assert settled['presentValue']==lifecycle['valuation']['remainingValue']
     print('PASS settlement-aware HTTP and blotter: paid January excluded once, later months unchanged, currency rounding conserved')
@@ -610,14 +625,20 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     c.call('swaps/settlement/determine',{**determine,'preview':receive_settlement,'operationId':str(uuid4()),'expectedVersion':0,'previewHash':receive_preview['previewHash']})
     check_stated_sides(c,settlement_context,received['tradeId'],[{'slot':0,'kind':'fixed','coefficient':'1'},{'slot':1,'kind':'floating','coefficient':'-1'}])
     print('PASS a scheduled swap whose settlement starts keeps its Blotter facts, and its read states its sides\' kinds and directions, pay or receive fixed')
-    bridge=c.call('swaps/settlement/pnl',dict(opening={**settlement_context,'knowledgeMode':'retained','contextId':initial_lifecycle['context']['contextId']},
-        closing=settlement_context,tradeIds=[thirds_saved['tradeId']],bookIds=[],contractChanges='reject_contract_changes_v1',
-        duePolicy=determine['duePolicy'],recognitionPolicy=determine['recognitionPolicy']))['report']['trades'][0]['bridge']
+    bridge=c.call('swaps/settlement/pnl',{'opening': {**settlement_context,'knowledgeMode':'retained','contextId':initial_lifecycle['context']['contextId']},
+        'closing': settlement_context,'tradeIds': [thirds_saved['tradeId']],'bookIds': [],'contractChanges': 'reject_contract_changes_v1',
+        'duePolicy': determine['duePolicy'],'recognitionPolicy': determine['recognitionPolicy']})['report']['trades'][0]['bridge']
     assert F(bridge['economicPnl'])==F('-1/300') and F(bridge['roundingEffectMovement'])==F('-1/300')
     check_unvalued_lifecycle(c,w,thirds_saved['tradeId'],run_worker)
     from check_swap_netting import run as run_netting
     net_fixture=run_netting(c,w,context,ordinary,value['currency'],url)
-    from check_swap_settlement import run_lifecycle,run_foundation,run_late_cash,run_cross_market_bridge,run_newtrade_basis_refusal
+    from check_swap_settlement import (
+        run_cross_market_bridge,
+        run_foundation,
+        run_late_cash,
+        run_lifecycle,
+        run_newtrade_basis_refusal,
+    )
     run_cross_market_bridge(c,ordinary,context)
     run_newtrade_basis_refusal(c,body,context)
     run_lifecycle(c,w,context,ordinary_saved['tradeId'],value['currency'])
@@ -626,16 +647,16 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     run_late_cash(c,ordinary,settlement_context,february_context,value['currency'],partial['at'])
     from check_swap_settlement import run_future_boundary
     run_future_boundary(c,body,context,february_context)
-    gross=dict(context=settlement_context,tradeId=offset['tradeId'],expectedRevision=1,membershipOrdinal=0,paymentOrdinal=0,
-        currency=value['currency'],decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    gross={'context': settlement_context,'tradeId': offset['tradeId'],'expectedRevision': 1,'membershipOrdinal': 0,'paymentOrdinal': 0,
+        'currency': value['currency'],'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     shared_periods=[p for p in c.view(settlement_context)['swapOccurrences'] if p['trade_id']==offset['tradeId'] and p['payment_ordinal']==0]
     assert len(shared_periods)==2 and {(p['membership_ordinal'],p['payment_ordinal']) for p in shared_periods}=={(0,0),(1,0)}
     assert len({p['occurrence_id'] for p in shared_periods})==1
     negative=c.call('swaps/settlement/preview',gross)
     assert negative['calculation']['amount']=='-525'
     def accept_gross(request,calculation,version):
-        return c.call('swaps/settlement/determine',dict(preview=request,operationId=str(uuid4()),expectedVersion=version,previewHash=calculation['previewHash'],
-            duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None))
+        return c.call('swaps/settlement/determine',{'preview': request,'operationId': str(uuid4()),'expectedVersion': version,'previewHash': calculation['previewHash'],
+            'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1','correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': None})
     accept_gross(gross,negative,0)
     gross={**gross,'membershipOrdinal':1};positive=c.call('swaps/settlement/preview',gross)
     assert positive['calculation']['amount']=='525' and positive['calculation']['sidePayment']==negative['calculation']['sidePayment']
@@ -644,8 +665,8 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     shared_offers=[a for a in c.view(settlement_context)['actions'] if a['target']['scopeId']==offset['tradeId'] and a['action']=='swap.determine']
     assert len(shared_offers)==2 and len({a['profileId'] for a in shared_offers})==2 and len({a['occurrenceId'] for a in shared_offers})==1
     assert all(a['profileId']==a['selection']['profileId'] for a in shared_offers)
-    gross_balances=c.call('swaps/settlement/inspect',dict(context=settlement_context,tradeId=offset['tradeId'],revision=None,
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1'))
+    gross_balances=c.call('swaps/settlement/inspect',{'context': settlement_context,'tradeId': offset['tradeId'],'revision': None,
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})
     assert len(gross_balances['balances'])==2 and gross_balances['valuation']['determinedOutstanding']=='0'
     print('PASS floating/floating gross settlement retains two independent obligations even when both memberships share the same generated SidePaymentKey')
     print('PASS swap cash: partial receipt, exact retry, over-allocation refusal, reversal and full receipt')
@@ -655,8 +676,8 @@ def run_checks(url,query=None,manifest=None,*,run_worker):
     check_scheduled_observations(c,context,manifest)
     from check_contract_observation_booking import run as check_contract_observations
     check_contract_observations(c,context,body,query,run_worker=run_worker,manifest=manifest)
-    agent_preview=dict(context={**context,'snapshotId':partial['id']},tradeId=mixed_saved['tradeId'],expectedRevision=1,membershipOrdinal=0,paymentOrdinal=0,
-        currency=value['currency'],decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    agent_preview={'context': {**context,'snapshotId':partial['id']},'tradeId': mixed_saved['tradeId'],'expectedRevision': 1,'membershipOrdinal': 0,'paymentOrdinal': 0,
+        'currency': value['currency'],'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     c.configure(agent_preview,'swap.determine');c.configure(agent_preview,'swap.payment')
     check_running_amendment(c,w,context,body,ordinary,value['currency'],query)
-    return dict(frame=partial,tradeId=mixed_saved['tradeId'],currency=value['currency'],netTradeId=net_fixture['tradeId'])
+    return {'frame': partial,'tradeId': mixed_saved['tradeId'],'currency': value['currency'],'netTradeId': net_fixture['tradeId']}

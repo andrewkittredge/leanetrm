@@ -39,6 +39,7 @@ def durable_checks(url,query,manifest,client,frame):
     from copy import deepcopy
     from fractions import Fraction
     from uuid import uuid4
+
     from exact_values import fraction
     from preview_fixture import trade_booking
     passed=0
@@ -71,10 +72,10 @@ def durable_checks(url,query,manifest,client,frame):
     result=preview()
     check('HTTP exact independent DST physical-minus-strike oracle',fraction(result['valueExcludingOverdue'])==Fraction(25*80*5,4) and fraction(result['completePv'])==2500)
     check('gross period summaries retain original payment dates and fifty native rows',sum(len(s['measures']['rows']) for s in result['bindings'][0]['sides'])==50 and len(result['bindings'][0]['sides'][0]['measures']['periods'])==1)
-    pivot_spec=dict(convention='schedule_row_totals_v1',groupBy=['side','month'],measures=['quantity','amount','presentValue','rowCount'])
-    pivot_preview=dict(snapshotId=frame,definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],scope='draft',selectedIds=[],explicitSubset=False,terms=terms,quantity='80',coverageFrom=start,coverageTo=end,knownAt=result['receipt']['knownAt'],pendingActuals='require_actuals_v1',detailMonths=[])
+    pivot_spec={'convention': 'schedule_row_totals_v1','groupBy': ['side','month'],'measures': ['quantity','amount','presentValue','rowCount']}
+    pivot_preview={'snapshotId': frame,'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'scope': 'draft','selectedIds': [],'explicitSubset': False,'terms': terms,'quantity': '80','coverageFrom': start,'coverageTo': end,'knownAt': result['receipt']['knownAt'],'pendingActuals': 'require_actuals_v1','detailMonths': []}
     def check_schedule_pivot(request,original):
-        pivot=client.call('ppa/schedules/pivot',dict(preview=request,pivot=pivot_spec))['pivot']
+        pivot=client.call('ppa/schedules/pivot',{'preview': request,'pivot': pivot_spec})['pivot']
         periods=[(s,p) for b in original['bindings'] for s in b['sides'] for p in s['measures']['periods']]
         assert pivot['rows']==sum(p['rows'] for _,p in periods)
         for group in pivot['groups']:
@@ -95,10 +96,10 @@ def durable_checks(url,query,manifest,client,frame):
     check('stored HTTP valuation retains draft oracle and exact instrument identity',fraction(retained['valueExcludingOverdue'])==2500 and retained['bindings'][0]['identity']==valid['identity'])
     check_schedule_pivot({**pivot_preview,'scope':'trades','selectedIds':[trade],'explicitSubset':True,'terms':None,'quantity':None,'coverageFrom':None,'coverageTo':None,'knownAt':retained['receipt']['knownAt']},retained)
     changed=deepcopy(body);changed.update(operationId=str(uuid4()),tradeId=trade,expectedRevision=1,boundaryAt='2031-11-02T06:00:00Z',coverageFrom='2031-11-02T06:00:00Z',quantity='60',terms=profile_terms(manifest,'50'),reason='Synthetic forward strike change')
-    amended=client.call('ppa/amend',changed);now=cutoff();after=preview(scope='trades',ids=[trade],known=now)
+    client.call('ppa/amend',changed);now=cutoff();after=preview(scope='trades',ids=[trade],known=now)
     check('amendment retains prefix at original MW and strike and changes future tail',len(after['bindings'])==2 and fraction(after['valueExcludingOverdue'])==Fraction(2*80*5,4)+23*60*Fraction(-35,4))
     check('earlier certified knowledge preserves original binding and valuation',fraction(preview(scope='trades',ids=[trade],known=old)['valueExcludingOverdue'])==2500)
-    old_pay=[s for b in after['bindings'] if b['quantity']=='80' for s in b['sides'] if s['coefficient']=='-1'][0]
+    old_pay=next(s for b in after['bindings'] if b['quantity']=='80' for s in b['sides'] if s['coefficient']=='-1')
     check('segment payment keeps original full-month date',all(r['valueAt'].startswith('2031-12-10T00:00:00') for r in old_pay['measures']['rows']))
     terminated=deepcopy(changed);terminated.update(operationId=str(uuid4()),expectedRevision=2,boundaryAt='2031-11-02T08:00:00Z',coverageFrom=None,coverageTo=None,quantity=None,terms=None,reason='Synthetic forward termination')
     client.call('ppa/terminate',terminated);ended=preview(scope='trades',ids=[trade])
@@ -137,14 +138,15 @@ def durable_checks(url,query,manifest,client,frame):
 
 def valuation_checks(url, query, manifest, frame):
     """Independent economic oracles through the public authorized operation."""
-    from copy import deepcopy
-    from datetime import timedelta
-    from fractions import Fraction
-    from benchmark_ppa_http import HttpFixture, terms, expected_value, midnight, instant
-    from exact_values import fraction, instant as parse_instant
-    from power_collection_fixture import Collector
     import json
+    from copy import deepcopy
+    from fractions import Fraction
     from pathlib import Path
+
+    from benchmark_ppa_http import HttpFixture, expected_value, instant, midnight, terms
+    from exact_values import fraction
+    from exact_values import instant as parse_instant
+    from power_collection_fixture import Collector
     from ppa_expected_values import expected as independent_expected
     independent=independent_expected(json.loads((Path(__file__).resolve().parents[1]/'tests/fixtures/ppa-oracle-inputs.json').read_text()))
     fixture=HttpFixture(url,manifest,frame);passed=0
@@ -331,21 +333,22 @@ def valuation_checks(url, query, manifest, frame):
 
 def composed_checks(fixture,query,manifest):
     """Independent mixed-side and direct-runtime admission checks; synthetic only."""
+    import json
     from copy import deepcopy
     from fractions import Fraction
     from uuid import uuid4
+
     from benchmark_ppa_http import terms
     from check_booked_side_programs import runtime_query
     from exact_values import fraction
-    import json
     fixture.load(60,'2031-11-01','2031-12-01')
     selected=terms(manifest);selected['implementation']='ppa_composed_instrument_v1'
     selected['memberships']=[selected['memberships'][0],selected['memberships'][3],selected['memberships'][2]]
     config=manifest['ppaBookings']['workloads']['60']
     capacity=deepcopy(selected['memberships'][0]);capacity.update(role='capacity_delivery')
     capacity['side'].update(kind='capacity',location=None,
-        quantity=dict(kind='accredited',sources=[],stage=None,capacity=None,energy=None,hours=None,slots=[],assets=[config['asset']]),
-        attribute=dict(quantity='test_ppa_capacity_days_quantity',conversion=None,eligibility=None,holding=None,disposition=None,rule='mw_day_per_operating_day_v1'))
+        quantity={'kind': 'accredited','sources': [],'stage': None,'capacity': None,'energy': None,'hours': None,'slots': [],'assets': [config['asset']]},
+        attribute={'quantity': 'test_ppa_capacity_days_quantity','conversion': None,'eligibility': None,'holding': None,'disposition': None,'rule': 'mw_day_per_operating_day_v1'})
     selected['memberships'].insert(2,capacity)
     first,last='2031-11-01T04:00:00Z','2031-12-01T05:00:00Z'
     # 721 hours,320 peak hours,40MWh/hour. Power60/40, REC5, fee-2;
@@ -356,28 +359,28 @@ def composed_checks(fixture,query,manifest):
     receipt,body=fixture.book(selected,first,last,book=book)
     assert fixture.client.call('ppa/book',body)==receipt
     known=fixture.cutoff()
-    restored=fixture.client.call('ppa/editor',dict(snapshotId=fixture.frame,tradeId=receipt['tradeId'],knownAt=known))
+    restored=fixture.client.call('ppa/editor',{'snapshotId': fixture.frame,'tradeId': receipt['tradeId'],'knownAt': known})
     assert restored['instruments'][0]['terms']==selected
     assert fraction(fixture.preview(selected,scope='trades',ids=[receipt['tradeId']],known=known)['valueExcludingOverdue'])==expected
     wrong=deepcopy(selected);wrong['implementation']='unrecognized_composition_v1'
-    refused=fixture.client.call('ppa/validate',dict(snapshotId=fixture.frame,terms=wrong,quantity='80',coverageFrom=first,coverageTo=last),expected=422)
+    refused=fixture.client.call('ppa/validate',{'snapshotId': fixture.frame,'terms': wrong,'quantity': '80','coverageFrom': first,'coverageTo': last},expected=422)
     assert refused['code']=='ppa_term_unsupported'
-    partial=fixture.client.call('ppa/validate',dict(snapshotId=fixture.frame,terms=selected,quantity='80',coverageFrom=first,coverageTo='2031-11-15T05:00:00Z'),expected=422)
+    partial=fixture.client.call('ppa/validate',{'snapshotId': fixture.frame,'terms': selected,'quantity': '80','coverageFrom': first,'coverageTo': '2031-11-15T05:00:00Z'},expected=422)
     assert partial['code']=='ppa_segment_boundary'
     print('PASS composed PPA: independent four-side oracle, exact replay, retained terms and capacity boundaries',flush=True)
 
-    context=dict(snapshotId=fixture.frame,convention='trading_workspace_v1',knowledgeMode='current')
-    view=dict(mode='trades',bookIds=[book],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None,priceNumericalPolicy=None)
-    workspace=fixture.client.call('trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[]))
+    context={'snapshotId': fixture.frame,'convention': 'trading_workspace_v1','knowledgeMode': 'current'}
+    view={'mode': 'trades','bookIds': [book],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None,'priceNumericalPolicy': None}
+    workspace=fixture.client.call('trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': []})
     rows=workspace['blotter']['holdings'];assert len(rows)==1 and Fraction(rows[0]['presentValue'])==expected
     retained={**context,'knowledgeMode':'retained','contextId':workspace['catalog']['context']['contextId']}
-    assert fixture.client.call('trading/workspace',dict(context=retained,view=view,bookingCatalog='directory',summaries=[]))['blotter']['holdings'][0]['presentValue']==rows[0]['presentValue']
+    assert fixture.client.call('trading/workspace',{'context': retained,'view': view,'bookingCatalog': 'directory','summaries': []})['blotter']['holdings'][0]['presentValue']==rows[0]['presentValue']
     fixture.client.call('profile',{'profile':'risk'})
     fixture.client.select_inputs(workspace['catalog']['context'])
     try:
-        catalog=fixture.client.call('portfolio/risk/catalog',dict(context=retained,bookIds=[book],portfolioIds=[]))
+        catalog=fixture.client.call('portfolio/risk/catalog',{'context': retained,'bookIds': [book],'portfolioIds': []})
         factor=next(f for f in catalog['factors'] if manifest['ppaBookings']['capacity'] in f['curves'])
-        request=dict(context=retained,bookIds=[book],portfolioIds=[],bumps=[dict(factor=factor['factor'],size='0.1',convention=catalog['bumpConvention'])],convention=catalog['convention'],numericalPolicy=catalog['numericalPolicy'],pricingPolicy=catalog['pricingPolicy'],stress=[])
+        request={'context': retained,'bookIds': [book],'portfolioIds': [],'bumps': [{'factor': factor['factor'],'size': '0.1','convention': catalog['bumpConvention']}],'convention': catalog['convention'],'numericalPolicy': catalog['numericalPolicy'],'pricingPolicy': catalog['pricingPolicy'],'stress': []}
         report=fixture.client.call('portfolio/risk',request)
         from check_trade_risk import selected_scope
         selected_scope(fixture.client,request,receipt['tradeId'],report)
@@ -389,7 +392,7 @@ def composed_checks(fixture,query,manifest):
     wrong=deepcopy(selected);wrong['normalizationAssets']=['test_asset_a','test_asset_b'];wrong['memberships']=[]
     for ordinal,asset in enumerate(wrong['normalizationAssets']):
         member=deepcopy(capacity);member['ordinal']=ordinal;member['side']['quantity']['assets']=[asset];wrong['memberships'].append(member)
-    assert fixture.client.call('ppa/validate',dict(snapshotId=fixture.frame,terms=wrong,quantity='80',coverageFrom=first,coverageTo=last),expected=422)['code']=='ppa_normalization'
+    assert fixture.client.call('ppa/validate',{'snapshotId': fixture.frame,'terms': wrong,'quantity': '80','coverageFrom': first,'coverageTo': last},expected=422)['code']=='ppa_normalization'
     frame=next(f for f in fixture.client.call('workspace')['frames'] if f['id']==fixture.frame)
     command={k:v for k,v in body.items() if k!='operationId'};command.update(action='booked',valuationAt=frame['at'],effectiveAt=frame['at'],terms=wrong)
     encoded=json.dumps(command).replace("'","''")

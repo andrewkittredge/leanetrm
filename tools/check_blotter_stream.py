@@ -5,8 +5,10 @@ equal the workspace's for the same retained context. Mid-run behavior is made de
 interval-series values only the PPA valuation reads: the run sends start and every position before the PPAs, then
 waits on the lock while the check acts.
 """
+import itertools
 import threading
 import time
+
 from assistant_context import holding
 
 STREAM = 'trading/workspace/stream'
@@ -59,7 +61,7 @@ class Reader:
                     self.changed.notify_all()
                 if streams is not None:
                     streams.frames.append(frame)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
             self.error = error
         finally:
             with self.changed:
@@ -105,7 +107,7 @@ def grammar(frames):
     types = [f['type'] for f in frames]
     assert types[0] == 'start' and types[-1] == 'complete' and len(types) >= 3 and set(types[1:-1]) == {'rows'}, types
     valued = [f['valued'] for f in frames[1:-1]]
-    assert all(a < b for a, b in zip(valued, valued[1:])) and valued[-1] == frames[0]['positions'], valued
+    assert all(a < b for a, b in itertools.pairwise(valued)) and valued[-1] == frames[0]['positions'], valued
     assert frames[-1]['valued'] == frames[-1]['positions'] == frames[0]['positions'], frames[-1]
     assert not any(member in f for f in frames[:-1] for member in FINAL), [f['type'] for f in frames if any(m in f for m in FINAL)]
 
@@ -336,7 +338,7 @@ def run_hosted_checks(session, principal, query, psql, environment, frame):
     def read():
         try:
             outcome['refusal'] = session.call('/api/'+STREAM, request, expected=403)[0]
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
             outcome['error'] = error
     def end_session():
         reading = threading.Thread(target=read, daemon=True)

@@ -1,7 +1,8 @@
 """Preserve a populated legacy LNG cargo while admitting the selected cash profile."""
 import json
-from preview_client import PreviewClient, initial_frame
+
 from check_fact_anchor_upgrade import run_checks as guards
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url,query,manifest,receipt,migrations):
@@ -13,8 +14,8 @@ def run_checks(url,query,manifest,receipt,migrations):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
     request=json.loads(query(f"SELECT request FROM trading.trades WHERE(catalog_id,id)=('{catalog}','{receipt['tradeId']}')"))
-    context=dict(snapshotId=frame['id'],convention='physical_lng_cargo_v1',knowledgeMode='current')
-    old=c.call('lng/editor',dict(context=context,tradeId=receipt['tradeId']))
+    context={'snapshotId': frame['id'],'convention': 'physical_lng_cargo_v1','knowledgeMode': 'current'}
+    old=c.call('lng/editor',{'context': context,'tradeId': receipt['tradeId']})
     for migration in migrations:
         if migration.name.startswith('0433_'):
             guards(query,migration,number='0433',guard='lng_certified_contract_upgrade',signatures=(
@@ -26,10 +27,10 @@ def run_checks(url,query,manifest,receipt,migrations):
         query(migration.read_text())
     assert rows()==before,'The certified contract migration changed legacy facts or executable bytes'
     assert c.call('lng/book',request)==receipt
-    after=c.call('lng/editor',dict(context=context,tradeId=receipt['tradeId']))
+    after=c.call('lng/editor',{'context': context,'tradeId': receipt['tradeId']})
     assert after['valuation']==old['valuation'] and after['terms']==old['terms']
-    retained=c.call('market/context',dict(effectiveOn=old['context']['effectiveOn'],knownAt=old['context']['knownAt'],mode='at',selection='latest_correction'))['context']
+    retained=c.call('market/context',{'effectiveOn': old['context']['effectiveOn'],'knownAt': old['context']['knownAt'],'mode': 'at','selection': 'latest_correction'})['context']
     historical_frame=initial_frame(c.call('workspace'),'2020-12-18')['id']
-    history=c.call('lng/editor',dict(context={**context,'snapshotId':historical_frame,'knowledgeMode':'retained','contextId':retained['contextId']},tradeId=receipt['tradeId']))
+    history=c.call('lng/editor',{'context': {**context,'snapshotId':historical_frame,'knowledgeMode':'retained','contextId':retained['contextId']},'tradeId': receipt['tradeId']})
     assert history['valuation']==old['valuation'] and history['terms']=={**old['terms'],'snapshotId':historical_frame}
     print('PASS certified LNG populated upgrade: original terms, amounts, retained programs, historical reads and raw command outcome unchanged',flush=True)

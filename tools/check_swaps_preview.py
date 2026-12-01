@@ -1,10 +1,11 @@
 """Financial swap booking, retained history and independent side PV checks."""
-from synthetic_side_calendars import all_dates_policy
-from preview_fixture import trade_booking, futures_brokers
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url):
@@ -35,7 +36,7 @@ def run_checks(url):
     preview = c.call('swaps/preview', body)
     check('published fixing conventions generate schedules without a manual fixing boundary',
           index['fixingConvention'] == 'published_index_observations_v1' and
-          datetime.fromisoformat(preview['valuation']['sides'][1]['payments'][0]['resets'][0]['fixingAt'].replace('Z','+00:00')) == datetime(2020,12,31,12,tzinfo=timezone.utc))
+          datetime.fromisoformat(preview['valuation']['sides'][1]['payments'][0]['resets'][0]['fixingAt']) == datetime(2020,12,31,12,tzinfo=UTC))
     c.call('swaps/preview', {**body, 'floating': {**body['floating'], 'firstFixingAt': '2020-12-31T12:00:00Z'}}, expected=422)
     check('manual fixing boundary overrides reject even when they match the published schedule', True)
     result = c.call('swaps/book', body)

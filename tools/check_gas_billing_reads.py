@@ -1,8 +1,8 @@
 """Native billing metadata work and pinned-result checks in an owned preview."""
 import json
-from pathlib import Path
 import subprocess
 import time
+from pathlib import Path
 from uuid import UUID, uuid4
 
 
@@ -39,13 +39,13 @@ def run_checks(query, manifest, owner, profile, request, dotnet, environment, ow
           AND c.oid<>'market_data.curves'::regclass)t;""")
 
     def measure(mode, baseline=None):
-        body = dict(profile=profile, frame=frame, request=request, planMode=mode)
+        body = {'profile': profile, 'frame': frame, 'request': request, 'planMode': mode}
         if baseline:
             body.update(context=baseline['context'], inputs=baseline['inputs'], expected=baseline['data'])
         fixture.write_text(json.dumps(body))
         result = subprocess.run([str(dotnet), 'run', '--no-restore', '--project', 'tests/OpenEtrm.Api.Checks', '--',
                                  '--gas-billing-read-work', str(fixture)], cwd=repository, env=environment,
-                                capture_output=True, text=True, timeout=120)
+                                capture_output=True, text=True, timeout=120, check=False)
         assert result.returncode == 0, result.stdout + result.stderr
         return json.loads(Path(str(fixture) + '.result.json').read_text())
 

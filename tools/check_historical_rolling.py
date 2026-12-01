@@ -1,11 +1,11 @@
 """Bounded frozen-holdings forecast/HPL oracles; this is not an operating backtest workflow."""
 from copy import deepcopy
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
 from fractions import Fraction
 
 
 def run_checks(client,frames):
-    instant=lambda value:datetime.fromisoformat(value.replace('Z','+00:00'))
+    instant=lambda value:datetime.fromisoformat(value)
     scope_context=lambda frame:{'snapshotId':frame['id'],'convention':'trading_workspace_v1','knowledgeMode':'current'}
     forecasts=[]
     for forecast_day,next_day in (('2020-12-16','2020-12-17'),('2020-12-17','2020-12-18')):

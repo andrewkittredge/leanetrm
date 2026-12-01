@@ -1,6 +1,6 @@
 """Independent billing admission and cash oracles over synthetic retained terms."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
 
 
@@ -11,38 +11,38 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
     cash = {**body['cashSides'][0], 'price': '2.25'}
     body['cashSides'] = [
         {**cash, 'code': 'shared', 'share': '0.4'},
-        {**cash, 'code': 'band', 'part': dict(kind='band', lower='30', upper='70')},
-        {**cash, 'code': 'shortfall', 'part': dict(kind='shortfall', lower='100', upper=None)},
+        {**cash, 'code': 'band', 'part': {'kind': 'band', 'lower': '30', 'upper': '70'}},
+        {**cash, 'code': 'shortfall', 'part': {'kind': 'shortfall', 'lower': '100', 'upper': None}},
         {**cash, 'code': 'partial', 'deliveryFrom': '2021-01-02', 'deliveryTo': '2021-01-03'}]
     saved = c.call('gas/composition/book', body)
     trade = saved['tradeId']
-    rows = c.call('gas/quantities/read', dict(context=after, tradeId=trade, selectionPolicy='operational_projection_v1'))
+    rows = c.call('gas/quantities/read', {'context': after, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})
     obligation = rows['rows'][0]['obligationId']
     def quantity(day, value, previous=None):
-        return c.call('gas/quantities/record', dict(context=after, tradeId=trade, expectedRevision=1,
-            operationId=str(uuid4()), obligationId=obligation, day=day, quantity=value,
-            kind='allocated', status='final', expectedPreviousId=previous, evidence='Synthetic entry final'))
+        return c.call('gas/quantities/record', {'context': after, 'tradeId': trade, 'expectedRevision': 1,
+            'operationId': str(uuid4()), 'obligationId': obligation, 'day': day, 'quantity': value,
+            'kind': 'allocated', 'status': 'final', 'expectedPreviousId': previous, 'evidence': 'Synthetic entry final'})
     first_source = quantity('2021-01-01', '80')
     quantity('2021-01-02', '80')
     from fractions import Fraction
-    valued = c.call('gas/composition/editor', dict(context=after, tradeId=trade))['valuation']['sides']
+    valued = c.call('gas/composition/editor', {'context': after, 'tradeId': trade})['valuation']['sides']
     assert [Fraction(row['presentValue']) for row in valued[1:]] == [Fraction('-144'), Fraction('-180'), Fraction('-90'), Fraction('-180')]
-    preview = dict(context=after, tradeId=trade, expectedRevision=1, cashSlot=1,
-        day='2021-01-01', selectionPolicy='final_allocated_billing_v1',
-        profile='gas_final_daily_entry_cash_v1', decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+    preview = {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': 1,
+        'day': '2021-01-01', 'selectionPolicy': 'final_allocated_billing_v1',
+        'profile': 'gas_final_daily_entry_cash_v1', 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
     missing = c.call('gas/billing/preview', preview)['reconciliation']
     assert missing['status'] == 'incomplete' and missing['scheduled'] is None and missing['finalLessScheduled'] is None
-    c.call('gas/quantities/record', dict(context=after, tradeId=trade, expectedRevision=1,
-        operationId=str(uuid4()), obligationId=obligation, day='2021-01-01', quantity='100',
-        kind='scheduled', status='provisional', expectedPreviousId=None, evidence='Synthetic scheduled quantity'))
+    c.call('gas/quantities/record', {'context': after, 'tradeId': trade, 'expectedRevision': 1,
+        'operationId': str(uuid4()), 'obligationId': obligation, 'day': '2021-01-01', 'quantity': '100',
+        'kind': 'scheduled', 'status': 'provisional', 'expectedPreviousId': None, 'evidence': 'Synthetic scheduled quantity'})
     reconciled = c.call('gas/billing/preview', preview)['reconciliation']
     assert reconciled['status'] == 'difference' and reconciled['finalLessScheduled'] == '-20'
     assert reconciled['scheduledLessContract'] == '0' and not reconciled['automaticOriginalEligible']
     def determine(p, *, due=None, reason=None):
         value = c.call('gas/billing/preview', p)
-        request = dict(preview=p, operationId=str(uuid4()), previewHash=value['previewHash'],
-            sourceId=value['sourceId'], expectedPreviousId=value['previousId'], correctionDueAt=due,
-            reason=reason, evidence='Synthetic entry billing review')
+        request = {'preview': p, 'operationId': str(uuid4()), 'previewHash': value['previewHash'],
+            'sourceId': value['sourceId'], 'expectedPreviousId': value['previousId'], 'correctionDueAt': due,
+            'reason': reason, 'evidence': 'Synthetic entry billing review'}
         return c.call('gas/billing/determine', request), request
     for slot, day, amount in [(1, '2021-01-01', '-72'), (2, '2021-01-01', '-90'),
                                (3, '2021-01-01', '-45'), (4, '2021-01-02', '-180')]:
@@ -52,12 +52,12 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
         if slot == 1:
             from check_booked_side_programs import runtime_query
             from native_read_transport import select_context_inputs
-            bad = dict(preview=p, operationId=str(uuid4()), previewHash=value['previewHash'],
-                sourceId=value['sourceId'], expectedPreviousId=None, correctionDueAt=None,
-                reason=None, evidence='Synthetic forged entry amount')
+            bad = {'preview': p, 'operationId': str(uuid4()), 'previewHash': value['previewHash'],
+                'sourceId': value['sourceId'], 'expectedPreviousId': None, 'correctionDueAt': None,
+                'reason': None, 'evidence': 'Synthetic forged entry amount'}
             wire = json.dumps(bad).replace("'", "''")
-            for calc in [dict(sourceId=value['sourceId'], amount='-71', numerator='-71', denominator='1'),
-                         dict(sourceId=value['sourceId'], amount='-71', numerator='-72', denominator='1')]:
+            for calc in [{'sourceId': value['sourceId'], 'amount': '-71', 'numerator': '-71', 'denominator': '1'},
+                         {'sourceId': value['sourceId'], 'amount': '-71', 'numerator': '-72', 'denominator': '1'}]:
                 runtime_query(query, manifest, select_context_inputs(manifest['catalogId'], value['context']) + f"""
                     DO $probe$ BEGIN BEGIN
                       PERFORM security.record_gas_billing('{manifest['catalogId']}','{wire}',
@@ -72,21 +72,21 @@ def entry_checks(c, query, manifest, terms, after, *, dotnet=None):
             original, original_request = result, request
     c.call('gas/billing/preview', {**preview, 'cashSlot': 4}, expected=422)
     c.call('gas/billing/preview', {**preview, 'profile': 'gas_final_daily_fixed_cash_v1'}, expected=422)
-    old_history = c.call('gas/billing/read', dict(context=after, tradeId=trade))
+    old_history = c.call('gas/billing/read', {'context': after, 'tradeId': trade})
     quantity('2021-01-01', '60', first_source['revisionId'])
     corrected, command = determine(preview, due='2021-03-02T00:00:00Z', reason='quantity_correction')
     assert corrected['amount'] == '-54' and corrected['contribution'] == '18'
     assert c.call('gas/billing/determine', command) == corrected
     assert c.call('gas/billing/determine', {**original_request, 'operationId': str(uuid4())})['determinationId'] == original['determinationId']
-    read = c.call('gas/billing/read', dict(context=after, tradeId=trade))
+    read = c.call('gas/billing/read', {'context': after, 'tradeId': trade})
     assert [d['rounded_total'] for d in read['determinations'] if int(d['cash_slot']) == 1] == ['-72', '-54'], read['determinations']
     retained = {**after, 'knowledgeMode': 'retained', 'contextId': old_history['context']['contextId']}
-    assert c.call('gas/billing/read', dict(context=retained, tradeId=trade))['determinations'] == old_history['determinations']
+    assert c.call('gas/billing/read', {'context': retained, 'tradeId': trade})['determinations'] == old_history['determinations']
     assert all(r['day'] == '2021-01-02' for r in read['claims'] if r['cashSlot'] == 4)
-    operating = dict(convention='gas_processing_instant_utc_v1', businessDate='2021-01-15',
-        evaluationAt='2021-01-15T08:00:00Z', knowledgeMode='current', retained=None)
+    operating = {'convention': 'gas_processing_instant_utc_v1', 'businessDate': '2021-01-15',
+        'evaluationAt': '2021-01-15T08:00:00Z', 'knowledgeMode': 'current', 'retained': None}
     selection = {k: v for k, v in preview.items() if k != 'context'}
-    operational = c.call('gas/billing/operating-preview', dict(context=operating, selection=selection))
+    operational = c.call('gas/billing/operating-preview', {'context': operating, 'selection': selection})
     assert operational['amount'] == '-54' and operational['alreadyDetermined']
     work = dict(context=operating, bookIds=[body['bookId']], **{'from': '2021-01-01', 'to': '2021-01-03'},
         selectionPolicy=preview['selectionPolicy'], profile=preview['profile'], after=None, limit=8)
@@ -127,33 +127,33 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
     body['operationId'] = str(uuid4())
     saved = c.call('gas/composition/book', body)
     trade = saved['tradeId']
-    rows = c.call('gas/quantities/read', dict(context=frame, tradeId=trade, selectionPolicy='operational_projection_v1'))
+    rows = c.call('gas/quantities/read', {'context': frame, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})
     obligation = rows['rows'][0]['obligationId']
     def quantity(kind, value, previous=None):
-        return c.call('gas/quantities/record', dict(context=frame, tradeId=trade, expectedRevision=1,
-            operationId=str(uuid4()), obligationId=obligation, day='2021-01-01', quantity=value,
-            kind=kind, status='final' if kind == 'allocated' else 'provisional', expectedPreviousId=previous,
-            evidence='Synthetic lifecycle reconciliation'))
+        return c.call('gas/quantities/record', {'context': frame, 'tradeId': trade, 'expectedRevision': 1,
+            'operationId': str(uuid4()), 'obligationId': obligation, 'day': '2021-01-01', 'quantity': value,
+            'kind': kind, 'status': 'final' if kind == 'allocated' else 'provisional', 'expectedPreviousId': previous,
+            'evidence': 'Synthetic lifecycle reconciliation'})
     source = quantity('allocated', '100')
     policy = str(uuid4())
-    c.call('lifecycle/policies/save', dict(operationId=str(uuid4()), policyId=policy, expectedRevision=0,
-        action='gas.bill_daily', mode='automatic', fromAt='2021-01-01T00:00:00Z', untilAt='2022-01-01T00:00:00Z',
-        implementation='explicit_lifecycle_action_policy_v1'))
-    selection = dict(tradeId=trade, expectedRevision=1, cashSlot=1, day='2021-01-01',
-        selectionPolicy='final_allocated_billing_v1', profile='gas_final_daily_entry_cash_v1', decimalPlaces=2,
-        roundingPolicy='currency_minor_units_to_even_v1')
+    c.call('lifecycle/policies/save', {'operationId': str(uuid4()), 'policyId': policy, 'expectedRevision': 0,
+        'action': 'gas.bill_daily', 'mode': 'automatic', 'fromAt': '2021-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z',
+        'implementation': 'explicit_lifecycle_action_policy_v1'})
+    selection = {'tradeId': trade, 'expectedRevision': 1, 'cashSlot': 1, 'day': '2021-01-01',
+        'selectionPolicy': 'final_allocated_billing_v1', 'profile': 'gas_final_daily_entry_cash_v1', 'decimalPlaces': 2,
+        'roundingPolicy': 'currency_minor_units_to_even_v1'}
     pin = None
     def request(automatic, previous=None, correction_due=None, reason=None):
         nonlocal pin
-        value = c.call('gas/billing/operating-preview', dict(context=operating, selection=selection))
+        value = c.call('gas/billing/operating-preview', {'context': operating, 'selection': selection})
         pin = value['context']
-        return dict(operationId=str(uuid4()), context=dict(contextId=value['context']['contextId'],
-            asOf=operating['evaluationAt'], businessDate=operating['businessDate']),
-            target=dict(handler='gas_billing', scopeId=trade, bindingId=saved['instrumentId']),
-            action='gas.bill_daily', policyId=policy, policyRevision=1, automatic=automatic, previewHash='0'*64,
-            selection=dict(billing=selection, processingConvention=operating['convention'],
-                scheduledPolicy='manual_scheduled_quantity_v1', sourceId=value['sourceId'], expectedPreviousId=previous,
-                correctionDueAt=correction_due, reason=reason, evidence='Synthetic lifecycle billing'))
+        return {'operationId': str(uuid4()), 'context': {'contextId': value['context']['contextId'],
+            'asOf': operating['evaluationAt'], 'businessDate': operating['businessDate']},
+            'target': {'handler': 'gas_billing', 'scopeId': trade, 'bindingId': saved['instrumentId']},
+            'action': 'gas.bill_daily', 'policyId': policy, 'policyRevision': 1, 'automatic': automatic, 'previewHash': '0'*64,
+            'selection': {'billing': selection, 'processingConvention': operating['convention'],
+                'scheduledPolicy': 'manual_scheduled_quantity_v1', 'sourceId': value['sourceId'], 'expectedPreviousId': previous,
+                'correctionDueAt': correction_due, 'reason': reason, 'evidence': 'Synthetic lifecycle billing'}}
     automatic = request(True)
     review = c.call('lifecycle/preview', automatic)
     assert not review['offer']['eligible'] and review['offer']['reason'] == 'gas_billing_reconciliation'
@@ -170,7 +170,7 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
                 RAISE EXCEPTION 'unsafe_scheduled_billing_accepted';
               EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'{code}' THEN RAISE;END IF;END;
             END$probe$;""")
-    calc = dict(sourceId=source['revisionId'], amount='-90', numerator='-90', denominator='1', scheduledSourceId=None)
+    calc = {'sourceId': source['revisionId'], 'amount': '-90', 'numerator': '-90', 'denominator': '1', 'scheduledSourceId': None}
     native_refusal(automatic, calc, 'gas_billing_reconciliation')
     scheduled = quantity('scheduled', '100')
     automatic = request(True)
@@ -212,28 +212,29 @@ def lifecycle_checks(c, query, manifest, terms, frame, operating, dotnet):
 def schedule_checks(c, query, manifest, terms, frame, operating, policy, dotnet):
     import hashlib
     from uuid import UUID
+
     from check_booked_side_programs import runtime_query
     from lifecycle_schedule_fixture import execute
     body = {**deepcopy(terms), 'operationId': str(uuid4())}
     saved = c.call('gas/composition/book', body)
     trade = saved['tradeId']
-    rows = c.call('gas/quantities/read', dict(context=frame, tradeId=trade, selectionPolicy='operational_projection_v1'))
+    rows = c.call('gas/quantities/read', {'context': frame, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})
     obligation = rows['rows'][0]['obligationId']
     for kind, status in [('scheduled', 'provisional'), ('allocated', 'final')]:
-        c.call('gas/quantities/record', dict(context=frame, tradeId=trade, expectedRevision=1, operationId=str(uuid4()),
-            obligationId=obligation, day='2021-01-01', kind=kind, status=status, quantity='100', expectedPreviousId=None,
-            evidence='Synthetic scheduled billing source'))
-    source = dict(cashSlot=1, day='2021-01-01', processingConvention=operating['convention'],
-        businessDate=operating['businessDate'], evaluationAt=operating['evaluationAt'],
-        selectionPolicy='final_allocated_billing_v1', billingProfile='gas_final_daily_entry_cash_v1',
-        decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1', scheduledPolicy='manual_scheduled_quantity_v1')
+        c.call('gas/quantities/record', {'context': frame, 'tradeId': trade, 'expectedRevision': 1, 'operationId': str(uuid4()),
+            'obligationId': obligation, 'day': '2021-01-01', 'kind': kind, 'status': status, 'quantity': '100', 'expectedPreviousId': None,
+            'evidence': 'Synthetic scheduled billing source'})
+    source = {'cashSlot': 1, 'day': '2021-01-01', 'processingConvention': operating['convention'],
+        'businessDate': operating['businessDate'], 'evaluationAt': operating['evaluationAt'],
+        'selectionPolicy': 'final_allocated_billing_v1', 'billingProfile': 'gas_final_daily_entry_cash_v1',
+        'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1', 'scheduledPolicy': 'manual_scheduled_quantity_v1'}
     key = f"gas_daily_billing_v2/{manifest['catalogId']}/{trade}/{saved['instrumentId']}/1/2021-01-01"
     occurrence = str(UUID(hashlib.sha256(key.encode()).hexdigest()[:32]))
     claim = execute(query, manifest, lambda sql: runtime_query(query, manifest, sql), close_id=None,
-        target=dict(handler='gas_billing', scopeId=trade, bindingId=saved['instrumentId']), action='gas.bill_daily',
+        target={'handler': 'gas_billing', 'scopeId': trade, 'bindingId': saved['instrumentId']}, action='gas.bill_daily',
         occurrence_id=occurrence, policy_id=policy, policy_revision=1,
-        settings=dict(tradeRevision=1, optionProfileRevision=None, swapProfileId=None, swapProfileRevision=None,
-            marginPolicyId=None, marginPolicyRevision=None, gasSource=source), execution_permission='AmendTrade', extra_permissions=[], terminal_boundary=True, dotnet=dotnet)
+        settings={'tradeRevision': 1, 'optionProfileRevision': None, 'swapProfileId': None, 'swapProfileRevision': None,
+            'marginPolicyId': None, 'marginPolicyRevision': None, 'gasSource': source}, execution_permission='AmendTrade', extra_permissions=[], terminal_boundary=True, dotnet=dotnet)
     assert query(f"SELECT trim_scale(rounded_total)::text FROM trading.gas_cash_determinations WHERE trade_id='{trade}';") == '-90'
     assert query(f"SELECT (input_known_at IS NOT NULL AND input_business_on='2021-01-15')::text FROM automation.runs WHERE id='{claim['id']}';") == 'true'
 
@@ -248,30 +249,30 @@ def rights_checks(c, query, manifest, terms, before, after):
             body = deepcopy(terms)
             if not blocked:
                 body['physicalSides'].append({**body['physicalSides'][0], 'code': 'other', 'quantity': '17'})
-            body.update(operationId=str(uuid4()), exerciseRights=[dict(
-                entries=entries, period='delivery_day', holder='us',
-                settlement='physical', leadHours=6)])
+            body.update(operationId=str(uuid4()), exerciseRights=[{
+                'entries': entries, 'period': 'delivery_day', 'holder': 'us',
+                'settlement': 'physical', 'leadHours': 6}])
             booked = c.call('gas/composition/book', body)
             trade = booked['tradeId']
             if outcome is not None:
-                c.call('gas/exercise/record', dict(context=before, tradeId=trade,
-                    instrumentId=booked['instrumentId'], expectedRevision=1, operationId=str(uuid4()),
-                    elections=[dict(right=0, fromDate='2021-01-01', outcome=outcome,
-                        effectiveAt='2020-12-18T16:00:00Z', expectedPreviousId=None,
-                        evidence='Synthetic billing eligibility election')]))
-            quantities = c.call('gas/quantities/read', dict(context=after, tradeId=trade,
-                selectionPolicy='operational_projection_v1'))
+                c.call('gas/exercise/record', {'context': before, 'tradeId': trade,
+                    'instrumentId': booked['instrumentId'], 'expectedRevision': 1, 'operationId': str(uuid4()),
+                    'elections': [{'right': 0, 'fromDate': '2021-01-01', 'outcome': outcome,
+                        'effectiveAt': '2020-12-18T16:00:00Z', 'expectedPreviousId': None,
+                        'evidence': 'Synthetic billing eligibility election'}]})
+            quantities = c.call('gas/quantities/read', {'context': after, 'tradeId': trade,
+                'selectionPolicy': 'operational_projection_v1'})
             obligation = quantities['rows'][0]['obligationId']
-            source = c.call('gas/quantities/record', dict(context=after, tradeId=trade,
-                expectedRevision=1, operationId=str(uuid4()), obligationId=obligation,
-                kind='allocated', status='final', day='2021-01-01', quantity='80',
-                evidence='Synthetic final quantity for billing eligibility', expectedPreviousId=None))
+            source = c.call('gas/quantities/record', {'context': after, 'tradeId': trade,
+                'expectedRevision': 1, 'operationId': str(uuid4()), 'obligationId': obligation,
+                'kind': 'allocated', 'status': 'final', 'day': '2021-01-01', 'quantity': '80',
+                'evidence': 'Synthetic final quantity for billing eligibility', 'expectedPreviousId': None})
             cash_slot = len(body['physicalSides'])
-            preview = dict(context=after, tradeId=trade, expectedRevision=1, cashSlot=cash_slot,
-                day='2021-01-01', selectionPolicy='final_allocated_billing_v1',
-                profile='gas_final_daily_fixed_cash_v1', decimalPlaces=2,
-                roundingPolicy='currency_minor_units_to_even_v1')
-            read = c.call('gas/billing/read', dict(context=after, tradeId=trade))
+            preview = {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': cash_slot,
+                'day': '2021-01-01', 'selectionPolicy': 'final_allocated_billing_v1',
+                'profile': 'gas_final_daily_fixed_cash_v1', 'decimalPlaces': 2,
+                'roundingPolicy': 'currency_minor_units_to_even_v1'}
+            read = c.call('gas/billing/read', {'context': after, 'tradeId': trade})
             claim = next(row for row in read['claims'] if row['cashSlot'] == cash_slot and row['day'] == '2021-01-01')
             assert claim['supported'] is not blocked, (entries, outcome, claim)
             if not blocked:
@@ -280,11 +281,11 @@ def rights_checks(c, query, manifest, terms, before, after):
             assert c.call('gas/billing/preview', preview, expected=422)['code'] == 'gas_billing_rights'
             # Bypass the managed adapter: valid source and arithmetic cannot make
             # an unqualified right-dependent payment into an ordinary bill.
-            request = dict(preview=preview, operationId=str(uuid4()), previewHash='synthetic',
-                sourceId=source['revisionId'], expectedPreviousId=None, correctionDueAt=None,
-                reason=None, evidence='Synthetic direct billing eligibility probe')
+            request = {'preview': preview, 'operationId': str(uuid4()), 'previewHash': 'synthetic',
+                'sourceId': source['revisionId'], 'expectedPreviousId': None, 'correctionDueAt': None,
+                'reason': None, 'evidence': 'Synthetic direct billing eligibility probe'}
             wire = json.dumps(request).replace("'", "''")
-            calc = json.dumps(dict(sourceId=source['revisionId'], amount='-240', numerator='-240', denominator='1'))
+            calc = json.dumps({'sourceId': source['revisionId'], 'amount': '-240', 'numerator': '-240', 'denominator': '1'})
             pin = read['context']
             runtime_query(query, manifest, select_context_inputs(manifest['catalogId'], pin) + f"""
                 DO $probe$ BEGIN BEGIN
@@ -308,45 +309,45 @@ def swing_checks(c, query, manifest, terms, before, after):
         if disjoint:
             body['physicalSides'].append({**deepcopy(body['physicalSides'][0]), 'code': 'other'})
             body['cashSides'][1]['source'] = 'other'
-        body.update(operationId=str(uuid4()), swingRights=[dict(
-            side='other' if disjoint else 'receipt', entries=['other', 'fee'] if disjoint else ['receipt', 'payment', 'fee'],
-            holder='us', dailyMinimum='80', dailyMaximum='120', planningStep='20', limitPeriod='term',
-            planRule='best_plan_on_forwards_v1', deadlineRule='lead_before_first_gas_day_v1', leadHours=6,
-            quantityPolicy='swing_elected_quantity_v1', pricing=dict(model='gas_swing_one_factor_lognormal_v1',
-                dayCount='act_365_fixed_instant_v1', numericalPolicy='swing_trinomial_6h_unit_reference_v2',
-                marksConvention='curve_marks_log_return_held_v1'))])
+        body.update(operationId=str(uuid4()), swingRights=[{
+            'side': 'other' if disjoint else 'receipt', 'entries': ['other', 'fee'] if disjoint else ['receipt', 'payment', 'fee'],
+            'holder': 'us', 'dailyMinimum': '80', 'dailyMaximum': '120', 'planningStep': '20', 'limitPeriod': 'term',
+            'planRule': 'best_plan_on_forwards_v1', 'deadlineRule': 'lead_before_first_gas_day_v1', 'leadHours': 6,
+            'quantityPolicy': 'swing_elected_quantity_v1', 'pricing': {'model': 'gas_swing_one_factor_lognormal_v1',
+                'dayCount': 'act_365_fixed_instant_v1', 'numericalPolicy': 'swing_trinomial_6h_unit_reference_v2',
+                'marksConvention': 'curve_marks_log_return_held_v1'}}])
         booked = c.call('gas/composition/book', body)
         trade = booked['tradeId']
-        quantities = c.call('gas/quantities/read', dict(context=after, tradeId=trade, selectionPolicy='operational_projection_v1'))
+        quantities = c.call('gas/quantities/read', {'context': after, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})
         obligation = next(row['obligationId'] for row in quantities['rows'] if row['sideCode'] == 'receipt')
-        allocation = c.call('gas/quantities/record', dict(context=after, tradeId=trade, expectedRevision=1,
-            operationId=str(uuid4()), obligationId=obligation, kind='allocated', status='final', day='2021-01-01',
-            quantity='80', evidence='Synthetic swing billing eligibility', expectedPreviousId=None))
+        allocation = c.call('gas/quantities/record', {'context': after, 'tradeId': trade, 'expectedRevision': 1,
+            'operationId': str(uuid4()), 'obligationId': obligation, 'kind': 'allocated', 'status': 'final', 'day': '2021-01-01',
+            'quantity': '80', 'evidence': 'Synthetic swing billing eligibility', 'expectedPreviousId': None})
         slot = len(body['physicalSides'])
-        preview = dict(context=after, tradeId=trade, expectedRevision=1, cashSlot=slot, day='2021-01-01',
-            selectionPolicy='final_allocated_billing_v1', profile='gas_final_daily_entry_cash_v1',
-            decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+        preview = {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': slot, 'day': '2021-01-01',
+            'selectionPolicy': 'final_allocated_billing_v1', 'profile': 'gas_final_daily_entry_cash_v1',
+            'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
         for elected in (False, True):
             if elected:
-                heads = c.call('gas/swing/read', dict(context=before, tradeId=trade, instrumentId=booked['instrumentId']))['heads']
-                c.call('gas/swing/record', dict(context=before, tradeId=trade, instrumentId=booked['instrumentId'],
-                    expectedRevision=1, operationId=str(uuid4()), right=0,
-                    expectedHeads=[dict(day=h['day'], revisionId=h['revisionId']) for h in heads],
-                    elections=[dict(day='2021-01-01', quantity='80', exercisingParty='us',
-                        submittedAt='2020-12-18T16:00:00Z', effectiveAt='2020-12-18T16:00:00Z',
-                        evidence='Synthetic billing eligibility election')]))
-            read = c.call('gas/billing/read', dict(context=after, tradeId=trade))
+                heads = c.call('gas/swing/read', {'context': before, 'tradeId': trade, 'instrumentId': booked['instrumentId']})['heads']
+                c.call('gas/swing/record', {'context': before, 'tradeId': trade, 'instrumentId': booked['instrumentId'],
+                    'expectedRevision': 1, 'operationId': str(uuid4()), 'right': 0,
+                    'expectedHeads': [{'day': h['day'], 'revisionId': h['revisionId']} for h in heads],
+                    'elections': [{'day': '2021-01-01', 'quantity': '80', 'exercisingParty': 'us',
+                        'submittedAt': '2020-12-18T16:00:00Z', 'effectiveAt': '2020-12-18T16:00:00Z',
+                        'evidence': 'Synthetic billing eligibility election'}]})
+            read = c.call('gas/billing/read', {'context': after, 'tradeId': trade})
             claim = next(row for row in read['claims'] if row['cashSlot'] == slot and row['day'] == '2021-01-01')
             assert claim['supported'] == disjoint, (disjoint, elected, claim)
             if disjoint:
                 assert c.call('gas/billing/preview', preview)['amount'] == '-240'
                 continue
             assert c.call('gas/billing/preview', preview, expected=422)['code'] == 'gas_billing_rights'
-            request = dict(preview=preview, operationId=str(uuid4()), previewHash='synthetic',
-                sourceId=allocation['revisionId'], expectedPreviousId=None, correctionDueAt=None, reason=None,
-                evidence='Synthetic native swing eligibility probe')
+            request = {'preview': preview, 'operationId': str(uuid4()), 'previewHash': 'synthetic',
+                'sourceId': allocation['revisionId'], 'expectedPreviousId': None, 'correctionDueAt': None, 'reason': None,
+                'evidence': 'Synthetic native swing eligibility probe'}
             wire = json.dumps(request).replace("'", "''")
-            calc = json.dumps(dict(sourceId=allocation['revisionId'], amount='-240', numerator='-240', denominator='1'))
+            calc = json.dumps({'sourceId': allocation['revisionId'], 'amount': '-240', 'numerator': '-240', 'denominator': '1'})
             pin = read['context']
             runtime_query(query, manifest, select_context_inputs(manifest['catalogId'], pin) + f"""
                 DO $probe$ BEGIN BEGIN

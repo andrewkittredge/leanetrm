@@ -2,9 +2,9 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 from uuid import uuid4
 
+from authority_wait import lock_holder
 from point_trader_mark_fixture import literal
 
 
@@ -41,7 +41,7 @@ def authority(f, rejected):
             # The lock is kept until the operation has waited for it, under its first grant if it has one, and the
             # successor is active. A producer without import authority is refused before the scope, by the product's
             # entry check: its lock is timed and must still be held when the refusal returns.
-            temporary, first, successor = ids = [str(uuid4()) for _ in range(3)]
+            _temporary, first, successor = ids = [str(uuid4()) for _ in range(3)]
             waits = not (mode == 'record' and missing)
             blocker = pool.submit(q, lock_holder('synthetic_point_scope_wait', lock.rstrip(';'),
                 'false' if missing else f"(SELECT granted_to<=clock_timestamp() FROM security.role_grants WHERE id='{first}')",
@@ -65,7 +65,7 @@ def authority(f, rejected):
                 elif mode == 'status':
                     rejected(lambda: f.call(f"SELECT security.point_trader_mark_status('{f.catalog}','{uuid4()}');", profile='editor'), 'point_trader_mark_denied')
                 else:
-                    filters = dict(curveCode='transport_rights', contractId=f.contract, search='', offset=0, limit=10, quoteFilter=None, eligibility=None)
+                    filters = {"curveCode": 'transport_rights', "contractId": f.contract, "search": '', "offset": 0, "limit": 10, "quoteFilter": None, "eligibility": None}
                     result = json.loads(f.call(f"SELECT security.point_trader_mark_setup('{f.catalog}','{context}','{at}','{f.definition_revision}','{f.reference}','{f.valuation_reference}',{literal(filters)});", profile='editor'))
                     assert result['canPublish'] is False, 'Setup promoted import authority that was absent on entry.'
                 assert waits or not blocker.done(), 'A producer without entry authority waited for the scope.'

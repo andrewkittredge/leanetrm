@@ -1,14 +1,15 @@
 """Page operations, explicit human approvals and versioned page guidance; newly owned synthetic preview only."""
 import json
-import time
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
+
 from assistant_context import Contexts, holding, waiting
 from assistant_fixture import Fixture
 from fake_model_provider import recording, stream, tool_use
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
@@ -233,7 +234,7 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
 
     command = {'operation': 'admin.update_v1', 'inputJson': json.dumps({'body': {'operationId': str(uuid4()), 'id': target['id'], 'expectedVersion': target['version'],
                 'name': 'Synthetic authorized prompt editor', 'enabled': True, 'roles': ['assistant_prompt_editor']}, 'parameters': {}})}
-    refusal_turn, results, _ = ask([('read_page_operation', command)])
+    _refusal_turn, results, _ = ask([('read_page_operation', command)])
     check('a write is refused by the read tool before execution', results[0]['code'] == 'approval_required')
     before = query(f"SELECT display_name FROM security.workspace_memberships WHERE principal_id='{target['id']}';")
     proposed, results, _ = ask([('propose_page_action', command)])
@@ -266,7 +267,7 @@ def run_checks(url, query, manifest, fake, trap, psql, environment, tracker):
     digest_report = {'page': 'blotter', 'selection': digest_selection,
                      'view': {**{k: digest_selection[k] for k in ('mode', 'bookIds', 'portfolioIds', 'groupBy')},
                               'measures': ['executionPnl'], 'primaryMeasure': 'executionPnl'}}
-    controls_turn, controls_results, _ = ask([('read_page_digest', {'mode': 'controls'})], report=digest_report)
+    _controls_turn, controls_results, _ = ask([('read_page_digest', {'mode': 'controls'})], report=digest_report)
     controls = controls_results[0]['result']
     check('controls digest returns authorized native entry handles without portfolio values or record evidence',
           controls['text'].endswith('Screen controls only. Financial values were not read.')

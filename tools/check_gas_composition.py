@@ -3,9 +3,10 @@ from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
-from synthetic_side_calendars import side_calendar_policy
+
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import held_gas_measures, trade_booking, futures_brokers
+from preview_fixture import futures_brokers, held_gas_measures, trade_booking
+from synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url,query=None,manifest=None,run_worker=None):
@@ -105,6 +106,7 @@ def run_checks(url,query=None,manifest=None,run_worker=None):
     assert Decimal(c.call('gas/composition/preview',tariff)['presentValue'])==Decimal('44.4')
     if query is not None:
         import json
+
         from check_booked_side_programs import runtime_query
         assert runtime_query(query,manifest,f"SELECT security.gas_component_sources_visible('{manifest['catalogId']}','{booked['instrumentId']}');",profile='viewer').splitlines()[-1]=='f'
         invalid=deepcopy(body);invalid['operationId']=str(uuid4());invalid['definitionRevisionId']=str(uuid4())
@@ -123,7 +125,7 @@ def run_checks(url,query=None,manifest=None,run_worker=None):
     assert next(r for r in mixed['holdings'] if r['tradeId']==future['tradeId'])['executionPnl']=='0'
     if query is not None:
         catalog_id=manifest['catalogId']
-        from native_read_transport import select_context_inputs,select_owned_inputs
+        from native_read_transport import select_context_inputs, select_owned_inputs
         bind=select_context_inputs(catalog_id,mixed['context'])+f"SELECT security.use_market_context('{catalog_id}','{mixed['context']['contextId']}');SELECT security.use_trading_context('{catalog_id}','2020-12-18T16:00:00Z');"
         scope=f"SELECT security.gas_position_scope('{catalog_id}','{{}}'::uuid[],'{{}}'::uuid[]);"
         assert booked['tradeId'] in runtime_query(query,manifest,bind+scope)
@@ -158,8 +160,8 @@ def run_checks(url,query=None,manifest=None,run_worker=None):
         stored=json.loads(query(f"SELECT row_to_json(j) FROM risk.jobs j WHERE id='{job['id']}';"))
         altered=deepcopy(stored['frame']);altered['connectedMarkets'][0]['manifestId']='0'*64
         def literal(v):return "'"+json.dumps(v).replace("'","''")+"'::jsonb"
-        inputs=select_owned_inputs(manifest['catalogId'],dict(id=stored['context_id'],effective_on=stored['input_business_on'],
-            known_at=stored['input_known_at'],system_id=stored['input_system_id'],timeline=stored['input_timeline']))
+        inputs=select_owned_inputs(manifest['catalogId'],{'id': stored['context_id'],'effective_on': stored['input_business_on'],
+            'known_at': stored['input_known_at'],'system_id': stored['input_system_id'],'timeline': stored['input_timeline']})
         raw=runtime_query(query,manifest,inputs+f"SELECT security.use_market_context('{manifest['catalogId']}','{stored['context_id']}');SELECT security.use_trading_context('{manifest['catalogId']}','{stored['valuation_at']}');"+
             f"SELECT risk.submit('{manifest['catalogId']}','{uuid4()}','{stored['context_id']}','{stored['revision_id']}','{stored['valuation_at']}',{literal(stored['request'])},{literal(altered)});",profile='risk')
         malformed=json.loads(raw.splitlines()[-1]);run_worker()

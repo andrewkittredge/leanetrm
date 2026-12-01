@@ -6,10 +6,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
-from crude_fixture import REVISION as CRUDE_REVISION, prepare as prepare_crude
+from crude_fixture import REVISION as CRUDE_REVISION
+from crude_fixture import prepare as prepare_crude
 from gas_transport_route_fixture import RouteFixture, identity, literal
-from owned_lifecycle_browser import build_assets, run as run_browser
-from preview_fixture import catalogue_fixture, fixture as preview_fixture, trade_booking
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
+from preview_fixture import catalogue_fixture, trade_booking
+from preview_fixture import fixture as preview_fixture
 from synthetic_side_calendars import side_calendar_policy
 
 
@@ -29,21 +32,21 @@ def daily_route(f, *, quantity='100'):
     path = next(p for p in definition['paths'] if p['receiptPoint'] == 'synthetic_gas_point_a')
     path['limits'] = [dict(limit)]
     definition.update(**{'from': start}, through=end, agreement=[dict(limit)], paths=[path],
-                      receipts=[dict(point='synthetic_gas_point_a', limits=[dict(limit)])],
-                      deliveries=[dict(point='synthetic_gas_point_b', limits=[dict(limit)])])
+                      receipts=[{'point': 'synthetic_gas_point_a', 'limits': [dict(limit)]}],
+                      deliveries=[{'point': 'synthetic_gas_point_b', 'limits': [dict(limit)]}])
     f.record(definition)
     facts = f.read(definition['entitlementId'])
     operation = str(uuid4())
-    claim = dict(claimId=identity('gas_transport_claim_v1', operation), pathId=path['pathId'],
-                 receiptFrom=start, receiptTo=end, receiptQuantity=quantity,
-                 deliveryFrom=start, deliveryTo=end, deliveryQuantity=quantity)
-    command = dict(kind='plan', entitlementId=definition['entitlementId'], expectedStateVersion=facts['stateVersion'],
-                   expectedPreviousId=None, businessKey='synthetic_complete_daily_source', versionId=facts['version']['id'],
-                   admissionPolicy='complete_feasible_replacement_v1', evidence='Synthetic daily native capacity claim', claims=[claim])
+    claim = {'claimId': identity('gas_transport_claim_v1', operation), 'pathId': path['pathId'],
+                 'receiptFrom': start, 'receiptTo': end, 'receiptQuantity': quantity,
+                 'deliveryFrom': start, 'deliveryTo': end, 'deliveryQuantity': quantity}
+    command = {'kind': 'plan', 'entitlementId': definition['entitlementId'], 'expectedStateVersion': facts['stateVersion'],
+                   'expectedPreviousId': None, 'businessKey': 'synthetic_complete_daily_source', 'versionId': facts['version']['id'],
+                   'admissionPolicy': 'complete_feasible_replacement_v1', 'evidence': 'Synthetic daily native capacity claim', 'claims': [claim]}
     f.record(command, f.capacity_witness(facts, [claim]), operation=operation)
     route = identity('gas_transport_route_v1:synthetic_delivery_daily_route', f.book)
-    nodes = [dict(nodeKey=key, nodeId=identity('gas_transport_route_node_v1:' + key, route), role=role,
-                  pipeline='test_pipeline_a', zone='synthetic_gas_zone_' + key, point='synthetic_gas_point_' + key)
+    nodes = [{'nodeKey': key, 'nodeId': identity('gas_transport_route_node_v1:' + key, route), 'role': role,
+                  'pipeline': 'test_pipeline_a', 'zone': 'synthetic_gas_zone_' + key, 'point': 'synthetic_gas_point_' + key}
              for key, role in [('a', 'external_receipt_v1'), ('b', 'external_delivery_v1')]]
     route_definition = dict(kind='define', routeId=route, expectedStateVersion=0, expectedPreviousId=None,
         businessKey='synthetic_delivery_daily_route', bookId=f.book, **{k:v for k,v in trade_booking().items() if k.startswith('legalEntity')},
@@ -52,9 +55,9 @@ def daily_route(f, *, quantity='100'):
         fractionBasis='fuel_and_loss_each_fraction_of_gross_receipt_v1', flowShape='one_explicit_uniform_receipt_and_delivery_per_segment_v1',
         transitLaw='fixed_nonnegative_elapsed_microseconds_v1', nodeBalanceLaw='simultaneous_inflow_equals_outflow_no_storage_v1',
         junctionPolicy='same_exact_pipeline_point_handoff_v1', membershipPolicy='whole_capacity_plan_stream_exclusive_v1',
-        nodes=sorted(nodes, key=lambda n:n['nodeId']), segments=[dict(segmentKey='ab', segmentId=identity('gas_transport_route_segment_v1:ab', route),
-            entitlementId=definition['entitlementId'], pathId=path['pathId'], fromNodeKey='a', toNodeKey='b',
-            fromNodeId=nodes[0]['nodeId'], toNodeId=nodes[1]['nodeId'], fuelFraction=dict(n='0',d='1'), lossFraction=dict(n='0',d='1'), transitMicroseconds='0')],
+        nodes=sorted(nodes, key=lambda n:n['nodeId']), segments=[{'segmentKey': 'ab', 'segmentId': identity('gas_transport_route_segment_v1:ab', route),
+            'entitlementId': definition['entitlementId'], 'pathId': path['pathId'], 'fromNodeKey': 'a', 'toNodeKey': 'b',
+            'fromNodeId': nodes[0]['nodeId'], 'toNodeId': nodes[1]['nodeId'], 'fuelFraction': {'n': '0','d': '1'}, 'lossFraction': {'n': '0','d': '1'}, 'transitMicroseconds': '0'}],
         evidence='Synthetic direct daily route using retained native delivery points')
     f.route_record(route_definition)
     facts = f.route_read(route)
@@ -62,8 +65,8 @@ def daily_route(f, *, quantity='100'):
     operation = str(uuid4())
     f.route_record(command, f.route_witness(facts, command, operation), operation=operation)
     facts = f.route_read(route)
-    return dict(routeId=route, routePlanId=facts['plans'][0]['id'], routeStateVersion=facts['stateVersion'],
-                receiptNode=nodes[0]['nodeId'], deliveryNode=nodes[1]['nodeId'])
+    return {'routeId': route, 'routePlanId': facts['plans'][0]['id'], 'routeStateVersion': facts['stateVersion'],
+                'receiptNode': nodes[0]['nodeId'], 'deliveryNode': nodes[1]['nodeId']}
 
 
 def main():
@@ -99,7 +102,7 @@ def main():
         # written. The production schema and PostgreSQL installation stay intact.
         query("CREATE FUNCTION trading.synthetic_delivery_batch_fault() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN IF NEW.external_reference='synthetic-delivery-rollback-second' THEN RAISE EXCEPTION 'gas_operations_input';END IF;RETURN NEW;END$$;"
               "CREATE TRIGGER synthetic_delivery_batch_fault BEFORE INSERT ON trading.gas_nomination_requests FOR EACH ROW EXECUTE FUNCTION trading.synthetic_delivery_batch_fault();")
-        calendar = dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_utc_every_day')
+        calendar = {'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_utc_every_day'}
         root = Path(query('SHOW unix_socket_directories;')).resolve()
         report_path = root/'delivery-workbench-result.json'
         packet = dict(profile='trader', day='2021-01-15', effectiveAt='2021-01-15T08:00:00Z', bookId=f.book,

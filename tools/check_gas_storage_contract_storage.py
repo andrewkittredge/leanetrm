@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Independent native gas storage contract booking, plan revision and position-read checks."""
+import json
 from copy import deepcopy
 from uuid import uuid4
-from storage_facility_fixture import commercial_storage_profile
-import json
+
 from check_reference_editing import main
 from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture,identity,trading_fixture,trade_booking
+from preview_fixture import fixture, identity, trade_booking, trading_fixture
+from storage_facility_fixture import commercial_storage_profile
 
 BOOKED_AT,LATER='2020-12-15T16:00:00Z','2020-12-16T16:00:00Z'
 # February 2021 on the synthetic curves: the third contract of a month is local gas.
@@ -14,8 +15,8 @@ GAS=identity('5',8)
 
 
 def gas_day(day):
-    return dict(gasDay=f'2021-02-0{day}',startsAt=f'2021-02-0{day}T00:00:00.000000Z',endsAt=f'2021-02-0{day+1}T00:00:00.000000Z',
-        paymentAt='2021-03-20T00:00:00.000000Z',injectionContractId=GAS,withdrawalContractId=GAS)
+    return {'gasDay': f'2021-02-0{day}','startsAt': f'2021-02-0{day}T00:00:00.000000Z','endsAt': f'2021-02-0{day+1}T00:00:00.000000Z',
+        'paymentAt': '2021-03-20T00:00:00.000000Z','injectionContractId': GAS,'withdrawalContractId': GAS}
 
 
 def run_checks(query,manifest):
@@ -45,18 +46,18 @@ def run_checks(query,manifest):
         reject(f'SELECT count(*) FROM trading.{table};','permission denied')
     print('PASS gas storage storage: receipts need trade authority and the retained tables are closed to the runtime role',flush=True)
 
-    band=lambda lower,upper,injection,withdrawal:dict(lower=lower,upper=upper,maximumDailyInjection=injection,maximumDailyWithdrawal=withdrawal)
-    terms=dict(facilityProfileId=commercial_storage_profile(query,manifest),definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
-        quantity='test_gas_quantity',injectionCurve='local_gas',withdrawalCurve='local_gas',minimumInventory='0',maximumInventory='100000',
-        ratchets=[band('0','30000','2000','500'),band('30000','70000','1500','1000'),band('70000','100000','1000','1500')],
-        injectionFuel='0.01',withdrawalFuel='0',ratchetBasis='gas_day_opening_inventory_band_v1',flowPolicy='single_direction_per_gas_day_v1',
-        fuelBasis='in_kind_fuel_at_storage_point_v1',openingInventory='29000',terminalMinimum='0',terminalMaximum='100000',
-        injectionCharge='0.02',withdrawalCharge='0.03',monthlyCapacityCharge='0.005',termFrom='2021-02-01',termTo='2021-02-04',clock='test_utc',dayStartMinute=0,
-        paymentRule=dict(frequency='monthly',rule='days_after_period_end',days=20,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,
-            adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1'))
+    band=lambda lower,upper,injection,withdrawal:{'lower': lower,'upper': upper,'maximumDailyInjection': injection,'maximumDailyWithdrawal': withdrawal}
+    terms={'facilityProfileId': commercial_storage_profile(query,manifest),'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],
+        'quantity': 'test_gas_quantity','injectionCurve': 'local_gas','withdrawalCurve': 'local_gas','minimumInventory': '0','maximumInventory': '100000',
+        'ratchets': [band('0','30000','2000','500'),band('30000','70000','1500','1000'),band('70000','100000','1000','1500')],
+        'injectionFuel': '0.01','withdrawalFuel': '0','ratchetBasis': 'gas_day_opening_inventory_band_v1','flowPolicy': 'single_direction_per_gas_day_v1',
+        'fuelBasis': 'in_kind_fuel_at_storage_point_v1','openingInventory': '29000','terminalMinimum': '0','terminalMaximum': '100000',
+        'injectionCharge': '0.02','withdrawalCharge': '0.03','monthlyCapacityCharge': '0.005','termFrom': '2021-02-01','termTo': '2021-02-04','clock': 'test_utc','dayStartMinute': 0,
+        'paymentRule': {'frequency': 'monthly','rule': 'days_after_period_end','days': 20,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,
+            'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}}
     body=dict(operationId=str(uuid4()),convention='gas_storage_trade_v1',bookId='d1000000-0000-0000-0000-000000000001',**trade_booking(),
         reason='Synthetic storage contract',terms=terms)
-    prepared=dict(instrumentId=str(uuid4()),days=[gas_day(1),gas_day(2),gas_day(3)])
+    prepared={'instrumentId': str(uuid4()),'days': [gas_day(1),gas_day(2),gas_day(3)]}
     before=counts()
     def refuse(code,change,target='body'):
         changed_body,changed_prepared=deepcopy(body),deepcopy(prepared)
@@ -125,9 +126,9 @@ def run_checks(query,manifest):
     assert precise['changed'] is True and query(f"SELECT maximum_inventory::text FROM trading.gas_storage_contracts WHERE instrument_id='{precise['instrumentId']}';")=='1234567890.123456789'
     print('PASS gas storage storage: one booking retains the contract, a retried command returns its first outcome and the same fact is not booked twice',flush=True)
 
-    flow=lambda day,injection,withdrawal:dict(gasDay=f'2021-02-0{day}',injection=injection,withdrawal=withdrawal)
-    plan=dict(operationId=str(uuid4()),convention='gas_storage_plan_v1',tradeId=first['tradeId'],expectedRevision=0,reason='Synthetic desk plan',
-        source=dict(kind='supplied',inventoryStep=None),days=[flow(1,'2000','0'),flow(2,'1500','0'),flow(3,'0','1000')])
+    flow=lambda day,injection,withdrawal:{'gasDay': f'2021-02-0{day}','injection': injection,'withdrawal': withdrawal}
+    plan={'operationId': str(uuid4()),'convention': 'gas_storage_plan_v1','tradeId': first['tradeId'],'expectedRevision': 0,'reason': 'Synthetic desk plan',
+        'source': {'kind': 'supplied','inventoryStep': None},'days': [flow(1,'2000','0'),flow(2,'1500','0'),flow(3,'0','1000')]}
     held=counts()
     def refuse_plan(code,change):
         changed_plan=deepcopy(plan);change(changed_plan)
@@ -150,7 +151,7 @@ def run_checks(query,manifest):
     assert json.loads(runtime(record(plan)))==recorded
     same=dict(deepcopy(plan),operationId=str(uuid4()),expectedRevision=7);same['days'][0].update(injection='2000.0')
     assert json.loads(runtime(record(same)))=={**recorded,'operationId':same['operationId'],'changed':False}
-    revised=dict(deepcopy(plan),operationId=str(uuid4()),expectedRevision=1,source=dict(kind='gas_storage_inventory_lattice_search_v1',inventoryStep='990'),
+    revised=dict(deepcopy(plan),operationId=str(uuid4()),expectedRevision=1,source={'kind': 'gas_storage_inventory_lattice_search_v1','inventoryStep': '990'},
         days=[flow(1,'1000','0'),flow(2,'0','0'),flow(3,'0','990')])
     reject(record(dict(revised,expectedRevision=0)),'gas_storage_plan_stale')
     reject(record(revised,'2020-12-14T16:00:00Z'),'42501')
@@ -185,7 +186,7 @@ def run_checks(query,manifest):
         retained['withdrawal_charge'],retained['monthly_capacity_charge'],retained['term_from'],retained['term_to'],retained['clock_code'],retained['day_start_minute'],
         retained['payment_rule']['days'],retained['projection_curves'])==\
         ('test_gas_quantity','test_gas_outright','usd','0','100000','0.01','0','29000','0','100000','0.02','0.03','0.005','2021-02-01','2021-02-04','test_utc',0,20,['local_gas']),retained
-    assert bands==[dict(lower=lower,upper=upper,maximum_daily_injection=injection,maximum_daily_withdrawal=withdrawal) for lower,upper,injection,withdrawal in
+    assert bands==[{'lower': lower,'upper': upper,'maximum_daily_injection': injection,'maximum_daily_withdrawal': withdrawal} for lower,upper,injection,withdrawal in
         (('0','30000','2000','500'),('30000','70000','1500','1000'),('70000','100000','1000','1500'))],bands
     assert[(row['ordinal'],row['gas_day'],row['injection_contract_id'],row['withdrawal_contract_id']) for row in days]==[(n,f'2021-02-0{n+1}',GAS,GAS) for n in range(3)],days
     assert days[0]['starts_at'].startswith('2021-02-01T00:00:00') and days[2]['ends_at'].startswith('2021-02-04T00:00:00') and days[1]['payment_at'].startswith('2021-03-20T00:00:00'),days

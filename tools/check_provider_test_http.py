@@ -12,8 +12,10 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
 from uuid import uuid4
+
 from assistant_context import holding
-from check_model_qualification import command as provider_command, terms
+from check_model_qualification import command as provider_command
+from check_model_qualification import terms
 from check_model_versions import capabilities
 from check_provider_tests import HOLDERS, KEY, RATES, Worker, released
 from fake_model_provider import USAGE, event, recording, status, stream
@@ -23,6 +25,7 @@ TEST = 'settings/ai/providers/test'
 CLOSE = 'assistant.close_test(uuid,bytea,text,text,text,bigint,text,bigint,text,bigint,text,bigint,text,bigint,text)'
 MODEL = 'model-synthetic-http'
 from assistant_prompt_fixture import INSTRUCTION, PROMPT, configure_probe
+
 UNKNOWN = {'count': None, 'source': 'unknown'}
 DIMENSIONS = ('uncachedInput', 'cacheRead', 'cacheWrite', 'output', 'reasoning')
 

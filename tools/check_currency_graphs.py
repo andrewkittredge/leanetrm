@@ -1,13 +1,13 @@
 """Mark-free unit qualification through ordinary and direct native publication."""
-from copy import deepcopy
 import json
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
 def run_checks(url, query, manifest, regional):
     client=PreviewClient(url);client.bootstrap();client.call('profile',{'profile':'editor'})
-    dates=client.call('market/dates',dict(curve=None,timeZone='America/New_York',session='nyc_close'))
+    dates=client.call('market/dates',{'curve': None,'timeZone': 'America/New_York','session': 'nyc_close'})
     frame=next(d for d in dates['dates'] if d['date']=='2020-12-18')['frames'][0]['id']
     catalog=client.call('custom-curves?snapshotId='+frame)
     sources={c['code']:c for c in catalog['sources']}
@@ -16,19 +16,19 @@ def run_checks(url, query, manifest, regional):
     assert len(choices)==2 and all(c['curve'] in sources for c in choices.values()),choices
     def node(id,kind,parameters=None,inputs=None,**extra):return dict(id=id,kind=kind,parameters=parameters or {},inputs=inputs or {},**extra)
     def graph(code,positions):
-        return dict(code=code,name='Synthetic exact currency outputs',nodes=[
-            node('gbp','source',dict(curve=choices['gbp']['curve'])),node('eur','source',dict(curve=choices['eur']['curve'])),
-            node('mapping','weighted_contracts',dict(aggregation='signed_sum_v1'),dict(source_gbp='gbp',source_eur='eur'),contractWeights=[
-                dict(outputPosition=positions[0],sourcePort='source_gbp',contractId=choices['gbp']['contract'],weight='1'),
-                dict(outputPosition=positions[1],sourcePort='source_eur',contractId=choices['eur']['contract'],weight='1')]),
-            node('dates','dates',dict(mode='prior_calendar',count='10',includeContext='true',sampling='context_utc_time',corrections='exact_context_frame_history_latest_visible')),
-            node('sample','sample',inputs=dict(selection='mapping',dates='dates')),node('output','output',inputs=dict(values='sample'))],output='output')
+        return {'code': code,'name': 'Synthetic exact currency outputs','nodes': [
+            node('gbp','source',{'curve': choices['gbp']['curve']}),node('eur','source',{'curve': choices['eur']['curve']}),
+            node('mapping','weighted_contracts',{'aggregation': 'signed_sum_v1'},{'source_gbp': 'gbp','source_eur': 'eur'},contractWeights=[
+                {'outputPosition': positions[0],'sourcePort': 'source_gbp','contractId': choices['gbp']['contract'],'weight': '1'},
+                {'outputPosition': positions[1],'sourcePort': 'source_eur','contractId': choices['eur']['contract'],'weight': '1'}]),
+            node('dates','dates',{'mode': 'prior_calendar','count': '10','includeContext': 'true','sampling': 'context_utc_time','corrections': 'exact_context_frame_history_latest_visible'}),
+            node('sample','sample',inputs={'selection': 'mapping','dates': 'dates'}),node('output','output',inputs={'values': 'sample'})],'output': 'output'}
     def save(definition):
         client.call('profile',{'profile':'editor'})
-        return client.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=frame,definition=definition,layout={}))
+        return client.call('custom-curves/save',{'requestId': str(uuid4()),'snapshotId': frame,'definition': definition,'layout': {}})
     def publish(saved,expected=200):
         client.call('profile',{'profile':'approver'})
-        return client.call('custom-curves/publish',dict(snapshotId=frame,requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},id=saved['id'],version=saved['version'],generation=saved['generation']),expected=expected)
+        return client.call('custom-curves/publish',{'snapshotId': frame,'requestId': str(uuid4()),'shockDefault': {'basis':'absolute','amount':'0.01','ticks':None},'id': saved['id'],'version': saved['version'],'generation': saved['generation']},expected=expected)
     bad=save(graph('currency_sum_'+uuid4().hex[:8],(1,1)))
     error=publish(bad,422)
     assert error['code'] in ('recipe_input','recipe_definition','recipe_units'),error
@@ -39,7 +39,7 @@ def run_checks(url, query, manifest, regional):
     except RuntimeError as error:assert 'recipe_units' in str(error),str(error)
     else:raise AssertionError('Direct native publication accepted incompatible currencies')
     good=save(graph('currency_positions_'+uuid4().hex[:8],(1,2)))
-    request=dict(snapshotId=frame,requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},id=good['id'],version=good['version'],generation=good['generation'])
+    request={'snapshotId': frame,'requestId': str(uuid4()),'shockDefault': {'basis':'absolute','amount':'0.01','ticks':None},'id': good['id'],'version': good['version'],'generation': good['generation']}
     client.call('profile',{'profile':'approver'})
     published=client.call('custom-curves/publish',request)
     assert published['state']=='published'
@@ -56,9 +56,9 @@ def run_checks(url, query, manifest, regional):
     # Independent output units remain intact through exact published parents.
     parent=published
     for level in range(22):
-        definition=dict(code='currency_chain_'+str(level)+'_'+uuid4().hex[:6],name='Synthetic unit inheritance chain',output='output',nodes=[
-            node('parent','published_source',dict(selection='all_output_points_v1'),publishedSource=dict(catalogId=manifest['catalogId'],curveId=parent['id'],version=parent['version'],outputNode='output')),
-            node('mean','mean',dict(axis='dates'),dict(values='parent')),node('output','output',inputs=dict(values='mean'))])
+        definition={'code': 'currency_chain_'+str(level)+'_'+uuid4().hex[:6],'name': 'Synthetic unit inheritance chain','output': 'output','nodes': [
+            node('parent','published_source',{'selection': 'all_output_points_v1'},publishedSource={'catalogId': manifest['catalogId'],'curveId': parent['id'],'version': parent['version'],'outputNode': 'output'}),
+            node('mean','mean',{'axis': 'dates'},{'values': 'parent'}),node('output','output',inputs={'values': 'mean'})]}
         parent=publish(save(definition))
         assert parent['state']=='published'
     print('PASS derived currency publication:22 nested published parents preserve independent units without native recursion or marks',flush=True)

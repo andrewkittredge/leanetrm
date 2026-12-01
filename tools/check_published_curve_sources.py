@@ -1,11 +1,11 @@
 """Published custom outputs remain connected when reused by another saved curve."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def exact(point):

@@ -1,13 +1,13 @@
 """Product masks through physical Side price resolution; owned synthetic data."""
 
-from price_publication_fixture import index_binding
 from copy import deepcopy
-from datetime import timedelta
+from datetime import UTC, timedelta
 from fractions import Fraction
 from zoneinfo import ZoneInfo
 
 from exact_values import fraction, instant
 from ppa_demo_terms import profile_terms
+from price_publication_fixture import index_binding
 
 ZONE = ZoneInfo('America/New_York')
 
@@ -18,10 +18,10 @@ def request(manifest, snapshot, known, membership, product, start, end):
     hours.update(membership=membership, touProduct=product['id'] if membership != 'all' else None,
                  touVersion=product['version'] if membership != 'all' else None)
     if membership!='all':terms['memberships'][0]['side']['calendarPolicy']['delivery']['calendar']=deepcopy(product['calendar'])
-    return dict(snapshotId=snapshot, definitionRevisionId=manifest['revisionId'],
-        referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'],
-        scope='draft', selectedIds=[], explicitSubset=False, terms=terms, quantity='1', coverageFrom=start,
-        coverageTo=end, knownAt=known, pendingActuals='require_actuals_v1', detailMonths=['2031-11-01'])
+    return {'snapshotId': snapshot, 'definitionRevisionId': manifest['revisionId'],
+        'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'],
+        'scope': 'draft', 'selectedIds': [], 'explicitSubset': False, 'terms': terms, 'quantity': '1', 'coverageFrom': start,
+        'coverageTo': end, 'knownAt': known, 'pendingActuals': 'require_actuals_v1', 'detailMonths': ['2031-11-01']}
 
 
 def delivery(result):
@@ -83,8 +83,8 @@ OFF = 'test_product_off'
 
 
 def prepare_market(market, manifest):
-    from preview_fixture import M, R, CAT, identity
     from interval_curve_fixture import HOLIDAYS
+    from preview_fixture import M, R, identity
     source_id = identity('d', 796900)
     refs = f"""INSERT INTO ref_data.locations SELECT(jsonb_populate_record(NULL::ref_data.locations,to_jsonb(r)||jsonb_build_object('code','{LOCATION}','name','Synthetic product test hub'))).* FROM ref_data.locations r WHERE(catalog_id,revision_id,code)=({R},'test_hub_a');
 INSERT INTO ref_data.commodity_locations SELECT(jsonb_populate_record(NULL::ref_data.commodity_locations,to_jsonb(r)||jsonb_build_object('location_code','{LOCATION}'))).* FROM ref_data.commodity_locations r WHERE(catalog_id,revision_id,commodity_code,location_code)=({R},'test_power','test_hub_a');
@@ -98,11 +98,11 @@ INSERT INTO ref_data.settlement_targets VALUES({R},'test_product_target','index'
         definitions.append(f"INSERT INTO market_data.curves VALUES({M},'{code}',{R},'test_power','{LOCATION}','test_power_outright','test_hourly_eastern','test_product_target','direct','fixture','trader_mark','Synthetic product resolution {branch}');")
         for month in range(6):
             year, number = (2020, 11 + month) if month < 2 else (2021, month - 1)
-            from datetime import date, datetime, timezone
+            from datetime import date, datetime
             first = date(year, number, 1)
             end = date(year + number // 12, number % 12 + 1, 1)
             contract, series = identity('d', 796000 + branch * 100 + month * 2), identity('d', 796001 + branch * 100 + month * 2)
-            expiry = datetime(year, number, 1, tzinfo=timezone.utc) - timedelta(days=2)
+            expiry = datetime(year, number, 1, tzinfo=UTC) - timedelta(days=2)
             definitions += [f"INSERT INTO market_data.contracts VALUES({M},'{contract}',{R},'forward','{first}','{end}','{expiry.isoformat()}',NULL);",
                 f"INSERT INTO market_data.series VALUES({M},'{series}','{code}_{month}',{R},'{contract}','test_power_outright',NULL);",
                 f"INSERT INTO market_data.curve_members VALUES({M},'{code}','{contract}',{month});"]
@@ -119,40 +119,40 @@ INSERT INTO ref_data.settlement_targets VALUES({R},'test_product_target','index'
 
 def actual_products(client, query, manifest, frame, product):
     """Use ordinary physical lookup and captured-price rules, with no forward marks."""
-    import json
+    from datetime import date, datetime
     from uuid import uuid4
-    from datetime import date, datetime, timezone
+
     from power_collection_fixture import Collector
     client.call('profile', {'profile': 'editor'})
     catalog = client.call('price-publications?snapshotId=' + frame['id'])
     member = next(i for i in catalog['indices'] if i['key']['code'] == INDEX and i['quote']['code'] == 'test_power_outright')
-    ref = lambda code: dict(revision=catalog['references'], code=code)
-    publication = dict(key=dict(catalogId=catalog['catalogId'], id=str(uuid4()), version=1), references=catalog['references'],
-        publisher=dict(key=dict(catalogId=catalog['catalogId'], id=str(uuid4()), version=1), name='Synthetic product publisher'),
-        name='Synthetic RT product prices', commodities=[member['commodity']],
-        indices=[index_binding(member, symbol='SYNTHETIC_RT', statistic='real_time_hourly_total_lmp')],
-        calendar=ref('synthetic_eastern_holidays'), clock=ref('synthetic_eastern'), implementation='power_captured_hourly_v1')
-    client.call('price-publications/save', dict(requestId=str(uuid4()), snapshotId=frame['id'], expectedVersion=0, definition=publication))
-    node = lambda id, kind, parameters=None, inputs=None: dict(id=id, kind=kind, parameters=parameters or {}, inputs=inputs or {})
-    definition = dict(code='synthetic_rt_products', name='Synthetic RT product resolution', output='result', nodes=[
-        node('peak', 'source', dict(curve=PEAK)), node('off', 'source', dict(curve=OFF)),
+    ref = lambda code: {'revision': catalog['references'], 'code': code}
+    publication = {'key': {'catalogId': catalog['catalogId'], 'id': str(uuid4()), 'version': 1}, 'references': catalog['references'],
+        'publisher': {'key': {'catalogId': catalog['catalogId'], 'id': str(uuid4()), 'version': 1}, 'name': 'Synthetic product publisher'},
+        'name': 'Synthetic RT product prices', 'commodities': [member['commodity']],
+        'indices': [index_binding(member, symbol='SYNTHETIC_RT', statistic='real_time_hourly_total_lmp')],
+        'calendar': ref('synthetic_eastern_holidays'), 'clock': ref('synthetic_eastern'), 'implementation': 'power_captured_hourly_v1'}
+    client.call('price-publications/save', {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'expectedVersion': 0, 'definition': publication})
+    node = lambda id, kind, parameters=None, inputs=None: {'id': id, 'kind': kind, 'parameters': parameters or {}, 'inputs': inputs or {}}
+    definition = {'code': 'synthetic_rt_products', 'name': 'Synthetic RT product resolution', 'output': 'result', 'nodes': [
+        node('peak', 'source', {'curve': PEAK}), node('off', 'source', {'curve': OFF}),
         node('hours', 'power_intervals', dict(implementation='flat_forward_only_v1', profileMapping='exact_native_grid_terms_v1',
             product=product['id'], productVersion=str(product['version']), profile='test_hourly_eastern', market='RT',
             settlementPublication=publication['key']['id'], settlementVersion='1', settlementIndex=INDEX,
             settlementSource=manifest['powerProductSource'], settlementPolicy='captured_required_for_ended_v1',
-            projectionPolicy='flat_native_mark_replace_actual_v1', **{'from':'2020-11-01','to':'2021-04-01'}), dict(peak='peak', offPeak='off')),
-        node('result', 'output', inputs=dict(values='hours'))])
-    saved = client.call('custom-curves/save', dict(requestId=str(uuid4()), snapshotId=frame['id'], definition=definition, layout={}))
+            projectionPolicy='flat_native_mark_replace_actual_v1', **{'from':'2020-11-01','to':'2021-04-01'}), {'peak': 'peak', 'offPeak': 'off'}),
+        node('result', 'output', inputs={'values': 'hours'})]}
+    saved = client.call('custom-curves/save', {'requestId': str(uuid4()), 'snapshotId': frame['id'], 'definition': definition, 'layout': {}})
     client.call('profile', {'profile': 'approver'})
-    client.call('custom-curves/publish', dict(snapshotId=frame['id'],requestId=str(uuid4()), shockDefault={'basis': 'absolute', 'amount': '0.01', 'ticks': None}, id=saved['id'], version=1, generation=saved['generation']))
-    client.call('power-location-bindings', dict(requestId=str(uuid4()), definitionRevisionId=manifest['revisionId'], location=LOCATION, market='RT',
-        deliveryFrom='2020-11-01T04:00:00Z', deliveryTo='2021-04-01T04:00:00Z', curveId=saved['id'], policy='follow_location_activation_v1',
-        reason='Synthetic product resolution checks', segments=[dict(effectiveFrom='2020-01-01', effectiveTo='2032-01-01', version=1, outputNode='result')]))
-    collector = Collector(query, manifest, {'rt': dict(provider='PJM', sourceId=manifest['powerProductSource'], clock='synthetic_eastern')})
+    client.call('custom-curves/publish', {'snapshotId': frame['id'],'requestId': str(uuid4()), 'shockDefault': {'basis': 'absolute', 'amount': '0.01', 'ticks': None}, 'id': saved['id'], 'version': 1, 'generation': saved['generation']})
+    client.call('power-location-bindings', {'requestId': str(uuid4()), 'definitionRevisionId': manifest['revisionId'], 'location': LOCATION, 'market': 'RT',
+        'deliveryFrom': '2020-11-01T04:00:00Z', 'deliveryTo': '2021-04-01T04:00:00Z', 'curveId': saved['id'], 'policy': 'follow_location_activation_v1',
+        'reason': 'Synthetic product resolution checks', 'segments': [{'effectiveFrom': '2020-01-01', 'effectiveTo': '2032-01-01', 'version': 1, 'outputNode': 'result'}]})
+    collector = Collector(query, manifest, {'rt': {'provider': 'PJM', 'sourceId': manifest['powerProductSource'], 'clock': 'synthetic_eastern'}})
     client.call('profile', {'profile': 'trader'})
     def cells(day):
-        first = datetime.combine(day, datetime.min.time(), ZONE).astimezone(timezone.utc)
-        last = datetime.combine(day + timedelta(days=1), datetime.min.time(), ZONE).astimezone(timezone.utc)
+        first = datetime.combine(day, datetime.min.time(), ZONE).astimezone(UTC)
+        last = datetime.combine(day + timedelta(days=1), datetime.min.time(), ZONE).astimezone(UTC)
         return [first + timedelta(hours=n) for n in range(int((last-first).total_seconds()/3600))]
     def preview(day, membership, known=None, selected=None, expected=200):
         grid = cells(day); snapshot = selected or frame
@@ -200,7 +200,7 @@ def actual_products(client, query, manifest, frame, product):
     body['terms']['delivery'].update({'from':'2020-12-01','to':'2021-01-01'});body['detailMonths']=['2020-12-01'];body['terms']['memberships'][0]['side']['location']=LOCATION
     for membership,count,total in [('all',744,9300),('peak',352,5456),('off',392,3844)]:
         h=body['terms']['memberships'][0]['side']['quantity']['hours'];h.update(membership=membership,touProduct=product['id'] if membership!='all' else None,touVersion=product['version'] if membership!='all' else None)
-        body['terms']['memberships'][0]['side']['calendarPolicy']['delivery']['calendar']=product['calendar'] if membership!='all' else dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_utc_every_day')
+        body['terms']['memberships'][0]['side']['calendarPolicy']['delivery']['calendar']=product['calendar'] if membership!='all' else {'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_utc_every_day'}
         result=client.call('ppa/preview',deepcopy(body));rows=delivery(result)['rows']
         assert len(rows)==count and sum(fraction(r['amount']) for r in rows)==total
         assert all(fraction(r['amount'])==instant(r['interval']['start']).astimezone(ZONE).hour+1 for r in rows)

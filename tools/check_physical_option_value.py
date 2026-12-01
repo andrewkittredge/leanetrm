@@ -1,19 +1,20 @@
 """Ordinary physical option value on exact native option and inventory sources."""
 import json
 import os
-from pathlib import Path
-import sys
-import subprocess
 import shutil
+import subprocess
+import sys
+from pathlib import Path
 from uuid import uuid4
 
-from check_physical_futures_value import fixture as physical_sources, checks as physical_setup
+import physical_option_admission_fixture as admission
+from check_physical_futures_value import checks as physical_setup
+from check_physical_futures_value import fixture as physical_sources
 from check_reference_editing import main
 from economic_worker_fixture import run_saved
 from futures_delivery_fixture import configure
-from rate_curve_fixture import discount_default
-import physical_option_admission_fixture as admission
 from preview_fixture import futures_brokers_sql
+from rate_curve_fixture import discount_default
 
 
 def fixture(root,*,child_original=False):
@@ -29,8 +30,8 @@ def fixture(root,*,child_original=False):
         table('curve_members',"jsonb_build_object('curve_code','synthetic_child_inventory')"),table('series',"'{}'::jsonb"),
         table('rate_curves',"'{}'::jsonb"),table('rate_curve_tenors',"'{}'::jsonb"),
         f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{child}');",
-        f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,to_jsonb(x)||jsonb_build_object('id',gen_random_uuid(),'definition_revision_id','{child}',"
-        f"'source_event_id','synthetic_child_'||x.source_event_id,'value',x.value+CASE WHEN x.role='parameter' THEN 0.01 ELSE 0.2 END))).* FROM market_data.observations x WHERE(x.catalog_id,x.definition_revision_id)=('{catalog}','{original}');"]
+        (f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,to_jsonb(x)||jsonb_build_object('id',gen_random_uuid(),'definition_revision_id','{child}',"
+        f"'source_event_id','synthetic_child_'||x.source_event_id,'value',x.value+CASE WHEN x.role='parameter' THEN 0.01 ELSE 0.2 END))).* FROM market_data.observations x WHERE(x.catalog_id,x.definition_revision_id)=('{catalog}','{original}');")]
     return reference,market+'\nBEGIN;\n'+'\n'.join(statements)+'\nCOMMIT;',security,{**manifest,'physicalChildRevision':child}
 
 
@@ -58,12 +59,12 @@ def option_value(query,manifest,call,capture,delivery,margin,book,booking,contra
     foreign=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{primary}','{series}',1,0.1,"
         f"'2026-10-30','premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     assert foreign['tradeId']!=booked['tradeId']
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='review',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.expiry','mode': 'review',
+        'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")
-    profile=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],action='option.expiry',expectedRevision=0,
-        policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,
-        futureMarkCurve='nymex_ng',expiryCurve='nymex_ng')
+    profile={'operationId': str(uuid4()),'tradeId': booked['tradeId'],'action': 'option.expiry','expectedRevision': 0,
+        'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,
+        'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'}
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(profile)});")
     child=None
     if native_child:
@@ -77,16 +78,16 @@ def option_value(query,manifest,call,capture,delivery,margin,book,booking,contra
                 entity_revision=booking['legalEntityRevision'],mark_contract=mark,account_code='synthetic_native_child_inventory',account_effective_at='2026-10-01T00:00:00Z',
                 as_of='2026-10-16T16:00:00Z',delivery_from=terms['fromAt'],delivery_to=terms['toAt'],cash_due=terms['cashDueAt'],carrying=terms['carrying'],
                 policy_from='2026-10-01T00:00:00Z',policy_until='2027-01-01T00:00:00Z',mark_definition_revision_id=definition,mark_curve='synthetic_child_inventory')
-            child_margin={**margin,'id':str(uuid4()),'delivery':dict(id=selected['profile']['id'],revision=1)}
-            call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf='2026-10-16T16:00:00Z',policy=child_margin))});",'editor')
+            child_margin={**margin,'id':str(uuid4()),'delivery':{'id': selected['profile']['id'],'revision': 1}}
+            call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','policy': child_margin})});",'editor')
         exercise_policy={**policy,'operationId':str(uuid4()),'policyId':str(uuid4()),'action':'option.exercise','mode':'manual'}
         call(f"SELECT lifecycle.save_policy('{catalog}',{literal(exercise_policy)});")
         exercise_profile={**profile,'operationId':str(uuid4()),'action':'option.exercise','policyId':exercise_policy['policyId'],'expiryCurve':None,'marginPolicyId':child_margin['id']}
         call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(exercise_profile)});")
-        request=dict(operationId=str(uuid4()),context=dict(contextId=capture(),asOf='2026-10-16T16:30:00Z',businessDate='2026-10-16'),
-            target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.exercise',
-            policyId=exercise_policy['policyId'],policyRevision=1,automatic=False,previewHash='0'*64,
-            selection=dict(evidenceId=str(uuid4()),lots='2',expectedEventVersion=0,profileRevision=1))
+        request={'operationId': str(uuid4()),'context': {'contextId': capture(),'asOf': '2026-10-16T16:30:00Z','businessDate': '2026-10-16'},
+            'target': {'handler': 'listed_option','scopeId': booked['tradeId'],'bindingId': booked['optionInstrumentId']},'action': 'option.exercise',
+            'policyId': exercise_policy['policyId'],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,
+            'selection': {'evidenceId': str(uuid4()),'lots': '2','expectedEventVersion': 0,'profileRevision': 1}}
         request['previewHash']=json.loads(call(f"SELECT lifecycle.option_proposal('{catalog}',{literal(request)})::text;"))['hash']
         child=json.loads(call(f"SELECT lifecycle.execute_option_action('{catalog}',{literal(request)})::text;"))
     if economic:
@@ -102,21 +103,21 @@ def option_value(query,manifest,call,capture,delivery,margin,book,booking,contra
     option_contract=query(f"SELECT contract_id FROM trading.futures_option_trade_revisions WHERE(catalog_id,trade_id)=('{catalog}','{booked['tradeId']}');")
     directory=Path(query('SHOW unix_socket_directories;')).resolve();assert directory.name.startswith('oetrm-ref-')
     packet=directory/'physical-option-value.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=str(directory),contextId=capture(),at='2026-10-16T16:00:00Z',pins=pins,
-        bookId=book,tradeId=booked['tradeId'],bindingId=booked['optionInstrumentId'],contractId=contract,optionContractId=option_contract,
-        markContractId=mark,secondaryRevision=secondary,childRevision=manifest.get('physicalChildRevision'),child=child)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': str(directory),'contextId': capture(),'at': '2026-10-16T16:00:00Z','pins': pins,
+        'bookId': book,'tradeId': booked['tradeId'],'bindingId': booked['optionInstrumentId'],'contractId': contract,'optionContractId': option_contract,
+        'markContractId': mark,'secondaryRevision': secondary,'childRevision': manifest.get('physicalChildRevision'),'child': child}));packet.chmod(0o600)
     root=Path(__file__).resolve().parents[1];frozen=directory/'physical-option-binaries'
     shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     login='synthetic_physical_option_worker'
     original_until=admission.prepare(query,manifest,login)
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.Checks.dll'),'--physical-option-economic' if economic else '--physical-option-value',str(packet)],
-        cwd=root,capture_output=True,text=True,timeout=120)
+        cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
     admission.check(query,manifest,login,packet,foreign,original_until)
     run_saved(query,manifest,packet,frozen,login,permissions=('ReadGasOwnedHoldings',),expected_jobs=2,
         verify_mode='--economic-worker-verify' if economic else '--physical-option-worker-verify')
-    if browser is not None:browser(query,manifest,packet,frozen,dict(marginId=margin['id'],booking=booking,foreignTradeId=foreign['tradeId']))
+    if browser is not None:browser(query,manifest,packet,frozen,{'marginId': margin['id'],'booking': booking,'foreignTradeId': foreign['tradeId']})
 
 
 def checks(query,manifest,*,economic=False,native_child=False,browser=None):
@@ -131,6 +132,6 @@ if __name__=='__main__':
     economic='--economic' in sys.argv or native_child
     if '--economic' in sys.argv:sys.argv.remove('--economic')
     root=Path(__file__).resolve().parents[1]
-    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=root,capture_output=True,text=True,timeout=120)
+    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     main(checks=lambda query,manifest:checks(query,manifest,economic=economic,native_child=native_child),fixture_factory=lambda root:fixture(root,child_original=child_original))

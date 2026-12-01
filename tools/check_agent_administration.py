@@ -3,9 +3,22 @@ agents and their versions, and create, save, Publish and Retire through the API;
 import json
 import threading
 from uuid import uuid4
-from assistant_context import ISSUER, Contexts, check_guard, expect, holding, migration_body, refused, state, waiting
-from check_model_qualification import command as provider_command, terms
-from check_model_versions import SECOND_MAPPING, capabilities, command as model_command
+
+from assistant_context import (
+    ISSUER,
+    Contexts,
+    check_guard,
+    expect,
+    holding,
+    migration_body,
+    refused,
+    state,
+    waiting,
+)
+from check_model_qualification import command as provider_command
+from check_model_qualification import terms
+from check_model_versions import SECOND_MAPPING, capabilities
+from check_model_versions import command as model_command
 from check_provider_tests import KEY
 
 AGENTS, MODELS, PROVIDERS = 'settings/ai/agents', 'settings/ai/models', 'settings/ai/providers'

@@ -1,6 +1,7 @@
 """Exercise job ownership through authenticated HTTP and the RLS boundary."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
@@ -53,11 +54,11 @@ def run_checks(url,query=None):
             assert len(candidates)==1 and candidates[0]['instant'].startswith('2040-01-01T23:30:00')
         finally:
             query("INSERT INTO security.role_permissions SELECT id,'ReadMarketData' FROM security.roles WHERE code='viewer';")
-    now = datetime.now(timezone.utc)
-    body = dict(requestId=str(uuid4()),name='Synthetic HTTP readiness',operation='worker_check',
-                dueAt=(now+timedelta(minutes=1)).isoformat(),expiresAt=(now+timedelta(hours=1)).isoformat(),
-                intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',
-                timeoutSeconds=30,maximumAttempts=2,profileId=None,profileVersion=None)
+    now = datetime.now(UTC)
+    body = {'requestId': str(uuid4()),'name': 'Synthetic HTTP readiness','operation': 'worker_check',
+                'dueAt': (now+timedelta(minutes=1)).isoformat(),'expiresAt': (now+timedelta(hours=1)).isoformat(),
+                'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid',
+                'timeoutSeconds': 30,'maximumAttempts': 2,'profileId': None,'profileVersion': None}
     job = client.call('jobs/create', body)
     assert client.call('jobs/create', body)['id'] == job['id']
     client.call('jobs/create', {**body,'name':'Changed replay'},expected=409)
@@ -65,10 +66,10 @@ def run_checks(url,query=None):
     directory=client.call('jobs')
     assert any(j['id']==job['id'] for j in directory['jobs'])
     listed=next(j for j in directory['jobs'] if j['id']==job['id'])
-    edit=dict(requestId=str(uuid4()),id=job['id'],expectedVersion=job['version'],
-              name='Synthetic revised readiness',dueAt=(now+timedelta(minutes=3)).isoformat(),
-              expiresAt=(now+timedelta(hours=2)).isoformat(),intervalSeconds=600,
-              timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=45,maximumAttempts=3)
+    edit={'requestId': str(uuid4()),'id': job['id'],'expectedVersion': job['version'],
+              'name': 'Synthetic revised readiness','dueAt': (now+timedelta(minutes=3)).isoformat(),
+              'expiresAt': (now+timedelta(hours=2)).isoformat(),'intervalSeconds': 600,
+              'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 45,'maximumAttempts': 3}
     revised=client.call('jobs/update',edit)
     assert revised['name']==edit['name'] and revised['intervalSeconds']==600
     assert revised['timeoutSeconds']==45 and revised['maximumAttempts']==3
@@ -80,11 +81,11 @@ def run_checks(url,query=None):
     assert listed['canEdit'] and listed['timeZone']=='UTC'
     job=revised
     assert directory['infrastructure']['nodes'][0]['actions']==[]
-    client.call('infrastructure/availability',dict(requestId=str(uuid4()),clusterId='syntheticcluster00000000001',nodeId='syntheticnode0000000000001',expectedVersion=7,availability='pause'),expected=403)
+    client.call('infrastructure/availability',{'requestId': str(uuid4()),'clusterId': 'syntheticcluster00000000001','nodeId': 'syntheticnode0000000000001','expectedVersion': 7,'availability': 'pause'},expected=403)
     client.call('profile', {'profile':'editor'})
     assert not any(j['id']==job['id'] for j in client.call('jobs')['jobs'])
     client.call('jobs/update',{**edit,'requestId':str(uuid4()),'expectedVersion':job['version']},expected=403)
-    control = dict(requestId=str(uuid4()),id=job['id'],action='pause',expectedVersion=job['version'])
+    control = {'requestId': str(uuid4()),'id': job['id'],'action': 'pause','expectedVersion': job['version']}
     client.call('jobs/control',control,expected=403)
     client.call('profile',{'profile':'admin'})
     admin_edit={**edit,'requestId':str(uuid4()),'expectedVersion':job['version'],'name':'Synthetic administrator revision'}
@@ -106,8 +107,8 @@ def run_checks(url,query=None):
 def check_collection_jobs(url,query):
     import json
     import time
-    from contextlib import contextmanager
     from concurrent.futures import ThreadPoolExecutor
+    from contextlib import contextmanager
     admin=PreviewClient(url);admin.bootstrap();admin.call('profile',{'profile':'admin'})
     viewer=PreviewClient(url);viewer.bootstrap();viewer.call('profile',{'profile':'viewer'})
     directory=admin.call('jobs')['collectionJobs']
@@ -115,7 +116,7 @@ def check_collection_jobs(url,query):
     original=selected.copy();job=selected['id']
     before=json.loads(query(f"SELECT row_to_json(j)::text FROM power_data.jobs j WHERE id='{job}';"))
     assert selected['canEdit'] and 'ReadMarketData' not in admin.call('access')['permissions']
-    request=dict(requestId=str(uuid4()),id=job,expectedGeneration=selected['generation'],name='Synthetic revised collection',scheduleEnabled=False,fromDay=-14,throughDay=-2)
+    request={'requestId': str(uuid4()),'id': job,'expectedGeneration': selected['generation'],'name': 'Synthetic revised collection','scheduleEnabled': False,'fromDay': -14,'throughDay': -2}
     viewer.call('jobs/collection/update',request,expected=403)
     revised=admin.call('jobs/collection/update',request)
     assert revised['generation']!=selected['generation'] and revised['name']==request['name']
@@ -208,7 +209,7 @@ def check_collection_jobs(url,query):
         for grant in grants:query(f"UPDATE security.role_grants SET granted_to='{grant['until']}' WHERE id='{grant['id']}';")
     assert query(f"SELECT generation FROM power_data.jobs WHERE id='{job}';")==revised['generation']
 
-    restore=dict(requestId=str(uuid4()),id=job,expectedGeneration=revised['generation'],name=original['name'],scheduleEnabled=False,fromDay=original['fromDay'],throughDay=original['throughDay'])
+    restore={'requestId': str(uuid4()),'id': job,'expectedGeneration': revised['generation'],'name': original['name'],'scheduleEnabled': False,'fromDay': original['fromDay'],'throughDay': original['throughDay']}
     restored=admin.call('jobs/collection/update',restore)
     assert restored['scheduleEnabled'] is False and all(j['state']=='paused' for j in admin.call('jobs')['collectionJobs']['jobs'])
     print('PASS collection jobs: scoped metadata, exact audited replay, generation conflicts, denied callers, unchanged identities, active-worker fencing and authority expiry after row waits',flush=True)

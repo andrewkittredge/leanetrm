@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Qualify contract terms persistence in an isolated, disposable stock PostgreSQL cluster."""
 import argparse
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 from uuid import uuid4
 
 from preview_fixture import fixture, trading_fixture
@@ -34,7 +33,7 @@ def main():
 
     def run(command, **kwargs):
         result = subprocess.run([str(c) for c in command], cwd=ROOT, env=env, text=True,
-                                capture_output=True, timeout=90, **kwargs)
+                                capture_output=True, timeout=90, **kwargs, check=False)
         if result.returncode: raise RuntimeError(result.stderr)
         return result.stdout.strip()
 
@@ -81,22 +80,22 @@ def main():
                 if code not in str(error): raise
             else: raise AssertionError(f'Expected {code}')
 
-        refs = dict(catalogId=rcat, revisionId=rrev)
-        def ref(code): return dict(revision=refs, code=code)
+        refs = {'catalogId': rcat, 'revisionId': rrev}
+        def ref(code): return {'revision': refs, 'code': code}
         row = json.loads(query(f"""SELECT row_to_json(x) FROM(SELECT i.code index_code,i.commodity_code,i.location_code,q.code quote_code,q.currency_code,q.quantity_code,trim_scale(q.multiplier)::text multiplier
             FROM ref_data.price_index_definitions i JOIN ref_data.quantity_specifications u ON(u.catalog_id,u.revision_id,u.commodity_code,u.unit_code)=(i.catalog_id,i.revision_id,i.commodity_code,i.quote_unit_code)
             JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.quantity_code,q.currency_code,q.multiplier)=(i.catalog_id,i.revision_id,u.code,i.currency_code,i.quote_multiplier)
             WHERE i.catalog_id='{rcat}' AND i.revision_id='{rrev}' AND q.kind='outright' AND i.code='test_price' ORDER BY i.code,q.code LIMIT 1)x;"""))
-        body = dict(key=dict(catalogId=catalog, id=str(uuid4()), version=1), references=refs,
-                    publisher=dict(key=dict(catalogId=catalog, id=str(uuid4()), version=1), name='Synthetic publisher'),
-                    name='Synthetic gas report', commodities=[ref(row['commodity_code'])],
-                    indices=[dict(key=ref(row['index_code']), commodity=ref(row['commodity_code']), location=ref(row['location_code']),
-                                  quote=ref(row['quote_code']), unit=dict(currency=ref(row['currency_code']),quantity=ref(row['quantity_code']),multiplier=row['multiplier']),
-                                  symbol='SYNTH_GAS', statistic='monthly_index')],
-                    calendar=ref(query(f"SELECT code FROM ref_data.calendars WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
-                    clock=ref(query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
-                    implementation='gas_monthly_explicit_v1')
-        first = save(body)
+        body = {'key': {'catalogId': catalog, 'id': str(uuid4()), 'version': 1}, 'references': refs,
+                    'publisher': {'key': {'catalogId': catalog, 'id': str(uuid4()), 'version': 1}, 'name': 'Synthetic publisher'},
+                    'name': 'Synthetic gas report', 'commodities': [ref(row['commodity_code'])],
+                    'indices': [{'key': ref(row['index_code']), 'commodity': ref(row['commodity_code']), 'location': ref(row['location_code']),
+                                  'quote': ref(row['quote_code']), 'unit': {'currency': ref(row['currency_code']),'quantity': ref(row['quantity_code']),'multiplier': row['multiplier']},
+                                  'symbol': 'SYNTH_GAS', 'statistic': 'monthly_index'}],
+                    'calendar': ref(query(f"SELECT code FROM ref_data.calendars WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
+                    'clock': ref(query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
+                    'implementation': 'gas_monthly_explicit_v1'}
+        save(body)
         curve = str(uuid4())
         selected=json.loads(query(f"""SELECT row_to_json(x) FROM(SELECT c.code,c.revision_id FROM market_data.curves c
          WHERE c.catalog_id='{catalog}' AND c.quote_code='{row['quote_code']}' ORDER BY c.code LIMIT 1)x;"""))
@@ -136,13 +135,15 @@ def main():
         assert json.loads(runtime(f"SELECT market_data.read_custom_curve_price_terms('{catalog}','{curve}',1,'source')::text;"))==terms
         print('PASS contract terms persistence: runtime publication binding, exact reference and mapping round-trip, foreign-key refusal, authorization and published immutability',flush=True)
     finally:
+        retained = False
         if started:
             result = subprocess.run([str(bins['pg_ctl']), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'],
-                                    env=env, text=True, capture_output=True, timeout=25)
-            if result.returncode:
+                                    env=env, text=True, capture_output=True, timeout=25, check=False)
+            retained = bool(result.returncode)
+            if retained:
                 print(f'Owned cluster retained for inspection: {directory}')
-                return
-        shutil.rmtree(directory)
+        if not retained:
+            shutil.rmtree(directory)
 
 
 if __name__ == '__main__': main()

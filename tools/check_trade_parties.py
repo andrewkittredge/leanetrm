@@ -1,9 +1,10 @@
 """Exact party versions belong to retained trades, never reusable instruments."""
-from synthetic_side_calendars import all_dates_policy
-from uuid import uuid4
 import json
+from uuid import uuid4
+
 from preview_client import PreviewClient
 from preview_fixture import futures_brokers
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, client=None):

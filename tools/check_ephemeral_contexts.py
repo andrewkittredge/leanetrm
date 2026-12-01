@@ -38,7 +38,6 @@ def check_schema(query):
 
 
 def check_native_reads(query,manifest):
-    from datetime import date,timedelta
     catalog=manifest['catalogId']
     for role,code in [('openetrm_runtime','read_source_denied'),('openetrm_risk_worker','risk_job_denied')]:
         query.raw(f"""BEGIN;SET LOCAL SESSION AUTHORIZATION {role};DO $$BEGIN
@@ -82,8 +81,9 @@ def check_native_reads(query,manifest):
 def run_checks(url,query,manifest,browser=None,run_worker=None):
     import json
     from uuid import uuid4
-    from preview_client import PreviewClient,initial_frame
-    from check_workspace_as_of import open_tab,prepare
+
+    from check_workspace_as_of import open_tab, prepare
+    from preview_client import PreviewClient, initial_frame
     check_schema(query)
     check_native_reads(query,manifest)
     account=PreviewClient(url);account.bootstrap();account.call('profile',{'profile':'trader'})
@@ -123,8 +123,8 @@ def run_checks(url,query,manifest,browser=None,run_worker=None):
     print('PASS startup, independent current reads, exact historical replay, transport isolation and owner validation inputs',flush=True)
     if browser:browser()
     if run_worker:
-        from seed_preview_ppa import seed_ppa
         from seed_demo_instruments import seed_ppas
+        from seed_preview_ppa import seed_ppa
         seed_ppa(url,manifest)
         ppa=PreviewClient(url);ppa.bootstrap();ppa.call('profile',{'profile':'trader'});seed_ppas(ppa,manifest)
         risk=PreviewClient(url);risk.bootstrap();risk.call('profile',{'profile':'risk'});risk=open_tab(risk)

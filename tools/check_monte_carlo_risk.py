@@ -2,7 +2,8 @@
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url,manifest,query,run_worker):
@@ -22,7 +23,7 @@ def run_checks(url,manifest,query,run_worker):
     assert v['history']==history['manifest'] and g['calibration']['historyId']==history['manifest']['id']
     assert [s['index'] for s in g['samples']]==list(range(256)) and len({s['id'] for s in g['samples']})==256
     assert c.call('portfolio/risk/monte-carlo',request)['monteCarlo']==v
-    exposures={e['id']:e for e in v['exposures']}
+    {e['id']:e for e in v['exposures']}
     def oracle(study):
         result=study['result'];alpha=Fraction(study['request']['policy']['confidence']);by_id={e['id']:e for e in study['exposures']}
         for p in result['partitions']:

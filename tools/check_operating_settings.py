@@ -1,6 +1,7 @@
 """Versioned operating policies and personal presentation in an owned synthetic database."""
 import json
 from uuid import uuid4
+
 from check_reference_editing import main
 
 
@@ -50,9 +51,9 @@ def run_checks(query, manifest):
     assert query(f"SELECT count(*) FROM security.operating_policy_versions WHERE tenant_id='{tenant}' AND workspace_id='{workspace}' AND kind='assistant';") == '3'
     print('PASS operating settings: explicit baseline, complete bounded values, current authority, optimistic writes, no-op facts and retained request replay', flush=True)
 
-    preferences = dict(version=1, timeZone='America/Chicago', browseBy='commodity', market=None, marketType='all', tab='prices',
-                       sidebarCollapsed=False, libraryCollapsed=False, assistantHidden=False, assistantMinimized=False,
-                       collapsedMenus=[], collapsedCurveGroups=[])
+    preferences = {'version': 1, 'timeZone': 'America/Chicago', 'browseBy': 'commodity', 'market': None, 'marketType': 'all', 'tab': 'prices',
+                       'sidebarCollapsed': False, 'libraryCollapsed': False, 'assistantHidden': False, 'assistantMinimized': False,
+                       'collapsedMenus': [], 'collapsedCurveGroups': []}
     owner = json.loads(call('admin', "SELECT presentation.user_preferences('api')::text"))
     assert owner['current'] is None
     preference_operation = str(uuid4())
@@ -74,7 +75,7 @@ def run_checks(query, manifest):
     assert json.loads(call('admin', "SELECT presentation.user_preferences('exchange')::text"))['current'] is None
     display_preferences = {**preferences, 'contractDisplay': {'version':'curve_display_v1','contracts':'captured_contracts_with_status_v1'}}
     assert query("SELECT presentation.valid_user_preferences('"+json.dumps(display_preferences).replace("'", "''")+"'::jsonb)") == 't'
-    for display in [None,{},dict(version='unknown',contracts='eligible_contracts_v1'),dict(version='curve_display_v1',contracts='guess')]:
+    for display in [None,{},{'version': 'unknown','contracts': 'eligible_contracts_v1'},{'version': 'curve_display_v1','contracts': 'guess'}]:
         refused(lambda display=display: prefer(op=str(uuid4()), expected=1, values={**preferences,'contractDisplay':display}), 'user_preferences_input')
     changed_preferences = {**preferences, 'timeZone': 'UTC'}
     second = prefer(op=str(uuid4()), expected=1, values=changed_preferences)

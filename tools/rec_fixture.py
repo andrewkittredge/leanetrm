@@ -1,4 +1,5 @@
 """Project-authored certificate reference rows for the named inventory checks."""
+from datetime import UTC
 
 
 def extend(reference, market, security, manifest):
@@ -39,8 +40,8 @@ INSERT INTO market_data.series VALUES({mk},'{series}','synthetic_rec_mark',{key}
 INSERT INTO market_data.rec_valuation_assignments VALUES({mk},'synthetic_rec_2019',{key},'synthetic_rec','2019-01-01','2020-01-01','synthetic_rec_mark','{contract}','exact_product_vintage_flat_v1');
 """
     market = market.replace('UPDATE market_data.revisions SET', definitions + '\nUPDATE market_data.revisions SET', 1)
-    from datetime import datetime, timezone
-    observed = datetime.now(timezone.utc).isoformat()
+    from datetime import datetime
+    observed = datetime.now(UTC).isoformat()
     observations = []
     for number, frame in enumerate(manifest['frames']):
         identity = f'fa000000-0000-0000-0000-{100 + number:012d}'

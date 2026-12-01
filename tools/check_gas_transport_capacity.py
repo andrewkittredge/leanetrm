@@ -5,7 +5,8 @@ from copy import deepcopy
 from uuid import uuid4
 
 from check_reference_editing import main
-from gas_transport_capacity_fixture import TransportCapacityFixture, fixture, literal
+from gas_park_loan_fixture import fixture
+from gas_transport_capacity_fixture import TransportCapacityFixture, literal
 
 
 def rejected(work, code):
@@ -33,7 +34,7 @@ def checks(query, manifest):
     assert f.record(body, operation=operation) == defined
     assert f.record(body) == {**defined, 'changed': False}
     plan_operation, plan = f.plan(facts, 'synthetic_plan_a', 60)
-    rejected(lambda: f.record(plan, dict(implementation='gas_transport_capacity_witness_v1', versionId=operation, admissionPolicy=plan['admissionPolicy'],intervals=[]),
+    rejected(lambda: f.record(plan, {'implementation': 'gas_transport_capacity_witness_v1', 'versionId': operation, 'admissionPolicy': plan['admissionPolicy'],'intervals': []},
         operation=plan_operation), 'gas_transport_capacity_witness')
     witness = f.hourly_witness(facts, plan['claims'])
     assert len(witness['intervals']) == 10
@@ -118,14 +119,14 @@ def checks(query, manifest):
     # ordering if native hashing silently uses a different instant format.
     micro = f.definition('synthetic_microsecond_capacity')
     micro_operation = str(uuid4())
-    normalized = f.normalize([dict(operationId=micro_operation,command=micro)])[0]['command']
+    normalized = f.normalize([{'operationId': micro_operation,'command': micro}])[0]['command']
     f.record(normalized, operation=micro_operation)
     micro_facts = f.read(micro['entitlementId'])
     operation, command = f.plan(micro_facts, 'synthetic_microsecond_claims', 0)
     base = command['claims'][0]
     command['claims'] = [{k:v for k,v in {**base,'receiptFrom':start,'deliveryFrom':start}.items() if k!='claimId'}
         for start in ['2020-12-20T00:00:00Z','2020-12-20T00:00:00.120000Z','2020-12-20T00:00:00.000001Z']]
-    normalized = f.normalize([dict(operationId=operation,command=command)])[0]['command']
+    normalized = f.normalize([{'operationId': operation,'command': command}])[0]['command']
     rejected(lambda: f.record(normalized, operation=operation), 'gas_transport_capacity_witness')
     print('PASS actual managed canonical claim IDs at whole seconds,120000µs and1µs are admitted through native ID verification before missing-witness refusal.', flush=True)
     from gas_transport_capacity_seals import seals
@@ -136,7 +137,7 @@ def checks(query, manifest):
     f.at = '2020-12-20T23:59:59.999999Z'
     op, future_plan = f.plan(current,'synthetic_future_plan',0,empty=True)
     current_claim = next(c for c in current['claims'] if c['plan_id'] == next(p['id'] for p in current['plans'] if p['business_key']=='synthetic_plan_a'))
-    retained_claim = dict(claimId=current_claim['id'],pathId=current_claim['path_id'],receiptQuantity=current_claim['receipt_quantity'])
+    retained_claim = {'claimId': current_claim['id'],'pathId': current_claim['path_id'],'receiptQuantity': current_claim['receipt_quantity']}
     f.record(future_plan,f.hourly_witness(current,[retained_claim],agreement=50),operation=op,effective='2020-12-20T00:00:00Z')
     f.at = '2020-12-19T23:59:59.999999Z'
     future_facts = f.read(body['entitlementId'])
@@ -170,7 +171,7 @@ def checks(query, manifest):
     canonical = f.definition('synthetic_ascii_evidence')
     canonical['evidence'] = ' Synthetic evidence\nretains its second line '
     canonical_operation = str(uuid4())
-    expected = f.normalize([dict(operationId=canonical_operation,command=canonical)])[0]['command']
+    expected = f.normalize([{'operationId': canonical_operation,'command': canonical}])[0]['command']
     f.record(canonical,operation=canonical_operation)
     status = json.loads(f.call(f"SELECT security.gas_transport_capacity_status('{f.catalog}','{canonical_operation}')::text;"))
     assert status['command'] == expected, 'Native evidence notation diverged from the actual managed command.'
@@ -182,7 +183,7 @@ def checks(query, manifest):
     release(f)
     from gas_transport_capacity_numerics import cancelling_rates
     cancelling_rates(f)
-    from gas_transport_capacity_authority import authority,directory_scope
+    from gas_transport_capacity_authority import authority, directory_scope
     authority(f,rejected)
     directory_scope(f,rejected)
     assert effects()==initial_effects,'Capacity operations created or changed title, cash, trades or physical activity.'

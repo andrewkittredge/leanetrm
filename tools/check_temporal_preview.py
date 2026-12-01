@@ -1,6 +1,6 @@
 """Certified schedule time travel using fresh owned HTTP test clients."""
-from datetime import datetime, timedelta
 import re
+from datetime import datetime, timedelta
 
 
 def run_checks(Client, check):
@@ -11,7 +11,7 @@ def run_checks(Client, check):
         return viewer.call('date-schedules/context', {'effectiveOn': day, 'knownAt': known, 'mode': 'current' if known is None else 'at'})
     def resolve(ctx):
         return viewer.call('date-schedules/resolve', {'expression': 'oe.temporal', 'context': ctx})
-    def instant(value): return datetime.fromisoformat(re.sub(r'\.(\d+)(?=[Z+-])', lambda match: '.'+(match.group(1)+'000000')[:6], value).replace('Z', '+00:00'))
+    def instant(value): return datetime.fromisoformat(re.sub(r'\.(\d+)(?=[Z+-])', lambda match: '.'+(match.group(1)+'000000')[:6], value))
     before = capture()['context']
     definition = {'name': 'Temporal monthly dates', 'symbol': 'oe.temporal', 'firstMonth': '2021-01', 'lastMonth': '2021-04',
                   'anchor': 'day', 'day': 1, 'shortMonth': 'reject', 'adjustment': 'unadjusted',

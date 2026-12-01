@@ -1,17 +1,18 @@
 """PPA workers reconstruct their own inputs and reject unadmitted descendants."""
 import json
 from copy import deepcopy
-from datetime import date,timedelta
+from datetime import date, timedelta
 from uuid import uuid4
+
 from native_read_transport import select_owned_inputs
 
 
 def run_checks(c, query, manifest, request, ppa_trade):
     catalog, tenant, workspace = (manifest[k] for k in ('catalogId', 'tenantId', 'workspaceId'))
-    first = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
+    first = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request})
     stored = json.loads(query(f"SELECT row_to_json(j) FROM risk.jobs j WHERE id='{first['id']}';"))
-    inputs=select_owned_inputs(catalog,dict(id=stored['context_id'],effective_on=stored['input_business_on'],
-        known_at=stored['input_known_at'],system_id=stored['input_system_id'],timeline=stored['input_timeline']))
+    inputs=select_owned_inputs(catalog,{'id': stored['context_id'],'effective_on': stored['input_business_on'],
+        'known_at': stored['input_known_at'],'system_id': stored['input_system_id'],'timeline': stored['input_timeline']})
     second_frame = deepcopy(stored['frame'])
     second_frame['ppaReadContexts'] = []
     def literal(value):

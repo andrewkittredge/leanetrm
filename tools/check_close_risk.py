@@ -1,16 +1,16 @@
 """Independent existing-close risk acceptance in an owned synthetic database."""
-from copy import deepcopy
-from datetime import datetime,timedelta,timezone
-from fractions import Fraction
 import json
-from pathlib import Path
 import subprocess
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from fractions import Fraction
+from pathlib import Path
 from uuid import uuid4
 
-from benchmark_ppa_http import HttpFixture,terms
-from exact_values import fraction,instant
-from preview_client import PreviewClient
+from benchmark_ppa_http import HttpFixture, terms
 from close_session_fixture import record
+from exact_values import fraction, instant
+from preview_client import PreviewClient
 
 
 def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environment):
@@ -21,12 +21,12 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     owner=PreviewClient(url);owner.bootstrap();owner.call('profile',{'profile':'approver'})
     fixture=HttpFixture(url,manifest,None)
     frames=fixture.client.call('workspace')['frames']
-    live=next(f for f in frames if instant(f['at'])==instant(manifest['closeRisk']['at']) and 'test_existing_close_energy' not in f['curveContracts'] and not f.get('ppaBundle'))
+    next(f for f in frames if instant(f['at'])==instant(manifest['closeRisk']['at']) and 'test_existing_close_energy' not in f['curveContracts'] and not f.get('ppaBundle'))
     fixture.heads={s['id']:s['head'] for s in fixture.editor.call('interval-series')['series']}
     fixture.load(60,'2031-11-01','2051-11-01')
     book=str(uuid4())
     query(f"INSERT INTO trading.books VALUES('{manifest['catalogId']}','{book}','d0000000-0000-0000-0000-000000000001','Synthetic existing close risk',1,'2020-01-01T00:00:00Z');")
-    trade,booking=fixture.book_resuming(terms(manifest),'2031-11-02T04:00:00Z','2031-11-03T05:00:00Z',book=book)
+    trade,_booking=fixture.book_resuming(terms(manifest),'2031-11-02T04:00:00Z','2031-11-03T05:00:00Z',book=book)
     frames=owner.call('workspace')['frames']
     live_owner=next(f for f in frames if instant(f['at'])==instant(manifest['closeRisk']['at']) and 'test_existing_close_energy' not in f['curveContracts'] and not f.get('ppaBundle'))
     policy=owner.call('jobs/pilot-close/catalog')['valuationPolicyChoices'][0]['policy']
@@ -36,10 +36,11 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     fixture.load(60,dates['first'],dates['last'])
     day=dates['day'];first=day+'T17:00:00Z';last=day+'T19:00:00Z'
     fixture.revise(config['forecast'],first,['0.25','0.25']);fixture.revise(config['meter'],first,['50',None])
-    from power_collection_fixture import Collector
     from zoneinfo import ZoneInfo
+
+    from power_collection_fixture import Collector
     collector=Collector(query,manifest,{'energy':{'provider':'PJM','sourceId':config['source'],'clock':'synthetic_eastern'}})
-    day_start=datetime.fromisoformat(day).replace(tzinfo=ZoneInfo('America/New_York')).astimezone(timezone.utc)
+    day_start=datetime.fromisoformat(day).replace(tzinfo=ZoneInfo('America/New_York')).astimezone(UTC)
     original_actual=collector.publish('energy',day,day_start,24,60,['40']*24,1)
     held_trade,_=fixture.book_resuming(terms(manifest,first=dates['first'],last=dates['last']),first,last,book=held_book)
     # Remove only the owned fixture's retained relationships after valid managed
@@ -80,7 +81,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     unsupported,_=fixture.book_resuming(profile_terms(manifest),'2031-11-02T04:00:00Z','2031-11-03T05:00:00Z',book=unsupported_book)
     held_frame=next(f for f in frames if instant(f['at'])==instant(dates['at']) and 'test_existing_close_energy' in f['curveContracts'] and not f.get('ppaBundle'))
     import time
-    remaining=(instant(manifest['closeRisk']['at'])-datetime.now(timezone.utc)).total_seconds()
+    remaining=(instant(manifest['closeRisk']['at'])-datetime.now(UTC)).total_seconds()
     if remaining>0:
         print(f'Waiting {remaining:.1f}s for the explicitly selected close instant; no future knowledge or clock substitution.',flush=True)
         time.sleep(remaining)
@@ -89,7 +90,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     fixture.revise(config['forecast'],'2031-11-02T04:00:00Z',['0.7']*25)
     close=record(owner,live_owner,'Synthetic existing close')
     held_close=record(owner,held_frame,'Synthetic retained holdings close')
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     body={'schedule':{'requestId':str(uuid4()),'name':'Synthetic read-only existing-close risk','operation':'close_book_risk_v1',
         'dueAt':(now+timedelta(minutes=10)).isoformat(),'expiresAt':(now+timedelta(hours=1)).isoformat(),
         'intervalSeconds':None,'timeZone':'UTC','misfire':'run_once','overlap':'forbid','timeoutSeconds':120,'maximumAttempts':3,'profileId':None,'profileVersion':None},
@@ -149,7 +150,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     worker_env.update(OPENETRM_WORKER_CONNECTION_FILE=str(scheduler),OPENETRM_PILOT_RUNTIME_CONNECTION_FILE=str(runtime),
         OPENETRM_PILOT_MANIFEST_FILE=str(root/'manifest.json'),OPENETRM_WORKER_POLL_SECONDS='1',OPENETRM_WORKER_LEASE_SECONDS='120',ASPNETCORE_URLS='not-an-http-listener')
     repository=Path(__file__).resolve().parents[1];published=root/'close-risk-worker'
-    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_env,capture_output=True,text=True,timeout=120)
+    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_env,capture_output=True,text=True,timeout=120, check=False)
     assert built.returncode==0,built.stdout+built.stderr
     command=[str(dotnet),str(published/'OpenEtrm.Worker.dll'),'--once']
     def market_counts():
@@ -157,7 +158,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
         return {name:query(f'SELECT count(*) FROM {name};') for name in names}
     def work(job,pending=None):
         before=market_counts()
-        result=subprocess.run(command,cwd=repository,env=worker_env,capture_output=True,text=True,timeout=160)
+        result=subprocess.run(command,cwd=repository,env=worker_env,capture_output=True,text=True,timeout=160, check=False)
         assert result.returncode==0,result.stdout+result.stderr
         state=json.loads(query(f"SELECT jsonb_build_object('id',id,'state',state,'error',error_code)::text FROM automation.runs WHERE job_id='{job['id']}';"))
         assert state['state']=='succeeded',state
@@ -235,7 +236,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
     cancelled=owner.call('jobs/close-book-risk/create',cancelled_request);due(cancelled)
     cancelled_claim=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_next('{uuid4()}',120,ARRAY['close_book_risk_v1']::text[])::text;"))
     cancelled_token=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{cancelled_claim['id']}',{cancelled_claim['fence']},'{cancelled_claim['workerId']}');")
-    owner.call('jobs/control',dict(requestId=str(uuid4()),id=cancelled['id'],action='cancel',expectedVersion=cancelled['version']))
+    owner.call('jobs/control',{'requestId': str(uuid4()),'id': cancelled['id'],'action': 'cancel','expectedVersion': cancelled['version']})
     query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;DO $$BEGIN PERFORM security.use_context('{cancelled_token}');PERFORM automation.lock_pilot_run();RAISE EXCEPTION 'Cancelled worker authorized';EXCEPTION WHEN SQLSTATE '42501' THEN NULL;END$$;ROLLBACK;")
     assert query(f"SELECT count(*) FROM automation.pilot_reports WHERE run_id='{cancelled_claim['id']}';")=='0'
     print('PASS close risk: cancellation fences retained worker authority and report publication',flush=True)
@@ -258,6 +259,6 @@ def run_checks(url,query,manifest,dotnet,owned_root,app_environment,psql,environ
             assert state=={'operation':'generated_pilot_close_v1','state':'blocked'},state
         else:
             assert state=={'operation':'generated_pilot_close_v1','state':'active'},state
-            owner.call('jobs/control',dict(requestId=str(uuid4()),id=old_job['id'],action='cancel',expectedVersion=old_job['version']))
+            owner.call('jobs/control',{'requestId': str(uuid4()),'id': old_job['id'],'action': 'cancel','expectedVersion': old_job['version']})
         assert query(f"SELECT count(*) FROM automation.runs WHERE job_id='{old_job['id']}';")=='0'
     print('PASS close risk: legacy and declared generated-v1 workers refuse PPA books without relabelling historical operation identities',flush=True)

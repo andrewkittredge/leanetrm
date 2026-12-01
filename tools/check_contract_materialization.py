@@ -4,6 +4,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
@@ -45,7 +46,7 @@ def run_checks(url, query, manifest, psql, environment):
              'lastTrading': 'oe.seed_expiries[1]', 'cutoffUtc': '15:30'}]})
     approver.call('date-schedules/contracts/publish', {
         'requestId': str(uuid4()), **{k: mapping[k] for k in ('id', 'version', 'generation')}})
-    from check_workspace_as_of import open_tab, prepare, history_counts
+    from check_workspace_as_of import history_counts, open_tab, prepare
     author = open_tab(editor)
     before_adoption = prepare(author,'2020-12-18')
     initial_counts = history_counts(query,cat)

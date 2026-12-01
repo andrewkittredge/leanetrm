@@ -22,7 +22,7 @@ def run_checks(Client, check):
           and any(r['code']=='test_business' for r in workspace['references']['calendars']))
     def request(product='pjm',block='all',minutes=60):
         p=next(p for p in catalog['presets'] if p['product']==product and p['block']==block and p['minutes']==minutes)
-        return dict(snapshotId=frame['id'],curve=curve['code'],contractId=contract['id'],product=product,productVersion=1,block=block,minutes=minutes,hourLabels='HE',quantity={'value':'10','specification':next(q['specification'] for q in catalog['quantityChoices'] if q['basis']=='flat_power')},quantityBasis='flat_power',allocation=None,display=catalog['display'],priceType='Test',timing='End of day',nonHolidays=p['nonHolidays'],holidays=p['holidays'],numericalPolicy=catalog['numericalPolicy'])
+        return {'snapshotId': frame['id'],'curve': curve['code'],'contractId': contract['id'],'product': product,'productVersion': 1,'block': block,'minutes': minutes,'hourLabels': 'HE','quantity': {'value':'10','specification':next(q['specification'] for q in catalog['quantityChoices'] if q['basis']=='flat_power')},'quantityBasis': 'flat_power','allocation': None,'display': catalog['display'],'priceType': 'Test','timing': 'End of day','nonHolidays': p['nonHolidays'],'holidays': p['holidays'],'numericalPolicy': catalog['numericalPolicy']}
     body=request(); result=c.call('power/preview',body)
     check('curve-linked prevailing March has 743 hours and 7430 MWh',result['summary']['hours']=='743' and result['summary']['energy']=='7430')
     check('generated fixings use the selected curve price and exact cash arithmetic',Decimal(result['summary']['amount'])==Decimal(result['mark'])*7430)
@@ -44,7 +44,7 @@ def run_checks(Client, check):
     check('HB changes labels while preserving UTC identity and economics',hb['summary']==result['summary'] and [r['start'] for r in hb['rows']]==[r['start'] for r in result['rows']] and hb['rows'][0]['label']!=result['rows'][0]['label'])
     peak=c.call('power/preview',request(block='peak'))
     off=c.call('power/preview',request(block='off'))
-    check('on-peak and off-peak partition the actual UTC intervals',set(r['start'] for r in peak['rows']).isdisjoint(r['start'] for r in off['rows']) and len(peak['rows'])+len(off['rows'])==len(result['rows']))
+    check('on-peak and off-peak partition the actual UTC intervals',{r['start'] for r in peak['rows']}.isdisjoint(r['start'] for r in off['rows']) and len(peak['rows'])+len(off['rows'])==len(result['rows']))
     check('published product calendar closure removes exactly one 16-hour peak weekday',peak['summary']['hours']=='352' and peak['holidays']==['2021-03-15'] and peak['holidayCalendar']['code']=='test_business' and peak['sourceIndexCalendar']=='test_business')
     c.call('power/preview',{**body,'holidayDates':['2021-03-16']},expected=400)
     check('clients cannot supply their own holiday list')

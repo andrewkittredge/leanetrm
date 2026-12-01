@@ -1,12 +1,14 @@
 """Qualify commercial capacity operations on this tree's owned preview."""
 import argparse
-from decimal import Decimal
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from check_reference_editing import main as native_main
-from gas_transport_capacity_fixture import TransportCapacityFixture, fixture
-from owned_lifecycle_browser import build_assets, run as run_browser
+from gas_park_loan_fixture import fixture
+from gas_transport_capacity_fixture import TransportCapacityFixture
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def main():
@@ -43,8 +45,8 @@ def main():
             return {table: int(query('SELECT count(*) FROM ' + table + ';')) for table in tables}
         before = counts()
         definition = state.definition('synthetic_browser_transport_capacity')
-        packet = dict(profile='trader', definition=definition, day='2020-12-19', catchupDay='2020-12-20',
-                      effectiveAt='2020-12-19T16:00:00Z', futureEffectiveAt='2020-12-20T00:00:00Z')
+        packet = {'profile': 'trader', 'definition': definition, 'day': '2020-12-19', 'catchupDay': '2020-12-20',
+                      'effectiveAt': '2020-12-19T16:00:00Z', 'futureEffectiveAt': '2020-12-20T00:00:00Z'}
         run_browser(query, manifest, args.dotnet.resolve(), args.browser.resolve(), children, packet,
                     'tests/browser/gas-transport-capacity.mjs', worker_enabled=False, timeout=600, api_bin=args.api_bin,
                     artifacts=['transport-capacity-definition.png', 'transport-capacity-review.png', 'transport-capacity-acknowledgement.png', 'transport-capacity-plan.png',
@@ -60,8 +62,8 @@ def main():
         assert {key: row['revision'] for key, row in heads.items()} == {
             'synthetic_browser_plan_a': 3, 'synthetic_browser_plan_b': 2, 'synthetic_browser_plan_c': 1}
         assert not any(row['plan_id'] == heads['synthetic_browser_plan_a']['id'] for row in facts['claims'])
-        assert sorted(Decimal(row['receipt_quantity']) for row in facts['claims']) == [Decimal('10'), Decimal('30')]
-        assert sorted(Decimal(row['delivery_quantity']) for row in facts['claims']) == [Decimal('5'), Decimal('20')]
+        assert sorted(Decimal(row['receipt_quantity']) for row in facts['claims']) == [Decimal(10), Decimal(30)]
+        assert sorted(Decimal(row['delivery_quantity']) for row in facts['claims']) == [Decimal(5), Decimal(20)]
         assert all(row['receipt_from'].startswith('2020-12-20T00:00:00') and row['receipt_to'].startswith('2020-12-20T01:00:00')
                    and row['delivery_from'].startswith('2020-12-20T01:00:00') and row['delivery_to'].startswith('2020-12-20T02:00:00') for row in facts['claims'])
         assert query(f"SELECT count(*) FROM trading.gas_transport_capacity_versions WHERE entitlement_id='{entitlement}';") == '3'

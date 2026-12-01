@@ -1,6 +1,6 @@
 """The interactive preview runs the lifecycle scheduler with explicit synthetic demo policies."""
-from datetime import datetime,timedelta,timezone
 import time
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from preview_client import PreviewClient
@@ -32,10 +32,10 @@ def run_checks(url,query,manifests,seed):
             f"WHERE l.catalog_id='{catalog}' AND w.kind='scheduler' AND(w.tenant_id,w.workspace_id)=('{manifest['tenantId']}','{manifest['workspaceId']}');")
         assert logins==scheduler,f'{example} needs exactly its own scheduler with a lifecycle runtime, found {logins}'
         client=PreviewClient(url,example);client.bootstrap();client.call('profile',{'profile':'trader'})
-        now=datetime.now(timezone.utc)
-        job=client.call('jobs/create',dict(requestId=str(uuid4()),name='Synthetic scheduler readiness',operation='worker_check',
-            dueAt=(now+timedelta(seconds=2)).isoformat(),expiresAt=(now+timedelta(minutes=10)).isoformat(),intervalSeconds=None,timeZone='UTC',
-            misfire='run_once',overlap='forbid',timeoutSeconds=30,maximumAttempts=1,profileId=None,profileVersion=None))
+        now=datetime.now(UTC)
+        job=client.call('jobs/create',{'requestId': str(uuid4()),'name': 'Synthetic scheduler readiness','operation': 'worker_check',
+            'dueAt': (now+timedelta(seconds=2)).isoformat(),'expiresAt': (now+timedelta(minutes=10)).isoformat(),'intervalSeconds': None,'timeZone': 'UTC',
+            'misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 30,'maximumAttempts': 1,'profileId': None,'profileVersion': None})
         deadline=time.monotonic()+60
         while (state:=next(j['state'] for j in client.call('jobs')['jobs'] if j['id']==job['id']))!='completed':
             assert state=='active' and time.monotonic()<deadline,f'The {example} scheduler did not complete a readiness job: {state}'

@@ -1,14 +1,16 @@
 """Independent monthly gross preview acceptance through the authorized HTTP API."""
 import json
+from datetime import UTC
 from uuid import uuid4
+
+from check_ppa_bookings_http import profile_terms
+from exact_values import instant
 from preview_client import PreviewClient
 from preview_fixture import trade_booking
-from exact_values import instant
-from check_ppa_bookings_http import profile_terms
 
-POLICIES = dict(contract='ppa_monthly_gross_fixed_v1', evidence='verified_meter_head_v1',
-    rounding='cash_explicit_increment_per_occurrence_v1', approval='two_principals_exact_action_24h_v1',
-    correction='restate_rounded_occurrence_v1', adjustmentDue='original_due_for_adjustment_v1')
+POLICIES = {'contract': 'ppa_monthly_gross_fixed_v1', 'evidence': 'verified_meter_head_v1',
+    'rounding': 'cash_explicit_increment_per_occurrence_v1', 'approval': 'two_principals_exact_action_24h_v1',
+    'correction': 'restate_rounded_occurrence_v1', 'adjustmentDue': 'original_due_for_adjustment_v1'}
 
 
 BOOK_AT='2020-10-01T00:00:00Z'
@@ -25,7 +27,7 @@ def prepare(manifest):
     result=deepcopy(manifest)
     for at in (BOOK_AT,AMEND_AT,'2020-12-10T00:00:00Z','2020-12-10T12:00:00Z','2020-12-11T00:00:00Z'):
         assert not any(frame['at']==at for frame in result['frames']), at
-        result['frames'].append(dict(at=at,observationIds=[],frozenObservationIds=[],curveContracts={}))
+        result['frames'].append({'at': at,'observationIds': [],'frozenObservationIds': [],'curveContracts': {}})
     return result
 
 
@@ -46,7 +48,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     book_frame=authoring_frame(BOOK_AT)
     amend_frame=authoring_frame(AMEND_AT)
     for selected,at in ((book_frame,BOOK_AT),(amend_frame,AMEND_AT)):
-        qualified=client.call('ppa/catalog',dict(snapshotId=selected))
+        qualified=client.call('ppa/catalog',{'snapshotId': selected})
         assert instant(qualified['authoringContext']['effectiveAt'])==instant(at), qualified['authoringContext']
     def save(action,change):
         request={**change,'operationId':str(uuid4())}
@@ -63,9 +65,9 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     cadence=15 if quarter_only else 60
     terms['delivery']['intervalMinutes']=cadence
     terms['memberships'][0]['side']['quantity'].update(kind='volume',sources=[f'{asset}_{cadence}'],stage='generated',capacity=None,energy=None,hours=None)
-    payload=dict(snapshotId=book_frame,tradeId=None,expectedRevision=None,
-        bookId='d1000000-0000-0000-0000-000000000001',boundaryAt=None,
-        coverageFrom='2020-11-01T04:00:00Z',coverageTo='2020-12-01T05:00:00Z',quantity='80',reason='Synthetic settlement preview',memo='',booking=trade_booking(),terms=terms)
+    payload={'snapshotId': book_frame,'tradeId': None,'expectedRevision': None,
+        'bookId': 'd1000000-0000-0000-0000-000000000001','boundaryAt': None,
+        'coverageFrom': '2020-11-01T04:00:00Z','coverageTo': '2020-12-01T05:00:00Z','quantity': '80','reason': 'Synthetic settlement preview','memo': '','booking': trade_booking(),'terms': terms}
     if quarter_only:payload.update(coverageFrom='2020-11-01T05:00:00Z',coverageTo='2020-12-01T06:00:00Z')
     # The payment calendar is published independently of the pricing bundle.
     independent_reference,calendar_source=str(uuid4()),str(uuid4())
@@ -78,7 +80,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
       INSERT INTO market_data.revisions VALUES('{catalog}','{calendar_source}','{rc}','{independent_reference}','draft',0);
       INSERT INTO market_data.revision_periods VALUES('{catalog}','{calendar_source}','2040-01-01','2041-01-01');
       UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{catalog}','{calendar_source}');COMMIT;""")
-    terms['memberships'][1]['side']['calendarPolicy']['payment']['calendar']=dict(revision=dict(catalogId=rc,revisionId=independent_reference),code='synthetic_settlement_calendar')
+    terms['memberships'][1]['side']['calendarPolicy']['payment']['calendar']={'revision': {'catalogId': rc,'revisionId': independent_reference},'code': 'synthetic_settlement_calendar'}
     booked=save('book',payload)
     assert query(f"SELECT effective_at=TIMESTAMPTZ '{BOOK_AT}' FROM trading.ppa_trade_revisions WHERE trade_id='{booked['tradeId']}' AND revision=1;")=='t'
     binding=booked['bindings'][0]
@@ -86,8 +88,8 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     side=next(s for s in envelope['sideIds'] if s['role']=='strike_payment')
     frame=next(f for f in client.call('ppa/frames') if f['at'].startswith('2020-12-15'))['id']
     client.bootstrap()
-    mapping=dict(bindingId=binding['bindingId'],originRevision=1,instrumentId=binding['instrumentId'],sideId=side['sideId'],role='strike_payment',ordinal=0)
-    body=dict(snapshotId=frame,tradeId=booked['tradeId'],expectedRevision=1,original=mapping,mappings=[mapping],policies=POLICIES,roundingTerms=dict(currency=dict(revision=dict(catalogId=terms['referenceCatalogId'],revisionId=terms['referenceRevisionId']),code=terms['currency']),increment='0.01',tieRule='to_even',stage='payment_total'))
+    mapping={'bindingId': binding['bindingId'],'originRevision': 1,'instrumentId': binding['instrumentId'],'sideId': side['sideId'],'role': 'strike_payment','ordinal': 0}
+    body={'snapshotId': frame,'tradeId': booked['tradeId'],'expectedRevision': 1,'original': mapping,'mappings': [mapping],'policies': POLICIES,'roundingTerms': {'currency': {'revision': {'catalogId': terms['referenceCatalogId'],'revisionId': terms['referenceRevisionId']},'code': terms['currency']},'increment': '0.01','tieRule': 'to_even','stage': 'payment_total'}}
     client.call('settlement/payment-lineages/plan',body,expected=403)
     print('PASS settlement preview: no inferred proposal permission grant',flush=True)
     # No migration role grants: synthetic qualification grants only the proposed action explicitly.
@@ -111,14 +113,27 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     print('PASS settlement rounding: exact text transport; missing/wrong currency revision, nonpositive increment, unknown tie and wrong stage refuse without writes',flush=True)
 
     print('PASS settlement preview: explicit immutable original payment mapping',flush=True)
+    import subprocess
+    import sys
+    import time
     from fractions import Fraction as F
-    from datetime import timedelta
-    import subprocess, sys, time
     from pathlib import Path
+
     from exact_values import fraction
-    from preview_fixture import installed_tzdb
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'specs/settlement'))
-    from reference_model import native_month, gross_cash, round_cash, ROUND, APPROVAL, Family, Binding, Reading, Finality, plan as oracle_plan, preview as oracle_preview
+    from reference_model import (
+        APPROVAL,
+        ROUND,
+        Binding,
+        Family,
+        Finality,
+        Reading,
+        gross_cash,
+        native_month,
+        round_cash,
+    )
+    from reference_model import plan as oracle_plan
+    from reference_model import preview as oracle_preview
     count=2
     def check(name,condition=True):
         nonlocal count
@@ -127,7 +142,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     def cutoff():return client.call('interval-series')['knownAt']
     lineage=planned['lineage']['id'];before_meters=cutoff()
     def preview(expected=200,known=None,**changes):
-        request=dict(snapshotId=frame,lineageId=lineage,expectedRevision=1,month='2020-11-01',knownAt=known or cutoff());request.update(changes)
+        request={'snapshotId': frame,'lineageId': lineage,'expectedRevision': 1,'month': '2020-11-01','knownAt': known or cutoff()};request.update(changes)
         return client.call('settlement/ppa/preview',request,expected=expected)
     calendar_request=temporary/'settlement-calendar.json';calendar_sql=temporary/'settlement-calendar.sql'
     calendar_request.write_text(json.dumps(dict(referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
@@ -142,7 +157,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     def revise(values,start=None):
         start=start or payload['coverageFrom']
         rev=int(query(f"SELECT coalesce(max(revision),0) FROM market_data.interval_series_revisions WHERE series_id='{series}';"))
-        return editor.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=series,expectedRevision=rev,reason='Synthetic final meter',segments=[dict(start=start,values=values)]))['revision']
+        return editor.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': series,'expectedRevision': rev,'reason': 'Synthetic final meter','segments': [{'start': start,'values': values}]})['revision']
     def publish(revision,indices=None,state='final',at=None):
         statements=[]
         previous_heads=json.loads(query(f"SELECT coalesce(jsonb_object_agg(starts_at::text,id),'{{}}') FROM (SELECT DISTINCT ON(starts_at) starts_at,id FROM settlement_data.meter_finality_heads WHERE catalog_id='{catalog}' AND source_code='{source}' ORDER BY starts_at,sequence DESC) h;"))
@@ -171,8 +186,8 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
         return
     oracle=sum(gross_cash((F(50),),(F(100),),F(80),F(40),-1) for _ in grid)
     check('complete DST month matches independent specification',len(grid)==721 and len(base['components'])==721 and fraction(base['exactCash'])==oracle==-1153600)
-    from datetime import datetime,timezone
-    as_of=datetime(2020,12,15,16,tzinfo=timezone.utc);due=datetime(2020,12,10,tzinfo=timezone.utc)
+    from datetime import datetime
+    as_of=datetime(2020,12,15,16,tzinfo=UTC);due=datetime(2020,12,10,tzinfo=UTC)
     family=Family(catalog,booked['tradeId'],lineage,'original-payment','USD','America/New_York',due,('synthetic-payer','synthetic-receiver'),-1,((binding['bindingId'],side['sideId']),))
     ob=Binding(binding['bindingId'],side['sideId'],grid[0][0],grid[-1][1],F(80),F(40),due,'USD',family.parties,-1,(('asset/source/generated',F(100),'capacity-v1'),))
     op=oracle_plan(family,2020,11,60,{1:(ob,)},1,grid[0][0],grid[-1][1],as_of)
@@ -183,7 +198,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     check('round once and retain due/policy/component pins',fraction(base['roundedCash'])==round_cash(oracle,ROUND) and fraction(base['roundingDifference'])==0 and base['due']['at'].startswith('2020-12-10T00:00:00') and len(base['proposalPins']['meterHeads'])==721 and base['cashState']=='unaccepted_preview')
     check('exact cash evidence uses string decimals',base['components'][0]['strike']['unit']['multiplier']=='1' and base['proposalPins']['lineage']['direction']=='-1' and isinstance(base['proposalPins']['selectedBindings'][0]['quantity'],str))
     print(f'MEASURE settlement preview: 721 cells HTTP {elapsed:.6f} seconds, {len(json.dumps(base).encode())} decoded JSON bytes',flush=True)
-    repeated=[r for r in base['components'] if r['interval']['operatingDate']=='2020-11-01' and r['interval']['localHour']==1] if 'localHour' in base['components'][0]['interval'] else []
+    [r for r in base['components'] if r['interval']['operatingDate']=='2020-11-01' and r['interval']['localHour']==1] if 'localHour' in base['components'][0]['interval'] else []
     check('all native UTC contribution keys remain distinct',len({(r['key']['start'],r['key']['end']) for r in base['components']})==721)
     check('earlier certified cutoff excludes later verification',preview(expected=422,known=before_meters)['code']=='meter_finality_missing')
     rev=revise(['51']);check('new raw correction does not substitute for published finality',fraction(preview()['exactCash'])==oracle)
@@ -201,7 +216,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     def mapping_for(b,revision):
         e=json.loads(runtime(f"SELECT security.read_ppa_terms('{catalog}','{b['instrumentId']}');"))
         side=next(s for s in e['sideIds'] if s['role']=='strike_payment')
-        return dict(bindingId=b['bindingId'],originRevision=revision,instrumentId=b['instrumentId'],sideId=side['sideId'],role='strike_payment',ordinal=0)
+        return {'bindingId': b['bindingId'],'originRevision': revision,'instrumentId': b['instrumentId'],'sideId': side['sideId'],'role': 'strike_payment','ordinal': 0}
     amendment=deepcopy(payload);amendment.update(tradeId=booked['tradeId'],expectedRevision=1,boundaryAt=grid[2][0].isoformat(),coverageFrom=grid[2][0].isoformat(),quantity='60')
     amendment['terms']['memberships'][1]['side']['fixedPrice']['price']='50'
     changed=save('amend',amendment);tail=next(b for b in changed['bindings'] if b['bindingId']!=binding['bindingId'])
@@ -226,7 +241,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
     assert query(f"SELECT effective_at=TIMESTAMPTZ '{AMEND_AT}' FROM trading.ppa_trade_revisions WHERE trade_id='{hbook['tradeId']}' AND revision=2;")=='t'
     htail=next(b for b in hamended['bindings'] if b['bindingId']!=hbinding['bindingId'])
     later_frame=next(f for f in client.call('ppa/frames') if f['at'].startswith('2020-12-18'))['id']
-    hp=client.call('settlement/payment-lineages/plan',dict(snapshotId=later_frame,tradeId=hbook['tradeId'],expectedRevision=2,original=horigin,mappings=[horigin,mapping_for(htail,2)],policies=POLICIES,roundingTerms=body["roundingTerms"]))
+    hp=client.call('settlement/payment-lineages/plan',{'snapshotId': later_frame,'tradeId': hbook['tradeId'],'expectedRevision': 2,'original': horigin,'mappings': [horigin,mapping_for(htail,2)],'policies': POLICIES,'roundingTerms': body["roundingTerms"]})
     earlier=preview(lineageId=hp['lineage']['id'])
     check('late planned mapping retains originating business time',earlier['proposalPins']['tradeHead']['revision']==1 and len(earlier['components'])==721)
     from concurrent.futures import ThreadPoolExecutor
@@ -237,7 +252,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
         return json.loads(runtime(f"SELECT settlement_data.plan_payment_lineage('{catalog}','{racebook['tradeId']}',1,security.resolve_operation_context('{catalog}','2020-12-15',NULL),'2020-12-15T16:00:00Z',{encoded(raceorigin)},{encoded([raceorigin])},{encoded(POLICIES)},{encoded(body["roundingTerms"])});"))
     with ThreadPoolExecutor(max_workers=2) as pool: raced=list(pool.map(race,range(2)))
     check('independent database sessions assign one canonical lineage',raced[0]['lineage']['id']==raced[1]['lineage']['id'] and query(f"SELECT count(*) FROM settlement_data.payment_lineages WHERE catalog_id='{catalog}' AND trade_id='{racebook['tradeId']}';")=='1')
-    bad=dict(snapshotId=later_frame,tradeId=hbook['tradeId'],expectedRevision=2,original=horigin,mappings=[horigin,horigin],policies=POLICIES,roundingTerms=body["roundingTerms"])
+    bad={'snapshotId': later_frame,'tradeId': hbook['tradeId'],'expectedRevision': 2,'original': horigin,'mappings': [horigin,horigin],'policies': POLICIES,'roundingTerms': body["roundingTerms"]}
     check('duplicated or extra mapping cannot narrow manifest',client.call('settlement/payment-lineages/plan',bad,expected=422)['code']=='settlement_manifest')
     bad={**body,'mappings':[mapping]*33}
     check('binding-work limit refuses before planning',client.call('settlement/payment-lineages/plan',bad,expected=422)['code']=='settlement_manifest')
@@ -247,7 +262,7 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
         if incompatible=='due':change['terms']['memberships'][1]['side']['paymentRule']['dayOfMonth']=11
         else:change['terms']['memberships'][1]['coefficient']='1'
         altered=save('amend',change);last_binding=next(b for b in altered['bindings'] if b['bindingId']!=fresh['bindings'][0]['bindingId'])
-        command=dict(snapshotId=frame,tradeId=fresh['tradeId'],expectedRevision=2,original=first_map,mappings=[first_map,mapping_for(last_binding,2)],policies=POLICIES,roundingTerms=body["roundingTerms"])
+        command={'snapshotId': frame,'tradeId': fresh['tradeId'],'expectedRevision': 2,'original': first_map,'mappings': [first_map,mapping_for(last_binding,2)],'policies': POLICIES,'roundingTerms': body["roundingTerms"]}
         check('incompatible '+incompatible+' refuses atomic lineage planning',client.call('settlement/payment-lineages/plan',command,expected=422)['code']=='settlement_incompatible' and query(f"SELECT count(*) FROM settlement_data.payment_lineages WHERE catalog_id='{catalog}' AND trade_id='{fresh['tradeId']}';")=='0')
     for table,selected_catalog in [('market_catalog_scopes',catalog),('reference_catalog_scopes',manifest['referenceCatalogId'])]:
         where=f"catalog_id='{selected_catalog}' AND tenant_id='{tenant}' AND workspace_id='{workspace}'"
@@ -257,15 +272,15 @@ def run_checks(url, query, manifest, dotnet, temporary, environment, *, quarter_
             check('current '+table+' access is required despite old pins',preview(expected=403,known=retained,expectedRevision=3)['code']=='access_denied')
         finally:query(f"INSERT INTO security.{table} SELECT(json_populate_record(NULL::security.{table},{encoded(json.loads(saved))}::json)).*;")
     publication_count=query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")
-    client.call('settlement/payment-lineages/plan',dict(snapshotId=later_frame,tradeId=hbook['tradeId'],expectedRevision=2,original=horigin,mappings=[horigin,mapping_for(htail,2)],policies=POLICIES,roundingTerms=body["roundingTerms"]))
+    client.call('settlement/payment-lineages/plan',{'snapshotId': later_frame,'tradeId': hbook['tradeId'],'expectedRevision': 2,'original': horigin,'mappings': [horigin,mapping_for(htail,2)],'policies': POLICIES,'roundingTerms': body["roundingTerms"]})
     check('idempotent planning creates no empty publication',query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")==publication_count)
     # Extending the running trade past its original end must leave its delivered November in the same lineage with the same cash.
     # It comes last among the checks of that trade, which plan against its second revision.
     extension=deepcopy(ha);extension['terms']['delivery']['to']='2021-02-01'
     extension.update(expectedRevision=2,boundaryAt='2020-12-25T05:00:00Z',coverageFrom='2020-12-25T05:00:00Z',coverageTo='2021-02-01T05:00:00Z',quantity='70')
     extended=save('amend',extension);added=next(b for b in extended['bindings'] if b['bindingId'] not in (hbinding['bindingId'],htail['bindingId']))
-    replanned=client.call('settlement/payment-lineages/plan',dict(snapshotId=later_frame,tradeId=hbook['tradeId'],expectedRevision=3,original=horigin,
-        mappings=[horigin,mapping_for(htail,2),mapping_for(added,3)],policies=POLICIES,roundingTerms=body["roundingTerms"]))
+    replanned=client.call('settlement/payment-lineages/plan',{'snapshotId': later_frame,'tradeId': hbook['tradeId'],'expectedRevision': 3,'original': horigin,
+        'mappings': [horigin,mapping_for(htail,2),mapping_for(added,3)],'policies': POLICIES,'roundingTerms': body["roundingTerms"]})
     delivered=preview(snapshotId=later_frame,lineageId=hp['lineage']['id'],expectedRevision=3)
     check('a delivered month keeps its lineage and exact cash after the trade is extended past its original end',
         replanned['lineage']['id']==hp['lineage']['id'] and delivered['proposalPins']['tradeHead']['revision']==3

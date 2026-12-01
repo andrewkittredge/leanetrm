@@ -1,6 +1,6 @@
 """Mapped collected-price checks against the launcher's disposable stock database."""
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
@@ -84,7 +84,7 @@ def run_checks(url, query, manifest):
 
     before = query('SELECT (SELECT count(*) FROM trading.trades),(SELECT count(*) FROM market_data.observations);')
     # Independent UTC oracles for the 2021 Eastern/Central spring transition.
-    pjm_start = datetime(2021, 3, 14, 5, tzinfo=timezone.utc)
+    pjm_start = datetime(2021, 3, 14, 5, tzinfo=UTC)
     first_prices = ['-17.125456789012345678' if n == 0 else str(n - 4) for n in range(23)]
     first = publish('pjm', '2021-03-14', pjm_start, 23, 60, first_prices, 1)
     body = request('pjm', '2021-03-14', pjm_start, 23, 60, first['knownAt'])
@@ -109,7 +109,7 @@ def run_checks(url, query, manifest):
     verify({**body, 'knownAt': second['knownAt']}, second_prices, second, 2)
     print('PASS actual power HTTP: a fixed certified cutoff preserves earlier interval revisions after correction', flush=True)
 
-    ercot_start = datetime(2021, 3, 14, 6, tzinfo=timezone.utc)
+    ercot_start = datetime(2021, 3, 14, 6, tzinfo=UTC)
     quarter_prices = [str(n % 13 - 5) for n in range(92)]
     quarter = publish('ercot', '2021-03-14', ercot_start, 92, 15, quarter_prices, None)
     verify(request('ercot', '2021-03-14', ercot_start, 92, 15, quarter['knownAt'], 'interval_power'),
@@ -154,7 +154,7 @@ def run_checks(url, query, manifest):
 
     # A trusted import seed intentionally contains only the selected peak rows.
     # The HTTP reader must still reject its missing full native operating day.
-    partial_day, partial_start, partial_id = '2021-03-16', datetime(2021, 3, 16, 4, tzinfo=timezone.utc), str(uuid4())
+    partial_day, partial_start, partial_id = '2021-03-16', datetime(2021, 3, 16, 4, tzinfo=UTC), str(uuid4())
     partial_prices = ','.join(f"('{partial_id}','{config['pjm']['sourceId']}',"
         f"'{(partial_start + timedelta(hours=n)).isoformat()}',"
         f"'{(partial_start + timedelta(hours=n + 1)).isoformat()}',1,1,'{c}')" for n in range(7, 23))

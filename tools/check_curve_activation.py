@@ -1,12 +1,11 @@
 """Effective custom-curve versions under certified synthetic knowledge contexts."""
-from copy import deepcopy
-from concurrent.futures import ThreadPoolExecutor
 import json
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from uuid import uuid4
 
-from preview_client import PreviewClient, initial_frame
 from native_read_transport import select_context_inputs
-
+from preview_client import PreviewClient, initial_frame
 
 POLICY = 'complete_effective_timeline_v1'
 
@@ -102,8 +101,8 @@ def run_checks(url, manifest, query):
     client.call('profile', {'profile': 'editor'})
     retained=next(v for v in client.call('custom-curves')['recipes'] if v['id']==other_curve and v['version']==1)
     before_count=int(query(f"SELECT count(*) FROM market_data.custom_curve_versions WHERE curve_id='{other_curve}';"))
-    saved=client.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=frame['id'],id=other_curve,version=1,
-        generation=retained['generation'],expectedState='published',definition=retained['definition'],layout=retained['layout']))
+    saved=client.call('custom-curves/save',{'requestId': str(uuid4()),'snapshotId': frame['id'],'id': other_curve,'version': 1,
+        'generation': retained['generation'],'expectedState': 'published','definition': retained['definition'],'layout': retained['layout']})
     assert saved['state']=='draft' and saved['version']==2 and saved['sources']==retained['sources'],saved
     assert int(query(f"SELECT count(*) FROM market_data.custom_curve_versions WHERE curve_id='{other_curve}';"))==before_count+1
     client.call('profile', {'profile':'approver'})

@@ -24,7 +24,7 @@ def run_checks(url, query, manifest):
             'quantity':'980', 'quantityCode':'synthetic_lng_mass', 'quantityUnit':'metric_tonne', 'conversionCode':'synthetic_lng_factor',
             'incoterms':{'edition':'incoterms_2020', 'rule':'incoterms_2020_cif', 'namedPlace':'synthetic_lng_named_port'},
             'direction':'receive', 'considerationDirection':'pay', 'fixedPrice':'10'}
-    calendar=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_utc_every_day')
+    calendar={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_utc_every_day'}
     body.update(deliveryCalendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=False),
                 considerationCalendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))
     assert client.call('lng/preview',{k:v for k,v in body.items() if k!='deliveryCalendarPolicy'},expected=422)['code']=='side_calendar_policy'
@@ -63,7 +63,7 @@ def run_checks(url, query, manifest):
     listed = next(row for row in client.call('lng/directory', context)['trades'] if row['tradeId'] == booked['tradeId'])
     assert listed['tradeReference'].startswith('TR-'), listed
     from check_physical_operations import contract_delivery_checks
-    contract_delivery_checks(client,'trading/lng',dict(context={**context,'convention':'trading_workspace_v1'},tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1,instrumentType='physical_lng'),'49000',body['loadFrom'],body['dischargeTo'],'lng_actuals',query,manifest)
+    contract_delivery_checks(client,'trading/lng',{'context': {**context,'convention':'trading_workspace_v1'},'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1,'instrumentType': 'physical_lng'},'49000',body['loadFrom'],body['dischargeTo'],'lng_actuals',query,manifest)
     historical = {**context, 'knowledgeMode':'retained', 'contextId':value['context']['contextId']}
     assert not any(row['tradeId'] == booked['tradeId'] for row in client.call('lng/directory', historical)['trades'])
     client.call('lng/editor', {'context':historical, 'tradeId':booked['tradeId']}, expected=422)

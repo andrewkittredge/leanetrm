@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Qualify publication persistence in an isolated, disposable stock PostgreSQL cluster."""
 import argparse
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 from preview_fixture import fixture, trading_fixture
@@ -34,7 +34,7 @@ def main():
 
     def run(command, **kwargs):
         result = subprocess.run([str(c) for c in command], cwd=ROOT, env=env, text=True,
-                                capture_output=True, timeout=90, **kwargs)
+                                capture_output=True, timeout=90, **kwargs, check=False)
         if result.returncode: raise RuntimeError(result.stderr)
         return result.stdout.strip()
 
@@ -81,21 +81,21 @@ def main():
                 if code not in str(error): raise
             else: raise AssertionError(f'Expected {code}')
 
-        refs = dict(catalogId=rcat, revisionId=rrev)
-        def ref(code): return dict(revision=refs, code=code)
+        refs = {'catalogId': rcat, 'revisionId': rrev}
+        def ref(code): return {'revision': refs, 'code': code}
         row = json.loads(query(f"""SELECT row_to_json(x) FROM(SELECT i.code index_code,i.commodity_code,i.location_code,q.code quote_code,q.currency_code,q.quantity_code,trim_scale(q.multiplier)::text multiplier
             FROM ref_data.price_index_definitions i JOIN ref_data.quantity_specifications u ON(u.catalog_id,u.revision_id,u.commodity_code,u.unit_code)=(i.catalog_id,i.revision_id,i.commodity_code,i.quote_unit_code)
             JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.quantity_code,q.currency_code,q.multiplier)=(i.catalog_id,i.revision_id,u.code,i.currency_code,i.quote_multiplier)
             WHERE i.catalog_id='{rcat}' AND i.revision_id='{rrev}' AND q.kind='outright' AND i.code='test_price' ORDER BY i.code,q.code LIMIT 1)x;"""))
-        body = dict(key=dict(catalogId=catalog, id=str(uuid4()), version=1), references=refs,
-                    publisher=dict(key=dict(catalogId=catalog, id=str(uuid4()), version=1), name='Synthetic publisher'),
-                    name='Synthetic gas report', commodities=[ref(row['commodity_code'])],
-                    indices=[dict(key=ref(row['index_code']), commodity=ref(row['commodity_code']), location=ref(row['location_code']),
-                                  quote=ref(row['quote_code']), unit=dict(currency=ref(row['currency_code']),quantity=ref(row['quantity_code']),multiplier=row['multiplier']),
-                                  symbol='SYNTH_GAS', statistic='monthly_index')],
-                    calendar=ref(query(f"SELECT code FROM ref_data.calendars WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
-                    clock=ref(query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
-                    implementation='gas_monthly_explicit_v1')
+        body = {'key': {'catalogId': catalog, 'id': str(uuid4()), 'version': 1}, 'references': refs,
+                    'publisher': {'key': {'catalogId': catalog, 'id': str(uuid4()), 'version': 1}, 'name': 'Synthetic publisher'},
+                    'name': 'Synthetic gas report', 'commodities': [ref(row['commodity_code'])],
+                    'indices': [{'key': ref(row['index_code']), 'commodity': ref(row['commodity_code']), 'location': ref(row['location_code']),
+                                  'quote': ref(row['quote_code']), 'unit': {'currency': ref(row['currency_code']),'quantity': ref(row['quantity_code']),'multiplier': row['multiplier']},
+                                  'symbol': 'SYNTH_GAS', 'statistic': 'monthly_index'}],
+                    'calendar': ref(query(f"SELECT code FROM ref_data.calendars WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
+                    'clock': ref(query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{rcat}','{rrev}') ORDER BY code LIMIT 1;")),
+                    'implementation': 'gas_monthly_explicit_v1'}
         before = runtime(f"SELECT security.resolve_operation_context('{catalog}','2020-12-15',NULL);")
         request = str(uuid4())
         first = save(body, request=request)
@@ -111,7 +111,7 @@ def main():
         stale = deepcopy(body); stale['name'] = 'Stale writer'
         reject('publication_revision_conflict', lambda: save(stale))
         assert sorted(json.loads(runtime(f"SELECT market_data.read_price_publications('{catalog}')::text;")), key=lambda p:p['key']['version']) == [first, changed]
-        assert runtime(f"SELECT count(*) FROM market_data.price_publication_versions;") == '0'
+        assert runtime("SELECT count(*) FROM market_data.price_publication_versions;") == '0'
         # Reuse the certified shared date context: newer definitions cannot appear in its read.
         historical = runtime(f"SELECT security.use_market_context('{catalog}','{before}');SELECT market_data.read_price_publications('{catalog}')::text;")
         assert json.loads(historical) == [], historical
@@ -119,8 +119,8 @@ def main():
         count = query(f"SELECT count(*) FROM market_data.price_publication_versions WHERE publication_id='{body['key']['id']}';")
         assert count == '2', count
         occurrence_id, occurrence_request = str(uuid4()), str(uuid4())
-        occurrence = dict(publication=changed['key'], assessmentFrom='2020-12-28T12:00:00Z', assessmentTo='2020-12-30T20:00:00Z',
-                          assessmentDate='2021-01-01', periods=[dict(from_='2021-01-01', to='2021-02-01')], expectedReleaseAt='2021-01-01T20:00:00Z')
+        occurrence = {'publication': changed['key'], 'assessmentFrom': '2020-12-28T12:00:00Z', 'assessmentTo': '2020-12-30T20:00:00Z',
+                          'assessmentDate': '2021-01-01', 'periods': [{'from_': '2021-01-01', 'to': '2021-02-01'}], 'expectedReleaseAt': '2021-01-01T20:00:00Z'}
         occurrence['periods'] = [{'from': p['from_'], 'to':p['to']} for p in occurrence['periods']]
         def save_occurrence(selected, oid=occurrence_id, request=occurrence_request):
             return json.loads(runtime(f"SELECT market_data.save_price_publication_occurrence('{catalog}','{request}','{oid}',{literal(selected)})::text;"))
@@ -129,8 +129,8 @@ def main():
         assert save_occurrence(occurrence, str(uuid4()), str(uuid4())) == saved_occurrence
         reject('publication_occurrence_conflict', lambda: save_occurrence(occurrence | {'expectedReleaseAt':'2021-01-02T20:00:00Z'}, request=str(uuid4())))
         release_request = str(uuid4())
-        release = dict(occurrenceId=occurrence_id,indexCode=row['index_code'],sourceCode='fixture',sourceEventId='synthetic-monthly-release',
-                       sourceRevisionId='revision-a',publishedAt='2020-12-31T12:05:00Z',value='3.27',correctsReleaseId=None)
+        release = {'occurrenceId': occurrence_id,'indexCode': row['index_code'],'sourceCode': 'fixture','sourceEventId': 'synthetic-monthly-release',
+                       'sourceRevisionId': 'revision-a','publishedAt': '2020-12-31T12:05:00Z','value': '3.27','correctsReleaseId': None}
         revision = manifest['revisionId']
         def ingest(selected, request=None, login='trader'):
             return json.loads(runtime(f"SELECT market_data.ingest_price_publication_final('{catalog}','{revision}','{request or uuid4()}',{literal(selected)})::text;",login))
@@ -141,7 +141,7 @@ def main():
         reject('publication_revision_conflict',lambda:ingest(release | {'value':'3.29'}))
         reject('publication_denied',lambda:ingest(release,login='viewer'))
         reject('publication_time',lambda:ingest(release | {'sourceRevisionId':'early','publishedAt':'2020-12-29T12:00:00Z'}))
-        correction = release | dict(sourceRevisionId='revision-b',publishedAt='2021-01-02T12:05:00Z',value='3.28',correctsReleaseId=first_release['releaseId'])
+        correction = release | {'sourceRevisionId': 'revision-b','publishedAt': '2021-01-02T12:05:00Z','value': '3.28','correctsReleaseId': first_release['releaseId']}
         corrected = ingest(correction)
         assert corrected['correctsReleaseId'] == first_release['releaseId']
         observed = query(f"SELECT value::text||':'||(observed_at='2020-12-31T12:05:00Z'::timestamptz)::text||':'||(corrects_id='{first_release['observationIds'][0]}')::text FROM market_data.observations WHERE id='{corrected['observationIds'][0]}';")
@@ -159,7 +159,7 @@ def main():
     finally:
         if started:
             result = subprocess.run([str(bins['pg_ctl']), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'],
-                                    env=env, text=True, capture_output=True, timeout=25)
+                                    env=env, text=True, capture_output=True, timeout=25, check=False)
             if result.returncode:
                 raise RuntimeError(f'Owned cluster could not stop and was retained for inspection: {directory}')
         shutil.rmtree(directory)

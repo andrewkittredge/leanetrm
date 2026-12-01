@@ -3,8 +3,9 @@
 import copy
 import json
 import subprocess
-from native_read_transport import captured_input
 from pathlib import Path
+
+from native_read_transport import captured_input
 
 
 def runtime_query(query,manifest,statement,profile='trader',prefix='',commit=True,attest=None):
@@ -34,11 +35,11 @@ def literal_program(header, rows, roots, grids=(), *, version='booked_side_progr
         output['valueAt']=output['valueAt'].replace('Z','+00:00')
         normalized.append(output)
     geometry=[dict(grid,origin=grid['origin'].replace('Z','+00:00')) for grid in grids]
-    return dict(version=version,scheduleManifest=header['manifest'],family=header['family'],
-        economicIdentity=header['economicIdentity'],pricingBindingIdentity=header['pricingBindingIdentity'],
-        instructions=[dict(output=row,inputs=operands[n],bindings=[],dependents=dependents[n],
-                           consumers=[5] if n==3 else []) for n,row in enumerate(normalized)],
-        grids=geometry,roots=[{key:root[key] for key in ('name','row','measure')} for root in roots],ports=[])
+    return {'version': version,'scheduleManifest': header['manifest'],'family': header['family'],
+        'economicIdentity': header['economicIdentity'],'pricingBindingIdentity': header['pricingBindingIdentity'],
+        'instructions': [{'output': row,'inputs': operands[n],'bindings': [],'dependents': dependents[n],
+                           'consumers': [5] if n==3 else []} for n,row in enumerate(normalized)],
+        'grids': geometry,'roots': [{key:root[key] for key in ('name','row','measure')} for root in roots],'ports': []}
 
 
 def check_literal_program(runtime, query, catalog, request, schedule, program, reject):
@@ -162,7 +163,7 @@ def run_direct_read_checks(query,manifest,root,dotnet,environment,instruments,re
                 runtime_query(query,manifest,refusal,prefix=corruption,commit=False)
         items.append({**entry,'contextId':selected,'knownAt':known,'sides':sides,'native':native})
     fixture=root/'booked-programs.json'
-    fixture.write_text(json.dumps(dict(instruments=items,requiredFamilies=list(required_families))))
+    fixture.write_text(json.dumps({'instruments': items,'requiredFamilies': list(required_families)}))
     signatures=['read_ppa_terms(uuid,uuid)','read_side_schedule_header(uuid,uuid,uuid,uuid,uuid,timestamp with time zone)',
                 *[f'read_side_schedule_{part}(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,integer,integer)'
                   for part in ('grids','rows','edges','bindings','roots','ports')]]
@@ -179,7 +180,8 @@ def run_direct_read_checks(query,manifest,root,dotnet,environment,instruments,re
 def book_native_programs(url,manifest,query):
     from copy import deepcopy
     from uuid import uuid4
-    from benchmark_ppa_http import terms,midnight,instant
+
+    from benchmark_ppa_http import instant, midnight, terms
     from ppa_demo_terms import profile_terms
     from preview_client import PreviewClient
     from preview_fixture import trade_booking
@@ -189,10 +191,10 @@ def book_native_programs(url,manifest,query):
     capacity=terms(manifest,five=False)
     capacity['memberships'][0].update(role='capacity_delivery')
     capacity['memberships'][0]['side'].update(kind='capacity',location=None,
-        quantity=dict(kind='accredited',sources=[],stage=None,capacity=None,energy=None,hours=None,slots=[],assets=[manifest['ppaBookings']['workloads']['60']['asset']]),
-        attribute=dict(quantity='test_ppa_capacity_days_quantity',conversion=None,eligibility=None,holding=None,disposition=None,rule='mw_day_per_operating_day_v1'))
+        quantity={'kind': 'accredited','sources': [],'stage': None,'capacity': None,'energy': None,'hours': None,'slots': [],'assets': [manifest['ppaBookings']['workloads']['60']['asset']]},
+        attribute={'quantity': 'test_ppa_capacity_days_quantity','conversion': None,'eligibility': None,'holding': None,'disposition': None,'rule': 'mw_day_per_operating_day_v1'})
     capacity['memberships'][1].update(role='capacity_payment')
-    capacity['memberships'][1]['side']['quantity']['slots']=[dict(role='capacity_delivery',ordinal=0)]
+    capacity['memberships'][1]['side']['quantity']['slots']=[{'role': 'capacity_delivery','ordinal': 0}]
     capacity['memberships'][1]['side']['fixedPrice'].update(quantity='test_ppa_capacity_days_quantity',price='4')
     from synthetic_side_calendars import all_dates_policy
     virtual=profile_terms(manifest)
@@ -201,7 +203,7 @@ def book_native_programs(url,manifest,query):
     virtual['memberships'][1]['side']['quantity']=deepcopy(virtual['memberships'][0]['side']['quantity'])
     virtual['memberships'][0].update(role='indexed_payment')
     virtual['memberships'][0]['side'].update(kind='indexed',location=None,
-        indexPrice=dict(curve=manifest['intervalCurves']['shaped'],quantity='test_power_quantity',multiplier='1',indexMultiplier='1',settlement=None,adder='0'))
+        indexPrice={'curve': manifest['intervalCurves']['shaped'],'quantity': 'test_power_quantity','multiplier': '1','indexMultiplier': '1','settlement': None,'adder': '0'})
     # These are booking/storage checks. No market samples are needed to publish
     # a complete schedule with explicit dynamic source references.
     items=[]
@@ -209,11 +211,11 @@ def book_native_programs(url,manifest,query):
     for selected,zone in ((certificate,manifest['ppaBookings']['workloads']['15']['zone']),
                           (capacity,manifest['ppaBookings']['workloads']['60']['zone']),
                           (virtual,'America/New_York')):
-        body=dict(operationId=str(uuid4()),snapshotId=frame['id'],tradeId=None,expectedRevision=None,
-            bookId='d1000000-0000-0000-0000-000000000001',boundaryAt=None,
-            coverageFrom=instant(midnight(selected['delivery']['from'],zone)),
-            coverageTo=instant(midnight(selected['delivery']['to'],zone)),quantity='80',reason='Synthetic executable schedule qualification',
-            memo='',booking=trade_booking(),terms=deepcopy(selected))
+        body={'operationId': str(uuid4()),'snapshotId': frame['id'],'tradeId': None,'expectedRevision': None,
+            'bookId': 'd1000000-0000-0000-0000-000000000001','boundaryAt': None,
+            'coverageFrom': instant(midnight(selected['delivery']['from'],zone)),
+            'coverageTo': instant(midnight(selected['delivery']['to'],zone)),'quantity': '80','reason': 'Synthetic executable schedule qualification',
+            'memo': '','booking': trade_booking(),'terms': deepcopy(selected)}
         if not items:
             signature='security.read_ppa_publication_identities(uuid,uuid,uuid)'
             original=query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -233,9 +235,9 @@ def book_native_programs(url,manifest,query):
         assert client.call('ppa/book',body)==result, 'Native schedule booking must return its first exact retry outcome'
         assert len(result['bindings'])==1, 'Each storage fixture books one explicit instrument binding'
         instrument=result['bindings'][0]['instrumentId']
-        items.append(dict(instrumentId=instrument,asOf=frame['at'],expectedMetadata=dict(
-            delivery=selected['delivery'],currency=selected['currency'],unitQuantity=selected['unitQuantity'],
-            discounting=selected['discounting'],members=[dict(role=m['role'],ordinal=m['ordinal'],coefficient=int(m['coefficient'])) for m in selected['memberships']])))
+        items.append({'instrumentId': instrument,'asOf': frame['at'],'expectedMetadata': {
+            'delivery': selected['delivery'],'currency': selected['currency'],'unitQuantity': selected['unitQuantity'],
+            'discounting': selected['discounting'],'members': [{'role': m['role'],'ordinal': m['ordinal'],'coefficient': int(m['coefficient'])} for m in selected['memberships']]}})
     return items
 
 

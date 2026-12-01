@@ -44,8 +44,8 @@ def record_close(query, manifest, code, version, frame, owner=None, retained=())
         members = [{'curve': curve, 'contractId': contract, 'ordinal': ordinal}
                    for curve, contracts in selected['curveContracts'].items() for ordinal, contract in enumerate(contracts)]
         if selected['observationIds'] or members:
-            parts.append(dict(definition=definition, pins=selected['observationIds'],
-                              frozen=selected.get('frozenObservationIds', []), members=members))
+            parts.append({'definition': definition, 'pins': selected['observationIds'],
+                              'frozen': selected.get('frozenObservationIds', []), 'members': members})
     matrix = encoded(parts)
     # Final settlements and fixings are frozen facts, as recording requires (0056).
     query(f"""BEGIN;

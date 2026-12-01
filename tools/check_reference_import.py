@@ -1,10 +1,9 @@
 """Synthetic import checks, called only inside run_preview's owned database."""
-from pathlib import Path
-import base64
 import copy
 import hashlib
 import json
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -53,19 +52,19 @@ UPDATE ref_data.revisions SET state='sealed' WHERE catalog_id='{catalog}' AND id
             'tenantId':tenant,'workspaceId':workspace,'catalogId':catalog,'operationId':operation,'mapping':json.loads(Path(str(plan_file)+'.mapping.json').read_text())}
     config_file=private_file('import-config.json',json.dumps(config))
     command=[str(dotnet),str(ROOT/'src/OpenEtrm.Api/bin/Debug/net10.0/OpenEtrm.Api.dll'),'--import-reference',config_file,str(plan_file)+'.capture.json']
-    inspected=subprocess.run(command[:-2]+['inspect',*command[-2:]],cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60)
+    inspected=subprocess.run(command[:-2]+['inspect',*command[-2:]],cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60, check=False)
     assert inspected.returncode==0 and json.loads(inspected.stdout)['series']==1
     for connection in (auth,executor):
         path=Path(connection);complete=path.read_text()
         for setting in budget.split(';')[1:]:
             path.write_text(complete.replace(';'+setting,''))
-            refused=subprocess.run(command,cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60)
+            refused=subprocess.run(command,cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60, check=False)
             assert refused.returncode!=0 and json.loads(refused.stderr)['code']=='reference_import_failed'
             assert query(f"SELECT count(*) FROM ref_data.reference_import_receipts WHERE catalog_id='{catalog}' AND revision_id='{operation}';")=='0'
         path.write_text(complete)
     print('PASS private reference import refuses either connection without each explicit budget before recording a receipt',flush=True)
     for _ in range(2):
-        result=subprocess.run(command,cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60)
+        result=subprocess.run(command,cwd=ROOT,env=environment,text=True,capture_output=True,timeout=60, check=False)
         assert result.returncode==0,result.stderr
         assert json.loads(result.stdout)['revisionId']==operation
     # This behavior must fail before the migration/operation exists.
@@ -82,7 +81,7 @@ UPDATE ref_data.revisions SET state='sealed' WHERE catalog_id='{catalog}' AND id
     assert query(f"SELECT first_trading_date::text||'|'||reported_energy_amount::text||'|'||(first_delivery_date IS NULL)::text FROM ref_data.imported_series_keys WHERE catalog_id='{catalog}' AND revision_id='{operation}';")=='2040-10-02|35.125|true'
     assert query("SET SESSION AUTHORIZATION preview_runtime;SELECT count(*) FROM ref_data.reference_import_receipts;")=='0'
     # Ordinary API/runtime callers cannot bypass managed source replay, even with import permissions.
-    api=issue(login='preview_runtime')
+    issue(login='preview_runtime')
     for field,value in [('contractId','Forged40'),('firstTradingDate','2040-10-01'),('reportedEnergy','36')]:
         forged=copy.deepcopy(payload);forged['series'][0][field]=value
         sql=call(forged,str(uuid4())).replace('SELECT security.import_reference_capture','PERFORM security.import_reference_capture').replace(')::text;',');')

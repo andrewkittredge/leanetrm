@@ -1,15 +1,15 @@
 """Project-authored synthetic data for a newly owned local preview cluster."""
-from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 import json
+import os
+import re
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta, timezone
+from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
-from zoneinfo import ZoneInfo
-import os
 from pathlib import Path
-import re
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 CAT = '40000000-0000-0000-0000-000000000001'
 REV = '60000000-0000-0000-0000-000000000001'
@@ -98,11 +98,11 @@ def identity(prefix, n):
 
 def monthly_value(kind, month, distance=0):
     m=Decimal(month);d=Decimal(distance)
-    return {1:Decimal('3')+m*Decimal('.05')-d*Decimal('.01'),
+    return {1:Decimal(3)+m*Decimal('.05')-d*Decimal('.01'),
             2:Decimal('.1')+m*Decimal('.005'),3:Decimal('.2')+m*Decimal('.01'),
-            4:Decimal('4')+m*Decimal('.1'),5:Decimal('2')+m*Decimal('.05'),
+            4:Decimal(4)+m*Decimal('.1'),5:Decimal(2)+m*Decimal('.05'),
             8:Decimal('.025')-d*Decimal('.0001'),9:Decimal('.03')-d*Decimal('.0001'),10:Decimal('.035')-d*Decimal('.0001'),
-            6:Decimal('7')-d*Decimal('.02'),7:Decimal('29.1')+m*Decimal('.605')-d*Decimal('.05')}[kind]
+            6:Decimal(7)-d*Decimal('.02'),7:Decimal('29.1')+m*Decimal('.605')-d*Decimal('.05')}[kind]
 
 
 def fixture(root, current_schema=True, fixing_frames=False, date_plan=None, window_frames=False, publish_clocks=True, market_effective_to="2022-01-01"):
@@ -180,7 +180,7 @@ def fixture(root, current_schema=True, fixing_frames=False, date_plan=None, wind
     extra_ref.append(f"INSERT INTO ref_data.clock_rules (catalog_id,revision_id,code,kind,fixed_offset_seconds) VALUES ({R},'synthetic_fixed_east','fixed_offset',39600);")
     for closed in ['2021-01-01','2021-03-15']:
         extra_ref.append(f"INSERT INTO ref_data.calendar_days VALUES ({R},'test_business','{closed}',false,'Synthetic weekday closure');")
-    now=datetime.now(timezone.utc).isoformat()
+    now=datetime.now(UTC).isoformat()
     market=market.replace('2020-12-18 16:01:00+00',now)
     # A separately observed all-in alternative demonstrates independent inputs.
     extra_market.append(f"INSERT INTO market_data.curves VALUES ({M},'local_power_all_in',{R},'test_power','test_hub_a','test_power_outright','test_uniform','test_power_target','direct','fixture','trader_mark');")
@@ -294,7 +294,7 @@ def fixture(root, current_schema=True, fixing_frames=False, date_plan=None, wind
                 start=date(2021,month+1,1);fixing_at=f'{start-timedelta(days=1)}T12:00:00Z'
                 if fixing_at>at:
                     continue
-                for n,sid,value in [(0,identity('9',9200+month),Decimal('3.5')+Decimal(month)/10),(1,identity('9',month*100+7),Decimal('45')+Decimal(month))]:
+                for n,sid,value in [(0,identity('9',9200+month),Decimal('3.5')+Decimal(month)/10),(1,identity('9',month*100+7),Decimal(45)+Decimal(month))]:
                     oid=identity('7',5000000+month*10+n)
                     pins.append(oid)
                     if oid not in emitted:
@@ -364,7 +364,7 @@ def fixture(root, current_schema=True, fixing_frames=False, date_plan=None, wind
 
 def catalogue_fixture(manifest,issuer,*,curve_sources=(),role_revisions=None,expected_head=None,request_id='ebc5e695-c5c3-413f-9533-cba165b4d626'):
     """Publish the explicitly selected baseline through the ordinary native command."""
-    catalog,revision,reference_catalog,reference_revision,tenant,workspace=(manifest[key] for key in
+    catalog,revision,_reference_catalog,_reference_revision,tenant,workspace=(manifest[key] for key in
         ('catalogId','revisionId','referenceCatalogId','referenceRevisionId','tenantId','workspaceId'))
     curve_revisions = ','.join(f"'{source}'" for source in [revision, *curve_sources])
     selected_roles=json.dumps(role_revisions or {}).replace("'", "''")
@@ -412,8 +412,8 @@ def security_fixture(catalog,reference_catalog):
     security.extend([f"INSERT INTO security.principals VALUES ('{operator}','human',true);",
         f"INSERT INTO security.identity_bindings VALUES ('https://preview.invalid','operator','{operator}','human_interactive');",
         f"INSERT INTO security.workspace_memberships VALUES ('{TENANT}','{WORKSPACE}','{operator}','operator','Synthetic operator',true,1);",
-        f"INSERT INTO security.role_grants SELECT gen_random_uuid(),'{operator}',id,'{TENANT}','{WORKSPACE}',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day',false FROM security.roles "
-        "WHERE code IN('facility_operator','facility_limits_admin','gas_operator','gas_service_admin','contracts_officer');"])
+        (f"INSERT INTO security.role_grants SELECT gen_random_uuid(),'{operator}',id,'{TENANT}','{WORKSPACE}',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day',false FROM security.roles "
+        "WHERE code IN('facility_operator','facility_limits_admin','gas_operator','gas_service_admin','contracts_officer');")])
     security.extend(['CREATE ROLE preview_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_runtime;',
                      'CREATE ROLE preview_authenticator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_authenticator;'])
     return '\n'.join(security)
@@ -541,12 +541,12 @@ def gas_purchase(context, catalog, point='synthetic_gas_point_a', fee='0.1'):
 
 def clock_capture_request(manifest):
     """Explicit reusable power-clock publication for this synthetic reference."""
-    clocks=[dict(code='test_utc',kind='fixed_offset',fixedOffsetSeconds=0,ianaZone=None,tzdbVersion=None),
-            dict(code='synthetic_fixed_est',kind='fixed_offset',fixedOffsetSeconds=-18000,ianaZone=None,tzdbVersion=None),
-            dict(code='synthetic_fixed_east',kind='fixed_offset',fixedOffsetSeconds=39600,ianaZone=None,tzdbVersion=None)]
+    clocks=[{'code': 'test_utc','kind': 'fixed_offset','fixedOffsetSeconds': 0,'ianaZone': None,'tzdbVersion': None},
+            {'code': 'synthetic_fixed_est','kind': 'fixed_offset','fixedOffsetSeconds': -18000,'ianaZone': None,'tzdbVersion': None},
+            {'code': 'synthetic_fixed_east','kind': 'fixed_offset','fixedOffsetSeconds': 39600,'ianaZone': None,'tzdbVersion': None}]
     for code,zone in [('synthetic_eastern','America/New_York'),('synthetic_central','America/Chicago'),
                       ('synthetic_pacific','America/Los_Angeles'),('test_london_clock','Europe/London'),('test_new_york_clock','America/New_York')]:
-        clocks.append(dict(code=code,kind='iana',fixedOffsetSeconds=None,ianaZone=zone,tzdbVersion=installed_tzdb()))
+        clocks.append({'code': code,'kind': 'iana','fixedOffsetSeconds': None,'ianaZone': zone,'tzdbVersion': installed_tzdb()})
     return dict(referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
                 **{'from':'2020-01-01','to':'2053-01-01'},clocks=clocks)
 
@@ -568,8 +568,8 @@ def fixture_clock_payload(code, kind, seconds, zone, release, start, end):
         with (Path(os.environ.get('TZDIR') or '/usr/share/zoneinfo') / zone).open('rb') as source:
             clock = ZoneInfo.from_file(source, key=zone)
         identifier = zone
-    first = datetime.fromisoformat(start).replace(tzinfo=clock).astimezone(timezone.utc)
-    last = datetime.fromisoformat(end).replace(tzinfo=clock).astimezone(timezone.utc)
+    first = datetime.fromisoformat(start).replace(tzinfo=clock).astimezone(UTC)
+    last = datetime.fromisoformat(end).replace(tzinfo=clock).astimezone(UTC)
     at, previous, runs = first, None, []
     while at <= last:
         offset = at.astimezone(clock).utcoffset().total_seconds()
@@ -577,11 +577,11 @@ def fixture_clock_payload(code, kind, seconds, zone, release, start, end):
             raise ValueError('The synthetic clock must use whole-minute offsets')
         minutes = int(offset / 60)
         if minutes != previous:
-            runs.append(dict(From=at.isoformat(), Minutes=minutes))
+            runs.append({'From': at.isoformat(), 'Minutes': minutes})
             previous = minutes
         at += timedelta(minutes=5)
-    return json.dumps(dict(Implementation='captured_power_grid_clock_v1', Id=identifier,
-                           From=first.isoformat(), To=last.isoformat(), Runs=runs), separators=(',', ':'))
+    return json.dumps({'Implementation': 'captured_power_grid_clock_v1', 'Id': identifier,
+                           'From': first.isoformat(), 'To': last.isoformat(), 'Runs': runs}, separators=(',', ':'))
 
 
 def fixture_clock_publications(request):

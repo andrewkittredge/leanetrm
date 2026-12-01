@@ -5,7 +5,6 @@ from uuid import UUID
 
 from assistant_context import migration_body
 
-
 HELPERS = (
     'trading.operating_plan_admission(physical.power_operating_facility_versions,jsonb,timestamp with time zone)',
     'trading.require_operating_program_shape(uuid,uuid,integer,uuid)',
@@ -58,13 +57,13 @@ def run_checks(query, manifest, positions, predecessors):
         'The populated upgrade requires the actual migration 0356 predecessors.'
     migration = migration_body((root / 'db/migrations/0356_operating_side_composition.sql').read_text())
     current_helpers = helper_definitions(query)
-    policy = dict(implementation='side_calendar_policy_v1',
-                  delivery=dict(applicable=False, calendar=None),
-                  observation=dict(applicable=False, calendar=None),
-                  payment=dict(applicable=False, calendar=None))
-    charge_command = dict(physicalSides=[dict(calendarPolicy=policy)],
-                          cashSides=[dict(calendarPolicy=policy)],
-                          chargeSides=[dict(calendarPolicy=policy)])
+    policy = {'implementation': 'side_calendar_policy_v1',
+                  'delivery': {'applicable': False, 'calendar': None},
+                  'observation': {'applicable': False, 'calendar': None},
+                  'payment': {'applicable': False, 'calendar': None}}
+    charge_command = {'physicalSides': [{'calendarPolicy': policy}],
+                          'cashSides': [{'calendarPolicy': policy}],
+                          'chargeSides': [{'calendarPolicy': policy}]}
     charge_calendar = "SELECT trading.request_side_calendar_policy(" + literal(json.dumps(charge_command)) + "::jsonb,2)::text;"
     assert json.loads(query(charge_calendar)) == policy
     restore = ';\n'.join(predecessors[signature] for signature in HELPERS) + ';\n'
@@ -132,7 +131,7 @@ END$quantities$;"""
     replay = 'SET LOCAL SESSION AUTHORIZATION preview_runtime;'
     for row in positions:
         body = literal(json.dumps(row['request'])) + '::jsonb'
-        prepared = literal(json.dumps(dict(instrumentId=row['saved']['instrumentId'], members=[]))) + '::jsonb'
+        prepared = literal(json.dumps({'instrumentId': row['saved']['instrumentId'], 'members': []})) + '::jsonb'
         expected = literal(json.dumps(row['saved'])) + '::jsonb'
         replay += f"""DO $replay$ DECLARE result jsonb;BEGIN
  result=security.book_operating_right('{catalog}',{body},{prepared},'2020-12-15T12:00:00Z');

@@ -3,6 +3,7 @@ import errno
 import subprocess
 import sys
 from unittest import mock
+
 from owned_process import live_group_members, stop_owned_group, stop_owned_groups
 
 # macOS refuses to signal a process group whose remaining members are already exiting.

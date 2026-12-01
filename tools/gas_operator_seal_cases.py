@@ -6,7 +6,6 @@ from uuid import uuid4
 from gas_operator_source_authority import _state
 from native_read_transport import register_captured_input
 
-
 PRODUCER='security.reconcile_gas_operator_quantities(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'
 
 
@@ -95,20 +94,20 @@ def _original_cash(query,manifest,call,capture,record,packet):
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{point}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         f"source_code,'{tag}','1',role,'final','2020-12-19T15:03:00Z',clock_timestamp(),1.005,NULL "
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
-    def evidence(suffix,kind,quantity,at):return record('evidence',dict(sourceKey=tag+'_'+suffix,kind=kind,quantity=quantity,occurredAt=at,
-        expectedRevision=0,evidence='Synthetic independent operator cash origin'))['id']
+    def evidence(suffix,kind,quantity,at):return record('evidence',{'sourceKey': tag+'_'+suffix,'kind': kind,'quantity': quantity,'occurredAt': at,
+        'expectedRevision': 0,'evidence': 'Synthetic independent operator cash origin'})['id']
     statement=evidence('statement','operator_statement','3','2020-12-19T12:00:00Z')
-    claim=record('operator_claim',dict(evidenceId=statement,quantity='3',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-            observedAt='2020-12-19T15:03:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')
+    claim=record('operator_claim',{'evidenceId': statement,'quantity': '3','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+            'observedAt': '2020-12-19T15:03:00Z','cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')
     document=evidence('determination','cashout_determination','3','2020-12-20T13:00:00Z')
     selected=capture('2020-12-22')
     policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action,revision)=('{catalog}','{account}','gas.operator.settle',1);"))
     other=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='approver';")
     assert policy and other
-    body=dict(positionId=claim['id'],quantity='1',ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,
-        effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point)
+    body={'positionId': claim['id'],'quantity': '1','ownedAccountId': None,'lotId': None,'reservationId': None,'evidenceId': document,
+        'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point}
     before=_state(query,catalog)
     mutations=[('actor',f"NEW.actor_id='{other}'::uuid;"),('effective time',"NEW.effective_at=NEW.effective_at+interval '1 minute';"),
         ('publication',"NEW.publication_order=NEW.publication_order+1;INSERT INTO trading.publications VALUES(NEW.catalog_id,NEW.publication_order,pg_current_xact_id());")]

@@ -1,7 +1,7 @@
 """Selected-trade scope checks for the owned product fixtures; no production target."""
-from uuid import uuid4
-from fractions import Fraction
 from decimal import Decimal
+from fractions import Fraction
+from uuid import uuid4
 
 
 def selected_scope(client, request, trade, whole, *, run_worker=None, bindings=None, timeout=60):

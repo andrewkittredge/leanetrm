@@ -4,6 +4,7 @@ from decimal import Decimal
 from statistics import median
 from time import perf_counter
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 
 
@@ -60,7 +61,7 @@ def check_generation_savers(query,catalog,curve,generation,token):
 
 def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=False):
     client=PreviewClient(url)
-    boot=client.bootstrap()
+    client.bootstrap()
     client.call('profile',{'profile':'viewer'})
     catalog=client.call('custom-curves')
     assert not catalog['canEdit'] and not catalog['canPublish']
@@ -265,7 +266,7 @@ def run_checks(url, query=None, manifest=None, pg_log=None, *, check_budget=Fals
     next(n for n in mismatched['definition']['nodes'] if n['kind']=='select')['parameters']['count']='2'
     client.call('custom-curves/component-history',mismatched,expected=422)
     # A certified cutoff before publication must never discover the later graph.
-    historical=client.call('market/context',{'effectiveOn':'2020-12-18','knownAt':before['context']['knownAt'],'mode':'at','selection':'latest_correction'})
+    client.call('market/context',{'effectiveOn':'2020-12-18','knownAt':before['context']['knownAt'],'mode':'at','selection':'latest_correction'})
     assert not any(r['id']==saved['id'] for r in client.call('custom-curves')['recipes'])
     retained_frame=initial_frame(client.call('workspace/navigation'),'2020-12-18')
     client.call('custom-curves/preview',{'definition':published['definition'],'snapshotId':retained_frame['id'],'id':saved['id'],'version':1},expected=422)

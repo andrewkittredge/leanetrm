@@ -1,7 +1,8 @@
 """Synthetic independently published second bundle for exact-pin HTTP admission."""
 from copy import deepcopy
 from uuid import uuid4
-from preview_fixture import CAT, REV, RCAT, RREV, TENANT, WORKSPACE
+
+from preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE
 
 REFERENCE='10000000-0000-0000-0000-000000000074'
 VERSION='20000000-0000-0000-0000-000000000074'
@@ -60,11 +61,11 @@ def install(query, manifest):
         clone('curve_actual_rules',f"r.curve_code='{marked}'"),
         clone('location_valuation_assignments',f"r.code='{asset}_past_energy'","||jsonb_build_object('adjustment',3)")])
     query('BEGIN;'+''.join(statements)+f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{CAT}','{DEFINITION}');COMMIT;")
-    bundle=dict(definitionRevisionId=DEFINITION,referenceCatalogId=REFERENCE,referenceRevisionId=VERSION)
+    bundle={'definitionRevisionId': DEFINITION,'referenceCatalogId': REFERENCE,'referenceRevisionId': VERSION}
     first=deepcopy(manifest['frames'][0]);first.update(observationIds=[],curveContracts={},ppaBundle=bundle)
     later=deepcopy(first);later['at']=manifest['ppaBookings']['overdueAt']
     limited=deepcopy(manifest['frames'][0]);limited['at']='2020-12-15T16:01:00Z'
     limited['curveContracts'][certificate]=limited['curveContracts'][certificate][1:2]
     manifest['frames'].extend([first,later,limited])
     manifest['ppaBookings']['limitedAt']=limited['at']
-    manifest['ppaR3']=dict(bundle=bundle,forecast=forecast,meter=meter,asset=asset)
+    manifest['ppaR3']={'bundle': bundle,'forecast': forecast,'meter': meter,'asset': asset}

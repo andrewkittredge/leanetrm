@@ -1,5 +1,6 @@
 """Reference compatibility and structural observation entry under an exact view."""
 from copy import deepcopy
+
 from preview_client import PreviewClient
 
 

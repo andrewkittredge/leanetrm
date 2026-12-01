@@ -6,10 +6,11 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main as native_main
 from check_gas_fee_terms import checks, fixture
+from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
-from owned_lifecycle_browser import build_assets, run as run_browser
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def main():
@@ -31,7 +32,7 @@ def main():
         pins=json.loads(query("SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',s.revision_id,'seriesId',s.id,'observationId',o.id,'inputUse','variable')) "
             "FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
             f"WHERE(o.catalog_id,o.definition_revision_id)=('{catalog}','{manifest['revisionId']}') AND o.id=ANY(ARRAY[{','.join(repr(v)+'::uuid' for v in frame['observationIds'])}]);"))
-        members=[dict(definitionRevisionId=manifest['revisionId'],curve='future',contractId=contract,ordinal=i,scope='root')
+        members=[{'definitionRevisionId': manifest['revisionId'],'curve': 'future','contractId': contract,'ordinal': i,'scope': 'root'}
             for i,contract in enumerate(frame['curveContracts']['future'])]
         def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
         token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("

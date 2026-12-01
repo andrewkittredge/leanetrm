@@ -4,14 +4,13 @@ import json
 from datetime import datetime
 from uuid import uuid4
 
-from gas_transport_financial_fixture import FinancialTransportFixture, fixture, literal
-
+from gas_transport_financial_fixture import FinancialTransportFixture, literal
 
 POLICY = 'manual_final_direct_point_trader_mark_v1'
 
 
 def instant(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00')).isoformat(timespec='microseconds').replace('+00:00', 'Z')
+    return datetime.fromisoformat(value).isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
 def identity(domain, fields):
@@ -59,9 +58,9 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         self.definition_revision = selected
         self.rate_observations = selected_rates
         self.observation = self.provider_observation = None
-        self.frames = [dict(at=at, observationIds=pins, frozenObservationIds=[], curveContracts={})
+        self.frames = [{'at': at, 'observationIds': pins, 'frozenObservationIds': [], 'curveContracts': {}}
             for at, pins in selected_rates.items()]
-        manifest.setdefault('inputMarkets', []).append(dict(revisionId=selected, frames=self.frames))
+        manifest.setdefault('inputMarkets', []).append({'revisionId': selected, 'frames': self.frames})
         # The publisher persona has only its ordinary market permissions. No
         # financial/operating authority is borrowed from the fixture's trader.
         query("DELETE FROM security.role_permissions WHERE role_id=(SELECT id FROM security.roles WHERE code='market_data_editor') "
@@ -72,14 +71,14 @@ class PointTraderMarkFixture(FinancialTransportFixture):
         series = series or self.series
         point = [self.catalog, self.definition_revision, series, 'synthetic_transport_marks', 'trader_mark', at]
         event = event if event is not None else identity('manual_point_event_v1', point)
-        return dict(definitionRevisionId=self.definition_revision, referenceCatalogId=self.reference,
-            referenceRevisionId=self.valuation_reference, curveCode=curve, contractId=contract or self.contract,
-            seriesId=series, source='synthetic_transport_marks', quote='signed_transport_pv', observedAt=at,
-            sourceEventId=event, sourceRevisionToken=identity('manual_point_revision_v1', [*point, event, previous or '']),
-            expectedPreviousObservationId=previous)
+        return {'definitionRevisionId': self.definition_revision, 'referenceCatalogId': self.reference,
+            'referenceRevisionId': self.valuation_reference, 'curveCode': curve, 'contractId': contract or self.contract,
+            'seriesId': series, 'source': 'synthetic_transport_marks', 'quote': 'signed_transport_pv', 'observedAt': at,
+            'sourceEventId': event, 'sourceRevisionToken': identity('manual_point_revision_v1', [*point, event, previous or '']),
+            'expectedPreviousObservationId': previous}
 
     def command(self, value, *, target=None, evidence='Synthetic explicitly entered signed point value'):
-        return dict(policy=POLICY, target=target or self.point_target(), value=value, evidence=evidence, originalInputs=None)
+        return {'policy': POLICY, 'target': target or self.point_target(), 'value': value, 'evidence': evidence, 'originalInputs': None}
 
     def market_context(self, *, profile='editor', day=None):
         return self.call(f"SELECT {self.context_operation}('{self.catalog}','{day or self.valuation_at[:10]}',NULL);", profile=profile)

@@ -1,16 +1,17 @@
 """Review an exact native loan and recorded-use correction through Lifecycle."""
 import argparse
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
 import os
+from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
 from gas_loan_quantity_fixture import configure, fixture
-from owned_lifecycle_browser import build_assets, run as run_browser
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def main():
@@ -42,9 +43,9 @@ def main():
         evidence={row['id']:row for row in source['evidence']}
         def correct_document(evidence_id,quantity):
             head=evidence[evidence_id]
-            occurred=datetime.fromisoformat(head['occurred_at'].replace('Z','+00:00')).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-            body=dict(sourceKey=head['source_key'],kind=head['kind'],quantity=quantity,occurredAt=occurred,
-                expectedRevision=head['revision'],evidence='Synthetic browser observed source correction')
+            occurred=datetime.fromisoformat(head['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+            body={'sourceKey': head['source_key'],'kind': head['kind'],'quantity': quantity,'occurredAt': occurred,
+                'expectedRevision': head['revision'],'evidence': 'Synthetic browser observed source correction'}
             return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"))['id']
         title=correct_document(source['loan']['title_evidence_id'],'0.3125')
         agreement=correct_document(source['loan']['agreement_evidence_id'],'0.3125')
@@ -56,12 +57,12 @@ def main():
         pins=json.loads(query("SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',s.revision_id,'seriesId',s.id,'observationId',o.id,'inputUse','variable')) "
             "FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
             f"WHERE(o.catalog_id,o.definition_revision_id)=('{catalog}','{manifest['revisionId']}') AND o.id=ANY(ARRAY[{','.join(repr(value)+'::uuid' for value in frame['observationIds'])}]);"))
-        members=[dict(definitionRevisionId=manifest['revisionId'],curve='future',contractId=contract,ordinal=index,scope='root')
+        members=[{'definitionRevisionId': manifest['revisionId'],'curve': 'future','contractId': contract,'ordinal': index,'scope': 'root'}
             for index,contract in enumerate(frame['curveContracts']['future'])]
         close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic loan quantity close','{session}','{at[:10]}','{at}',{literal(pins)},{literal(members)});")
-        packet=dict(accountId=account,loanId=loan['id'],stockId=loan['stockId'],returnId=loan['returnId'],dispatchId=state['dispatch'],
-            dispatchRevision=dispatch['financialRevision'],policyId=state['policy'],policyRevision=1,titleEvidenceId=title,
-            agreementEvidenceId=agreement,useEvidenceId=use_evidence,closeId=close,session=session)
+        packet={'accountId': account,'loanId': loan['id'],'stockId': loan['stockId'],'returnId': loan['returnId'],'dispatchId': state['dispatch'],
+            'dispatchRevision': dispatch['financialRevision'],'policyId': state['policy'],'policyRevision': 1,'titleEvidenceId': title,
+            'agreementEvidenceId': agreement,'useEvidenceId': use_evidence,'closeId': close,'session': session}
         run_browser(query,manifest,args.dotnet.resolve(),args.browser.resolve(),children,packet,'tests/browser/gas-loan-quantity.mjs',
             worker_enabled=False,artifacts=['lifecycle-loan-quantity-review.png','lifecycle-loan-quantity-mobile.png'])
         assert query(fee_bank_sql)==fee_bank_before,'Loan quantity correction changed an independent fee or bank revision'

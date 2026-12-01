@@ -5,12 +5,13 @@ fixes 13 January at 3.30 and the monthly index fixes January at 3.00 (gas_pricin
 """
 import json
 from uuid import uuid4
-from preview_client import PreviewClient
-from preview_fixture import identity
+
 from check_booked_side_programs import runtime_query
 from check_gas_pricing import request
 from check_physical_operations import january_delivery_frame
 from native_read_transport import select_context_inputs
+from preview_client import PreviewClient
+from preview_fixture import identity
 
 INDEXED = 'gas_final_daily_indexed_cash_v1'
 DAILY_FIXING = identity('7', 94600 * 100 + 90)
@@ -19,7 +20,7 @@ MONTHLY_FIXING = identity('7', 94610 * 100 + 90)
 
 
 def run_checks(url, query, manifest):
-    c = PreviewClient(url); c.bootstrap(); c.call('profile', dict(profile='trader'))
+    c = PreviewClient(url); c.bootstrap(); c.call('profile', {'profile': 'trader'})
     context, body = request(c)
     after = {**context, 'snapshotId': january_delivery_frame(c.call('workspace'))}
     monthly, daily = body['cashSides'][0], body['cashSides'][1]
@@ -28,30 +29,30 @@ def run_checks(url, query, manifest):
     body['cashSides'] = [
         {**daily, 'code': 'daily', 'part': None},
         {**monthly, 'code': 'shared', 'part': None, 'share': '0.4'},
-        {**monthly, 'code': 'band', 'part': dict(kind='band', lower='30', upper='70'),
+        {**monthly, 'code': 'band', 'part': {'kind': 'band', 'lower': '30', 'upper': '70'},
          'indexed': {**monthly['indexed'], 'spread': '-0.25'}},
         {**daily, 'code': 'receive', 'part': None, 'direction': 'receive', 'indexed': {**daily['indexed'], 'spread': '0'}}]
     trade = c.call('gas/composition/book', body)['tradeId']
-    obligation = c.call('gas/quantities/read', dict(context=after, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    obligation = c.call('gas/quantities/read', {'context': after, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
 
     def final(day, value, previous=None):
-        return c.call('gas/quantities/record', dict(context=after, tradeId=trade, expectedRevision=1, operationId=str(uuid4()),
-            obligationId=obligation, day=day, quantity=value, kind='allocated', status='final', expectedPreviousId=previous,
-            evidence='Synthetic final allocation'))
+        return c.call('gas/quantities/record', {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'operationId': str(uuid4()),
+            'obligationId': obligation, 'day': day, 'quantity': value, 'kind': 'allocated', 'status': 'final', 'expectedPreviousId': previous,
+            'evidence': 'Synthetic final allocation'})
 
     def preview(slot=1, day='2021-01-13', view=after, profile=INDEXED):
-        return dict(context=view, tradeId=trade, expectedRevision=1, cashSlot=slot, day=day, selectionPolicy='final_allocated_billing_v1',
-                    profile=profile, decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+        return {'context': view, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': slot, 'day': day, 'selectionPolicy': 'final_allocated_billing_v1',
+                    'profile': profile, 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
 
     def accept(reviewed, value, *, previous=None, reason=None, due=None, **changes):
-        return {**dict(preview=reviewed, operationId=str(uuid4()), previewHash=value['previewHash'], sourceId=value['sourceId'],
-                       fixingObservationId=value['fixing']['observationId'], expectedPreviousId=previous, correctionDueAt=due,
-                       reason=reason, evidence='Synthetic indexed billing review'), **changes}
+        return {'preview': reviewed, 'operationId': str(uuid4()), 'previewHash': value['previewHash'], 'sourceId': value['sourceId'],
+                       'fixingObservationId': value['fixing']['observationId'], 'expectedPreviousId': previous, 'correctionDueAt': due,
+                       'reason': reason, 'evidence': 'Synthetic indexed billing review', **changes}
 
-    claims = {(row['cashSlot'], row['day']): row for row in c.call('gas/billing/read', dict(context=after, tradeId=trade))['claims']}
+    claims = {(row['cashSlot'], row['day']): row for row in c.call('gas/billing/read', {'context': after, 'tradeId': trade})['claims']}
     claim = claims[1, '2021-01-13']
     assert claim['supported'] and claim['profiles'] == [INDEXED] and claim['refusal'] is None, claim
-    assert claim['index'] == dict(code='synthetic_entry_daily', name='Synthetic Entry Daily', convention='named_index_daily_v1', spread='0.05'), claim
+    assert claim['index'] == {'code': 'synthetic_entry_daily', 'name': 'Synthetic Entry Daily', 'convention': 'named_index_daily_v1', 'spread': '0.05'}, claim
     assert c.call('gas/billing/preview', preview(), expected=422)
     allocation = final('2021-01-13', '98')
 
@@ -72,7 +73,7 @@ def run_checks(url, query, manifest):
 
     # The database works the amount out itself and selects the fixing itself. Calling the writer directly with a forged
     # amount, or with another day's fixing as the reviewed observation, records nothing.
-    honest = dict(sourceId=first['sourceId'], amount='-328.3', numerator='-3283', denominator='10', fixingObservationId=DAILY_FIXING)
+    honest = {'sourceId': first['sourceId'], 'amount': '-328.3', 'numerator': '-3283', 'denominator': '10', 'fixingObservationId': DAILY_FIXING}
     for calculation, named, refusal in [({**honest, 'amount': '-328.2'}, DAILY_FIXING, 'gas_billing_amount'),
                                         ({**honest, 'numerator': '-3282'}, DAILY_FIXING, 'gas_billing_amount'),
                                         ({**honest, 'fixingObservationId': NEXT_DAY_FIXING}, NEXT_DAY_FIXING, 'gas_billing_fixing')]:
@@ -95,10 +96,10 @@ def run_checks(url, query, manifest):
     assert (original['amount'], original['contribution']) == ('-328.3', '-328.3')
     assert c.call('gas/billing/determine', request_one) == original
     assert c.call('gas/billing/determine', {**request_one, 'operationId': str(uuid4())})['determinationId'] == original['determinationId']
-    history = c.call('gas/billing/read', dict(context=after, tradeId=trade))
+    history = c.call('gas/billing/read', {'context': after, 'tradeId': trade})
     assert [row['fixing_observation_id'] for row in history['determinations']] == [DAILY_FIXING]
     # Another authorized actor reviewing the same accepted quantity and fixing is given the existing determination.
-    other = PreviewClient(url); other.bootstrap(); other.call('profile', dict(profile='trader'))
+    other = PreviewClient(url); other.bootstrap(); other.call('profile', {'profile': 'trader'})
     elsewhere = {**after, 'snapshotId': january_delivery_frame(other.call('workspace'))}
     theirs = other.call('gas/billing/preview', preview(view=elsewhere))
     assert theirs['alreadyDetermined'] and theirs['fixing']['observationId'] == DAILY_FIXING
@@ -112,8 +113,8 @@ def run_checks(url, query, manifest):
 
     # The publisher corrects the fixing to 3.31. The fixing is selected by knowledge, not by the snapshot's pins: every
     # current view sees the correction, and nothing is restated until it is reviewed with its own cause.
-    publisher = PreviewClient(url); publisher.bootstrap(); publisher.call('profile', dict(profile='editor'))
-    published = publisher.call('corrections', dict(snapshotId=january_delivery_frame(publisher.call('workspace')), observationId=DAILY_FIXING, value='3.31'))
+    publisher = PreviewClient(url); publisher.bootstrap(); publisher.call('profile', {'profile': 'editor'})
+    published = publisher.call('corrections', {'snapshotId': january_delivery_frame(publisher.call('workspace')), 'observationId': DAILY_FIXING, 'value': '3.31'})
     corrected = published['observationId']
     second = c.call('gas/billing/preview', preview())
     assert (second['amount'], second['contribution'], second['previousId']) == ('-329.28', '-0.98', original['determinationId']), second
@@ -121,7 +122,7 @@ def run_checks(url, query, manifest):
     assert not second['alreadyDetermined']
     # A context that does not yet know the correction still selects the superseded fixing. The writer records a new
     # determination only on a fixing that has no correction at all, so that stale review cannot be recorded directly.
-    stale = dict(sourceId=receive['sourceId'], amount='323.4', numerator='3234', denominator='10', fixingObservationId=DAILY_FIXING)
+    stale = {'sourceId': receive['sourceId'], 'amount': '323.4', 'numerator': '3234', 'denominator': '10', 'fixingObservationId': DAILY_FIXING}
     wire = json.dumps(accept(preview(4), receive)).replace("'", "''")
     runtime_query(query, manifest, select_context_inputs(manifest['catalogId'], receive['context']) + f"""
         DO $probe$ BEGIN BEGIN
@@ -156,8 +157,8 @@ def run_checks(url, query, manifest):
 
     # Scheduled discovery bills no indexed payment: under either fixed profile every day of this trade is reported as
     # terms the scope does not bill, and the scope cannot select the indexed profile.
-    operating = dict(convention='gas_processing_instant_utc_v1', businessDate='2021-01-15', evaluationAt='2021-01-15T08:00:00Z',
-                     knowledgeMode='current', retained=None)
+    operating = {'convention': 'gas_processing_instant_utc_v1', 'businessDate': '2021-01-15', 'evaluationAt': '2021-01-15T08:00:00Z',
+                     'knowledgeMode': 'current', 'retained': None}
     for profile in ('gas_final_daily_fixed_cash_v1', 'gas_final_daily_entry_cash_v1'):
         work = dict(context=operating, bookIds=[body['bookId']], **{'from': '2021-01-13', 'to': '2021-01-15'},
                     selectionPolicy='final_allocated_billing_v1', profile=profile, after=None, limit=8)
@@ -172,7 +173,7 @@ def run_checks(url, query, manifest):
         assert {row['reason'] for row in items} <= {'gas_billing_profile', 'gas_billing_input'}, items
     c.call('gas/billing/worklist', {**work, 'context': operating, 'after': None, 'profile': INDEXED}, expected=422)
     selection = {key: value for key, value in preview().items() if key != 'context'}
-    assert c.call('gas/billing/operating-preview', dict(context=operating, selection=selection), expected=422)['code'] == 'gas_billing_profile'
+    assert c.call('gas/billing/operating-preview', {'context': operating, 'selection': selection}, expected=422)['code'] == 'gas_billing_profile'
 
     # A correction is recorded when its input changed even though its cash did not: a zero final quantity billed at 3.10,
     # then corrected twice by the publisher. The head is the last correction, and its contribution is zero.
@@ -180,8 +181,8 @@ def run_checks(url, query, manifest):
     nothing = c.call('gas/billing/preview', preview(day='2021-01-14'))
     assert (nothing['amount'], nothing['fixing']['observationId'], nothing['fixing']['value']) == ('0', NEXT_DAY_FIXING, '3.1'), nothing
     zero = c.call('gas/billing/determine', accept(preview(day='2021-01-14'), nothing))
-    once = publisher.call('corrections', dict(snapshotId=published['frame']['id'], observationId=NEXT_DAY_FIXING, value='3.11'))
-    twice = publisher.call('corrections', dict(snapshotId=once['frame']['id'], observationId=once['observationId'], value='3.12'))
+    once = publisher.call('corrections', {'snapshotId': published['frame']['id'], 'observationId': NEXT_DAY_FIXING, 'value': '3.11'})
+    twice = publisher.call('corrections', {'snapshotId': once['frame']['id'], 'observationId': once['observationId'], 'value': '3.12'})
     again = c.call('gas/billing/preview', preview(day='2021-01-14'))
     assert (again['amount'], again['contribution'], again['alreadyDetermined']) == ('0', '0', False), again
     assert (again['fixing']['observationId'], again['fixing']['correctsId'], again['fixing']['value']) == (twice['observationId'], once['observationId'], '3.12')
@@ -192,12 +193,12 @@ def run_checks(url, query, manifest):
 
     # A monthly bill expects exactly the payment days billing can determine: four indexed payments over three gas days,
     # of which three payment days are determined.
-    (billing_month,) = c.call('gas/bills/read', dict(context=after, tradeId=trade))['months']
+    (billing_month,) = c.call('gas/bills/read', {'context': after, 'tradeId': trade})['months']
     assert (billing_month['state'], len(billing_month['missing'])) == ('incomplete', 9), billing_month
     assert not {(1, '2021-01-13'), (2, '2021-01-13'), (1, '2021-01-14')} & {(m['cashSlot'], m['day']) for m in billing_month['missing']}
 
     # The earlier knowledge view keeps the original fixing, quantity and single determination.
-    earlier = c.call('gas/billing/read', dict(context=retained, tradeId=trade))
+    earlier = c.call('gas/billing/read', {'context': retained, 'tradeId': trade})
     assert [row['id'] for row in earlier['determinations']] == [original['determinationId']]
     seen = c.call('gas/billing/preview', preview(view=retained))
     assert (seen['amount'], seen['fixing']['observationId'], seen['alreadyDetermined']) == ('-328.3', DAILY_FIXING, True), seen
@@ -211,25 +212,25 @@ def point_checks(c, context, trade):
     The in-term fixture receives 100 a day and pays the location's daily index, fixed at 3.19 for 4 November 2026,
     with no spread, on the tenth of the next month. December, on the location's monthly period, has not started.
     """
-    read = c.call('gas/billing/read', dict(context=context, tradeId=trade))
+    read = c.call('gas/billing/read', {'context': context, 'tradeId': trade})
     claims = {row['day']: row for row in read['claims']}
     claim = claims['2026-11-04']
     assert claim['supported'] and claim['completed'] and claim['profiles'] == [INDEXED] and claim['refusal'] is None, claim
-    assert claim['index'] == dict(code=None, name=None, convention='point_publications_v1', spread='0'), claim
+    assert claim['index'] == {'code': None, 'name': None, 'convention': 'point_publications_v1', 'spread': '0'}, claim
     assert claims['2026-12-15']['supported'] and not claims['2026-12-15']['completed']
-    obligation = c.call('gas/quantities/read', dict(context=context, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
-    c.call('gas/quantities/record', dict(context=context, tradeId=trade, expectedRevision=read['expectedRevision'], operationId=str(uuid4()),
-        obligationId=obligation, day='2026-11-04', quantity='97', kind='allocated', status='final', expectedPreviousId=None,
-        evidence='Synthetic final allocation'))
-    preview = dict(context=context, tradeId=trade, expectedRevision=read['expectedRevision'], cashSlot=claim['cashSlot'], day='2026-11-04',
-                   selectionPolicy='final_allocated_billing_v1', profile=INDEXED, decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+    obligation = c.call('gas/quantities/read', {'context': context, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
+    c.call('gas/quantities/record', {'context': context, 'tradeId': trade, 'expectedRevision': read['expectedRevision'], 'operationId': str(uuid4()),
+        'obligationId': obligation, 'day': '2026-11-04', 'quantity': '97', 'kind': 'allocated', 'status': 'final', 'expectedPreviousId': None,
+        'evidence': 'Synthetic final allocation'})
+    preview = {'context': context, 'tradeId': trade, 'expectedRevision': read['expectedRevision'], 'cashSlot': claim['cashSlot'], 'day': '2026-11-04',
+                   'selectionPolicy': 'final_allocated_billing_v1', 'profile': INDEXED, 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
     value = c.call('gas/billing/preview', preview)
     assert (value['amount'], value['contribution'], value['previousId']) == ('-309.43', '-309.43', None), value
     assert (value['fixing']['value'], value['fixing']['spread'], value['fixing']['unitPrice'], value['fixing']['index']) == ('3.19', '0', '3.19', 'synthetic_in_term_index'), value
     assert value['contractualDueAt'][:10] == '2026-12-10'
-    request = dict(preview=preview, operationId=str(uuid4()), previewHash=value['previewHash'], sourceId=value['sourceId'],
-                   fixingObservationId=value['fixing']['observationId'], expectedPreviousId=None, correctionDueAt=None, reason=None,
-                   evidence='Synthetic point publication billing review')
+    request = {'preview': preview, 'operationId': str(uuid4()), 'previewHash': value['previewHash'], 'sourceId': value['sourceId'],
+                   'fixingObservationId': value['fixing']['observationId'], 'expectedPreviousId': None, 'correctionDueAt': None, 'reason': None,
+                   'evidence': 'Synthetic point publication billing review'}
     determined = c.call('gas/billing/determine', request)
     assert (determined['amount'], determined['contribution']) == ('-309.43', '-309.43')
     assert c.call('gas/billing/determine', request) == determined

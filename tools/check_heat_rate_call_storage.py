@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Independent native heat-rate call option booking, replay and position-read checks."""
+import json
 from copy import deepcopy
 from uuid import uuid4
-import json
+
 from check_reference_editing import main
 from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture,identity,trading_fixture,trade_booking
+from preview_fixture import fixture, identity, trade_booking, trading_fixture
 
 BOOKED_AT='2020-12-15T16:00:00Z'
 # February 2021 on the synthetic curves: the fifth contract of a month is local power, the third local gas.
@@ -13,8 +14,8 @@ POWER,FUEL=identity('5',10),identity('5',8)
 
 
 def exercise(day,exercised,energy='24'):
-    return dict(deliveryDay=day,exerciseAt=exercised,paymentAt='2021-03-10T00:00:00.000000Z',energyPerUnit=energy,
-        powerContractId=POWER,fuelContractId=FUEL)
+    return {'deliveryDay': day,'exerciseAt': exercised,'paymentAt': '2021-03-10T00:00:00.000000Z','energyPerUnit': energy,
+        'powerContractId': POWER,'fuelContractId': FUEL}
 
 
 def run_checks(query,manifest):
@@ -42,18 +43,18 @@ def run_checks(query,manifest):
     reject('SELECT count(*) FROM trading.heat_rate_call_exercises;','permission denied')
     print('PASS heat-rate call storage: receipts need trade authority and the retained tables are closed to the runtime role',flush=True)
 
-    terms=dict(definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
-        quantity='50',capacityQuantity='test_power_quantity',powerCurve='local_power',fuelCurve='local_gas',heatRate='7.5',strike='3',
-        exerciseStyle='daily_automatic_cash_exercise_v1',model='spread_call_kirk_lognormal_v1',dayCount='act_365_fixed_instant_v1',
-        deliveryFrom='2021-02-01',deliveryTo='2021-02-04',clock='test_utc',intervalMinutes=60,
-        hours=dict(membership='all',touProduct=None,touVersion=None,calendar='test_business'),
-        exerciseRule=dict(implementation='business_day_lead_local_cutoff_v1',leadBusinessDays=1,localCutoff='15:00',calendar='test_business'),
-        paymentRule=dict(frequency='monthly',rule='days_after_period_end',days=10,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,
-            adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1'))
+    terms={'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],
+        'quantity': '50','capacityQuantity': 'test_power_quantity','powerCurve': 'local_power','fuelCurve': 'local_gas','heatRate': '7.5','strike': '3',
+        'exerciseStyle': 'daily_automatic_cash_exercise_v1','model': 'spread_call_kirk_lognormal_v1','dayCount': 'act_365_fixed_instant_v1',
+        'deliveryFrom': '2021-02-01','deliveryTo': '2021-02-04','clock': 'test_utc','intervalMinutes': 60,
+        'hours': {'membership': 'all','touProduct': None,'touVersion': None,'calendar': 'test_business'},
+        'exerciseRule': {'implementation': 'business_day_lead_local_cutoff_v1','leadBusinessDays': 1,'localCutoff': '15:00','calendar': 'test_business'},
+        'paymentRule': {'frequency': 'monthly','rule': 'days_after_period_end','days': 10,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,
+            'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}}
     body=dict(operationId=str(uuid4()),convention='heat_rate_call_trade_v1',bookId='d1000000-0000-0000-0000-000000000001',**trade_booking(),
         reason='Synthetic toll option',terms=terms)
-    prepared=dict(instrumentId=str(uuid4()),exercises=[exercise('2021-02-01','2021-01-29T15:00:00.000000Z'),
-        exercise('2021-02-02','2021-02-01T15:00:00.000000Z'),exercise('2021-02-03','2021-02-02T15:00:00.000000Z')])
+    prepared={'instrumentId': str(uuid4()),'exercises': [exercise('2021-02-01','2021-01-29T15:00:00.000000Z'),
+        exercise('2021-02-02','2021-02-01T15:00:00.000000Z'),exercise('2021-02-03','2021-02-02T15:00:00.000000Z')]}
     before=counts()
     def refuse(code,change,target='body'):
         changed_body,changed_prepared=deepcopy(body),deepcopy(prepared)

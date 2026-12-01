@@ -2,9 +2,11 @@
 from copy import deepcopy
 from decimal import Decimal
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 from preview_fixture import gas_purchase
 from synthetic_side_calendars import side_calendar_policy
+
 
 def run_checks(url,query,manifest):
  c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'editor'})
@@ -23,8 +25,8 @@ def run_checks(url,query,manifest):
  payload=deepcopy(original);point=next(p for p in payload['paths'] if p['point']=='synthetic_gas_point_a')
  group=next(g for g in payload['groups'] if g['code']==point['groupCode']);assert group['curve']=='local_gas'
  adjustment=Decimal(group['adjustment'])+Decimal(point['adjustment'])
- expected_physical=Decimal('1000')*(Decimal('2')*Decimal('3.30')+adjustment)
- expected_native=Decimal('1000')*(Decimal('3.30')+adjustment)
+ expected_physical=Decimal(1000)*(Decimal(2)*Decimal('3.30')+adjustment)
+ expected_native=Decimal(1000)*(Decimal('3.30')+adjustment)
  point['pricing']=pricing;point['settlementPeriods']=[{'from':'2021-01-01','to':'2021-02-01','curve':'base_forward','index':'test_price','observationConvention':'monthly_published_index_v1'}]
  c.call('profile',{'profile':'editor'});command={'operationId':str(uuid4()),'baseSetupId':setup['activeSetupId'],'configuration':payload}
  draft=c.call('gas-setup/save',command);assert c.call('gas-setup/save',command)==draft
@@ -45,10 +47,10 @@ def run_checks(url,query,manifest):
   'calendarPolicy':side_calendar_policy(body['physicalSides'][0]['calendarPolicy']['delivery']['calendar'],delivery=True,observation=True,payment=True),
   'indexed':{'index':None,'observationConvention':'point_publications_v1','paymentConvention':'next_month_day_utc_v1','paymentDay':5,'spread':'0','forecastCurve':None}}]
  projected=c.call('gas/composition/preview',indexed)
- assert Decimal(projected['sides'][1]['presentValue'])==Decimal('-6600'),projected['sides'][1]
+ assert Decimal(projected['sides'][1]['presentValue'])==Decimal(-6600),projected['sides'][1]
  indexed_book=c.call('gas/composition/book',indexed);assert c.call('gas/composition/book',indexed)==indexed_book
  indexed_held=c.call('gas/composition/editor',{'context':context,'tradeId':indexed_book['tradeId']})['valuation']
- assert Decimal(indexed_held['sides'][1]['presentValue'])==Decimal('-6600'),indexed_held['sides'][1]
+ assert Decimal(indexed_held['sides'][1]['presentValue'])==Decimal(-6600),indexed_held['sides'][1]
  bad_index=deepcopy(indexed);bad_index['operationId']=str(uuid4());bad_index['cashSides'][0]['indexed']['index']='test_price'
  assert c.call('gas/composition/preview',bad_index,expected=422)['code']=='gas_point_index_terms'
 
@@ -61,6 +63,6 @@ def run_checks(url,query,manifest):
  assert c.call('gas/composition/book',body)==booked
  assert c.call('gas/composition/book',indexed)==indexed_book
  retained_index=c.call('gas/composition/editor',{'context':context,'tradeId':indexed_book['tradeId']})['valuation']
- assert Decimal(retained_index['sides'][1]['presentValue'])==Decimal('-6600'),retained_index['sides'][1]
+ assert Decimal(retained_index['sides'][1]['presentValue'])==Decimal(-6600),retained_index['sides'][1]
  fresh=gas_purchase(context,c.call('gas/catalog',context));assert Decimal(c.call('gas/composition/preview',fresh)['sides'][0]['presentValue'])==expected_native
  print('PASS point pricing: setup-derived exact graph, no trade override, contradiction refused, immutable booked pin, monthly location cash, native restoration and exact retries',flush=True)

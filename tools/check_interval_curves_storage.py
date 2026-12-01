@@ -88,8 +88,8 @@ def run_checks(query, manifest):
            + runtime(issue(), f"INSERT INTO market_data.contract_intervals SELECT(jsonb_populate_record(NULL::market_data.contract_intervals,to_jsonb(q)||jsonb_build_object('revision_id','{draft}'))).* FROM({interval_row})q;")
            + 'ROLLBACK;', '55000')
     check('a viewer cannot author intervals on a draft', True)
-    shorter = "||CASE WHEN i.contract_id='{0}' THEN jsonb_build_object('ends_at',i.starts_at+interval '30 minutes') ELSE '{{}}'::jsonb END".format(first)
-    shorter_expiry = "||CASE WHEN k.id='{0}' THEN jsonb_build_object('expiry_at',(SELECT starts_at+interval '30 minutes' FROM market_data.contract_intervals x WHERE x.contract_id=k.id AND x.revision_id='{1}')) ELSE '{{}}'::jsonb END".format(first, revision)
+    shorter = f"||CASE WHEN i.contract_id='{first}' THEN jsonb_build_object('ends_at',i.starts_at+interval '30 minutes') ELSE '{{}}'::jsonb END"
+    shorter_expiry = f"||CASE WHEN k.id='{first}' THEN jsonb_build_object('expiry_at',(SELECT starts_at+interval '30 minutes' FROM market_data.contract_intervals x WHERE x.contract_id=k.id AND x.revision_id='{revision}')) ELSE '{{}}'::jsonb END"
     for name, terms, where in [
             ('an interval contract expiring after its interval', {'contracts': f"||CASE WHEN k.id='{first}' THEN jsonb_build_object('expiry_at',k.expiry_at+interval '1 hour') ELSE '{{}}'::jsonb END"}, {}),
             ('an interval contract spanning two days', {'contracts': f"||CASE WHEN k.id='{first}' THEN jsonb_build_object('delivery_to',k.delivery_to+1) ELSE '{{}}'::jsonb END"}, {}),
@@ -213,11 +213,11 @@ def run_checks(query, manifest):
         shape_series = str(uuid4())
         consume = (f"INSERT INTO market_data.revision_periods SELECT catalog_id,'{draft}',effective_from,effective_to FROM market_data.revision_periods "
                    f"WHERE(catalog_id,revision_id)=('{catalog}','{revision}');")
-        for table, condition in [('contracts', f"r.id IN({members([peak])})"),
+        for relation, condition in [('contracts', f"r.id IN({members([peak])})"),
                                  ('series', f"r.contract_id IN({members([peak])})"),
                                  ('curve_members', f"r.curve_code='{peak}'")]:
-            consume += (f"INSERT INTO market_data.{table} SELECT(jsonb_populate_record(NULL::market_data.{table},to_jsonb(r)||"
-                        f"jsonb_build_object('revision_id','{draft}','reference_revision_id','{version}'))).* FROM market_data.{table} r "
+            consume += (f"INSERT INTO market_data.{relation} SELECT(jsonb_populate_record(NULL::market_data.{relation},to_jsonb(r)||"
+                        f"jsonb_build_object('revision_id','{draft}','reference_revision_id','{version}'))).* FROM market_data.{relation} r "
                         f"WHERE(r.catalog_id,r.revision_id)=('{catalog}','{revision}') AND {condition};")
         consume += (f"INSERT INTO market_data.interval_series SELECT(jsonb_populate_record(NULL::market_data.interval_series,to_jsonb(r)||"
                     f"jsonb_build_object('id','{shape_series}','code','synthetic_{shape_series.replace('-', '')}',"

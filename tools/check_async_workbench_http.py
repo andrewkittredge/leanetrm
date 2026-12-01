@@ -3,11 +3,12 @@ import http.client
 import json
 import threading
 import time
+from copy import deepcopy
 from urllib.parse import urlsplit
 from uuid import uuid4
+
 from assistant_context import holding
 from preview_client import PreviewClient, initial_frame
-from copy import deepcopy
 
 PROTOCOL = 'async_reads_v1'
 
@@ -62,7 +63,7 @@ def run_checks(url, query, psql, environment, manifest):
         passed += 1
         print('PASS async workbench: '+name, flush=True)
 
-    c = PreviewClient(url); boot = c.bootstrap(); c.call('profile', {'profile': 'risk'})
+    c = PreviewClient(url); c.bootstrap(); c.call('profile', {'profile': 'risk'})
     client_id=str(uuid4())
     opened = c.call('async-reads/channels', {'clientId':client_id})
     # The owned preview installs the explicit 15-second request setting.
@@ -300,7 +301,7 @@ def run_checks(url, query, psql, environment, manifest):
         result={}
         def work():
             try:result['value']=client.call(path,body,expected=expected)
-            except Exception as error:result['error']=repr(error)[:200]
+            except Exception as error:result['error']=repr(error)[:200]  # noqa: BLE001 - the harness records any failure and reports it
         thread=threading.Thread(target=work);thread.start()
         return thread,result
     def valuing_together(path,body,expected=200):
@@ -317,7 +318,7 @@ def run_checks(url, query, psql, environment, manifest):
         for thread,_ in (first,second):thread.join(timeout=20)
         assert all('value' in result for _,result in (first,second)),f'{path}: {first[1].get("error")} {second[1].get("error")}'
         return first[1]['value'],second[1]['value']
-    one,two=valuing_together('portfolio/risk/catalog',scope_at_work(frame))
+    one,_two=valuing_together('portfolio/risk/catalog',scope_at_work(frame))
     check('a read of working data does not hold the publication gate while it values')
     # A ticket read also reads its trade's current head, under the same gate, before it values.
     ticket,_=valuing_together('futures/editor',{'context':at_work(frame,working['futuresConvention']),'tradeId':held['tradeId'],'revision':int(held['revision'])})
@@ -361,7 +362,7 @@ def run_checks(url, query, psql, environment, manifest):
         def work():
             try:
                 reader=tab();result['value']=reader.call(path,body,expected=expected);result['status']=reader.last_status
-            except Exception as error:result['error']=repr(error)[:300]
+            except Exception as error:result['error']=repr(error)[:300]  # noqa: BLE001 - the harness records any failure and reports it
             result['at']=time.monotonic()
         thread=threading.Thread(target=work);thread.start()
         return thread,result

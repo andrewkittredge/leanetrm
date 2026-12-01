@@ -1,7 +1,8 @@
 """Native power admission uses exact selected cells, not just endpoint offsets."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from hashlib import sha256
+
 from check_booked_side_programs import runtime_query
 
 
@@ -34,7 +35,7 @@ def run_checks(query, manifest, request, receipt):
         if mutation=='period_extra':definition['PowerQuantity']['Periods'][0]['UnexpectedRule']=True
         if mutation=='inner_transitions':
             capture=json.loads(definition['PowerQuantity']['ClockRules'])
-            capture['Runs'].extend([dict(From='2021-01-04T12:15:00Z',Minutes=-295),dict(From='2021-01-04T12:30:00Z',Minutes=-300)])
+            capture['Runs'].extend([{'From': '2021-01-04T12:15:00Z','Minutes': -295},{'From': '2021-01-04T12:30:00Z','Minutes': -300}])
             capture['Runs'].sort(key=lambda row:row['From'])
             payload=json.dumps(capture,separators=(',',':'))
             definition['PowerQuantity'].update(ClockRules=payload,ClockFingerprint=sha256(payload.encode()).hexdigest())

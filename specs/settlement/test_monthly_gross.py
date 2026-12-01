@@ -1,14 +1,30 @@
 """Executable acceptance specification for PROPOSED policies, not production tests."""
 import unittest
-from fractions import Fraction as F
-from reference_model import (
-    APPROVAL, ROUND, Actor, Binding, Command, Family, Finality,
-    PaymentEvidence, Reading, Refusal, State, accept, approve, gross_cash,
-    native_month, plan, preview, round_cash, value_partition,
-)
-from datetime import timedelta
-from zoneinfo import ZoneInfo
 from dataclasses import replace
+from datetime import timedelta
+from fractions import Fraction as F
+from zoneinfo import ZoneInfo
+
+from reference_model import (
+    APPROVAL,
+    Actor,
+    Binding,
+    Command,
+    Family,
+    Finality,
+    PaymentEvidence,
+    Reading,
+    Refusal,
+    State,
+    accept,
+    approve,
+    gross_cash,
+    native_month,
+    plan,
+    preview,
+    round_cash,
+    value_partition,
+)
 
 ROUND = 'cash_2dp_half_even_per_occurrence_v1'
 
@@ -54,16 +70,16 @@ class ContractCases(unittest.TestCase):
         self.p = self.make_preview()
 
     def make_plan(self, bindings, **kw):
-        args = dict(family=self.family, year=2031, month=11, minutes=60,
-                    history={1: bindings}, selected_head=1, active_from=self.grid[0][0],
-                    active_to=self.grid[1][1], as_of=self.now)
+        args = {'family': self.family, 'year': 2031, 'month': 11, 'minutes': 60,
+                    'history': {1: bindings}, 'selected_head': 1, 'active_from': self.grid[0][0],
+                    'active_to': self.grid[1][1], 'as_of': self.now}
         args.update(kw)
         return plan(**args)
 
     def make_preview(self, **kw):
-        args = dict(family=self.family, year=2031, month=11, book='book', trade_head=1,
-                    planned=self.planned, readings=self.readings, publications=self.heads,
-                    as_of=self.now, known_at=self.now, rounding=ROUND, approval_policy=APPROVAL)
+        args = {'family': self.family, 'year': 2031, 'month': 11, 'book': 'book', 'trade_head': 1,
+                    'planned': self.planned, 'readings': self.readings, 'publications': self.heads,
+                    'as_of': self.now, 'known_at': self.now, 'rounding': ROUND, 'approval_policy': APPROVAL}
         args.update(kw)
         return preview(**args)
 
@@ -75,9 +91,9 @@ class ContractCases(unittest.TestCase):
 
     def commit(self, state=None, command=None, **kw):
         state = state or State(); command = command or self.command()
-        args = dict(actors=self.actors, current_heads=command.proposal.heads,
-                    current_trade_head=command.proposal.trade_head, now=self.now+timedelta(minutes=1),
-                    certified_at=self.now+timedelta(minutes=2))
+        args = {'actors': self.actors, 'current_heads': command.proposal.heads,
+                    'current_trade_head': command.proposal.trade_head, 'now': self.now+timedelta(minutes=1),
+                    'certified_at': self.now+timedelta(minutes=2)}
         args.update(kw)
         return accept(state, command, **args)
 
@@ -161,7 +177,7 @@ class ContractCases(unittest.TestCase):
     def test_later_known_finality_and_business_visibility(self):
         r = Reading(self.readings[0].target, 'r2', F(51), self.now)
         h = Finality(r.target, 'new', 2, 'h0', 'r2', 'final', self.now, self.now+timedelta(hours=1))
-        args = dict(readings=self.readings+(r,), publications=self.heads+(h,))
+        args = {'readings': self.readings+(r,), 'publications': self.heads+(h,)}
         self.assertEqual(self.make_preview(**args).exact, -3200)
         self.assertEqual(self.make_preview(**args, known_at=h.known).exact, -3232)
         self.assertEqual(self.make_preview(**args, as_of=self.now-timedelta(minutes=1), known_at=h.known).exact, -3200)

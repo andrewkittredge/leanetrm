@@ -3,7 +3,7 @@ import http.cookiejar
 import json
 from decimal import Decimal
 from urllib.error import HTTPError
-from urllib.request import Request, build_opener, HTTPCookieProcessor
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 def run_checks(url,export):

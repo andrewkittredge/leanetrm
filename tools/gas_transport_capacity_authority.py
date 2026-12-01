@@ -2,9 +2,9 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 from uuid import uuid4
 
+from authority_wait import lock_holder
 from gas_transport_capacity_fixture import literal
 
 

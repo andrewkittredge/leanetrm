@@ -4,12 +4,11 @@ The proxy forwards plaintext Unix-domain PostgreSQL traffic. It suppresses one
 runtime COMMIT CommandComplete only after an independent query confirms the
 expected report and terminal state committed. No production hook is required.
 """
-from pathlib import Path
-import json
 import socket
 import struct
 import threading
 import time
+from pathlib import Path
 
 
 class CommitAckProxy:
@@ -50,7 +49,7 @@ class CommitAckProxy:
         while not self.stopping.is_set():
             try:
                 client, _ = self.listener.accept()
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError:
                 return
@@ -97,7 +96,7 @@ class CommitAckProxy:
                 client.sendall(message_type + length_bytes + payload)
         except (EOFError, ConnectionError, OSError):
             pass
-        except BaseException as error:
+        except BaseException as error:  # noqa: BLE001 - the harness records any failure and reports it
             with self.lock:
                 self.errors.append(f'{type(error).__name__}: {error}')
         finally:

@@ -2,7 +2,8 @@
 import json
 from uuid import uuid4
 
-from preview_fixture import catalogue_fixture, fixture as preview_fixture, trading_fixture
+from preview_fixture import catalogue_fixture, trading_fixture
+from preview_fixture import fixture as preview_fixture
 from role_fixture import hold_without, person
 
 
@@ -92,17 +93,17 @@ class ParkLoanFixture:
 
     def bind(self, account, action):
         policy = str(uuid4())
-        body = dict(operationId=str(uuid4()), policyId=policy, expectedRevision=0, action=action, mode='manual',
-            fromAt='2020-01-01T00:00:00Z', untilAt='2022-01-01T00:00:00Z',
-            implementation='explicit_lifecycle_action_policy_v1')
+        body = {'operationId': str(uuid4()), 'policyId': policy, 'expectedRevision': 0, 'action': action, 'mode': 'manual',
+            'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z',
+            'implementation': 'explicit_lifecycle_action_policy_v1'}
         self.call(f"SELECT lifecycle.save_policy('{self.catalog}',{literal(body)});")
-        self.native(account, 'bind_policy', dict(action=action, policyId=policy, policyRevision=1,
-            effectiveAt='2020-12-18T00:00:00Z'))
+        self.native(account, 'bind_policy', {'action': action, 'policyId': policy, 'policyRevision': 1,
+            'effectiveAt': '2020-12-18T00:00:00Z'})
         return policy
 
     def evidence(self, account, key, kind, quantity, when, *, revision=0):
-        return self.native(account, 'evidence', dict(sourceKey=key, kind=kind, quantity=quantity,
-            occurredAt=when, evidence='Synthetic observed Park and Loan performance', expectedRevision=revision))['id']
+        return self.native(account, 'evidence', {'sourceKey': key, 'kind': kind, 'quantity': quantity,
+            'occurredAt': when, 'evidence': 'Synthetic observed Park and Loan performance', 'expectedRevision': revision})['id']
 
     def holdings(self, book, *, context=None, at=None):
         selected = context or self.capture()
@@ -136,10 +137,10 @@ class ParkLoanFixture:
         pins = json.loads(self.query("SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',o.definition_revision_id,'seriesId',o.series_id,'observationId',"
             f"CASE WHEN o.id='70000000-0000-0000-0000-000000000001'::uuid THEN '{mark}'::uuid ELSE coalesce((" + literal(replacements) + ")->>o.series_id::text,o.id::text)::uuid END,'inputUse','variable')) "
             f"FROM market_data.observations o WHERE o.catalog_id='{self.catalog}' AND o.id=ANY(ARRAY[{selected}]);"))
-        members = [dict(definitionRevisionId=revision, curve='future', contractId=contract, ordinal=index, scope='root')
+        members = [{'definitionRevisionId': revision, 'curve': 'future', 'contractId': contract, 'ordinal': index, 'scope': 'root'}
             for index, contract in enumerate(frame['curveContracts']['future'])]
-        self._valuation_inputs = dict(markId=mark, rateIds=list(replacements.values()), pins=pins, members=members,
-            contractId=self.contract, definitionRevisionId=revision)
+        self._valuation_inputs = {'markId': mark, 'rateIds': list(replacements.values()), 'pins': pins, 'members': members,
+            'contractId': self.contract, 'definitionRevisionId': revision}
         return self._valuation_inputs
 
 

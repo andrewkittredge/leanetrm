@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check the standalone dependency boundary without contacting a package registry."""
 import json
-from pathlib import Path
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 

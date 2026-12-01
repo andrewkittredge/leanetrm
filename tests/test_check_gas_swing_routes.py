@@ -1,17 +1,21 @@
-from pathlib import Path
-from copy import deepcopy
 import sys
 import unittest
+from copy import deepcopy
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from check_gas_swing_routes import check_graph_work, check_portfolio_groups, check_reserved_lanes
+from check_gas_swing_routes import (
+    check_graph_work,
+    check_portfolio_groups,
+    check_reserved_lanes,
+)
 
 
 class SwingPortfolioGroups(unittest.TestCase):
     def test_requires_each_portfolio_and_measure_exactly_once(self):
         holdings = [
-            dict(tradeId='first', portfolioId='north', measure='physical', unassessedDays=1, presentValue='1/3'),
-            dict(tradeId='second', portfolioId='north', measure='cash', unassessedDays=0, presentValue='2/3'),
+            {'tradeId': 'first', 'portfolioId': 'north', 'measure': 'physical', 'unassessedDays': 1, 'presentValue': '1/3'},
+            {'tradeId': 'second', 'portfolioId': 'north', 'measure': 'cash', 'unassessedDays': 0, 'presentValue': '2/3'},
         ]
         groups = [{**h, 'tradeCount':1} for h in holdings]
         check_portfolio_groups(holdings, groups)
@@ -22,20 +26,20 @@ class SwingPortfolioGroups(unittest.TestCase):
 
     def test_subtotals_include_only_holdings_of_the_selected_portfolio_and_measure(self):
         holdings = [
-            dict(tradeId='first', portfolioId='north', measure='physical', unassessedDays=1, presentValue='1/3'),
-            dict(tradeId='other', portfolioId='south', measure='physical', unassessedDays=2, presentValue='2/3'),
+            {'tradeId': 'first', 'portfolioId': 'north', 'measure': 'physical', 'unassessedDays': 1, 'presentValue': '1/3'},
+            {'tradeId': 'other', 'portfolioId': 'south', 'measure': 'physical', 'unassessedDays': 2, 'presentValue': '2/3'},
         ]
         groups = [{**h, 'tradeCount':1} for h in holdings]
         check_portfolio_groups(holdings, groups)
-        for wrong in [dict(tradeCount=2),dict(presentValue='1'),dict(unassessedDays=3)]:
+        for wrong in [{'tradeCount': 2},{'presentValue': '1'},{'unassessedDays': 3}]:
             with self.subTest(wrong=wrong), self.assertRaises(AssertionError):
                 check_portfolio_groups(holdings, [dict(groups[0], **wrong), groups[1]])
 
 class SwingRiskEvidence(unittest.TestCase):
     def test_rejects_reused_shocked_amount_or_election(self):
-        amounts = dict(base='390',up='391.1',down='388.9')
-        right = dict(days=[{}, {}, dict(revisionId='first')])
-        held = dict(values=amounts,swingRights={k:[deepcopy(right)] for k in amounts})
+        amounts = {'base': '390','up': '391.1','down': '388.9'}
+        right = {'days': [{}, {}, {'revisionId': 'first'}]}
+        held = {'values': amounts,'swingRights': {k:[deepcopy(right)] for k in amounts}}
         check_reserved_lanes(held,amounts,'first')
         for lane in amounts:
             for evidence in ('amount','election'):
@@ -48,7 +52,7 @@ class SwingRiskEvidence(unittest.TestCase):
                     check_reserved_lanes(other,amounts,'first')
 
     def test_rejects_boolean_partition_counters(self):
-        work = dict(evaluatedNodes=3,reusedReads=0,affectedNodes=0,traversedAffectedEdges=0,evaluatedWork=0)
+        work = {'evaluatedNodes': 3,'reusedReads': 0,'affectedNodes': 0,'traversedAffectedEdges': 0,'evaluatedWork': 0}
         check_graph_work(work)
         for counter in work:
             with self.subTest(counter=counter), self.assertRaises(AssertionError):

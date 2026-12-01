@@ -1,20 +1,20 @@
 """Qualify retained custody PRICE using the ordinary calculation and real worker."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
+from check_gas_park_loan_worker import differences
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
-from gas_park_custody_fixture import CustodyFixture, fixture
-from gas_park_loan_fixture import literal
 from close_session_fixture import sql_session
-from check_gas_park_loan_worker import differences
-from gas_park_custody_worker_probes import CustodyWorkerProbes
+from gas_park_custody_fixture import CustodyFixture, fixture
 from gas_park_custody_setup_probes import qualify_setup_authority
+from gas_park_custody_worker_probes import CustodyWorkerProbes
+from gas_park_loan_fixture import literal
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,13 +42,13 @@ def checks(query, manifest):
     connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2')
     connection.chmod(0o600)
     config = directory / 'custody-price-worker.json'
-    config.write_text(json.dumps(dict(connectionFile=str(connection), leaseSeconds=30, pollSeconds=1, timeoutSeconds=60)))
+    config.write_text(json.dumps({'connectionFile': str(connection), 'leaseSeconds': 30, 'pollSeconds': 1, 'timeoutSeconds': 60}))
     config.chmod(0o600)
 
     def managed(path, verify=False, native=False):
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.Checks.dll'),
             '--gas-park-custody-native' if native else '--gas-park-custody-worker-verify' if verify else '--gas-park-custody-worker-submit', str(path)],
-            cwd=ROOT, capture_output=True, text=True, timeout=120)
+            cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         print(result.stdout.strip(), flush=True)
@@ -57,15 +57,15 @@ def checks(query, manifest):
         return json.loads(path.with_suffix('.custody-price-worker.json').read_text())
 
     def submit(booked, book, fee, label, *, selected=True, opening_context=None, close_id=None, native_ownership=False, exposure=0):
-        packet = dict(host=str(directory), manifest=manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
-            bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-            expectedBase=str(Decimal(fee)+exposure*3), expectedUp=str(Decimal(fee)+exposure*4),
-            expectedDown=str(Decimal(fee)+exposure*2), expectedCashBindings=1, expectedNativePositions=[],
-            nativeOwnership=native_ownership, selectedTrade=selected, requirePnlRefusal=True, checkpoint=label)
+        packet = {'host': str(directory), 'manifest': manifest, 'at': f.at, 'businessDate': f.day, 'contextId': f.capture(),
+            'bookId': book, 'tradeId': booked['tradeId'], 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+            'expectedBase': str(Decimal(fee)+exposure*3), 'expectedUp': str(Decimal(fee)+exposure*4),
+            'expectedDown': str(Decimal(fee)+exposure*2), 'expectedCashBindings': 1, 'expectedNativePositions': [],
+            'nativeOwnership': native_ownership, 'selectedTrade': selected, 'requirePnlRefusal': True, 'checkpoint': label}
         if native_ownership:
             holdings = f.holdings(book, context=packet['contextId'])
-            packet['expectedNativePositions'] = [dict(ownerId=row['id'], bindingId=row['id']) for row in holdings['positions']] + [
-                dict(ownerId=row['position_id'], bindingId=row['id']) for key in ['fees', 'deliveryCash'] for row in holdings[key]]
+            packet['expectedNativePositions'] = [{'ownerId': row['id'], 'bindingId': row['id']} for row in holdings['positions']] + [
+                {'ownerId': row['position_id'], 'bindingId': row['id']} for key in ['fees', 'deliveryCash'] for row in holdings[key]]
         if close_id:
             packet['closeId'] = close_id
         if opening_context:
@@ -75,9 +75,9 @@ def checks(query, manifest):
         return path, managed(path)
 
     def pnl(booked, book, label):
-        packet = dict(host=str(directory), manifest=manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
-            bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-            requirePnlRefusal=True, pnlOnly=True, checkpoint=label)
+        packet = {'host': str(directory), 'manifest': manifest, 'at': f.at, 'businessDate': f.day, 'contextId': f.capture(),
+            'bookId': book, 'tradeId': booked['tradeId'], 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+            'requirePnlRefusal': True, 'pnlOnly': True, 'checkpoint': label}
         path = directory / (label + '.json')
         path.write_text(json.dumps(packet)); path.chmod(0o600)
         managed(path, native=True)
@@ -86,10 +86,10 @@ def checks(query, manifest):
         before = query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_custody_commands),(SELECT count(*) FROM settlement_data.cash_payment_commands))::text;")
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.dll'), '--risk-worker', 'once'], cwd=ROOT,
-            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90)
+            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90, check=False)
         actual = json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        assert result.returncode == 0 and actual['state'] == 'completed' and actual['result'] == saved['report'], dict(
-            state=actual['state'], error=actual['error'], differences=differences(saved['report'], actual['result'])[:12], diagnostics=result.stdout + result.stderr)
+        assert result.returncode == 0 and actual['state'] == 'completed' and actual['result'] == saved['report'], {
+            'state': actual['state'], 'error': actual['error'], 'differences': differences(saved['report'], actual['result'])[:12], 'diagnostics': result.stdout + result.stderr}
         managed(path, True)
         assert before == query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),"
             "(SELECT count(*) FROM trading.gas_park_custody_commands),(SELECT count(*) FROM settlement_data.cash_payment_commands))::text;")
@@ -114,8 +114,8 @@ def checks(query, manifest):
     receipt = f.custody_evidence(booked['tradeId'], 'provider_receipt', 'custody_receipt', '720', f.at)
     policy = f.custody_policy('accept')
     current = f.read(booked['tradeId'])
-    f.record(booked['tradeId'], 'accept', dict(expectedVersion=current['stateVersion'], agreementEvidenceId=agreement['id'],
-        receiptEvidenceId=receipt['id'], effectiveAt=f.at, allocations=[]), policy)
+    f.record(booked['tradeId'], 'accept', {'expectedVersion': current['stateVersion'], 'agreementEvidenceId': agreement['id'],
+        'receiptEvidenceId': receipt['id'], 'effectiveAt': f.at, 'allocations': []}, policy)
     run(path, saved)
     deadline = probes.renewing_original()
     path, saved = submit(booked, book, '-12.5', 'provider_independent_cash')
@@ -129,8 +129,8 @@ def checks(query, manifest):
     returned = f.custody_evidence(booked['tradeId'], 'provider_final_return', 'custody_return', '720', '2020-12-20T11:00:00Z')
     return_policy = f.custody_policy('return')
     state = f.read(booked['tradeId'])
-    f.record(booked['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='provider_final_return',
-        evidenceId=returned['id'], quantity='720', effectiveAt='2020-12-20T11:00:00Z', allocations=[]), return_policy)
+    f.record(booked['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'provider_final_return',
+        'evidenceId': returned['id'], 'quantity': '720', 'effectiveAt': '2020-12-20T11:00:00Z', 'allocations': []}, return_policy)
     state = f.read(booked['tradeId'])
     assert state['balances']['inCustody'] == '0' and state['cash']['amount'] == '-12.5'
     pnl(booked, book, 'completed_custody_independent_cash')
@@ -159,8 +159,8 @@ def checks(query, manifest):
     # its admitted source matrix, without interactive close-directory authority.
     title_policy = f.bind(owned, 'gas.owned.receive_title')
     title = f.evidence(owned, 'custody_price_title', 'title_receipt', '1000', f.at)
-    f.native(owned, 'receive_title', dict(evidenceId=title, quantity='1000', titleAt=f.at, availableAt=f.at,
-             originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=title_policy)
+    f.native(owned, 'receive_title', {'evidenceId': title, 'quantity': '1000', 'titleAt': f.at, 'availableAt': f.at,
+             'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=title_policy)
     session = 'synthetic_custody_price_close'
     sql_session(query, manifest, session, 'test_utc_every_day', '17:00:00', ['future'], ['trader'],
                 effective=('2020-01-01', '2022-01-01'))

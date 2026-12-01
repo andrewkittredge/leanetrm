@@ -2,9 +2,10 @@
 import json
 from decimal import Decimal
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
-from preview_client import PreviewClient, initial_frame
 from native_read_transport import select_context_inputs
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, booked):
@@ -14,11 +15,11 @@ def run_checks(url, query, manifest, booked):
     c.bootstrap()
     c.call('profile', {'profile': 'trader'})
     workspace = c.call('workspace')
-    before = dict(snapshotId=initial_frame(workspace, '2020-12-18')['id'], convention='physical_crude_fixed_volume_v1', knowledgeMode='current')
+    before = {"snapshotId": initial_frame(workspace, '2020-12-18')['id'], "convention": 'physical_crude_fixed_volume_v1', "knowledgeMode": 'current'}
     frame = next(f for f in workspace['frames'] if f['at'].startswith('2021-01-15T08:'))
     context = {**before, 'snapshotId': frame['id']}
     trade = booked['tradeId']
-    terms = c.call('crude/editor', dict(context=before, tradeId=trade))['terms']
+    terms = c.call('crude/editor', {"context": before, "tradeId": trade})['terms']
     sale = c.call('crude/book', {**terms, 'operationId': str(uuid4()), 'direction': 'deliver',
         'considerationDirection': 'receive', 'quantity': '600', 'fixedPrice': '80',
         'handlingFee': None, 'handlingFeeDirection': None, 'feeCalendarPolicy': None, 'handlingFeePaymentAt': None})
@@ -26,7 +27,7 @@ def run_checks(url, query, manifest, booked):
     companion = c.call('crude/book', {**terms, 'operationId': str(uuid4())})
 
     def read(ctx=context, selected=trade):
-        return c.call('crude/operations/read', dict(context=ctx, tradeId=selected))
+        return c.call('crude/operations/read', {"context": ctx, "tradeId": selected})
 
     def command(key, at='2021-01-05T12:00:00Z', **extra):
         return dict(context=context, tradeId=trade, expectedRevision=1, expectedVersion=read()['version'],
@@ -41,12 +42,12 @@ def run_checks(url, query, manifest, booked):
     assert empty['receipts'] == [] and empty['invoices'] == [] and empty['payments'] == []
     retained = {**context, 'knowledgeMode': 'retained', 'contextId': empty['context']['contextId']}
     owned = command('receipt-owned', quantity='390', titleTransferred=True, disposition='owned_inventory', saleTradeId=None, saleRevision=None)
-    for change in [dict(profile=None), dict(titleTransferred=False), dict(disposition=None), dict(quantity='0'),
-                   dict(quantity='1001'), dict(effectiveAt='2021-02-01T00:00:00Z'), dict(saleTradeId=sale['tradeId'],saleRevision=1)]:
+    for change in [{"profile": None}, {"titleTransferred": False}, {"disposition": None}, {"quantity": '0'},
+                   {"quantity": '1001'}, {"effectiveAt": '2021-02-01T00:00:00Z'}, {"saleTradeId": sale['tradeId'],"saleRevision": 1}]:
         c.call('crude/operations/receipt', {**owned, **change}, expected=422)
     first = c.call('crude/operations/receipt', owned)
     assert c.call('crude/operations/receipt', owned) == first
-    assert c.call('crude/operations/status', dict(operationId=owned['operationId'])) == first
+    assert c.call('crude/operations/status', {"operationId": owned['operationId']}) == first
     c.call('crude/operations/receipt', {**owned, 'quantity': '391'}, expected=409)
     same = c.call('crude/operations/receipt', {**owned, 'operationId': str(uuid4()), 'expectedVersion': read()['version']})
     assert same['unchanged'] and same['eventId'] == first['eventId']
@@ -69,7 +70,7 @@ def run_checks(url, query, manifest, booked):
     c.call('crude/operations/receipt', command('excess-receipt',quantity='1',titleTransferred=True,disposition='owned_inventory',saleTradeId=None,saleRevision=None),expected=422)
     c.call('crude/operations/dispatch',command('inventory-is-not-dispatch',receiptId=corrected['eventId'],quantity='1',titleTransferred=True),expected=422)
     c.call('crude/operations/dispatch',command('excess-dispatch',receiptId=onward['eventId'],quantity='601',titleTransferred=True),expected=422)
-    dispatched = record('dispatch','dispatch-part',receiptId=onward['eventId'],quantity='250',titleTransferred=True)
+    record('dispatch','dispatch-part',receiptId=onward['eventId'],quantity='250',titleTransferred=True)
     record('dispatch','dispatch-remainder',receiptId=onward['eventId'],quantity='350',titleTransferred=True)
     c.call('crude/operations/receipt',{**onward_body,'operationId':str(uuid4()),'expectedVersion':read()['version'],'quantity':'599'},expected=422)
 
@@ -110,10 +111,10 @@ def run_checks(url, query, manifest, booked):
     assert all(i['state']=='Paid' and i['open']=='0' for i in final['balances']['invoices'])
     assert all(i['outstanding']=='0' and i['uninvoiced']=='0' for i in final['balances']['cash'])
     assert len(final['invoices'])==4 and len(final['payments'])==5 and len(final['dispatches'])==2
-    assert sum(Decimal(p['amount'])*p['direction'] for p in final['payments'])==Decimal('-69900')
+    assert sum(Decimal(p['amount'])*p['direction'] for p in final['payments'])==Decimal(-69900)
     assert sum(Decimal(d['quantity']) for d in final['dispatches'])==600
-    assert c.call('crude/editor',dict(context=before,tradeId=trade))['valuation']['presentValue']=='10100'
-    c.call('crude/editor',dict(context=context,tradeId=trade),expected=422)
+    assert c.call('crude/editor',{"context": before,"tradeId": trade})['valuation']['presentValue']=='10100'
+    c.call('crude/editor',{"context": context,"tradeId": trade},expected=422)
     assert read(retained)['version']==0, 'Old knowledge must not see later facts at the same business instant'
     c.call('crude/operations/receipt',{**owned,'context':retained,'operationId':str(uuid4())},expected=422)
     c.call('profile',{'profile':'risk'})
@@ -124,8 +125,8 @@ def run_checks(url, query, manifest, booked):
     grants=query(f"SELECT string_agg(quote_literal(id::text),',') FROM security.role_grants WHERE principal_id='{principal}' AND NOT revoked;")
     try:
         query(f"UPDATE security.role_grants SET revoked=true WHERE id::text IN({grants});")
-        c.call('crude/operations/read',dict(context=context,tradeId=trade),expected=403)
-        c.call('crude/operations/status',dict(operationId=part['operationId']),expected=403)
+        c.call('crude/operations/read',{"context": context,"tradeId": trade},expected=403)
+        c.call('crude/operations/status',{"operationId": part['operationId']},expected=403)
     finally:
         query(f"UPDATE security.role_grants SET revoked=false WHERE id::text IN({grants});")
     runtime_query(query,manifest,f"""DO $test$ BEGIN
@@ -135,7 +136,7 @@ def run_checks(url, query, manifest, booked):
     END $test$;""",commit=False)
     query("CREATE POLICY lifecycle_hidden_grade ON ref_data.crude_grades AS RESTRICTIVE FOR SELECT TO openetrm_runtime USING(false);")
     try:
-        c.call('crude/operations/read',dict(context=context,tradeId=trade),expected=422)
+        c.call('crude/operations/read',{"context": context,"tradeId": trade},expected=422)
     finally:
         query("DROP POLICY lifecycle_hidden_grade ON ref_data.crude_grades;")
     # Prove the native boundary accepts the otherwise identical idempotent fact,

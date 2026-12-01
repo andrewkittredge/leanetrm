@@ -27,20 +27,20 @@ def run_checks(Client, check):
     check('the demo operator holds the five operating roles, and no other existing member holds an operating, supervisory or bilateral role',
           len(operator) == 1 and set(operator[0]['roles']) == operator_roles
           and all(operational_roles.isdisjoint(m['roles']) for m in directory['members'] if m['login'] != 'operator'))
-    context = dict(effectiveOn='2020-12-18', knowledgeMode='current', retained=None,
-                   convention='facility_business_date_end_utc_v1')
+    context = {'effectiveOn': '2020-12-18', 'knowledgeMode': 'current', 'retained': None,
+                   'convention': 'facility_business_date_end_utc_v1'}
     for role, login, records, configures in [('facility_operator', 'synthetic_facility_operator', True, False),
                                             ('facility_limits_admin', 'synthetic_facility_limits', False, True)]:
-        admin.call('admin/create', dict(operationId=str(uuid4()), login=login, name='Synthetic facility permission check',
-                                       kind='human', roles=[role]))
+        admin.call('admin/create', {'operationId': str(uuid4()), 'login': login, 'name': 'Synthetic facility permission check',
+                                       'kind': 'human', 'roles': [role]})
         admin.call('profile', {'profile': login})
-        facilities = admin.call('facilities/quantities/directory', dict(context=context))
+        facilities = admin.call('facilities/quantities/directory', {'context': context})
         check('assigned '+role+' reaches its explicit facility consumer',
               facilities['canRecord'] is records and facilities['canConfigure'] is configures)
-        command = dict(kind='limit' if records else 'source', ledgerId=str(uuid4()), expectedPreviousId=None,
-                       quantity='1', evidence='Synthetic permission separation')
-        denied = admin.call('facilities/quantities/record', dict(context=context, ownerId=facilities['ownerId'],
-                            operationId=str(uuid4()), effectiveAt='2020-12-18T12:00:00Z', command=command), expected=403)
+        command = {'kind': 'limit' if records else 'source', 'ledgerId': str(uuid4()), 'expectedPreviousId': None,
+                       'quantity': '1', 'evidence': 'Synthetic permission separation'}
+        denied = admin.call('facilities/quantities/record', {'context': context, 'ownerId': facilities['ownerId'],
+                            'operationId': str(uuid4()), 'effectiveAt': '2020-12-18T12:00:00Z', 'command': command}, expected=403)
         check(role+' cannot use the other facility writing capability', denied['code'] == 'access_denied')
         admin.call('profile', {'profile': 'admin'})
     request = {'operationId': str(uuid4()), 'login': 'synthetic_reader', 'name': 'Synthetic reader',

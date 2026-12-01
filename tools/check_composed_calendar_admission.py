@@ -1,7 +1,7 @@
 """A composition cannot silently acquire scheduled-power generation terms."""
-from copy import deepcopy
 import json
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from synthetic_schedule_stage import copy_stage
 

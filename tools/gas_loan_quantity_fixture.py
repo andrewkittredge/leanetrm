@@ -6,6 +6,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from check_gas_owned_holdings import checks as baseline
 from preview_fixture import fixture as base_fixture
@@ -36,35 +37,35 @@ def configure(query,manifest,*,form_source_counterexamples=True):
     query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic corrected loan',publication_order,effective_at "
         f"FROM trading.books WHERE(catalog_id,id)=('{catalog}','{original['book_id']}');")
     original['book_id']=book
-    record('account',dict(code='synthetic_corrected_loan',kind='owned_inventory',bookId=original['book_id'],legalEntityId=original['legal_entity_id'],
-        legalEntityRevision=original['legal_entity_revision'],counterpartyId=None,counterpartyRevision=None,referenceCatalogId=original['reference_catalog_id'],
-        referenceRevisionId=original['reference_revision_id'],quantity=original['quantity_code'],location=original['location_code'],
-        definitionRevisionId=original['definition_revision_id'],markCurve=original['mark_curve_code'],markContractId=original['mark_contract_id'],
-        currency=original['currency_code'],titlePolicy=original['title_policy'],lossPolicy=original['loss_policy'],effectiveAt='2020-12-18T00:00:00Z'))
+    record('account',{'code': 'synthetic_corrected_loan','kind': 'owned_inventory','bookId': original['book_id'],'legalEntityId': original['legal_entity_id'],
+        'legalEntityRevision': original['legal_entity_revision'],'counterpartyId': None,'counterpartyRevision': None,'referenceCatalogId': original['reference_catalog_id'],
+        'referenceRevisionId': original['reference_revision_id'],'quantity': original['quantity_code'],'location': original['location_code'],
+        'definitionRevisionId': original['definition_revision_id'],'markCurve': original['mark_curve_code'],'markContractId': original['mark_contract_id'],
+        'currency': original['currency_code'],'titlePolicy': original['title_policy'],'lossPolicy': original['loss_policy'],'effectiveAt': '2020-12-18T00:00:00Z'})
     policies={}
     for action in ('gas.owned.receive_title','gas.owned.dispatch','gas.loan.borrow','gas.loan.repay','gas.cash.record_payment'):
         policy=str(uuid4());policies[action]=policy
-        policy_body=dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action=action,mode='manual',
-            fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+        policy_body={'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': action,'mode': 'manual',
+            'fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
         call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy_body)});")
-        record('bind_policy',dict(action=action,policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
-    def evidence(key,kind,quantity,when,revision=0):return record('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,
-        evidence='Synthetic observed loan counterpart',expectedRevision=revision))['id']
+        record('bind_policy',{'action': action,'policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
+    def evidence(key,kind,quantity,when,revision=0):return record('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,
+        'evidence': 'Synthetic observed loan counterpart','expectedRevision': revision})['id']
     supply=evidence('synthetic_loan_return_funding','title_receipt','0.25','2020-12-19T08:00:00Z')
-    funding=record('receive_title',dict(evidenceId=supply,quantity='0.25',titleAt='2020-12-19T08:00:00Z',availableAt='2020-12-19T08:00:00Z',
-        originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'),policies['gas.owned.receive_title'])['id']
+    funding=record('receive_title',{'evidenceId': supply,'quantity': '0.25','titleAt': '2020-12-19T08:00:00Z','availableAt': '2020-12-19T08:00:00Z',
+        'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'},policies['gas.owned.receive_title'])['id']
     when='2020-12-20T10:00:00Z';title=evidence('synthetic_loan_title','title_receipt','1',when);agreement=evidence('synthetic_loan_agreement','loan_agreement','1',when)
     lender=json.loads(query(f"SELECT jsonb_build_object('id',lender_id,'revision',lender_revision) FROM trading.gas_owned_loans WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;"))
-    loan=record('borrow',dict(agreementId=agreement,evidenceId=title,quantity='1',titleAt=when,availableAt=when,returnAt='2020-12-21T12:00:00Z',
-        returnMarkCurve=original['mark_curve_code'],returnMarkContractId=original['mark_contract_id'],carrying='nominal_mark_v1',feeAmount='-0.10',
-        feeDueAt='2020-12-21T12:00:00Z',lenderId=lender['id'],lenderRevision=lender['revision']),policies['gas.loan.borrow'])
+    loan=record('borrow',{'agreementId': agreement,'evidenceId': title,'quantity': '1','titleAt': when,'availableAt': when,'returnAt': '2020-12-21T12:00:00Z',
+        'returnMarkCurve': original['mark_curve_code'],'returnMarkContractId': original['mark_contract_id'],'carrying': 'nominal_mark_v1','feeAmount': '-0.10',
+        'feeDueAt': '2020-12-21T12:00:00Z','lenderId': lender['id'],'lenderRevision': lender['revision']},policies['gas.loan.borrow'])
     dispatched=evidence('synthetic_loan_dispatch','physical_delivery','0.25','2020-12-20T11:00:00Z')
-    dispatch=record('dispatch',dict(lotId=loan['stockId'],evidenceId=dispatched,quantity='0.25',reservationId=None,effectiveAt='2020-12-20T11:00:00Z'),policies['gas.owned.dispatch'])['id']
+    dispatch=record('dispatch',{'lotId': loan['stockId'],'evidenceId': dispatched,'quantity': '0.25','reservationId': None,'effectiveAt': '2020-12-20T11:00:00Z'},policies['gas.owned.dispatch'])['id']
     returned=evidence('synthetic_loan_repayment','loan_return','0.25','2020-12-20T12:00:00Z')
-    repayment=record('repay',dict(loanId=loan['id'],lotId=funding,evidenceId=returned,quantity='0.25',reservationId=None,effectiveAt='2020-12-20T12:00:00Z'),policies['gas.loan.repay'])['id']
+    repayment=record('repay',{'loanId': loan['id'],'lotId': funding,'evidenceId': returned,'quantity': '0.25','reservationId': None,'effectiveAt': '2020-12-20T12:00:00Z'},policies['gas.loan.repay'])['id']
     fee=query(f"SELECT id FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{catalog}','{loan['id']}');")
-    payment=record('fee_payment',dict(feeId=fee,businessKey='synthetic_loan_bank',expectedRevision=0,paidAt='2020-12-20T14:00:00Z',amount='-0.05',
-        evidence='Synthetic observed bank allocation'),policies['gas.cash.record_payment'])['id']
+    payment=record('fee_payment',{'feeId': fee,'businessKey': 'synthetic_loan_bank','expectedRevision': 0,'paidAt': '2020-12-20T14:00:00Z','amount': '-0.05',
+        'evidence': 'Synthetic observed bank allocation'},policies['gas.cash.record_payment'])['id']
     before=capture()
     title_head=evidence('synthetic_loan_title','title_receipt','0.75',when,1)
     agreement_head=evidence('synthetic_loan_agreement','loan_agreement','0.75',when,1)
@@ -87,14 +88,14 @@ def configure(query,manifest,*,form_source_counterexamples=True):
         +','.join("'"+name+"'::regprocedure" for name in signatures)+"]);")
     print('loan predecessor source hashes '+digest,flush=True)
     policy=str(uuid4())
-    call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,
-        action='gas.loan.reconcile_quantity',mode='manual',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',
-        implementation='explicit_lifecycle_action_policy_v1'))});")
-    record('bind_policy',dict(action='gas.loan.reconcile_quantity',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+    call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,
+        'action': 'gas.loan.reconcile_quantity','mode': 'manual','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z',
+        'implementation': 'explicit_lifecycle_action_policy_v1'})});")
+    record('bind_policy',{'action': 'gas.loan.reconcile_quantity','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
     context=capture();operation=str(uuid4())
-    correction=dict(loanId=loan['id'],expectedRevision=1,stockExpectedRevision=1,returnExpectedRevision=1,quantity='0.75',
-        titleEvidenceId=title_head,agreementEvidenceId=agreement_head,sourceAllocation='preserve_unallocated_source_quantity_v1',
-        feeDisposition='retain_fixed_fee_memberships_v1',consumptions=[],evidence='Synthetic reviewed loan quantity correction')
+    correction={'loanId': loan['id'],'expectedRevision': 1,'stockExpectedRevision': 1,'returnExpectedRevision': 1,'quantity': '0.75',
+        'titleEvidenceId': title_head,'agreementEvidenceId': agreement_head,'sourceAllocation': 'preserve_unallocated_source_quantity_v1',
+        'feeDisposition': 'retain_fixed_fee_memberships_v1','consumptions': [],'evidence': 'Synthetic reviewed loan quantity correction'}
     cash_before=query(f"""SELECT jsonb_build_object('fees',(SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM trading.gas_owned_fees f WHERE(catalog_id,loan_id)=('{catalog}','{loan['id']}')),
         'payments',(SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM trading.gas_owned_fee_payments p WHERE(catalog_id,fee_id)=('{catalog}','{fee}')));""")
     publication_before=int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))
@@ -129,17 +130,17 @@ def configure(query,manifest,*,form_source_counterexamples=True):
     assert Decimal(next(row['quantity'] for row in known['loans'] if row['id']==loan['id']))==Decimal('.75')
     print('PASS corrected loan 1→.75 retains stock.50 and return debt.50 after distinct .25 dispatch/repayment; fixed fee/bank history, historical heads, one publication and first outcomes remain exact',flush=True)
     from gas_loan_reconciliation_cases import checks as cases
-    cases(query,call,record,evidence,capture,dict(account=account,loan=loan,policy=policy,at=at,
-        originalTitle=title,originalAgreement=agreement,original=corrected,originalCommand=correction,originalContext=context,originalOperation=operation),manifest)
+    cases(query,call,record,evidence,capture,{'account': account,'loan': loan,'policy': policy,'at': at,
+        'originalTitle': title,'originalAgreement': agreement,'original': corrected,'originalCommand': correction,'originalContext': context,'originalOperation': operation},manifest)
     from gas_loan_reconciliation_future import checks as future_checks
     future_checks(query,call,catalog,account,original,lender,policies['gas.loan.borrow'])
     title_managed=evidence('synthetic_loan_title','title_receipt','0.375',when,4)
     agreement_managed=evidence('synthetic_loan_agreement','loan_agreement','0.375',when,4)
-    selected=correction|dict(expectedRevision=3,stockExpectedRevision=3,returnExpectedRevision=3,quantity='0.375',
-        titleEvidenceId=title_managed,agreementEvidenceId=agreement_managed)
+    selected=correction|{'expectedRevision': 3,'stockExpectedRevision': 3,'returnExpectedRevision': 3,'quantity': '0.375',
+        'titleEvidenceId': title_managed,'agreementEvidenceId': agreement_managed}
     host=query('SHOW unix_socket_directories;');path=Path(host)/'gas-loan-correction.json'
-    managed=dict(manifest=manifest,host=host,at=at,contextId=capture(),operationId=str(uuid4()),
-        accountId=account,loanId=loan['id'],policyId=policy,selection=selected,expectedQuantity='0.375')
+    managed={'manifest': manifest,'host': host,'at': at,'contextId': capture(),'operationId': str(uuid4()),
+        'accountId': account,'loanId': loan['id'],'policyId': policy,'selection': selected,'expectedQuantity': '0.375'}
     path.write_text(json.dumps(managed))
     subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--project','tests/OpenEtrm.Api.Checks','--no-build','--no-restore','--',
         '--gas-loan-correction',str(path)],check=True,cwd=Path(__file__).resolve().parents[1])
@@ -156,6 +157,6 @@ def configure(query,manifest,*,form_source_counterexamples=True):
         f"SELECT row_to_json(f)::text value FROM trading.gas_owned_fees f WHERE(f.catalog_id,f.loan_id)=('{catalog}','{loan['id']}') "
         f"UNION ALL SELECT row_to_json(p)::text FROM trading.gas_owned_fee_payments p JOIN trading.gas_owned_fees f "
         f"ON(f.catalog_id,f.id)=(p.catalog_id,p.fee_id) WHERE(f.catalog_id,f.loan_id)=('{catalog}','{loan['id']}'))rows;")
-    return dict(account=account,loan=loan,context=context,before=before,dispatch=dispatch,repayment=repayment,fee=fee,payment=payment,
-        title=title_head,agreement=agreement_head,at=at,funding=funding,policy=policy,book=book,dispatchPolicy=policies['gas.owned.dispatch'],
-        original=original,currentContextId=current_context,source=source,feeBankDigest=fee_bank_digest)
+    return {'account': account,'loan': loan,'context': context,'before': before,'dispatch': dispatch,'repayment': repayment,'fee': fee,'payment': payment,
+        'title': title_head,'agreement': agreement_head,'at': at,'funding': funding,'policy': policy,'book': book,'dispatchPolicy': policies['gas.owned.dispatch'],
+        'original': original,'currentContextId': current_context,'source': source,'feeBankDigest': fee_bank_digest}

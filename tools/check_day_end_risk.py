@@ -36,7 +36,7 @@ def run_checks(c, query, scope, catalog, original_history, statistical, run_work
     h = aligned['manifest']
     assert aligned['coverage']['available'] and len(h['samples']) == 2
     window = h['clock']['dayWindows'][0]
-    parse = lambda s: datetime.fromisoformat(s.replace('Z', '+00:00'))
+    parse = lambda s: datetime.fromisoformat(s)
     assert (parse(window['end']) - parse(window['start'])).total_seconds() == 25 * 3600
     first = h['samples'][0]['from']['marks'][0]
     original = next(r for r in h['evidence'] if r['observation']['key'] == first['observation'])

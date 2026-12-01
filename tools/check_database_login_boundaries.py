@@ -2,11 +2,11 @@
 """Exercise service login profiles against isolated disposable PostgreSQL clusters."""
 import argparse
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +26,7 @@ def main():
         safe_to_remove = True
         def run(command):
             result = subprocess.run([str(v) for v in command], cwd=ROOT, env=environment,
-                                    capture_output=True, text=True, timeout=60)
+                                    capture_output=True, text=True, timeout=60, check=False)
             if result.returncode:
                 raise RuntimeError(result.stdout + result.stderr)
             return result.stdout

@@ -9,7 +9,7 @@ def profile_terms(manifest, strike='40'):
     slot={'kind':'slots','sources':[],'stage':None,'capacity':None,'energy':None,'hours':None,'slots':[{'role':'energy_delivery','ordinal':0}],'assets':[]}
     physical={'kind':'energy','quantity':quantity,'paymentRule':payment,'location':'test_hub_a','fixedPrice':None,'indexPrice':None,'attribute':None}
     cash={'kind':'fixed','quantity':slot,'paymentRule':payment,'location':None,'fixedPrice':{'kind':'flat','quantity':'test_power_quantity','multiplier':'1','price':strike,'rate':None,'baseDate':None,'basis':None,'steps':[]},'indexPrice':None,'attribute':None}
-    reference=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_utc_every_day')
+    reference={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_utc_every_day'}
     physical['calendarPolicy']=side_calendar_policy(reference,delivery=True,observation=False,payment=True)
     cash['calendarPolicy']=side_calendar_policy(reference,delivery=False,observation=False,payment=True)
     return {'definitionRevisionId':manifest['revisionId'],'referenceCatalogId':manifest['referenceCatalogId'],'referenceRevisionId':manifest['referenceRevisionId'],

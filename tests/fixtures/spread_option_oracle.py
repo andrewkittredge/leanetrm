@@ -23,7 +23,7 @@ import sys
 from decimal import Decimal, getcontext
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from futures_option_oracle import black76, ncdf, q  # noqa: E402
+from futures_option_oracle import black76, ncdf, q
 
 # long, short, strike, long volatility, short volatility, correlation, years, discount factor
 CASES = [

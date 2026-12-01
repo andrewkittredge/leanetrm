@@ -2,17 +2,18 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from check_reference_editing import main as native_main
-from check_gas_owned_reconciliation import checks as source_checks
-from check_gas_lifecycle_agents import fixture
-from owned_lifecycle_browser import run as browser_run,build_assets
 from agent_operating_role_upgrade import checks as upgrade_checks
+from check_gas_lifecycle_agents import fixture
+from check_gas_owned_reconciliation import checks as source_checks
+from check_reference_editing import main as native_main
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as browser_run
 
 
 def checks(query,manifest,dotnet,browser,children):
@@ -29,7 +30,7 @@ def checks(query,manifest,dotnet,browser,children):
     # Generic workspace tools need only UseAssistantWorkspace on the allowed Trader role;
     # the actual human's separately assigned gas permissions authorize the saved operating role.
     stamp=uuid4().hex[:12]
-    setup=dict(manager='synthetic_role_manager_'+stamp,reader='synthetic_role_reader_'+stamp,name='Synthetic gas operating '+stamp)
+    setup={'manager': 'synthetic_role_manager_'+stamp,'reader': 'synthetic_role_reader_'+stamp,'name': 'Synthetic gas operating '+stamp}
     browser_run(query,manifest,dotnet,browser,children,setup,'tests/browser/agent-operating-roles.mjs',worker_enabled=False,timeout=240,
         artifacts=['agent-operating-role-desktop.png','agent-operating-role-mobile.png'])
     host=Path(query('SHOW unix_socket_directories;'))
@@ -63,12 +64,12 @@ def checks(query,manifest,dotnet,browser,children):
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','2020-12-20',NULL);")
     policy=str(uuid4());account=source['account'];at=source['at']
-    call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.owned.reconcile_quantity',mode='review',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
-    call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{account}',{literal(dict(action='gas.owned.reconcile_quantity',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))},'{at}','{capture()}',NULL,NULL,false);")
+    call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.owned.reconcile_quantity','mode': 'review','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
+    call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{account}',{literal({'action': 'gas.owned.reconcile_quantity','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})},'{at}','{capture()}',NULL,NULL,false);")
     packet=host/'configured-gas-lifecycle-agent.json';operation=str(uuid4())
-    packet.write_text(json.dumps(dict(manifest=manifest,host=str(host),at=at,contextId=capture(),otherContextId=source['before'],accountId=account,
-        operationId=operation,policyId=policy,selection=source['body'],principal=agent,readonlyPrincipal='synthetic_configured_gas_reader',
-        delegation=configured['delegation'],readonlyDelegation=readonly,revokedDelegation=revoked,foreignDelegation=foreign)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': str(host),'at': at,'contextId': capture(),'otherContextId': source['before'],'accountId': account,
+        'operationId': operation,'policyId': policy,'selection': source['body'],'principal': agent,'readonlyPrincipal': 'synthetic_configured_gas_reader',
+        'delegation': configured['delegation'],'readonlyDelegation': readonly,'revokedDelegation': revoked,'foreignDelegation': foreign}));packet.chmod(0o600)
     root=Path(__file__).resolve().parents[1]
     environment={key:value for key,value in os.environ.items() if not key.startswith(('PG','OPENETRM_'))}
     environment['OPENETRM_NATIVE_CHECK_INPUTS']=os.environ['OPENETRM_NATIVE_CHECK_INPUTS']
@@ -76,7 +77,8 @@ def checks(query,manifest,dotnet,browser,children):
         environment[name]=f'Host={host};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2'
     command=[str(dotnet),str(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0/OpenEtrm.Api.Checks.dll'),'--configured-gas-lifecycle-agent',str(packet)]
     subprocess.run(command,cwd=root,env=environment,check=True)
-    from configured_gas_loan_agent_cases import checks as loan_cases,financial_state
+    from configured_gas_loan_agent_cases import checks as loan_cases
+    from configured_gas_loan_agent_cases import financial_state
     def invoke(name,body):
         path=host/('configured-gas-'+name+'-agent.json');path.write_text(json.dumps(body));path.chmod(0o600)
         subprocess.run([*command[:-1],str(path)],cwd=root,env=environment,check=True)

@@ -8,8 +8,9 @@ market data service, holiday calendar, FX model or regional gas product.
 import json
 from uuid import UUID, uuid5
 
-from rate_curve_fixture import admitted_curve, _id as rate_id
-from seed_exact_rows import literal, rows_sql, hosted_write
+from rate_curve_fixture import _id as rate_id
+from rate_curve_fixture import admitted_curve
+from seed_exact_rows import hosted_write, literal, rows_sql
 from seed_fixture_market import load_market
 from synthetic_side_calendars import side_calendar_policy
 
@@ -60,7 +61,7 @@ def install(query, manifest, *, identity=None):
     sql = ["BEGIN;SET LOCAL lock_timeout='5s';SELECT pg_advisory_xact_lock(730849102);"]
     def add(table, rows, keys=('catalog_id', 'revision_id', 'code'), **options):
         sql.append(rows_sql(table, rows, keys, **options))
-    add('ref_data.revisions', [dict(catalog_id=ref, id=revision, revision_key=VERSION)], ('catalog_id', 'id'))
+    add('ref_data.revisions', [{'catalog_id': ref, 'id': revision, 'revision_key': VERSION}], ('catalog_id', 'id'))
     def copy(table, predicate, keys=('catalog_id', 'revision_id', 'code'), *, allow_empty=False):
         rows = read(f"SELECT coalesce(json_agg(r),'[]') FROM ref_data.{table} r WHERE catalog_id='{ref}' AND revision_id='{original}' AND ({predicate});")
         if not rows and not allow_empty:
@@ -82,7 +83,7 @@ def install(query, manifest, *, identity=None):
     copy('locations', 'code=' + literal(source['location_code']))
     copy('commodity_units', 'commodity_code='+literal(source['commodity_code'])+' AND unit_code='+literal(source['unit_code']), ('catalog_id','revision_id','commodity_code','unit_code'))
     copy('commodity_locations', 'commodity_code='+literal(source['commodity_code'])+' AND location_code='+literal(source['location_code']), ('catalog_id','revision_id','commodity_code','location_code'))
-    r = dict(catalog_id=ref, revision_id=revision)
+    r = {'catalog_id': ref, 'revision_id': revision}
     add('ref_data.currencies', [dict(**r, code=code, display_code=display, name=name, display_minor_units=2)
         for code, display, name, *_ in CURRENCIES])
     add('ref_data.sources', [dict(**r, code=VERSION, kind='synthetic', locator='synthetic:'+VERSION,
@@ -101,12 +102,12 @@ def install(query, manifest, *, identity=None):
             quote_multiplier=source['multiplier'], calendar_code=source['calendar_code'])])
         add('ref_data.settlement_targets', [dict(**r, code=code+'_index_target', kind='index', index_a_code=code+'_monthly_index', index_b_code=None)])
     sql.append(f"UPDATE ref_data.revisions SET state='sealed' WHERE(catalog_id,id,state)=('{ref}','{revision}','draft');")
-    m = dict(catalog_id=cat, revision_id=definition)
-    add('market_data.revisions', [dict(catalog_id=cat, id=definition, reference_catalog_id=ref,
-        reference_revision_id=revision, state='draft', generation=0)], ('catalog_id','id'),
+    m = {'catalog_id': cat, 'revision_id': definition}
+    add('market_data.revisions', [{'catalog_id': cat, 'id': definition, 'reference_catalog_id': ref,
+        'reference_revision_id': revision, 'state': 'draft', 'generation': 0}], ('catalog_id','id'),
         compare=('catalog_id','id','reference_catalog_id','reference_revision_id'))
     add('market_data.revision_periods', [dict(**m, effective_from='2020-01-01', effective_to='2022-01-01')], ('catalog_id','revision_id'))
-    market_ref = dict(reference_catalog_id=ref, reference_revision_id=revision)
+    market_ref = {'reference_catalog_id': ref, 'reference_revision_id': revision}
     for code, display, _, *_ in CURRENCIES:
         contract, series = stable(code+':contract'), stable(code+':price')
         add('market_data.contracts', [dict(**m, id=contract, **market_ref, kind='forward', delivery_from='2021-01-01',
@@ -135,27 +136,27 @@ def install(query, manifest, *, identity=None):
             object_id = mapping_id if phase_index == 1 else curve_id
             table = 'contract_date_versions' if phase_index == 1 else 'curve_definition_versions'
             if phase_index == 1:
-                expected = [dict(ordinal=i,label=day,role='date',literal_date=day) for i,day in enumerate(PILLARS)]
+                expected = [{'ordinal': i,'label': day,'role': 'date','literal_date': day} for i,day in enumerate(PILLARS)]
                 check = f"""(SELECT jsonb_agg(jsonb_build_object('ordinal',c.ordinal,'label',c.label,'role',f.role,'literal_date',f.literal_date) ORDER BY c.ordinal)
 FROM market_data.contract_date_contracts c JOIN market_data.contract_date_fields f USING(catalog_id,definition_id,version,ordinal)
 WHERE(c.catalog_id,c.definition_id,c.version)=('{cat}','{mapping_id}',1)) IS DISTINCT FROM {literal(json.dumps(expected))}::jsonb"""
                 check += f" OR EXISTS(SELECT 1 FROM market_data.contract_date_versions WHERE(catalog_id,definition_id,version)=('{cat}','{mapping_id}',1) AND engine_version<>'date_list_v1')"
             else:
-                expected = dict(reference_catalog_id=ref,reference_revision_id=revision,currency_code=code,mark_unit='decimal_per_year',
-                    day_count='actual_365_fixed',compounding='simple',interpolation='log_linear_discount',extrapolation='none',
-                    mark_source_code=VERSION,mapping_definition_id=mapping_id,mapping_version=1,mapping_generation=1,contract_count=3,kind='interest_rate')
+                expected = {'reference_catalog_id': ref,'reference_revision_id': revision,'currency_code': code,'mark_unit': 'decimal_per_year',
+                    'day_count': 'actual_365_fixed','compounding': 'simple','interpolation': 'log_linear_discount','extrapolation': 'none',
+                    'mark_source_code': VERSION,'mapping_definition_id': mapping_id,'mapping_version': 1,'mapping_generation': 1,'contract_count': 3,'kind': 'interest_rate'}
                 fields = ','.join(literal(k)+',v.'+k for k in expected)
                 check = f"(SELECT jsonb_build_object({fields}) FROM market_data.curve_definition_versions v WHERE(catalog_id,definition_id,version)=('{cat}','{curve_id}',1)) IS DISTINCT FROM {literal(json.dumps(expected))}::jsonb"
-                tenors = [dict(ordinal=i,label=day,series_id=sid) for i,(day,sid) in enumerate(zip(PILLARS,series))]
+                tenors = [{'ordinal': i,'label': day,'series_id': sid} for i,(day,sid) in enumerate(zip(PILLARS,series))]
                 check += f" OR (SELECT jsonb_agg(jsonb_build_object('ordinal',ordinal,'label',label,'series_id',series_id) ORDER BY ordinal) FROM market_data.rate_curve_tenors WHERE(catalog_id,revision_id,curve_code)=('{cat}','{definition}','{curve}')) IS DISTINCT FROM {literal(json.dumps(tenors))}::jsonb"
-                admitted_terms = dict(catalog_id=cat,revision_id=definition,code=curve,reference_catalog_id=ref,reference_revision_id=revision,
-                    source_code=VERSION,name='Synthetic '+display+' interest rates',definition_id=curve_id,definition_version=1,
-                    currency_code=code,mark_unit='decimal_per_year',day_count='actual_365_fixed',compounding='simple',
-                    interpolation='log_linear_discount',extrapolation='none',mapping_definition_id=mapping_id,mapping_version=1)
+                admitted_terms = {'catalog_id': cat,'revision_id': definition,'code': curve,'reference_catalog_id': ref,'reference_revision_id': revision,
+                    'source_code': VERSION,'name': 'Synthetic '+display+' interest rates','definition_id': curve_id,'definition_version': 1,
+                    'currency_code': code,'mark_unit': 'decimal_per_year','day_count': 'actual_365_fixed','compounding': 'simple',
+                    'interpolation': 'log_linear_discount','extrapolation': 'none','mapping_definition_id': mapping_id,'mapping_version': 1}
                 fields = ','.join(literal(k)+',r.'+k for k in admitted_terms)
                 check += f" OR (SELECT jsonb_build_object({fields}) FROM market_data.rate_curves r WHERE(catalog_id,revision_id,code)=('{cat}','{definition}','{curve}')) IS DISTINCT FROM {literal(json.dumps(admitted_terms))}::jsonb"
-                series_terms = [dict(id=sid,code=curve+'.tenor.'+sid.replace('-','')[:16],reference_catalog_id=ref,
-                    reference_revision_id=revision,contract_id=None,quote_code=None,value_specification_code='regional_decimal_rate') for sid in series]
+                series_terms = [{'id': sid,'code': curve+'.tenor.'+sid.replace('-','')[:16],'reference_catalog_id': ref,
+                    'reference_revision_id': revision,'contract_id': None,'quote_code': None,'value_specification_code': 'regional_decimal_rate'} for sid in series]
                 fields = ','.join(literal(k)+',s.'+k for k in series_terms[0])
                 check += f" OR (SELECT jsonb_agg(jsonb_build_object({fields}) ORDER BY s.id) FROM market_data.series s WHERE(catalog_id,revision_id)=('{cat}','{definition}') AND s.id IN({','.join(literal(sid) for sid in series)})) IS DISTINCT FROM {literal(json.dumps(sorted(series_terms,key=lambda s:s['id'])))}::jsonb"
             return f"""PERFORM pg_advisory_xact_lock(730849102);
@@ -210,7 +211,7 @@ END IF;"""
             headers = read(f"SELECT json_agg(json_build_object('definitionRevisionId',id,'referenceCatalogId',reference_catalog_id,'referenceRevisionId',reference_revision_id)) FROM market_data.revisions WHERE(catalog_id,id)=('{cat}',{literal(market['revisionId'])});")
             if len(headers) != 1:
                 raise ValueError('regional_seed_source: missing exact supplemental source')
-            others.append(dict(source=headers[0],frame=selected))
+            others.append({'source': headers[0],'frame': selected})
         pins, rows = [], []
         for code, _, _, price, _, marks in CURRENCIES:
             for ordinal, (series, value) in enumerate([(stable(code+':price'), price), *zip(rates[code], marks)]):
@@ -219,8 +220,8 @@ END IF;"""
                     source_code=VERSION,source_event_id=oid,source_revision_id='1',role='trader_mark' if ordinal == 0 else 'parameter',
                     publication_state='final',observed_at=at,received_at=now,value=value,corrects_id=None))
         observations(rows)
-        frames.append(dict(day=day, primary=primary_frame, others=others, regional=dict(at=at, observationIds=pins, frozenObservationIds=[],
-            curveContracts={code+'_forward':[stable(code+':contract')] for code,*_ in CURRENCIES})))
+        frames.append({'day': day, 'primary': primary_frame, 'others': others, 'regional': {'at': at, 'observationIds': pins, 'frozenObservationIds': [],
+            'curveContracts': {code+'_forward':[stable(code+':contract')] for code,*_ in CURRENCIES}}})
     facts.append('COMMIT;');write('\n'.join(facts))
     # Defaults are exact currency references within this same definition revision.
     # A repeated seed keeps the original publication and receipt time.
@@ -241,9 +242,9 @@ BEGIN
    VALUES('{cat}','{mapping}','{definition}','{ref}','{revision}','{code}','{code}_interest_rates',publication,'2020-07-15T00:00:00Z');
  END IF;
 END $default$;COMMIT;""")
-    return dict(version=VERSION,definitionRevisionId=definition,referenceCatalogId=ref,referenceRevisionId=revision,
-        commodity=source['commodity_code'],quantityCode=source['quantity_code'],frames=frames,
-        currencies=[code for code,*_ in CURRENCIES])
+    return {'version': VERSION,'definitionRevisionId': definition,'referenceCatalogId': ref,'referenceRevisionId': revision,
+        'commodity': source['commodity_code'],'quantityCode': source['quantity_code'],'frames': frames,
+        'currencies': [code for code,*_ in CURRENCIES]}
 
 
 def plan(query, manifest, seed, *, actors, principals, portfolio_id, parties, select_for=(), hosted=None, identity=None):
@@ -252,21 +253,21 @@ def plan(query, manifest, seed, *, actors, principals, portfolio_id, parties, se
         raise ValueError('regional_seed_identity: supply the exact hosted installation and owner session')
     cat = manifest['catalogId']
     stable = lambda name: str(uuid5(UUID(cat), VERSION+':'+name))
-    source = lambda definition, reference: dict(definitionRevisionId=definition,
-        referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=reference)
+    source = lambda definition, reference: {'definitionRevisionId': definition,
+        'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': reference}
     primary = source(manifest['revisionId'], manifest['referenceRevisionId'])
     regional = source(seed['definitionRevisionId'], seed['referenceRevisionId'])
     def part(frame, selected):
-        return dict(source=selected, observationIds=frame['observationIds'], frozenObservationIds=frame.get('frozenObservationIds',[]),
-            curveContracts=frame['curveContracts'],rootCurves=sorted(frame['curveContracts']))
-    frames = [dict(day=f['day'],parts=[part(f['primary'],primary),part(f['regional'],regional),
-        *[part(other['frame'],other['source']) for other in f['others']]]) for f in seed['frames']]
+        return {'source': selected, 'observationIds': frame['observationIds'], 'frozenObservationIds': frame.get('frozenObservationIds',[]),
+            'curveContracts': frame['curveContracts'],'rootCurves': sorted(frame['curveContracts'])}
+    frames = [{'day': f['day'],'parts': [part(f['primary'],primary),part(f['regional'],regional),
+        *[part(other['frame'],other['source']) for other in f['others']]]} for f in seed['frames']]
     curves = sorted({curve for frame in frames for part0 in frame['parts'] for curve in part0['rootCurves']})
-    sessions = [dict(code=code,name=name,calendar=calendar,timeZone=zone,cutoff=cutoff,
-        effectiveFrom=DAYS[0],effectiveTo='2022-01-01',curves=curves,saveId=stable(code+':save'),publishId=stable(code+':publish'),
-        listingId=stable(code+':listing'),grants=[dict(requestId=stable(code+':grant:'+p),principalId=p) for p in principals],
-        frames=[dict(day=f['day'],frameId=stable(code+':'+f['day']+':frame'),
-            requestId=stable(code+':'+f['day']+':capture'),parts=f['parts']) for f in frames])
+    sessions = [{'code': code,'name': name,'calendar': calendar,'timeZone': zone,'cutoff': cutoff,
+        'effectiveFrom': DAYS[0],'effectiveTo': '2022-01-01','curves': curves,'saveId': stable(code+':save'),'publishId': stable(code+':publish'),
+        'listingId': stable(code+':listing'),'grants': [{'requestId': stable(code+':grant:'+p),'principalId': p} for p in principals],
+        'frames': [{'day': f['day'],'frameId': stable(code+':'+f['day']+':frame'),
+            'requestId': stable(code+':'+f['day']+':capture'),'parts': f['parts']} for f in frames]}
         for code,name,calendar,zone,cutoff in [('nyc_close','NYC Close','test_new_york_days','America/New_York','16:00'),
             ('uk_close','UK Close','test_london_days','Europe/London','16:30')]]
     def listing_expected(code, request):
@@ -282,7 +283,7 @@ def plan(query, manifest, seed, *, actors, principals, portfolio_id, parties, se
         if exists == '1':
             request = stable(code+':retire')
             original_name=query(f"SELECT name FROM market_data.close_sessions WHERE(catalog_id,code)=({literal(cat)},{literal(code)});")
-            retired.append(dict(code=code,name=original_name,sessionVersion=1,requestId=request,expectedVersion=listing_expected(code,request)))
+            retired.append({'code': code,'name': original_name,'sessionVersion': 1,'requestId': request,'expectedVersion': listing_expected(code,request)})
     book = stable('book')
     # Explicit seed portfolio: preserve the existing portfolio identity, never infer
     # a book from whichever row happened to be inserted first.
@@ -294,18 +295,18 @@ def plan(query, manifest, seed, *, actors, principals, portfolio_id, parties, se
         rows = json.loads(query(f"SELECT coalesce(json_agg(t),'[]') FROM trading.{table} t WHERE(catalog_id,id,revision)=({literal(cat)},{literal(identifier)},{version});"))
         if len(rows) != 1:
             raise ValueError('regional_seed_parties: exact selected party version required')
-    calendar = dict(revision=dict(catalogId=seed['referenceCatalogId'],revisionId=seed['referenceRevisionId']),code='test_utc_every_day')
-    payment = dict(frequency='monthly',rule='days_after_period_end',days=3,dayOfMonth=None,dayBasis='calendar_days',
-        shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    calendar = {'revision': {'catalogId': seed['referenceCatalogId'],'revisionId': seed['referenceRevisionId']},'code': 'test_utc_every_day'}
+    payment = {'frequency': 'monthly','rule': 'days_after_period_end','days': 3,'dayOfMonth': None,'dayBasis': 'calendar_days',
+        'shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     swaps = []
     for code, display, _, _, strike, _ in CURRENCIES:
-        terms = dict(currency=code,deliveryFrom='2021-01-01',deliveryTo='2021-02-01',paymentSchedule=payment)
+        terms = {'currency': code,'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','paymentSchedule': payment}
         swaps.append(dict(**parties,operationId=stable(code+':swap'),snapshotId=sessions[1]['frames'][0]['frameId'],
             convention='independent_side_financial_swap_v2',knowledgeMode='current',bookId=book,
             definitionRevisionId=seed['definitionRevisionId'],commodity=seed['commodity'],quantity='10',fixedCoefficient='-1',discounting=True,
             fixed=dict(**terms,calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True),price=strike),
             floating=dict(**terms,calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=True,payment=True),
-                spread='0',settlement=dict(mode='curve_target',index=None,projectionPolicy=None),curve=code+'_forward',index=code+'_monthly_index',resetFrequency='monthly',averagingMethod='none')))
+                spread='0',settlement={'mode': 'curve_target','index': None,'projectionPolicy': None},curve=code+'_forward',index=code+'_monthly_index',resetFrequency='monthly',averagingMethod='none')))
     catalogue_id = stable('catalogue')
     previous = json.loads(query(f"SELECT coalesce(json_agg(request),'[]') FROM market_data.catalogue_commands WHERE(catalog_id,request_id)=({literal(cat)},{literal(catalogue_id)});"))
     if len(previous) > 1:
@@ -352,7 +353,7 @@ BEGIN
   INSERT INTO trading.books VALUES('{cat}','{book}','{portfolios[0]['id']}','Synthetic regional currencies',publication,'2020-07-15T00:00:00Z');
  END IF;
 END $book$;COMMIT;""",cat,manifest['referenceCatalogId'],identity)
-    return dict(version=VERSION,catalogId=cat,primary=primary,regional=regional,actors=actors,hosted=hosted,
-        selectFor=list(select_for),sessions=sessions,swaps=swaps,
-        book=dict(id=book,portfolioId=portfolios[0]['id'],name='Synthetic regional currencies'),
-        catalogue=dict(requestId=catalogue_id,expectedHead=catalogue['expected'],definition=catalogue['definition']),retire=retired)
+    return {'version': VERSION,'catalogId': cat,'primary': primary,'regional': regional,'actors': actors,'hosted': hosted,
+        'selectFor': list(select_for),'sessions': sessions,'swaps': swaps,
+        'book': {'id': book,'portfolioId': portfolios[0]['id'],'name': 'Synthetic regional currencies'},
+        'catalogue': {'requestId': catalogue_id,'expectedHead': catalogue['expected'],'definition': catalogue['definition']},'retire': retired}

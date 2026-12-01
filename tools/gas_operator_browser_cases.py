@@ -1,10 +1,9 @@
 """Exact native source revisions for physical and zero operator form consumers."""
-from datetime import datetime,timezone
-from decimal import Decimal
 import json
+from datetime import UTC, datetime
+from decimal import Decimal
 
 from gas_operator_physical_value_fixture import configure
-
 
 PRESERVE='preserve_unallocated_source_quantity_v1'
 WITHDRAW='withdraw_all_source_allocations_v1'
@@ -30,28 +29,28 @@ def prepare(query,manifest,call,capture,record,state,*,zero):
     assert next(row for row in negative['consumptions'] if row['id']==state['consumptionId'])['editable'] is False
     def document(envelope,identity,quantity):
         previous=next(row for row in envelope['evidence'] if row['id']==identity)
-        occurred=datetime.fromisoformat(previous['occurred_at'].replace('Z','+00:00')).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-        return record('evidence',dict(sourceKey=previous['source_key'],kind=previous['kind'],quantity=quantity,occurredAt=occurred,
-            expectedRevision=previous['revision'],evidence='Synthetic explicit browser operator source correction'),target=previous['account_id'])['id']
+        occurred=datetime.fromisoformat(previous['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+        return record('evidence',{'sourceKey': previous['source_key'],'kind': previous['kind'],'quantity': quantity,'occurredAt': occurred,
+            'expectedRevision': previous['revision'],'evidence': 'Synthetic explicit browser operator source correction'},target=previous['account_id'])['id']
     allocation=WITHDRAW if zero else PRESERVE;quantity='0' if zero else '8';used='0' if zero else '1'
     positive_evidence=document(positive,positive['claim']['evidenceId'],quantity)
     title_evidence=document(positive,step['evidenceId'],quantity)
     loss_evidence=document(positive,loss['evidenceId'],used)
     def member(envelope,quantity,evidence,step_quantity,step_evidence):
         row=envelope['settlements'][0]
-        return dict(claimId=envelope['claimId'],expectedRevision=envelope['claim']['expectedRevision'],quantity=quantity,evidenceId=evidence,
-            sourceAllocation=allocation,settlements=[dict(settlementId=row['id'],expectedRevision=row['expectedRevision'],quantity=step_quantity,evidenceId=step_evidence,
-                sourceObservationId=None,expectedReceiptRevision=row['receiptRevision'],expectedConsumptionRevision=row['consumptionRevision'],
-                lotId=state['fundingId'] if row['consumptionId'] else None,reservationId=None,sourceAllocation=allocation)])
+        return {'claimId': envelope['claimId'],'expectedRevision': envelope['claim']['expectedRevision'],'quantity': quantity,'evidenceId': evidence,
+            'sourceAllocation': allocation,'settlements': [{'settlementId': row['id'],'expectedRevision': row['expectedRevision'],'quantity': step_quantity,'evidenceId': step_evidence,
+                'sourceObservationId': None,'expectedReceiptRevision': row['receiptRevision'],'expectedConsumptionRevision': row['consumptionRevision'],
+                'lotId': state['fundingId'] if row['consumptionId'] else None,'reservationId': None,'sourceAllocation': allocation}]}
     claims=[member(positive,quantity,positive_evidence,quantity,title_evidence)]
     if not zero:
         negative_evidence=document(negative,negative['settlements'][0]['evidenceId'],'-1.25')
         claims.append(member(negative,'-3',negative['claim']['evidenceId'],'1.25',negative_evidence))
-    use=dict(consumptionId=loss['id'],expectedRevision=loss['expectedRevision'],lotId=state['receiptId'],quantity=used,evidenceId=loss_evidence,
-        reservationId=None,retracted=zero,sourceAllocation=allocation)
+    use={'consumptionId': loss['id'],'expectedRevision': loss['expectedRevision'],'lotId': state['receiptId'],'quantity': used,'evidenceId': loss_evidence,
+        'reservationId': None,'retracted': zero,'sourceAllocation': allocation}
     state.update(rootClaimId=state['positiveClaimId'],accountId=state['operatorAccountId'],claims=claims,consumptions=[use],zero=zero,
         protectedUseId=state['consumptionId'],protectedUseClaimId=state['negativeClaimId'],
-        futureUseContext=dict(contextId=state['originalContextId'],asOf=state['at'],businessDate='2020-12-20',snapshotId=None))
+        futureUseContext={'contextId': state['originalContextId'],'asOf': state['at'],'businessDate': '2020-12-20','snapshotId': None})
     return state
 
 

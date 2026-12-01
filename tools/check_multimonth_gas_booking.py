@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import date, timedelta
 from fractions import Fraction
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
@@ -11,7 +12,7 @@ from synthetic_side_calendars import side_calendar_policy
 def run_checks(url, query, manifest, run_worker):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
-    context=dict(snapshotId=frame['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
+    context={'snapshotId': frame['id'],'convention': 'physical_gas_fixed_quantity_v4','knowledgeMode': 'current'}
     catalog=c.call('gas/catalog',context)
     calendar=next(row['reference'] for row in catalog['sideCalendars'] if row['code']=='test_utc_every_day')
     path=next(p for p in catalog['locations'] if p['deliveryPoint']=='synthetic_gas_point_a')
@@ -24,25 +25,25 @@ def run_checks(url, query, manifest, run_worker):
             for direction,cash_direction,sign in [('receive','pay',1),('deliver','receive',-1)]:
                 terms={**context,**trade_booking(),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'definitionRevisionId':path['definitionRevisionId'],
                     'gasSetupId':catalog['gasSetupId'],'discounting':False,'profile':'fixed_gas_composition_v1',
-                    'physicalSides':[dict(code='gas',pipeline=path['pipeline'],zone=path['zone'],deliveryPoint=path['deliveryPoint'],product=path['product'],direction=direction,
-                        deliveryFrom=start,deliveryTo=end,quantityBasis=basis,quantity=quantity,link=None,calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=False))],
-                    'cashSides':[dict(code='payment',role='consideration',share='1',direction=cash_direction,source='gas',stage='delivery',price='3',tariffCode=None,paymentAt='2021-03-02T00:00:00Z',calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]}
+                    'physicalSides':[{'code': 'gas','pipeline': path['pipeline'],'zone': path['zone'],'deliveryPoint': path['deliveryPoint'],'product': path['product'],'direction': direction,
+                        'deliveryFrom': start,'deliveryTo': end,'quantityBasis': basis,'quantity': quantity,'link': None,'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=False)}],
+                    'cashSides':[{'code': 'payment','role': 'consideration','share': '1','direction': cash_direction,'source': 'gas','stage': 'delivery','price': '3','tariffCode': None,'paymentAt': '2021-03-02T00:00:00Z','calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]}
                 expected=sign*daily*(jan*Fraction('0.2')+feb*Fraction('0.265'))
                 value=c.call('gas/composition/preview',terms)
                 assert Fraction(value['presentValue'])==expected,(start,end,basis,direction,value)
                 assert len(value['sides'])==2 and len(value['sides'][0]['deliveryRows'])==jan+feb
                 booked=c.call('gas/composition/book',terms)
                 assert c.call('gas/composition/book',terms)==booked
-                reopened=c.call('gas/composition/editor',dict(context=context,tradeId=booked['tradeId']))
+                reopened=c.call('gas/composition/editor',{'context': context,'tradeId': booked['tradeId']})
                 assert Fraction(reopened['valuation']['presentValue'])==expected
                 assert reopened['terms']['physicalSides']==terms['physicalSides']
                 rows=reopened['valuation']['sides'][0]['deliveryRows']
                 assert len(rows)==jan+feb and all(Fraction(r['quantity']['numerator'])/Fraction(r['quantity']['denominator'])==daily for r in rows)
                 assert rows[0]['day']==start and rows[-1]['day']==(date.fromisoformat(end)-timedelta(days=1)).isoformat()
-                ticket=c.call('tickets/trade',dict(context=context,tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1))
+                ticket=c.call('tickets/trade',{'context': context,'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1})
                 assert len(ticket['draft']['sides'])==2
                 assert Fraction(ticket['schedule']['totals']['gas.quantity']['value'])==sign*daily*(jan+feb)
-                operational=c.call('gas/quantities/read',dict(context=context,tradeId=booked['tradeId'],selectionPolicy='operational_projection_v1'))
+                operational=c.call('gas/quantities/read',{'context': context,'tradeId': booked['tradeId'],'selectionPolicy': 'operational_projection_v1'})
                 assert len(operational['rows'])==jan+feb
                 assert all(Fraction(r['contractual']['numerator'])/Fraction(r['contractual']['denominator'])==daily for r in operational['rows'])
                 if first is None:first=(terms,booked,expected)
@@ -55,17 +56,17 @@ def run_checks(url, query, manifest, run_worker):
         invalid['physicalSides'][0]['deliveryTo']=(date(2021,1,1)+timedelta(days=days)).isoformat()
         assert c.call('gas/composition/preview',invalid,expected=422)['code']=='gas_input'
     shared={**context,'convention':'trading_workspace_v1'}
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[booked['tradeId']])
-    facts=c.call('trading/positions',dict(context=shared,bookIds=[],portfolioIds=[],offset=0,limit=64))
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [booked['tradeId']]}
+    facts=c.call('trading/positions',{'context': shared,'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 64})
     check_native_sources(query,manifest,booked,facts['context'])
-    blotter=c.call('trading/blotter',dict(context=shared,view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)))
+    blotter=c.call('trading/blotter',{'context': shared,'view': {'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}})
     assert Fraction(next(p['presentValue'] for p in blotter['holdings'] if p['tradeId']==booked['tradeId']))==expected
     c.call('profile',{'profile':'risk'})
     catalog=c.call('portfolio/risk/catalog',scope)
     assert len(catalog['factors'])==6
     request={**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
         'convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-        'bumps':[dict(factor=f['factor'],size='0.01',convention=catalog['bumpConvention']) for f in catalog['factors']]}
+        'bumps':[{'factor': f['factor'],'size': '0.01','convention': catalog['bumpConvention']} for f in catalog['factors']]}
     risk=c.call('portfolio/risk',request)
     assert not risk['excludedPositions'] and risk['work']['positionCount']==1
     for f in risk['factors']:
@@ -73,7 +74,7 @@ def run_checks(url, query, manifest, run_worker):
         sensitivity=3100 if f['factor']['deliveryFrom']=='2021-01-01' else 2800
         assert Fraction(values['delta'])==sensitivity and Fraction(values['upPnl'])==Fraction(sensitivity,100)
     if run_worker is not None:
-        job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request));run_worker()
+        job=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request});run_worker()
         result=c.call('portfolio/risk/jobs/'+job['id'])
         from check_portfolio_risk import financial
         assert result['state']=='completed' and financial(result['result'])==financial(risk)

@@ -1,16 +1,16 @@
 """Qualify retained-title Park custody through this tree's owned application."""
 import argparse
-from decimal import Decimal
-import json
 import os
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
-from gas_park_custody_fixture import CustodyFixture, PROFILE, fixture
+from gas_park_custody_fixture import PROFILE, CustodyFixture, fixture
 from gas_park_loan_fixture import literal
-from owned_lifecycle_browser import build_assets, run as run_browser
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def main():
@@ -51,14 +51,14 @@ def main():
                     for action in ['gas.owned.reserve', 'gas.owned.release']:
                         state.bind(owned, action)
                     title = state.evidence(owned, label + '_title', 'title_receipt', '1000', '2020-12-18T08:00:00Z')
-                    lot = state.native(owned, 'receive_title', dict(evidenceId=title, quantity='1000', titleAt='2020-12-18T08:00:00Z',
-                        availableAt='2020-12-18T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=title_policy)['id']
+                    lot = state.native(owned, 'receive_title', {'evidenceId': title, 'quantity': '1000', 'titleAt': '2020-12-18T08:00:00Z',
+                        'availableAt': '2020-12-18T08:00:00Z', 'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=title_policy)['id']
                 else:
                     book = state.book_scope(label)
-                cases.append(dict(perspective=perspective, feeDirection=direction, signedFee='-12.5' if direction == 'pay' else '12.5',
-                    signedPayment='-5' if direction == 'pay' else '5', expectedUnpaid=('-12.5' if direction == 'pay' else '12.5') if args.provider_only else ('-7.5' if direction == 'pay' else '7.5'),
-                    bookId=book, ownedAccountId=owned, lotId=lot, point=state.terms['location'] if owned else 'synthetic_gas_point_unpriced',
-                    legalEntityId=state.entity, counterpartyId=state.party))
+                cases.append({'perspective': perspective, 'feeDirection': direction, 'signedFee': '-12.5' if direction == 'pay' else '12.5',
+                    'signedPayment': '-5' if direction == 'pay' else '5', 'expectedUnpaid': ('-12.5' if direction == 'pay' else '12.5') if args.provider_only else ('-7.5' if direction == 'pay' else '7.5'),
+                    'bookId': book, 'ownedAccountId': owned, 'lotId': lot, 'point': state.terms['location'] if owned else 'synthetic_gas_point_unpriced',
+                    'legalEntityId': state.entity, 'counterpartyId': state.party})
         assert len({case['bookId'] for case in cases}) == len(cases)
         market = state.valuation_inputs()
         session = 'synthetic_custody_close'
@@ -77,10 +77,10 @@ def main():
         before_physical = physical_counts()
         owned_count = query(f"SELECT count(*) FROM trading.gas_owned_accounts WHERE catalog_id='{state.catalog}';")
         prefix = 'gas-park-custody-provider-only' if args.provider_only else 'gas-park-custody'
-        packet = dict(profile=PROFILE, restricted=args.provider_only, artifactPrefix=prefix, session=session, closes=closes, cases=cases, policies=policies,
-            referenceBundle=manifest['referenceCatalogId'] + '@' + manifest['referenceRevisionId'], quantitySpecification=state.terms['quantity'], currency=state.terms['currency'],
-            parkAt='2020-12-20T10:00:00Z', partialAt='2020-12-20T12:00:00Z', finalAt='2020-12-20T13:00:00Z',
-            returnAt='2020-12-21T12:00:00Z', feeDueAt='2020-12-22T12:00:00Z')
+        packet = {'profile': PROFILE, 'restricted': args.provider_only, 'artifactPrefix': prefix, 'session': session, 'closes': closes, 'cases': cases, 'policies': policies,
+            'referenceBundle': manifest['referenceCatalogId'] + '@' + manifest['referenceRevisionId'], 'quantitySpecification': state.terms['quantity'], 'currency': state.terms['currency'],
+            'parkAt': '2020-12-20T10:00:00Z', 'partialAt': '2020-12-20T12:00:00Z', 'finalAt': '2020-12-20T13:00:00Z',
+            'returnAt': '2020-12-21T12:00:00Z', 'feeDueAt': '2020-12-22T12:00:00Z'}
         run_browser(query, manifest, args.dotnet.resolve(), args.browser.resolve(), children, packet, 'tests/browser/gas-park-custody.mjs',
             worker_enabled=False, timeout=720, api_bin=args.api_bin, artifacts=[prefix + '-entry.png', prefix + '-review.png', prefix + '-mobile.png', prefix + '-sides-mobile.png', *[prefix + '-' + perspective + suffix for perspective in sorted({case['perspective'] for case in cases}) for suffix in ['-history.png', '-raw-history.png']]])
         for case in cases:

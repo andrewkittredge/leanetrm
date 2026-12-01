@@ -1,7 +1,8 @@
 """Authorized, exact-snapshot date availability for the header calendar."""
-from copy import deepcopy
 from contextlib import contextmanager
+from copy import deepcopy
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 # The built-in frames are recorded as closes of one synthetic UTC session per cutoff time (tools/seed_session_closes.py).
@@ -36,7 +37,7 @@ $function$;
 
 
 def run_checks(url,query=None,manifest=None,log=None):
-    client=PreviewClient(url);boot=client.bootstrap()
+    client=PreviewClient(url);client.bootstrap()
     client.call('market/dates',{'session':SESSION,'curve':'ng_monthly','timeZone':'UTC'},expected=403)
     client.call('profile',{'profile':'viewer'})
     offered=client.call('workspace')['frames']

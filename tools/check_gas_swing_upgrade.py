@@ -61,7 +61,7 @@ def resource_cases(query):
             dimension=case['Refusal']
             limit={'operations':100_000_000,'candidate visits':100_000_000,'modeled live bytes':268_435_456}[dimension]
             detail=next(line.split('DETAIL:',1)[1] for line in str(error).splitlines() if 'DETAIL:' in line)
-            assert json.loads(detail)==dict(field='numericalPolicy',dimension=dimension,limit=limit),(case['Name'],detail)
+            assert json.loads(detail)=={'field': 'numericalPolicy','dimension': dimension,'limit': limit},(case['Name'],detail)
         else:
             if case['Refusal'] is not None or (work['operations'],work['peakBytes']) != (case['Operations'],case['Bytes']):
                 raise AssertionError((case,work))
@@ -73,7 +73,7 @@ def resource_cases(query):
         except RuntimeError as error:
             if slots!=65537 or 'swing_numerical_scope' not in str(error):raise
             detail=next(line.split('DETAIL:',1)[1] for line in str(error).splitlines() if 'DETAIL:' in line)
-            assert json.loads(detail)==dict(field='numericalPolicy',dimension='state slots',limit=65536)
+            assert json.loads(detail)=={'field': 'numericalPolicy','dimension': 'state slots','limit': 65536}
         else:
             assert states==slots<=65536
     for days,period,upper,basis,expected in (
@@ -99,7 +99,7 @@ def resource_cases(query):
 
 def install_chain(query, migrations):
     from check_fact_anchor_upgrade import run_checks
-    from check_gas_swing import predecessor, period_predecessor, overload_guard
+    from check_gas_swing import overload_guard, period_predecessor, predecessor
     first, elections, final = migrations
     predecessor(query, first)
     query(first.read_text())
@@ -116,10 +116,11 @@ def install_chain(query, migrations):
 
 
 def native_prefixes(query, book, manifest, migrations, base, label, retained=None):
-    from copy import deepcopy
     import json
+    from copy import deepcopy
     from uuid import uuid4
-    from check_booked_side_programs import capture_context,runtime_query
+
+    from check_booked_side_programs import capture_context, runtime_query
     from check_gas_exercise import stage_gas_composition
     from check_gas_swing_activation import january
 
@@ -163,7 +164,8 @@ def populated_chain(query, book, manifest, migrations, base):
     import json
     from copy import deepcopy
     from uuid import uuid4
-    from check_booked_side_programs import capture_context,runtime_query
+
+    from check_booked_side_programs import capture_context, runtime_query
     from preview_fixture import CURRENCY
     from synthetic_side_calendars import side_calendar_policy
 
@@ -179,18 +181,18 @@ def populated_chain(query, book, manifest, migrations, base):
         stored=json.loads(query(f"SELECT request::text FROM trading.trades WHERE id='{receipt['tradeId']}'"))
         return stored,receipt
     plain=saved(ordinary)
-    binary=saved(dict(ordinary,operationId=str(uuid4()),exerciseRights=[dict(entries=['gas','strike'],
-        period='delivery_day',holder='us',settlement='physical',leadHours=6)]))
+    binary=saved(dict(ordinary,operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','strike'],
+        'period': 'delivery_day','holder': 'us','settlement': 'physical','leadHours': 6}]))
     charges=saved(dict(ordinary,operationId=str(uuid4()),chargeSides=[dict(code='premium',basis='lump_sum',direction='pay',
         price='2',clockSide='gas',dailyQuantity=None,paymentAt=at,paymentDay=None,
         **{'from':None,'to':None},calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]))
-    cashout=saved(dict(ordinary,profile='indexed_gas_composition_v1',operationId=str(uuid4()),imbalanceCashouts=[dict(code='balance',profile='daily_index_cashout_v1',
-        side='gas',index='synthetic_entry_daily',spreadOwedToUs='0',spreadOwedByUs='0',paymentDay=15,
-        statementPolicy='final_statement_balance_v1',statementBasis='daily_imbalance_v1',accountNetting='net_accounts_v1',
-        calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=True,payment=True))]))
+    cashout=saved(dict(ordinary,profile='indexed_gas_composition_v1',operationId=str(uuid4()),imbalanceCashouts=[{'code': 'balance','profile': 'daily_index_cashout_v1',
+        'side': 'gas','index': 'synthetic_entry_daily','spreadOwedToUs': '0','spreadOwedByUs': '0','paymentDay': 15,
+        'statementPolicy': 'final_statement_balance_v1','statementBasis': 'daily_imbalance_v1','accountNetting': 'net_accounts_v1',
+        'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=True,payment=True)}]))
     capture_context(query,manifest,'2020-12-18')
-    payment=dict(operationId=str(uuid4()),tradeId=charges[1]['tradeId'],expectedRevision=1,slot=2,businessKey='synthetic-prefix-cash',
-                 paidAt=at,currency=CURRENCY,amount='-1',allocations=[dict(occurrence=0,amount='-1')])
+    payment={'operationId': str(uuid4()),'tradeId': charges[1]['tradeId'],'expectedRevision': 1,'slot': 2,'businessKey': 'synthetic-prefix-cash',
+                 'paidAt': at,'currency': CURRENCY,'amount': '-1','allocations': [{'occurrence': 0,'amount': '-1'}]}
     def native(function,body):
         wire=json.dumps(body).replace("'","''")
         return json.loads(runtime_query(query,manifest,f"SELECT security.{function}('{cat}','{wire}'::jsonb,'{at}');").splitlines()[-1])

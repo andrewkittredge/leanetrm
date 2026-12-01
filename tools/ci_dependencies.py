@@ -4,13 +4,13 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import pwd
 import re
 import shutil
 import subprocess
 import tarfile
 import tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]

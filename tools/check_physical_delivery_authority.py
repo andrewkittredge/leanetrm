@@ -1,8 +1,7 @@
 """Exact delivery-source authority must survive the later unit-label read."""
+import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
-import time
-
 
 # An authorized request locks the security epoch, then the tables it reads. A change that alters both takes them in
 # that order too; taking units first deadlocks with any request in progress, such as an open page's.

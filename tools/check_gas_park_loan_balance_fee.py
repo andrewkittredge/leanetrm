@@ -1,13 +1,10 @@
 """Independent actual-ledger qualification for the balance-time fee profile."""
 import json
-from decimal import Decimal
 from uuid import uuid4
 
 from check_reference_editing import main
+from gas_balance_fee_fixture import PROFILE, booking
 from gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
-
-
-from gas_balance_fee_fixture import PROFILE, booking, terms
 
 
 def checks(query, manifest):
@@ -41,13 +38,13 @@ def checks(query, manifest):
     f.at = '2020-12-20T16:00:00Z'; f.day = '2020-12-20'
     agreement = f.evidence(owned, 'balance_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z')
     title = f.evidence(owned, 'balance_receipt', 'title_receipt', '720', '2020-12-20T10:00:00Z')
-    advanced = command('advance', dict(expectedVersion=read()['stateVersion'], agreementEvidenceId=agreement,
-        evidenceId=title, claimEvidenceId=None, lotId=None, reservationId=None, effectiveAt='2020-12-20T10:00:00Z'))
+    advanced = command('advance', {'expectedVersion': read()['stateVersion'], 'agreementEvidenceId': agreement,
+        'evidenceId': title, 'claimEvidenceId': None, 'lotId': None, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'})
     assert advanced['feeId'] is None and read()['balances']['outstandingPrincipal'] == '720'
 
     def selection(through, previous, key, *, effective=None):
-        return dict(expectedVersion=read()['stateVersion'], previousDeterminationId=previous, through=through,
-            effectiveAt=effective or through, businessKey=key, evidence='Synthetic accepted balance-time determination')
+        return {'expectedVersion': read()['stateVersion'], 'previousDeterminationId': previous, 'through': through,
+            'effectiveAt': effective or through, 'businessKey': key, 'evidence': 'Synthetic accepted balance-time determination'}
 
     first_body = selection('2020-12-20T11:00:00Z', None, 'synthetic_first')
     rejected(lambda: command('fee_determine', first_body), 'gas_balance_fee_policy')
@@ -67,15 +64,15 @@ def checks(query, manifest):
     assert command('fee_determine', first_body, operation=operation, context=context) == first
     publication = f.publication()
     assert command('fee_determine', first_body)['changed'] is False and f.publication() == publication
-    payment = dict(expectedVersion=read()['stateVersion'], feeId=first['feeId'], businessKey='synthetic_payment',
-        expectedRevision=0, paidAt='2020-12-20T11:05:00Z', amount='-2.88', evidence='Synthetic independent bank payment')
+    payment = {'expectedVersion': read()['stateVersion'], 'feeId': first['feeId'], 'businessKey': 'synthetic_payment',
+        'expectedRevision': 0, 'paidAt': '2020-12-20T11:05:00Z', 'amount': '-2.88', 'evidence': 'Synthetic independent bank payment'}
     paid = command('fee_payment', payment)
     before_return = f.capture()
     assert read()['fee']['determinations'][0]['paid'] == '-2.88'
     assert read()['fee']['determinations'][0]['unpaid'] == '0'
     returned_evidence = f.evidence(owned, 'balance_late_return', 'loan_return', '270', '2020-12-20T10:30:00Z')
-    command('return', dict(expectedVersion=read()['stateVersion'], businessKey='synthetic_partial', evidenceId=returned_evidence,
-        lotId=advanced['stockId'], reservationId=None, quantity='270', effectiveAt='2020-12-20T10:30:00Z'))
+    command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'synthetic_partial', 'evidenceId': returned_evidence,
+        'lotId': advanced['stockId'], 'reservationId': None, 'quantity': '270', 'effectiveAt': '2020-12-20T10:30:00Z'})
     restated_body = selection('2020-12-20T11:00:00Z', first['id'], 'synthetic_restatement')
     restated = command('fee_determine', restated_body)
     assert (restated['exactNumerator'], restated['exactDenominator']) == ('-117', '50')
@@ -106,12 +103,16 @@ def checks(query, manifest):
     assert read(before_return)['fee']['cumulativeDeterminedTotal'] == '-2.88'
     f.at = '2020-12-20T16:00:00Z'
     final_evidence = f.evidence(owned, 'balance_final_return', 'loan_return', '450', '2020-12-20T14:00:00Z')
-    command('return', dict(expectedVersion=read()['stateVersion'], businessKey='synthetic_final', evidenceId=final_evidence,
-        lotId=advanced['stockId'], reservationId=None, quantity='450', effectiveAt='2020-12-20T14:00:00Z'))
+    command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'synthetic_final', 'evidenceId': final_evidence,
+        'lotId': advanced['stockId'], 'reservationId': None, 'quantity': '450', 'effectiveAt': '2020-12-20T14:00:00Z'})
     assert read()['balances']['outstandingPrincipal'] == '0'
     assert read()['fee']['cumulativeDeterminedTotal'] == '-5.94' and read()['fee']['unpaid'] == '-3.06'
     print('PASS exact native fee: 720×.004×1h=2.88; paid cash survives backdated return; cumulative2.34 creates+.54 refund; cutoff5.94 leaves principal450; zero delta creates no cash.', flush=True)
-    from gas_balance_fee_adversarial import acknowledgement_checks, typed_fact_checks, uncommitted_source_check
+    from gas_balance_fee_adversarial import (
+        acknowledgement_checks,
+        typed_fact_checks,
+        uncommitted_source_check,
+    )
     uncommitted_source_check(f, trade, selection('2020-12-20T13:00:00Z', zero['id'], 'synthetic_uncommitted',
         effective='2020-12-20T13:10:00Z'))
     acknowledgement_checks(f, zero)

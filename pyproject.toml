@@ -14,6 +14,11 @@ package = false
 [tool.ruff]
 target-version = "py312"
 
+[tool.ruff.lint]
+# The checks build closures inside loops and call them within the same
+# iteration, which B023 cannot tell apart from a late-binding bug.
+extend-ignore = ["B023"]
+
 [tool.ty.environment]
 python-version = "3.12"
 # Tests and specs import the flat scripts in tools/ by module name.

@@ -1,7 +1,8 @@
 """Qualify exact custom graph pins using a completed synthetic preview job."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
 from native_read_transport import select_owned_inputs
 
 
@@ -21,8 +22,8 @@ def run_checks(query, manifest, job_id):
         assert query(f"SELECT count(*) FROM risk.{table} WHERE job_id='{job_id}';") == str(count), table
 
     catalog, tenant, workspace = (manifest[k] for k in ('catalogId', 'tenantId', 'workspaceId'))
-    inputs=select_owned_inputs(catalog,dict(id=job['context_id'],effective_on=job['input_business_on'],
-        known_at=job['input_known_at'],system_id=job['input_system_id'],timeline=job['input_timeline']))
+    inputs=select_owned_inputs(catalog,{"id": job['context_id'],"effective_on": job['input_business_on'],
+        "known_at": job['input_known_at'],"system_id": job['input_system_id'],"timeline": job['input_timeline']})
     def literal(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
 

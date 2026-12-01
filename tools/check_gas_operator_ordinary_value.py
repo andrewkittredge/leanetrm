@@ -2,15 +2,15 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
-from check_gas_operator_quantity_reconciliation import checks as native_checks
 from check_gas_operator_physical_value import market_inputs
-from check_lifecycle_economic_worker import children,worker_checks
+from check_gas_operator_quantity_reconciliation import checks as native_checks
+from check_lifecycle_economic_worker import children, worker_checks
 from check_reference_editing import main as native_main
-from gas_operator_browser_cases import seed,prepare,verify
+from gas_operator_browser_cases import prepare, seed, verify
 from gas_operator_physical_value_fixture import fixture
 from gas_operator_source_authority import _state
 
@@ -20,10 +20,10 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
     for zero in [False,True]:
         case=seed(query,manifest,call,capture,record,zero=zero)
         prepare(query,manifest,call,capture,record,case,zero=zero)
-        body=dict(implementation='gas_operator_quantity_reconciliation_v1',rootClaimId=case['rootClaimId'],
-            claims=case['claims'],consumptions=case['consumptions'],
-            cashout=dict(ordering='replay_original_settlement_publication_prefix_v1',adjustmentDueAt=None),
-            evidence='Synthetic explicit complete operator ordinary-use and zero correction')
+        body={'implementation': 'gas_operator_quantity_reconciliation_v1','rootClaimId': case['rootClaimId'],
+            'claims': case['claims'],'consumptions': case['consumptions'],
+            'cashout': {'ordering': 'replay_original_settlement_publication_prefix_v1','adjustmentDueAt': None},
+            'evidence': 'Synthetic explicit complete operator ordinary-use and zero correction'}
         literal="'"+json.dumps(body).replace("'","''")+"'::jsonb"
         context=capture('2020-12-23')
         outcome=json.loads(call(f"SELECT security.reconcile_gas_operator_quantities('{catalog}','{uuid4()}','{case['accountId']}',"

@@ -4,8 +4,8 @@ from uuid import uuid4
 
 
 def widget(kind, config, x, y):
-    return dict(id=str(uuid4()), kind=kind, config=config, board=dict(x=x, y=y, w=4, h=3),
-                morning=dict(section='prices_positions', order=x + y))
+    return {'id': str(uuid4()), 'kind': kind, 'config': config, 'board': {'x': x, 'y': y, 'w': 4, 'h': 3},
+                'morning': {'section': 'prices_positions', 'order': x + y}}
 
 
 def run_checks(url, query, browsers):
@@ -19,17 +19,17 @@ def run_checks(url, query, browsers):
     trader, other_browser = browsers
     for session in browsers:
         session.call('profile', {'profile': 'trader'})
-    layout = dict(version=1, arrangement='board', widgets=[
-        widget('latest_levels', dict(curves=['ng_henry_hub', 'power_ercot_north']), 0, 0),
-        widget('price_chart', dict(curve='ng_henry_hub', contractId=str(uuid4())), 4, 0),
-        widget('positions', dict(definitionId=str(uuid4())), 8, 0)])
+    layout = {'version': 1, 'arrangement': 'board', 'widgets': [
+        widget('latest_levels', {'curves': ['ng_henry_hub', 'power_ercot_north']}, 0, 0),
+        widget('price_chart', {'curve': 'ng_henry_hub', 'contractId': str(uuid4())}, 4, 0),
+        widget('positions', {'definitionId': str(uuid4())}, 8, 0)]}
     def save(session, body, request_id=None, expected=None, status=200):
-        return session.call('dashboard/layout', dict(requestId=request_id or str(uuid4()), layout=body, expectedVersion=expected), expected=status)
+        return session.call('dashboard/layout', {'requestId': request_id or str(uuid4()), 'layout': body, 'expectedVersion': expected}, expected=status)
     def refused(body, code='dashboard_layout'):
-        response = trader.call('dashboard/layout', dict(requestId=str(uuid4()), layout=body, expectedVersion=None), expected=422)
+        response = trader.call('dashboard/layout', {'requestId': str(uuid4()), 'layout': body, 'expectedVersion': None}, expected=422)
         return response['code'] == code
 
-    check('account starts without a dashboard', trader.call('dashboard/layout') == dict(version=None, layout=None))
+    check('account starts without a dashboard', trader.call('dashboard/layout') == {'version': None, 'layout': None})
     request_id = str(uuid4())
     saved = save(trader, layout, request_id)
     check('layout follows the account into another browser session', other_browser.call('dashboard/layout') == saved and saved['layout'] == layout)
@@ -50,11 +50,11 @@ def run_checks(url, query, browsers):
     unknown_field = deepcopy(layout); unknown_field['widgets'][0]['title'] = 'Gas'
     unknown_layout_field = {**layout, 'asOf': '2026-10-30'}
     duplicate_id = deepcopy(layout); duplicate_id['widgets'][1]['id'] = duplicate_id['widgets'][0]['id']
-    no_curves = deepcopy(layout); no_curves['widgets'][0]['config'] = dict(curves=[])
-    repeated_curve = deepcopy(layout); repeated_curve['widgets'][0]['config'] = dict(curves=['ng_henry_hub', 'ng_henry_hub'])
+    no_curves = deepcopy(layout); no_curves['widgets'][0]['config'] = {'curves': []}
+    repeated_curve = deepcopy(layout); repeated_curve['widgets'][0]['config'] = {'curves': ['ng_henry_hub', 'ng_henry_hub']}
     off_board = deepcopy(layout); off_board['widgets'][0]['board']['x'] = 12
-    crowded = {**layout, 'widgets': [widget('positions', dict(definitionId=str(uuid4())), i % 12, i // 12) for i in range(33)]}
-    oversize = {**layout, 'widgets': [widget('latest_levels', dict(curves=[f'oversize_curve_{n:02d}_' + 'x' * 46 for n in range(12)]), i % 12, i // 12) for i in range(32)]}
+    crowded = {**layout, 'widgets': [widget('positions', {'definitionId': str(uuid4())}, i % 12, i // 12) for i in range(33)]}
+    oversize = {**layout, 'widgets': [widget('latest_levels', {'curves': [f'oversize_curve_{n:02d}_' + 'x' * 46 for n in range(12)]}, i % 12, i // 12) for i in range(32)]}
     check('unknown kinds, sections, fields and oversize layouts are refused',
           all(refused(body) for body in [unknown_kind, unknown_section, unknown_field, unknown_layout_field, duplicate_id, no_curves, repeated_curve, off_board, crowded, oversize, {**layout, 'version': 2}, {**layout, 'arrangement': 'grid'}])
           and trader.call('dashboard/layout') == saved)

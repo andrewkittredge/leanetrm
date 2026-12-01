@@ -1,18 +1,19 @@
 """Independent immutable cash-record correction checks on the owned crude lifecycle."""
 import json
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
-from preview_client import PreviewClient, initial_frame
 from native_read_transport import select_context_inputs
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, booked):
     assert query("SELECT bool_and(scale(trading.crude_round_cash(x,2))<=2 AND trading.crude_round_cash(x,2)::ref_data.exact_number=y) FROM(VALUES(0.005::numeric,0::numeric),(-0.005,0),(0.015,0.02),(-0.015,-0.02)) AS cases(x,y);")=='t', 'Rounded cash must itself fit exact storage, without caller-side scale normalization'
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     frame=next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))
-    context=dict(snapshotId=frame['id'],convention='physical_crude_fixed_volume_v1',knowledgeMode='current')
+    context={"snapshotId": frame['id'],"convention": 'physical_crude_fixed_volume_v1',"knowledgeMode": 'current'}
     trade=booked['tradeId']
-    def read(ctx=context):return c.call('crude/operations/read',dict(context=ctx,tradeId=trade))
+    def read(ctx=context):return c.call('crude/operations/read',{"context": ctx,"tradeId": trade})
     def command(key,**fields):return dict(context=context,tradeId=trade,expectedRevision=1,expectedVersion=read()['version'],
         operationId=str(uuid4()),businessKey=key,profile='physical_crude_receipt_cash_v1',effectiveAt='2021-01-06T12:00:00Z',
         evidence='Synthetic correction of recorded cash evidence',**fields)
@@ -31,11 +32,11 @@ def run_checks(url, query, manifest, booked):
     owned=next(i for i in original['invoices'] if i['business_key']=='invoice-owned')
     onward=next(i for i in original['invoices'] if i['business_key']=='invoice-onward')
     part=command('reverse-owned-part',paymentId=payment['id'],reversalPolicy='crude_record_correction_v1')
-    for change in [dict(reversalPolicy=None),dict(paymentId=str(uuid4())),dict(amount='10000'),dict(effectiveAt='2021-01-04T12:00:00Z')]:
+    for change in [{"reversalPolicy": None},{"paymentId": str(uuid4())},{"amount": '10000'},{"effectiveAt": '2021-01-04T12:00:00Z'}]:
         c.call('crude/operations/payment/reverse',{**part,**change},expected=422)
     result=c.call('crude/operations/payment/reverse',part)
     assert c.call('crude/operations/payment/reverse',part)==result
-    assert c.call('crude/operations/status',dict(operationId=part['operationId']))==result
+    assert c.call('crude/operations/status',{"operationId": part['operationId']})==result
     same=c.call('crude/operations/payment/reverse',{**part,'operationId':str(uuid4())})
     assert same['unchanged'] and same['eventId']==result['eventId']
     c.call('crude/operations/payment/reverse',command('duplicate-target',paymentId=payment['id'],reversalPolicy='crude_record_correction_v1'),expected=422)
@@ -106,7 +107,7 @@ def run_checks(url, query, manifest, booked):
     # void/reissue with a still-active predecessor, not just integer cash.
     before_frame=initial_frame(c.call('workspace'),'2020-12-18')
     before={**context,'snapshotId':before_frame['id']}
-    terms=c.call('crude/editor',dict(context=before,tradeId=booked['tradeId']))['terms']
+    terms=c.call('crude/editor',{"context": before,"tradeId": booked['tradeId']})['terms']
     tiny=c.call('crude/book',{**terms,'operationId':str(uuid4()),'quantity':'1','fixedPrice':'0.01','handlingFee':None,'handlingFeeDirection':None,'feeCalendarPolicy':None,'handlingFeePaymentAt':None})
     trade=tiny['tradeId']
     receipts=[c.call('crude/operations/receipt',command('half-receipt-'+str(n),quantity='0.5',titleTransferred=True,disposition='owned_inventory',saleTradeId=None,saleRevision=None)) for n in range(2)]

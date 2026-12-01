@@ -16,7 +16,7 @@ def independent_calendar(query,manifest):
       INSERT INTO market_data.revision_periods VALUES('{source}','{definition}','2020-01-01','2022-01-01');
       UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{source}','{definition}');COMMIT;
     """)
-    return source,dict(revision=dict(catalogId=reference,revisionId=revision),code='synthetic_days')
+    return source,{'revision': {'catalogId': reference,'revisionId': revision},'code': 'synthetic_days'}
 
 
 def check_calendar_authority(query,manifest,source,statements):

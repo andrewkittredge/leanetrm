@@ -1,12 +1,11 @@
 """A transient calendar cut keeps exact knowledge across independent identity transactions."""
+import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
 from http.client import HTTPConnection
-import json
-import time
 from urllib.parse import urlsplit
-from uuid import uuid4
 
 from assistant_context import holding
 from preview_client import PreviewClient
@@ -151,7 +150,7 @@ def run_checks(url, query, manifest, psql, environment):
     with ThreadPoolExecutor(max_workers=len(viewers)) as pool:
         assert list(pool.map(strip,viewers))==[expected,expected]
     assert strip(viewers[0])==expected and int(query(count))==0
-    from check_workspace_as_of import open_tab, prepare, select, priced
+    from check_workspace_as_of import open_tab, prepare, priced, select
     tab=open_tab(viewers[0])
     for business_day in ('2020-12-17','2020-12-18','2020-12-17'):
         selected=prepare(tab,business_day)

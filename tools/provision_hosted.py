@@ -2,17 +2,16 @@
 """Prepare a fresh private pilot catalog, one-time owner invitation and page-assistant credential key files, or only the key
 files for an existing installation; never connect to a database."""
 import argparse
-from datetime import date
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import subprocess
+from datetime import date
+from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
-
 
 KEY_FILES = ('credential.key', 'credential-retry.key')
 
@@ -69,9 +68,9 @@ def prepare(origin, installation, tzdb, directory, collection=None, *, clock_pub
     if clock_publication is not None:
         request=directory/'clock-captures.json';captured=directory/'clock-captures.sql'
         request.write_text(json.dumps(dict(referenceCatalogId=r,referenceRevisionId=rr,**{'from':first,'to':last},clocks=[
-            dict(code='utc',kind='fixed_offset',fixedOffsetSeconds=0,ianaZone=None,tzdbVersion=None),
-            dict(code='pjm',kind='iana',fixedOffsetSeconds=None,ianaZone='America/New_York',tzdbVersion=tzdb),
-            dict(code='ercot',kind='iana',fixedOffsetSeconds=None,ianaZone='America/Chicago',tzdbVersion=tzdb)])))
+            {'code': 'utc','kind': 'fixed_offset','fixedOffsetSeconds': 0,'ianaZone': None,'tzdbVersion': None},
+            {'code': 'pjm','kind': 'iana','fixedOffsetSeconds': None,'ianaZone': 'America/New_York','tzdbVersion': tzdb},
+            {'code': 'ercot','kind': 'iana','fixedOffsetSeconds': None,'ianaZone': 'America/Chicago','tzdbVersion': tzdb}])))
         request.chmod(0o600)
         render(request,captured)
         captured.chmod(0o600)

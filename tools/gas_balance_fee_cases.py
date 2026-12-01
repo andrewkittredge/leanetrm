@@ -29,8 +29,8 @@ def role_checks(f):
         assert Decimal(first['contribution']) == sign * Decimal('2.88')
         assert (first['exactNumerator'], first['exactDenominator']) == (str(int(sign) * 72), '25')
         checkpoint(f, s.booked, s.book, exposure, sign * Decimal('6.48'), 1, label + ' determined separate cash')
-        s.command('fee_payment', dict(expectedVersion=s.read()['stateVersion'], feeId=first['feeId'], businessKey='synthetic_bank',
-            expectedRevision=0, paidAt='2020-12-20T11:05:00Z', amount=str(sign * Decimal('2.88')), evidence='Synthetic independent bank record'))
+        s.command('fee_payment', {'expectedVersion': s.read()['stateVersion'], 'feeId': first['feeId'], 'businessKey': 'synthetic_bank',
+            'expectedRevision': 0, 'paidAt': '2020-12-20T11:05:00Z', 'amount': str(sign * Decimal('2.88')), 'evidence': 'Synthetic independent bank record'})
         checkpoint(f, s.booked, s.book, exposure, sign * Decimal('3.6'), 1, label + ' paid independent cash')
         s.returned('450', '2020-12-20T12:00:00Z', 'synthetic_final')
         final = s.command('fee_determine', s.selection('2020-12-20T12:00:00Z', 'synthetic_final_fee'))

@@ -42,5 +42,5 @@ def stop_owned_groups(processes,grace_seconds=3):
     failures=[]
     for process in reversed(processes[:]):
         try:stop_owned_group(process,grace_seconds);processes.remove(process)
-        except Exception as error:failures.append(error)
+        except Exception as error:failures.append(error)  # noqa: BLE001 - the harness records any failure and reports it
     if failures:raise ExceptionGroup('Owned process cleanup is incomplete; retain its private files.',failures)

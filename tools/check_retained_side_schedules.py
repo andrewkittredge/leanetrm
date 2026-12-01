@@ -71,11 +71,11 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
         return json.dumps(dict(contract=name,**terms,**({'CalendarPolicy':selected} if generator_version=='whole_term_side_blocks_v3' else {})))
     def command(name,family='fixed'):
         selected=dict(requested_calendar,observation=requested_calendar['delivery']) if family=='floating' else requested_calendar
-        return dict(test=name,**({'terms':dict(memberships=[dict(side=dict(calendarPolicy=selected)) for _ in range(8)])}
+        return dict(test=name,**({'terms':{'memberships': [{'side': {'calendarPolicy': selected}} for _ in range(8)]}}
                                 if generator_version=='whole_term_side_blocks_v3' else {}))
     quantity=query(f"SELECT quantity_code FROM ref_data.quote_specifications WHERE(catalog_id,revision_id,code)=('{reference}','{revision}','test_gas_outright');")
-    unit=dict(revision=dict(catalogId=reference,revisionId=revision),code=quantity)
-    currency=dict(revision=dict(catalogId=reference,revisionId=revision),code='usd')
+    unit={'revision': {'catalogId': reference,'revisionId': revision},'code': quantity}
+    currency={'revision': {'catalogId': reference,'revisionId': revision},'code': 'usd'}
     request=str(uuid4())
     def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     def runtime(statement,actor='trader'):
@@ -85,23 +85,23 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
         runtime(f"SELECT security.resolve_operation_context('{catalog}','2021-01-01',NULL);")
         captured=json.loads(runtime(f"SELECT security.read_side_calendar('{reference}','{revision}','test_utc_every_day');"))
         policy,requested_calendar=calendar_terms(reference,revision,publication=captured['publication'])
-    header=dict(family='fixed',definitionRevisionId=manifest['revisionId'],referenceCatalogId=reference,referenceRevisionId=revision,
-        economicIdentity=identity('synthetic_schedule_check_v2'),pricingBindingIdentity='',schemaVersion='side_schedule_blocks_v2',generatorVersion=generator_version,
-        manifest='a'*64,rowCount=7,edgeCount=7,bindingCount=0,rootCount=2,portCount=0,gridCount=0)
+    header={'family': 'fixed','definitionRevisionId': manifest['revisionId'],'referenceCatalogId': reference,'referenceRevisionId': revision,
+        'economicIdentity': identity('synthetic_schedule_check_v2'),'pricingBindingIdentity': '','schemaVersion': 'side_schedule_blocks_v2','generatorVersion': generator_version,
+        'manifest': 'a'*64,'rowCount': 7,'edgeCount': 7,'bindingCount': 0,'rootCount': 2,'portCount': 0,'gridCount': 0}
     begin=f"SELECT security.begin_side_schedule('{catalog}','{request}',0,{literal(command('complete_literal_side'))},'BookTrade',NULL,NULL,{literal(header)});"
     schedule=runtime(begin)
     assert runtime(begin)==schedule, 'The same request must retain its original stage identity'
     def row(ordinal,operation,kind,role='intermediate',parameters=None):
-        return dict(ordinal=ordinal,key=f'logical/{ordinal}',role=role,operation=operation,version=1,outputKind=kind,
-            unit=unit if kind in ('quantity','price') else None,currency=currency if kind in ('price','money') else None,
-            quoteMultiplier='1' if kind=='price' else None,deliveryFrom='2021-01-01',deliveryTo='2021-02-01',interval=None,
-            observationFrom=None,observationTo=None,valueAt='2021-02-18T00:00:00Z',paymentOrdinal=0,
-            occurrenceKey=None,termsDigest=None,parameters=parameters or {})
-    rows=[row(0,'quantity_literal','quantity','source',dict(numerator='1',denominator='1')),
-        row(1,'constant_price','price','source',dict(numerator='3',denominator='1')),
-        row(2,'amount','money','contribution'),row(3,'discount','factor','source',dict(policy='context_required_v1')),
-        row(4,'pv','money'),row(5,'output_guard','money','root',dict(measure='present_value_v1',lifecycle='undue_payment_v1',pricePolicy='selected_context_v1',
-            averaging='none',firstFixingAt='none',paymentRule='explicit_payment_date_v1',unadjustedPayment='none')),
+        return {'ordinal': ordinal,'key': f'logical/{ordinal}','role': role,'operation': operation,'version': 1,'outputKind': kind,
+            'unit': unit if kind in ('quantity','price') else None,'currency': currency if kind in ('price','money') else None,
+            'quoteMultiplier': '1' if kind=='price' else None,'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','interval': None,
+            'observationFrom': None,'observationTo': None,'valueAt': '2021-02-18T00:00:00Z','paymentOrdinal': 0,
+            'occurrenceKey': None,'termsDigest': None,'parameters': parameters or {}}
+    rows=[row(0,'quantity_literal','quantity','source',{'numerator': '1','denominator': '1'}),
+        row(1,'constant_price','price','source',{'numerator': '3','denominator': '1'}),
+        row(2,'amount','money','contribution'),row(3,'discount','factor','source',{'policy': 'context_required_v1'}),
+        row(4,'pv','money'),row(5,'output_guard','money','root',{'measure': 'present_value_v1','lifecycle': 'undue_payment_v1','pricePolicy': 'selected_context_v1',
+            'averaging': 'none','firstFixingAt': 'none','paymentRule': 'explicit_payment_date_v1','unadjustedPayment': 'none'}),
         row(6,'sum','money','root')]
     rows[5]=dict(rows[5],occurrenceKey='synthetic_scalar_payment_v2',termsDigest='b'*64)
     def append_rows(values):return f"SELECT security.append_side_schedule_rows('{catalog}','{request}','{schedule}',{literal(values)});"
@@ -138,22 +138,27 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
     assert query(f"SELECT count(*) FROM trading.side_schedule_chunks WHERE schedule_id='{schedule}';")=='1', 'A verified content chunk must retain one resumable receipt'
     assert query(f"SELECT count(*) FROM trading.side_schedule_rows WHERE schedule_id='{schedule}';")=='7'
     assert runtime(f"SELECT count(*) FROM trading.side_schedule_rows WHERE schedule_id='{schedule}';")=='0', 'Staging must not be visible as business data'
-    changed=[dict(rows[1],parameters=dict(numerator='4',denominator='1'))]
+    changed=[dict(rows[1],parameters={'numerator': '4','denominator': '1'})]
     runtime(reject(append_rows(changed),'side_schedule_chunk_conflict'))
     runtime(reject(chunk.replace(payload,json.dumps(changed).replace("'","''")),'side_schedule_chunk_conflict'))
-    invalid=[dict(rows[1],parameters=dict(numerator='3',denominator='1',curve='invented'))]
+    invalid=[dict(rows[1],parameters={'numerator': '3','denominator': '1','curve': 'invented'})]
     invalid_statement=append_rows(invalid).replace('SELECT ','PERFORM ',1)
     runtime(f"DO $$BEGIN BEGIN {invalid_statement} RAISE EXCEPTION 'Accepted an unknown price parameter';"
         "EXCEPTION WHEN check_violation THEN NULL;WHEN raise_exception THEN "
         "IF SQLERRM<>'side_schedule_chunk_conflict' THEN RAISE;END IF;END;END$$;")
     seal=f"SELECT security.seal_side_schedule('{catalog}','{request}','{schedule}','{'a'*64}');"
     runtime(reject(seal,'side_schedule_incomplete'))
-    edges=[dict(target=t,port=p,ordinal=0,source=s,sequence=n) for n,(t,p,s) in enumerate([
+    edges=[{'target': t,'port': p,'ordinal': 0,'source': s,'sequence': n} for n,(t,p,s) in enumerate([
         (2,'quantity',0),(2,'price',1),(4,'amount',2),(4,'discount',3),(5,'amount',2),(5,'discounted',4),(6,'input',5)])]
     runtime(f"SELECT security.append_side_schedule_edges('{catalog}','{request}','{schedule}',{literal(edges)});")
-    roots=[dict(name='cash',row=2,measure='contractual_amount',sequence=0),dict(name='pv',row=6,measure='pv',sequence=1)]
+    roots=[{'name': 'cash','row': 2,'measure': 'contractual_amount','sequence': 0},{'name': 'pv','row': 6,'measure': 'pv','sequence': 1}]
     runtime(f"SELECT security.append_side_schedule_aux('{catalog}','{request}','{schedule}','roots',{literal(roots)});")
-    from check_booked_side_programs import append_program,check_literal_program,literal_program,install_stage_prerequisite
+    from check_booked_side_programs import (
+        append_program,
+        check_literal_program,
+        install_stage_prerequisite,
+        literal_program,
+    )
     runtime(reject(seal,'side_schedule_missing'))
     program=literal_program(header,rows,roots,version=program_version)
     check_literal_program(runtime,query,catalog,request,schedule,program,reject)
@@ -189,7 +194,7 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
         assert query(f"SELECT count(*) FROM trading.side_schedule_programs WHERE schedule_id='{identifier}';")=='0', \
             'Invalid structure or a typed seal failure must roll back the executable insert'
     if generator_version=='whole_term_side_blocks_v3':
-        expected=[dict(ordinal=0,deliveryFrom='2021-01-01',deliveryTo='2021-02-01',paymentAt='2021-02-18T00:00:00Z',paymentRule='explicit_payment_date_v1',unadjustedPayment='none')]
+        expected=[{'ordinal': 0,'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','paymentAt': '2021-02-18T00:00:00Z','paymentRule': 'explicit_payment_date_v1','unadjustedPayment': 'none'}]
         query(f"SELECT trading.require_side_payment_dates('{catalog}','{schedule}',{literal(expected)});")
         shifted=[dict(r,valueAt='2021-02-19T00:00:00Z') for r in rows]
         shifted_operation,shifted_schedule=complete_program_fixture('synthetic_shifted_payment_day',shifted,roots)
@@ -197,8 +202,8 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
         runtime(append_program(catalog,shifted_operation,shifted_schedule,json.dumps(shifted_program,separators=(',',':'))))
         runtime(f"SELECT security.seal_side_schedule('{catalog}','{shifted_operation}','{shifted_schedule}','{'a'*64}');")
         query(reject(f"SELECT trading.require_side_payment_dates('{catalog}','{shifted_schedule}',{literal(expected)});",'side_schedule_payment_date'))
-        for name,changes in [('anchor',dict(unadjustedPayment='2021-02-17')),
-                             ('convention',dict(paymentRule='["payment_rule","monthly_payment_date_rules_v1",1,1,18,null,1,null,4,null]',unadjustedPayment='2021-02-18'))]:
+        for name,changes in [('anchor',{'unadjustedPayment': '2021-02-17'}),
+                             ('convention',{'paymentRule': '["payment_rule","monthly_payment_date_rules_v1",1,1,18,null,1,null,4,null]','unadjustedPayment': '2021-02-18'})]:
             changed=[dict(r,parameters={**r['parameters'],**changes}) if r['operation']=='output_guard' else r for r in rows]
             label='synthetic_forged_payment_'+name
             forged_operation,forged_schedule=complete_program_fixture(label,changed,roots)
@@ -212,14 +217,14 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
     unreadable_program('synthetic_empty_program_root',rows,[dict(r,name='') if r['name']=='cash' else r for r in roots])
     unreadable_program('synthetic_empty_program_measure',rows,[dict(r,measure='') if r['name']=='cash' else r for r in roots])
     unreadable_program('synthetic_duplicate_program_pv',rows,[dict(r,measure='pv') for r in roots])
-    unreadable_program('synthetic_orphan_program_row',rows+[row(7,'quantity_literal','quantity','source',dict(numerator='1',denominator='1'))],roots)
-    unreadable_program('synthetic_unguarded_program_source',rows+[row(7,'discount','factor','source',dict(policy='context_required_v1'))],
-        roots+[dict(name='unconsumed_factor',row=7,measure='factor',sequence=2)])
-    incomplete,incomplete_id=stage_graph('synthetic_incomplete_executable')
+    unreadable_program('synthetic_orphan_program_row',rows+[row(7,'quantity_literal','quantity','source',{'numerator': '1','denominator': '1'})],roots)
+    unreadable_program('synthetic_unguarded_program_source',rows+[row(7,'discount','factor','source',{'policy': 'context_required_v1'})],
+        roots+[{'name': 'unconsumed_factor','row': 7,'measure': 'factor','sequence': 2}])
+    _incomplete,incomplete_id=stage_graph('synthetic_incomplete_executable')
     incomplete_request=query(f"SELECT request_id FROM trading.side_schedules WHERE id='{incomplete_id}';")
     content=query(f"SELECT trading.side_program_document('{catalog}','{incomplete_id}')::text;")
     runtime(reject(append_program(catalog,incomplete_request,incomplete_id,content),'side_schedule_program'))
-    bad_source=[dict(r,operation='price_lookup',parameters=dict(selection='interval_attribute_lookup_v1')) if r['ordinal']==1 else r for r in rows]
+    bad_source=[dict(r,operation='price_lookup',parameters={'selection': 'interval_attribute_lookup_v1'}) if r['ordinal']==1 else r for r in rows]
     unreadable_program('synthetic_atomic_program_source_failure',bad_source,roots,code='side_schedule_sources')
     from concurrent.futures import ThreadPoolExecutor
     for conflicting in (False,True):
@@ -245,9 +250,9 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
     clock=query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{reference}','{revision}') AND kind='fixed_offset' AND fixed_offset_seconds=0 ORDER BY code LIMIT 1;")
     assert clock, 'The synthetic block fixture requires one exact UTC clock'
     day=int(query("SELECT DATE '2021-01-01'-DATE '0001-01-01';"))
-    grid=dict(ordinal=0,key='delivery/2021-01',clock=dict(revision=dict(catalogId=reference,revisionId=revision),code=clock),
-        month='2021-01-01',firstRowOrdinal=0,origin='2021-01-01T00:00:00Z',stepTicks=36000000000,axisCount=4,
-        selection=[0,1,2,3],lengths=[1,1,1,1],operatingDays=[day]*4,localMinutes=[0,60,120,180],occurrences=[1]*4)
+    grid={'ordinal': 0,'key': 'delivery/2021-01','clock': {'revision': {'catalogId': reference,'revisionId': revision},'code': clock},
+        'month': '2021-01-01','firstRowOrdinal': 0,'origin': '2021-01-01T00:00:00Z','stepTicks': 36000000000,'axisCount': 4,
+        'selection': [0,1,2,3],'lengths': [1,1,1,1],'operatingDays': [day]*4,'localMinutes': [0,60,120,180],'occurrences': [1]*4}
     unreadable_program('synthetic_unused_program_grid',rows,roots,[grid])
     grid_append=f"SELECT security.append_side_schedule_grids('{catalog}','{request}','{schedule}',{literal([grid])});"
     runtime(vector(grid_append));runtime(vector(grid_append))
@@ -298,14 +303,14 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
     wrong_unit=[dict(r,unit=dict(unit,code='test_power_quantity')) if r['ordinal']==0 else r for r in rows]
     reject_graph('synthetic_incompatible_amount_unit_v1',wrong_unit,edges,'side_schedule_ports')
     duplicate,duplicate_id=stage_graph('synthetic_conflicting_batch_v1')
-    conflicting=[rows[0],dict(rows[0],parameters=dict(numerator='2',denominator='1'))]
+    conflicting=[rows[0],dict(rows[0],parameters={'numerator': '2','denominator': '1'})]
     runtime(reject(duplicate(append_rows(conflicting)),'side_schedule_chunk_conflict'))
     assert query(f"SELECT count(*) FROM trading.side_schedule_rows WHERE schedule_id='{duplicate_id}';")=='0', \
         'Conflicting facts inside one batch must roll back every inserted row'
     extra,extra_id=stage_graph('synthetic_unused_binding_key_v1')
     runtime(extra(append_rows(rows)))
-    binding=dict(row_ordinal=1,port='index',kind='index',reference_catalog_id=reference,
-        reference_revision_id=revision,index_code='test_price',sequence_ordinal=0)
+    binding={'row_ordinal': 1,'port': 'index','kind': 'index','reference_catalog_id': reference,
+        'reference_revision_id': revision,'index_code': 'test_price','sequence_ordinal': 0}
     def append_binding(value):return extra(f"SELECT security.append_side_schedule_aux('{catalog}','{request}','{schedule}','bindings',{literal([value])});")
     runtime(append_binding(binding))
     ambiguous=dict(binding,port='another_index',sequence_ordinal=1,location_code='test_hub_a')
@@ -325,25 +330,25 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
           AND f.observation_to-f.observation_from>1 AND q.multiplier=1 LIMIT 1;
     """))
     selected=['reference',['reference_revision',reference,revision],fixing['index_code']]
-    selection=json.dumps(dict(contract='price_settlement_selection_v1',CurveTargetIndex=selected,Mode=1,
-        ProjectionPolicy=None,SelectedIndex=selected),separators=(',',':'))
+    selection=json.dumps({'contract': 'price_settlement_selection_v1','CurveTargetIndex': selected,'Mode': 1,
+        'ProjectionPolicy': None,'SelectedIndex': selected},separators=(',',':'))
     lookup_rows=[dict(r,unit=dict(unit,code=fixing['quantity']) if r['outputKind'] in ('price','quantity') else None,
         currency=dict(currency,code=fixing['currency']) if r['outputKind'] in ('price','money') else None) for r in rows]
-    lookup_rows[1]=dict(lookup_rows[1],operation='price_lookup',parameters=dict(selection=selection),
+    lookup_rows[1]=dict(lookup_rows[1],operation='price_lookup',parameters={'selection': selection},
         observationFrom=fixing['observation_from'],observationTo=fixing['observation_to'])
-    bindings=[dict(row_ordinal=1,port='market',kind='contract_price',source_catalog_id=catalog,
-        definition_revision_id=fixing['revision_id'],curve_code=fixing['curve'],contract_id=fixing['contract'],sequence_ordinal=0),
-        dict(row_ordinal=1,port='index',kind='index',reference_catalog_id=reference,reference_revision_id=revision,index_code=fixing['index_code'],sequence_ordinal=1),
-        dict(row_ordinal=1,port='quote',kind='quote',reference_catalog_id=reference,reference_revision_id=revision,quote_code=fixing['quote_code'],sequence_ordinal=2),
-        dict(row_ordinal=1,port='fixing',kind='index_fixing',reference_catalog_id=reference,reference_revision_id=revision,
-            source_code=fixing['source_code'],source_catalog_id=catalog,definition_revision_id=fixing['revision_id'],series_id=fixing['series_id'],
-            fixing_index_code=fixing['index_code'],fixing_from=fixing['observation_from'],fixing_to=fixing['observation_to'],
-            quote_code=fixing['quote_code'],coordinate='published_index_observations_v1',sequence_ordinal=3)]
+    bindings=[{'row_ordinal': 1,'port': 'market','kind': 'contract_price','source_catalog_id': catalog,
+        'definition_revision_id': fixing['revision_id'],'curve_code': fixing['curve'],'contract_id': fixing['contract'],'sequence_ordinal': 0},
+        {'row_ordinal': 1,'port': 'index','kind': 'index','reference_catalog_id': reference,'reference_revision_id': revision,'index_code': fixing['index_code'],'sequence_ordinal': 1},
+        {'row_ordinal': 1,'port': 'quote','kind': 'quote','reference_catalog_id': reference,'reference_revision_id': revision,'quote_code': fixing['quote_code'],'sequence_ordinal': 2},
+        {'row_ordinal': 1,'port': 'fixing','kind': 'index_fixing','reference_catalog_id': reference,'reference_revision_id': revision,
+            'source_code': fixing['source_code'],'source_catalog_id': catalog,'definition_revision_id': fixing['revision_id'],'series_id': fixing['series_id'],
+            'fixing_index_code': fixing['index_code'],'fixing_from': fixing['observation_from'],'fixing_to': fixing['observation_to'],
+            'quote_code': fixing['quote_code'],'coordinate': 'published_index_observations_v1','sequence_ordinal': 3}]
     for mismatch in (False,True):
         scoped,scoped_schedule=stage_graph('synthetic_fixing_window_'+str(mismatch),family='floating',bindingCount=4)
         proposed=[dict(r) for r in lookup_rows]
         if mismatch:
-            from datetime import date,timedelta
+            from datetime import date, timedelta
             proposed[1]['observationFrom']=(date.fromisoformat(fixing['observation_from'])+timedelta(days=1)).isoformat()
         runtime(scoped(append_rows(proposed)))
         runtime(scoped(f"SELECT security.append_side_schedule_edges('{catalog}','{request}','{schedule}',{literal(edges)});"))
@@ -378,8 +383,8 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
     print('PASS dated source sealing refuses coherent bytes with absent fixing or obsolete first-fixing timestamp',flush=True)
     for mismatched in (False,True):
         operation=str(uuid4());name='synthetic_quantity_subselection_'+str(mismatched)
-        output_roots=roots+[dict(name='quantity',row=0,measure='schedule_quantity',sequence=2)]
-        links=[dict(target=1,port='synthetic_energy/0',source=0,output='quantity')]
+        output_roots=roots+[{'name': 'quantity','row': 0,'measure': 'schedule_quantity','sequence': 2}]
+        links=[{'target': 1,'port': 'synthetic_energy/0','source': 0,'output': 'quantity'}]
         target_grid=dict(grid,origin='2021-01-01T05:00:00Z' if mismatched else '2021-01-01T01:00:00Z',
             firstRowOrdinal=1,axisCount=2,selection=[0,1],lengths=[1,1],operatingDays=[day]*2,
             localMinutes=[300,360] if mismatched else [60,120],occurrences=[1,1])
@@ -393,16 +398,16 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
             write('append_side_schedule_grids',[geometry])
             proposed_rows=[dict(r) for r in vector_rows]
             if slot:
-                proposed_rows[0]=dict(proposed_rows[0],operation='quantity_input',parameters=dict(stage='declared_port_v1'))
-                write('append_side_schedule_aux','ports',[dict(name='synthetic_energy/0',slot=dict(role=1,ordinal=0),kind='quantity',unit=unit,shapeIdentity='synthetic_full_geometry_v2',sequence=0)])
+                proposed_rows[0]=dict(proposed_rows[0],operation='quantity_input',parameters={'stage': 'declared_port_v1'})
+                write('append_side_schedule_aux','ports',[{'name': 'synthetic_energy/0','slot': {'role': 1,'ordinal': 0},'kind': 'quantity','unit': unit,'shapeIdentity': 'synthetic_full_geometry_v2','sequence': 0}])
             write('append_side_schedule_rows',proposed_rows);write('append_side_schedule_edges',edges)
             if slot:
-                write('append_side_schedule_aux','bindings',[dict(row_ordinal=0,port='quantity',kind='sibling_quantity',
-                    reference_catalog_id=reference,reference_revision_id=revision,quantity_code=quantity,
-                    coordinate='synthetic_energy/0',position=0,sequence_ordinal=0)])
+                write('append_side_schedule_aux','bindings',[{'row_ordinal': 0,'port': 'quantity','kind': 'sibling_quantity',
+                    'reference_catalog_id': reference,'reference_revision_id': revision,'quantity_code': quantity,
+                    'coordinate': 'synthetic_energy/0','position': 0,'sequence_ordinal': 0}])
             write('append_side_schedule_aux','roots',output_roots)
-            write('append_side_schedule_outputs','sets',[dict(name='quantity',unit=unit,shapeIdentity='synthetic_full_geometry_v2')])
-            write('append_side_schedule_outputs','members',[dict(set='quantity',root='quantity')])
+            write('append_side_schedule_outputs','sets',[{'name': 'quantity','unit': unit,'shapeIdentity': 'synthetic_full_geometry_v2'}])
+            write('append_side_schedule_outputs','members',[{'set': 'quantity','root': 'quantity'}])
             install_stage_prerequisite(runtime,query,catalog,operation,identifier)
             runtime(f"SELECT security.seal_side_schedule('{catalog}','{operation}','{identifier}','{'a'*64}');")
         composition=f"SELECT security.seal_side_schedule_request('{catalog}','{operation}',{literal(links)});"
@@ -432,28 +437,28 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
                     if value.get('grid') is not None:value['grid']=ordinal
                     if r['ordinal']==6:value['role']='intermediate'
                     if slot and r['ordinal']==0:
-                        value.update(operation='quantity_input',parameters=dict(stage='declared_port_v1'))
+                        value.update(operation='quantity_input',parameters={'stage': 'declared_port_v1'})
                     values.append(value)
                 for e in edges:connections.append(dict(e,target=base+e['target'],source=base+e['source'],sequence=len(connections)))
-                named.extend([dict(name=f'cash/{ordinal}',row=base+2,measure='contractual_amount',sequence=len(named)),
-                    dict(name=f'quantity/{ordinal}',row=base,measure='schedule_quantity',sequence=len(named)+1)])
-                sources.append(dict(set='quantity',root=f'quantity/{ordinal}'))
+                named.extend([{'name': f'cash/{ordinal}','row': base+2,'measure': 'contractual_amount','sequence': len(named)},
+                    {'name': f'quantity/{ordinal}','row': base,'measure': 'schedule_quantity','sequence': len(named)+1}])
+                sources.append({'set': 'quantity','root': f'quantity/{ordinal}'})
             values.append(dict(row(7*count,'sum','money','root'),key='pv'))
             for ordinal in range(count):
-                connections.append(dict(target=7*count,port='input',ordinal=ordinal,source=7*ordinal+6,sequence=len(connections)))
-            named.append(dict(name='pv',row=7*count,measure='pv',sequence=len(named)))
+                connections.append({'target': 7*count,'port': 'input','ordinal': ordinal,'source': 7*ordinal+6,'sequence': len(connections)})
+            named.append({'name': 'pv','row': 7*count,'measure': 'pv','sequence': len(named)})
             write('append_side_schedule_grids',[dict(g,ordinal=n,key=f'geometry/{n}') for n,g in enumerate(geometries)])
-            if slot:write('append_side_schedule_aux','ports',[dict(name=port,slot=dict(role=1,ordinal=0),kind='quantity',unit=unit,shapeIdentity='synthetic_full_geometry_v2',sequence=0)])
+            if slot:write('append_side_schedule_aux','ports',[{'name': port,'slot': {'role': 1,'ordinal': 0},'kind': 'quantity','unit': unit,'shapeIdentity': 'synthetic_full_geometry_v2','sequence': 0}])
             write('append_side_schedule_rows',values);write('append_side_schedule_edges',connections)
-            if slot:write('append_side_schedule_aux','bindings',[dict(row_ordinal=7*n,port='quantity',kind='sibling_quantity',
-                reference_catalog_id=reference,reference_revision_id=revision,quantity_code=quantity,
-                coordinate=port,position=0,sequence_ordinal=n) for n in range(count)])
+            if slot:write('append_side_schedule_aux','bindings',[{'row_ordinal': 7*n,'port': 'quantity','kind': 'sibling_quantity',
+                'reference_catalog_id': reference,'reference_revision_id': revision,'quantity_code': quantity,
+                'coordinate': port,'position': 0,'sequence_ordinal': n} for n in range(count)])
             write('append_side_schedule_aux','roots',named)
-            write('append_side_schedule_outputs','sets',[dict(name='quantity',unit=unit,shapeIdentity='synthetic_full_geometry_v2')])
+            write('append_side_schedule_outputs','sets',[{'name': 'quantity','unit': unit,'shapeIdentity': 'synthetic_full_geometry_v2'}])
             write('append_side_schedule_outputs','members',sources)
             install_stage_prerequisite(runtime,query,catalog,operation,identifier)
             runtime(f"SELECT security.seal_side_schedule('{catalog}','{operation}','{identifier}','{'a'*64}');")
-        composition=f"SELECT security.seal_side_schedule_request('{catalog}','{operation}',{literal([dict(target=1,port=port,source=0,output='quantity')])});"
+        composition=f"SELECT security.seal_side_schedule_request('{catalog}','{operation}',{literal([{'target': 1,'port': port,'source': 0,'output': 'quantity'}])});"
         runtime(reject(composition,'side_schedule_ports') if refused else composition)
     first=dict(grid,axisCount=2,selection=[0,1],lengths=[1,1],operatingDays=[day]*2,localMinutes=[0,60],occurrences=[1,1])
     second=dict(first,origin='2021-01-01T02:00:00Z',firstRowOrdinal=2,localMinutes=[120,180])
@@ -474,6 +479,7 @@ def run_stage_checks(query, manifest, *, generator_version='whole_term_side_bloc
 def run_temporal_checks(url,query,manifest):
     """A shared fixed Side does not inherit an unrelated curve's validity start."""
     from uuid import uuid4
+
     from preview_client import PreviewClient
     from preview_fixture import trade_booking
     client=PreviewClient(url);client.bootstrap();client.call('profile',{'profile':'trader'})
@@ -482,14 +488,14 @@ def run_temporal_checks(url,query,manifest):
     earlier=next(f for f in frames if f['at'].startswith('2020-12-15'))
     from check_booked_side_programs import capture_context
     before_programs=capture_context(query,manifest,'2020-12-18')
-    def context(frame):return dict(snapshotId=frame['id'],knowledgeMode='current',convention='independent_side_financial_swap_v2')
+    def context(frame):return {'snapshotId': frame['id'],'knowledgeMode': 'current','convention': 'independent_side_financial_swap_v2'}
     catalog=client.call('swaps/catalog',context(later))
     primary=next(i for i in catalog['indices'] if i['curve']=='base_forward')
     secondary=next(i for i in catalog['indices'] if i['curve']=='daily_gas')
     earlier_catalog=client.call('swaps/catalog',context(earlier))
     assert any(i['definitionRevisionId']==primary['definitionRevisionId'] and i['curve']==primary['curve'] for i in earlier_catalog['indices'])
     assert not any(i['definitionRevisionId']==secondary['definitionRevisionId'] for i in earlier_catalog['indices'])
-    payment=dict(frequency='monthly',rule='days_after_period_end',days=18,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    payment={'frequency': 'monthly','rule': 'days_after_period_end','days': 18,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     def checked_booking(body):
         signature='security.read_swap_publication(uuid,uuid,uuid)'
         original=query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -509,10 +515,10 @@ def run_temporal_checks(url,query,manifest):
         return result
     booking_inputs={}
     def book(frame,index,daily):
-        floating=dict(calendarPolicy=all_dates_policy(observation=True),settlement=dict(mode='curve_target',index=None,projectionPolicy=None),curve=index['curve'],index=index['index'],currency=index['currencyCode'],deliveryFrom='2021-01-01',deliveryTo='2021-02-01',paymentSchedule=payment,resetFrequency='daily' if daily else 'monthly',averagingMethod='arithmetic' if daily else 'none',spread='0')
+        floating={'calendarPolicy': all_dates_policy(observation=True),'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None},'curve': index['curve'],'index': index['index'],'currency': index['currencyCode'],'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','paymentSchedule': payment,'resetFrequency': 'daily' if daily else 'monthly','averagingMethod': 'arithmetic' if daily else 'none','spread': '0'}
         body={**context(frame),**trade_booking(), 'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],
             'definitionRevisionId':index['definitionRevisionId'],'commodity':index['commodity'],'quantity':'10','fixedCoefficient':'-1','discounting':False,
-            'fixed':dict(calendarPolicy=all_dates_policy(observation=False),price='3',currency=index['currencyCode'],deliveryFrom='2021-01-01',deliveryTo='2021-02-01',paymentSchedule=payment),'floating':floating}
+            'fixed':{'calendarPolicy': all_dates_policy(observation=False),'price': '3','currency': index['currencyCode'],'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','paymentSchedule': payment},'floating':floating}
         result=checked_booking(body);booking_inputs[result['tradeId']]=body
         return result
     first=book(later,secondary,True)
@@ -520,42 +526,42 @@ def run_temporal_checks(url,query,manifest):
     specification=next(q['specification'] for q in primary['quantityChoices'] if q['specification']['code']==primary['quantityCode'])
     fixed_periods=[];floating_periods=[]
     for start,end,amount,price in (('2021-01-01','2021-02-01','10','3'),('2021-02-01','2021-03-01','20','4')):
-        fixed_periods.append(dict(amount=amount,floating=None,fixed=dict(price=price,currency=primary['currencyCode'],deliveryFrom=start,deliveryTo=end,paymentSchedule=payment)))
-        floating_periods.append(dict(amount=str(int(amount)*3//2),fixed=None,floating=dict(settlement=dict(mode='curve_target',index=None,projectionPolicy=None),
-            curve=primary['curve'],index=primary['index'],currency=primary['currencyCode'],deliveryFrom=start,deliveryTo=end,
-            paymentSchedule=payment,resetFrequency='monthly',averagingMethod='none',spread='0')))
+        fixed_periods.append({'amount': amount,'floating': None,'fixed': {'price': price,'currency': primary['currencyCode'],'deliveryFrom': start,'deliveryTo': end,'paymentSchedule': payment}})
+        floating_periods.append({'amount': str(int(amount)*3//2),'fixed': None,'floating': {'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None},
+            'curve': primary['curve'],'index': primary['index'],'currency': primary['currencyCode'],'deliveryFrom': start,'deliveryTo': end,
+            'paymentSchedule': payment,'resetFrequency': 'monthly','averagingMethod': 'none','spread': '0'}})
     def schedule_side(periods):
-        return dict(calendarPolicy=all_dates_policy(observation=periods[0]['floating'] is not None),basis='period_total',quantity=specification,amount=None,allocation=None,
-                    priceApplication='period_average_times_quantity_v1',power=None,periods=periods)
+        return {'calendarPolicy': all_dates_policy(observation=periods[0]['floating'] is not None),'basis': 'period_total','quantity': specification,'amount': None,'allocation': None,
+                    'priceApplication': 'period_average_times_quantity_v1','power': None,'periods': periods}
     whole=checked_booking({**context(later),**trade_booking(),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],
         'definitionRevisionId':primary['definitionRevisionId'],'commodity':primary['commodity'],'quantity':None,'fixedCoefficient':None,
         'discounting':False,'fixed':None,'floating':None,'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-        'scheduled':dict(implementation='whole_term_scheduled_financial_swap_v1',first=schedule_side(fixed_periods),second=schedule_side(floating_periods))})
+        'scheduled':{'implementation': 'whole_term_scheduled_financial_swap_v1','first': schedule_side(fixed_periods),'second': schedule_side(floating_periods)}})
     power=next(i for i in catalog['indices'] if i['curve']=='local_power_all_in' and i['definitionRevisionId']==primary['definitionRevisionId'])
     def factor_side(index,amount,basis):
-        return dict(calendarPolicy=all_dates_policy(observation=True),basis=basis,quantity=next(q['specification'] for q in index['quantityChoices'] if q['specification']['code']==index['quantityCode']),
-            amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,
-            periods=[dict(amount=amount,fixed=None,floating=dict(settlement=dict(mode='curve_target',index=None,projectionPolicy=None),
-                curve=index['curve'],index=index['index'],currency=index['currencyCode'],deliveryFrom='2021-01-01',deliveryTo='2021-02-01',
-                paymentSchedule=payment,resetFrequency='monthly',averagingMethod='none',spread='0'))])
+        return {'calendarPolicy': all_dates_policy(observation=True),'basis': basis,'quantity': next(q['specification'] for q in index['quantityChoices'] if q['specification']['code']==index['quantityCode']),
+            'amount': None,'allocation': None,'priceApplication': 'period_average_times_quantity_v1','power': None,
+            'periods': [{'amount': amount,'fixed': None,'floating': {'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None},
+                'curve': index['curve'],'index': index['index'],'currency': index['currencyCode'],'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01',
+                'paymentSchedule': payment,'resetFrequency': 'monthly','averagingMethod': 'none','spread': '0'}}]}
     factor_first=factor_side(power,'10','period_total');factor_second=factor_side(primary,None,catalog['factorOptions']['quantityBasis'])
     # 0.075 therm/kWh equals 7.5 MMBtu/MWh: both selected factor units differ from native units.
     factor_reference=factor_first['quantity']['revision']
     def factor_quantity(native,unit):
         code=query(f"SELECT q.code FROM ref_data.quantity_specifications q JOIN ref_data.quantity_specifications n ON(n.catalog_id,n.revision_id,n.commodity_code,n.basis_code)=(q.catalog_id,q.revision_id,q.commodity_code,q.basis_code) WHERE(q.catalog_id,q.revision_id,n.code,q.unit_code)=('{factor_reference['catalogId']}','{factor_reference['revisionId']}','{native['code']}','{unit}');")
         assert code and '\n' not in code
-        return dict(revision=factor_reference,code=code)
+        return {'revision': factor_reference,'code': code}
     denominator=factor_quantity(factor_first['quantity'],'kilowatt_hour')
     numerator=factor_quantity(factor_second['quantity'],'therm_it')
     factor=checked_booking({**context(later),**trade_booking(),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],
         'definitionRevisionId':primary['definitionRevisionId'],'commodity':power['commodity'],'quantity':None,'fixedCoefficient':None,
         'discounting':False,'fixed':None,'floating':None,'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-        'scheduled':dict(implementation=catalog['factorOptions']['swapImplementation'],first=factor_first,second=factor_second,
-            factor=dict(denominatorQuantity=denominator,numeratorQuantity=numerator,value='0.075',
-                implementation=catalog['factorOptions']['factorImplementation'],unitConversionImplementation=catalog['factorOptions']['unitConversionImplementation']))})
+        'scheduled':{'implementation': catalog['factorOptions']['swapImplementation'],'first': factor_first,'second': factor_second,
+            'factor': {'denominatorQuantity': denominator,'numeratorQuantity': numerator,'value': '0.075',
+                'implementation': catalog['factorOptions']['factorImplementation'],'unitConversionImplementation': catalog['factorOptions']['unitConversionImplementation']}}})
     side=query(f"SELECT count(DISTINCT fixed_side_id) FROM trading.swap_instruments WHERE instrument_id IN('{first['instrumentId']}','{second['instrumentId']}');")
     assert side=='1','The identical fixed Side must remain shared across independent floating markets'
-    editor=client.call('swaps/editor',dict(context=context(earlier),tradeId=second['tradeId'],revision=None))
+    editor=client.call('swaps/editor',{'context': context(earlier),'tradeId': second['tradeId'],'revision': None})
     assert editor['valuation']['presentValue'] is not None,'The earlier effective trade must read its shared complete retained graph'
     print('PASS retained schedule temporal reuse: a later-first shared Side reads under the earlier independent market boundary',flush=True)
     from check_side_schedule_inspection import check_swap
@@ -563,8 +569,8 @@ def run_temporal_checks(url,query,manifest):
     check_swap(client,later,factor,'heat_rate')
     from check_side_schedule_inspection import check_swap_head
     check_swap_head(client,query,manifest,later,second,booking_inputs[second['tradeId']])
-    return [dict(instrumentId=first['instrumentId'],asOf=later['at'],fixedUnitPv='3'),
-            dict(instrumentId=second['instrumentId'],asOf=earlier['at'],fixedUnitPv='3'),
-            dict(instrumentId=whole['instrumentId'],asOf=later['at'],minimumPayments=2,secondRatio='3/2'),
-            dict(instrumentId=factor['instrumentId'],asOf=later['at'],secondRatio='15/2',factorValue='0.075',factorNumerator=numerator['code'],factorDenominator=denominator['code'],
-                firstUnit=power['quantityCode'],secondUnit=primary['quantityCode'])],before_programs
+    return [{'instrumentId': first['instrumentId'],'asOf': later['at'],'fixedUnitPv': '3'},
+            {'instrumentId': second['instrumentId'],'asOf': earlier['at'],'fixedUnitPv': '3'},
+            {'instrumentId': whole['instrumentId'],'asOf': later['at'],'minimumPayments': 2,'secondRatio': '3/2'},
+            {'instrumentId': factor['instrumentId'],'asOf': later['at'],'secondRatio': '15/2','factorValue': '0.075','factorNumerator': numerator['code'],'factorDenominator': denominator['code'],
+                'firstUnit': power['quantityCode'],'secondUnit': primary['quantityCode']}],before_programs

@@ -1,7 +1,8 @@
 """Exact native quantity admission preserves the managed numerical contract."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from synthetic_schedule_stage import copy_stage
 
@@ -29,7 +30,7 @@ def run_checks(query, manifest, request):
               FROM ref_data.quantity_specifications WHERE(catalog_id,revision_id,code)=('{rc}','{rr}','{code}');
              INSERT INTO ref_data.unit_conversions SELECT catalog_id,revision_id,'synthetic_thirds_unit',unit_code,dimension_code,1,3
               FROM ref_data.quantity_specifications WHERE(catalog_id,revision_id,code)=('{rc}','{rr}','{code}');"""
-            shape=[dict(relativeNumerator='1',relativeDenominator='1',periods=[dict(numerator=str(n),denominator='3') for n in (1,2)]) for _ in range(2)]
+            shape=[{'relativeNumerator': '1','relativeDenominator': '1','periods': [{'numerator': str(n),'denominator': '3'} for n in (1,2)]} for _ in range(2)]
             call=f"security.require_dated_quantities('{catalog}','{operation}',{literal(native)},{literal(shape)},1)"
         else:
             prefix+=f"""INSERT INTO ref_data.units SELECT '{rc}','{rr}','synthetic_ratio_'||i,'r',q.dimension_code

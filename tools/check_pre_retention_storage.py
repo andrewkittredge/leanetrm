@@ -3,8 +3,8 @@
 Positive post-retention bookings run through the managed API. A separate native
 check proves that an otherwise valid raw booking cannot commit without schedules.
 """
-from contextlib import contextmanager
 import subprocess
+from contextlib import contextmanager
 from uuid import uuid4
 
 
@@ -14,7 +14,7 @@ def database(query, psql, environment, root, statements, *, before=125):
     target=[str(value) for value in psql];target[target.index('-d')+1]=name
     def sql(statement):
         result=subprocess.run(target,input=statement,text=True,capture_output=True,
-            env=environment,cwd=root,timeout=30)
+            env=environment,cwd=root,timeout=30, check=False)
         if result.returncode:raise RuntimeError(result.stderr)
         return result.stdout.strip()
     def without_roles(statement):

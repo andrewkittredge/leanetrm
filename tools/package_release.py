@@ -3,11 +3,11 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import tarfile
 import tempfile
+from pathlib import Path
 
 from release_bundle import COMMIT, REPOSITORY, inspect_image, require, sha256
 

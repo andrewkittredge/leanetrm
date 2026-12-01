@@ -5,6 +5,7 @@ import queue
 import socket
 import threading
 from urllib.parse import urlsplit
+
 from preview_client import PreviewClient, initial_frame
 
 FUTURES, SWAPS = 'contract_lot_execution_pnl_v2', 'independent_side_financial_swap_v2'

@@ -1,7 +1,8 @@
 """Add an explicitly synthetic, rate-enabled demo bundle without replacing inputs."""
-from datetime import datetime, timedelta, timezone
-from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 import json
+from datetime import datetime, timedelta
+from uuid import NAMESPACE_URL, UUID, uuid5
+
 from rate_curve_fixture import dated_curve
 
 
@@ -13,7 +14,7 @@ def install(query, manifest):
     before_source=capture_context(query,manifest,'2020-12-18')
     main=[f for f in manifest['frames'] if not f.get('ppaBundle')]
     if not main:raise ValueError('Explicit original market frames are required')
-    last=max(datetime.fromisoformat(f['at'].replace('Z','+00:00')) for f in main)
+    last=max(datetime.fromisoformat(f['at']) for f in main)
     delivery=(last.date().replace(day=1)+timedelta(days=32)).replace(day=1)
     end=(delivery+timedelta(days=32)).replace(day=1);payment=end+timedelta(days=1)
     maturities=[last.date()+timedelta(days=1),payment,payment.replace(year=payment.year+1)]
@@ -77,8 +78,8 @@ def install(query, manifest):
         frames.append({'at':frame['at'],'frozenObservationIds':[],'observationIds':pins,'curveContracts':{'demo_forward':[contract]}})
     mapping=identity('discount-mapping')
     sql.extend([f"INSERT INTO trading.publications SELECT '{cat}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{cat}';",
-      "INSERT INTO trading.currency_discount_defaults(catalog_id,id,definition_revision_id,reference_catalog_id,reference_revision_id,currency_code,curve_code,publication_order,effective_at) "
-      f"SELECT '{cat}','{mapping}','{definition}',{rr},{lit(chosen['currency_code'])},'demo_discount_curve',max(publication_order),{lit(min(f['at'] for f in main))} FROM trading.publications WHERE catalog_id='{cat}';",'COMMIT;'])
+      ("INSERT INTO trading.currency_discount_defaults(catalog_id,id,definition_revision_id,reference_catalog_id,reference_revision_id,currency_code,curve_code,publication_order,effective_at) "
+      f"SELECT '{cat}','{mapping}','{definition}',{rr},{lit(chosen['currency_code'])},'demo_discount_curve',max(publication_order),{lit(min(f['at'] for f in main))} FROM trading.publications WHERE catalog_id='{cat}';"),'COMMIT;'])
     from seed_fixture_market import load_market
     assert load_market(query,'\n'.join(sql),'',manifest)==''
     manifest.setdefault('inputMarkets',[]).append({'revisionId':definition,'frames':frames})

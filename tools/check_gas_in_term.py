@@ -1,22 +1,38 @@
 """In-term gas admission, recorded payments and the administrator load, against the synthetic in-term demo."""
-from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
-from fractions import Fraction
 import json
 import re
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from fractions import Fraction
 from uuid import uuid4
+
 from assistant_context import check_guard, migration_body
+from check_booked_side_programs import capture_context, runtime_query
+from gas_in_term_fixture import (
+    ADMINISTRATOR,
+    BOOK_ONLY_ADMINISTRATOR,
+    CLOSE,
+    DISABLED_ADMINISTRATOR,
+    EXPIRED,
+    POINT,
+    TERM,
+    custom_curves,
+    fixing,
+    marks,
+    premium_curve,
+    published_at,
+    trade,
+)
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
-from check_booked_side_programs import runtime_query, capture_context
-from gas_in_term_fixture import ADMINISTRATOR, BOOK_ONLY_ADMINISTRATOR, CLOSE, DISABLED_ADMINISTRATOR, EXPIRED, POINT, TERM, custom_curves, fixing, marks, premium_curve, published_at, trade
+
 
 def select_captured_inputs(client,query,identifier):
     from native_read_transport import captured_input
     source=captured_input(query,identifier)
-    selected=client.call('date-schedules/context',dict(effectiveOn=source['effective_on'],knownAt=source['known_at'],mode='at'))['context']
+    selected=client.call('date-schedules/context',{'effectiveOn': source['effective_on'],'knownAt': source['known_at'],'mode': 'at'})['context']
     assert selected['contextId']==identifier and selected['knownThrough']==source['schedule_prefix']
 
 
@@ -37,7 +53,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     sources = {s['code']: s for s in c.call('custom-curves')['sources']}
     curve = custom_curves(publish, sources, catalog)
     c.call('profile', {'profile': 'trader'})
-    context = dict(snapshotId=frame['id'], convention='physical_gas_fixed_quantity_v4', knowledgeMode='current')
+    context = {'snapshotId': frame['id'], 'convention': 'physical_gas_fixed_quantity_v4', 'knowledgeMode': 'current'}
     gas = c.call('gas/catalog', context)
     location = next(p for p in gas['locations'] if p['deliveryPoint'] == POINT)
     body = trade(context, location, gas['books'], gas['gasSetupId'], curve)
@@ -109,7 +125,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     calendar = body['physicalSides'][0]['calendarPolicy']['delivery']['calendar']
     forward = deepcopy(body); forward.update(operationId=str(uuid4()), profile='fixed_gas_composition_v1')
     forward['physicalSides'][0].update(deliveryFrom='2026-12-01', deliveryTo='2027-01-01')
-    forward['cashSides'] = [dict(code='payment', role='consideration',share='1', direction='pay', source='gas', stage='delivery', price='3.5', tariffCode=None, paymentAt='2027-01-10T00:00:00Z', calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    forward['cashSides'] = [{'code': 'payment', 'role': 'consideration','share': '1', 'direction': 'pay', 'source': 'gas', 'stage': 'delivery', 'price': '3.5', 'tariffCode': None, 'paymentAt': '2027-01-10T00:00:00Z', 'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     other = c.call('gas/composition/book', forward)
     assert lifecycles(query, catalog, other['instrumentId']) == {0: {'whole_gas_day_delivery_v1'}, 1: {'accrued_payment_v1'}}
     # A non-composition booking keeps its own future lifecycles.
@@ -133,8 +149,8 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     before_receipts = capture_context(query, manifest, business).splitlines()[-1]
     record = lambda payment: f"SELECT security.record_gas_cash_payment('{catalog}','{json.dumps(payment)}'::jsonb,'{CLOSE}');"
     def september(amount, last):
-        return dict(operationId=str(uuid4()), tradeId=trade_id, expectedRevision=1, slot=1, businessKey='synthetic-2026-09-remittance', paidAt='2026-10-10T00:00:00Z',
-                    currency='usd', amount=amount, allocations=[dict(occurrence=n, amount='-290' if n < 29 else last) for n in range(30)])
+        return {'operationId': str(uuid4()), 'tradeId': trade_id, 'expectedRevision': 1, 'slot': 1, 'businessKey': 'synthetic-2026-09-remittance', 'paidAt': '2026-10-10T00:00:00Z',
+                    'currency': 'usd', 'amount': amount, 'allocations': [{'occurrence': n, 'amount': '-290' if n < 29 else last} for n in range(30)]}
     partial = september('-8600', '-190')
     original = json.loads(sql_value(record(partial)))
     assert json.loads(sql_value(record(partial))) == original and original['revision'] == 1
@@ -164,12 +180,12 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     assert known == 't', known
     assert query(f"SELECT count(*),sum(amount) FROM trading.gas_cash_payment_allocations WHERE(catalog_id,payment_id)=('{catalog}','{revision['paymentId']}');") == '30|-8700'
     refused(record({**partial, 'amount': '-8700'}), 'gas_payment_conflict')
-    for change, code in [(dict(amount='-8700', allocations=[dict(occurrence=0, amount='-8600')]), 'gas_payment_amount'),
-                         (dict(amount='290', allocations=[dict(occurrence=0, amount='290')]), 'gas_payment_amount'),
-                         (dict(currency='eur'), 'gas_payment_currency'),
-                         (dict(amount='-290', allocations=[dict(occurrence=80, amount='-290')]), 'gas_payment_occurrence'),
-                         (dict(amount='-290', allocations=[dict(occurrence=122, amount='-290')]), 'gas_payment_occurrence'),
-                         (dict(slot=0), 'gas_payment_slot'), (dict(paidAt='2026-11-07T00:00:00Z'), 'gas_payment_input'), (dict(paidAt='2026-10-10'), 'gas_payment_input')]:
+    for change, code in [({'amount': '-8700', 'allocations': [{'occurrence': 0, 'amount': '-8600'}]}, 'gas_payment_amount'),
+                         ({'amount': '290', 'allocations': [{'occurrence': 0, 'amount': '290'}]}, 'gas_payment_amount'),
+                         ({'currency': 'eur'}, 'gas_payment_currency'),
+                         ({'amount': '-290', 'allocations': [{'occurrence': 80, 'amount': '-290'}]}, 'gas_payment_occurrence'),
+                         ({'amount': '-290', 'allocations': [{'occurrence': 122, 'amount': '-290'}]}, 'gas_payment_occurrence'),
+                         ({'slot': 0}, 'gas_payment_slot'), ({'paidAt': '2026-11-07T00:00:00Z'}, 'gas_payment_input'), ({'paidAt': '2026-10-10'}, 'gas_payment_input')]:
         refused(record({**september('-8700', '-290'), **change}), code)
     print('PASS gas payments: exact retries, one row per fact, a later-known revision, conserved allocations and explicit refusals', flush=True)
 
@@ -190,7 +206,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, browse=None):
     followed=deepcopy(body);followed['operationId']=str(uuid4());followed['physicalSides'][0]['quantityPolicy']='delivery_schedule_v1'
     selected_load=load(followed)
     assert load(followed)==selected_load
-    loaded_terms=c.call('gas/composition/editor',dict(context=context,tradeId=selected_load['tradeId']))
+    loaded_terms=c.call('gas/composition/editor',{'context': context,'tradeId': selected_load['tradeId']})
     assert loaded_terms['terms']['physicalSides'][0]['quantityPolicy']=='delivery_schedule_v1'
     quantity_sources=set(loaded_terms['valuation']['schedule']['rows'][0]['cells']['gas.quantity']['sources'])
     assert 'contract' in quantity_sources and quantity_sources<={'contract','delivered'},quantity_sources
@@ -218,14 +234,14 @@ def without_bulk_observation_visibility(query, reads):
 
 def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade_id, binding, before_load, load):
     """Measures, Side states, retained risk and history of the loaded in-term composition at the close."""
-    close = datetime(2026, 11, 6, 21, tzinfo=timezone.utc)
-    ended = lambda day: datetime(day.year, day.month, day.day, 15, tzinfo=timezone.utc) + timedelta(days=1) <= close
+    close = datetime(2026, 11, 6, 21, tzinfo=UTC)
+    ended = lambda day: datetime(day.year, day.month, day.day, 15, tzinfo=UTC) + timedelta(days=1) <= close
     days = [TERM[0] + timedelta(days=n) for n in range((TERM[1] - TERM[0]).days)]
     location = {}
     for _, start, end, hub, basis in marks():
         for n in range((end - start).days): location[start + timedelta(days=n)] = hub + basis
     fixed = lambda day: published_at(day) <= CLOSE
-    paid = {day: Decimal('-290') for day in days if day.month == 9}
+    paid = {day: Decimal(-290) for day in days if day.month == 9}
     # The trade selects no discounting, so every factor is exactly 1 (each inspected row reports it below).
     remaining_physical = sum(100 * location[d] for d in days if not ended(d))
     remaining_cash = sum(-100 * (fixing(d) if fixed(d) else location[d]) for d in days if not ended(d))
@@ -235,17 +251,17 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
     expected = {}
     for d in days:
         if d not in paid: expected[due(d)] = expected.get(due(d), 0) - 100 * (fixing(d) if fixed(d) else location[d])
-    assert (outstanding, total) == (Decimal('-10855'), Decimal('-10855')), (outstanding, total)
-    assert expected == {date(2026, 11, 10): Decimal('-9300'), date(2026, 12, 10): Decimal('-9648'), date(2027, 1, 10): Decimal('-10912')}, expected
-    working = dict(snapshotId=frame['id'], convention=context['convention'], knowledgeMode='current')
-    read = c.call('gas/composition/editor', dict(context=working, tradeId=trade_id))['valuation']
+    assert (outstanding, total) == (Decimal(-10855), Decimal(-10855)), (outstanding, total)
+    assert expected == {date(2026, 11, 10): Decimal(-9300), date(2026, 12, 10): Decimal(-9648), date(2027, 1, 10): Decimal(-10912)}, expected
+    working = {'snapshotId': frame['id'], 'convention': context['convention'], 'knowledgeMode': 'current'}
+    read = c.call('gas/composition/editor', {'context': working, 'tradeId': trade_id})['valuation']
     measures = read['measures']
     assert (measures['label'], measures['discounting']) == ('Unrealized + realized unsettled', 'undiscounted'), measures
     assert [Fraction(measures[k]) for k in ('unrealized', 'realizedUnsettled', 'total')] == [remaining_physical + remaining_cash, outstanding, total], measures
     assert Fraction(read['presentValue']) == total
     assert {datetime.fromisoformat(x['dueAt']).date(): Decimal(x['amount']) for x in measures['expectedCash']} == expected, measures['expectedCash']
     # The booked-trade read the ticket and the trade view draw from carries the same measures and their currency.
-    booked = c.call('tickets/trade', dict(context=working, tradeId=trade_id, bindingId=binding, revision=1))
+    booked = c.call('tickets/trade', {'context': working, 'tradeId': trade_id, 'bindingId': binding, 'revision': 1})
     assert (booked['measures'], booked['currency']) == (measures, read['currency']), booked['measures']
     print('PASS the in-term read reports unrealized, realized unsettled, their labelled sum and undiscounted expected cash', flush=True)
 
@@ -273,13 +289,13 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
     print('PASS the booked ticket shows every gas day: ended days at contract quantity marked delivered without a market amount, later days valued, the whole term in the quantity total', flush=True)
 
     # The Side inspector shows each gas day's delivery, price and settlement state.
-    position = dict(context={**working, 'convention': 'trading_workspace_v1'}, tradeId=trade_id, bindingId=binding, revision=1, instrumentType='physical_gas')
+    position = {'context': {**working, 'convention': 'trading_workspace_v1'}, 'tradeId': trade_id, 'bindingId': binding, 'revision': 1, 'instrumentType': 'physical_gas'}
     def rows(slot):
-        request = dict(position=position, sideSlot=slot, contribution=None, offset=0, limit=128)
+        request = {'position': position, 'sideSlot': slot, 'contribution': None, 'offset': 0, 'limit': 128}
         first = c.call('trading/side-schedules', request)
         found = first['page']['rows'] + c.call('trading/side-schedules', {**request, 'offset': 128})['page']['rows'] if first['page']['total'] > 128 else first['page']['rows']
         assert len(found) == first['page']['total'] == 122
-        return {date.fromisoformat((r['deliveryFrom'] or r['operatingDate'])): r for r in found}
+        return {date.fromisoformat(r['deliveryFrom'] or r['operatingDate']): r for r in found}
     cash, physical = rows(1), rows(0)
     assert all(Fraction(r['discountFactor']) == 1 for r in cash.values() if r['discountFactor'] is not None)
     september = cash[date(2026, 9, 1)]
@@ -305,9 +321,9 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
     print('PASS the Side inspector shows paid, accrued and remaining gas days with fixed price states, and physical days with no settlement', flush=True)
 
     def exact_reads():
-        assert Fraction(c.call('gas/composition/editor', dict(context=working, tradeId=trade_id))['valuation']['presentValue']) == total
-        assert c.call('tickets/trade', dict(context=working, tradeId=trade_id, bindingId=binding, revision=1))['measures'] == measures
-        blotter = dict(context={**working, 'convention': 'trading_workspace_v1'}, view=dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None))
+        assert Fraction(c.call('gas/composition/editor', {'context': working, 'tradeId': trade_id})['valuation']['presentValue']) == total
+        assert c.call('tickets/trade', {'context': working, 'tradeId': trade_id, 'bindingId': binding, 'revision': 1})['measures'] == measures
+        blotter = {'context': {**working, 'convention': 'trading_workspace_v1'}, 'view': {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}}
         held = next(h for h in c.call('trading/blotter', blotter)['holdings'] if h['tradeId'] == trade_id)
         assert Fraction(held['presentValue']) == total, held
         assert len(rows(1)) == len(rows(0)) == 122
@@ -317,7 +333,7 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
     # The retained risk worker reproduces the total; a shock moves only fixed, undelivered physical days.
     c.call('profile', {'profile': 'risk'})
     shared = {**working, 'convention': 'trading_workspace_v1'}
-    scope = dict(context=shared, bookIds=[], portfolioIds=[], tradeIds=[trade_id])
+    scope = {'context': shared, 'bookIds': [], 'portfolioIds': [], 'tradeIds': [trade_id]}
     catalog = c.call('portfolio/risk/catalog', scope)
     assert not catalog['excludedPositions'], catalog['excludedPositions']
     def covered(factor):
@@ -330,10 +346,10 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
     assert {d for f in selected for d in covered(f) & set(probes)} == set(probes), selected
     request = {**scope, 'context': {**shared, 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']}, 'detail': 'holdings',
                'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'], 'pricingPolicy': catalog['pricingPolicy'], 'stress': [],
-               'bumps': [dict(factor=f['factor'], size='1', convention=catalog['bumpConvention']) for f in selected]}
+               'bumps': [{'factor': f['factor'], 'size': '1', 'convention': catalog['bumpConvention']} for f in selected]}
     result = c.call('portfolio/risk', request)
     from check_portfolio_risk import financial
-    job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request)); run_worker()
+    job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request}); run_worker()
     done = c.call('portfolio/risk/jobs/' + job['id'])
     assert done['state'] == 'completed' and financial(done['result']) == financial(result), done
     for factor, worked in zip(result['factors'], done['result']['factors']):
@@ -356,24 +372,24 @@ def valuation_checks(c, query, manifest, run_worker, frame, context, body, trade
 
     # A context known before the load sees no trade.
     select_captured_inputs(c,query,before_load)
-    refused = c.call('gas/composition/editor', dict(context={**working, 'knowledgeMode': 'retained', 'contextId': before_load}, tradeId=trade_id), expected=422)
+    refused = c.call('gas/composition/editor', {'context': {**working, 'knowledgeMode': 'retained', 'contextId': before_load}, 'tradeId': trade_id}, expected=422)
     assert refused['code'] == 'gas_market_context' and set(refused) == {'code','message'}, refused
     print('PASS a historical context known before the load reads no in-term trade', flush=True)
     determined = final_determination(c, query, manifest, frame, context, body, load)
     # What the browser check must find on screen, from the oracle above: the figures as the page groups them, the trades by their Blotter reference.
-    refs = {h['tradeId']: h['tradeReference'] for h in c.call('trading/blotter', dict(context={**working, 'convention': 'trading_workspace_v1'},
-            view=dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)))['holdings']}
+    refs = {h['tradeId']: h['tradeReference'] for h in c.call('trading/blotter', {'context': {**working, 'convention': 'trading_workspace_v1'},
+            'view': {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}})['holdings']}
     grouped = lambda value: f'{Decimal(value).normalize():,f}'
-    return dict(tradeId=trade_id, instrumentId=binding, tradeReference=refs[trade_id], currency=read['currency'],
-                unrealized=grouped(remaining_physical + remaining_cash), realizedUnsettled=grouped(outstanding), total=grouped(total),
-                expectedCash=[grouped(expected[d]) for d in sorted(expected)], determined=dict(determined, tradeReference=refs[determined['tradeId']], amount='-303.8'))
+    return {'tradeId': trade_id, 'instrumentId': binding, 'tradeReference': refs[trade_id], 'currency': read['currency'],
+                'unrealized': grouped(remaining_physical + remaining_cash), 'realizedUnsettled': grouped(outstanding), 'total': grouped(total),
+                'expectedCash': [grouped(expected[d]) for d in sorted(expected)], 'determined': dict(determined, tradeReference=refs[determined['tradeId']], amount='-303.8')}
 
 
 def delivery_mark_checks(c, frame, context, body, publish, sources):
     """D360: a fixed gas day not yet delivered values its physical leg at the location curve's own mark and its payment at the fixing."""
     nov7 = deepcopy(body); nov7.update(operationId=str(uuid4()))
     nov7['physicalSides'][0].update(deliveryFrom='2026-11-07', deliveryTo='2026-11-08')
-    working = dict(snapshotId=frame['id'], convention=context['convention'], knowledgeMode='current')
+    working = {'snapshotId': frame['id'], 'convention': context['convention'], 'knowledgeMode': 'current'}
     def priced(curve):
         nov7['physicalSides'][0]['forecastCurve'] = {**body['physicalSides'][0]['forecastCurve'], 'curveId': curve['id'], 'version': curve['version']}
         return nov7
@@ -383,15 +399,15 @@ def delivery_mark_checks(c, frame, context, body, publish, sources):
     gap = c.call('gas/composition/preview', priced(unmarked), expected=422)
     assert gap['code'] == 'custom_projection', gap
     booked = c.call('gas/composition/book', priced(premium))
-    read = c.call('gas/composition/editor', dict(context=working, tradeId=booked['tradeId']))['valuation']
+    read = c.call('gas/composition/editor', {'context': working, 'tradeId': booked['tradeId']})['valuation']
     # 100 MMBtu received at the 3.40 mark against the index paid at its 3.22 fixing: +18.00, undiscounted.
     assert [Fraction(read['measures'][k]) for k in ('unrealized', 'realizedUnsettled', 'total')] == [18, 0, 18] and Fraction(read['presentValue']) == 18, read['measures']
-    position = dict(context={**working, 'convention': 'trading_workspace_v1'}, tradeId=booked['tradeId'], bindingId=booked['instrumentId'], revision=1, instrumentType='physical_gas')
-    [physical], [cash] = (c.call('trading/side-schedules', dict(position=position, sideSlot=slot, contribution=None, offset=0, limit=8))['page']['rows'] for slot in (0, 1))
+    position = {'context': {**working, 'convention': 'trading_workspace_v1'}, 'tradeId': booked['tradeId'], 'bindingId': booked['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+    [physical], [cash] = (c.call('trading/side-schedules', {'position': position, 'sideSlot': slot, 'contribution': None, 'offset': 0, 'limit': 8})['page']['rows'] for slot in (0, 1))
     assert (physical['price'], Fraction(physical['presentValue']), physical['lifecycle']['coverage']) == ('3.4', 340, 'Unrealized') and 'PublishedFixing' not in physical['priceStates'], physical
     assert (cash['price'], Fraction(cash['presentValue'])) == ('3.22', -322) and 'PublishedFixing' in cash['priceStates'], cash
-    view = dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)
-    held = next(h for h in c.call('trading/blotter', dict(context={**working, 'convention': 'trading_workspace_v1'}, view=view))['holdings'] if h['tradeId'] == booked['tradeId'])
+    view = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
+    held = next(h for h in c.call('trading/blotter', {'context': {**working, 'convention': 'trading_workspace_v1'}, 'view': view})['holdings'] if h['tradeId'] == booked['tradeId'])
     assert (held['measure'], held['presentValue'], held['unrealized'], held['realizedUnsettled']) == ('gas_lifecycle_value_v1', '18', '18', '0'), held
     print('PASS a fixed, undelivered gas day delivers at its 3.40 location mark against its 3.22 fixing: unrealized +18; with no mark it refuses', flush=True)
 
@@ -401,23 +417,23 @@ def expired_mark_checks(c, context, body, forward):
     """An undelivered day whose contract expired without its final settlement is that trade's own refusal, never the read's."""
     last = deepcopy(body); last.update(operationId=str(uuid4()), profile='fixed_gas_composition_v1')
     last['physicalSides'][0].update(deliveryFrom='2026-11-30', deliveryTo='2026-12-01')
-    last['cashSides'] = [dict(code='payment', role='consideration',share='1', direction='pay', source='gas', stage='delivery', price='3.1', tariffCode=None, paymentAt='2026-12-10T00:00:00Z', calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    last['cashSides'] = [{'code': 'payment', 'role': 'consideration','share': '1', 'direction': 'pay', 'source': 'gas', 'stage': 'delivery', 'price': '3.1', 'tariffCode': None, 'paymentAt': '2026-12-10T00:00:00Z', 'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     booked = c.call('gas/composition/book', last)
     later = initial_frame(c.call('workspace'), EXPIRED[:10])
-    working = dict(snapshotId=later['id'], convention='trading_workspace_v1', knowledgeMode='current')
-    view = dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)
-    rows = {h['tradeId']: h for h in c.call('trading/blotter', dict(context=working, view=view))['holdings']}
+    working = {'snapshotId': later['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    view = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
+    rows = {h['tradeId']: h for h in c.call('trading/blotter', {'context': working, 'view': view})['holdings']}
     assert (rows[booked['tradeId']]['unavailableReason'], rows[booked['tradeId']]['presentValue'], rows[booked['tradeId']]['measure']) == \
         ('delivery_mark_final_settlement', None, 'gas_lifecycle_value_v1'), rows[booked['tradeId']]
     assert rows[forward['tradeId']]['unavailableReason'] is None and rows[forward['tradeId']]['presentValue'] is not None, rows[forward['tradeId']]
-    position = dict(context=working, tradeId=booked['tradeId'], bindingId=booked['instrumentId'], revision=1, instrumentType='physical_gas')
-    plan = c.call('trading/side-schedules', dict(position=position, sideSlot=0, contribution=None, offset=0, limit=4))['page']['rows']
+    position = {'context': working, 'tradeId': booked['tradeId'], 'bindingId': booked['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+    plan = c.call('trading/side-schedules', {'position': position, 'sideSlot': 0, 'contribution': None, 'offset': 0, 'limit': 4})['page']['rows']
     assert plan and all(r['presentValue'] is None and r['lifecycle']['unavailableReason'] == 'delivery_mark_final_settlement' for r in plan), plan
     # The ticket exempts only ended days from pricing: an undelivered day with no mark stays that trade's refusal.
-    ticket = c.call('tickets/trade', dict(context={**working, 'convention': context['convention']}, tradeId=booked['tradeId'], bindingId=booked['instrumentId'], revision=1), expected=422)
+    ticket = c.call('tickets/trade', {'context': {**working, 'convention': context['convention']}, 'tradeId': booked['tradeId'], 'bindingId': booked['instrumentId'], 'revision': 1}, expected=422)
     assert ticket['code'] == 'delivery_mark_final_settlement', ticket
     c.call('profile', {'profile': 'risk'})
-    scope = dict(context=working, bookIds=[], portfolioIds=[], tradeIds=[booked['tradeId'], forward['tradeId']])
+    scope = {'context': working, 'bookIds': [], 'portfolioIds': [], 'tradeIds': [booked['tradeId'], forward['tradeId']]}
     catalog = c.call('portfolio/risk/catalog', scope)
     assert [(e['tradeId'], e['reason']) for e in catalog['excludedPositions']] == [(booked['tradeId'], 'delivery_mark_final_settlement')], catalog['excludedPositions']
     c.call('profile', {'profile': 'trader'})
@@ -429,32 +445,32 @@ def final_determination(c, query, manifest, frame, context, body, load):
     """A fixed-price in-term day with a D338 final determination shows it beside the contract-estimate accrual."""
     single = deepcopy(body); single.update(operationId=str(uuid4()), profile='fixed_gas_composition_v1')
     single['physicalSides'][0].update(deliveryFrom='2026-11-01', deliveryTo='2026-11-02')
-    single['cashSides'] = [dict(code='payment', role='consideration',share='1', direction='pay', source='gas', stage='delivery', price='3.1', tariffCode=None, paymentAt='2026-12-10T00:00:00Z', calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    single['cashSides'] = [{'code': 'payment', 'role': 'consideration','share': '1', 'direction': 'pay', 'source': 'gas', 'stage': 'delivery', 'price': '3.1', 'tariffCode': None, 'paymentAt': '2026-12-10T00:00:00Z', 'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     staged = c.call('gas/composition/book', single, expected=422)
     assert staged['code'] == 'gas_delivery_lifecycle', staged
     loaded = load({**single, 'operationId': str(uuid4())})
-    working = dict(snapshotId=frame['id'], convention=context['convention'], knowledgeMode='current')
+    working = {'snapshotId': frame['id'], 'convention': context['convention'], 'knowledgeMode': 'current'}
     trade = loaded['tradeId']
     def inspected():
-        position = dict(context={**working, 'convention': 'trading_workspace_v1'}, tradeId=trade, bindingId=loaded['instrumentId'], revision=1, instrumentType='physical_gas')
-        return c.call('trading/side-schedules', dict(position=position, sideSlot=1, contribution=None, offset=0, limit=8))['page']['rows']
-    before = c.call('gas/composition/editor', dict(context=working, tradeId=trade))['valuation']['measures']
+        position = {'context': {**working, 'convention': 'trading_workspace_v1'}, 'tradeId': trade, 'bindingId': loaded['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+        return c.call('trading/side-schedules', {'position': position, 'sideSlot': 1, 'contribution': None, 'offset': 0, 'limit': 8})['page']['rows']
+    before = c.call('gas/composition/editor', {'context': working, 'tradeId': trade})['valuation']['measures']
     assert [Fraction(before[k]) for k in ('unrealized', 'realizedUnsettled', 'total')] == [0, -310, -310], before
     assert [r['finalDetermination'] for r in inspected()] == [None]
-    obligation = c.call('gas/quantities/read', dict(context=working, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
-    c.call('gas/quantities/record', dict(context=working, tradeId=trade, expectedRevision=1, operationId=str(uuid4()), obligationId=obligation, kind='allocated', status='final',
-                                         day='2026-11-01', quantity='98', evidence='Synthetic final allocation', expectedPreviousId=None))
-    preview = dict(context=working, tradeId=trade, expectedRevision=1, cashSlot=1, day='2026-11-01', selectionPolicy='final_allocated_billing_v1',
-                   profile='gas_final_daily_fixed_cash_v1', decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+    obligation = c.call('gas/quantities/read', {'context': working, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
+    c.call('gas/quantities/record', {'context': working, 'tradeId': trade, 'expectedRevision': 1, 'operationId': str(uuid4()), 'obligationId': obligation, 'kind': 'allocated', 'status': 'final',
+                                         'day': '2026-11-01', 'quantity': '98', 'evidence': 'Synthetic final allocation', 'expectedPreviousId': None})
+    preview = {'context': working, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': 1, 'day': '2026-11-01', 'selectionPolicy': 'final_allocated_billing_v1',
+                   'profile': 'gas_final_daily_fixed_cash_v1', 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
     determined = c.call('gas/billing/preview', preview)
     assert determined['amount'] == '-303.8', determined
-    c.call('gas/billing/determine', dict(preview=preview, operationId=str(uuid4()), previewHash=determined['previewHash'], sourceId=determined['sourceId'],
-                                         expectedPreviousId=None, correctionDueAt=None, reason=None, evidence='Synthetic final billing review'))
+    c.call('gas/billing/determine', {'preview': preview, 'operationId': str(uuid4()), 'previewHash': determined['previewHash'], 'sourceId': determined['sourceId'],
+                                         'expectedPreviousId': None, 'correctionDueAt': None, 'reason': None, 'evidence': 'Synthetic final billing review'})
     [row] = inspected()
     assert (row['finalDetermination'], row['accrued'], row['outstanding'], row['lifecycle']['cash']) == ('-303.8', '-310', '-310', 'AccruedUnpaid'), row
-    assert c.call('gas/composition/editor', dict(context=working, tradeId=trade))['valuation']['measures'] == before
+    assert c.call('gas/composition/editor', {'context': working, 'tradeId': trade})['valuation']['measures'] == before
     print('PASS a D338 final determination is shown beside the contract-estimate accrual and changes neither the accrual nor the measures', flush=True)
-    return dict(tradeId=trade, instrumentId=loaded['instrumentId'])
+    return {'tradeId': trade, 'instrumentId': loaded['instrumentId']}
 
 
 def payment_revision_checks(c, query, manifest, frame, context, body, load):
@@ -463,11 +479,11 @@ def payment_revision_checks(c, query, manifest, frame, context, body, load):
     catalog = manifest['catalogId']
     single = deepcopy(body); single.update(profile='fixed_gas_composition_v1')
     single['physicalSides'][0].update(deliveryFrom='2026-11-02', deliveryTo='2026-11-03')
-    single['cashSides'] = [dict(code='payment', role='consideration',share='1', direction='pay', source='gas', stage='delivery', price='3.1', tariffCode=None, paymentAt='2026-12-10T00:00:00Z', calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    single['cashSides'] = [{'code': 'payment', 'role': 'consideration','share': '1', 'direction': 'pay', 'source': 'gas', 'stage': 'delivery', 'price': '3.1', 'tariffCode': None, 'paymentAt': '2026-12-10T00:00:00Z', 'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     loaded = load({**single, 'operationId': str(uuid4())})
     def record(paid, as_of):
-        payment = dict(operationId=str(uuid4()), tradeId=loaded['tradeId'], expectedRevision=1, slot=1, businessKey='synthetic-2026-11-02-remittance', paidAt=paid,
-                       currency='usd', amount='-310', allocations=[dict(occurrence=0, amount='-310')])
+        payment = {'operationId': str(uuid4()), 'tradeId': loaded['tradeId'], 'expectedRevision': 1, 'slot': 1, 'businessKey': 'synthetic-2026-11-02-remittance', 'paidAt': paid,
+                       'currency': 'usd', 'amount': '-310', 'allocations': [{'occurrence': 0, 'amount': '-310'}]}
         statement = f"SELECT security.record_gas_cash_payment('{catalog}','{json.dumps(payment)}'::jsonb,'{as_of}');"
         return json.loads(runtime_query(query, manifest, statement).splitlines()[-1])['revision']
     # Revision 1 is paid before the close; revision 2, recorded the next day, moves the paid instant past the close.
@@ -476,11 +492,11 @@ def payment_revision_checks(c, query, manifest, frame, context, body, load):
     before_revision = capture_context(query, manifest, '2026-11-06').splitlines()[-1]
     assert record('2026-11-07T00:00:00Z', '2026-11-07T12:00:00Z') == 2
     capture_context(query, manifest, '2026-11-06')
-    working = dict(snapshotId=frame['id'], convention=context['convention'], knowledgeMode='current')
+    working = {'snapshotId': frame['id'], 'convention': context['convention'], 'knowledgeMode': 'current'}
     def shown(view):
-        position = dict(context={**view, 'convention': 'trading_workspace_v1'}, tradeId=loaded['tradeId'], bindingId=loaded['instrumentId'], revision=1, instrumentType='physical_gas')
-        [row] = c.call('trading/side-schedules', dict(position=position, sideSlot=1, contribution=None, offset=0, limit=8))['page']['rows']
-        outstanding = c.call('gas/composition/editor', dict(context=view, tradeId=loaded['tradeId']))['valuation']['measures']['realizedUnsettled']
+        position = {'context': {**view, 'convention': 'trading_workspace_v1'}, 'tradeId': loaded['tradeId'], 'bindingId': loaded['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+        [row] = c.call('trading/side-schedules', {'position': position, 'sideSlot': 1, 'contribution': None, 'offset': 0, 'limit': 8})['page']['rows']
+        outstanding = c.call('gas/composition/editor', {'context': view, 'tradeId': loaded['tradeId']})['valuation']['measures']['realizedUnsettled']
         return row['lifecycle']['cash'], row['paidAt'] and row['paidAt'][:10], Fraction(outstanding)
     # The close lies between the two paid instants: the latest known revision applies and is not yet paid.
     assert shown(working) == ('AccruedUnpaid', None, -310), shown(working)
@@ -515,17 +531,17 @@ def refusal_checks(c, query, manifest, frame, body, trade_id, binding, forward, 
     query(f"BEGIN;INSERT INTO trading.gas_cash_payments SELECT catalog_id,'{early}','{forward['tradeId']}',1,'{forward['instrumentId']}',1,'synthetic-early',1,NULL,'2026-11-01T00:00:00Z',"
           f"reference_catalog_id,reference_revision_id,currency_code,-290,'{uuid4()}',actor_id,publication_order FROM trading.gas_cash_payments WHERE id='{payment}';"
           f"INSERT INTO trading.gas_cash_payment_allocations VALUES('{catalog}','{early}',0,'{other_schedule}',{other_row},-290);COMMIT;")
-    working = dict(snapshotId=frame['id'], convention='trading_workspace_v1', knowledgeMode='current')
-    view = dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)
-    rows = {h['tradeId']: h for h in c.call('trading/blotter', dict(context=working, view=view))['holdings']}
+    working = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    view = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
+    rows = {h['tradeId']: h for h in c.call('trading/blotter', {'context': working, 'view': view})['holdings']}
     assert (rows[old['tradeId']]['unavailableReason'], rows[old['tradeId']]['presentValue']) == ('gas_delivery_lifecycle', None), rows[old['tradeId']]
     assert (rows[forward['tradeId']]['unavailableReason'], rows[forward['tradeId']]['presentValue']) == ('payment_state', None), rows[forward['tradeId']]
     # The retained programs select the measure, so a refusing started trade keeps its own; the old programs keep contractual PV.
     assert (rows[forward['tradeId']]['measure'], rows[forward['tradeId']]['measureLabel']) == ('gas_lifecycle_value_v1', 'Unrealized + realized unsettled'), rows[forward['tradeId']]
     assert (rows[old['tradeId']]['measure'], rows[old['tradeId']]['measureLabel']) == ('gas_contractual_present_value', 'Contractual PV'), rows[old['tradeId']]
     # Totals never add across measure codes: each instrument-type group names its own.
-    pivot = dict(mode='pivot', bookIds=[], portfolioIds=[], groupBy=['instrumentType'], measures=['presentValue', 'tradeCount'], pivotConvention='trading_blotter_money_totals_v1')
-    groups = [g for g in c.call('trading/blotter', dict(context=working, view=pivot))['groups'] if g['instrumentType'] == 'physical_gas']
+    pivot = {'mode': 'pivot', 'bookIds': [], 'portfolioIds': [], 'groupBy': ['instrumentType'], 'measures': ['presentValue', 'tradeCount'], 'pivotConvention': 'trading_blotter_money_totals_v1'}
+    groups = [g for g in c.call('trading/blotter', {'context': working, 'view': pivot})['groups'] if g['instrumentType'] == 'physical_gas']
     assert sorted(g['measure'] for g in groups) == ['gas_contractual_present_value', 'gas_lifecycle_value_v1'], groups
 
     held = rows[trade_id]
@@ -534,20 +550,20 @@ def refusal_checks(c, query, manifest, frame, body, trade_id, binding, forward, 
     # The inspector shows each refusing Side's retained plan with its own reason: the old trade's started
     # physical Side, and either Side of the trade whose recorded cash refuses.
     for selected, slot, code in ((old, 0, 'gas_delivery_lifecycle'), (forward, 0, 'payment_state'), (forward, 1, 'payment_state')):
-        position = dict(context=working, tradeId=selected['tradeId'], bindingId=selected['instrumentId'], revision=1, instrumentType='physical_gas')
-        plan = c.call('trading/side-schedules', dict(position=position, sideSlot=slot, contribution=None, offset=0, limit=4))['page']['rows']
+        position = {'context': working, 'tradeId': selected['tradeId'], 'bindingId': selected['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+        plan = c.call('trading/side-schedules', {'position': position, 'sideSlot': slot, 'contribution': None, 'offset': 0, 'limit': 4})['page']['rows']
         assert plan and all(r['presentValue'] is None and r['lifecycle']['unavailableReason'] == code for r in plan), plan
     # A portfolio of the in-term trade and the old one refuses its total rather than omitting the old trade.
     c.call('profile', {'profile': 'risk'})
-    scope = dict(context=working, bookIds=[], portfolioIds=[], tradeIds=[trade_id, old['tradeId']])
+    scope = {'context': working, 'bookIds': [], 'portfolioIds': [], 'tradeIds': [trade_id, old['tradeId']]}
     mixed = c.call('portfolio/risk/catalog', scope)
     assert not mixed['excludedPositions'], mixed['excludedPositions']
     request = {**scope, 'context': {**working, 'knowledgeMode': 'retained', 'contextId': mixed['context']['contextId']}, 'detail': 'holdings', 'convention': mixed['convention'],
                'numericalPolicy': mixed['numericalPolicy'], 'pricingPolicy': mixed['pricingPolicy'], 'stress': [],
-               'bumps': [dict(factor=mixed['factors'][0]['factor'], size='1', convention=mixed['bumpConvention'])]}
+               'bumps': [{'factor': mixed['factors'][0]['factor'], 'size': '1', 'convention': mixed['bumpConvention']}]}
     refused = c.call('portfolio/risk', request, expected=422)
     assert refused['code'] == 'gas_delivery_lifecycle', refused
-    assert not c.call('portfolio/risk/catalog', dict(context=working, bookIds=[], portfolioIds=[], tradeIds=[trade_id]))['excludedPositions']
+    assert not c.call('portfolio/risk/catalog', {'context': working, 'bookIds': [], 'portfolioIds': [], 'tradeIds': [trade_id]})['excludedPositions']
     c.call('profile', {'profile': 'trader'})
     print('PASS trade-specific refusals stay on their own Blotter and inspector rows; a portfolio holding an old-lifecycle trade after its start refuses', flush=True)
 
@@ -577,8 +593,8 @@ def upgrade_checks(query, migration):
     # A composition stored before 0216: its physical and cash guards keep their future lifecycles.
     schedule = '7f000000-0000-0000-0000-000000000216'
     def guard(ordinal, key, lifecycle, measure, grid):
-        parameters = json.dumps(dict(lifecycle=lifecycle, measure=measure, pricePolicy='selected_context_v1', averaging='none', firstFixingAt='none',
-                                     paymentRule='explicit_payment_date_v1', unadjustedPayment='none'))
+        parameters = json.dumps({'lifecycle': lifecycle, 'measure': measure, 'pricePolicy': 'selected_context_v1', 'averaging': 'none', 'firstFixingAt': 'none',
+                                     'paymentRule': 'explicit_payment_date_v1', 'unadjustedPayment': 'none'})
         occurrence = "NULL,NULL" if grid else "'payment/0','synthetic-terms'"
         return (f"INSERT INTO trading.side_schedule_rows(catalog_id,schedule_id,ordinal,local_key,role,operation,operation_version,output_kind,currency_catalog_id,currency_revision_id,currency_code,"
                 f"occurrence_key,terms_digest,parameters,grid_ordinal) VALUES('40000000-0000-0000-0000-000000000001','{schedule}',{ordinal},'{key}','root','output_guard',1,'money',"

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from uuid import uuid4
+
 from fake_issue_tracker import TOKEN
 from preview_client import PreviewClient
 
@@ -71,7 +72,7 @@ def run_checks(url, query, tracker, log):
     assert issue['title'] == TITLE and issue['body'].startswith('Kind: bug\n\n'+BODY+'\n\n<!-- report ') and issue['body'].endswith(' -->')
     assert submit(op=operation) == first and created() == 1
     refused(submit(op=operation, title='A different synthetic title', expected=409), 'issue_report_conflict')
-    for invalid in (dict(kind='praise'), dict(kind=None), dict(title='x'*121), dict(title=None), dict(title='   '), dict(body=None), dict(body='nul \x00 character')):
+    for invalid in ({'kind': 'praise'}, {'kind': None}, {'title': 'x'*121}, {'title': None}, {'title': '   '}, {'body': None}, {'body': 'nul \x00 character'}):
         refused(submit(expected=422, **invalid), 'issue_report_input')
     call(viewer, 'issue-reports', {'operationId': str(uuid4()), 'kind': 'bug', 'title': TITLE, 'body': BODY, 'repository': 'elsewhere/tracker'}, expected=400)
     assert created() == 1, 'A refused request reaches no tracker'

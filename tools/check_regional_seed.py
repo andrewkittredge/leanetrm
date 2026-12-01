@@ -1,18 +1,19 @@
 """Independent numerical and temporal checks of the regional synthetic preset."""
-from datetime import date, datetime
-from decimal import Decimal, localcontext, ROUND_HALF_EVEN
-from fractions import Fraction
 import json
 import time
-from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from fractions import Fraction
+from uuid import uuid4
+
 from authority_wait import lock_holder
 from preview_client import PreviewClient, initial_frame
 
 
 def usd_values(client, snapshot):
-    result=client.call('trading/blotter',dict(context=dict(snapshotId=snapshot,convention='trading_workspace_v1',knowledgeMode='current'),
-        view=dict(mode='trades',bookIds=['d1000000-0000-0000-0000-000000000001','d1000000-0000-0000-0000-000000000002'],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)))
+    result=client.call('trading/blotter',{'context': {'snapshotId': snapshot,'convention': 'trading_workspace_v1','knowledgeMode': 'current'},
+        'view': {'mode': 'trades','bookIds': ['d1000000-0000-0000-0000-000000000001','d1000000-0000-0000-0000-000000000002'],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}})
     return {r['tradeId']:tuple(r.get(k) for k in ('instrumentId','pricingBindingId','presentValue','executionPnl','currencyReference')) for r in result['holdings']}
 
 
@@ -78,8 +79,8 @@ INSERT INTO security.workspace_memberships VALUES('{tenant}','{workspace}','{pri
 INSERT INTO security.hosted_accounts(principal_id,issuer,tenant_id,workspace_id,login,password_hash,credential_version) VALUES('{principal}','{issuer}','{tenant}','{workspace}','{login}','synthetic_qualification_only',1);
 INSERT INTO security.role_grants SELECT gen_random_uuid(),'{principal}',id,'{tenant}','{workspace}',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour',false FROM security.roles WHERE {roles};
 INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_version,expires_at) VALUES('{digest}','{principal}',1,clock_timestamp()+interval '10 minutes');""")
-        return principal,dict(authenticator='preview_authenticator',runtime='preview_runtime',sessionDigest=digest)
-    reader,reader_identity=account(False)
+        return principal,{'authenticator': 'preview_authenticator','runtime': 'preview_runtime','sessionDigest': digest}
+    _reader,reader_identity=account(False)
     owner,owner_identity=account(True)
     def denied(action):
         try:
@@ -91,11 +92,11 @@ INSERT INTO security.hosted_sessions(token_digest,principal_id,credential_versio
     before=query('SELECT count(*) FROM ref_data.revisions;')
     denied(lambda:install(query,manifest,identity=reader_identity))
     marker=str(uuid4())
-    statement=rows_sql('ref_data.revisions',[dict(catalog_id=ref,id=marker,revision_key='regional_auth_'+marker.replace('-',''))],('catalog_id','id'))
+    statement=rows_sql('ref_data.revisions',[{'catalog_id': ref,'id': marker,'revision_key': 'regional_auth_'+marker.replace('-','')}],('catalog_id','id'))
     hosted_write(query,statement,cat,ref,owner_identity)
     assert query(f"SELECT count(*) FROM ref_data.revisions WHERE id='{marker}';")=='1'
     marker=str(uuid4())
-    statement=rows_sql('ref_data.revisions',[dict(catalog_id=ref,id=marker,revision_key='regional_auth_'+marker.replace('-',''))],('catalog_id','id'))
+    statement=rows_sql('ref_data.revisions',[{'catalog_id': ref,'id': marker,'revision_key': 'regional_auth_'+marker.replace('-','')}],('catalog_id','id'))
     query(f"UPDATE security.reference_catalog_scopes SET access_mode='read_only' WHERE(catalog_id,tenant_id,workspace_id)=('{ref}','{tenant}','{workspace}');")
     try:
         denied(lambda:hosted_write(query,statement,cat,ref,owner_identity))
@@ -152,7 +153,7 @@ def run_checks(url, manifest, regional, query, run_worker):
     expected_days=['2020-07-15','2020-12-15','2020-12-16','2020-12-17','2020-12-18']
     frames={}
     for session,zone,winter,summer in [('nyc_close','America/New_York','21:00','20:00'),('uk_close','Europe/London','16:30','15:30')]:
-        available=client.call('market/dates',dict(curve=None,timeZone=zone,session=session))
+        available=client.call('market/dates',{'curve': None,'timeZone': zone,'session': session})
         assert [d['date'] for d in available['dates']]==expected_days,available
         assert not available['unavailable'],available
         for day in available['dates']:
@@ -190,7 +191,7 @@ def run_checks(url, manifest, regional, query, run_worker):
         if currency=='gbp':
             from check_side_schedule_inspection import check_swap
             binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE trade_id='{status['tradeId']}' AND revision=1;")
-            check_swap(client,frame,dict(tradeId=status['tradeId'],bindingId=binding,revision=1))
+            check_swap(client,frame,{'tradeId': status['tradeId'],'bindingId': binding,'revision': 1})
 
         for day in ('2020-07-15','2020-12-18'):
             uk_context={**context,'snapshotId':frames['uk_close',day]['id']}
@@ -224,7 +225,7 @@ def run_checks(url, manifest, regional, query, run_worker):
     assert query("SELECT count(*) FROM security.request_contexts WHERE read_sources IS NOT NULL OR calendar_cut IS NOT NULL OR market_context_id IS NOT NULL OR business_source_context_id IS NOT NULL;")=='0'
     assert query("SELECT count(*) FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname LIKE 'synthetic_library_%';")=='0'
     from seed_exact_rows import rows_sql
-    existing=dict(catalog_id=regional['referenceCatalogId'],revision_id=regional['referenceRevisionId'],code='gbp',name='Conflicting synthetic terms')
+    existing={'catalog_id': regional['referenceCatalogId'],'revision_id': regional['referenceRevisionId'],'code': 'gbp','name': 'Conflicting synthetic terms'}
     try:
         query(rows_sql('ref_data.currencies',[existing],('catalog_id','revision_id','code')))
     except RuntimeError as error:

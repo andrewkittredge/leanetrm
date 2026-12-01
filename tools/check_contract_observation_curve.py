@@ -8,8 +8,16 @@ from copy import deepcopy
 from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
+
+from crude_formula_fixture import (
+    CALENDAR,
+    CONTRACT,
+    CURVE,
+    DIFFERENTIAL,
+    LATE_SETTLEMENT,
+    observation,
+)
 from preview_client import PreviewClient, initial_frame
-from crude_formula_fixture import CALENDAR, CONTRACT, CURVE, DIFFERENTIAL, LATE_SETTLEMENT, observation
 
 TERMS=[{'ordinal':0,'group':'average','weight':'1','position':1,'lessPosition':None,'period':'calendar_month_of_delivery_v1'},
        {'ordinal':1,'group':'roll','weight':'2','position':1,'lessPosition':2,'period':'trade_month_of_delivery_contract_v1'},

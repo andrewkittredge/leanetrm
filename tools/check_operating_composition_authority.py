@@ -1,6 +1,6 @@
 """Native receipt-expiry regression for a caller-owned disposable preview only."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import UUID, uuid4
 
 
@@ -23,8 +23,8 @@ def run_checks(query, manifest, request, saved):
     valuation = query("SELECT effective_at::text FROM trading.power_operating_instruments "
                       f"WHERE(catalog_id,instrument_id)=('{catalog}','{instrument}');")
     assert valuation, 'The authority probe requires an actual saved operating instrument'
-    prepared = dict(instrumentId=instrument, members=[dict(slot=slot, name=side['name'])
-                    for slot, side in enumerate(composition['sides'])])
+    prepared = {'instrumentId': instrument, 'members': [{'slot': slot, 'name': side['name']}
+                    for slot, side in enumerate(composition['sides'])]}
 
     def native(body, expiry, ending='COMMIT;'):
         token = str(UUID(query("SET SESSION AUTHORIZATION preview_authenticator;"

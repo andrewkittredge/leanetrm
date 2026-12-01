@@ -1,8 +1,9 @@
 """Independent admission and valuation oracles for synthetic gas payment entries."""
+import json
 from copy import deepcopy
 from fractions import Fraction
-import json
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
@@ -10,20 +11,20 @@ from synthetic_side_calendars import side_calendar_policy
 
 def request(c):
     workspace=c.call('workspace')
-    context=dict(snapshotId=initial_frame(workspace,'2020-12-18')['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
+    context={'snapshotId': initial_frame(workspace,'2020-12-18')['id'],'convention': 'physical_gas_fixed_quantity_v4','knowledgeMode': 'current'}
     catalog=c.call('gas/catalog',context)
     point=next(p for p in catalog['locations'] if p['deliveryPoint']=='synthetic_quantity_point')
     calendar=next(x['reference'] for x in catalog['sideCalendars'] if x['code']=='test_utc_every_day')
-    physical=dict(code='gas',pipeline=point['pipeline'],zone=point['zone'],deliveryPoint=point['deliveryPoint'],product=point['product'],direction='receive',
-                  deliveryFrom='2021-01-13',deliveryTo='2021-01-16',quantityBasis='per_operating_day',quantity='10000',link=None,quantityPolicy='delivery_schedule_v1',
-                  calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=False))
+    physical={'code': 'gas','pipeline': point['pipeline'],'zone': point['zone'],'deliveryPoint': point['deliveryPoint'],'product': point['product'],'direction': 'receive',
+                  'deliveryFrom': '2021-01-13','deliveryTo': '2021-01-16','quantityBasis': 'per_operating_day','quantity': '10000','link': None,'quantityPolicy': 'delivery_schedule_v1',
+                  'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=False)}
     def cash(code,index,convention,direction,part,spread='0'):
-        return dict(code=code,role='indexed_consideration',source='gas',direction=direction,stage='delivery',share='1',part=part,price=None,tariffCode=None,paymentAt=None,
-                    indexed=dict(index=index,observationConvention=convention,paymentConvention='next_month_day_utc_v1',paymentDay=10,spread=spread,forecastCurve=None),
-                    calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=True,payment=True))
+        return {'code': code,'role': 'indexed_consideration','source': 'gas','direction': direction,'stage': 'delivery','share': '1','part': part,'price': None,'tariffCode': None,'paymentAt': None,
+                    'indexed': {'index': index,'observationConvention': convention,'paymentConvention': 'next_month_day_utc_v1','paymentDay': 10,'spread': spread,'forecastCurve': None},
+                    'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=True,payment=True)}
     month='synthetic_entry_monthly';daily='synthetic_entry_daily'
-    band=lambda lower,upper:dict(kind='band',lower=lower,upper=upper)
-    short=dict(kind='shortfall',lower='10000',upper=None)
+    band=lambda lower,upper:{'kind': 'band','lower': lower,'upper': upper}
+    short={'kind': 'shortfall','lower': '10000','upper': None}
     body={**context,**trade_booking(), 'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'definitionRevisionId':point['definitionRevisionId'],
           'gasSetupId':catalog['gasSetupId'],'discounting':False,'profile':'indexed_gas_composition_v1','physicalSides':[physical],
           'cashSides':[cash('base',month,'named_index_monthly_v1','pay',band('0','8000')),
@@ -33,7 +34,7 @@ def request(c):
 
 
 def run_checks(url,query,manifest,run_worker,admin_load):
-    c=PreviewClient(url);c.bootstrap();c.call('profile',dict(profile='trader'))
+    c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile': 'trader'})
     context,body=request(c)
     booked=c.call('gas/composition/book',body)
     assert c.call('gas/composition/book',body)==booked
@@ -41,9 +42,9 @@ def run_checks(url,query,manifest,run_worker,admin_load):
     assert terms==[[0,None,None,None,None,None,None,None],[1,'1','1','band','0','1','4','5'],[2,'1','1','band','4','5',None,None],[3,'1','1','shortfall','1','1',None,None],[4,'1','1','shortfall','1','1',None,None]],terms
     bad=[]
     eight=deepcopy(body);eight['cashSides']=[{**eight['cashSides'][0],'code':f'pay_{i}'} for i in range(8)];bad.append(eight)
-    linked=deepcopy(body);linked['physicalSides'][0].pop('quantityPolicy');linked['physicalSides'].append({**linked['physicalSides'][0],'code':'linked','quantity':None,'link':dict(source='gas',formula='gross_less_fraction',fraction='0.02')});bad.append(linked)
+    linked=deepcopy(body);linked['physicalSides'][0].pop('quantityPolicy');linked['physicalSides'].append({**linked['physicalSides'][0],'code':'linked','quantity':None,'link':{'source': 'gas','formula': 'gross_less_fraction','fraction': '0.02'}});bad.append(linked)
     early=deepcopy(body);early['cashSides'][0]['deliveryFrom']='2021-01-12';bad.append(early)
-    equal=deepcopy(body);equal['cashSides'][0]['part']=dict(kind='band',lower='8000',upper='8000');bad.append(equal)
+    equal=deepcopy(body);equal['cashSides'][0]['part']={'kind': 'band','lower': '8000','upper': '8000'};bad.append(equal)
     missing=deepcopy(body);missing['cashSides'][0].pop('share');bad.append(missing)
     for invalid in bad:
         invalid['operationId']=str(uuid4())
@@ -54,25 +55,25 @@ def run_checks(url,query,manifest,run_worker,admin_load):
     # An exact period-total fraction and a shorter fixed payment must survive native admission.
     plain=deepcopy(body);plain.update(operationId=str(uuid4()),profile='fixed_gas_composition_v1')
     plain['physicalSides'][0]['quantityBasis']='period_total_equal_days'
-    plain['cashSides']=[dict(code='fixed',role='consideration',direction='pay',source='gas',stage='delivery',share='1',price='3',tariffCode=None,paymentAt='2021-02-10T00:00:00Z',
-                           deliveryFrom='2021-01-14',deliveryTo='2021-01-16',calendarPolicy=side_calendar_policy(body['cashSides'][0]['calendarPolicy']['payment']['calendar'],delivery=True,observation=False,payment=True))]
+    plain['cashSides']=[{'code': 'fixed','role': 'consideration','direction': 'pay','source': 'gas','stage': 'delivery','share': '1','price': '3','tariffCode': None,'paymentAt': '2021-02-10T00:00:00Z',
+                           'deliveryFrom': '2021-01-14','deliveryTo': '2021-01-16','calendarPolicy': side_calendar_policy(body['cashSides'][0]['calendarPolicy']['payment']['calendar'],delivery=True,observation=False,payment=True)}]
     partial=c.call('gas/composition/book',plain)
-    assert Fraction(c.call('gas/composition/editor',dict(context=context,tradeId=partial['tradeId']))['valuation']['sides'][1]['presentValue'])==-20000
+    assert Fraction(c.call('gas/composition/editor',{'context': context,'tradeId': partial['tradeId']})['valuation']['sides'][1]['presentValue'])==-20000
     route_checks(c,context,body,booked,run_worker,admin_load)
     modern_ticket_replay(c,context,body)
     native_admission(query,manifest,body)
     billing_checks(c,query,manifest,body,booked,plain)
     print('PASS gas pricing admission: reduced shares and parts, monthly index, replay, independent refusals and exact partial period-total payment',flush=True)
-    return dict(tradeId=booked['tradeId'],instrumentId=booked['instrumentId'],snapshotId=context['snapshotId'])
+    return {'tradeId': booked['tradeId'],'instrumentId': booked['instrumentId'],'snapshotId': context['snapshotId']}
 
 
 def modern_ticket_replay(c,context,source):
     body=deepcopy(source);body['operationId']=str(uuid4())
-    body['cashSides']=[{**body['cashSides'][0],'share':'1.5','part':dict(kind='band',lower='2000',upper='8000'),
+    body['cashSides']=[{**body['cashSides'][0],'share':'1.5','part':{'kind': 'band','lower': '2000','upper': '8000'},
                        'deliveryFrom':'2021-01-14','deliveryTo':'2021-01-16'}]
     booked=c.call('gas/composition/book',body)
-    draft=c.call('tickets/trade',dict(context=context,tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1))['draft']
-    request=dict(context=context,draft=draft,definitionRevisionId=body['definitionRevisionId'],operationId=body['operationId'])
+    draft=c.call('tickets/trade',{'context': context,'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1})['draft']
+    request={'context': context,'draft': draft,'definitionRevisionId': body['definitionRevisionId'],'operationId': body['operationId']}
     assert c.call('tickets/book',request)==booked
     for field in ['quantity_policy','floating_share','floating_part','floating_part_lower','floating_part_upper','floating_start','floating_end','floating_pricing','floating_index']:
         omitted=deepcopy(request)
@@ -125,7 +126,7 @@ def staged_booking(query,manifest,original,invalid,code,*,at='2020-12-18T16:00:0
 
 
 def native_admission(query,manifest,body):
-    mutations=[('share',None),('share','0'),('part',dict(kind='band',lower='8000',upper='8000')),('deliveryFrom','2021-01-12')]
+    mutations=[('share',None),('share','0'),('part',{'kind': 'band','lower': '8000','upper': '8000'}),('deliveryFrom','2021-01-12')]
     for key,value in mutations:
         invalid=deepcopy(body);operation=str(uuid4());invalid['operationId']=operation
         if value is None:invalid['cashSides'][0].pop(key)
@@ -137,35 +138,35 @@ def native_admission(query,manifest,body):
 def billing_checks(c,query,manifest,body,booked,plain):
     from check_booked_side_programs import runtime_query
     after={**{k:body[k] for k in ['snapshotId','convention','knowledgeMode']},'snapshotId':next(f['id'] for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))}
-    preview=dict(context=after,tradeId=booked['tradeId'],expectedRevision=1,cashSlot=1,day='2021-01-13',selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    preview={'context': after,'tradeId': booked['tradeId'],'expectedRevision': 1,'cashSlot': 1,'day': '2021-01-13','selectionPolicy': 'final_allocated_billing_v1','profile': 'gas_final_daily_fixed_cash_v1','decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     assert c.call('gas/billing/preview',preview,expected=422)['code']=='gas_billing_input'
     fixed=deepcopy(plain);fixed['operationId']=str(uuid4());fixed['physicalSides'][0]['quantityBasis']='per_operating_day'
     for key in ['deliveryFrom','deliveryTo']:fixed['cashSides'][0].pop(key)
     held=c.call('gas/composition/book',fixed)
-    quantities=c.call('gas/quantities/read',dict(context=after,tradeId=held['tradeId'],selectionPolicy='operational_projection_v1'))
-    source=c.call('gas/quantities/record',dict(context=after,tradeId=held['tradeId'],expectedRevision=1,operationId=str(uuid4()),obligationId=quantities['rows'][0]['obligationId'],kind='allocated',status='final',day='2021-01-13',quantity='9000',evidence='Synthetic final entry allocation',expectedPreviousId=None))
+    quantities=c.call('gas/quantities/read',{'context': after,'tradeId': held['tradeId'],'selectionPolicy': 'operational_projection_v1'})
+    c.call('gas/quantities/record',{'context': after,'tradeId': held['tradeId'],'expectedRevision': 1,'operationId': str(uuid4()),'obligationId': quantities['rows'][0]['obligationId'],'kind': 'allocated','status': 'final','day': '2021-01-13','quantity': '9000','evidence': 'Synthetic final entry allocation','expectedPreviousId': None})
     accepted=c.call('gas/billing/preview',{**preview,'tradeId':held['tradeId']})
     assert Fraction(accepted['amount'])==-27000
-    rejected=dict(preview=preview,operationId=str(uuid4()),previewHash=accepted['previewHash'],sourceId=accepted['sourceId'],expectedPreviousId=None,correctionDueAt=None,reason=None,evidence='Synthetic unsupported entry billing')
-    calc=dict(sourceId=accepted['sourceId'],amount='-27000',numerator='-27000',denominator='1')
+    rejected={'preview': preview,'operationId': str(uuid4()),'previewHash': accepted['previewHash'],'sourceId': accepted['sourceId'],'expectedPreviousId': None,'correctionDueAt': None,'reason': None,'evidence': 'Synthetic unsupported entry billing'}
+    calc={'sourceId': accepted['sourceId'],'amount': '-27000','numerator': '-27000','denominator': '1'}
     wire=json.dumps(rejected).replace("'","''");calculation=json.dumps(calc).replace("'","''")
     runtime_query(query,manifest,f"DO $test$ BEGIN BEGIN PERFORM security.record_gas_billing('{manifest['catalogId']}','{wire}'::jsonb,'2021-01-15T08:00:00Z','{accepted['context']['contextId']}','{calculation}'::jsonb);RAISE EXCEPTION 'unsupported_entry_billed';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'gas_billing_profile' THEN RAISE;END IF;END;END$test$;")
     print('PASS API and native billing refuse pricing entries while full-term, whole fixed cash remains supported',flush=True)
 
 
 def route_checks(c,context,body,booked,run_worker,admin_load):
-    from check_portfolio_risk import VIEW,financial
+    from check_portfolio_risk import VIEW, financial
     trade=booked['tradeId']
     shared={**context,'convention':'trading_workspace_v1'}
-    def editor(selected=None):return c.call('gas/composition/editor',dict(context=selected or context,tradeId=trade))['valuation']
+    def editor(selected=None):return c.call('gas/composition/editor',{'context': selected or context,'tradeId': trade})['valuation']
     def values(value):return [Fraction(s['presentValue']) for s in value['sides']]
     def risk(expected,queued=True):
-        c.call('profile',dict(profile='risk'))
-        scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[trade])
+        c.call('profile',{'profile': 'risk'})
+        scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [trade]}
         catalog=c.call('portfolio/risk/catalog',scope)
         request={**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
                  'convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-                 'bumps':[dict(factor=f['factor'],size='0.1',convention=catalog['bumpConvention']) for f in catalog['factors'][:16]]}
+                 'bumps':[{'factor': f['factor'],'size': '0.1','convention': catalog['bumpConvention']} for f in catalog['factors'][:16]]}
         result=c.call('portfolio/risk',request)
         assert result['factors']
         for factor in result['factors']:
@@ -173,14 +174,14 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
             assert Fraction(p['values']['base'])==sum(expected),p
             assert [Fraction(e['base']) for e in p['entries']]==expected,p
         if queued:
-            job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request));run_worker()
+            job=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request});run_worker()
             done=c.call('portfolio/risk/jobs/'+job['id'])
             assert done['state']=='completed' and financial(done['result'])==financial(result),done
-        c.call('profile',dict(profile='trader'))
+        c.call('profile',{'profile': 'trader'})
     def routes(expected,preview=True):
         value=editor();assert values(value)==expected,value
         assert Fraction(value['presentValue'])==sum(expected)
-        row=next(h for h in c.call('trading/blotter',dict(context=shared,view=VIEW))['holdings'] if h['tradeId']==trade)
+        row=next(h for h in c.call('trading/blotter',{'context': shared,'view': VIEW})['holdings'] if h['tradeId']==trade)
         assert Fraction(row['presentValue'])==sum(expected)
         assert [Fraction(s['presentValue']) for s in row['sides']]==expected,row
         if preview:
@@ -193,13 +194,13 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
         return value
     baseline=[93000,-72000,-19500,0,0]
     assert values(c.call('gas/composition/preview',body))==baseline
-    pinned=c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1'))['context']
+    pinned=c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'})['context']
     routes(baseline)
-    quantities=c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1'))
+    quantities=c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'})
     obligation=quantities['rows'][0]['obligationId']
     def record(day,kind,quantity,status='provisional'):
-        return c.call('gas/quantities/record',dict(context=context,tradeId=trade,expectedRevision=1,operationId=str(uuid4()),obligationId=obligation,
-            kind=kind,status=status,day=day,quantity=quantity,evidence='Synthetic pricing entry selection',expectedPreviousId=None))
+        return c.call('gas/quantities/record',{'context': context,'tradeId': trade,'expectedRevision': 1,'operationId': str(uuid4()),'obligationId': obligation,
+            'kind': kind,'status': status,'day': day,'quantity': quantity,'evidence': 'Synthetic pricing entry selection','expectedPreviousId': None})
     record('2021-01-14','scheduled','9000');record('2021-01-15','allocated','7000')
     value=routes([80600,-69000,-9750,12800,-12000])
     day=next(r for r in value['schedule']['rows'] if r['key']=='2021-01-14')
@@ -210,9 +211,9 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
     assert values(editor({**context,'knowledgeMode':'retained','contextId':pinned['contextId']}))==baseline
     historical_preview={**body,'previewTradeId':trade,'previewContextId':pinned['contextId'],'knowledgeMode':'retained'}
     assert values(c.call('gas/composition/preview',historical_preview))==baseline
-    c.call('profile',dict(profile='viewer'))
+    c.call('profile',{'profile': 'viewer'})
     c.call('gas/composition/preview',historical_preview,expected=403)
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'trader'})
     print('PASS pricing Example A: every entry and total in held preview, editor, Blotter and queued risk; source labels and earlier cutoff',flush=True)
 
     original=deepcopy(body);before=context
@@ -226,7 +227,7 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
     assert Fraction(shared_day['cells']['shared.quantity']['value'])==10500
     body=deepcopy(original);body['operationId']=str(uuid4());body['cashSides']=[{**body['cashSides'][0],'deliveryFrom':'2021-01-14'}]
     held=c.call('gas/composition/book',body);trade=held['tradeId']
-    obligation=c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    obligation=c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
     assert values(editor())[1]==-48000
     record('2021-01-13','scheduled','500')
     routes([63550,-48000])
@@ -238,8 +239,8 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
     body['physicalSides'][0].pop('quantityPolicy');body['physicalSides'][0]['deliveryTo']='2021-01-17'
     body['physicalSides'].append({**body['physicalSides'][0],'code':'second','deliveryTo':'2021-01-15'})
     calendar=side_calendar_policy(body['cashSides'][0]['calendarPolicy']['payment']['calendar'],delivery=True,observation=False,payment=True)
-    body['cashSides']=[dict(code=code,role='consideration',direction='pay',source=source,stage='delivery',share='1',price=price,tariffCode=None,
-                           paymentAt='2021-02-10T00:00:00Z',deliveryFrom='2021-01-13',deliveryTo=to,calendarPolicy=calendar)
+    body['cashSides']=[{'code': code,'role': 'consideration','direction': 'pay','source': source,'stage': 'delivery','share': '1','price': price,'tariffCode': None,
+                           'paymentAt': '2021-02-10T00:00:00Z','deliveryFrom': '2021-01-13','deliveryTo': to,'calendarPolicy': calendar}
                        for code,source,price,to in [('first_payment','gas','3','2021-01-16'),('second_payment','second','4','2021-01-15')]]
     held=c.call('gas/composition/book',body);trade=held['tradeId']
     routes([124000,62000,-90000,-80000])
@@ -256,12 +257,12 @@ def route_checks(c,context,body,booked,run_worker,admin_load):
     shared={**context,'convention':'trading_workspace_v1'}
     body={**original,**context,'operationId':str(uuid4())}
     assert c.call('gas/composition/book',body,expected=422)['code']=='gas_delivery_lifecycle'
-    loaded=admin_load(dict(administrator=ADMINISTRATOR[0],composition=body))
+    loaded=admin_load({'administrator': ADMINISTRATOR[0],'composition': body})
     assert loaded.returncode==0,loaded.stderr
     held=json.loads(loaded.stdout);trade=held['tradeId']
-    repeated=admin_load(dict(administrator=ADMINISTRATOR[0],composition=body))
+    repeated=admin_load({'administrator': ADMINISTRATOR[0],'composition': body})
     assert repeated.returncode==0 and json.loads(repeated.stdout)==held,repeated.stderr
-    obligation=c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    obligation=c.call('gas/quantities/read',{'context': context,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
     record('2021-01-13','allocated','9000','final');record('2021-01-14','allocated','7000','final')
     b=routes([31000,-69000,-9850,12600,-12000])
     assert [Fraction(b['measures'][k]) for k in ['realizedUnsettled','unrealized','total']]==[-47750,500,-47250],b['measures']

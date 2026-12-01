@@ -1,15 +1,15 @@
 """Synthetic facility quantity storage, exercised only in an owned preview."""
-from copy import deepcopy
-from concurrent.futures import ThreadPoolExecutor
-from decimal import Decimal
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from decimal import Decimal
 from uuid import uuid4
 
 from assistant_context import check_guard
 from check_booked_side_programs import runtime_query
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking, RCAT, RREV
+from preview_fixture import RCAT, RREV, trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
 
@@ -30,28 +30,28 @@ def run_checks(url, query, manifest):
     client.bootstrap()
     client.call('profile', {'profile': 'trader'})
     workspace = client.call('workspace')
-    before = dict(snapshotId=initial_frame(workspace, '2020-12-18')['id'],
-                  convention='physical_gas_fixed_quantity_v4', knowledgeMode='current')
+    before = {"snapshotId": initial_frame(workspace, '2020-12-18')['id'],
+                  "convention": 'physical_gas_fixed_quantity_v4', "knowledgeMode": 'current'}
     after = {**before, 'snapshotId': next(f['id'] for f in workspace['frames']
                                         if f['at'].startswith('2021-01-15T08:'))}
     catalog = client.call('gas/catalog', before)
     point = next(p for p in catalog['locations'] if p['deliveryPoint'] == 'synthetic_gas_point_a')
-    reference=dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day')
+    reference={"revision": {"catalogId": RCAT,"revisionId": RREV},"code": 'test_utc_every_day'}
     terms = {**before, **trade_booking(), 'bookId': catalog['books'][0]['id'],
              'definitionRevisionId': point['definitionRevisionId'], 'gasSetupId': catalog['gasSetupId'],
              'discounting': False, 'profile': 'fixed_gas_composition_v1',
-             'physicalSides': [dict(code='receipt', pipeline=point['pipeline'], zone=point['zone'],
-                                    deliveryPoint=point['deliveryPoint'], product=point['product'],
-                                    direction='receive', deliveryFrom='2021-01-01', deliveryTo='2021-01-02',
-                                    quantityBasis='period_total_equal_days', quantity='1000', link=None, calendarPolicy=side_calendar_policy(reference,delivery=True,observation=False,payment=False))],
-             'cashSides': [dict(code='payment', role='consideration',share='1', direction='pay', source='receipt',
-                                stage='delivery', price='3', tariffCode=None, paymentAt='2021-02-02T00:00:00Z',calendarPolicy=side_calendar_policy(reference,delivery=True,observation=False,payment=True))]}
+             'physicalSides': [{"code": 'receipt', "pipeline": point['pipeline'], "zone": point['zone'],
+                                    "deliveryPoint": point['deliveryPoint'], "product": point['product'],
+                                    "direction": 'receive', "deliveryFrom": '2021-01-01', "deliveryTo": '2021-01-02',
+                                    "quantityBasis": 'period_total_equal_days', "quantity": '1000', "link": None, "calendarPolicy": side_calendar_policy(reference,delivery=True,observation=False,payment=False)}],
+             'cashSides': [{"code": 'payment', "role": 'consideration',"share": '1', "direction": 'pay', "source": 'receipt',
+                                "stage": 'delivery', "price": '3', "tariffCode": None, "paymentAt": '2021-02-02T00:00:00Z',"calendarPolicy": side_calendar_policy(reference,delivery=True,observation=False,payment=True)}]}
     targets, trades = [], []
     for _ in range(3):
         booked = client.call('gas/composition/book', {**deepcopy(terms), 'operationId': str(uuid4())})
         trades.append(booked)
-        rows = client.call('gas/quantities/read', dict(context=after, tradeId=booked['tradeId'],
-                                                     selectionPolicy='operational_projection_v1'))
+        rows = client.call('gas/quantities/read', {"context": after, "tradeId": booked['tradeId'],
+                                                     "selectionPolicy": 'operational_projection_v1'})
         targets.append(rows['rows'][0]['obligationId'])
     catalog_id = manifest['catalogId']
     at = '2021-01-15T08:00:00Z'
@@ -79,7 +79,7 @@ def run_checks(url, query, manifest):
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles "
           "CROSS JOIN unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p WHERE code='trader';")
     client.bootstrap()
-    create = dict(kind='create', obligationId=targets[0], day='2021-01-01', facility=point['deliveryPoint'])
+    create = {"kind": 'create', "obligationId": targets[0], "day": '2021-01-01', "facility": point['deliveryPoint']}
     creation = command(create)
     ledger = json.loads(call(creation))['ledgerId']
     assert json.loads(call(creation))['ledgerId'] == ledger
@@ -95,11 +95,11 @@ def run_checks(url, query, manifest):
 
     empty = read()
     assert empty['source'] is None and empty['plan'] is None and empty['allocations'] == []
-    http_context = dict(effectiveOn='2021-01-15', knowledgeMode='current', retained=None,
-                        convention='facility_business_date_end_utc_v1')
-    http_view = client.call('facilities/quantities/read', dict(context=http_context, ledgerId=ledger))
+    http_context = {"effectiveOn": '2021-01-15', "knowledgeMode": 'current', "retained": None,
+                        "convention": 'facility_business_date_end_utc_v1'}
+    http_view = client.call('facilities/quantities/read', {"context": http_context, "ledgerId": ledger})
     assert http_view['balance']['constraint'] == 'unassessed' and http_view['balance']['available'] is None
-    directory = client.call('facilities/quantities/directory', dict(context=http_context))
+    directory = client.call('facilities/quantities/directory', {"context": http_context})
     assert any(row['id'] == ledger for row in directory['ledgers'])
     # Repeat the maintenance autovacuum performed before a slow hosted directory read: it
     # vacuums locations, counting rows without statistics, and analyzes units and
@@ -110,8 +110,8 @@ def run_checks(url, query, manifest):
     def pages(statement):
         plan = json.loads(call(f'EXPLAIN(ANALYZE,BUFFERS,FORMAT JSON) {statement}', context=capture()))[0]['Plan']
         return plan['Shared Hit Blocks'] + plan['Shared Read Blocks']
-    reads = dict(directory=pages(f"SELECT security.facility_quantity_directory('{catalog_id}');"),
-                 choices=pages(f"SELECT security.facility_quantity_choices('{catalog_id}',NULL,'{at}');"))
+    reads = {"directory": pages(f"SELECT security.facility_quantity_directory('{catalog_id}');"),
+                 "choices": pages(f"SELECT security.facility_quantity_choices('{catalog_id}',NULL,'{at}');")}
     # A trade's authority and a schedule's publication are proved once, however many
     # gas days they carry, so the catalog-wide read stays within a page budget.
     assert reads['directory'] < 20000 and reads['choices'] < 15000, reads
@@ -157,8 +157,8 @@ def run_checks(url, query, manifest):
     for fault, as_of in (
             (f"INSERT INTO trading.side_schedule_roots SELECT catalog_id,schedule_id,name||'_dup',row_ordinal,measure,sequence_ordinal+100000 FROM {roots};", at),
             (f"DELETE FROM {roots};", at),
-            (f"DELETE FROM trading.knowledge_receipts k USING trading.side_schedule_publications p WHERE p.schedule_id='{schedule}' "
-             "AND(k.catalog_id,k.publication_order)=(p.catalog_id,p.publication_order);", at),
+            ((f"DELETE FROM trading.knowledge_receipts k USING trading.side_schedule_publications p WHERE p.schedule_id='{schedule}' "
+             "AND(k.catalog_id,k.publication_order)=(p.catalog_id,p.publication_order);"), at),
             (f"UPDATE trading.side_schedule_publications SET effective_at='2029-01-01T00:00:00Z' WHERE schedule_id='{schedule}';", '2030-01-01T00:00:00Z'),
             (revision(f"'effective_at','{at}'"), before_now)):
         assert targets[0] not in {row['obligationId'] for row in choices(as_of=as_of, prefix=replica + fault)}, fault
@@ -166,8 +166,8 @@ def run_checks(url, query, manifest):
     assert (Decimal(amended['quantity_n']) / Decimal(amended['quantity_d']), amended['trade_revision']) == (2000, 2), amended
     rejected(f"SELECT security.resolve_facility_gas_targets('{catalog_id}',ARRAY['{targets[0]}']::uuid[],"
              f"ARRAY['2021-01-01']::date[],'{at}');", 'permission denied')
-    source_body = dict(kind='source', ledgerId=ledger, expectedPreviousId=None, quantity='100',
-                       evidence='Synthetic facility statement')
+    source_body = {"kind": 'source', "ledgerId": ledger, "expectedPreviousId": None, "quantity": '100',
+                       "evidence": 'Synthetic facility statement'}
     source_operation = str(uuid4())
     source_command = command(source_body, source_operation)
     source = json.loads(call(source_command))
@@ -186,9 +186,9 @@ def run_checks(url, query, manifest):
     frozen = capture()
 
     def allocation(amounts, previous=None, selected_source=source_id):
-        return dict(kind='allocate', ledgerId=ledger, expectedPreviousId=previous,
-                    sourceRevisionId=selected_source, evidence='Synthetic allocation statement',
-                    allocations=[dict(obligationId=t, tradeRevision=1, quantity=q) for t, q in zip(targets, amounts)])
+        return {"kind": 'allocate', "ledgerId": ledger, "expectedPreviousId": previous,
+                    "sourceRevisionId": selected_source, "evidence": 'Synthetic allocation statement',
+                    "allocations": [{"obligationId": t, "tradeRevision": 1, "quantity": q} for t, q in zip(targets, amounts)]}
 
     plan_body = allocation(['60', '25', '10'])
     plan_command = command(plan_body)
@@ -246,12 +246,12 @@ def run_checks(url, query, manifest):
     wrong_day_terms = deepcopy(terms)
     wrong_day_terms['physicalSides'][0].update(deliveryFrom='2021-01-02', deliveryTo='2021-01-03')
     wrong_day = client.call('gas/composition/book', {**wrong_day_terms, 'operationId': str(uuid4())})
-    wrong_day_target = client.call('gas/quantities/read', dict(context=after, tradeId=wrong_day['tradeId'],
-                                                             selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    wrong_day_target = client.call('gas/quantities/read', {"context": after, "tradeId": wrong_day['tradeId'],
+                                                             "selectionPolicy": 'operational_projection_v1'})['rows'][0]['obligationId']
     at = '2021-01-15T14:00:00Z'
     rejected(command(allocation(['1001'], winner['revisionId'], larger['revisionId']), effective=at), 'facility_quantity_target')
     rejected(command({**allocation(['10'], winner['revisionId'], larger['revisionId']),
-                      'allocations': [dict(obligationId=wrong_day_target, tradeRevision=1, quantity='10')]}, effective=at), 'facility_quantity_target')
+                      'allocations': [{"obligationId": wrong_day_target, "tradeRevision": 1, "quantity": '10'}]}, effective=at), 'facility_quantity_target')
 
     # A deliberately incomplete definer writer bypasses the command checks.
     # Deferred constraints must still refuse bad source/target/native-cell claims.
@@ -376,31 +376,31 @@ def run_checks(url, query, manifest):
     client.bootstrap()
 
     def http_save(body, instant, operation=None, expected=200):
-        return client.call('facilities/quantities/record', dict(context=http_context, command=body,
-                           effectiveAt=instant, ownerId=directory['ownerId'], operationId=operation or str(uuid4())), expected=expected)
+        return client.call('facilities/quantities/record', {"context": http_context, "command": body,
+                           "effectiveAt": instant, "ownerId": directory['ownerId'], "operationId": operation or str(uuid4())}, expected=expected)
 
-    limit_body = dict(kind='limit', ledgerId=ledger, expectedPreviousId=None, quantity='90',
-                      evidence='Synthetic native-period maximum')
+    limit_body = {"kind": 'limit', "ledgerId": ledger, "expectedPreviousId": None, "quantity": '90',
+                      "evidence": 'Synthetic native-period maximum'}
     limit = http_save(limit_body, '2021-01-15T16:00:00Z')['outcome']
     reported_body = {**source_body, 'quantity': '100', 'evidence': 'Synthetic corrected statement',
                      'expectedPreviousId': larger['revisionId']}
     operation = str(uuid4())
     reported = http_save(reported_body, '2021-01-15T16:01:00Z', operation)
-    assert client.call('facilities/quantities/status', dict(operationId=operation, ownerId=directory['ownerId'])) == reported
+    assert client.call('facilities/quantities/status', {"operationId": operation, "ownerId": directory['ownerId']}) == reported
     assert http_save(reported_body, '2021-01-15T16:01:00Z', operation) == reported
     assert http_save({**reported_body, 'quantity': '101'}, '2021-01-15T16:01:00Z', operation, 409)['code'] == 'facility_quantity_conflict'
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
           "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities'])p WHERE code='risk_analyst';")
     client.call('profile', {'profile': 'risk'})
     assert http_save(reported_body, '2021-01-15T16:01:00Z', operation, 409)['code'] == 'facility_quantity_owner_changed'
-    assert client.call('facilities/quantities/status', dict(operationId=operation, ownerId=directory['ownerId']), expected=409)['code'] == 'facility_quantity_owner_changed'
+    assert client.call('facilities/quantities/status', {"operationId": operation, "ownerId": directory['ownerId']}, expected=409)['code'] == 'facility_quantity_owner_changed'
     assert query(f"SELECT count(*) FROM trading.facility_quantity_commands WHERE operation_id='{operation}';") == '1'
     client.call('profile', {'profile': 'trader'})
     query("DELETE FROM security.role_permissions WHERE permission IN('ReadFacilityQuantities','RecordFacilityQuantities') "
           "AND role_id=(SELECT id FROM security.roles WHERE code='risk_analyst');")
     api_plan = allocation(['60', '25', '10'], winner['revisionId'], reported['outcome']['revisionId'])
-    preview_request = dict(ownerId=directory['ownerId'], context=http_context, ledgerId=ledger, sourceRevisionId=api_plan['sourceRevisionId'],
-                           expectedPreviousId=winner['revisionId'], allocations=api_plan['allocations'])
+    preview_request = {"ownerId": directory['ownerId'], "context": http_context, "ledgerId": ledger, "sourceRevisionId": api_plan['sourceRevisionId'],
+                           "expectedPreviousId": winner['revisionId'], "allocations": api_plan['allocations']}
     preview = client.call('facilities/quantities/preview', preview_request)
     assert preview['balance']['allocated'] == '95' and preview['balance']['available'] == '5'
     assert preview['balance']['constraint'] == 'breached' and preview['balance']['excess'] == '10'
@@ -408,16 +408,16 @@ def run_checks(url, query, manifest):
     saved_plan = http_save(api_plan, '2021-01-15T16:02:00Z')['outcome']
     withdrawal = http_save({**limit_body, 'expectedPreviousId': limit['revisionId'], 'quantity': None,
                             'evidence': 'Synthetic withdrawal'}, '2021-01-15T16:03:00Z')['outcome']
-    unassessed = client.call('facilities/quantities/read', dict(context=http_context, ledgerId=ledger))
+    unassessed = client.call('facilities/quantities/read', {"context": http_context, "ledgerId": ledger})
     assert unassessed['balance']['constraint'] == 'unassessed' and unassessed['balance']['excess'] is None
     assert unassessed['facts']['limit']['quantity'] is None
     http_save({**limit_body, 'expectedPreviousId': withdrawal['revisionId'], 'evidence': 'Synthetic reinstatement'},
               '2021-01-15T16:04:00Z')
-    final_view = client.call('facilities/quantities/read', dict(context=http_context, ledgerId=ledger))
+    final_view = client.call('facilities/quantities/read', {"context": http_context, "ledgerId": ledger})
     assert final_view['facts']['plan']['id'] == saved_plan['revisionId']
     assert final_view['balance']['constraint'] == 'breached' and not final_view['facts']['requiresReconciliation']
     assert len(final_view['facts']['limitHistory']) == 3
-    assert client.call('facilities/quantities/read', dict(context={**http_context, 'convention': ''}, ledgerId=ledger), expected=422)['code'] == 'facility_quantity_input'
+    assert client.call('facilities/quantities/read', {"context": {**http_context, 'convention': ''}, "ledgerId": ledger}, expected=422)['code'] == 'facility_quantity_input'
     # A trade reader sees only its own allocation, without facility totals or
     # global plan/source revision identifiers, even without facility permission.
     query("DELETE FROM security.role_permissions WHERE permission IN('ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits') "
@@ -434,14 +434,14 @@ def run_checks(url, query, manifest):
                   'convention': 'trading_workspace_v1'}
     offset, fact = 0, None
     while fact is None:
-        positions = client.call('trading/positions', dict(context=inspection, bookIds=[], portfolioIds=[], offset=offset, limit=64))['positions']
+        positions = client.call('trading/positions', {"context": inspection, "bookIds": [], "portfolioIds": [], "offset": offset, "limit": 64})['positions']
         assert positions, 'The booked facility target must be discoverable without valuation'
         fact = next((p for p in positions if p['tradeId'] == trades[0]['tradeId']), None)
         offset += 64
-    terms_view = client.call('trading/gas', dict(context=inspection, tradeId=fact['tradeId'], bindingId=fact['bindingId'],
-                                               revision=fact['revision'], instrumentType='physical_gas'))
+    terms_view = client.call('trading/gas', {"context": inspection, "tradeId": fact['tradeId'], "bindingId": fact['bindingId'],
+                                               "revision": fact['revision'], "instrumentType": 'physical_gas'})
     assert terms_view['facilityAllocations'] == own
-    client.call('facilities/quantities/read', dict(context=http_context, ledgerId=ledger), expected=403)
+    client.call('facilities/quantities/read', {"context": http_context, "ledgerId": ledger}, expected=403)
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
           "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader';")
     client.bootstrap()
@@ -457,4 +457,4 @@ def run_checks(url, query, manifest):
               '2021-01-15T16:07:00Z')
     print('PASS facility quantity ledger: exact references, shared source/three trades, immutable corrections, '
           'conservation, historical reads, retained retries, no-op facts and denied capacity probes', flush=True)
-    return dict(ledgerId=ledger, trades=trades)
+    return {"ledgerId": ledger, "trades": trades}

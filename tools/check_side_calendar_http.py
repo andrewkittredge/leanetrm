@@ -1,29 +1,28 @@
 """Synthetic calendar authoring through managed preview and native retention."""
 from copy import deepcopy
 from uuid import uuid4
+
 from preview_client import PreviewClient
 from preview_fixture import trade_booking
-
-
 from synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, query, manifest):
     client=PreviewClient(url);client.bootstrap();client.call('profile', {'profile':'trader'})
     frame=next(f for f in client.call('workspace')['frames'] if f['at'].startswith('2020-12-18'))
-    context=dict(snapshotId=frame['id'], convention='independent_side_financial_swap_v2', knowledgeMode='current')
+    context={'snapshotId': frame['id'], 'convention': 'independent_side_financial_swap_v2', 'knowledgeMode': 'current'}
     catalog=client.call('swaps/catalog', context)
     index=next(i for i in catalog['indices'] if i['curve']=='daily_gas')
-    reference=dict(revision=dict(catalogId=manifest['referenceCatalogId'], revisionId=manifest['referenceRevisionId']), code='test_utc_every_day')
-    payment=dict(frequency='monthly', rule='days_after_period_end', days=18, dayOfMonth=None,
-                 dayBasis='calendar_days', shortMonth=None, adjustment='unadjusted', calendar=None, implementation='monthly_payment_date_rules_v1')
+    reference={'revision': {'catalogId': manifest['referenceCatalogId'], 'revisionId': manifest['referenceRevisionId']}, 'code': 'test_utc_every_day'}
+    payment={'frequency': 'monthly', 'rule': 'days_after_period_end', 'days': 18, 'dayOfMonth': None,
+                 'dayBasis': 'calendar_days', 'shortMonth': None, 'adjustment': 'unadjusted', 'calendar': None, 'implementation': 'monthly_payment_date_rules_v1'}
     body={**context, 'operationId':str(uuid4()), **trade_booking(), 'bookId':catalog['books'][0]['id'],
           'commodity':index['commodity'], 'definitionRevisionId':index['definitionRevisionId'],
           'quantity':'100', 'fixedCoefficient':'-1', 'discounting':False,
-          'fixed':dict(price='3', currency=index['currencyCode'], deliveryFrom='2021-01-01', deliveryTo='2021-02-01', paymentSchedule=payment, calendarPolicy=side_calendar_policy(reference, delivery=True, observation=False, payment=True)),
-          'floating':dict(spread='0', settlement=dict(mode='curve_target', index=None, projectionPolicy=None), curve=index['curve'], index=index['index'],
-                          currency=index['currencyCode'], deliveryFrom='2021-01-01', deliveryTo='2021-02-01', paymentSchedule=payment,
-                          resetFrequency='daily', averagingMethod='arithmetic', calendarPolicy=side_calendar_policy(reference, delivery=True, observation=True, payment=True))}
+          'fixed':{'price': '3', 'currency': index['currencyCode'], 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-02-01', 'paymentSchedule': payment, 'calendarPolicy': side_calendar_policy(reference, delivery=True, observation=False, payment=True)},
+          'floating':{'spread': '0', 'settlement': {'mode': 'curve_target', 'index': None, 'projectionPolicy': None}, 'curve': index['curve'], 'index': index['index'],
+                          'currency': index['currencyCode'], 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-02-01', 'paymentSchedule': payment,
+                          'resetFrequency': 'daily', 'averagingMethod': 'arithmetic', 'calendarPolicy': side_calendar_policy(reference, delivery=True, observation=True, payment=True)}}
     omitted=deepcopy(body);del omitted['fixed']['calendarPolicy']
     assert client.call('swaps/preview', omitted, expected=422)['code']=='side_calendar_policy'
     preview=client.call('swaps/preview', body)['valuation']
@@ -31,7 +30,7 @@ def run_checks(url, query, manifest):
     assert all(s['payments'][0]['paymentDate']=='2021-02-18' for s in preview['sides'])
     booked=client.call('swaps/book', body)
     assert client.call('swaps/book', body)==booked
-    retained=client.call('swaps/editor', dict(context=context, tradeId=booked['tradeId'], revision=None))
+    retained=client.call('swaps/editor', {'context': context, 'tradeId': booked['tradeId'], 'revision': None})
     assert retained['valuation']['presentValue']=='16'
     assert retained['state']['terms']['fixed']['calendarPolicy']==body['fixed']['calendarPolicy']
     assert retained['state']['terms']['floating']['calendarPolicy']==body['floating']['calendarPolicy']
@@ -52,21 +51,21 @@ def run_checks(url, query, manifest):
     assert independent_choice['coverageFrom']=='2020-01-01' and independent_choice['coverageTo']=='2041-01-01'
     assert independent_choice['weekendMask']==96 and independent_choice['exceptions']==[]
     assert independent_choice['definitionDigest'] and independent_choice['publication']['eventOrder']>0
-    observation_options=client.call('swaps/observation-options',dict(context=context,
-        definitionRevisionId=index['definitionRevisionId'],curve=index['curve'],index=index['index'],
-        settlement=body['floating']['settlement'],resetFrequency='daily',averagingMethod='observation_arithmetic',
-        deliveryFrom='2021-01-01',deliveryTo='2021-02-01',observationCalendar=independent_choice['reference']))
+    observation_options=client.call('swaps/observation-options',{'context': context,
+        'definitionRevisionId': index['definitionRevisionId'],'curve': index['curve'],'index': index['index'],
+        'settlement': body['floating']['settlement'],'resetFrequency': 'daily','averagingMethod': 'observation_arithmetic',
+        'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','observationCalendar': independent_choice['reference']})
     assert observation_options['availability'] is None,observation_options['availability']
     assert len(observation_options['observations'])==21
     assert (observation_options['observations'][0]['from'],observation_options['observations'][-1]['from'])==('2021-01-01','2021-01-29')
     assert any(row['reference']==independent_choice['reference'] for row in observation_options['observationCalendars'])
     separate=deepcopy(body);separate['operationId']=str(uuid4())
-    separate['fixed']['calendarPolicy']['payment']['calendar']=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=independent_revision),code='synthetic_independent_payment')
+    separate['fixed']['calendarPolicy']['payment']['calendar']={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': independent_revision},'code': 'synthetic_independent_payment'}
     separate['fixed']['paymentSchedule']={**payment,'dayBasis':'business_days','days':5}
     separate_preview=client.call('swaps/preview',separate)['valuation']
     assert separate_preview['sides'][0]['payments'][0]['paymentDate']=='2021-02-05'
     separate_saved=client.call('swaps/book',separate)
-    separate_editor=client.call('swaps/editor',dict(context=context,tradeId=separate_saved['tradeId'],revision=None))
+    separate_editor=client.call('swaps/editor',{'context': context,'tradeId': separate_saved['tradeId'],'revision': None})
     assert separate_editor['valuation']['sides'][0]['payments'][0]['paymentDate']=='2021-02-05'
     assert separate_editor['state']['terms']['fixed']['calendarPolicy']==separate['fixed']['calendarPolicy']
     assert separate_saved['instrumentId']!=booked['instrumentId']
@@ -77,16 +76,16 @@ def run_checks(url, query, manifest):
         entries=[]
         for starts,ends,amount in periods:
             term=deepcopy(body[kind]);del term['calendarPolicy'];term.update(deliveryFrom=starts,deliveryTo=ends)
-            entries.append(dict(amount=amount,fixed=term if kind=='fixed' else None,floating=term if kind=='floating' else None))
-        return dict(basis='period_total',quantity=index['quantityChoices'][0]['specification'],amount=None,allocation=None,
-                    priceApplication='period_average_times_quantity_v1',power=None,periods=entries,calendarPolicy=body[kind]['calendarPolicy'])
+            entries.append({'amount': amount,'fixed': term if kind=='fixed' else None,'floating': term if kind=='floating' else None})
+        return {'basis': 'period_total','quantity': index['quantityChoices'][0]['specification'],'amount': None,'allocation': None,
+                    'priceApplication': 'period_average_times_quantity_v1','power': None,'periods': entries,'calendarPolicy': body[kind]['calendarPolicy']}
     scheduled={**body,'operationId':str(uuid4()),'quantity':None,'fixedCoefficient':None,'fixed':None,'floating':None,
                'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-               'scheduled':dict(implementation='whole_term_scheduled_financial_swap_v1',first=scheduled_side('fixed'),second=scheduled_side('floating'))}
+               'scheduled':{'implementation': 'whole_term_scheduled_financial_swap_v1','first': scheduled_side('fixed'),'second': scheduled_side('floating')}}
     scheduled_preview=client.call('swaps/preview',scheduled)['valuation']
     assert scheduled_preview['presentValue']=='107'
     scheduled_saved=client.call('swaps/book',scheduled)
-    scheduled_editor=client.call('swaps/editor',dict(context=context,tradeId=scheduled_saved['tradeId'],revision=None))
+    scheduled_editor=client.call('swaps/editor',{'context': context,'tradeId': scheduled_saved['tradeId'],'revision': None})
     assert scheduled_editor['valuation']['presentValue']=='107'
     assert [len(p['resets']) for p in scheduled_editor['valuation']['sides'][1]['payments']]==[31,28]
     assert [p['paymentDate'] for p in scheduled_editor['valuation']['sides'][1]['payments']]==['2021-02-18','2021-03-18']
@@ -102,12 +101,13 @@ def run_checks(url, query, manifest):
     for entry in reused['scheduled']['second']['periods']:
         entry['floating'].update(curve=monthly['curve'],index=monthly['index'],resetFrequency='monthly',averagingMethod='none')
     reused_saved=client.call('swaps/book',reused)
-    reused_editor=client.call('swaps/editor',dict(context=context,tradeId=reused_saved['tradeId'],revision=None))
+    reused_editor=client.call('swaps/editor',{'context': context,'tradeId': reused_saved['tradeId'],'revision': None})
     assert reused_editor['valuation']['sides'][0]['sideId']==scheduled_editor['valuation']['sides'][0]['sideId']
     assert reused_editor['valuation']['sides'][1]['sideId']!=scheduled_editor['valuation']['sides'][1]['sideId']
     print('PASS native completion admission: one fixed Side serves independent pricing revisions without acquiring another clock',flush=True)
-    from check_booked_side_programs import runtime_query
     import json
+
+    from check_booked_side_programs import runtime_query
     side_body=json.dumps(reused['scheduled']['second']).replace("'","''")
     guard='security.require_scheduled_clock(uuid,uuid,integer,jsonb,jsonb,uuid)'
     runtime_query(query,manifest,f"""DO $source$ BEGIN BEGIN
@@ -125,7 +125,7 @@ def run_checks(url, query, manifest):
     surcharge=deepcopy(scheduled);surcharge['operationId']=str(uuid4())
     for entry in surcharge['scheduled']['second']['periods']:entry['floating']['spread']='1'
     surcharge_saved=client.call('swaps/book',surcharge)
-    assert client.call('swaps/editor',dict(context=context,tradeId=surcharge_saved['tradeId'],revision=None))['valuation']['presentValue']=='407'
+    assert client.call('swaps/editor',{'context': context,'tradeId': surcharge_saved['tradeId'],'revision': None})['valuation']['presentValue']=='407'
     literal=lambda value:"'"+json.dumps(value).replace("'","''")+"'::jsonb"
     # Single-period composed bookings have the same native agreement boundary.
     disagreements=[]
@@ -136,9 +136,9 @@ def run_checks(url, query, manifest):
         if node['kind']=='source':node['parameters']['curve']='base_forward'
         if node['kind']=='select':node['parameters']['count']='1'
         if node['kind']=='dates':node['parameters'].update(count='1',includeContext='true')
-    draft=client.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=context['snapshotId'],definition=definition,layout={}))
+    draft=client.call('custom-curves/save',{'requestId': str(uuid4()),'snapshotId': context['snapshotId'],'definition': definition,'layout': {}})
     client.call('profile',{'profile':'approver'})
-    published=client.call('custom-curves/publish',dict(snapshotId=context['snapshotId'],requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},id=draft['id'],version=draft['version'],generation=draft['generation']))
+    published=client.call('custom-curves/publish',{'snapshotId': context['snapshotId'],'requestId': str(uuid4()),'shockDefault': {'basis':'absolute','amount':'0.01','ticks':None},'id': draft['id'],'version': draft['version'],'generation': draft['generation']})
     client.call('profile',{'profile':'trader'})
     choices=next(i for i in client.call('swaps/catalog',context)['indices'] if i['curve']=='base_forward')
     projection=next(p['reference'] for p in choices['customProjections'] if p['reference']['curveId']==published['id'])
@@ -146,7 +146,7 @@ def run_checks(url, query, manifest):
     custom['floating'].update(curve=monthly['curve'],index=monthly['index'],resetFrequency='monthly',averagingMethod='none',
         customProjection={**projection,'position':None,'selection':'containing_delivery_interval_v1'})
     custom_saved=client.call('swaps/book',custom)
-    assert client.call('swaps/editor',dict(context=context,tradeId=custom_saved['tradeId'],revision=None))['valuation']['presentValue']=='10'
+    assert client.call('swaps/editor',{'context': context,'tradeId': custom_saved['tradeId'],'revision': None})['valuation']['presentValue']=='10'
     for source_operation,changed in ((body['operationId'],None),(body['operationId'],'price'),(custom['operationId'],None),(custom['operationId'],'query')):
         original=json.loads(query(f"SELECT request::text FROM trading.swap_trade_revisions WHERE operation_id='{source_operation}';"))
         operation=str(uuid4());native=deepcopy(original)
@@ -194,7 +194,7 @@ def run_checks(url, query, manifest):
         if changed=='spread':native['scheduled']['second']['periods'][0]['floating']['spread']='1'
         parties={key:native[key] for key in ('legalEntityId','legalEntityRevision','counterpartyId','counterpartyRevision')}
         literal=lambda value:"'"+json.dumps(value).replace("'","''")+"'::jsonb"
-        shape=[dict(relativeNumerator='1',relativeDenominator='1',periods=[dict(numerator=str(n),denominator='3',fixingPins=[]) for n in (1,2)]) for _ in range(2)]
+        shape=[{'relativeNumerator': '1','relativeDenominator': '1','periods': [{'numerator': str(n),'denominator': '3','fixingPins': []} for n in (1,2)]} for _ in range(2)]
         if changed=='relative_quantity':shape[1]['relativeNumerator']='2'
         prefix=copy_stage(manifest['catalogId'],original_request['operationId'],operation)+f"""
           INSERT INTO trading.side_schedule_request_seals SELECT catalog_id,'{operation}',slot_count,input_count
@@ -300,7 +300,7 @@ def run_checks(url, query, manifest):
     previous=deepcopy(scheduled);previous['operationId']=str(uuid4())
     previous['scheduled']['second']['calendarPolicy']['observation']['calendar']['code']='test_business'
     for entry in previous['scheduled']['second']['periods']:
-        entry['floating'].update(averagingMethod='calendar_days_previous',observationSchedule=dict(implementation='side_observation_schedule_v1',calendar=None,quantities=None))
+        entry['floating'].update(averagingMethod='calendar_days_previous',observationSchedule={'implementation': 'side_observation_schedule_v1','calendar': None,'quantities': None})
     prior_preview=client.call('swaps/preview',previous)['valuation']
     # Explicit expected observation numbers from the synthetic daily source:
     # January 1 is closed; Saturday/Sunday map to the preceding weekday.
@@ -310,7 +310,7 @@ def run_checks(url, query, manifest):
     expected=Fraction(sum(jan),31)+2*Fraction(sum(feb),28)
     assert Fraction(prior_preview['presentValue'])==expected
     prior_saved=client.call('swaps/book',previous)
-    prior_editor=client.call('swaps/editor',dict(context=context,tradeId=prior_saved['tradeId'],revision=None))
+    prior_editor=client.call('swaps/editor',{'context': context,'tradeId': prior_saved['tradeId'],'revision': None})
     assert Fraction(prior_editor['valuation']['presentValue'])==expected
     assert prior_editor['valuation']['sides'][1]['payments'][0]['resets'][0]['from']=='2020-12-31'
     assert prior_editor['state']['terms']['scheduled']['second']['calendarPolicy']==previous['scheduled']['second']['calendarPolicy']
@@ -320,8 +320,8 @@ def run_checks(url, query, manifest):
     power=deepcopy(scheduled);power.update(operationId=str(uuid4()),commodity=power_index['commodity'])
     for slot,kind in [('first','fixed'),('second','floating')]:
         side=power['scheduled'][slot]
-        side.update(basis='selected_interval_power',quantity=dict(revision=reference['revision'],code='test_capacity_quantity'),
-                    power=dict(clock=dict(revision=reference['revision'],code='synthetic_eastern'),product='weekday_block',startHour=6,endHour=22,saturday=False,calendar=None))
+        side.update(basis='selected_interval_power',quantity={'revision': reference['revision'],'code': 'test_capacity_quantity'},
+                    power={'clock': {'revision': reference['revision'],'code': 'synthetic_eastern'},'product': 'weekday_block','startHour': 6,'endHour': 22,'saturday': False,'calendar': None})
         for entry in side['periods']:
             entry['amount']='2'
             if kind=='fixed':entry[kind]['price']='40'
@@ -330,7 +330,7 @@ def run_checks(url, query, manifest):
     assert power_preview['valuation']['presentValue']=='3987.2'
     assert [p['deliveryHours'] for p in power_preview['quantityInputs'][0]['periods']]==['336','320']
     power_saved=client.call('swaps/book',power)
-    power_retained=client.call('swaps/editor',dict(context=context,tradeId=power_saved['tradeId'],revision=None))
+    power_retained=client.call('swaps/editor',{'context': context,'tradeId': power_saved['tradeId'],'revision': None})
     assert power_retained['valuation']['presentValue']=='3987.2'
     assert query(f"SELECT count(*) FROM trading.side_schedules h JOIN trading.sides s ON(s.catalog_id,s.id)=(h.catalog_id,h.side_id) JOIN trading.side_schedule_request_items i ON(i.catalog_id,i.schedule_id)=(h.catalog_id,h.id) WHERE i.request_id='{power['operationId']}' AND s.economic_identity::jsonb#>>'{{PowerQuantity,contract}}'='scheduled_power_quantity_parameters_v1';")=='2'
     completed=query(f"SELECT to_char(settlement_data.swap_completion_at('{manifest['catalogId']}','{power_saved['tradeId']}',1,'{power_saved['instrumentId']}',0,'2021-01-01','2021-02-01') AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS');")
@@ -383,7 +383,7 @@ def run_checks(url, query, manifest):
     east_preview=client.call('swaps/preview',east)
     assert [p['paymentDate'] for p in east_preview['valuation']['sides'][0]['payments']]==['2021-01-31','2021-02-28']
     east_saved=client.call('swaps/book',east)
-    east_retained=client.call('swaps/editor',dict(context=context,tradeId=east_saved['tradeId'],revision=None))
+    east_retained=client.call('swaps/editor',{'context': context,'tradeId': east_saved['tradeId'],'revision': None})
     assert east_retained['valuation']['presentValue']==east_preview['valuation']['presentValue']=='3987.2'
     assert [p['paymentDate'] for p in east_retained['valuation']['sides'][0]['payments']]==['2021-01-31','2021-02-28']
     assert query(f"SELECT to_char(settlement_data.swap_completion_at('{manifest['catalogId']}','{east_saved['tradeId']}',1,'{east_saved['instrumentId']}',0,'2021-01-01','2021-02-01') AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS');")=='2021-01-31 13:00:00'
@@ -391,10 +391,10 @@ def run_checks(url, query, manifest):
 
     from ppa_demo_terms import profile_terms
     source_editor=PreviewClient(url);source_editor.bootstrap();source_editor.call('profile', {'profile':'editor'});source_editor.bootstrap()
-    source_editor.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=manifest['intervalCurves']['shapeSeries']['additive'],
-                        expectedRevision=0,reason='Synthetic zero hourly shape',segments=[dict(start='2031-11-01T04:00:00Z',values=['0']*721)]))
+    source_editor.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': manifest['intervalCurves']['shapeSeries']['additive'],
+                        'expectedRevision': 0,'reason': 'Synthetic zero hourly shape','segments': [{'start': '2031-11-01T04:00:00Z','values': ['0']*721}]})
     terms=profile_terms(manifest)
-    coverage=dict(coverageFrom='2031-11-02T04:00:00Z', coverageTo='2031-11-03T05:00:00Z')
+    coverage={'coverageFrom': '2031-11-02T04:00:00Z', 'coverageTo': '2031-11-03T05:00:00Z'}
     valid=client.call('ppa/validate', dict(snapshotId=frame['id'], terms=terms, quantity='80', **coverage))
     ppa_body=dict(operationId=str(uuid4()),snapshotId=frame['id'],tradeId=None,expectedRevision=None,
                   bookId='d1000000-0000-0000-0000-000000000001',boundaryAt=None,quantity='80',reason='Synthetic calendar retention',
@@ -402,7 +402,7 @@ def run_checks(url, query, manifest):
     ppa=client.call('ppa/book',ppa_body)
     assert client.call('ppa/book',ppa_body)==ppa
     known=client.call('interval-series')['knownAt']
-    editor=client.call('ppa/editor', dict(snapshotId=frame['id'], tradeId=ppa['tradeId'], knownAt=known))
+    editor=client.call('ppa/editor', {'snapshotId': frame['id'], 'tradeId': ppa['tradeId'], 'knownAt': known})
     assert editor['instruments'][0]['terms']==terms
     assert client.call('ppa/validate', dict(snapshotId=frame['id'], terms=editor['instruments'][0]['terms'], quantity='80', **coverage))['identity']==valid['identity']
     assert query(f"SELECT count(*) FROM trading.ppa_memberships m JOIN trading.sides s ON(s.catalog_id,s.id)=(m.catalog_id,(SELECT canonical_side_id FROM trading.ppa_sides WHERE(catalog_id,id)=(m.catalog_id,m.side_id))) WHERE m.instrument_id='{ppa['bindings'][0]['instrumentId']}';")=='2'
@@ -440,11 +440,10 @@ def run_checks(url, query, manifest):
       END $test$;ROLLBACK;""")
     print('PASS PPA calendar HTTP: linked delivery ownership, canonical members, captured clock identity and native replay', flush=True)
 
-    common=dict(snapshotId=frame['id'],definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],
-                referenceRevisionId=manifest['referenceRevisionId'],knownAt=known,pendingActuals='require_actuals_v1',detailMonths=['2031-11-01'])
+    common={'snapshotId': frame['id'],'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],
+                'referenceRevisionId': manifest['referenceRevisionId'],'knownAt': known,'pendingActuals': 'require_actuals_v1','detailMonths': ['2031-11-01']}
     draft=client.call('ppa/preview',dict(**common,scope='draft',selectedIds=[],explicitSubset=False,terms=terms,quantity='80',**coverage))
     replay=client.call('ppa/preview',dict(**common,scope='trades',selectedIds=[ppa['tradeId']],explicitSubset=True,terms=None,quantity=None,coverageFrom=None,coverageTo=None))
-    from exact_values import fraction
     assert fraction(replay['valueExcludingOverdue'])==fraction(draft['valueExcludingOverdue'])==2500
     assert sum(len(s['measures']['rows']) for s in replay['bindings'][0]['sides'])==50, 'Both Sides retain the same 25-hour fall-back delivery grid.'
     print('PASS PPA calendar HTTP: 25-hour DST quantity and cash replay agree with the original preview', flush=True)
@@ -455,7 +454,7 @@ def run_checks(url, query, manifest):
     duplicate_body={**ppa_body,'operationId':str(uuid4()),'terms':duplicate_terms}
     client.call('ppa/validate',dict(snapshotId=frame['id'],terms=duplicate_terms,quantity='80',**coverage))
     duplicate=client.call('ppa/book',duplicate_body)
-    duplicate_editor=client.call('ppa/editor',dict(snapshotId=frame['id'],tradeId=duplicate['tradeId'],knownAt=client.call('interval-series')['knownAt']))
+    duplicate_editor=client.call('ppa/editor',{'snapshotId': frame['id'],'tradeId': duplicate['tradeId'],'knownAt': client.call('interval-series')['knownAt']})
     assert duplicate_editor['instruments'][0]['terms']==duplicate_terms
     ids=duplicate_editor['instruments'][0]['sideIds']
     assert len({s['sideId'] for s in ids})==3

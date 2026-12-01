@@ -2,7 +2,8 @@
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url,manifest,query,run_worker):
@@ -144,7 +145,7 @@ def run_checks(url,manifest,query,run_worker):
     assert query(f"SELECT count(*) FROM risk.job_scenario_axes WHERE job_id='{zj['jobId']}';")=='1'
     assert c.call('portfolio/risk/jobs/'+job['jobId'])['result']['historical']['result']==result
     print('PASS zero historical column: complete native factor declaration survives SQL retention and actual worker replay; all sample probability mass remains and prior report is unchanged',flush=True)
-    return dict(client=c,scope=scope,request=request,direct=direct,job=stored,catalog=catalog)
+    return {'client': c,'scope': scope,'request': request,'direct': direct,'job': stored,'catalog': catalog}
 
 
 ASSISTANT_RESULT_BYTES=65536
@@ -153,6 +154,7 @@ ASSISTANT_RESULT_BYTES=65536
 def check_assistant_reads(c,scope,request,direct,compared,paired,history,insufficient):
     """The assistant's historical summary and one-scenario drill-down are bounded projections of the Risk page's own report."""
     import json
+
     from check_parametric_risk import exact_amounts
     def size(value):return len(json.dumps(value,separators=(',',':')).encode())
     study=direct['historical'];result=study['result'];manifest=history['manifest']

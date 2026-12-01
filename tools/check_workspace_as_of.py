@@ -1,6 +1,6 @@
 """Workspace selection stays tab-local. Only an expressly saved mapping retains its inputs."""
-from datetime import datetime
 import json
+from datetime import datetime
 from urllib.request import HTTPCookieProcessor, build_opener
 from uuid import uuid4
 

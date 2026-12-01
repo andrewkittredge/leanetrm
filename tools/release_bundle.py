@@ -3,9 +3,9 @@
 import gzip
 import hashlib
 import json
-from pathlib import Path
 import re
 import tarfile
+from pathlib import Path
 
 MAXIMUM_BYTES = 2 * 1024 ** 3
 MAXIMUM_FILES = 512

@@ -45,8 +45,8 @@ class CustodyWorkerProbes:
         expected = 't' if customer else 'f'
         assert self.query(f"SELECT risk.needs_gas_park_custody(j,false),risk.needs_gas(j) FROM risk.jobs j WHERE id='{saved['id']}';") == 't|' + expected
         original = json.loads(self.query(f"SELECT request::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        for change in [dict(context_id=before_context), dict(request={**original, 'bookIds': [str(uuid4())]}),
-                       dict(request={**original, 'tradeIds': [str(uuid4())]})]:
+        for change in [{'context_id': before_context}, {'request': {**original, 'bookIds': [str(uuid4())]}},
+                       {'request': {**original, 'tradeIds': [str(uuid4())]}}]:
             assert self.query(f"SELECT NOT risk.needs_gas_park_custody(jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal(change)}),false) "
                 f"FROM risk.jobs j WHERE id='{saved['id']}';") == 't'
         print('PASS custody worker selectors: exact catalog/source/instant/books/trades and source-known birth; provider never promotes owned gas.', flush=True)
@@ -73,7 +73,7 @@ class CustodyWorkerProbes:
 
     def future_customer(self, path, saved):
         packet = json.loads(path.read_text())
-        change = dict(valuation_at='2020-12-19T16:00:00Z')
+        change = {'valuation_at': '2020-12-19T16:00:00Z'}
         assert self.query(f"SELECT NOT risk.needs_gas_park_custody(x,false) AND NOT risk.needs_gas(x) FROM("
             f"SELECT jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal(change)}) x FROM risk.jobs j WHERE id='{saved['id']}')s;") == 't'
         prefix = f"SELECT security.use_market_context('{self.f.catalog}','{packet['contextId']}');SELECT security.use_trading_context('{self.f.catalog}','2020-12-19T16:00:00Z','2020-12-19');"
@@ -86,7 +86,7 @@ class CustodyWorkerProbes:
     def delegator_authority(self, saved):
         agent, delegator, delegation, delegator_role = (str(uuid4()) for _ in range(4))
         agent_role = 'a0000000-0000-0000-0000-000000000007'
-        job = f"jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal(dict(actor_id=agent, delegation_id=delegation))})"
+        job = f"jsonb_populate_record(NULL::risk.jobs,to_jsonb(j)||{literal({'actor_id': agent, 'delegation_id': delegation})})"
         result = self.query(f"BEGIN;INSERT INTO security.principals VALUES('{agent}','agent',true),('{delegator}','human',true);"
             f"INSERT INTO security.workspace_memberships VALUES('{self.tenant}','{self.workspace}','{agent}','synthetic_custody_agent','Synthetic custody agent',true,1),"
             f"('{self.tenant}','{self.workspace}','{delegator}','synthetic_custody_delegator','Synthetic custody delegator',true,1);"

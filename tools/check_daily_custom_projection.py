@@ -1,12 +1,12 @@
 """Exact daily delivery mappings through ordinary PV, risk and retained workers."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
 
+from check_portfolio_risk import financial
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
-from check_portfolio_risk import financial
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, manifest, query, run_worker):

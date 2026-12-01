@@ -2,6 +2,7 @@
 import json
 import time
 from uuid import uuid4
+
 from check_reference_editing import main
 
 REPOSITORY = 'synthetic-owner/synthetic-tracker'
@@ -108,9 +109,9 @@ def run_checks(query, manifest):
     print('PASS report policy: absent means off, complete explicit revisions, administrator only, replay, conflict and no-op facts', flush=True)
 
     # A request is retained once per identity; its first outcome answers every identical retry.
-    for invalid in (dict(kind='praise'), dict(title=''), dict(title='   '), dict(title='x'*121), dict(title='line\nbreak'), dict(title='reversed \u202e text'), dict(title='two\u2028lines'), dict(title='\u200b\u00a0'),
-                    dict(body=''), dict(body=' \n\t'), dict(body='\u3000\ufeff'), dict(body='x'*4001), dict(body='bell \x07'),
-                    dict(repository='not a repository'), dict(repository='owner/name/extra'), dict(repository='owner/..'), dict(repository='owner/name\n')):
+    for invalid in ({'kind': 'praise'}, {'title': ''}, {'title': '   '}, {'title': 'x'*121}, {'title': 'line\nbreak'}, {'title': 'reversed \u202e text'}, {'title': 'two\u2028lines'}, {'title': '\u200b\u00a0'},
+                    {'body': ''}, {'body': ' \n\t'}, {'body': '\u3000\ufeff'}, {'body': 'x'*4001}, {'body': 'bell \x07'},
+                    {'repository': 'not a repository'}, {'repository': 'owner/name/extra'}, {'repository': 'owner/..'}, {'repository': 'owner/name\n'}):
         refused(lambda invalid=invalid: request(**invalid), 'issue_report_input')
     assert query("SELECT assistant.is_issue_report_content('bug','Synthetic title',E'first line\\r\\n\\tsecond line','"+REPOSITORY+"');") == 't', 'A body may hold tabs and either kind of line break'
     principal('synthetic_report_outsider', ['ReadMarketData'])

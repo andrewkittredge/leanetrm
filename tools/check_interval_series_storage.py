@@ -1,8 +1,8 @@
 """Audited interval series storage checks in the launcher's owned synthetic database."""
-from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import subprocess
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 TABLES = ('interval_series', 'interval_series_revisions', 'interval_series_values',
@@ -221,7 +221,7 @@ def run_checks(query, manifest, psql, environment):
     check('a reason is at most 500 characters, padding included', longest['revision'] == 3 and revisions(series) == '2')
 
     origin = "TIMESTAMPTZ '2027-01-01T00:00:00Z'"
-    widest, overlong, wider = [(datetime(2027, 1, 1, tzinfo=timezone.utc) + span).strftime('%Y-%m-%dT%H:%M:%SZ')
+    widest, overlong, wider = [(datetime(2027, 1, 1, tzinfo=UTC) + span).strftime('%Y-%m-%dT%H:%M:%SZ')
                                for span in (timedelta(hours=35136), timedelta(hours=35136, minutes=30), timedelta(hours=35137))]
     full = read(series, '2027-01-01T00:00:00Z', widest, after)
     for operation in ('read_interval_series', 'interval_series_changes'):

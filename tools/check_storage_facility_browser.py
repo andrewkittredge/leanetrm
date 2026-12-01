@@ -1,19 +1,20 @@
 """Qualify this tree's physical facility UI on owned PostgreSQL and Chrome."""
 import argparse
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import shutil
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
 
 from check_reference_editing import main as native_main
-from owned_lifecycle_browser import api_artifact, build_assets, run as run_browser
+from owned_lifecycle_browser import api_artifact, build_assets
+from owned_lifecycle_browser import run as run_browser
 from storage_facility_fixture import StorageFacilityFixture
 
 
 def instant(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+    return datetime.fromisoformat(value).astimezone(UTC)
 
 
 def utc(value):
@@ -53,10 +54,10 @@ def main():
         assert query('SELECT count(*) FROM trading.storage_facilities;') == '0'
         owner_counts = query("SELECT jsonb_build_object('positions',(SELECT count(*) FROM trading.gas_owned_positions),"
             "'fees',(SELECT count(*) FROM trading.gas_owned_fees),'payments',(SELECT count(*) FROM trading.gas_owned_fee_payments));")
-        fixture = dict(at=state.at, day=state.at[:10], definitionAt=utc(begin), definitionDay=utc(begin)[:10],
-            points=state.points, source=source,
-            planFrom=utc(begin), planMiddle=utc(begin + timedelta(hours=1)), planThrough=utc(begin + timedelta(hours=2)),
-            actualThrough=utc(end), profile='trader')
+        fixture = {'at': state.at, 'day': state.at[:10], 'definitionAt': utc(begin), 'definitionDay': utc(begin)[:10],
+            'points': state.points, 'source': source,
+            'planFrom': utc(begin), 'planMiddle': utc(begin + timedelta(hours=1)), 'planThrough': utc(begin + timedelta(hours=2)),
+            'actualThrough': utc(end), 'profile': 'trader'}
         artifacts = ['storage-facility-plan.png', 'storage-facility-measured.png', 'storage-facility-mobile.png']
         try:
             run_browser(query, manifest, args.dotnet.resolve(), args.browser.resolve(), children, fixture,
@@ -72,16 +73,16 @@ def main():
         facts = state.read(facility)
         assert len(facts['ports']) == 2
         assert len(facts['versionBundles']) == 1
-        assert Decimal(facts['opening']['quantity']) == Decimal('400')
+        assert Decimal(facts['opening']['quantity']) == Decimal(400)
         assert len(facts['activities']) == 2
         quantities = sorted(Decimal(row['quantity']) for row in facts['activities'])
-        assert quantities == [Decimal('100'), Decimal('700')]
-        assert facts['planAssessment']['closing'] == dict(n='500', d='1')
+        assert quantities == [Decimal(100), Decimal(700)]
+        assert facts['planAssessment']['closing'] == {'n': '500', 'd': '1'}
         assert len(facts['coverage']['activityRevisionIds']) == 2
         assert facts['coverage']['statement'] == 'complete_observed_window_v1'
         linked = json.loads(query(f"SELECT jsonb_build_object('quantity',quantity,'source',source_revision_id) "
             f"FROM trading.storage_facility_activities WHERE facility_id='{facility}' AND source_revision_id IS NOT NULL;"))
-        assert linked == dict(quantity=None, source=source['sourceRevisionId']), 'A linked flow was copied into another writable quantity.'
+        assert linked == {'quantity': None, 'source': source['sourceRevisionId']}, 'A linked flow was copied into another writable quantity.'
         assert query("SELECT jsonb_build_object('positions',(SELECT count(*) FROM trading.gas_owned_positions),"
             "'fees',(SELECT count(*) FROM trading.gas_owned_fees),'payments',(SELECT count(*) FROM trading.gas_owned_fee_payments));") == owner_counts
         assert query(f"SELECT trim_scale(quantity)::text FROM trading.facility_quantity_revisions WHERE id='{source['sourceRevisionId']}';") == '100'

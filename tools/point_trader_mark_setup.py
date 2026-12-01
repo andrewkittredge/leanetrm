@@ -7,8 +7,8 @@ from point_trader_mark_fixture import literal
 def setup(f, rejected):
     at = '2020-12-19T16:00:00.000001Z'
     context = f.market_context()
-    filters = dict(curveCode='transport_rights', contractId=f.contract, search='', offset=0, limit=10,
-        quoteFilter=None, eligibility=None)
+    filters = {'curveCode': 'transport_rights', 'contractId': f.contract, 'search': '', 'offset': 0, 'limit': 10,
+        'quoteFilter': None, 'eligibility': None}
 
     def read(selected=filters, *, profile='editor', when=at):
         return json.loads(f.call(f"SELECT security.point_trader_mark_setup('{f.catalog}','{context}','{when}',"
@@ -16,21 +16,21 @@ def setup(f, rejected):
 
     before = f.publication_heads()
     found = read()
-    assert found['contextId'] == context and found['source'] == dict(definitionRevisionId=f.definition_revision,
-        referenceCatalogId=f.reference, referenceRevisionId=f.valuation_reference)
+    assert found['contextId'] == context and found['source'] == {'definitionRevisionId': f.definition_revision,
+        'referenceCatalogId': f.reference, 'referenceRevisionId': f.valuation_reference}
     assert found['asOf'] == at and found['effectiveOn'] == f.valuation_at[:10]
     assert len(found['choices']) == 1 and found['choices'][0]['target'] == f.point_target(at=at)
     assert found['choices'][0]['previous'] is None and found['choices'][0]['currency'] == 'USD'
     assert found['choices'][0]['valueUnit'] == 'package · quote multiplier 1' and found['canPublish'] is True
-    assert found['page'] == dict(offset=0, limit=10, hasMore=False, search='')
+    assert found['page'] == {'offset': 0, 'limit': 10, 'hasMore': False, 'search': ''}
     f.query("DELETE FROM security.role_permissions WHERE role_id=(SELECT id FROM security.roles WHERE code='viewer') AND permission='ReadTrades';")
     readonly = read(profile='viewer')
     assert readonly['choices'] == found['choices'] and readonly['canPublish'] is False
     assert f.publication_heads() == before
     rejected(lambda: read({k: v for k, v in filters.items() if k != 'eligibility'}), 'point_trader_mark_input')
-    rejected(lambda: read({**filters, 'quoteFilter': dict(quantityCode='whole_transport_package')}), 'point_trader_mark_input')
-    assert read({**filters, 'quoteFilter': dict(quantityCode='whole_transport_package', currencyCode='usd', multiplier='1')})['choices'] == found['choices']
-    assert read({**filters, 'quoteFilter': dict(quantityCode='whole_transport_package', currencyCode='usd', multiplier='2')})['choices'] == []
+    rejected(lambda: read({**filters, 'quoteFilter': {'quantityCode': 'whole_transport_package'}}), 'point_trader_mark_input')
+    assert read({**filters, 'quoteFilter': {'quantityCode': 'whole_transport_package', 'currencyCode': 'usd', 'multiplier': '1'}})['choices'] == found['choices']
+    assert read({**filters, 'quoteFilter': {'quantityCode': 'whole_transport_package', 'currencyCode': 'usd', 'multiplier': '2'}})['choices'] == []
     expired = read(when='2020-12-21T00:00:00Z')
     assert len(expired['choices']) == 1 and 'expired' in expired['choices'][0]['label'].lower()
     assert read({**filters, 'eligibility': 'live_at_value_time_v1'}, when='2020-12-21T00:00:00Z')['choices'] == []

@@ -1,13 +1,14 @@
 """Bounded artifact custody and a previously over-limit full-PV report in an owned fixture."""
-from fractions import Fraction
-from uuid import uuid4
 import json
 import select
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from preview_client import PreviewClient
+from fractions import Fraction
+from uuid import uuid4
+
 from check_managed_pool import selected_request
+from preview_client import PreviewClient
 
 
 def verify_samples(report,paths):
@@ -98,7 +99,7 @@ def storage_checks(client,query,psql,environment):
                 if query("SELECT count(*) FROM pg_stat_activity WHERE wait_event='transactionid' AND query LIKE '%risk.finish%'")=='1':break
                 time.sleep(.02)
             else:raise AssertionError('Concurrent publication retry did not wait on the first commit')
-            out,error=publishing.communicate('COMMIT;\n\\q\n',timeout=10)
+            _out,error=publishing.communicate('COMMIT;\n\\q\n',timeout=10)
             assert publishing.returncode==0,error
             assert retry.result(timeout=10)=='completed'
     finally:

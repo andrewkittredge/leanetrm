@@ -3,12 +3,13 @@
 This verifies native scope and source lineage. Numerical lifecycle projection
 and complete graph replay have separate managed/native qualifiers.
 """
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
+import check_lifecycle_risk_jobs as economic
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
-import check_lifecycle_risk_jobs as economic
 
 _before = {}
 SIGNATURES = ('security.require_lifecycle_projection_input(uuid,uuid,text,text,uuid,uuid,timestamptz,date,timestamptz)',
@@ -63,8 +64,8 @@ def final_scope(query, manifest):
         request['context'].update(snapshotId=frame['id'],contextId=context)
         horizon = json.loads(user(bind(context)+f"SELECT(security.read_lifecycle_projection_horizon('{catalog}','synthetic_lifecycle_risk',1,'{context}','{frame['at']}','2020-12-28')-'authorityUntil')::text;"))
         value = json.loads(user(bind(context)+f"SELECT(security.read_lifecycle_projection_final('{catalog}','{revision}','future','future','{contract}','{final_at}','{context}','{frame['at']}','2020-12-28')-'authorityUntil')::text;"))
-        value['openingInputs'] = [dict(snapshotId=frame['id'],at=frame['at'],observationId=pin['id'],seriesId=pin['series'],use='Variable')]
-        packet['economicLifecycle'] = dict(horizon=horizon,products=[],optionCalibrations=[],inputFinals=[])
+        value['openingInputs'] = [{'snapshotId': frame['id'],'at': frame['at'],'observationId': pin['id'],'seriesId': pin['series'],'use': 'Variable'}]
+        packet['economicLifecycle'] = {'horizon': horizon,'products': [],'optionCalibrations': [],'inputFinals': []}
         return deepcopy(request), packet, value
     old_request, old_frame, hypothetical = source(capture())
     assert hypothetical['observation'] is None
@@ -119,7 +120,7 @@ def final_scope(query, manifest):
             f"SELECT(security.read_lifecycle_projection_horizon('{catalog}','synthetic_lifecycle_risk',1,'{selected_context}','{packet['at']}','2020-12-28')-'authorityUntil')::text;"))
         final=json.loads(user(bind(selected_context,packet['at'])+
             f"SELECT(security.read_lifecycle_projection_final('{catalog}','{revision}','future','future','{contract}','{at}','{selected_context}','{packet['at']}','2020-12-28')-'authorityUntil')::text;"))
-        final['openingInputs']=[dict(snapshotId=packet['id'],at=packet['at'],observationId=selected_pin,seriesId=pin['series'],use='FrozenFact')]
+        final['openingInputs']=[{'snapshotId': packet['id'],'at': packet['at'],'observationId': selected_pin,'seriesId': pin['series'],'use': 'FrozenFact'}]
         packet['economicLifecycle']['inputFinals']=[final]
         return body,packet
     frozen_body,frozen_frame=frozen_packet(final_id,context)

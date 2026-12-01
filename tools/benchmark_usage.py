@@ -101,7 +101,7 @@ INSERT INTO assistant.model_call_outcomes SELECT c.id,c.started_at+interval '5 s
  FROM assistant.model_calls c JOIN assistant.price_revisions r ON(r.model_id,r.sequence)=(c.model_id,c.price_sequence) JOIN assistant.models m ON m.id=c.model_id
  WHERE c.turn_id IS NULL AND c.model_id='{models[0]}' AND c.actor_id='{contexts.administrator}' AND c.started_at>='{WINDOW_START}'
   AND NOT EXISTS(SELECT 1 FROM assistant.model_call_outcomes o WHERE o.call_id=c.id);
-COMMIT;""", env=psql_env, text=True, capture_output=True, timeout=SEED_TIMEOUT_SECONDS)
+COMMIT;""", env=psql_env, text=True, capture_output=True, timeout=SEED_TIMEOUT_SECONDS, check=False)
     require(written.returncode == 0, f'writing the workload failed: {written.stderr}')
     turn_calls = USERS * TURNS_PER_USER * CALLS_PER_TURN
     keys = range(1, turn_calls + 1)

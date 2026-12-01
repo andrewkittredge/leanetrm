@@ -1,14 +1,14 @@
 """Qualify retained current-clock PRICE for the selected balance-time fee plan."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
+from check_gas_park_loan_worker import differences
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
-from check_gas_park_loan_worker import differences
 from gas_balance_fee_fixture import booking
 from gas_park_loan_fixture import ParkLoanFixture, fixture, literal, rejected
 
@@ -32,7 +32,7 @@ def checks(query, manifest):
     connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={worker};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2')
     connection.chmod(0o600)
     config = directory / 'balance-price-worker.json'
-    config.write_text(json.dumps(dict(connectionFile=str(connection), leaseSeconds=30, pollSeconds=1, timeoutSeconds=60)))
+    config.write_text(json.dumps({'connectionFile': str(connection), 'leaseSeconds': 30, 'pollSeconds': 1, 'timeoutSeconds': 60}))
     config.chmod(0o600)
     owned, book = f.account('balance_price_borrower')
     for action in ['gas.loan.borrow', 'gas.loan.repay', 'gas.cash.record_payment', 'gas.park_loan.fee_determine']:
@@ -54,7 +54,7 @@ def checks(query, manifest):
     def managed(path, verify=False):
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.Checks.dll'),
             '--gas-park-loan-worker-verify' if verify else '--gas-park-loan-worker-submit', str(path)],
-            cwd=ROOT, text=True, capture_output=True, timeout=120)
+            cwd=ROOT, text=True, capture_output=True, timeout=120, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         print(result.stdout.strip(), flush=True)
@@ -63,12 +63,12 @@ def checks(query, manifest):
     def submit(label, fee, components, *, native=True, selected=False):
         context = f.capture()
         holdings = f.holdings(book, context=context)
-        packet = dict(host=str(directory), manifest=manifest, at=f.at, businessDate=f.day, contextId=context,
-            bookId=book, tradeId=trade, contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-            expectedBase=fee, expectedUp=fee, expectedDown=fee, expectedServiceComponents=components,
-            nativeOwnership=native, selectedTrade=selected, checkpoint=label,
-            expectedNativePositions=[dict(ownerId=row['id'], bindingId=row['id']) for row in holdings['positions']] +
-                [dict(ownerId=row['position_id'], bindingId=row['id']) for key in ['fees', 'deliveryCash'] for row in holdings[key]])
+        packet = {'host': str(directory), 'manifest': manifest, 'at': f.at, 'businessDate': f.day, 'contextId': context,
+            'bookId': book, 'tradeId': trade, 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+            'expectedBase': fee, 'expectedUp': fee, 'expectedDown': fee, 'expectedServiceComponents': components,
+            'nativeOwnership': native, 'selectedTrade': selected, 'checkpoint': label,
+            'expectedNativePositions': [{'ownerId': row['id'], 'bindingId': row['id']} for row in holdings['positions']] +
+                [{'ownerId': row['position_id'], 'bindingId': row['id']} for key in ['fees', 'deliveryCash'] for row in holdings[key]]}
         path = directory / (label + '.json')
         path.write_text(json.dumps(packet)); path.chmod(0o600)
         saved = managed(path)
@@ -80,12 +80,12 @@ def checks(query, manifest):
             "(SELECT count(*) FROM trading.gas_owned_fees),(SELECT count(*) FROM trading.gas_owned_fee_payments))::text;"
         before = query(count_sql)
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.dll'), '--risk-worker', 'once'], cwd=ROOT,
-            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, text=True, capture_output=True, timeout=90)
+            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, text=True, capture_output=True, timeout=90, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         actual = json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        assert actual['state'] == 'completed' and actual['result'] == saved['report'], dict(state=actual['state'], error=actual['error'],
-            differences=differences(saved['report'], actual['result'])[:12], diagnostics=result.stdout + result.stderr)
+        assert actual['state'] == 'completed' and actual['result'] == saved['report'], {'state': actual['state'], 'error': actual['error'],
+            'differences': differences(saved['report'], actual['result'])[:12], 'diagnostics': result.stdout + result.stderr}
         managed(path, True)
         assert before == query(count_sql), 'PRICE evaluation published financial facts.'
 
@@ -115,25 +115,25 @@ def checks(query, manifest):
     f.at = '2020-12-20T16:00:00Z'
     agreement = f.evidence(owned, 'balance_price_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z')
     receipt = f.evidence(owned, 'balance_price_receipt', 'title_receipt', '720', '2020-12-20T10:00:00Z')
-    advanced = command('advance', dict(expectedVersion=read()['stateVersion'], agreementEvidenceId=agreement,
-        evidenceId=receipt, claimEvidenceId=None, lotId=None, reservationId=None, effectiveAt='2020-12-20T10:00:00Z'))
+    advanced = command('advance', {'expectedVersion': read()['stateVersion'], 'agreementEvidenceId': agreement,
+        'evidenceId': receipt, 'claimEvidenceId': None, 'lotId': None, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'})
     for pending in [before, selected, late]:
         run(*pending)
     actual = submit('balance_accepted_advance', '-8.64', 1)
     run(*actual)
 
     def determine(previous, through, key):
-        return command('fee_determine', dict(expectedVersion=read()['stateVersion'], previousDeterminationId=previous,
-            through=through, effectiveAt=through, businessKey=key, evidence='Synthetic cumulative balance fee'))
+        return command('fee_determine', {'expectedVersion': read()['stateVersion'], 'previousDeterminationId': previous,
+            'through': through, 'effectiveAt': through, 'businessKey': key, 'evidence': 'Synthetic cumulative balance fee'})
 
     first = determine(None, '2020-12-20T11:00:00Z', 'balance_price_first')
     run(*submit('balance_determined_unpaid', '-8.64', 1))
-    command('fee_payment', dict(expectedVersion=read()['stateVersion'], feeId=first['feeId'], businessKey='balance_price_bank',
-        expectedRevision=0, paidAt='2020-12-20T11:05:00Z', amount='-2.88', evidence='Synthetic independent bank payment'))
+    command('fee_payment', {'expectedVersion': read()['stateVersion'], 'feeId': first['feeId'], 'businessKey': 'balance_price_bank',
+        'expectedRevision': 0, 'paidAt': '2020-12-20T11:05:00Z', 'amount': '-2.88', 'evidence': 'Synthetic independent bank payment'})
     paid = submit('balance_paid_before_backdated_return', '-5.76', 1)
     evidence = f.evidence(owned, 'balance_price_partial', 'loan_return', '270', '2020-12-20T10:30:00Z')
-    command('return', dict(expectedVersion=read()['stateVersion'], businessKey='balance_price_partial', evidenceId=evidence,
-        lotId=advanced['stockId'], reservationId=None, quantity='270', effectiveAt='2020-12-20T10:30:00Z'))
+    command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'balance_price_partial', 'evidenceId': evidence,
+        'lotId': advanced['stockId'], 'reservationId': None, 'quantity': '270', 'effectiveAt': '2020-12-20T10:30:00Z'})
     unrestated = submit('balance_backdated_before_restatement', '-3.06', 1)
     restated = determine(first['id'], '2020-12-20T11:00:00Z', 'balance_price_restated')
     assert restated['contribution'] == '0.54'
@@ -141,8 +141,8 @@ def checks(query, manifest):
     run(*unrestated)
     run(*submit('balance_refund_independent_cash', '-3.06', 1))
     evidence = f.evidence(owned, 'balance_price_final', 'loan_return', '450', '2020-12-20T12:00:00Z')
-    command('return', dict(expectedVersion=read()['stateVersion'], businessKey='balance_price_final', evidenceId=evidence,
-        lotId=advanced['stockId'], reservationId=None, quantity='450', effectiveAt='2020-12-20T12:00:00Z'))
+    command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'balance_price_final', 'evidenceId': evidence,
+        'lotId': advanced['stockId'], 'reservationId': None, 'quantity': '450', 'effectiveAt': '2020-12-20T12:00:00Z'})
     last = determine(restated['id'], '2020-12-20T12:00:00Z', 'balance_price_final_fee')
     assert last['roundedTotal'] == '-4.14' and last['contribution'] == '-1.8'
     run(*submit('balance_completed_principal_cash_survives', '-1.26', 0))
@@ -166,7 +166,7 @@ def checks(query, manifest):
         state = json.loads(f.call(f"SELECT security.use_market_context('{f.catalog}','{context}');SELECT security.use_trading_context('{f.catalog}','{f.at}');"
             f"SELECT security.read_gas_park_loan('{f.catalog}','{extra['tradeId']}','{context}','{f.at}')::text;"))
         f.call(f"SELECT security.record_gas_park_loan('{f.catalog}','{uuid4()}','{extra['tradeId']}','advance',"
-            f"{literal(dict(expectedVersion=state['stateVersion'], agreementEvidenceId=extra_agreement, evidenceId=extra_receipt, claimEvidenceId=None, lotId=None, reservationId=None, effectiveAt='2020-12-20T10:00:00Z'))},"
+            f"{literal({'expectedVersion': state['stateVersion'], 'agreementEvidenceId': extra_agreement, 'evidenceId': extra_receipt, 'claimEvidenceId': None, 'lotId': None, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'})},"
             f"'{f.at}','{context}',false);")
         fenced[label] = projection_fence(extra['tradeId'])
     assert not projection_fence(str(uuid4())), 'An excluded trade scope inherited another service\'s economic refusal.'

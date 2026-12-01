@@ -1,8 +1,9 @@
 """Bounded original synthetic NG panels for custom-curve previews; no exchange claims."""
 from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from preview_fixture import CAT, REV, R, M
+
+from preview_fixture import CAT, REV, M, R
 
 
 def prepare(reference,market,manifest,*,daily_lifecycle=False):
@@ -10,7 +11,7 @@ def prepare(reference,market,manifest,*,daily_lifecycle=False):
     refs=[f"INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||'{{\"code\":\"custom_ng_future\",\"name\":\"Synthetic NG recipe future\"}}'::jsonb)).* FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},'test_gas_future');",
           f"INSERT INTO ref_data.futures_product_terms SELECT catalog_id,revision_id,'custom_ng_future',profile_code,index_code FROM ref_data.futures_product_terms WHERE(catalog_id,revision_id,product_code)=({R},'test_gas_future');"]
     definitions=[];observations=[]
-    now=datetime.now(timezone.utc).isoformat()
+    now=datetime.now(UTC).isoformat()
     def key(prefix,n):return f'{prefix}0000000-0000-0000-0000-{n:012d}'
     definitions.append(f"INSERT INTO market_data.curves VALUES({M},'ng_monthly',{R},'test_gas','test_hub_a','test_gas_outright','test_uniform','test_future_target','direct','fixture','daily_settlement','Synthetic NG monthly futures');")
     definitions.append(f"INSERT INTO market_data.curves VALUES({M},'ng_daily',{R},'test_gas','test_hub_a','test_gas_outright','test_uniform','test_index_target','direct','fixture','trader_mark','Synthetic NG daily forwards');")
@@ -30,14 +31,14 @@ def prepare(reference,market,manifest,*,daily_lifecycle=False):
         definitions.extend([f"INSERT INTO market_data.contracts VALUES({M},'{cid}',{R},'future','{start}','{end}','{expiry} 15:30:00+00','{series}');",
                             f"INSERT INTO market_data.series VALUES({M},'{sid}','custom_ng_monthly_{ordinal}',{R},'{cid}','test_gas_outright',NULL);",
                             f"INSERT INTO market_data.curve_members VALUES({M},'ng_monthly','{cid}',{ordinal});"])
-        monthly.append((cid,sid,ordinal,datetime.combine(expiry,datetime.min.time(),timezone.utc)+timedelta(hours=15,minutes=30)))
+        monthly.append((cid,sid,ordinal,datetime.combine(expiry,datetime.min.time(),UTC)+timedelta(hours=15,minutes=30)))
     for ordinal in range(90 if daily_lifecycle else 62):
         start=date(2020,12,1)+timedelta(days=ordinal);end=start+timedelta(days=1)
         cid=key('e',200+ordinal);sid=key('e',2000+ordinal)
         definitions.extend([f"INSERT INTO market_data.contracts VALUES({M},'{cid}',{R},'forward','{start}','{end}','{end} 00:00:00+00',NULL);",
                             f"INSERT INTO market_data.series VALUES({M},'{sid}','custom_ng_daily_{ordinal}',{R},'{cid}','test_gas_outright',NULL);",
                             f"INSERT INTO market_data.curve_members VALUES({M},'ng_daily','{cid}',{ordinal});"])
-        daily.append((cid,sid,ordinal,datetime.combine(end,datetime.min.time(),timezone.utc)))
+        daily.append((cid,sid,ordinal,datetime.combine(end,datetime.min.time(),UTC)))
         if start>=date(2021,1,1):
             fixing_day=start-timedelta(days=1)
             definitions.append(f"INSERT INTO market_data.index_fixing_observations(catalog_id,revision_id,index_code,observation_from,observation_to,reference_catalog_id,reference_revision_id,quote_code,series_id,source_code,fixing_at,implementation) SELECT {M},t.index_a_code,'{start}','{end}',{R},'test_gas_outright','{sid}','fixture','{fixing_day} 12:00:00+00','published_index_observations_v1' FROM ref_data.settlement_targets t WHERE(t.catalog_id,t.revision_id,t.code)=({R},'test_index_target');")
@@ -64,7 +65,7 @@ def prepare(reference,market,manifest,*,daily_lifecycle=False):
     actuals=[]
     if daily_lifecycle:
         for ordinal in range(3):
-            fixing_at=datetime(2020,12,31,12,tzinfo=timezone.utc)+timedelta(days=ordinal)
+            fixing_at=datetime(2020,12,31,12,tzinfo=UTC)+timedelta(days=ordinal)
             oid=key('f',920000+ordinal);sid=daily[31+ordinal][1]
             observations.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REV}','{sid}',{R},'fixture','custom_daily_actual_{ordinal}','1','index_fixing','final','{fixing_at.isoformat()}','{now}',{10*(ordinal+1)},NULL);")
             actuals.append((oid,fixing_at))
@@ -83,13 +84,13 @@ def prepare(reference,market,manifest,*,daily_lifecycle=False):
         if day<date(2021,1,1):
             frame['curveContracts']['ng_fixed_bridge']=[key('e',300)]
             frame['curveContracts']['ng_fixed_location']=[key('e',301)]
-        frame['observationIds'].extend(oid for oid,at in actuals if at<=datetime.combine(day,datetime.min.time(),timezone.utc)+timedelta(hours=16))
+        frame['observationIds'].extend(oid for oid,at in actuals if at<=datetime.combine(day,datetime.min.time(),UTC)+timedelta(hours=16))
         for code,contracts,role in [('ng_monthly',monthly,'daily_settlement'),('ng_daily',daily,'trader_mark')]:
             frame['curveContracts'][code]=[]
             for cid,sid,ordinal,expiry in contracts:
-                at=datetime.combine(day,datetime.min.time(),timezone.utc)+timedelta(hours=16)
+                at=datetime.combine(day,datetime.min.time(),UTC)+timedelta(hours=16)
                 if at>=expiry:continue
-                value=Decimal('3')+Decimal(ordinal)*Decimal('.025')+Decimal(day_index)*Decimal('.001')
+                value=Decimal(3)+Decimal(ordinal)*Decimal('.025')+Decimal(day_index)*Decimal('.001')
                 oid=key('f',day_index*1000+(100 if code=='ng_monthly' else 200)+ordinal)
                 event=f'custom_curve_{code}_{day_index}_{ordinal}'
                 observations.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REV}','{sid}',{R},'fixture','{event}','1','{role}','final','{instant}','{now}',{value},NULL);")

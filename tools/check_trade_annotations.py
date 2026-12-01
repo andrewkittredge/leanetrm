@@ -1,7 +1,9 @@
 """Trade attribution is revisioned business data, separate from authority."""
-from preview_fixture import trade_booking, futures_brokers
 from uuid import uuid4
+
 from preview_client import PreviewClient
+from preview_fixture import futures_brokers, trade_booking
+
 
 def run_checks(url,client=None):
     c=client or PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})

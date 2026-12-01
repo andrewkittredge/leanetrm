@@ -1,6 +1,6 @@
 """Original read authority at the final native financial-quantity boundary."""
-from concurrent.futures import ThreadPoolExecutor
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 
 def read_check(query,manifest,holding,performance,context,at,call,*,phase='result'):

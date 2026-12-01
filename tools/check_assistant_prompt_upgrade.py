@@ -1,6 +1,7 @@
 """Prompt/context migrations refuse drift in every helper they rely on."""
 import json
 from uuid import uuid4
+
 from assistant_context import migration_body
 from check_fact_anchor_upgrade import run_checks as check_helpers
 

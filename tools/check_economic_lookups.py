@@ -1,9 +1,10 @@
 """Economic-key retention and lookup checks on an owned synthetic installation."""
-from synthetic_side_calendars import all_dates_policy
 import json
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import trade_booking, futures_brokers, futures_brokers_sql
+from preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, client=None):

@@ -1,14 +1,13 @@
 """Mixed portfolio risk checks in the caller's disposable synthetic preview."""
-from synthetic_side_calendars import all_dates_policy
+import json
+import re
 from collections import Counter, defaultdict
 from copy import deepcopy
 from fractions import Fraction
-import json
-import re
 from uuid import uuid4
 
 from preview_client import initial_frame
-
+from synthetic_side_calendars import all_dates_policy
 
 AMOUNTS = ('base', 'up', 'down', 'upPnl', 'downPnl', 'delta', 'gamma')
 VIEW = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [],
@@ -270,7 +269,7 @@ def run_supplemental_scope(Client, check, query, manifest, run_worker):
     frame = initial_frame(client.call('workspace'), '2020-12-18')
     index, booked = book_supplemental_swap(client, frame, book_id, manifest)
     client.call('profile', {'profile': 'risk'})
-    context = dict(snapshotId=frame['id'], convention='trading_workspace_v1', knowledgeMode='current')
+    context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
     holdings = client.call('trading/blotter', {'context': context, 'view': {**VIEW, 'bookIds': [book_id]}})
     assert len(holdings['holdings']) == 1 and holdings['holdings'][0]['tradeId'] == booked['tradeId']
     retained = {**context, 'knowledgeMode': 'retained', 'contextId': holdings['context']['contextId']}

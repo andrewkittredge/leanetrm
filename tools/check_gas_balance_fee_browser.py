@@ -1,17 +1,18 @@
 """Qualify explicit balance-time fee entry and performance through the owned UI."""
 import argparse
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import shutil
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
 from gas_balance_fee_fixture import PROFILE, terms
 from gas_park_loan_fixture import ParkLoanFixture, fixture, literal
-from owned_lifecycle_browser import api_artifact, build_assets, run as run_browser
+from owned_lifecycle_browser import api_artifact, build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def number(value):
@@ -60,8 +61,8 @@ def main():
                 stock = None
                 if not receiver:
                     supply = state.evidence(owned, label + '_funding', 'title_receipt', '720', '2020-12-18T08:00:00Z')
-                    stock = state.native(owned, 'receive_title', dict(evidenceId=supply, quantity='720', titleAt='2020-12-18T08:00:00Z',
-                        availableAt='2020-12-18T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'),
+                    stock = state.native(owned, 'receive_title', {'evidenceId': supply, 'quantity': '720', 'titleAt': '2020-12-18T08:00:00Z',
+                        'availableAt': '2020-12-18T08:00:00Z', 'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'},
                         policy=policies['gas.owned.receive_title'])['id']
                 sign = Decimal('-1' if direction == 'pay' else '1')
                 # Independent literal oracles: 720*1h*.004=2.88;
@@ -69,25 +70,25 @@ def main():
                 stages = {'before': ('8.64', '8.64'), 'advanced': ('8.64', '8.64'), 'partial': ('6.48', '6.48'),
                     'determined_first': ('3.6', '6.48'), 'paid_first': ('3.6', '3.6'), 'returned': ('1.8', '1.8'),
                     'determined_final': ('0', '1.8'), 'paid_final': ('0', '0')}
-                expected = {stage: dict(service=number(sign * Decimal(service)), book={key: number(Decimal('0' if receiver else base) + sign * Decimal(total))
-                    for key, base in [('base', '2160'), ('up', '2880'), ('down', '1440')]}) for stage, (service, total) in stages.items()}
+                expected = {stage: {'service': number(sign * Decimal(service)), 'book': {key: number(Decimal('0' if receiver else base) + sign * Decimal(total))
+                    for key, base in [('base', '2160'), ('up', '2880'), ('down', '1440')]}} for stage, (service, total) in stages.items()}
                 expected['determined_first']['native'] = {key: number(Decimal('0' if receiver else base) + sign * Decimal('2.88'))
                     for key, base in [('base', '2160'), ('up', '2880'), ('down', '1440')]}
-                cases.append(dict(serviceKind=kind, perspective=perspective, receiver=receiver, feeDirection=direction,
-                    bookId=book, ownedAccountId=owned, claimAccountId=claim, fundingLotId=stock,
-                    legalEntityId=state.entity, counterpartyId=state.party, expected=expected,
-                    firstCash=number(sign * Decimal('2.88')), finalCash=number(sign * Decimal('1.8')), cumulative=number(sign * Decimal('4.68')),
-                    agreementEvidenceId=state.evidence(owned, label + '_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z'),
-                    evidenceId=state.evidence(owned, label + '_advance', 'title_receipt' if receiver else 'physical_delivery', '720', '2020-12-20T10:00:00Z'),
-                    claimEvidenceId=state.evidence(claim, label + '_claim', 'operator_statement', '720', '2020-12-20T10:00:00Z') if claim else None,
-                    partialEvidenceId=state.evidence(owned, label + '_partial', 'loan_return' if receiver else 'title_receipt', '270', '2020-12-20T11:00:00Z'),
-                    finalEvidenceId=state.evidence(owned, label + '_final', 'loan_return' if receiver else 'title_receipt', '450', '2020-12-20T12:00:00Z')))
+                cases.append({'serviceKind': kind, 'perspective': perspective, 'receiver': receiver, 'feeDirection': direction,
+                    'bookId': book, 'ownedAccountId': owned, 'claimAccountId': claim, 'fundingLotId': stock,
+                    'legalEntityId': state.entity, 'counterpartyId': state.party, 'expected': expected,
+                    'firstCash': number(sign * Decimal('2.88')), 'finalCash': number(sign * Decimal('1.8')), 'cumulative': number(sign * Decimal('4.68')),
+                    'agreementEvidenceId': state.evidence(owned, label + '_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z'),
+                    'evidenceId': state.evidence(owned, label + '_advance', 'title_receipt' if receiver else 'physical_delivery', '720', '2020-12-20T10:00:00Z'),
+                    'claimEvidenceId': state.evidence(claim, label + '_claim', 'operator_statement', '720', '2020-12-20T10:00:00Z') if claim else None,
+                    'partialEvidenceId': state.evidence(owned, label + '_partial', 'loan_return' if receiver else 'title_receipt', '270', '2020-12-20T11:00:00Z'),
+                    'finalEvidenceId': state.evidence(owned, label + '_final', 'loan_return' if receiver else 'title_receipt', '450', '2020-12-20T12:00:00Z')})
         assert len({case['bookId'] for case in cases}) == len(cases) == 8
         future_owned, future_book = state.account('balance_browser_future_entry')
         assert future_book not in {case['bookId'] for case in cases}
-        future_entry = dict(serviceKind='loan', perspective='customer', receiver=True, feeDirection='pay',
-            bookId=future_book, ownedAccountId=future_owned, claimAccountId=None,
-            legalEntityId=state.entity, counterpartyId=state.party, expected={'before': {'service': '-8.64'}})
+        future_entry = {'serviceKind': 'loan', 'perspective': 'customer', 'receiver': True, 'feeDirection': 'pay',
+            'bookId': future_book, 'ownedAccountId': future_owned, 'claimAccountId': None,
+            'legalEntityId': state.entity, 'counterpartyId': state.party, 'expected': {'before': {'service': '-8.64'}}}
         market = state.valuation_inputs()
         session = 'synthetic_balance_fee_close'
         sql_session(query, manifest, session, 'test_utc_every_day', '16:00:00', ['future'], ['trader'], effective=('2020-01-01', '2022-01-01'))
@@ -114,7 +115,7 @@ def main():
             source = json.loads(state.call(f"SELECT security.use_market_context('{state.catalog}','{context}');SELECT security.use_trading_context('{state.catalog}','{state.at}');"
                 f"SELECT security.read_gas_park_loan('{state.catalog}','{trade}','{context}','{state.at}')::text;"))
             assert source['implementation'] == PROFILE
-            assert source['balances'] == dict(acceptedPrincipal='720', acceptedReturn='720', outstandingPrincipal='0')
+            assert source['balances'] == {'acceptedPrincipal': '720', 'acceptedReturn': '720', 'outstandingPrincipal': '0'}
             assert source['fee']['cumulativeDeterminedTotal'] == case['cumulative']
             assert source['fee']['unpaid'] == '0' and len(source['fee']['determinations']) == 2
             assert sum(Decimal(row['paid']) for row in source['fee']['determinations']) == Decimal(case['cumulative'])

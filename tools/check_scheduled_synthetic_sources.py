@@ -7,21 +7,21 @@ from uuid import uuid4
 def run(c, context, terms, definition, published, projection, saved):
     # The synthetic two-date mean uses independently specified fixture marks:
     # December17=3.09 and December18=3.10; quantity100 and fixed3 give9.5.
-    initial = c.call('swaps/editor', dict(context=context, tradeId=saved['tradeId'], revision=None))
+    initial = c.call('swaps/editor', {'context': context, 'tradeId': saved['tradeId'], 'revision': None})
     assert Fraction(initial['valuation']['presentValue']) == Fraction(19, 2)
     successor = deepcopy(definition)
     for node in successor['nodes']:
         if node['kind'] == 'source':
             node['parameters']['curve'] = 'local_power'
     c.call('profile', {'profile': 'editor'})
-    draft = c.call('custom-curves/save', dict(requestId=str(uuid4()), snapshotId=context['snapshotId'],
-        id=published['id'], version=published['version'], generation=published['generation'], expectedState=published['state'],
-        definition=successor, layout={}))
+    draft = c.call('custom-curves/save', {'requestId': str(uuid4()), 'snapshotId': context['snapshotId'],
+        'id': published['id'], 'version': published['version'], 'generation': published['generation'], 'expectedState': published['state'],
+        'definition': successor, 'layout': {}})
     c.call('profile', {'profile': 'approver'})
-    second = c.call('custom-curves/publish', dict(snapshotId=context['snapshotId'],requestId=str(uuid4()), shockDefault={'basis': 'absolute', 'amount': '0.01', 'ticks': None}, id=draft['id'], version=draft['version'], generation=draft['generation']))
+    second = c.call('custom-curves/publish', {'snapshotId': context['snapshotId'],'requestId': str(uuid4()), 'shockDefault': {'basis': 'absolute', 'amount': '0.01', 'ticks': None}, 'id': draft['id'], 'version': draft['version'], 'generation': draft['generation']})
     assert second['version'] == 2
     c.call('profile', {'profile': 'trader'})
-    reopened = c.call('swaps/editor', dict(context=context, tradeId=saved['tradeId'], revision=None))
+    reopened = c.call('swaps/editor', {'context': context, 'tradeId': saved['tradeId'], 'revision': None})
     assert Fraction(reopened['valuation']['presentValue']) == Fraction(19, 2)
     assert reopened['state']['terms']['scheduled']['second']['periods'][0]['floating']['customProjection'] == projection
     incompatible = deepcopy(terms)
@@ -33,16 +33,16 @@ def run(c, context, terms, definition, published, projection, saved):
     assert c.call('swaps/preview', unavailable, expected=422)['code'] in ('custom_projection', 'custom_curve_definition')
     later = next(frame for frame in c.call('workspace')['frames'] if frame['at'].startswith('2021-01-15T08:00:00'))
     later_context = {**context, 'snapshotId': later['id']}
-    actual = c.call('swaps/editor', dict(context=later_context, tradeId=saved['tradeId'], revision=None))
+    actual = c.call('swaps/editor', {'context': later_context, 'tradeId': saved['tradeId'], 'revision': None})
     assert Fraction(actual['valuation']['presentValue']) == 50  # (published index3.5-fixed3)*100
     resets = next(side for side in actual['valuation']['sides'] if side['kind'] == 'floating')['payments'][0]['resets']
     assert len(resets) == 1 and resets[0]['fixingState'] == 'Actual' and Fraction(resets[0]['price']) == Fraction(7, 2)
     floating = terms['scheduled']['second']['periods'][0]['floating']
-    options_request = dict(context=later_context,
-        definitionRevisionId=terms['definitionRevisionId'], commodity=terms['commodity'],
-        curve=floating['curve'], index=floating['index'], settlement=floating['settlement'],
-        resetFrequency='monthly', averagingMethod='none', deliveryFrom='2021-01-01', deliveryTo='2021-02-01',
-        customProjection=projection)
+    options_request = {'context': later_context,
+        'definitionRevisionId': terms['definitionRevisionId'], 'commodity': terms['commodity'],
+        'curve': floating['curve'], 'index': floating['index'], 'settlement': floating['settlement'],
+        'resetFrequency': 'monthly', 'averagingMethod': 'none', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-02-01',
+        'customProjection': projection}
     options = c.call('swaps/observation-options', options_request)
     assert any(period['deliveryFrom'] == '2021-01-01' for period in options['deliveryPeriods']), options
     assert options['qualifiedCustomProjection'] == projection, options

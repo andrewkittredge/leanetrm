@@ -1,6 +1,6 @@
 """Adversarial close visibility in an owned synthetic database, with rollback-only faults."""
 import json
-from uuid import UUID,uuid4
+from uuid import UUID, uuid4
 
 
 def run_checks(query, claim, profile):

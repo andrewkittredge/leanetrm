@@ -10,15 +10,23 @@ Each API workload is read at one retained context: one unmeasured warm-up, then 
 trading/workspace and trading/workspace/stream requests on one client, each with fresh request-owned valuation. A
 stream sample records the time to its first rows frame and to complete. A client daemon samples the API's RSS.
 """
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import statistics
 import subprocess
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 from benchmark_interval_series import environment
-from benchmark_ppa_http import HttpFixture, ProcessRssSampler, api_artifacts, expected_value, instant, midnight, terms
+from benchmark_ppa_http import (
+    HttpFixture,
+    ProcessRssSampler,
+    api_artifacts,
+    expected_value,
+    instant,
+    midnight,
+    terms,
+)
 from check_blotter_stream import STREAM, Reader, grammar, rows
 from preview_client import PreviewClient
 from seed_demo_instruments import seed_heat_rates, seed_ppas
@@ -180,7 +188,7 @@ def run_benchmark(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, 
     described = environment(query, dotnet)
     described['apiArtifacts'] = api_artifacts(api_pid)
     report = {
-        'measuredAtUtc': datetime.now(timezone.utc).isoformat(),
+        'measuredAtUtc': datetime.now(UTC).isoformat(),
         'workload': {
             'protocol': __doc__.strip(), 'samples': SAMPLES, 'clientTimeoutSeconds': 20, 'context': 'retained, 2020-12-18 close',
             'standard': {'books': 1, 'trades': standard['trades']},

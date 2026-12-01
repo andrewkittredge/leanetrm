@@ -5,10 +5,10 @@ not the database. Reusing an explicit correlation supplies its original complete
 coordinates under the next request's current authority. No context is saved.
 """
 import json
-from datetime import datetime,timezone
 import os
-from pathlib import Path
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 from threading import RLock
 from uuid import uuid4
 
@@ -18,13 +18,13 @@ class NativeReadTransport:
     def __init__(self,inputs_file=None):self.sources={};self.lock=RLock();self.inputs_file=Path(inputs_file) if inputs_file else None
 
     def prepare(self,sql):
-        bindings=re.compile(r'(SELECT|PERFORM)\s+security\.use_context\([^;]+\);',re.I)
+        bindings=re.compile(r'(SELECT|PERFORM)\s+security\.use_context\([^;]+\);',re.IGNORECASE)
         binding=bindings.search(sql)
-        creation=re.search(r'\bCREATE\s+(OR\s+REPLACE\s+)?FUNCTION\b',sql,re.I)
+        creation=re.search(r'\bCREATE\s+(OR\s+REPLACE\s+)?FUNCTION\b',sql,re.IGNORECASE)
         # Never rewrite a function body. A request may create its own temporary
         # probe after binding; its earlier outer binding still carries inputs.
         if creation and (not binding or creation.start()<binding.start()):return sql
-        worker=re.search(r'SELECT\s+risk\.bind\([^;]+\);',sql,re.I)
+        worker=re.search(r'SELECT\s+risk\.bind\([^;]+\);',sql,re.IGNORECASE)
         if not binding and not worker:return sql
         commit=sql.rfind('COMMIT;')
         rollback=sql.rfind('ROLLBACK;')
@@ -57,11 +57,11 @@ class NativeReadTransport:
                 for source in json.loads(line[len(self.marker):]):
                     instant=datetime.fromisoformat(source['known_at'])
                     if instant.tzinfo is None:raise AssertionError('A native read omitted its knowledge time zone')
-                    source['known_at']=instant.astimezone(timezone.utc).isoformat(timespec='microseconds')
+                    source['known_at']=instant.astimezone(UTC).isoformat(timespec='microseconds')
                     identifier=source['id']
                     previous=self.sources.get(identifier)
                     if previous:
-                        previous['known_at']=datetime.fromisoformat(previous['known_at']).astimezone(timezone.utc).isoformat(timespec='microseconds')
+                        previous['known_at']=datetime.fromisoformat(previous['known_at']).astimezone(UTC).isoformat(timespec='microseconds')
                     coordinates=('catalog_id','effective_on','known_at','schedule_prefix','system_id','timeline')
                     if previous and any(previous[k]!=source[k] for k in coordinates):raise AssertionError('A native read changed its exact coordinates')
                     changed|=previous is None
@@ -100,8 +100,8 @@ def native_query(raw_query,inputs_file=None):
 
 def captured_context(query,identifier):
     source=captured_input(query,identifier)
-    return dict(contextId=identifier,effectiveOn=source['effective_on'],knownAt=source['known_at'],
-                knownThrough=source['schedule_prefix'])
+    return {'contextId': identifier,'effectiveOn': source['effective_on'],'knownAt': source['known_at'],
+                'knownThrough': source['schedule_prefix']}
 
 
 def select_context_inputs(catalog,context):

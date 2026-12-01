@@ -1,15 +1,16 @@
 """Accepted option child through native final, title and principal sources."""
 import json
 import os
+import subprocess
 from decimal import Decimal
 from pathlib import Path
-import subprocess
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_gas_physical_foreign_projection import fixture as native_sources,configured
-from check_physical_option_value import unique_reference
+from check_gas_physical_foreign_projection import configured
+from check_gas_physical_foreign_projection import fixture as native_sources
 from check_physical_futures_value import checks as configure_value
+from check_physical_option_value import unique_reference
+from check_reference_editing import main
 from preview_fixture import futures_brokers_sql
 
 
@@ -48,17 +49,17 @@ def option_child(query,manifest,call,capture,delivery,margin,book,booking,contra
     assert series,'The independent native continuation oracle requires its exact physical option.'
     option=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{definition}','{series}',2,0.1,"
         f"'2026-10-30','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.exercise',mode='manual',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.exercise','mode': 'manual',
+        'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")
-    profile=dict(operationId=str(uuid4()),tradeId=option['tradeId'],action='option.exercise',expectedRevision=0,
-        policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,
-        futureMarkCurve='nymex_ng',expiryCurve=None)
+    profile={'operationId': str(uuid4()),'tradeId': option['tradeId'],'action': 'option.exercise','expectedRevision': 0,
+        'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,
+        'futureMarkCurve': 'nymex_ng','expiryCurve': None}
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(profile)});")
-    request=dict(operationId=str(uuid4()),context=dict(contextId=capture(),asOf='2026-10-16T15:00:00Z',businessDate='2026-10-16'),
-        target=dict(handler='listed_option',scopeId=option['tradeId'],bindingId=option['optionInstrumentId']),action='option.exercise',
-        policyId=policy['policyId'],policyRevision=1,automatic=False,previewHash='0'*64,
-        selection=dict(evidenceId=str(uuid4()),lots='2',expectedEventVersion=0,profileRevision=1))
+    request={'operationId': str(uuid4()),'context': {'contextId': capture(),'asOf': '2026-10-16T15:00:00Z','businessDate': '2026-10-16'},
+        'target': {'handler': 'listed_option','scopeId': option['tradeId'],'bindingId': option['optionInstrumentId']},'action': 'option.exercise',
+        'policyId': policy['policyId'],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,
+        'selection': {'evidenceId': str(uuid4()),'lots': '2','expectedEventVersion': 0,'profileRevision': 1}}
     request['previewHash']=json.loads(call(f"SELECT lifecycle.option_proposal('{catalog}',{literal(request)})::text;"))['hash']
     child=json.loads(call(f"SELECT lifecycle.execute_option_action('{catalog}',{literal(request)})::text;"))
     binding=query(f"SELECT binding_id FROM settlement_data.futures_margin_adoptions WHERE(catalog_id,trade_id)=('{catalog}','{child['futuresTradeId']}');")
@@ -68,12 +69,12 @@ def option_child(query,manifest,call,capture,delivery,margin,book,booking,contra
         "ON(a.catalog_id,a.trade_id,a.publication_order)=(e.catalog_id,e.futures_trade_id,e.publication_order) "
         f"WHERE(e.catalog_id,e.id,e.trade_id)=('{catalog}','{child['eventId']}','{option['tradeId']}');")=='1'
     print('PASS actual option continuation origin: reviewed native exercise and exact same-publication child adoption at the original strike',flush=True)
-    configured(query,manifest,dict(bookId=book,booking=booking,booked=dict(tradeId=child['futuresTradeId'],bindingId=binding),
-        margin=margin,delivery=delivery,executionPrice=strike,optionOrigin=True))
+    configured(query,manifest,{'bookId': book,'booking': booking,'booked': {'tradeId': child['futuresTradeId'],'bindingId': binding},
+        'margin': margin,'delivery': delivery,'executionPrice': strike,'optionOrigin': True})
 
 
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
-    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore'],cwd=root,capture_output=True,text=True,timeout=120)
+    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore'],cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if build.returncode:raise RuntimeError(build.stdout+build.stderr)
     main(checks=lambda query,manifest:configure_value(query,manifest,option_value=option_child),fixture_factory=fixture)

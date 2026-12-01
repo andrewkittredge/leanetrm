@@ -1,10 +1,10 @@
 """Independent authority, publication-wait and immutable-witness probes."""
-from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
+from authority_wait import lock_holder
 from check_booked_side_programs import runtime_query
 from storage_facility_fixture import literal
 
@@ -29,7 +29,7 @@ def checks(fixture, facility, plan_operation, plan_body, accepted, historical, b
     try:
         authority = json.loads(native(f"SELECT jsonb_build_object('market',security.market_access('{catalog}','ReadMarketData'),"
             f"'facility',security.has_permission('RecordFacilityQuantities'),'reference',security.reference_access('{reference}','ReadMarketData'))::text;"))
-        assert authority == dict(market=True, facility=True, reference=False)
+        assert authority == {"market": True, "facility": True, "reference": False}
         def repeat(operation):
             return native(f"SELECT security.record_storage_facility('{catalog}','{operation}',{literal(original['request']['body'])},"
                 f"'{original['request']['effectiveAt']}',NULL,NULL);")
@@ -107,9 +107,9 @@ def checks(fixture, facility, plan_operation, plan_body, accepted, historical, b
     # merely comparing publication xids would miss forged same-transaction terms.
     operation = str(uuid4())
     context = fixture.capture()
-    candidate = dict(kind='opening', facilityId=facility, expectedStateVersion=fixture.read(facility)['stateVersion'],
-        businessKey='synthetic_same_transaction_receipt', expectedPreviousId=None, observedAt='2021-01-15T00:00:00Z', quantity='400',
-        evidence='Synthetic receipt provenance probe')
+    candidate = {"kind": 'opening', "facilityId": facility, "expectedStateVersion": fixture.read(facility)['stateVersion'],
+        "businessKey": 'synthetic_same_transaction_receipt', "expectedPreviousId": None, "observedAt": '2021-01-15T00:00:00Z', "quantity": '400',
+        "evidence": 'Synthetic receipt provenance probe'}
     publish = f"SELECT security.record_storage_facility('{catalog}','{operation}',{literal(candidate)},'{fixture.at}',NULL,'{context}');"
     receipts = query(f"SELECT count(*) FROM trading.storage_facility_commands WHERE catalog_id='{catalog}';")
     publication = query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
@@ -144,8 +144,8 @@ def checks(fixture, facility, plan_operation, plan_body, accepted, historical, b
         f"('{reference}','{original['request']['body']['referenceRevisionId']}','synthetic_gas_point_b');"))
     operation = str(uuid4())
     definition = {**original['request']['body'], 'facilityId': str(uuid4()), 'facilityCode': connection['point_code'],
-        'expectedStateVersion': 0, 'expectedPreviousId': None, 'ports': [dict(portId=str(uuid4()), pipeline=connection['pipeline_code'],
-            zone=connection['zone_code'], point=connection['point_code'], product=connection['product_code'], direction='inject', contractDirection=1)]}
+        'expectedStateVersion': 0, 'expectedPreviousId': None, 'ports': [{"portId": str(uuid4()), "pipeline": connection['pipeline_code'],
+            "zone": connection['zone_code'], "point": connection['point_code'], "product": connection['product_code'], "direction": 'inject', "contractDirection": 1}]}
     context = fixture.capture()
     rejected(lambda: native(f"SELECT security.record_storage_facility('{catalog}','{operation}',{literal(definition)},'{fixture.at}',NULL,'{context}');"
         f"SELECT security.synthetic_storage_append_port('{catalog}','{operation}','synthetic_gas_point_c');"), 'storage_facility_integrity')
@@ -158,9 +158,9 @@ def checks(fixture, facility, plan_operation, plan_body, accepted, historical, b
     until = query(f"SELECT granted_to FROM security.role_grants WHERE id='{grant}';")
     before = query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
     count = query(f"SELECT count(*) FROM trading.storage_facility_commands WHERE catalog_id='{catalog}';")
-    command = dict(kind='opening', facilityId=facility, expectedStateVersion=fixture.read(facility)['stateVersion'],
-        businessKey='synthetic_expired_observation', expectedPreviousId=None, observedAt='2021-01-15T00:00:00Z', quantity='1',
-        evidence='Synthetic authority expiry must leave no observation')
+    command = {"kind": 'opening', "facilityId": facility, "expectedStateVersion": fixture.read(facility)['stateVersion'],
+        "businessKey": 'synthetic_expired_observation', "expectedPreviousId": None, "observedAt": '2021-01-15T00:00:00Z', "quantity": '1',
+        "evidence": 'Synthetic authority expiry must leave no observation'}
     selected_context = fixture.capture()
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

@@ -1,25 +1,26 @@
 """Independent daily indexed payment booking, retained PV and generic risk oracles."""
+import json
 from copy import deepcopy
 from fractions import Fraction
-import json
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url,query,manifest,run_worker):
-    c=PreviewClient(url);c.bootstrap();c.call('profile',dict(profile='trader'))
+    c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile': 'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
-    context=dict(snapshotId=frame['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
+    context={'snapshotId': frame['id'],'convention': 'physical_gas_fixed_quantity_v4','knowledgeMode': 'current'}
     cat=c.call('gas/catalog',context)
     p=next(p for p in cat['locations'] if p['deliveryPoint']=='synthetic_gas_point_indexed')
     body={**context,**trade_booking(),'operationId':str(uuid4()),'bookId':cat['books'][0]['id'],'definitionRevisionId':p['definitionRevisionId'],
           'gasSetupId':cat['gasSetupId'],'discounting':False,'profile':'indexed_gas_composition_v1',
-          'physicalSides':[dict(code='gas',pipeline=p['pipeline'],zone=p['zone'],deliveryPoint=p['deliveryPoint'],product=p['product'],direction='receive',
-              deliveryFrom='2021-01-01',deliveryTo='2021-03-01',quantityBasis='per_operating_day',quantity='100',link=None)],
-          'cashSides':[dict(code='payment',role='indexed_consideration',share='1',direction='pay',source='gas',stage='delivery',price=None,tariffCode=None,paymentAt=None,
-              indexed=dict(index='synthetic_daily_index',observationConvention='named_index_daily_v1',paymentConvention='next_month_day_utc_v1',paymentDay=10,spread='0',forecastCurve=None))]}
+          'physicalSides':[{'code': 'gas','pipeline': p['pipeline'],'zone': p['zone'],'deliveryPoint': p['deliveryPoint'],'product': p['product'],'direction': 'receive',
+              'deliveryFrom': '2021-01-01','deliveryTo': '2021-03-01','quantityBasis': 'per_operating_day','quantity': '100','link': None}],
+          'cashSides':[{'code': 'payment','role': 'indexed_consideration','share': '1','direction': 'pay','source': 'gas','stage': 'delivery','price': None,'tariffCode': None,'paymentAt': None,
+              'indexed': {'index': 'synthetic_daily_index','observationConvention': 'named_index_daily_v1','paymentConvention': 'next_month_day_utc_v1','paymentDay': 10,'spread': '0','forecastCurve': None}}]}
     calendar=next(row['reference'] for row in cat['sideCalendars'] if row['code']=='test_utc_every_day')
     body['physicalSides'][0]['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=False,payment=False)
     body['cashSides'][0]['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=True,payment=True)
@@ -31,18 +32,18 @@ def run_checks(url,query,manifest,run_worker):
     assert Fraction(preview['presentValue'])==asset-payable==Fraction('1288.9')
     saved=c.call('gas/composition/book',body)
     assert c.call('gas/composition/book',body)==saved
-    overview=c.call('trading/gas',dict(context={**context,'convention':'trading_workspace_v1'},tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1,instrumentType='physical_gas'))
+    overview=c.call('trading/gas',{'context': {**context,'convention':'trading_workspace_v1'},'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1,'instrumentType': 'physical_gas'})
     index=overview['indexedCash'][0]
     assert (index['index_code'],index['observation_convention'],index['payment_convention'],index['payment_day'],index['spread'],index['projection_id'])==('synthetic_daily_index','named_index_daily_v1','next_month_day_utc_v1','10','0',None),index
     assert next(m for m in overview['components'] if m['role']=='indexed_consideration')['payment_at'] is None
-    ticket=c.call('tickets/trade',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1))
+    ticket=c.call('tickets/trade',{'context': context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1})
     assert [s['kind'] for s in ticket['draft']['sides']]==['physical','floating']
     assert len([r for r in ticket['schedule']['rows'] if r['level']=='day'])==59
     payment=ticket['draft']['sides'][1]['values']
     assert payment['floating_spread']=='0' and payment['floating_payment_day']=='10' and payment['floating_forecast_curve']=='assigned'
-    assert Fraction(c.call('tickets/preview',dict(context=context,draft=ticket['draft']))['presentValue'])==asset-payable
+    assert Fraction(c.call('tickets/preview',{'context': context,'draft': ticket['draft']})['presentValue'])==asset-payable
     # Entry hints remain visible, editable and separate from pricing validation.
-    def lookup(side,field,draft=None):return c.call('tickets/lookup',dict(context=context,draft=draft or ticket['draft'],side=side,field=field))
+    def lookup(side,field,draft=None):return c.call('tickets/lookup',{'context': context,'draft': draft or ticket['draft'],'side': side,'field': field})
     blank=deepcopy(ticket['draft']);blank['sides'][0]['values'].pop('quantity')
     assert lookup('gas','quantity',blank)['value']=='100'
     blank['sides'][0]['values'].pop('delivery_from');blank['sides'][0]['values'].pop('delivery_to')
@@ -64,8 +65,8 @@ def run_checks(url,query,manifest,run_worker):
         except AssertionError as error:raise AssertionError(label) from error
     check_native(query,manifest,saved,body)
     shared={**context,'convention':'trading_workspace_v1'}
-    c.call('profile',dict(profile='risk'))
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[saved['tradeId']])
+    c.call('profile',{'profile': 'risk'})
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [saved['tradeId']]}
     catalog=c.call('portfolio/risk/catalog',scope)
     assert not catalog['excludedPositions'] and len(catalog['factors'])==61
     request={**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
@@ -76,13 +77,13 @@ def run_checks(url,query,manifest,run_worker):
     identity=lambda factor:json.dumps(factor,sort_keys=True)
     # Normal request-size bounds apply equally to tests and UI clients.
     for start in range(0,len(catalog['factors']),16):
-        batch={**request,'bumps':[dict(factor=f['factor'],size='0.01',convention=catalog['bumpConvention']) for f in catalog['factors'][start:start+16]]}
+        batch={**request,'bumps':[{'factor': f['factor'],'size': '0.01','convention': catalog['bumpConvention']} for f in catalog['factors'][start:start+16]]}
         result=c.call('portfolio/risk',batch)
         assert not result['excludedPositions'] and result['work']['positionCount']==1,result
         assert len(result['factors'])==len(batch['bumps'])
         assert {identity(f['factor']['factor']) for f in result['factors']}=={identity(b['factor']) for b in batch['bumps']}
         assert all(len(f['positions'])==1 and f['positions'][0]['tradeId']==saved['tradeId'] for f in result['factors'])
-        job=c.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=batch));run_worker()
+        job=c.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': batch});run_worker()
         done=c.call('portfolio/risk/jobs/'+job['id'])
         assert done['state']=='completed',done
         assert financial(done['result'])==financial(result)
@@ -95,26 +96,26 @@ def run_checks(url,query,manifest,run_worker):
         expected=(3100 if start=='2021-01-01' else 2800) if end in ['2021-02-01','2021-03-01'] and start.endswith('-01') else -100
         assert Fraction(values['delta'])==expected,(f,values)
     assert query('BEGIN;SET LOCAL SESSION AUTHORIZATION preview_risk_worker;SELECT count(*) FROM trading.gas_index_cash_terms;ROLLBACK;')=='0'
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'trader'})
     changed=deepcopy(ticket['draft']);changed['sides'][1]['values'].update(floating_spread='0.02',floating_payment_day='11')
-    amendment=dict(context=context,draft=changed,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],expectedRevision=1,
-                   definitionRevisionId=body['definitionRevisionId'],reason='Synthetic indexed payment correction',policy='future_gas_composition_replace_v1',operationId=str(uuid4()))
+    amendment={'context': context,'draft': changed,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'expectedRevision': 1,
+                   'definitionRevisionId': body['definitionRevisionId'],'reason': 'Synthetic indexed payment correction','policy': 'future_gas_composition_replace_v1','operationId': str(uuid4())}
     assert Fraction(c.call('tickets/amend-preview',amendment)['presentValue'])==asset-payable-118
     revised=c.call('tickets/amend',amendment)
     assert revised['revision']==2 and c.call('tickets/amend',amendment)==revised
-    reopened=c.call('tickets/trade',dict(context=context,tradeId=saved['tradeId'],bindingId=revised['instrumentId'],revision=2))
+    reopened=c.call('tickets/trade',{'context': context,'tradeId': saved['tradeId'],'bindingId': revised['instrumentId'],'revision': 2})
     assert reopened['draft']==changed
     no_op={**amendment,'operationId':str(uuid4()),'bindingId':revised['instrumentId'],'expectedRevision':2}
     unchanged=c.call('tickets/amend',no_op)
     assert unchanged['unchanged'] and unchanged['revision']==2 and c.call('tickets/amend',no_op)==unchanged
-    assert c.call('tickets/status',dict(operationId=amendment['operationId']))==revised
+    assert c.call('tickets/status',{'operationId': amendment['operationId']})==revised
     print('PASS daily indexed consideration: 59 distinct day prices, monthly asset quotes, explicit spread, retained ticket/booking, native shape refusals and 61-factor black-box risk/worker parity',flush=True)
     check_location_purchase_and_sale(c,query,context,cat,p,calendar,ticket['draft'])
     return revised
 
 
 def check_location_purchase_and_sale(c,query,context,catalog,sale_point,calendar,indexed_ticket):
-    selection=dict(agreements='one_agreement',purchasePrice='fixed',salePrice='indexed')
+    selection={'agreements': 'one_agreement','purchasePrice': 'fixed','salePrice': 'indexed'}
     draft,=c.call('tickets/gas-locations/start',dict(context=context,**selection))
     draft['trade']=indexed_ticket['trade']
     purchase_point=next(p for p in catalog['locations'] if p['deliveryPoint']=='synthetic_gas_point_a')
@@ -128,15 +129,15 @@ def check_location_purchase_and_sale(c,query,context,catalog,sale_point,calendar
     sides['sale_payment']['values']={**indexed_ticket['sides'][1]['values'],**sides['sale_payment']['values']}
     sides['sale_payment']['values'].update(floating_start='2021-01-01',floating_end='2021-01-03')
     sides['sale_payment']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=True,payment=True)
-    preview=c.call('tickets/preview',dict(context=context,draft=draft))
+    preview=c.call('tickets/preview',{'context': context,'draft': draft})
     values={s['code']:Fraction(s['presentValue']) for s in preview['sides']}
     assert values['purchase_payment']==-200*Fraction('2.75') and values['sale_payment']==97*(3+Fraction('3.001')),values
-    leg=dict(draft=draft,definitionRevisionId=preview['source']['definitionRevisionId'])
+    leg={'draft': draft,'definitionRevisionId': preview['source']['definitionRevisionId']}
     receipt=c.call('tickets/gas-locations/book',dict(context=context,operationId=str(uuid4()),tickets=[leg],**selection))
     trade=receipt['purchaseTradeId']
     assert receipt['saleTradeId']==trade
     instrument=query(f"SELECT instrument_id FROM trading.gas_trade_revisions WHERE trade_id='{trade}' AND revision=1")
-    reopened=c.call('tickets/trade',dict(context=context,tradeId=trade,bindingId=instrument,revision=1))
+    reopened=c.call('tickets/trade',{'context': context,'tradeId': trade,'bindingId': instrument,'revision': 1})
     retained={s['code']:s['values'] for s in reopened['draft']['sides']}
     assert retained['purchase']['quantity']=='100' and retained['sale']['quantity']=='97'
     assert (retained['purchase_payment']['cash_source'],retained['purchase_payment']['cash_price'])==('purchase','2.75')

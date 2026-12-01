@@ -1,17 +1,18 @@
 """Read-only progressive position facts in an owned synthetic preview."""
-from concurrent.futures import ThreadPoolExecutor
 import json
-from pathlib import Path
-from preview_client import PreviewClient
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
+
+from preview_client import PreviewClient
 
 
 def run_checks(client, context, view, expected, query, psql, environment, owned_root):
     root=Path(owned_root)
     assert (root/'.openetrm-preview').is_file() and (root/'data/postmaster.pid').is_file()
-    request=dict(context=context,bookIds=view['bookIds'],portfolioIds=view['portfolioIds'],offset=0,limit=1)
+    request={'context': context,'bookIds': view['bookIds'],'portfolioIds': view['portfolioIds'],'offset': 0,'limit': 1}
     first=client.call('trading/positions',request)
     assert first['total']==len(expected) and len(first['positions'])==1 and first['nextOffset']==1,first
     pinned={**context,'knowledgeMode':'retained','contextId':first['context']['contextId']}
@@ -24,7 +25,7 @@ def run_checks(client, context, view, expected, query, psql, environment, owned_
     assert retained_directory['context']==first['context'] and retained_directory['asOf']==first['asOf'],retained_directory
     assert retained_directory['canBook'] is False and retained_directory['bookingUnavailableReason'],retained_directory
     historical=PreviewClient(client.url);historical.bootstrap();historical.call('profile',{'profile':'trader'})
-    selected=historical.call('market/context',dict(effectiveOn=first['context']['effectiveOn'],knownAt=first['context']['knownAt'],mode='at',selection='latest_correction'))['context']
+    selected=historical.call('market/context',{'effectiveOn': first['context']['effectiveOn'],'knownAt': first['context']['knownAt'],'mode': 'at','selection': 'latest_correction'})['context']
     past=next(frame for frame in historical.call('workspace/catalog')['frames'] if frame.get('contextId')==selected['contextId'] and frame['at']==first['asOf'])
     history=historical.call('trading/directory',{**pinned,'snapshotId':past['id'],'contextId':selected['contextId']},timeout=2)
     assert history['context']==selected and history['asOf']==first['asOf'] and history['canBook'] is False,history
@@ -64,7 +65,7 @@ def run_checks(client, context, view, expected, query, psql, environment, owned_
         blocker.stdin.write('BEGIN;\nLOCK TABLE trading.side_schedule_rows IN ACCESS EXCLUSIVE MODE;\n');blocker.stdin.flush()
         until(lambda:query(f"SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING(pid) WHERE a.application_name='{label}' AND l.relation='trading.side_schedule_rows'::regclass AND l.mode='AccessExclusiveLock' AND l.granted;")=='1')
         with ThreadPoolExecutor(max_workers=1) as pool:
-            priced=pool.submit(client.call,'trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True))
+            priced=pool.submit(client.call,'trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True})
             try:
                 until(lambda:query("SELECT count(*) FROM pg_locks WHERE relation='trading.side_schedule_rows'::regclass AND NOT granted;")!='0')
                 started=time.monotonic()
@@ -93,11 +94,11 @@ def _ppa_reference_visibility(client,context,view,expected,query):
         query(f"CREATE POLICY synthetic_hidden_ppa_reference ON trading.{table} AS RESTRICTIVE "
               f"FOR SELECT TO openetrm_runtime USING({key}<>'{value}'::uuid);")
         try:
-            refused=client.call('trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True),expected=403)
+            refused=client.call('trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True},expected=403)
             assert refused['code']=='access_denied' and set(refused)=={'code','message'},refused
         finally:
             query(f'DROP POLICY synthetic_hidden_ppa_reference ON trading.{table};')
-    restored=client.call('trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True))
+    restored=client.call('trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True})
     assert restored['blotter']['holdings']==expected
     print('PASS PPA reference visibility: missing exact trade or instrument aliases refuse without partial values; restored authority reproduces every holding',flush=True)
 
@@ -140,7 +141,7 @@ def _publication_authority(client,context,view,query,psql,environment,root):
     # every mixed-product valuation. Book A is the explicit futures-only fixture.
     from seed_preview_positions import BOOKS
     view={**view,'bookIds':[BOOKS[0]],'portfolioIds':[]}
-    control=client.call('trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True))
+    control=client.call('trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True})
     holdings=control['blotter']['holdings']
     assert holdings and all(row['instrumentType']=='future' and row['executionPnl'] is not None for row in holdings)
 
@@ -187,7 +188,7 @@ def _publication_authority(client,context,view,query,psql,environment,root):
             pricing_lock=lock('trading.trade_revisions')
             gate_lock=lock('presentation.table_views')
             with ThreadPoolExecutor(max_workers=2) as pool:
-                priced=pool.submit(client.call,'trading/workspace',dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True),expected=403)
+                priced=pool.submit(client.call,'trading/workspace',{'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True},expected=403)
                 try:
                     pricing_pid=[]
                     def pricing_waits():
@@ -226,7 +227,7 @@ def _publication_authority(client,context,view,query,psql,environment,root):
 
 
 def check_exact_position_curves(client, context, query):
-    request=dict(context=context,bookIds=[],portfolioIds=[],offset=0,limit=64)
+    request={'context': context,'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 64}
     expected=client.call('trading/positions',request)
     unused=query("""SELECT c.code FROM market_data.curves c
       WHERE NOT EXISTS(SELECT 1 FROM trading.swap_floating_sides s WHERE

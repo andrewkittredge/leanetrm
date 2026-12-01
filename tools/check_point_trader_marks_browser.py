@@ -3,16 +3,18 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import tempfile
+from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
+from gas_park_loan_fixture import fixture
 from gas_transport_financial_managed import value
-from owned_lifecycle_browser import api_artifact, build_assets, run as run_browser
-from point_trader_mark_fixture import PointTraderMarkFixture, fixture, literal
+from owned_lifecycle_browser import api_artifact, build_assets
+from owned_lifecycle_browser import run as run_browser
+from point_trader_mark_fixture import PointTraderMarkFixture, literal
 from preview_fixture import catalogue_fixture
 
 
@@ -52,13 +54,13 @@ def main():
         sql_session(query, manifest, session, 'every_day', '16:00:00', ['provider_transport_rights'],
             ['trader', 'viewer', 'editor'], revision=f.imported_definition, effective=('2020-01-01', '2022-01-01'))
         query("INSERT INTO security.role_permissions SELECT id,'PublishMarketData' FROM security.roles WHERE code='trader' ON CONFLICT DO NOTHING;")
-        pins = [dict(definitionRevisionId=f.imported_definition, observationId=observation, inputUse='variable')
+        pins = [{'definitionRevisionId': f.imported_definition, 'observationId': observation, 'inputUse': 'variable'}
             for observation in [f.imported_observation] + f.imported_rate_observations[f.valuation_at]]
         # Use the genuine provider observation as the independent primary root.
         provider = query(f"SELECT id FROM market_data.observations WHERE(catalog_id,definition_revision_id,series_id,observed_at)="
             f"('{f.catalog}','{f.imported_definition}','{f.provider_series}','{f.valuation_at}');")
         pins[0]['observationId'] = provider
-        pins += [dict(definitionRevisionId=f.definition_revision, observationId=observation, inputUse='variable')
+        pins += [{'definitionRevisionId': f.definition_revision, 'observationId': observation, 'inputUse': 'variable'}
             for observation in f.rate_observations[f.valuation_at]]
         # The ordinary close law freezes only genuine final settlements or
         # fixings. Parameters remain variable; no rate is relabeled frozen.
@@ -68,24 +70,24 @@ def main():
             f"'source_event_id','synthetic_independent_final_settlement','source_revision_id','1','corrects_id',NULL,"
             f"'observed_at','{f.valuation_at}','received_at',clock_timestamp()))).* FROM market_data.observations o "
             f"WHERE(o.catalog_id,o.id)=('{f.catalog}','{manifest['frames'][0]['observationIds'][0]}');")
-        pins += [dict(definitionRevisionId=manifest['revisionId'], observationId=frozen, inputUse='frozen')]
+        pins += [{'definitionRevisionId': manifest['revisionId'], 'observationId': frozen, 'inputUse': 'frozen'}]
         for pin in pins:
             pin['seriesId'] = query(f"SELECT series_id FROM market_data.observations WHERE(catalog_id,id)=('{f.catalog}','{pin['observationId']}');")
-        members = [dict(definitionRevisionId=f.imported_definition, curve='provider_transport_rights', contractId=f.provider_contract, ordinal=0, scope='root')]
+        members = [{'definitionRevisionId': f.imported_definition, 'curve': 'provider_transport_rights', 'contractId': f.provider_contract, 'ordinal': 0, 'scope': 'root'}]
         close = f.call(f"SELECT security.register_market_close('{f.catalog}','{f.imported_definition}','{uuid4()}',"
             f"'Synthetic complete original market inputs','{session}','{f.valuation_at[:10]}','{f.valuation_at}',{literal(pins)},{literal(members)});")
         booking = f.booking(key='synthetic_published_point_consumer')
         trade = f.book_financial(booking)
         assert f.read_financial(trade['tradeId'])['mark'] is None
         before_trading = query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{f.catalog}';")
-        packet = dict(at=f.valuation_at, businessDate=f.valuation_at[:10], session=session, closeId=close,
-            source=dict(definitionRevisionId=f.definition_revision, referenceCatalogId=f.reference, referenceRevisionId=f.valuation_reference),
-            contractId=f.contract, policy='manual_final_direct_point_trader_mark_v1',
-            noFrameContext=dict(contextId=f.market_context(), asOf='2020-12-19T16:00:00.000020Z', businessDate='2020-12-19', snapshotId=str(uuid4())))
+        packet = {'at': f.valuation_at, 'businessDate': f.valuation_at[:10], 'session': session, 'closeId': close,
+            'source': {'definitionRevisionId': f.definition_revision, 'referenceCatalogId': f.reference, 'referenceRevisionId': f.valuation_reference},
+            'contractId': f.contract, 'policy': 'manual_final_direct_point_trader_mark_v1',
+            'noFrameContext': {'contextId': f.market_context(), 'asOf': '2020-12-19T16:00:00.000020Z', 'businessDate': '2020-12-19', 'snapshotId': str(uuid4())}}
         from native_read_transport import captured_input
         missing_frame_inputs=captured_input(query,packet['noFrameContext']['contextId'])
-        packet['noFrameInputs']=dict(contextId=missing_frame_inputs['id'],effectiveOn=missing_frame_inputs['effective_on'],
-            knownAt=missing_frame_inputs['known_at'],knownThrough=missing_frame_inputs['schedule_prefix'])
+        packet['noFrameInputs']={'contextId': missing_frame_inputs['id'],'effectiveOn': missing_frame_inputs['effective_on'],
+            'knownAt': missing_frame_inputs['known_at'],'knownThrough': missing_frame_inputs['schedule_prefix']}
         print('Point TraderMark browser fixture migrations loaded.', flush=True)
         artifacts = Path(tempfile.mkdtemp(prefix='openetrm-point-publication-artifacts-'))
         artifacts.chmod(0o700)
@@ -110,7 +112,7 @@ def main():
             print('Point publication private screenshots and input manifest: ' + str(artifacts), flush=True)
         assert hashes == {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}, 'A qualified browser input changed during the run.'
         cuts = json.loads((owned_root / 'point-source-cuts.json').read_text())
-        preview = cuts['previewOnly']['contextId']
+        cuts['previewOnly']['contextId']
         for table, key in [('market_data.temporal_contexts', 'id'), ('market_data.market_contexts', 'context_id'),
                            ('market_data.catalogue_contexts', 'context_id'), ('trading.contexts', 'context_id')]:
             assert query(f"SELECT to_regclass('{table}') IS NULL;") == 't', \
@@ -138,13 +140,13 @@ def main():
             f"'acknowledgements',(SELECT count(*) FROM market_data.point_trader_mark_commands c WHERE(c.catalog_id,c.definition_revision_id,c.series_id,c.source_as_of)="
             f"('{f.catalog}','{f.definition_revision}','{f.series}','{f.valuation_at}') AND c.outcome->'changed'='false'::jsonb)) "
             f"FROM market_data.observations WHERE(catalog_id,definition_revision_id,series_id,observed_at)=('{f.catalog}','{f.definition_revision}','{f.series}','{f.valuation_at}');"))
-        assert counts == dict(observations=3, changedReceipts=3, acknowledgements=1), counts
+        assert counts == {'observations': 3, 'changedReceipts': 3, 'acknowledgements': 1}, counts
         f.observation = heads[0]['id']
         f.record_financial(f.mark(trade['tradeId'], booking['operationId']))
         source = f.read_financial(trade['tradeId'])
         value(f, trade['tradeId'], rate_ids=f.rate_observations[f.valuation_at], mark=source['mark'], expected='7.5')
-        (artifacts / 'postconditions.json').write_text(json.dumps(dict(point=counts, financialValue='7.5', automaticFinancialAdoptions=0,
-            tradingPublicationGrowthDuringPublication=0), indent=2))
+        (artifacts / 'postconditions.json').write_text(json.dumps({'point': counts, 'financialValue': '7.5', 'automaticFinancialAdoptions': 0,
+            'tradingPublicationGrowthDuringPublication': 0}, indent=2))
         (artifacts / 'postconditions.json').chmod(0o600)
         print('PASS ordinary market publication creates no trading effect or automatic adoption; a separate explicit financial adoption consumes the genuine20 and independent12.5 fee as exact7.5.', flush=True)
 

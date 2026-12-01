@@ -1,15 +1,17 @@
 """Selected physical continuation authority before any stock exists."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
-from check_reference_editing import main
-from check_futures_physical_delivery import fixture,checks as physical_checks
+
 from check_futures_margin_adoption import successor_grants
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture
 from check_lifecycle_actions import upgrade_checks
+from check_reference_editing import main
 from preview_fixture import futures_brokers_sql
 
 
@@ -28,34 +30,34 @@ def configured(query,manifest,setup):
         "JOIN market_data.contracts f ON(f.catalog_id,f.revision_id,f.futures_series_code)=(o.catalog_id,o.revision_id,s.underlying_series_code) "
         f"WHERE(o.catalog_id,o.revision_id,s.product_code,s.option_right)=('{catalog}','{manifest['revisionId']}','nymex_on','call') ORDER BY s.expiry_at,s.strike LIMIT 1;"))
     series=selected['series']
-    from datetime import date,timedelta
+    from datetime import date, timedelta
     delivery={**setup['profile'],'id':str(uuid4()),'contractId':selected['contract'],'fromAt':selected['from']+'T00:00:00Z',
         'toAt':selected['to']+'T00:00:00Z','cashDueAt':str(date.fromisoformat(selected['to'])+timedelta(days=1))+'T12:00:00Z'}
     captured=lambda:call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")
-    profile_request=dict(operationId=str(uuid4()),expectedRevision=0,contextId=captured(),asOf=setup['at'],profile=delivery)
+    profile_request={'operationId': str(uuid4()),'expectedRevision': 0,'contextId': captured(),'asOf': setup['at'],'profile': delivery}
     call(f"SELECT settlement_data.save_futures_delivery_profile('{catalog}',{literal(profile_request)});")
-    margin={**setup['marginRequest']['policy'],'id':str(uuid4()),'contractId':selected['contract'],'delivery':dict(id=delivery['id'],revision=1),
-        'occurrences':[dict(id=str(uuid4()),at=selected['final'],dueAt=selected['final'],phase='final')]}
-    margin_request=dict(operationId=str(uuid4()),expectedRevision=0,contextId=captured(),asOf=setup['at'],policy=margin)
+    margin={**setup['marginRequest']['policy'],'id':str(uuid4()),'contractId':selected['contract'],'delivery':{'id': delivery['id'],'revision': 1},
+        'occurrences':[{'id': str(uuid4()),'at': selected['final'],'dueAt': selected['final'],'phase': 'final'}]}
+    margin_request={'operationId': str(uuid4()),'expectedRevision': 0,'contextId': captured(),'asOf': setup['at'],'policy': margin}
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(margin_request)});",'editor')
     booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{setup['bookId']}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-29','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(setup['booking'])},'{futures_brokers_sql(setup['booking'])}'::jsonb)::text;"))
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.exercise',mode='review',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.exercise','mode': 'review',
+        'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")
-    saved=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],action='option.exercise',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,
-        marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve=None)
+    saved={'operationId': str(uuid4()),'tradeId': booked['tradeId'],'action': 'option.exercise','expectedRevision': 0,'policyId': policy['policyId'],'policyRevision': 1,
+        'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': None}
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(saved)});")
     source=call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")
-    request=dict(operationId=str(uuid4()),context=dict(contextId=source,asOf=setup['at'],businessDate='2026-10-16',snapshotId=str(uuid4())),
-        target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.exercise',policyId=policy['policyId'],policyRevision=1,
-        automatic=False,previewHash='0'*64,selection=dict(evidenceId=str(uuid4()),lots='1',expectedEventVersion=0,profileRevision=1))
+    request={'operationId': str(uuid4()),'context': {'contextId': source,'asOf': setup['at'],'businessDate': '2026-10-16','snapshotId': str(uuid4())},
+        'target': {'handler': 'listed_option','scopeId': booked['tradeId'],'bindingId': booked['optionInstrumentId']},'action': 'option.exercise','policyId': policy['policyId'],'policyRevision': 1,
+        'automatic': False,'previewHash': '0'*64,'selection': {'evidenceId': str(uuid4()),'lots': '1','expectedEventVersion': 0,'profileRevision': 1}}
     host=query('SHOW unix_socket_directories;');path=Path(host)/'selected-physical-authority.json'
     def managed(mode,body,deny,delay,expected_gas=False):
         application='synthetic_physical_authority_'+uuid4().hex
-        path.write_text(json.dumps(dict(manifest=manifest,host=host,mode=mode,request=body,deny=deny,delay=delay,application=application,expectedGas=expected_gas)));path.chmod(0o600)
+        path.write_text(json.dumps({'manifest': manifest,'host': host,'mode': mode,'request': body,'deny': deny,'delay': delay,'application': application,'expectedGas': expected_gas}));path.chmod(0o600)
         def run():
             result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                '--','--selected-physical-authority',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45)
+                '--','--selected-physical-authority',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45, check=False)
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)
             print(result.stdout.strip(),flush=True)
         return application,run

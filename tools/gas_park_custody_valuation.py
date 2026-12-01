@@ -1,8 +1,8 @@
 """Independent native-service and complete-book valuation checkpoints."""
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -27,13 +27,13 @@ def opaque_keys(f, accept_policy, return_policy):
         portfolio_refusal='risk_position')
     f.at, f.day = '2020-12-20T16:00:00Z', '2020-12-20'
     receipt = f.custody_evidence(trade, receipt_key, 'custody_receipt', '720', '2020-12-20T10:00:00Z')
-    f.record(trade, 'accept', dict(expectedVersion=f.read(trade)['stateVersion'], agreementEvidenceId=agreement['id'],
-        receiptEvidenceId=receipt['id'], effectiveAt='2020-12-20T10:00:00Z', allocations=[]), accept_policy)
+    f.record(trade, 'accept', {'expectedVersion': f.read(trade)['stateVersion'], 'agreementEvidenceId': agreement['id'],
+        'receiptEvidenceId': receipt['id'], 'effectiveAt': '2020-12-20T10:00:00Z', 'allocations': []}, accept_policy)
     checkpoint(f, booked, book, '0', '0', [], 'opaque_keys_accepted', provider=True, omit_rates=True, cash_bindings=0,
         portfolio_refusal='risk_position')
     observed = f.custody_evidence(trade, returned_key, 'custody_return', '1', '2020-12-20T12:00:00Z')
-    returning = dict(expectedVersion=f.read(trade)['stateVersion'], businessKey=business_key, evidenceId=observed['id'],
-        quantity='1', effectiveAt='2020-12-20T12:00:00Z', allocations=[])
+    returning = {'expectedVersion': f.read(trade)['stateVersion'], 'businessKey': business_key, 'evidenceId': observed['id'],
+        'quantity': '1', 'effectiveAt': '2020-12-20T12:00:00Z', 'allocations': []}
     f.record(trade, 'return', returning, return_policy)
     state = f.read(trade)
     assert state['acceptance']['agreementSourceKey'] == '\u00a0' and state['acceptance']['receiptSourceKey'] == receipt_key
@@ -55,11 +55,11 @@ def checkpoint(f, booked, book, service_value, total_value, lots, name, *, provi
         return
     market = f.valuation_inputs()
     directory = Path(f.query('SHOW unix_socket_directories;')).resolve()
-    packet = dict(host=str(directory), manifest=f.manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
-        bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-        nativeOwnership=not provider if native_ownership is None else native_ownership, expectedCashBindings=cash_bindings,
-        expectedNativePositions=[dict(ownerId=lot, bindingId=lot) for lot in lots], expectedServicePv=service_value, expectedBase=total_value,
-        omitCommodityMarks=provider if omit_commodity_marks is None else omit_commodity_marks, omitRateMarks=omit_rates, checkpoint=name)
+    packet = {'host': str(directory), 'manifest': f.manifest, 'at': f.at, 'businessDate': f.day, 'contextId': f.capture(),
+        'bookId': book, 'tradeId': booked['tradeId'], 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+        'nativeOwnership': not provider if native_ownership is None else native_ownership, 'expectedCashBindings': cash_bindings,
+        'expectedNativePositions': [{'ownerId': lot, 'bindingId': lot} for lot in lots], 'expectedServicePv': service_value, 'expectedBase': total_value,
+        'omitCommodityMarks': provider if omit_commodity_marks is None else omit_commodity_marks, 'omitRateMarks': omit_rates, 'checkpoint': name}
     if portfolio_refusal:
         packet['expectedPortfolioRefusal'] = portfolio_refusal
     run_packet(f, packet, name)
@@ -83,8 +83,8 @@ def fee_input_demand(f, accept_policy):
         f.at, f.day = '2020-12-20T16:00:00Z', '2020-12-20'
         agreement = f.custody_evidence(booked['tradeId'], name + '_agreement', 'custody_agreement', '720', '2020-12-20T09:00:00Z')
         receipt = f.custody_evidence(booked['tradeId'], name + '_receipt', 'custody_receipt', '720', '2020-12-20T10:00:00Z')
-        f.record(booked['tradeId'], 'accept', dict(expectedVersion=f.read(booked['tradeId'])['stateVersion'],
-            agreementEvidenceId=agreement['id'], receiptEvidenceId=receipt['id'], effectiveAt='2020-12-20T10:00:00Z', allocations=[]), accept_policy)
+        f.record(booked['tradeId'], 'accept', {'expectedVersion': f.read(booked['tradeId'])['stateVersion'],
+            'agreementEvidenceId': agreement['id'], 'receiptEvidenceId': receipt['id'], 'effectiveAt': '2020-12-20T10:00:00Z', 'allocations': []}, accept_policy)
         if signed == '0':
             assert f.read(booked['tradeId'])['cash'] is None
             checkpoint(f, booked, book, '0', '0', [], name + '_accepted', provider=True, omit_rates=True, cash_bindings=0,
@@ -93,8 +93,8 @@ def fee_input_demand(f, accept_policy):
             policy = f.bind(account, 'gas.owned.receive_title')
             when = '2020-12-18T08:00:00Z'
             title = f.evidence(account, 'synthetic_zero_fee_independent_title', 'title_receipt', '100', when)
-            stock = f.native(account, 'receive_title', dict(evidenceId=title, quantity='100', titleAt=when, availableAt=when,
-                originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=policy)['id']
+            stock = f.native(account, 'receive_title', {'evidenceId': title, 'quantity': '100', 'titleAt': when, 'availableAt': when,
+                'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=policy)['id']
             checkpoint(f, booked, book, '0', '300', [stock], name + '_independent_stock_unchanged', provider=True,
                 omit_rates=True, cash_bindings=0, native_ownership=True, omit_commodity_marks=False)
             continue
@@ -103,8 +103,8 @@ def fee_input_demand(f, accept_policy):
             checkpoint(f, booked, book, signed, signed, [], name + '_due_no_rates', provider=True, omit_rates=True)
             continue
         state = f.read(booked['tradeId'])
-        payment = dict(operationId=str(uuid4()), tradeId=booked['tradeId'], bindingId=state['cash']['bindingId'], allocationId=str(uuid4()),
-            expectedRevision=0, policy='explicit_paid_cash_nominal_due_v1', paidAt='2020-12-20T15:00:00Z', amount=signed)
+        payment = {'operationId': str(uuid4()), 'tradeId': booked['tradeId'], 'bindingId': state['cash']['bindingId'], 'allocationId': str(uuid4()),
+            'expectedRevision': 0, 'policy': 'explicit_paid_cash_nominal_due_v1', 'paidAt': '2020-12-20T15:00:00Z', 'amount': signed}
         outcome = json.loads(f.call(f"SELECT security.record_cash_payment('{f.catalog}',{literal(payment)},'{f.at}')::text;"))
         assert json.loads(f.call(f"SELECT security.cash_payment_status('{f.catalog}',{literal(payment)})::text;"))['outcome'] == outcome
         checkpoint(f, booked, book, '0', '0', [], name + '_paid_no_rates', provider=True, omit_rates=True)
@@ -135,8 +135,8 @@ def directory_refusal(f):
         f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{f.catalog}'),'{f.at}'::timestamptz "
         f"FROM trading.trades WHERE catalog_id='{f.catalog}' LIMIT 1;COMMIT;")
     assert f.query(f"SELECT count(*) FROM trading.booking_facts WHERE(catalog_id,trade_id)=('{f.catalog}','{orphan}');") == '1'
-    packet = dict(host=f.query('SHOW unix_socket_directories;'), manifest=f.manifest, at=f.at, businessDate=f.day,
-        contextId=f.capture(), bookId=book, tradeId=orphan, expectedDirectoryRefusal='position_facts', checkpoint='unsupported_origin')
+    packet = {'host': f.query('SHOW unix_socket_directories;'), 'manifest': f.manifest, 'at': f.at, 'businessDate': f.day,
+        'contextId': f.capture(), 'bookId': book, 'tradeId': orphan, 'expectedDirectoryRefusal': 'position_facts', 'checkpoint': 'unsupported_origin'}
     run_packet(f, packet, 'unsupported_origin')
 
 
@@ -149,7 +149,7 @@ def run_packet(f, packet, name):
     binary = Path(os.environ.get('CUSTODY_PRICE_BINARIES', root / 'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0')) / 'OpenEtrm.Api.Checks.dll'
     before = f.publication()
     result = subprocess.run([str(Path(dotnet).resolve()), str(binary.resolve()), '--gas-park-custody-native', str(path)],
-        cwd=root, capture_output=True, text=True, timeout=120)
+        cwd=root, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     assert f.publication() == before, 'A valuation checkpoint published a financial event.'

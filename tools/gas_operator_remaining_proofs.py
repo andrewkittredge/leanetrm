@@ -1,12 +1,12 @@
 """Exact native operator receipt, origin and original-authority proofs."""
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from uuid import uuid4
 
-from gas_operator_seal_cases import PRODUCER,_literal
+from gas_operator_seal_cases import PRODUCER, _literal
 from gas_operator_source_authority import _state
 
 APPLY='trading.apply_gas_owned_financial(uuid,uuid,text,jsonb,timestamptz,uuid,uuid,integer)'
@@ -66,20 +66,20 @@ def _cash_claim(query,manifest,call,capture,record,packet,minute,quantity='10'):
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{point}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         f"source_code,'{tag}','1',role,'final','{when}',clock_timestamp(),0,NULL FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
     def claim(suffix):
-        evidence=record('evidence',dict(sourceKey=tag+suffix,kind='operator_statement',quantity=quantity,occurredAt='2020-12-19T12:00:00Z',
-            expectedRevision=0,evidence='Synthetic independent original operator proof'))['id']
-        return record('operator_claim',dict(evidenceId=evidence,quantity=quantity,effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-            carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-                observedAt=when,cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')['id']
+        evidence=record('evidence',{'sourceKey': tag+suffix,'kind': 'operator_statement','quantity': quantity,'occurredAt': '2020-12-19T12:00:00Z',
+            'expectedRevision': 0,'evidence': 'Synthetic independent original operator proof'})['id']
+        return record('operator_claim',{'evidenceId': evidence,'quantity': quantity,'effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+            'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+                'observedAt': when,'cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')['id']
     return point,tag,claim
 
 
 def _origin_complete(query,manifest,call,capture,read,record,amend,packet):
     catalog=manifest['catalogId'];account=packet['accountId'];point,tag,claim=_cash_claim(query,manifest,call,capture,record,packet,'05')
     primary,extra=claim('_primary'),claim('_extra')
-    document=record('evidence',dict(sourceKey=tag+'_determination',kind='cashout_determination',quantity='1.25',occurredAt='2020-12-20T13:00:00Z',
-        expectedRevision=0,evidence='Synthetic complete native operator publication'))['id']
-    body=dict(positionId=primary,quantity='1',ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point)
+    document=record('evidence',{'sourceKey': tag+'_determination','kind': 'cashout_determination','quantity': '1.25','occurredAt': '2020-12-20T13:00:00Z',
+        'expectedRevision': 0,'evidence': 'Synthetic complete native operator publication'})['id']
+    body={'positionId': primary,'quantity': '1','ownedAccountId': None,'lotId': None,'reservationId': None,'evidenceId': document,'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point}
     policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action,revision)=('{catalog}','{account}','gas.operator.settle',1);"))
     original=query(f"SELECT pg_get_functiondef('{APPLY}'::regprocedure);")
@@ -108,9 +108,9 @@ def _origin_complete(query,manifest,call,capture,read,record,amend,packet):
 def _origin_authority(query,manifest,call,capture,read,record,amend,packet):
     catalog,tenant,workspace=(manifest[k] for k in ['catalogId','tenantId','workspaceId']);account=packet['accountId']
     point,tag,claim=_cash_claim(query,manifest,call,capture,record,packet,'06','3');selected_claim=claim('_authority')
-    document=record('evidence',dict(sourceKey=tag+'_determination',kind='cashout_determination',quantity='3',occurredAt='2020-12-20T13:00:00Z',
-        expectedRevision=0,evidence='Synthetic original operator final authority'))['id']
-    body=dict(positionId=selected_claim,quantity='1',ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point)
+    document=record('evidence',{'sourceKey': tag+'_determination','kind': 'cashout_determination','quantity': '3','occurredAt': '2020-12-20T13:00:00Z',
+        'expectedRevision': 0,'evidence': 'Synthetic original operator final authority'})['id']
+    body={'positionId': selected_claim,'quantity': '1','ownedAccountId': None,'lotId': None,'reservationId': None,'evidenceId': document,'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point}
     policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action,revision)=('{catalog}','{account}','gas.operator.settle',1);"))
     actor=query("SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='trader';")
@@ -156,7 +156,7 @@ def _origin_authority(query,manifest,call,capture,read,record,amend,packet):
 def _conflict_receipt(query,manifest,call,capture,read,record,amend,packet):
     catalog=manifest['catalogId'];case=packet['cashoutCases'][0];claim=case['claimId'];point=case['currentObservationId']
     head=read(claim,capture());book=next(row['book_id'] for row in head['accounts'] if row['id']==head['accountId'])
-    expected={row['id']:dict(revision=row['expectedRevision'],known=row['knownAt']) for row in head['settlements']}
+    expected={row['id']:{'revision': row['expectedRevision'],'known': row['knownAt']} for row in head['settlements']}
     assert {row['revision'] for row in expected.values()}=={5};pending=str(uuid4())
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{pending}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         "source_code,source_event_id,'6',role,'final',observed_at,clock_timestamp(),-0.995,id "

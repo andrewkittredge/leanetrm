@@ -2,8 +2,8 @@
 import json
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_futures_margin_journal import checks as journal_checks
+from check_reference_editing import main
 
 
 def checks(query, manifest):

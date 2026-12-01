@@ -3,13 +3,13 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
 
 from authority_wait import lock_holder
@@ -68,10 +68,10 @@ def checks(query, worker_once=None, controller_once=None):
 
     due = query("SELECT (clock_timestamp()-interval '1 second')::text;")
     expiry = query("SELECT (clock_timestamp()+interval '1 hour')::text;")
-    request = dict(requestId=str(uuid4()), name='Synthetic worker readiness', operation='worker_check',
-                   dueAt=due, expiresAt=expiry, intervalSeconds=None, timeZone='UTC',
-                   misfire='run_once', overlap='forbid', timeoutSeconds=30, maximumAttempts=2,
-                   profileId=None, profileVersion=None)
+    request = {"requestId": str(uuid4()), "name": 'Synthetic worker readiness', "operation": 'worker_check',
+                   "dueAt": due, "expiresAt": expiry, "intervalSeconds": None, "timeZone": 'UTC',
+                   "misfire": 'run_once', "overlap": 'forbid', "timeoutSeconds": 30, "maximumAttempts": 2,
+                   "profileId": None, "profileVersion": None}
     def create(subject, body):
         return json.loads(user(subject, f"SELECT automation.create_job('{json.dumps(body)}'::jsonb)::text"))
     first = create('alice', request)
@@ -86,15 +86,15 @@ def checks(query, worker_once=None, controller_once=None):
     assert query('SET SESSION AUTHORIZATION automation_test_runtime; SELECT count(*) FROM automation.jobs;') == '0', 'Unbound runtime saw jobs'
     reject(lambda: user('alice', 'UPDATE automation.jobs SET state=\'cancelled\''), 'permission denied')
     def control(subject, action, version, request_id=None):
-        body = dict(requestId=request_id or str(uuid4()), id=job, action=action, expectedVersion=version)
+        body = {"requestId": request_id or str(uuid4()), "id": job, "action": action, "expectedVersion": version}
         return json.loads(user(subject, f"SELECT automation.control_job('{json.dumps(body)}'::jsonb)::text"))
     reject(lambda: control('bob', 'cancel', 1), 'job_denied')
     paused = control('admin', 'pause', 1)
     assert paused['state'] == 'paused'
-    edit_request=dict(requestId=str(uuid4()),id=job,expectedVersion=paused['version'],
-                      name='Synthetic revised schedule',dueAt=due,expiresAt=expiry,
-                      intervalSeconds=600,timeZone='UTC',misfire='run_once',overlap='forbid',
-                      timeoutSeconds=45,maximumAttempts=3)
+    edit_request={"requestId": str(uuid4()),"id": job,"expectedVersion": paused['version'],
+                      "name": 'Synthetic revised schedule',"dueAt": due,"expiresAt": expiry,
+                      "intervalSeconds": 600,"timeZone": 'UTC',"misfire": 'run_once',"overlap": 'forbid',
+                      "timeoutSeconds": 45,"maximumAttempts": 3}
     def edit(subject,body):
         return json.loads(user(subject,f"SELECT automation.update_job('{json.dumps(body)}'::jsonb)::text"))
     reject(lambda:edit('bob',edit_request),'job_denied')
@@ -147,7 +147,7 @@ def checks(query, worker_once=None, controller_once=None):
             lambda:reject(lambda:edit('bob',{**edit_request,'requestId':str(uuid4()),'id':waiting['id'],'expectedVersion':waiting['version']}),'job_denied'),identifier=waiting['id'])
     finally:
         query(f"UPDATE security.role_grants SET granted_to='9999-12-31' WHERE principal_id='{bob}';")
-    user('bob',f"SELECT automation.control_job('{json.dumps(dict(requestId=str(uuid4()),id=waiting['id'],action='cancel',expectedVersion=waiting['version']))}'::jsonb)")
+    user('bob',f"SELECT automation.control_job('{json.dumps({'requestId': str(uuid4()),'id': waiting['id'],'action': 'cancel','expectedVersion': waiting['version']})}'::jsonb)")
     # A retained occurrence cannot become the next cursor again: it would be skipped
     # forever by the scheduler's exact (job, due) identity.
     collision=create('bob',{**request,'requestId':str(uuid4()),'intervalSeconds':60})
@@ -158,7 +158,7 @@ def checks(query, worker_once=None, controller_once=None):
     collision_edit={**edit_request,'requestId':str(uuid4()),'id':collision['id'],'expectedVersion':collision['version']+1}
     reject(lambda:edit('bob',collision_edit),'job_input')
     changed=edit('bob',{**collision_edit,'requestId':str(uuid4()),'dueAt':next_due})
-    user('bob',f"SELECT automation.control_job('{json.dumps(dict(requestId=str(uuid4()),id=changed['id'],action='cancel',expectedVersion=changed['version']))}'::jsonb)")
+    user('bob',f"SELECT automation.control_job('{json.dumps({'requestId': str(uuid4()),'id': changed['id'],'action': 'cancel','expectedVersion': changed['version']})}'::jsonb)")
     wait_behind_job_lock(f"UPDATE automation.runs SET lease_until=clock_timestamp()+interval '2 seconds' WHERE id='{replacement['id']}';",
         f"(SELECT lease_until<=clock_timestamp() FROM automation.runs WHERE id='{replacement['id']}')",lambda: reject(lambda: finish(replacement), 'job_fence'))
     reject(lambda: finish(claim), 'job_fence')
@@ -209,11 +209,11 @@ def checks(query, worker_once=None, controller_once=None):
     assert query("SELECT bool_and(relrowsecurity AND relforcerowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='automation' AND c.relkind='r';") == 't'
     query(f"UPDATE security.workspace_memberships SET enabled=true WHERE principal_id='{alice}';")
     query(f"UPDATE automation.workers SET kind='controller' WHERE login='automation_test_worker';INSERT INTO automation.clusters VALUES('syntheticcluster00000000001','Synthetic compute cluster','automation_test_worker','{tenant}','{workspace}',true);")
-    node = dict(id='syntheticnode0000000000001',version=7,name='Synthetic compute node',role='worker',state='ready',availability='active',cpuNano=1000000000,memoryBytes=1073741824,workloadNode=True)
+    node = {"id": 'syntheticnode0000000000001',"version": 7,"name": 'Synthetic compute node',"role": 'worker',"state": 'ready',"availability": 'active',"cpuNano": 1000000000,"memoryBytes": 1073741824,"workloadNode": True}
     query(f"SET SESSION AUTHORIZATION automation_test_worker;SELECT automation.observe_nodes('syntheticcluster00000000001','{json.dumps([node])}'::jsonb);")
     overview = json.loads(user('bob','SELECT automation.infrastructure_directory()::text'))
     assert overview['nodes'][0]['actions'] == [] and overview['nodes'][0]['name']=='Synthetic compute node'
-    command = dict(requestId=str(uuid4()),clusterId='syntheticcluster00000000001',nodeId=node['id'],expectedVersion=7,availability='pause')
+    command = {"requestId": str(uuid4()),"clusterId": 'syntheticcluster00000000001',"nodeId": node['id'],"expectedVersion": 7,"availability": 'pause'}
     def node_command(subject, body):
         return json.loads(user(subject,f"SELECT automation.request_node_command('{json.dumps(body)}'::jsonb)::text"))
     reject(lambda:node_command('bob',command),'infrastructure_denied')
@@ -243,7 +243,7 @@ def checks(query, worker_once=None, controller_once=None):
     uncertain=node_command('admin',{**command,'requestId':str(uuid4())})
     unknown=json.loads(query("SET SESSION AUTHORIZATION automation_test_worker;SELECT automation.claim_node_command('syntheticcluster00000000001','00000000-0000-0000-0000-000000000013',20)::text;"))
     query(f"SET SESSION AUTHORIZATION automation_test_worker;SELECT automation.authorize_node_command('{unknown['id']}','{unknown['workerId']}',{unknown['fence']});SELECT automation.complete_node_command('{unknown['id']}','{unknown['workerId']}',{unknown['fence']},'unknown','outcome_unknown');")
-    resolution=dict(requestId=str(uuid4()),id=uncertain['id'],expectedVersion=7)
+    resolution={"requestId": str(uuid4()),"id": uncertain['id'],"expectedVersion": 7}
     user('admin',f"SELECT automation.resolve_node_command('{json.dumps(resolution)}'::jsonb)")
     reconciler=json.loads(query("SET SESSION AUTHORIZATION automation_test_worker;SELECT automation.claim_node_command('syntheticcluster00000000001','00000000-0000-0000-0000-000000000014',20)::text;"))
     assert reconciler['availability']=='active', 'Reconciliation replayed the original mutation instead of fencing observed state'
@@ -274,7 +274,7 @@ def checks(query, worker_once=None, controller_once=None):
     reject(lambda:edit('alice',cleanup_edit),'job_transition')
     query(f"SET SESSION AUTHORIZATION automation_test_worker;SELECT automation.cleanup_workload('{cleanup_run['id']}','syntheticcleanupservice001',true);")
     cleaned=edit('alice',cleanup_edit)
-    user('alice',f"SELECT automation.control_job('{json.dumps(dict(requestId=str(uuid4()),id=cleaned['id'],action='cancel',expectedVersion=cleaned['version']))}'::jsonb)")
+    user('alice',f"SELECT automation.control_job('{json.dumps({'requestId': str(uuid4()),'id': cleaned['id'],'action': 'cancel','expectedVersion': cleaned['version']})}'::jsonb)")
     print('PASS job amendments: current authority after waits/revocation, exact replay, optimistic versions, occurrence identity and terminal physical cleanup fence',flush=True)
     reject(lambda:node_command('admin',{**command,'requestId':str(uuid4())}),'infrastructure_busy')
     query(f"UPDATE automation.execution_profiles SET enabled=false WHERE id='{profile}';")
@@ -303,7 +303,7 @@ def checks(query, worker_once=None, controller_once=None):
     # Completed jobs do not reserve capacity, but reactivation must acquire it.
     query(f"""INSERT INTO automation.jobs SELECT (jsonb_populate_record(NULL::automation.jobs,to_jsonb(j)||jsonb_build_object('id',gen_random_uuid(),'name','Synthetic quota job','state','active'))).* FROM automation.jobs j CROSS JOIN generate_series(1,64) WHERE j.id='{job}';
     INSERT INTO automation.jobs SELECT (jsonb_populate_record(NULL::automation.jobs,to_jsonb(j)||jsonb_build_object('id','00000000-0000-0000-0000-000000000088','state','completed'))).* FROM automation.jobs j WHERE j.id='{job}';""")
-    reactivation=dict(requestId=str(uuid4()),id='00000000-0000-0000-0000-000000000088',action='run_again',expectedVersion=cancel['version'])
+    reactivation={"requestId": str(uuid4()),"id": '00000000-0000-0000-0000-000000000088',"action": 'run_again',"expectedVersion": cancel['version']}
     reject(lambda:user('admin',f"SELECT automation.control_job('{json.dumps(reactivation)}'::jsonb)"),'job_limit')
     print('PASS owner quota applies to administrator reactivation',flush=True)
     quota_owner,quota_workspace=str(uuid4()),str(uuid4())
@@ -317,7 +317,7 @@ def checks(query, worker_once=None, controller_once=None):
     INSERT INTO automation.jobs SELECT (jsonb_populate_record(NULL::automation.jobs,to_jsonb(j)||jsonb_build_object('id','{quota_jobs[0]}','owner_id','{quota_owner}','state','completed'))).* FROM automation.jobs j WHERE j.id='{job}';
     INSERT INTO automation.jobs SELECT (jsonb_populate_record(NULL::automation.jobs,to_jsonb(j)||jsonb_build_object('id','{quota_jobs[1]}','owner_id','{quota_owner}','workspace_id','{quota_workspace}','state','completed'))).* FROM automation.jobs j WHERE j.id='{job}';""")
     def reactivate(index):
-        body=dict(requestId=str(uuid4()),id=quota_jobs[index],action='run_again',expectedVersion=cancel['version'])
+        body={"requestId": str(uuid4()),"id": quota_jobs[index],"action": 'run_again',"expectedVersion": cancel['version']}
         try:
             user('quota',f"SELECT automation.control_job('{json.dumps(body)}'::jsonb)",[workspace,quota_workspace][index])
             return 'admitted'
@@ -353,7 +353,7 @@ def main():
         environment.update(PGHOST=str(root), PGPORT='55439', PGDATABASE='postgres', PGUSER='automation_owner', PGTZ='UTC')
         def run(command, **kw):
             return subprocess.run([str(v) for v in command], cwd=ROOT, env=environment,
-                                  capture_output=True, text=True, timeout=30, **kw)
+                                  capture_output=True, text=True, timeout=30, **kw, check=False)
         initialized = run([bins/'initdb', '-D', root/'data', '--auth-local=trust', '--auth-host=reject', '--locale=C', '--encoding=UTF8', '--username=automation_owner'])
         if initialized.returncode:
             raise RuntimeError(initialized.stderr)
@@ -384,17 +384,17 @@ def main():
                     unsafe=root/'mixed-host.connection'
                     unsafe.write_text(f'Host={root},192.0.2.1;Port=55439;Database=postgres;Username=automation_test_worker;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=2')
                     unsafe.chmod(0o600)
-                    rejected=subprocess.run([str(args.dotnet.resolve()),str(ROOT/'src/OpenEtrm.Worker/bin/Debug/net10.0/OpenEtrm.Worker.dll'),'--once'],cwd=ROOT,env={**environment,'OPENETRM_WORKER_CONNECTION_FILE':str(unsafe),'OPENETRM_WORKER_POLL_SECONDS':'1','OPENETRM_WORKER_LEASE_SECONDS':'20'},text=True,capture_output=True,timeout=20)
+                    rejected=subprocess.run([str(args.dotnet.resolve()),str(ROOT/'src/OpenEtrm.Worker/bin/Debug/net10.0/OpenEtrm.Worker.dll'),'--once'],cwd=ROOT,env={**environment,'OPENETRM_WORKER_CONNECTION_FILE':str(unsafe),'OPENETRM_WORKER_POLL_SECONDS':'1','OPENETRM_WORKER_LEASE_SECONDS':'20'},text=True,capture_output=True,timeout=20, check=False)
                     assert rejected.returncode!=0 and 'single explicit PostgreSQL host' in rejected.stderr,rejected.stderr
                     worker_once.host_checked=True
                 worker_env = {**environment, 'OPENETRM_WORKER_CONNECTION_FILE':str(connection),
                               'OPENETRM_WORKER_POLL_SECONDS':'1','OPENETRM_WORKER_LEASE_SECONDS':'20'}
                 result = subprocess.run([str(args.dotnet.resolve()),str(ROOT/'src/OpenEtrm.Worker/bin/Debug/net10.0/OpenEtrm.Worker.dll'),'--once'],
-                                        cwd=ROOT,env=worker_env,text=True,capture_output=True,timeout=20)
+                                        cwd=ROOT,env=worker_env,text=True,capture_output=True,timeout=20, check=False)
                 assert result.returncode == 0, result.stderr
             def controller_once(profile):
                 result=subprocess.run([str(args.dotnet.resolve()),str(ROOT/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0/OpenEtrm.Api.Checks.dll'),
-                                       '--automation-controller',str(root/'worker.connection'),profile],cwd=ROOT,env=environment,text=True,capture_output=True,timeout=20)
+                                       '--automation-controller',str(root/'worker.connection'),profile],cwd=ROOT,env=environment,text=True,capture_output=True,timeout=20, check=False)
                 assert result.returncode==0,result.stderr
                 print(result.stdout.strip(),flush=True)
             checks(query, worker_once if args.dotnet else None,controller_once if args.dotnet else None)

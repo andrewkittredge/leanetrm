@@ -2,8 +2,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from check_gas_operator_quantity_reconciliation import checks as native_checks
 from check_lifecycle_economic_worker import children, worker_checks
@@ -18,7 +18,7 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
                          for mode in ('zero', 'due', 'paid')]
     directory = Path(query('SHOW unix_socket_directories;')).resolve()
     path = directory / 'gas-known-cashout.json'
-    path.write_text(json.dumps(selected | dict(manifest=manifest, host=str(directory))))
+    path.write_text(json.dumps(selected | {'manifest': manifest, 'host': str(directory)}))
     path.chmod(0o600)
     before = _state(query, manifest['catalogId'])
     worker_checks(query, manifest, path, submit_mode='--gas-known-cashout', check_labels=False)

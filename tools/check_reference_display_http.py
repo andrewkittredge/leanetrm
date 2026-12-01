@@ -1,6 +1,7 @@
 """Qualify display authoring through the same authorized operations as the UI."""
 from urllib.parse import urlencode
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 

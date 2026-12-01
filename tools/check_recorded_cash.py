@@ -9,6 +9,7 @@ from decimal import Decimal
 from fractions import Fraction
 from statistics import NormalDist
 from uuid import uuid4
+
 from preview_client import PreviewClient
 from preview_fixture import futures_brokers
 
@@ -124,9 +125,9 @@ def check_option_strip(report,opening,closing,months,options,selection):
 
 def working_frame_at(workspace, at):
     """Recorded closes can share the cash fixture's valuation instant but carry different market inputs."""
-    instant = datetime.fromisoformat(at.replace('Z', '+00:00'))
+    instant = datetime.fromisoformat(at)
     matches = [f for f in workspace['frames'] if f['id'] in workspace['initialFrameIds']
-               and not f.get('close') and datetime.fromisoformat(f['at'].replace('Z', '+00:00')) == instant]
+               and not f.get('close') and datetime.fromisoformat(f['at']) == instant]
     assert len(matches) == 1, f'Expected one original working snapshot at {at}, found {len(matches)}'
     return matches[0]
 
@@ -209,7 +210,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
         owner_name='cash_owner_'+uuid4().hex;waiter_name='cash_waiter_'+uuid4().hex;failures=[];result=[]
         def own():
             try:query(f"BEGIN;SET application_name={quote(owner_name)};SELECT pg_advisory_xact_lock(730849102);SELECT pg_sleep(4);COMMIT;")
-            except BaseException as error:failures.append(error)
+            except BaseException as error:failures.append(error)  # noqa: BLE001 - the harness records any failure and reports it
         owner=threading.Thread(target=own);owner.start();deadline=time.monotonic()+2
         while query(f"SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE a.application_name={quote(owner_name)} AND l.locktype='advisory' AND l.granted;")!='1':
             assert time.monotonic()<deadline,'Owned publication lock not acquired';time.sleep(.02)
@@ -220,7 +221,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
                 DO $check$ BEGIN BEGIN PERFORM security.record_cash_payment('{cat}',{quote(json.dumps(payload))}::jsonb,{quote(frame['at'])}::timestamptz);
                 RAISE EXCEPTION 'Expired cash authority was accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $check$;
                 SELECT 'expiry_checked';ROLLBACK;"""))
-            except BaseException as error:failures.append(error)
+            except BaseException as error:failures.append(error)  # noqa: BLE001 - the harness records any failure and reports it
         caller=threading.Thread(target=call);caller.start();waiting=False;deadline=time.monotonic()+1.5
         while time.monotonic()<deadline:
             waiting=query(f"SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE a.application_name={quote(waiter_name)} AND l.locktype='advisory' AND NOT l.granted;")=='1'
@@ -239,16 +240,16 @@ def run_checks(url,query,manifest,verify_persistence=None):
     ny_clock,=[clock for clock in policies['clocks'] if clock['ianaZone']=='America/New_York']
     earlier=working_frame_at(c.call('workspace'),'2026-10-13T16:00:00Z')
     cutoff=c.call('options/catalog',context)['context']['knownAt']
-    endpoint=lambda f:dict(snapshotId=f['id'],convention='trading_workspace_v1',knowledgeMode='at')
+    endpoint=lambda f:{'snapshotId': f['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'at'}
     # The prior date is a working snapshot, which belongs to no close convention: the request names the calendar clock one
     # calendar day is counted on, and one that names none is refused. Nothing fills a clock in.
     assert 'close' not in earlier,earlier
-    one_day=dict(mode='one_calendar_day_model_decay_v1',policy=policies['clockPolicy'],clock=ny_clock)
-    request=dict(opening=endpoint(earlier),closing=endpoint(frame),knownAt=cutoff,bookIds=[book],portfolioIds=[],tradeIds=[booked['tradeId']],
-                 accountingPolicy=policies['accounting'],attributionPolicy=policies['attribution'],factorPolicy=policies['factors'],factorBump=policies['factorBump']['offered'],time=one_day)
+    one_day={'mode': 'one_calendar_day_model_decay_v1','policy': policies['clockPolicy'],'clock': ny_clock}
+    request={'opening': endpoint(earlier),'closing': endpoint(frame),'knownAt': cutoff,'bookIds': [book],'portfolioIds': [],'tradeIds': [booked['tradeId']],
+                 'accountingPolicy': policies['accounting'],'attributionPolicy': policies['attribution'],'factorPolicy': policies['factors'],'factorBump': policies['factorBump']['offered'],'time': one_day}
     assert c.call('portfolio/pnl/run',{**request,'time':{**one_day,'clock':None}},expected=422)['code']=='pnl_time_policy'
     run=c.call('portfolio/pnl/run',request,timeout=300);assert run['saveRefusal'] is None
-    assert len(json.dumps(dict(requestId=str(uuid4()),name='Close reconciliation',artifact=run['artifact'])).encode())<32768
+    assert len(json.dumps({'requestId': str(uuid4()),'name': 'Close reconciliation','artifact': run['artifact']}).encode())<32768
     report=run['report'];assert report['version']=='trading_pnl_report_v2' and report['positions']
     assert report['engineVersion'] and report['valuationPolicy']
     # The report states each date's recorded close, or none for a working snapshot, and that the request named the clock.
@@ -256,13 +257,13 @@ def run_checks(url,query,manifest,verify_persistence=None):
         close=listed.get('close')
         return stated is None if close is None else stated['name'] and {key:stated[key] for key in ('session','sessionVersion','businessDate')}=={key:close[key] for key in ('session','sessionVersion','businessDate')}
     assert states(report['opening']['close'],earlier) and states(report['closing']['close'],frame),(report['opening'],report['closing'])
-    named=dict(source='request',session=None,sessionVersion=None,name=None,calendar=None,rule=ny_clock,zone='America/New_York')
+    named={'source': 'request','session': None,'sessionVersion': None,'name': None,'calendar': None,'rule': ny_clock,'zone': 'America/New_York'}
     assert report['time']['clock']==named,report['time']['clock']
     total=report['totals'][0]['values']
     assert value(total['openingValue'])==0 and value(total['cash'])==Fraction(owed),total
     assert value(total['economicPnl'])==value(total['closingValue'])+Fraction(owed),total
     assert {p['state'] for p in report['positions']}=={'new'}
-    save=dict(requestId=str(uuid4()),name='Close reconciliation',artifact=run['artifact'])
+    save={'requestId': str(uuid4()),'name': 'Close reconciliation','artifact': run['artifact']}
     saved=c.call('portfolio/pnl/save',save);assert saved['report']==report
     conflict=c.call('portfolio/pnl/save',{**save,'name':'Changed name'},expected=409)
     assert conflict['code']=='pnl_save_conflict'
@@ -275,7 +276,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
     assert entry['books']==[catalog['books'][0]['name']] and entry['tradeSelection']=='Selected trades',entry
     c.call('portfolio/pnl/save',{**save,'requestId':str(uuid4()),'artifact':run['artifact'][:-8]+'AAAAAAAA'},expected=422)
     c.call('profile',{'profile':'trader'});c.call('portfolio/pnl/saved/'+report['id'],expected=403);c.call('profile',{'profile':'risk'})
-    if verify_persistence:verify_persistence(dict(id=report['id'],report=report,command=save))
+    if verify_persistence:verify_persistence({'id': report['id'],'report': report,'command': save})
     print('PASS full P&L: new/paid in-term trade, signed cash, exact displayed save/read, command replay, same-fact no-op, tamper and foreign-owner refusal.',flush=True)
 
     # A continuing solved option exercises the shared price/clock path at both
@@ -297,14 +298,14 @@ def run_checks(url,query,manifest,verify_persistence=None):
     assert continuing['time']['clock']==named and all(p['clock']['calendar']['zone']==named['zone'] for p in continuing['time']['partitions']),continuing['time']
     assert any(p['contributions'] for p in continuing['positions'])
     assert continuing['sensitivities'] and all('estimate' in c and 'units' in c for p in continuing['positions'] for c in p['contributions'])
-    rolled=c.call('portfolio/pnl/run',{**request,'time':dict(mode='opening_to_closing_clock_v1',policy=policies['clockPolicy'],clock=None)},timeout=300)['report']
+    rolled=c.call('portfolio/pnl/run',{**request,'time':{'mode': 'opening_to_closing_clock_v1','policy': policies['clockPolicy'],'clock': None}},timeout=300)['report']
     assert rolled['time']['status']=='complete' and rolled['time']['totals'] and rolled['time']['clock'] is None,rolled['time']
     assert all(p['clock']['at']==frame['at'] for p in rolled['time']['partitions'])
     # The same holding from a recorded close of the same instant and inputs. One calendar day is counted on the calendar clock
     # of that close's convention, which keeps Chicago time: the request names no clock, and naming one is refused, not obeyed
     # or ignored. No offset changes between these dates on either clock, so the convention's reaches the instant the named
     # New York clock reached, with the same amounts, and the report states Chicago.
-    from seed_session_closes import publish_session,record_close
+    from seed_session_closes import publish_session, record_close
     publish_session(query,manifest,'synthetic_prior_close','Synthetic prior close',
                     [{'curves':sorted(earlier['curveContracts']),'cutoff':earlier['at'][11:16],'from':earlier['at'][:10],'to':frame['at'][:10]}],calendar='cpt_published_peak')
     recorded=record_close(query,manifest,'synthetic_prior_close',1,earlier)
@@ -314,8 +315,8 @@ def run_checks(url,query,manifest,verify_persistence=None):
     assert c.call('portfolio/pnl/run',{**from_close,'time':one_day},expected=422)['code']=='pnl_time_policy'
     closed=c.call('portfolio/pnl/run',from_close,timeout=300)['report'];counted=closed['time']['clock']
     assert states(closed['opening']['close'],prior) and closed['opening']['close']['name']=='Synthetic prior close',closed['opening']
-    assert {key:counted[key] for key in named if key not in ('rule','zone')}==dict(source='prior_close_convention',session='synthetic_prior_close',sessionVersion=1,
-        name='Synthetic prior close',calendar='cpt_published_peak'),counted
+    assert {key:counted[key] for key in named if key not in ('rule','zone')}=={'source': 'prior_close_convention','session': 'synthetic_prior_close','sessionVersion': 1,
+        'name': 'Synthetic prior close','calendar': 'cpt_published_peak'},counted
     assert counted['rule']=={**ny_clock,'code':'cpt','ianaZone':'America/Chicago'} and counted['zone']=='America/Chicago' and closed['request']['time']['clock'] is None,counted
     assert closed['time']['status']=='complete' and all(p['clock']['calendar']['zone']==counted['zone'] for p in closed['time']['partitions']),closed['time']
     assert [p['clock']['at'] for p in closed['time']['partitions']]==[p['clock']['at'] for p in continuing['time']['partitions']],closed['time']
@@ -365,14 +366,14 @@ def run_checks(url,query,manifest,verify_persistence=None):
         counterpartyId=None,counterpartyRevision=None,referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
         definitionRevisionId=manifest['revisionId'],markContractId=earlier['curveContracts']['nymex_ng'][0],titlePolicy='explicit_accepted_title_v1',
         lossPolicy='separate_evidenced_loss_v1',effectiveAt='2026-10-01T00:00:00Z',**gas),earlier['at'])
-    manual=dict(operationId=str(uuid4()),policyId=title_policy,expectedRevision=0,action='gas.owned.receive_title',mode='manual',
-                fromAt='2026-01-01T00:00:00Z',untilAt='2028-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    manual={'operationId': str(uuid4()),'policyId': title_policy,'expectedRevision': 0,'action': 'gas.owned.receive_title','mode': 'manual',
+                'fromAt': '2026-01-01T00:00:00Z','untilAt': '2028-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     native(f"SELECT lifecycle.save_policy('{cat}',{quote(json.dumps(manual))}::jsonb);")
-    owned(account,'bind_policy',dict(action='gas.owned.receive_title',policyId=title_policy,policyRevision=1,effectiveAt='2026-10-01T00:00:00Z'),earlier['at'])
-    receipt=owned(account,'evidence',dict(sourceKey='synthetic_title_receipt',kind='title_receipt',quantity='720',occurredAt=received,
-                                          evidence='Synthetic observed title receipt',expectedRevision=0),held_from['at'])['id']
-    owned(account,'receive_title',dict(evidenceId=receipt,quantity='720',titleAt=received,availableAt=received,originPolicy='opening_owned_stock_v1',
-                                       carrying='nominal_mark_v1'),held_from['at'],policy=f"'{title_policy}',1")
+    owned(account,'bind_policy',{'action': 'gas.owned.receive_title','policyId': title_policy,'policyRevision': 1,'effectiveAt': '2026-10-01T00:00:00Z'},earlier['at'])
+    receipt=owned(account,'evidence',{'sourceKey': 'synthetic_title_receipt','kind': 'title_receipt','quantity': '720','occurredAt': received,
+                                          'evidence': 'Synthetic observed title receipt','expectedRevision': 0},held_from['at'])['id']
+    owned(account,'receive_title',{'evidenceId': receipt,'quantity': '720','titleAt': received,'availableAt': received,'originPolicy': 'opening_owned_stock_v1',
+                                       'carrying': 'nominal_mark_v1'},held_from['at'],policy=f"'{title_policy}',1")
     def whole_books(opening,closing,books):
         return {**request,'knownAt':c.call('options/catalog',context)['context']['knownAt'],'opening':endpoint(opening),'closing':endpoint(closing),
                 'bookIds':books,'tradeIds':None}
@@ -429,7 +430,7 @@ def run_checks(url,query,manifest,verify_persistence=None):
     offered=policies['factorBump']['offered']
     strip_report=wide['report'];check_option_strip(strip_report,earlier,frame,months,centres,offered)
     assert wide['saveRefusal'] is None
-    kept=c.call('portfolio/pnl/save',dict(requestId=str(uuid4()),name='Option strip',artifact=wide['artifact']));assert kept['report']==strip_report
+    kept=c.call('portfolio/pnl/save',{'requestId': str(uuid4()),'name': 'Option strip','artifact': wide['artifact']});assert kept['report']==strip_report
     assert c.call('portfolio/pnl/saved/'+strip_report['id'])['report']==strip_report
     print('PASS multi-curve option P&L: three underlyings on two curves in one saved report, no cross-factor work without a joint dependent, and every option gamma explained at two declared price steps.',flush=True)
     # A selection of the person's own is used as stated. Four price steps and a 2% gamma agreement leave every gamma

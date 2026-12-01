@@ -23,7 +23,7 @@ def run(c, context, saved, partial_saved, exact_saved, query, run_worker, settle
         assert factors and (not any(days.values()) or len(factors) == 2), factors
         pinned = {**selected, 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']}
         request = risk_request(catalog, pinned, factors[0]['factor'], size='0.1')
-        request['bumps'] = [dict(factor=f['factor'], size='0.1', convention=catalog['bumpConvention']) for f in factors]
+        request['bumps'] = [{'factor': f['factor'], 'size': '0.1', 'convention': catalog['bumpConvention']} for f in factors]
         value = c.call('portfolio/risk', request)
         for item in value['factors']:
             expected = F(days[item['factor']['deliveryFrom']]) if any(days.values()) else F(0)
@@ -44,10 +44,10 @@ def run(c, context, saved, partial_saved, exact_saved, query, run_worker, settle
     selected, request, value = report('2021-01-15T08:00:00', {'2021-02-01': 13, '2021-03-01': 4})
     _, equality_request, equality_value = report('2021-01-15T16:00:00', {'2021-02-01': 12, '2021-03-01': 4})
     if run_worker is not None:
-        operation = dict(requestId=str(uuid4()), request=request)
+        operation = {'requestId': str(uuid4()), 'request': request}
         queued = c.call('portfolio/risk/jobs', operation)
         assert c.call('portfolio/risk/jobs', operation)['id'] == queued['id']
-        equality_job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=equality_request))
+        equality_job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': equality_request})
         if query is not None:
             assert query(f"""SELECT EXISTS(SELECT 1 FROM risk.job_curve_samples
                 WHERE job_id='{equality_job['id']}' AND kind='contract_observation'
@@ -70,7 +70,9 @@ def run(c, context, saved, partial_saved, exact_saved, query, run_worker, settle
             excluded = {r['tradeId']: r['reason'] for r in current['excludedPositions']}
             assert all(excluded.get(trade) == 'missing_observation' for trade in trades), excluded
             if settlement is not None:
-                from check_contract_observation_settlement import check_unavailable_redetermination
+                from check_contract_observation_settlement import (
+                    check_unavailable_redetermination,
+                )
                 check_unavailable_redetermination(c, settlement)
                 cash_context = {**settlement['currentContext'], 'convention': 'trading_workspace_v1'}
                 cash_catalog = risk_catalog(c, cash_context)

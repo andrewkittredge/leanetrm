@@ -1,17 +1,18 @@
 """The managed scope boundary cannot recapture Gas authority after a base wait."""
 import json
-from datetime import date,timedelta
 import os
-from pathlib import Path
 import subprocess
 import sys
+from datetime import date, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from check_reference_editing import main
-from check_gas_owned_holdings import checks as baseline
 from check_futures_margin_adoption import successor_grants
-from check_lifecycle_economic_worker import worker_checks,upgrade_checks as worker_upgrade,children
+from check_gas_owned_holdings import checks as baseline
+from check_lifecycle_economic_worker import children, worker_checks
+from check_lifecycle_economic_worker import upgrade_checks as worker_upgrade
+from check_reference_editing import main
 from owned_process import stop_owned_groups
 from preview_fixture import fixture as base_fixture
 
@@ -41,7 +42,7 @@ def checks(query,manifest,*,probe='base'):
     path=host/'gas-scope-authority.json'
     root=Path(__file__).resolve().parents[1]
     def verify(test_case,book_id=None,context_id=None):
-        selected=retained|dict(testCase=test_case)
+        selected=retained|{'testCase': test_case}
         if book_id is not None:selected['bookId']=book_id
         if context_id is not None:selected['contextId']=context_id
         path.write_text(json.dumps(selected));path.chmod(0o600)

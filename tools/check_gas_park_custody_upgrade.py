@@ -5,10 +5,11 @@ from uuid import uuid4
 
 from assistant_context import migration_body
 from check_reference_editing import main
-from seed_fixture_market import load_fixture
-from gas_park_loan_fixture import ParkLoanFixture, literal, rejected
+from gas_balance_fee_fixture import BalanceFeeService
+from gas_balance_fee_fixture import booking as balance_booking
 from gas_park_custody_fixture import fixture
-from gas_balance_fee_fixture import BalanceFeeService, booking as balance_booking
+from gas_park_loan_fixture import ParkLoanFixture, literal, rejected
+from seed_fixture_market import load_fixture
 
 
 def run():
@@ -39,8 +40,8 @@ def run():
             changes = [f"ALTER FUNCTION {signature} {setting};" for setting in ['STRICT', 'LEAKPROOF', 'PARALLEL SAFE',
                 'SECURITY INVOKER', "SET work_mem='64kB'", 'OWNER TO openetrm_runtime']]
             changes += [f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;",
-                f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
-                "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic source drift */ ');END$$;"]
+                (f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
+                "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic source drift */ ');END$$;")]
             for change in changes:
                 rejected(lambda: query('BEGIN;' + change + migration_body(migration.read_text()) + 'ROLLBACK;'), 'gas_custody_upgrade')
         query('BEGIN;SET LOCAL search_path=security,risk,public;' + migration_body(migration.read_text()) + 'ROLLBACK;')
@@ -69,16 +70,16 @@ def run():
 
         title = f.evidence(owned, 'synthetic_retained_title', 'title_receipt', '720', '2020-12-20T10:00:00Z')
         agreement = f.evidence(owned, 'synthetic_retained_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z')
-        advance_body = dict(expectedVersion=read()['stateVersion'], agreementEvidenceId=agreement, evidenceId=title,
-            claimEvidenceId=None, lotId=None, reservationId=None, effectiveAt='2020-12-20T10:00:00Z')
+        advance_body = {'expectedVersion': read()['stateVersion'], 'agreementEvidenceId': agreement, 'evidenceId': title,
+            'claimEvidenceId': None, 'lotId': None, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'}
         operation, context = str(uuid4()), f.capture()
         advanced = command('advance', advance_body, operation=operation, context=context)
         old_context = f.capture()
         evidence = f.evidence(owned, 'synthetic_retained_partial', 'loan_return', '270', '2020-12-20T12:00:00Z')
-        command('return', dict(expectedVersion=read()['stateVersion'], businessKey='synthetic_retained_partial', evidenceId=evidence,
-            lotId=advanced['stockId'], reservationId=None, quantity='270', effectiveAt='2020-12-20T12:00:00Z'))
-        command('fee_payment', dict(expectedVersion=read()['stateVersion'], feeId=advanced['feeId'], businessKey='synthetic_retained_bank',
-            expectedRevision=0, paidAt='2020-12-20T14:00:00Z', amount='-5', evidence='Synthetic retained bank allocation'))
+        command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'synthetic_retained_partial', 'evidenceId': evidence,
+            'lotId': advanced['stockId'], 'reservationId': None, 'quantity': '270', 'effectiveAt': '2020-12-20T12:00:00Z'})
+        command('fee_payment', {'expectedVersion': read()['stateVersion'], 'feeId': advanced['feeId'], 'businessKey': 'synthetic_retained_bank',
+            'expectedRevision': 0, 'paidAt': '2020-12-20T14:00:00Z', 'amount': '-5', 'evidence': 'Synthetic retained bank allocation'})
         timed = BalanceFeeService(f, 'synthetic_retained_balance_fee')
         timed.advance(); timed_old = f.capture()
         timed.returned('270', '2020-12-20T11:00:00Z', 'synthetic_retained_timed_partial')
@@ -86,8 +87,8 @@ def run():
         determination_operation, determination_context = str(uuid4()), f.capture()
         determined = timed.command('fee_determine', selection, operation=determination_operation, context=determination_context)
         assert determined['roundedTotal'] == '-2.88'
-        timed.command('fee_payment', dict(expectedVersion=timed.read()['stateVersion'], feeId=determined['feeId'], businessKey='synthetic_retained_timed_bank',
-            expectedRevision=0, paidAt='2020-12-20T11:30:00Z', amount='-1', evidence='Synthetic retained determined-fee payment'))
+        timed.command('fee_payment', {'expectedVersion': timed.read()['stateVersion'], 'feeId': determined['feeId'], 'businessKey': 'synthetic_retained_timed_bank',
+            'expectedRevision': 0, 'paidAt': '2020-12-20T11:30:00Z', 'amount': '-1', 'evidence': 'Synthetic retained determined-fee payment'})
         # A real independent option premium exercises the shared cash RPC which
         # this migration factors for readonly receipt recovery.
         from exchange_fixture import fixture as exchange_fixture
@@ -112,8 +113,8 @@ def run():
             parties[role + 'Id'], parties[role + 'Revision'] = party[0], int(party[1])
         option = json.loads(exchange_call(f"SELECT security.book_futures_option('{other_catalog}','{uuid4()}','{other_book}','{other['revisionId']}','{series}',2,0.1,"
             f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(parties)})::text;"))
-        cash = dict(operationId=str(uuid4()), allocationId=str(uuid4()), tradeId=option['tradeId'], bindingId=option['premiumInstrumentId'],
-            expectedRevision=0, paidAt='2026-10-16T15:00:00Z', amount='-5', policy='explicit_paid_cash_nominal_due_v1')
+        cash = {'operationId': str(uuid4()), 'allocationId': str(uuid4()), 'tradeId': option['tradeId'], 'bindingId': option['premiumInstrumentId'],
+            'expectedRevision': 0, 'paidAt': '2026-10-16T15:00:00Z', 'amount': '-5', 'policy': 'explicit_paid_cash_nominal_due_v1'}
         paid = json.loads(exchange_call(f"SELECT security.record_cash_payment('{other_catalog}',{literal(cash)},'2026-10-16T16:00:00Z')::text;"))
         prepared.update(f=f, manifest=manifest, fixed_read=read, fixed_command=command, fixed_advance_body=advance_body, fixed_advanced=advanced,
             fixed_operation=operation, fixed_context=context, fixed_old=old_context, fixed_current=read(), fixed_owned=owned,
@@ -144,8 +145,8 @@ def run():
         correction = {**future, 'paidAt':'2026-10-16T15:00:00Z'}
         assert json.loads(call(f"SELECT security.record_cash_payment('{other['catalogId']}',{literal(correction)},'2026-10-16T16:00:00Z')::text;"))['revision'] == 2
         evidence = f.evidence(prepared['fixed_owned'], 'synthetic_retained_final', 'loan_return', '450', '2020-12-20T15:00:00Z')
-        command('return', dict(expectedVersion=read()['stateVersion'], businessKey='synthetic_retained_final', evidenceId=evidence,
-            lotId=prepared['fixed_advanced']['stockId'], reservationId=None, quantity='450', effectiveAt='2020-12-20T15:00:00Z'))
+        command('return', {'expectedVersion': read()['stateVersion'], 'businessKey': 'synthetic_retained_final', 'evidenceId': evidence,
+            'lotId': prepared['fixed_advanced']['stockId'], 'reservationId': None, 'quantity': '450', 'effectiveAt': '2020-12-20T15:00:00Z'})
         timed.returned('450', '2020-12-20T12:00:00Z', 'synthetic_retained_timed_final')
         assert read()['balances']['outstandingPrincipal'] == '0' and read()['fee']['unpaid'] == '-7.5'
         assert timed.read()['balances']['outstandingPrincipal'] == '0'

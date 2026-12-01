@@ -1,6 +1,7 @@
 """D318 curve definition previews over a rolling date mapping in an owned synthetic preview."""
 import json
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
@@ -242,7 +243,7 @@ def run_checks(url, query, manifest):
     print('PASS published rate definitions admit one stable series per tenor, idempotently and with the unit range')
 
     # D359: an admitted curve rolls with each close's t_0: its tenors keep their series and marks, and their maturities move.
-    from decimal import Decimal, getcontext, ROUND_HALF_EVEN
+    from decimal import ROUND_HALF_EVEN, Decimal, getcontext
     getcontext().prec = 50
     def factor(mark, days):  # continuous compounding, ACT/365 Fixed, from a percent mark; rounded once to 18 places
         return str((-(Decimal(mark) / 100) * days / Decimal(365)).exp().quantize(Decimal('1e-18'), ROUND_HALF_EVEN))

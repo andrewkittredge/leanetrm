@@ -1,19 +1,19 @@
 """Actual existing-close worker lease and completion checks in an owned database."""
-from datetime import datetime, timedelta, timezone
-from copy import deepcopy
-from contextlib import contextmanager
-from fractions import Fraction
 import json
-from pathlib import Path
 import signal
 import subprocess
 import time
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from fractions import Fraction
+from pathlib import Path
 from uuid import uuid4
 
-from benchmark_ppa_http import HttpFixture, terms, expected_value, midnight
-from exact_values import instant, fraction
-from preview_client import PreviewClient
+from benchmark_ppa_http import HttpFixture, expected_value, midnight, terms
 from close_session_fixture import record
+from exact_values import fraction, instant
+from preview_client import PreviewClient
 
 
 def check_work(work, cells, admission):
@@ -62,15 +62,15 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
     fixture.book(terms(manifest, minutes, five=False),
         midnight('2031-11-02', config['zone']).isoformat(), midnight('2031-11-03', config['zone']).isoformat(), book=small_book)
     frame = next(f for f in owner.call('workspace')['frames'] if instant(f['at']) == instant(manifest['closeRisk']['at']) and 'test_existing_close_energy' not in f['curveContracts'] and not f.get('ppaBundle'))
-    remaining = (instant(manifest['closeRisk']['at']) - datetime.now(timezone.utc)).total_seconds()
+    remaining = (instant(manifest['closeRisk']['at']) - datetime.now(UTC)).total_seconds()
     if remaining > 0:
         print(f'Waiting {remaining:.1f}s for the selected close instant.', flush=True)
         while remaining > 0:
             time.sleep(min(remaining, 30))
-            remaining = (instant(manifest['closeRisk']['at']) - datetime.now(timezone.utc)).total_seconds()
+            remaining = (instant(manifest['closeRisk']['at']) - datetime.now(UTC)).total_seconds()
     close = record(owner, frame, 'Synthetic renewable close')
     policy = owner.call('jobs/pilot-close/catalog')['valuationPolicyChoices'][0]['policy']
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     body = {'schedule': {'requestId': str(uuid4()), 'name': 'Synthetic renewable completion', 'operation': 'close_book_risk_v1',
         'dueAt': (now+timedelta(minutes=10)).isoformat(), 'expiresAt': (now+timedelta(hours=1)).isoformat(),
         'intervalSeconds': None, 'timeZone': 'UTC', 'misfire': 'run_once', 'overlap': 'forbid', 'timeoutSeconds': 1800,
@@ -87,7 +87,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         OPENETRM_PILOT_MANIFEST_FILE=str(root/'manifest.json'), OPENETRM_WORKER_POLL_SECONDS='1',
         OPENETRM_WORKER_LEASE_SECONDS='5', ASPNETCORE_URLS='not-an-http-listener')
     published = root/'lease-worker'
-    built = subprocess.run([str(dotnet), 'publish', 'src/OpenEtrm.Worker', '--no-restore', '-c', 'Release', '-o', str(published)], cwd=repository, env=worker_env, capture_output=True, text=True, timeout=120)
+    built = subprocess.run([str(dotnet), 'publish', 'src/OpenEtrm.Worker', '--no-restore', '-c', 'Release', '-o', str(published)], cwd=repository, env=worker_env, capture_output=True, text=True, timeout=120, check=False)
     assert built.returncode == 0, built.stdout+built.stderr
     command = [str(dotnet), str(published/'OpenEtrm.Worker.dll'), '--once']
     evidence = {'leaseSeconds': 5, 'renewalIntervalSeconds': 5/3, 'faults': [], 'renewals': [], 'admissions': [],
@@ -105,7 +105,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         except BaseException:
             print(f'Close-risk admission failed after {time.monotonic()-started:.3f}s; timeout {timeout}s, large workload {selected_book == book}', flush=True)
             raise
-        evidence['admissions'].append(dict(elapsedSeconds=time.monotonic()-started, timeoutSeconds=timeout, largeWorkload=selected_book == book))
+        evidence['admissions'].append({'elapsedSeconds': time.monotonic()-started, 'timeoutSeconds': timeout, 'largeWorkload': selected_book == book})
         query(f"UPDATE automation.jobs SET next_due_at=clock_timestamp()-interval '1 second' WHERE id='{job['id']}';")
         return job
     def state(job):
@@ -117,7 +117,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         return query(f"SELECT to_jsonb(p)::text FROM automation.close_risk_profiles p JOIN automation.jobs j ON j.close_risk_profile_id=p.id WHERE j.id='{job['id']}';")
     def cancel(job):
         version = int(query(f"SELECT version FROM automation.jobs WHERE id='{job['id']}';"))
-        return owner.call('jobs/control', dict(requestId=str(uuid4()), id=job['id'], action='cancel', expectedVersion=version))
+        return owner.call('jobs/control', {'requestId': str(uuid4()), 'id': job['id'], 'action': 'cancel', 'expectedVersion': version})
     def until(predicate, seconds=30):
         deadline = time.monotonic()+seconds
         while time.monotonic() < deadline:
@@ -196,7 +196,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         assert report_count(run) == 0 and run['state'] != 'succeeded', run
     def denied_old(run, token):
         query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;DO $$BEGIN PERFORM security.use_context('{token}');PERFORM automation.check_close_risk_run();RAISE EXCEPTION 'Stale worker admitted';EXCEPTION WHEN SQLSTATE '42501' THEN NULL;END$$;ROLLBACK;")
-        result = subprocess.run(psql, input=f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.renew_close_risk_lease('{run['id']}',{run['fence']},'{run['worker_id']}',5);", env=environment, capture_output=True, text=True, timeout=10)
+        result = subprocess.run(psql, input=f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.renew_close_risk_lease('{run['id']}',{run['fence']},'{run['worker_id']}',5);", env=environment, capture_output=True, text=True, timeout=10, check=False)
         assert result.returncode != 0 and 'job_fence' in result.stderr, result.stderr
 
     # Success-first cancellation reconciles the terminal outcome, even when
@@ -207,7 +207,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         assert worker.returncode == 0, log.read()
     small_run = state(small_job)
     assert small_run['state'] == 'succeeded' and report_count(small_run) == 1
-    completed_cancel = dict(requestId=str(uuid4()), id=small_job['id'], action='cancel', expectedVersion=small_job['version'])
+    completed_cancel = {'requestId': str(uuid4()), 'id': small_job['id'], 'action': 'cancel', 'expectedVersion': small_job['version']}
     outcome = owner.call('jobs/control', completed_cancel)
     assert outcome['state'] == 'completed' and state(small_job) == small_run
     assert owner.call('jobs/control', completed_cancel) == outcome
@@ -245,9 +245,9 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
                     query('GRANT EXECUTE ON FUNCTION automation.renew_close_risk_lease(uuid,bigint,uuid,integer) TO openetrm_scheduler;')
                 if fault == 'authority_loss':
                     query(f"UPDATE security.principals SET enabled=true WHERE id='{service}';")
-            assert mutation_seconds < 5, dict(message='Control/authority mutation was blocked by CPU calculation', fault=fault, phase=fault_phase, mutationSeconds=mutation_seconds)
-            evidence['faults'].append(dict(fault=fault, phase=fault_phase, faultReadySeconds=ready_seconds,
-                observedLeaseUntil=renewed_run['lease_until'], mutationSeconds=mutation_seconds, stoppedSeconds=time.monotonic()-fault_at))
+            assert mutation_seconds < 5, {'message': 'Control/authority mutation was blocked by CPU calculation', 'fault': fault, 'phase': fault_phase, 'mutationSeconds': mutation_seconds}
+            evidence['faults'].append({'fault': fault, 'phase': fault_phase, 'faultReadySeconds': ready_seconds,
+                'observedLeaseUntil': renewed_run['lease_until'], 'mutationSeconds': mutation_seconds, 'stoppedSeconds': time.monotonic()-fault_at})
             if fault != 'cancellation': cancel(job)
             print(f'PASS durable completion: {fault} during {fault_phase}, no report, unchanged pins/deadline; fault ready {ready_seconds:.3f}s, control {mutation_seconds:.3f}s', flush=True)
 
@@ -271,7 +271,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
             ready_seconds = time.monotonic()-started
             no_report(job)
             until(lambda: query(f"SELECT deadline_at<=clock_timestamp() FROM automation.runs WHERE id='{initial['id']}';") == 't', 10)
-            expired = subprocess.run(psql, input=renewal_sql, env=environment, capture_output=True, text=True, timeout=10)
+            expired = subprocess.run(psql, input=renewal_sql, env=environment, capture_output=True, text=True, timeout=10, check=False)
             assert expired.returncode != 0 and 'job_fence' in expired.stderr, expired.stderr
             no_report(job)
         worker.wait(timeout=60)
@@ -280,8 +280,8 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         final = state(job)
         assert final['deadline_at'] == initial['deadline_at'] and pins(job) == original_pins
         assert instant(final['lease_until']) <= instant(final['deadline_at'])
-        evidence['faults'].append(dict(fault='overall_deadline', phase=fault_phase, injection='owned_process_scheduling_stall',
-            faultReadySeconds=ready_seconds, observedLeaseUntil=capped['lease_until'], stoppedSeconds=time.monotonic()-started))
+        evidence['faults'].append({'fault': 'overall_deadline', 'phase': fault_phase, 'injection': 'owned_process_scheduling_stall',
+            'faultReadySeconds': ready_seconds, 'observedLeaseUntil': capped['lease_until'], 'stoppedSeconds': time.monotonic()-started})
         cancel(job)
         print('PASS durable completion: scheduling stall, renewal capped before deadline and refused after expiry, no report, unchanged pins/deadline', flush=True)
 
@@ -292,7 +292,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
     with running('worker-death') as (worker, log):
         initial = claimed(job, worker)
         renewed_run, death_phase = renewed(job, worker, initial)
-        evidence['workerDeath'] = dict(phase=death_phase, leaseUntil=renewed_run['lease_until'])
+        evidence['workerDeath'] = {'phase': death_phase, 'leaseUntil': renewed_run['lease_until']}
         token = query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{initial['id']}',{initial['fence']},'{initial['worker_id']}');")
         fixture.revise(config['forecast'], begin, ['0.9']*25)
         worker.kill(); worker.wait(timeout=10)
@@ -303,7 +303,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
     def committed():
         run = state(job)
         count = report_count(run)
-        return dict(runId=run['id'], state=run['state'], reportCount=count) if run['state'] == 'succeeded' and count == 1 else None
+        return {'runId': run['id'], 'state': run['state'], 'reportCount': count} if run['state'] == 'succeeded' and count == 1 else None
     with CommitAckProxy(root/'.s.PGSQL.55439', root/'ack-proxy', committed) as proxy:
         for path in (scheduler, runtime): path.write_text(path.read_text().replace(f'Host={root};', f'Host={proxy.directory};'))
         with running('replacement-lost-ack') as (worker, log):
@@ -320,7 +320,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
                 assert current['deadline_at'] == initial['deadline_at']
                 current_phase = phase(current)
                 if current['lease_until'] != last_lease:
-                    evidence['renewals'].append(dict(observedSeconds=time.monotonic()-started, leaseUntil=current['lease_until'], phase=current_phase))
+                    evidence['renewals'].append({'observedSeconds': time.monotonic()-started, 'leaseUntil': current['lease_until'], 'phase': current_phase})
                     last_lease = current['lease_until']
                 if current_phase == 'calculation' and query(f"SELECT clock_timestamp()<'{replacement['lease_until']}'::timestamptz;") == 't':
                     # Fast valuation need not take longer than the first lease.
@@ -351,7 +351,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
     assert query(f"SELECT count(*) FROM automation.audit WHERE run_id='{final['id']}' AND action='succeeded';") == '1'
     report = owner.call('jobs/pilot-close/results?runId='+final['id'])
     assert report['context']['contextId'] == job['admission']['contextId'] and pins(job) == original_pins
-    five_side_value, expected_cells, hours, peak = expected_value(first, last, config['zone'], minutes, config['peakStart'])
+    five_side_value, expected_cells, hours, _peak = expected_value(first, last, config['zone'], minutes, config['peakStart'])
     assert cells == expected_cells
     expected = five_side_value-80*hours
     assert len(report['totals']) == 1 and fraction(report['totals'][0]['value']) == expected
@@ -378,7 +378,7 @@ def run_checks(url, query, manifest, dotnet, owned_root, app_environment, psql, 
         assert fraction(risk['up']) == expected+delta*shock and fraction(risk['down']) == expected-delta*shock
     assert observed_factors == set(expected_factors), observed_factors
     assert all(fraction(b[k]) == 0 for b in report['ppaBalances'] for k in ('overdueKnownBalance', 'overdueEstimated'))
-    print('DURABLE_COMPLETION_WORK='+json.dumps(dict(actual=report['work'], admission=job['admission']), sort_keys=True), flush=True)
+    print('DURABLE_COMPLETION_WORK='+json.dumps({'actual': report['work'], 'admission': job['admission']}, sort_keys=True), flush=True)
     check_work(report['work'], cells, job['admission'])
     evidence.update(expectedBase=str(expected), intervalRows=cells, admittedWork=job['admission'], actualWork=report['work'])
     print('DURABLE_COMPLETION_EVIDENCE='+json.dumps(evidence, sort_keys=True), flush=True)

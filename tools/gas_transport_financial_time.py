@@ -12,8 +12,8 @@ def future_capacity(f, trade, state, rejected):
             evidence='Synthetic next-date operational capacity applicability')
         definition['agreement'][0]['maximumPerHour'] = '85'
         version = f.record(definition, effective='2020-12-20T00:00:00Z')['versionId']
-        body = dict(kind='adopt_capacity_version', tradeId=trade, expectedFinancialStateId=state,
-            capacityVersionId=version, evidence='Synthetic explicit future-applicable capacity adoption')
+        body = {'kind': 'adopt_capacity_version', 'tradeId': trade, 'expectedFinancialStateId': state,
+            'capacityVersionId': version, 'evidence': 'Synthetic explicit future-applicable capacity adoption'}
         rejected(lambda: f.record_financial(body, effective=f.valuation_at, at='2020-12-20T00:00:00Z'), 'gas_transport_financial_state_time')
         return body
     finally:

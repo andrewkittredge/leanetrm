@@ -1,8 +1,17 @@
 """Synthetic typed-factor consumer with a separately published unit revision."""
-from datetime import date,datetime,timedelta,timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from preview_fixture import CAT,RCAT,RREV,CURRENCY,identity,installed_tzdb,fixture_clock_publications
-from rate_curve_fixture import dated_curve,discount_default
+
+from preview_fixture import (
+    CAT,
+    CURRENCY,
+    RCAT,
+    RREV,
+    fixture_clock_publications,
+    identity,
+    installed_tzdb,
+)
+from rate_curve_fixture import dated_curve, discount_default
 
 REFERENCE='20000000-0000-0000-0000-000000000220'
 REVISION='60000000-0000-0000-0000-000000000220'
@@ -16,7 +25,7 @@ def prepare(manifest):
         manifest['frames'].append({**base,'at':at})
     for market in manifest['inputMarkets']:
         present={f['at'] for f in market['frames']}
-        market['frames'].extend(dict(at=f['at'],observationIds=[],frozenObservationIds=[],curveContracts={}) for f in manifest['frames'] if f['at'] not in present)
+        market['frames'].extend({'at': f['at'],'observationIds': [],'frozenObservationIds': [],'curveContracts': {}} for f in manifest['frames'] if f['at'] not in present)
     r=f"'{RCAT}','{REFERENCE}'";m=f"'{CAT}','{REVISION}'"
     rows=["BEGIN;",f"INSERT INTO ref_data.revisions(catalog_id,id,revision_key) VALUES({r},'synthetic_factor_units');",f"""DO $copy$ DECLARE t text;BEGIN
     FOREACH t IN ARRAY security.reference_display_tables() LOOP
@@ -30,7 +39,7 @@ def prepare(manifest):
       f"INSERT INTO ref_data.quantity_specifications VALUES({r},'factor_gas_bundle','test_gas','test_gas_energy','synthetic_thermal_bundle','energy'),({r},'factor_power_slice','test_power','test_power_energy','synthetic_power_slice','energy'),({r},'factor_power_rate','test_power','factor_power_rate_basis','megawatt','power');",
       f"INSERT INTO ref_data.clock_rules(catalog_id,revision_id,code,kind,iana_zone,tzdb_version) VALUES({r},'synthetic_new_york','iana','America/New_York','{installed_tzdb()}');",
       fixture_clock_publications(dict(referenceCatalogId=RCAT,referenceRevisionId=REFERENCE,**{'from':'2020-01-01','to':'2053-01-01'},
-          clocks=[dict(code='synthetic_new_york',kind='iana',fixedOffsetSeconds=None,ianaZone='America/New_York',tzdbVersion=installed_tzdb())])),
+          clocks=[{'code': 'synthetic_new_york','kind': 'iana','fixedOffsetSeconds': None,'ianaZone': 'America/New_York','tzdbVersion': installed_tzdb()}])),
       f"UPDATE ref_data.revisions SET state='sealed' WHERE(catalog_id,id)=({r});",
       f"INSERT INTO market_data.revisions VALUES({m},{r},'draft',0);",f"INSERT INTO market_data.revision_periods VALUES({m},'2020-01-01','2022-01-01');"]
     members={};series=[]
@@ -40,10 +49,10 @@ def prepare(manifest):
         for ordinal in range(181):
             start=date(2021,1,1)+timedelta(days=ordinal);end=start+timedelta(days=1);cid=identity('5',220000+(1000 if commodity=='power' else 0)+ordinal);sid=identity('9',220000+(1000 if commodity=='power' else 0)+ordinal);members[code].append(cid)
             fixing=start-timedelta(days=1);at=f'{fixing}T12:00:00Z'
-            price=Decimal('3')+Decimal(ordinal+1)/100 if commodity=='gas' else Decimal('40')+Decimal(ordinal+1)/10
+            price=Decimal(3)+Decimal(ordinal+1)/100 if commodity=='gas' else Decimal(40)+Decimal(ordinal+1)/10
             actual=price+(Decimal('.31') if commodity=='gas' else Decimal('3.1'))
             rows.extend([f"INSERT INTO market_data.contracts VALUES({m},'{cid}',{r},'forward','{start}','{end}','{end}T00:00:00Z',NULL);",f"INSERT INTO market_data.curve_members VALUES({m},'{code}','{cid}',{ordinal});",f"INSERT INTO market_data.series VALUES({m},'{sid}','factor_{commodity}_{ordinal}',{r},'{cid}','{quote}',NULL);",f"INSERT INTO market_data.index_fixing_observations VALUES({m},'{index}','{start}','{end}',{r},'{quote}','{sid}','fixture','{at}','published_index_observations_v1');"])
-            series.append(dict(id=sid,fixing=at,price=price,actual=actual))
+            series.append({'id': sid,'fixing': at,'price': price,'actual': actual})
     rates=[]
     pillars=('2021-01-18','2021-06-18','2021-12-18')
     for n,_ in enumerate(pillars):
@@ -51,7 +60,7 @@ def prepare(manifest):
         rows.append(f"INSERT INTO market_data.series VALUES({m},'{sid}','factor_rate_{n}',{r},NULL,NULL,'test_zero_rate');")
     rows.append(dated_curve(CAT,REVISION,r,'factor_rates','Synthetic factor discounting',list(pillars),rates,currency=CURRENCY,source='fixture',interest_rate='test_interest'))
     rows.append(f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=({m});")
-    now=datetime.now(timezone.utc).isoformat();emitted=set();frames=[]
+    now=datetime.now(UTC).isoformat();emitted=set();frames=[]
     for sample,frame in enumerate(manifest['frames']):
         pins=[]
         for n,s in enumerate(series):
@@ -64,6 +73,6 @@ def prepare(manifest):
         for n,sid in enumerate(rates):
             oid=identity('7',22800000+sample*10+n);pins.append(oid)
             rows.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{sid}',{r},'fixture','factor_rate_{oid}','1','parameter','final','{frame['at']}','{now}',0.05,NULL);")
-        frames.append(dict(at=frame['at'],frozenObservationIds=[],observationIds=pins,curveContracts=members))
+        frames.append({'at': frame['at'],'frozenObservationIds': [],'observationIds': pins,'curveContracts': members})
     rows.append(discount_default(CAT,'d2000000-0000-0000-0000-000000000220',REVISION,r,CURRENCY,'factor_rates',1,'2020-01-01T00:00:00Z'))
-    rows.append('COMMIT;');SQL='\n'.join(rows);manifest['inputMarkets'].append(dict(revisionId=REVISION,frames=frames))
+    rows.append('COMMIT;');SQL='\n'.join(rows);manifest['inputMarkets'].append({'revisionId': REVISION,'frames': frames})

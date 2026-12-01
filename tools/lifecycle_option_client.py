@@ -1,17 +1,18 @@
 """Explicit synthetic option enrolment for shared Lifecycle HTTP checks."""
-from copy import deepcopy
-from datetime import datetime,timedelta,timezone
 import json
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
+
 from futures_delivery_fixture import configure
 
 
 class LifecycleOptionClient:
     def __init__(self,client,query,manifest,*,issuer,context,as_of,business_date,from_at,until_at,mark_curve,carrying):
         self.client,self.query,self.manifest=client,query,manifest
-        selected_at=datetime.fromisoformat(as_of.replace('Z','+00:00'))
+        selected_at=datetime.fromisoformat(as_of)
         if selected_at.tzinfo is None:raise AssertionError('Select an explicitly zoned fixture instant.')
-        self.context,self.as_of,self.business_date=context,selected_at.astimezone(timezone.utc).isoformat(timespec='microseconds').replace('+00:00','Z'),business_date
+        self.context,self.as_of,self.business_date=context,selected_at.astimezone(UTC).isoformat(timespec='microseconds').replace('+00:00','Z'),business_date
         self.window=(from_at,until_at);self.mark_curve,self.carrying=mark_curve,carrying
         self.issuer=issuer;self.policies={};self.margin={};self.targets={};self.receipts={};self.retired=set()
 
@@ -37,30 +38,30 @@ class LifecycleOptionClient:
         key=(source['contract'],source['book'],source['entity'],source['entityRevision'])
         if key not in self.margin:
             mark=self.query(f"SELECT c.id FROM market_data.contracts c JOIN market_data.curve_members cm ON(cm.catalog_id,cm.revision_id,cm.contract_id)=(c.catalog_id,c.revision_id,c.id) WHERE(c.catalog_id,c.revision_id,cm.curve_code)=('{catalog}','{m['revisionId']}','{self.mark_curve}') ORDER BY c.expiry_at DESC LIMIT 1;")
-            due=(datetime.strptime(source['to'],'%Y-%m-%d').replace(tzinfo=timezone.utc)+timedelta(days=1,hours=12)).isoformat().replace('+00:00','Z')
+            due=(datetime.strptime(source['to'],'%Y-%m-%d').replace(tzinfo=UTC)+timedelta(days=1,hours=12)).isoformat().replace('+00:00','Z')
             template=configure(self.query,m,self.native,self.capture,curve=self.mark_curve,contract=source['contract'],book=source['book'],entity=source['entity'],entity_revision=source['entityRevision'],
                 mark_contract=mark,account_code='synthetic_option_'+uuid4().hex,account_effective_at=self.window[0],as_of=self.as_of,
                 delivery_from=source['from']+'T00:00:00Z',delivery_to=source['to']+'T00:00:00Z',cash_due=due,carrying=self.carrying,policy_from=self.window[0],policy_until=self.window[1])
-            margin=dict(id=str(uuid4()),definitionRevisionId=m['revisionId'],contractId=source['contract'],settlementCurve=self.mark_curve,referenceCatalogId=m['referenceCatalogId'],referenceRevisionId=m['referenceRevisionId'],
-                currency='usd',fromAt=self.window[0],untilAt=self.window[1],opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',
-                implementation='dated_futures_margin_policy_v2',delivery=dict(id=template['profile']['id'],revision=1),occurrences=[dict(id=str(uuid4()),at=source['final'],dueAt=source['final'],phase='final')])
-            self.native(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{self.lit(dict(operationId=str(uuid4()),expectedRevision=0,contextId=self.capture(),asOf=self.as_of,policy=margin))});",'editor')
+            margin={'id': str(uuid4()),'definitionRevisionId': m['revisionId'],'contractId': source['contract'],'settlementCurve': self.mark_curve,'referenceCatalogId': m['referenceCatalogId'],'referenceRevisionId': m['referenceRevisionId'],
+                'currency': 'usd','fromAt': self.window[0],'untilAt': self.window[1],'opening': 'include_opening_instant','increment': '0.01','tie': 'to_even','stage': 'payment_total','roundingScope': 'held_binding_difference_payment_total_v1',
+                'implementation': 'dated_futures_margin_policy_v2','delivery': {'id': template['profile']['id'],'revision': 1},'occurrences': [{'id': str(uuid4()),'at': source['final'],'dueAt': source['final'],'phase': 'final'}]}
+            self.native(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{self.lit({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': self.capture(),'asOf': self.as_of,'policy': margin})});",'editor')
             self.margin[key]=margin['id']
-        self.targets[trade]=dict(handler='listed_option',scopeId=trade,bindingId=source['instrument'])
+        self.targets[trade]={'handler': 'listed_option','scopeId': trade,'bindingId': source['instrument']}
         for action in ('option.exercise','option.assignment','option.expiry','option.exercise_instruction','option.abandon_instruction'):
             if action not in self.policies:
                 policy=str(uuid4());self.policies[action]=policy
-                self.client.call('lifecycle/policies/save',dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action=action,mode='review',fromAt=self.window[0],untilAt=self.window[1],implementation='explicit_lifecycle_action_policy_v1'))
-            self.client.call('lifecycle/options/configure',dict(operationId=str(uuid4()),tradeId=trade,action=action,expectedRevision=0,policyId=self.policies[action],policyRevision=1,
-                marginPolicyId=self.margin[key],marginPolicyRevision=1,futureMarkCurve=self.mark_curve,expiryCurve=self.mark_curve if action=='option.expiry' else None))
+                self.client.call('lifecycle/policies/save',{'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': action,'mode': 'review','fromAt': self.window[0],'untilAt': self.window[1],'implementation': 'explicit_lifecycle_action_policy_v1'})
+            self.client.call('lifecycle/options/configure',{'operationId': str(uuid4()),'tradeId': trade,'action': action,'expectedRevision': 0,'policyId': self.policies[action],'policyRevision': 1,
+                'marginPolicyId': self.margin[key],'marginPolicyRevision': 1,'futureMarkCurve': self.mark_curve,'expiryCurve': self.mark_curve if action=='option.expiry' else None})
     def request(self,path,body):
         action={'exercise':'option.exercise','assignment':'option.assignment','expiry':'option.expiry'}.get(path)
         if path=='instruction':action='option.'+str(body.get('instruction'))+'_instruction'
-        trade=body['tradeId'];target=self.targets.get(trade,dict(handler='listed_option',scopeId=trade,bindingId=str(uuid4())))
-        data=self.client.call('lifecycle/view',dict(snapshotId=body['snapshotId'],knowledgeMode=body['knowledgeMode'],convention='trading_workspace_v1'))
+        trade=body['tradeId'];target=self.targets.get(trade,{'handler': 'listed_option','scopeId': trade,'bindingId': str(uuid4())})
+        data=self.client.call('lifecycle/view',{'snapshotId': body['snapshotId'],'knowledgeMode': body['knowledgeMode'],'convention': 'trading_workspace_v1'})
         version=int(self.query(f"SELECT count(*) FROM trading.futures_option_events WHERE(catalog_id,trade_id)=('{self.manifest['catalogId']}','{trade}');"))
-        return dict(operationId=body['operationId'],context=data['context'],target=target,action=action,policyId=self.policies.get(action,self.policies['option.exercise']),policyRevision=1,
-            automatic=False,previewHash='0'*64,selection=dict(evidenceId=trade if path=='expiry' else body['operationId'],lots=body.get('lots'),expectedEventVersion=version,profileRevision=1))
+        return {'operationId': body['operationId'],'context': data['context'],'target': target,'action': action,'policyId': self.policies.get(action,self.policies['option.exercise']),'policyRevision': 1,
+            'automatic': False,'previewHash': '0'*64,'selection': {'evidenceId': trade if path=='expiry' else body['operationId'],'lots': body.get('lots'),'expectedEventVersion': version,'profileRevision': 1}}
     def acknowledge(self,original,operation):
         retained=deepcopy(self.receipts[original][1]);retained['operationId']=operation
         return self.client.call('lifecycle/execute',retained)

@@ -2,14 +2,14 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from check_booked_side_programs import runtime_query
-from gas_park_loan_fixture import fixture, literal
+from gas_park_loan_fixture import literal
 from preview_fixture import catalogue_fixture, trading_fixture
 
 
@@ -55,9 +55,9 @@ class TransportCapacityFixture:
             directory = Path(temp)
             shutil.copytree(source, directory / 'checks')
             request, response = directory / 'input.json', directory / 'output.json'
-            request.write_text(json.dumps(dict(commands=commands)))
+            request.write_text(json.dumps({'commands': commands}))
             result = subprocess.run([os.environ['DOTNET'], str(directory / 'checks/OpenEtrm.Api.Checks.dll'),
-                '--gas-transport-capacity-normalize', str(request), str(response)], cwd=root, capture_output=True, text=True, timeout=30)
+                '--gas-transport-capacity-normalize', str(request), str(response)], cwd=root, capture_output=True, text=True, timeout=30, check=False)
             if result.returncode:
                 raise RuntimeError(result.stdout + result.stderr)
             return json.loads(response.read_text())['commands']
@@ -66,9 +66,9 @@ class TransportCapacityFixture:
         entitlement = identity('gas_transport_entitlement_v1:' + key, self.book)
         limit = [dict(**{'from': '2020-12-20T00:00:00Z'}, through='2020-12-20T02:00:00Z', maximumPerHour='100')]
         def path(key, receipt, zone, maximum):
-            return dict(pathKey=key, pathId=identity('gas_transport_path_v1:' + key, entitlement), pipeline='test_pipeline_a',
-                receiptZone=zone, receiptPoint=receipt, deliveryZone='synthetic_gas_zone_b', deliveryPoint='synthetic_gas_point_b',
-                product='test_gas', limits=[{**limit[0], 'maximumPerHour': maximum}])
+            return {'pathKey': key, 'pathId': identity('gas_transport_path_v1:' + key, entitlement), 'pipeline': 'test_pipeline_a',
+                'receiptZone': zone, 'receiptPoint': receipt, 'deliveryZone': 'synthetic_gas_zone_b', 'deliveryPoint': 'synthetic_gas_point_b',
+                'product': 'test_gas', 'limits': [{**limit[0], 'maximumPerHour': maximum}]}
         return dict(kind='define', entitlementId=entitlement, expectedStateVersion=0, expectedPreviousId=None, businessKey=key,
             referenceCatalogId=self.manifest['referenceCatalogId'], referenceRevisionId=self.manifest['referenceRevisionId'], bookId=self.book,
             legalEntityId='d4000000-0000-0000-0000-000000000001', legalEntityRevision=1,
@@ -79,26 +79,26 @@ class TransportCapacityFixture:
             deliveryBasis='delivery_point_gross_deliveries_v1', agreement=limit,
             paths=sorted([path('synthetic_path_a','synthetic_gas_point_a','synthetic_gas_zone_a','60'),
                 path('synthetic_path_d','synthetic_gas_point_d','synthetic_gas_zone_a','80')], key=lambda p:p['pathId']),
-            receipts=[dict(point=p,limits=[{**limit[0], 'maximumPerHour':'80'}]) for p in ('synthetic_gas_point_a','synthetic_gas_point_d')],
-            deliveries=[dict(point='synthetic_gas_point_b',limits=[dict(limit[0])])], evidence='Synthetic declared direct-path capacity')
+            receipts=[{'point': p,'limits': [{**limit[0], 'maximumPerHour':'80'}]} for p in ('synthetic_gas_point_a','synthetic_gas_point_d')],
+            deliveries=[{'point': 'synthetic_gas_point_b','limits': [dict(limit[0])]}], evidence='Synthetic declared direct-path capacity')
 
     def plan(self, facts, key, quantity, *, operation=None, path_key='synthetic_path_a', empty=False, admission_policy='complete_feasible_replacement_v1'):
         operation = operation or str(uuid4())
         path = next(p for p in facts['paths'] if p['path_key'] == path_key)
         previous = next((p['id'] for p in facts['plans'] if p['business_key'] == key), None)
-        body = dict(kind='plan',entitlementId=facts['entitlement']['id'],expectedStateVersion=facts['stateVersion'],expectedPreviousId=previous,
-            businessKey=key,versionId=facts['version']['id'],admissionPolicy=admission_policy,evidence='Synthetic chosen capacity plan',claims=[])
+        body = {'kind': 'plan','entitlementId': facts['entitlement']['id'],'expectedStateVersion': facts['stateVersion'],'expectedPreviousId': previous,
+            'businessKey': key,'versionId': facts['version']['id'],'admissionPolicy': admission_policy,'evidence': 'Synthetic chosen capacity plan','claims': []}
         if not empty:
-            body['claims']=[dict(claimId=identity('gas_transport_claim_v1',operation),pathId=path['id'],receiptFrom='2020-12-20T00:00:00Z',
-                receiptTo='2020-12-20T01:00:00Z',receiptQuantity=str(quantity),deliveryFrom='2020-12-20T00:00:00Z',
-                deliveryTo='2020-12-20T01:00:00Z',deliveryQuantity=str(quantity))]
+            body['claims']=[{'claimId': identity('gas_transport_claim_v1',operation),'pathId': path['id'],'receiptFrom': '2020-12-20T00:00:00Z',
+                'receiptTo': '2020-12-20T01:00:00Z','receiptQuantity': str(quantity),'deliveryFrom': '2020-12-20T00:00:00Z',
+                'deliveryTo': '2020-12-20T01:00:00Z','deliveryQuantity': str(quantity)}]
         return operation, body
 
     def hourly_witness(self, facts, claims, *, agreement=100, delivery=100, admission_policy='complete_feasible_replacement_v1'):
         """Literal one-hour qualification grid, independent of production math."""
         paths = {p['path_key']:p['id'] for p in facts['paths']}
         def ratio(n):
-            return dict(n=str(n), d='1')
+            return {'n': str(n), 'd': '1'}
         scopes = [('agreement',None,None,agreement,claims),
             ('receipt','synthetic_gas_point_a',None,80,[c for c in claims if c['pathId']==paths['synthetic_path_a']]),
             ('receipt','synthetic_gas_point_d',None,80,[c for c in claims if c['pathId']==paths['synthetic_path_d']]),
@@ -116,4 +116,4 @@ class TransportCapacityFixture:
             if selected:
                 rows.append(dict(axis=axis,point=point,pathId=path,**{'from':'2020-12-20T01:00:00Z'},through='2020-12-20T02:00:00Z',
                     claims=[],used=ratio(0),maximum=ratio(maximum),withinLimit=True))
-        return dict(implementation='gas_transport_capacity_witness_v1',versionId=facts['version']['id'],admissionPolicy=admission_policy,intervals=rows)
+        return {'implementation': 'gas_transport_capacity_witness_v1','versionId': facts['version']['id'],'admissionPolicy': admission_policy,'intervals': rows}

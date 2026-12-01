@@ -1,12 +1,12 @@
 """Side observation authoring through the same real draft and booking operations."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
-from fractions import Fraction
 from datetime import date, timedelta
+from fractions import Fraction
 from uuid import uuid4
 
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, psql=None, environment=None):

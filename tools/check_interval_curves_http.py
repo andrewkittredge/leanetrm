@@ -8,7 +8,8 @@ from zoneinfo import ZoneInfo
 
 from exact_values import fraction, instant, rounded
 from interval_curve_fixture import mark, marked_hours
-from interval_price_oracle import shaped_prices, compare as assert_oracle
+from interval_price_oracle import compare as assert_oracle
+from interval_price_oracle import shaped_prices
 from power_collection_fixture import Collector
 from preview_client import PreviewClient
 

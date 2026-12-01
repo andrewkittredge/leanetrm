@@ -1,15 +1,15 @@
 """Run real economic historical/Monte Carlo workers against owned native gas facts."""
 import json
 import os
-from pathlib import Path
 import select
 import shutil
 import subprocess
 import time
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_gas_owned_holdings import checks as gas_checks
+from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
 from owned_process import stop_owned_groups
 
@@ -19,7 +19,7 @@ children=[]
 
 def label_checks(query,manifest,fixture):
     selected=json.loads(fixture.read_text());catalog=manifest['catalogId'];context=selected['contextId'];at=selected['at'];book=selected['bookId']
-    from native_read_transport import captured_input,register_captured_input
+    from native_read_transport import captured_input, register_captured_input
     day=captured_input(query,context)['effective_on']
     def authenticated(sql):
         token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);")
@@ -69,7 +69,7 @@ def worker_checks(query, manifest, fixture, *, submit_mode='--economic-worker-su
     assert query(f"SELECT NOT has_function_privilege('{login}','security.require_gas_owned_preview(uuid,timestamptz)','EXECUTE');")=='t','The read-only source consumer must not acquire interactive preview authority'
 
     def managed(mode):
-        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),mode,str(fixture)],cwd=ROOT,capture_output=True,text=True,timeout=90)
+        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),mode,str(fixture)],cwd=ROOT,capture_output=True,text=True,timeout=90, check=False)
         if result.returncode:raise RuntimeError(result.stdout+result.stderr)
         print(result.stdout.strip(),flush=True)
     managed(submit_mode)
@@ -87,11 +87,11 @@ def worker_checks(query, manifest, fixture, *, submit_mode='--economic-worker-su
         connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={worker};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2')
         connection.chmod(0o600)
         config=directory/(worker+'.json')
-        config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)))
+        config.write_text(json.dumps({'connectionFile': str(connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 60}))
         config.chmod(0o600)
         return {**os.environ,'OPENETRM_RISK_WORKER_CONFIG':str(config)}
     def run(worker=login):
-        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=ROOT,env=environment(worker),capture_output=True,text=True,timeout=90)
+        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=ROOT,env=environment(worker),capture_output=True,text=True,timeout=90, check=False)
         if result.returncode:raise RuntimeError(result.stdout+result.stderr)
         return result.stdout+result.stderr
     run(without_gas)
@@ -155,6 +155,6 @@ def upgrade_checks(query,migration):
 
 if __name__=='__main__':
     dotnet=os.environ.get('DOTNET','dotnet')
-    result=subprocess.run([dotnet,'build','tests/OpenEtrm.Api.Checks'],cwd=ROOT,capture_output=True,text=True,timeout=120)
+    result=subprocess.run([dotnet,'build','tests/OpenEtrm.Api.Checks'],cwd=ROOT,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     main(checks=checks,before_migration=upgrade_checks,cleanup_ready=lambda:not children)

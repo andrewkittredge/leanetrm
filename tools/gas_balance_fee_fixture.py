@@ -1,6 +1,6 @@
 """Explicit synthetic booking terms for the balance-time fee qualifiers."""
-from uuid import uuid4
 import json
+from uuid import uuid4
 
 from gas_park_loan_fixture import literal
 
@@ -8,25 +8,25 @@ PROFILE = 'physical_gas_park_loan_balance_time_v1'
 
 
 def terms(rate='0.004', tie='to_even', increment='0.01'):
-    return dict(rateAmount=rate, basis='accepted_outstanding_principal_v1',
-        timeBasis='elapsed_utc_hour_v1', startPolicy='accepted_advance_v1',
-        endPolicy='contractual_accrual_cutoff_v1', overduePolicy='accrue_outstanding_until_cutoff_v1',
-        projectionPolicy='remaining_return_at_fee_cutoff_v1',
-        unadvancedPolicy='unadvanced_plan_from_later_of_earliest_or_evaluation_v1',
-        determinationPolicy='rounded_cumulative_difference_v1', accrualThroughAt='2020-12-20T13:00:00Z',
-        roundingIncrement=increment, roundingTieRule=tie, roundingStage='payment_total')
+    return {'rateAmount': rate, 'basis': 'accepted_outstanding_principal_v1',
+        'timeBasis': 'elapsed_utc_hour_v1', 'startPolicy': 'accepted_advance_v1',
+        'endPolicy': 'contractual_accrual_cutoff_v1', 'overduePolicy': 'accrue_outstanding_until_cutoff_v1',
+        'projectionPolicy': 'remaining_return_at_fee_cutoff_v1',
+        'unadvancedPolicy': 'unadvanced_plan_from_later_of_earliest_or_evaluation_v1',
+        'determinationPolicy': 'rounded_cumulative_difference_v1', 'accrualThroughAt': '2020-12-20T13:00:00Z',
+        'roundingIncrement': increment, 'roundingTieRule': tie, 'roundingStage': 'payment_total'}
 
 
 def booking(f, owned, claim, book, *, kind='loan', perspective='customer', rate='0.004'):
-    return dict(operationId=str(uuid4()), profile=PROFILE, convention='physical_gas_fixed_quantity_v4',
-        knowledgeMode='current', contextId=f.capture(), snapshotId=str(uuid4()), bookId=book,
-        definitionRevisionId=f.manifest['revisionId'], legalEntityId=f.entity, legalEntityRevision=1,
-        counterpartyId=f.party, counterpartyRevision=1, ownedAccountId=owned, claimAccountId=claim,
-        serviceKind=kind, perspective=perspective, quantity='720', advanceAt='2020-12-20T10:00:00Z',
-        returnAt='2020-12-20T12:00:00Z', fixedFeeAmount='0', feeDirection='pay',
-        feeDueAt='2020-12-21T12:00:00Z', titlePolicy='fungible_gas_title_transfer_return_v1',
-        returnPolicy='same_quantity_partial_returns_v1', returnTiming='accepted_advance_then_returns_v1',
-        carrying='nominal_mark_v1', balanceFee=terms(rate))
+    return {'operationId': str(uuid4()), 'profile': PROFILE, 'convention': 'physical_gas_fixed_quantity_v4',
+        'knowledgeMode': 'current', 'contextId': f.capture(), 'snapshotId': str(uuid4()), 'bookId': book,
+        'definitionRevisionId': f.manifest['revisionId'], 'legalEntityId': f.entity, 'legalEntityRevision': 1,
+        'counterpartyId': f.party, 'counterpartyRevision': 1, 'ownedAccountId': owned, 'claimAccountId': claim,
+        'serviceKind': kind, 'perspective': perspective, 'quantity': '720', 'advanceAt': '2020-12-20T10:00:00Z',
+        'returnAt': '2020-12-20T12:00:00Z', 'fixedFeeAmount': '0', 'feeDirection': 'pay',
+        'feeDueAt': '2020-12-21T12:00:00Z', 'titlePolicy': 'fungible_gas_title_transfer_return_v1',
+        'returnPolicy': 'same_quantity_partial_returns_v1', 'returnTiming': 'accepted_advance_then_returns_v1',
+        'carrying': 'nominal_mark_v1', 'balanceFee': terms(rate)}
 
 
 class BalanceFeeService:
@@ -73,15 +73,15 @@ class BalanceFeeService:
         lot = None
         if self.direction == -1:
             evidence = f.evidence(self.owned, self.label + '_funding', 'title_receipt', self.quantity, '2020-12-19T08:00:00Z')
-            lot = f.native(self.owned, 'receive_title', dict(evidenceId=evidence, quantity=self.quantity,
-                titleAt='2020-12-19T08:00:00Z', availableAt='2020-12-19T08:00:00Z',
-                originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'),
+            lot = f.native(self.owned, 'receive_title', {'evidenceId': evidence, 'quantity': self.quantity,
+                'titleAt': '2020-12-19T08:00:00Z', 'availableAt': '2020-12-19T08:00:00Z',
+                'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'},
                 policy=self.policies[self.owned, 'gas.owned.receive_title'])['id']
         if checkpoint:
             f.at = at
             checkpoint('before')
-        self.accepted = self.command('advance', dict(expectedVersion=self.read()['stateVersion'], agreementEvidenceId=agreement,
-            evidenceId=title, claimEvidenceId=claim, lotId=lot, reservationId=None, effectiveAt=at))
+        self.accepted = self.command('advance', {'expectedVersion': self.read()['stateVersion'], 'agreementEvidenceId': agreement,
+            'evidenceId': title, 'claimEvidenceId': claim, 'lotId': lot, 'reservationId': None, 'effectiveAt': at})
         if checkpoint:
             checkpoint('after')
             f.at = '2020-12-20T16:00:00Z'
@@ -89,10 +89,10 @@ class BalanceFeeService:
 
     def returned(self, quantity, at, key):
         evidence = self.f.evidence(self.owned, self.label + '_' + key, 'loan_return' if self.direction == 1 else 'title_receipt', quantity, at)
-        return self.command('return', dict(expectedVersion=self.read()['stateVersion'], businessKey=key, evidenceId=evidence,
-            lotId=self.accepted['stockId'] if self.direction == 1 else None, reservationId=None, quantity=quantity, effectiveAt=at))
+        return self.command('return', {'expectedVersion': self.read()['stateVersion'], 'businessKey': key, 'evidenceId': evidence,
+            'lotId': self.accepted['stockId'] if self.direction == 1 else None, 'reservationId': None, 'quantity': quantity, 'effectiveAt': at})
 
     def selection(self, through, key, *, effective=None):
         state = self.read(); rows = state['fee']['determinations']
-        return dict(expectedVersion=state['stateVersion'], previousDeterminationId=rows[-1]['id'] if rows else None,
-            through=through, effectiveAt=effective or through, businessKey=key, evidence='Synthetic accepted cumulative fee')
+        return {'expectedVersion': state['stateVersion'], 'previousDeterminationId': rows[-1]['id'] if rows else None,
+            'through': through, 'effectiveAt': effective or through, 'businessKey': key, 'evidence': 'Synthetic accepted cumulative fee'}

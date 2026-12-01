@@ -1,5 +1,5 @@
 """Render explicitly supplied private feed mappings into a fresh pilot seed."""
-from uuid import UUID,uuid4
+from uuid import UUID, uuid4
 
 
 def literal(value):

@@ -1,19 +1,20 @@
 """Exact source-only lifecycle scheduling on disposable native PostgreSQL."""
-from datetime import datetime, timedelta, timezone
-from uuid import uuid4
 import json
 import os
-from pathlib import Path
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
 from check_futures_margin_adoption import successor_grants
-from check_reference_editing import main
-from check_futures_physical_delivery import fixture as physical_fixture, checks as physical_checks
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture as physical_fixture
 from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from check_reference_editing import main
 from close_session_fixture import sql_session
 from preview_fixture import futures_brokers_sql
-
 
 _PUBLIC_OIDS={}
 SCHEDULE_HELPERS=('automation.authorized(automation.jobs)','automation.pilot_authorized(automation.jobs,uuid)',
@@ -66,22 +67,22 @@ def configured(query, manifest, setup):
     calendar='synthetic_lifecycle_days'
     sql_session(query,manifest,'synthetic_lifecycle_close',calendar,at[11:19],['nymex_ng'],['trader'],effective=('2026-01-01','2027-01-01'))
     pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',s.revision_id,'seriesId',s.id,'observationId',o.id,'inputUse','variable')) FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id)=('{catalog}','{manifest['revisionId']}') AND o.id=ANY(ARRAY[{','.join(repr(v)+'::uuid' for v in manifest['frames'][0]['observationIds'])}]);"))
-    members=[dict(definitionRevisionId=manifest['revisionId'],curve='nymex_ng',contractId=setup['contractId'],ordinal=0,scope='root')]
+    members=[{'definitionRevisionId': manifest['revisionId'],'curve': 'nymex_ng','contractId': setup['contractId'],'ordinal': 0,'scope': 'root'}]
     close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic lifecycle close','synthetic_lifecycle_close','{day}','{at}',{literal(pins)},{literal(members)});")
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='futures.margin',mode='manual',fromAt='2026-01-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'futures.margin','mode': 'manual','fromAt': '2026-01-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy)});")
-    now=datetime.now(timezone.utc)
-    body=dict(schedule=dict(requestId=str(uuid4()),name='Synthetic source-only lifecycle',operation='lifecycle_action_v1',dueAt=(now-timedelta(seconds=1)).isoformat(),expiresAt=(now+timedelta(hours=1)).isoformat(),intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=30,maximumAttempts=2,profileId=None,profileVersion=None),
-        definition=dict(closeId=close,target=dict(handler='futures',scopeId=setup['adoption']['tradeId'],bindingId=setup['adoption']['bindingId']),action='futures.margin',occurrenceId=occurrence['id'],policyId=policy['policyId'],policyRevision=1,knowledgePolicy='current_knowledge_at_execution_v1',settingsPolicy='source_known_exact_action_settings_v1',inputPolicy='source_derived_only_no_cash_corrections_v1',settings=dict(tradeRevision=1,optionProfileRevision=None,swapProfileId=None,swapProfileRevision=None,marginPolicyId=setup['marginPolicyId'],marginPolicyRevision=1)))
+    now=datetime.now(UTC)
+    body={'schedule': {'requestId': str(uuid4()),'name': 'Synthetic source-only lifecycle','operation': 'lifecycle_action_v1','dueAt': (now-timedelta(seconds=1)).isoformat(),'expiresAt': (now+timedelta(hours=1)).isoformat(),'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 30,'maximumAttempts': 2,'profileId': None,'profileVersion': None},
+        'definition': {'closeId': close,'target': {'handler': 'futures','scopeId': setup['adoption']['tradeId'],'bindingId': setup['adoption']['bindingId']},'action': 'futures.margin','occurrenceId': occurrence['id'],'policyId': policy['policyId'],'policyRevision': 1,'knowledgePolicy': 'current_knowledge_at_execution_v1','settingsPolicy': 'source_known_exact_action_settings_v1','inputPolicy': 'source_derived_only_no_cash_corrections_v1','settings': {'tradeRevision': 1,'optionProfileRevision': None,'swapProfileId': None,'swapProfileRevision': None,'marginPolicyId': setup['marginPolicyId'],'marginPolicyRevision': 1}}}
     create=lambda value:json.loads(call(f"SELECT automation.create_lifecycle_job('{catalog}',{literal(value)})::text;"))['outcome']
     created=create(body)
     assert create(body)==created
     semantic=json.loads(json.dumps(body));semantic['schedule']['requestId']=str(uuid4())
     assert create(semantic)==created
-    assert query(f"SELECT count(*) FROM automation.jobs WHERE operation='lifecycle_action_v1';")=='1'
+    assert query("SELECT count(*) FROM automation.jobs WHERE operation='lifecycle_action_v1';")=='1'
     print('PASS exact lifecycle task admission, original request and semantic retries retain one job and pinned native settings',flush=True)
     from check_pilot_close import prepare
-    service=prepare(query,manifest)
+    prepare(query,manifest)
     query("INSERT INTO security.role_permissions SELECT role_id,p.code FROM security.role_permissions r CROSS JOIN security.permissions p WHERE r.permission='ImportObservations' AND p.code IN('AmendTrade','BookTrade','ReadGasOwnedHoldings','RecordGasOwnedHoldings','ConfigureGasOwnedHoldings') ON CONFLICT DO NOTHING;")
     worker_id=str(uuid4())
     claim=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker_id}',120)::text;"))
@@ -124,7 +125,7 @@ def configured(query, manifest, setup):
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(current_policy)});")
     semantic['schedule']['requestId']=str(uuid4())
     assert create(semantic)==created
-    assert query(f"SELECT count(*) FROM automation.jobs WHERE operation='lifecycle_action_v1';")=='1'
+    assert query("SELECT count(*) FROM automation.jobs WHERE operation='lifecycle_action_v1';")=='1'
     print('PASS old same-fact task acknowledgements precede changed native settings and never reactivate or duplicate work',flush=True)
     original=query(f"SELECT o.id FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id,s.contract_id)=('{catalog}','{manifest['revisionId']}','{setup['contractId']}') ORDER BY o.observed_at,o.id LIMIT 1;")
     query(f"INSERT INTO market_data.observations SELECT catalog_id,'{uuid4()}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,'synthetic_scheduled_final','1','final_contract_settlement','final','{at}',clock_timestamp(),5,NULL FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{original}');")
@@ -132,8 +133,8 @@ def configured(query, manifest, setup):
         selected=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker_id}',120)::text;"))
         assert selected['jobId']==job['id'],selected
         host=query('SHOW unix_socket_directories;');path=Path(host)/'lifecycle-schedule-check.json'
-        path.write_text(json.dumps(dict(manifest=manifest,host=host,claim=selected)));path.chmod(0o600)
-        executed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-run',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45)
+        path.write_text(json.dumps({'manifest': manifest,'host': host,'claim': selected}));path.chmod(0o600)
+        executed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-run',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45, check=False)
         if executed.returncode:raise RuntimeError(executed.stdout+executed.stderr)
         print(executed.stdout.strip(),flush=True)
         return selected
@@ -208,8 +209,8 @@ def configured(query, manifest, setup):
     print('PASS scheduled first-wait admission retains the original owner gas deadline; a fresh successor attempt is admitted separately',flush=True)
     host=query('SHOW unix_socket_directories;');read_path=Path(host)/'lifecycle-read-check.json'
     def read_result(delayed):
-        read_path.write_text(json.dumps(dict(manifest=manifest,host=host,jobId=reviewed['jobId'],delayed=delayed)));read_path.chmod(0o600)
-        checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-read',str(read_path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=30)
+        read_path.write_text(json.dumps({'manifest': manifest,'host': host,'jobId': reviewed['jobId'],'delayed': delayed}));read_path.chmod(0o600)
+        checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-read',str(read_path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=30, check=False)
         if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
         print(checked.stdout.strip(),flush=True)
     with successor_grants(query,manifest,'trader','ReadGasOwnedHoldings',issuer=issuer):
@@ -231,8 +232,8 @@ def configured(query, manifest, setup):
         terminal_job=create(unfinished)
         terminal_claim=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker_id}',120)::text;"))
         assert terminal_claim['jobId']==terminal_job['id']
-        path.write_text(json.dumps(dict(manifest=manifest,host=host,claim=terminal_claim,earlySeal=early)));path.chmod(0o600)
-        check=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-no-result',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45)
+        path.write_text(json.dumps({'manifest': manifest,'host': host,'claim': terminal_claim,'earlySeal': early}));path.chmod(0o600)
+        check=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-no-result',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45, check=False)
         if check.returncode:raise RuntimeError(check.stdout+check.stderr)
         print(check.stdout.strip(),flush=True)
         assert query(f"SELECT count(*) FROM settlement_data.futures_margin_determinations WHERE(catalog_id,trade_id,binding_id)=('{catalog}','{second['tradeId']}','{second['bindingId']}');")=='0'
@@ -241,12 +242,12 @@ def configured(query, manifest, setup):
     terminal_job=create(unfinished)
     terminal_claim=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker_id}',120)::text;"))
     assert terminal_claim['jobId']==terminal_job['id']
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,claim=terminal_claim)));path.chmod(0o600)
-    completed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-run',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45)
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'claim': terminal_claim}));path.chmod(0o600)
+    completed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-schedule-run',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=45, check=False)
     if completed.returncode:raise RuntimeError(completed.stdout+completed.stderr)
     assert query(f"SELECT count(*) FROM settlement_data.futures_delivery_obligations WHERE(catalog_id,trade_id,binding_id)=('{catalog}','{second['tradeId']}','{second['bindingId']}');")=='1'
     print('PASS omitted result and early constraint draining both roll back real financial effects; a fresh owned task for the same occurrence then completes normally',flush=True)
-    return dict(closeId=close,definition=automatic['definition'],setup=setup,reviewJobId=reviewed['jobId'])
+    return {'closeId': close,'definition': automatic['definition'],'setup': setup,'reviewJobId': reviewed['jobId']}
 
 
 

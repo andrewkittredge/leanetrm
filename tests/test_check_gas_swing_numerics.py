@@ -1,16 +1,16 @@
 import json
-from decimal import Decimal
-from itertools import product
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from decimal import Decimal
+from itertools import product
+from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-import check_gas_swing_unit_numerics as unit_oracle
 import check_gas_swing as workload
+import check_gas_swing_unit_numerics as unit_oracle
 import gas_swing_reference as reference
 import run_preview
 
@@ -21,18 +21,15 @@ class SwingOracleChecks(unittest.TestCase):
             cases = json.loads(Path(args[-2]).read_text())
             Path(args[-1]).write_text(json.dumps(['0'] * len(cases)))
 
-        with patch.object(unit_oracle.subprocess, 'run', incorrect_solver), patch('builtins.print') as output:
-            with self.assertRaisesRegex(AssertionError, 'Unit-reference swing finite value'):
-                unit_oracle.run(Path('synthetic-check-program'))
+        with patch.object(unit_oracle.subprocess, 'run', incorrect_solver), patch('builtins.print') as output, self.assertRaisesRegex(AssertionError, 'Unit-reference swing finite value'):
+            unit_oracle.run(Path('synthetic-check-program'))
         output.assert_not_called()
 
     def test_long_root_and_monthly_sum_refuse_wrong_values(self):
-        with patch.object(reference,'long_reference',return_value=(Decimal(1),(Decimal(1),))):
-            with self.assertRaisesRegex(AssertionError,'normalized root'):
-                reference.check_long_value(365,'0')
-        with patch.object(reference,'long_reference',return_value=(Decimal(1),(Decimal(2),))):
-            with self.assertRaisesRegex(AssertionError,'Monthly optima'):
-                reference.check_long_value(365,'1000')
+        with patch.object(reference,'long_reference',return_value=(Decimal(1),(Decimal(1),))), self.assertRaisesRegex(AssertionError,'normalized root'):
+            reference.check_long_value(365,'0')
+        with patch.object(reference,'long_reference',return_value=(Decimal(1),(Decimal(2),))), self.assertRaisesRegex(AssertionError,'Monthly optima'):
+            reference.check_long_value(365,'1000')
 
     def test_interrupted_rss_sampler_invalidates_workload(self):
         sampled=Event()
@@ -42,9 +39,8 @@ class SwingOracleChecks(unittest.TestCase):
         def finish(*args):
             self.assertTrue(sampled.wait(1))
             return [], {}
-        with patch('subprocess.run',side_effect=failed_read), patch.object(workload,'workload_values',side_effect=finish):
-            with self.assertRaisesRegex(OSError,'sample unavailable'):
-                workload.workload_routes(None,None,None,None,1,90)
+        with patch('subprocess.run',side_effect=failed_read), patch.object(workload,'workload_values',side_effect=finish), self.assertRaisesRegex(OSError,'sample unavailable'):
+            workload.workload_routes(None,None,None,None,1,90)
 
     def test_worker_rss_rejects_live_sample_failures_and_reaps_child(self):
         valid = subprocess.CompletedProcess(['ps'], 0, '200 R')
@@ -79,9 +75,8 @@ class SwingOracleChecks(unittest.TestCase):
                     return process.returncode
                 process.wait.side_effect = wait
                 with patch.object(subprocess, 'Popen', return_value=process), \
-                     patch.object(subprocess, 'run', side_effect=sample), patch('time.sleep'):
-                    with self.assertRaises((RuntimeError, OSError)):
-                        run_preview.measure_worker(['worker'], None, {}, 1)
+                     patch.object(subprocess, 'run', side_effect=sample), patch('time.sleep'), self.assertRaises((RuntimeError, OSError)):
+                    run_preview.measure_worker(['worker'], None, {}, 1)
                 self.assertEqual([valid], readings)
                 process.kill.assert_called_once()
                 self.assertEqual(2 if failure in lost else 1, process.wait.call_count)
@@ -105,9 +100,8 @@ class SwingOracleChecks(unittest.TestCase):
         readings = [subprocess.CompletedProcess(['ps'], 0, '0 R'), subprocess.CompletedProcess(['ps'], 0, '0 R')]
         process.poll.side_effect = lambda: None if readings else 0
         with patch.object(subprocess, 'Popen', return_value=process), \
-             patch.object(subprocess, 'run', side_effect=lambda *a, **kw: readings.pop(0)), patch('time.sleep'):
-            with self.assertRaisesRegex(RuntimeError, 'positive RSS'):
-                run_preview.measure_worker(['worker'], None, {}, 1)
+             patch.object(subprocess, 'run', side_effect=lambda *a, **kw: readings.pop(0)), patch('time.sleep'), self.assertRaisesRegex(RuntimeError, 'positive RSS'):
+            run_preview.measure_worker(['worker'], None, {}, 1)
 
     def test_worker_rss_exit_race_requires_a_positive_sample_and_reaps(self):
         # A vanished PID returns no match. A worker can lose its pages in exit before waitpid is ready.
@@ -136,9 +130,8 @@ class SwingOracleChecks(unittest.TestCase):
                  subprocess.CompletedProcess(['ps'], 1, '', 'cannot inspect processes')]
         process.poll.side_effect = lambda: None if reads else 0
         with patch.object(subprocess, 'Popen', return_value=process), \
-             patch.object(subprocess, 'run', side_effect=lambda *a, **kw: reads.pop(0)), patch('time.sleep'):
-            with self.assertRaisesRegex(RuntimeError, 'Invalid worker RSS'):
-                run_preview.measure_worker(['worker'], None, {}, 1)
+             patch.object(subprocess, 'run', side_effect=lambda *a, **kw: reads.pop(0)), patch('time.sleep'), self.assertRaisesRegex(RuntimeError, 'Invalid worker RSS'):
+            run_preview.measure_worker(['worker'], None, {}, 1)
         process.kill.assert_not_called()
         process.wait.assert_called_once()
 
@@ -194,17 +187,15 @@ class SwingOracleChecks(unittest.TestCase):
         process = Mock(pid=123, returncode=None)
         process.poll.return_value = None
         with patch.object(subprocess, 'Popen', return_value=process), \
-             patch('time.monotonic', side_effect=[10, 12]):
-            with self.assertRaisesRegex(RuntimeError, 'did not finish'):
-                run_preview.measure_worker(['worker'], None, {}, 1)
+             patch('time.monotonic', side_effect=[10, 12]), self.assertRaisesRegex(RuntimeError, 'did not finish'):
+            run_preview.measure_worker(['worker'], None, {}, 1)
         process.kill.assert_called_once()
         process.wait.assert_called_once()
 
         process = Mock(pid=123, returncode=9)
         process.poll.return_value = 9
-        with patch.object(subprocess, 'Popen', return_value=process):
-            with self.assertRaises(subprocess.CalledProcessError) as error:
-                run_preview.measure_worker(['worker'], None, {}, 1)
+        with patch.object(subprocess, 'Popen', return_value=process), self.assertRaises(subprocess.CalledProcessError) as error:
+            run_preview.measure_worker(['worker'], None, {}, 1)
         self.assertEqual(9, error.exception.returncode)
         process.kill.assert_not_called()
         process.wait.assert_called_once()
@@ -213,9 +204,8 @@ class SwingOracleChecks(unittest.TestCase):
         process = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(10)'])
         try:
             with patch.object(subprocess, 'Popen', return_value=process), \
-                 patch.object(subprocess, 'run', side_effect=OSError('sampling failed')):
-                with self.assertRaisesRegex(OSError, 'sampling failed'):
-                    run_preview.measure_worker(process.args, None, {}, 1)
+                 patch.object(subprocess, 'run', side_effect=OSError('sampling failed')), self.assertRaisesRegex(OSError, 'sampling failed'):
+                run_preview.measure_worker(process.args, None, {}, 1)
             self.assertIsNotNone(process.returncode)
         finally:
             if process.poll() is None:
@@ -248,7 +238,7 @@ class SwingOracleChecks(unittest.TestCase):
         ]
         for command in commands:
             with self.subTest(command=command):
-                result = subprocess.run([sys.executable,'-O',*map(str,command)],capture_output=True,text=True)
+                result = subprocess.run([sys.executable,'-O',*map(str,command)],capture_output=True,text=True, check=False)
                 self.assertNotEqual(0,result.returncode)
                 self.assertIn('requires Python assertions',result.stderr)
                 self.assertNotIn('PASS',result.stdout)

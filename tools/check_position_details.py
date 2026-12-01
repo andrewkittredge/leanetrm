@@ -7,13 +7,13 @@ from uuid import UUID, uuid4
 def run_checks(client, context, view, expected, query, earlier, owned_root):
     root = Path(owned_root)
     assert (root / '.openetrm-preview').is_file() and (root / 'data/postmaster.pid').is_file()
-    facts = client.call('trading/positions', dict(context=context, bookIds=view['bookIds'],
-                       portfolioIds=view['portfolioIds'], offset=0, limit=64))
+    facts = client.call('trading/positions', {'context': context, 'bookIds': view['bookIds'],
+                       'portfolioIds': view['portfolioIds'], 'offset': 0, 'limit': 64})
     selected = {**context, 'knowledgeMode': 'retained', 'contextId': facts['context']['contextId']}
 
     def request(row):
-        return dict(context=selected, tradeId=row['tradeId'], bindingId=row['bindingId'],
-                    revision=int(row['revision']), instrumentType=row['instrumentType'])
+        return {'context': selected, 'tradeId': row['tradeId'], 'bindingId': row['bindingId'],
+                    'revision': int(row['revision']), 'instrumentType': row['instrumentType']}
 
     representatives = [next(row for row in expected if row['instrumentType'] == kind)
                        for kind in ('future', 'financial_swap', 'heat_rate', 'ppa')]
@@ -50,15 +50,15 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
       ALTER TABLE trading.instrument_side_schedules ENABLE TRIGGER USER;""")
     def strict(code):
         catalog = client.call('ppa/catalog', {'snapshotId': context['snapshotId']})
-        body = dict(snapshotId=context['snapshotId'], definitionRevisionId=catalog['definitions']['revisionId'],
-                    referenceCatalogId=catalog['reference']['catalogId'], referenceRevisionId=catalog['reference']['revisionId'],
-                    scope='trades', selectedIds=[unrelated['tradeId']], explicitSubset=True, terms=None, quantity=None,
-                    coverageFrom=None, coverageTo=None, knownAt=catalog['knownAt'], pendingActuals='estimate_until_actual_v1', detailMonths=[])
+        body = {'snapshotId': context['snapshotId'], 'definitionRevisionId': catalog['definitions']['revisionId'],
+                    'referenceCatalogId': catalog['reference']['catalogId'], 'referenceRevisionId': catalog['reference']['revisionId'],
+                    'scope': 'trades', 'selectedIds': [unrelated['tradeId']], 'explicitSubset': True, 'terms': None, 'quantity': None,
+                    'coverageFrom': None, 'coverageTo': None, 'knownAt': catalog['knownAt'], 'pendingActuals': 'estimate_until_actual_v1', 'detailMonths': []}
         assert client.call('ppa/preview', body, expected=422)['code'] == code
         client.call('profile', {'profile': 'risk'})
         client.select_inputs(facts['context'])
         try:
-            risk = client.call('portfolio/risk/catalog', dict(context=selected, bookIds=view['bookIds'], portfolioIds=[]), expected=422)
+            risk = client.call('portfolio/risk/catalog', {'context': selected, 'bookIds': view['bookIds'], 'portfolioIds': []}, expected=422)
             assert risk['code'] == 'pilot_close_inputs' and risk['affectedBindings'], risk
             assert {binding['reason'] for binding in risk['affectedBindings']} == {code}, risk
         finally:
@@ -66,9 +66,9 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
             client.select_inputs(facts['context'])
 
     def report(code, affected):
-        summary = dict(mode='pivot', bookIds=view['bookIds'], portfolioIds=[], groupBy=['instrumentType'],
-                       measures=['presentValue', 'executionPnl', 'tradeCount'], pivotConvention='trading_blotter_money_totals_v1')
-        read = client.call('trading/workspace', dict(context=selected, view=view, bookingCatalog='directory', summaries=[summary]))
+        summary = {'mode': 'pivot', 'bookIds': view['bookIds'], 'portfolioIds': [], 'groupBy': ['instrumentType'],
+                       'measures': ['presentValue', 'executionPnl', 'tradeCount'], 'pivotConvention': 'trading_blotter_money_totals_v1'}
+        read = client.call('trading/workspace', {'context': selected, 'view': view, 'bookingCatalog': 'directory', 'summaries': [summary]})
         actual = read['blotter']['holdings']
         assert len(actual) == len(expected)
         bad = [row for row in actual if row['tradeId'] in affected]
@@ -106,18 +106,18 @@ def run_checks(client, context, view, expected, query, earlier, owned_root):
         change(f"UPDATE trading.side_schedules SET schema_version='synthetic_unsupported_format' WHERE id='{schedule}';")
         report('side_schedule_unsupported', affected)
         change(f"UPDATE trading.side_schedules SET schema_version='{header['version']}',content_hash=decode(repeat('ab',32),'hex') WHERE id='{schedule}';")
-        failed = client.call('trading/workspace', dict(context=selected, view=view, bookingCatalog='directory', summaries=[]), expected=422)
+        failed = client.call('trading/workspace', {'context': selected, 'view': view, 'bookingCatalog': 'directory', 'summaries': []}, expected=422)
         assert failed['code'] == 'pilot_close_inputs' and {b['reason'] for b in failed['affectedBindings']} == {'side_schedule_program'}, failed
         strict('side_schedule_program')
         client.call('profile', {'profile': 'admin'})
         try:
-            client.call('trading/workspace', dict(context=selected, view=view, bookingCatalog='directory', summaries=[]), expected=403)
+            client.call('trading/workspace', {'context': selected, 'view': view, 'bookingCatalog': 'directory', 'summaries': []}, expected=403)
         finally:
             client.call('profile', {'profile': 'trader'})
             client.select_inputs(facts['context'])
     finally:
         change(f"UPDATE trading.side_schedules SET schema_version='{header['version']}',content_hash=decode('{header['hash']}','hex') WHERE id='{schedule}';")
-    restored = client.call('trading/workspace', dict(context=selected, view=view, bookingCatalog='directory', summaries=[]))
+    restored = client.call('trading/workspace', {'context': selected, 'view': view, 'bookingCatalog': 'directory', 'summaries': []})
     assert restored['blotter']['holdings'] == expected
     print('PASS PPA report: unsupported format needs rebooking; corrupt manifests and current authority stay hard; another read reloads restored content', flush=True)
 

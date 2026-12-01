@@ -1,5 +1,6 @@
 """Reviewed shared-query upgrade boundaries, inside an owned database only."""
 import re
+
 from assistant_context import check_guard, migration_body
 
 

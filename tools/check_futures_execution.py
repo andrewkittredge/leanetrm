@@ -1,16 +1,17 @@
 """Generic execution qualification on newly owned synthetic resources only."""
 import json
 import re
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import futures_brokers_sql, futures_brokers
+from preview_fixture import futures_brokers, futures_brokers_sql
 
 
 def prepare(reference,market,manifest):
     # This fixture supplies its own explicit candidate qualification below.
-    market=re.sub(r"DO \$policy\$ BEGIN.*?END \$policy\$;", "", market, flags=re.S)
+    market=re.sub(r"DO \$policy\$ BEGIN.*?END \$policy\$;", "", market, flags=re.DOTALL)
     r=manifest['referenceCatalogId'];rev=manifest['referenceRevisionId']
     reference=reference.replace("'Synthetic fixed-lot gas future','synthetic'","'Synthetic fixed-lot gas future','candidate'")
     reference=reference.replace("'2021-01','synthetic'","'2021-01','candidate'")
@@ -42,7 +43,7 @@ def run_checks(url,query,manifest):
     assert future['firstTrading'] is None and future['eligibleFrom'].startswith('2020-12-01T12:30:00')
     sequences=c.call('schedules')['sources']
     entry=next(e for sequence in sequences for e in sequence['entries'] if e['contractId']==future['id'])
-    assert datetime.fromisoformat(entry['eligibleFrom'].replace('Z','+00:00'))==datetime.fromisoformat(future['eligibleFrom'].replace('Z','+00:00')), 'Contract sequences must retain the selected execution bound without inventing a source event'
+    assert datetime.fromisoformat(entry['eligibleFrom'])==datetime.fromisoformat(future['eligibleFrom']), 'Contract sequences must retain the selected execution bound without inventing a source event'
     body={**context,'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'curve':future['curve'],'contractId':future['id'],'definitionRevisionId':future['definitionRevisionId'],
           'lots':'2','executionPrice':str(Decimal(future['mark'])-Decimal(future['tick'])),'memo':'Synthetic behavior check',
           'legalEntityId':catalog['legalEntities'][0]['id'],'legalEntityRevision':catalog['legalEntities'][0]['revision'],
@@ -65,7 +66,7 @@ def run_checks(url,query,manifest):
     raw(f"ALTER TABLE ref_data.futures_execution_policies DISABLE TRIGGER frozen_definition;DELETE FROM ref_data.futures_execution_policies WHERE revision_id='{rev}' AND series_code='test_gas_202101';")
     raw(role='daily_settlement');raw(source='qualification')
     raw(f"ALTER TABLE ref_data.futures_execution_policies DISABLE TRIGGER frozen_definition;UPDATE ref_data.futures_execution_policies SET eligibility_rule='source_first_trade_instant_v1',source_date_offset_seconds=NULL WHERE revision_id='{rev}' AND series_code='test_gas_202101';")
-    policy_edit=f"ALTER TABLE ref_data.futures_execution_policies DISABLE TRIGGER frozen_definition;UPDATE ref_data.futures_execution_policies SET "
+    policy_edit="ALTER TABLE ref_data.futures_execution_policies DISABLE TRIGGER frozen_definition;UPDATE ref_data.futures_execution_policies SET "
     target=f" WHERE revision_id='{rev}' AND series_code='test_gas_202101';"
     raw(policy_edit+"eligible_from='2020-11-30T23:59:59Z'"+target)
     raw(policy_edit+"eligibility_rule='explicit_utc_bound_v1',source_date_offset_seconds=NULL"+target)

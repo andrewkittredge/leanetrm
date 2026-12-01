@@ -2,8 +2,8 @@
 import copy
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -24,14 +24,14 @@ def checks(query, manifest, call, capture, read, record, amend, packet):
     account = json.loads(query("SELECT to_jsonb(a) FROM trading.gas_owned_accounts a "
         f"WHERE(a.catalog_id,a.id)=('{manifest['catalogId']}','{packet['accountId']}');"))
     path = host / 'gas-operator-managed.json'
-    path.write_text(json.dumps(dict(manifest=manifest, host=str(host), contextId=context,
-        accountId=packet['accountId'], rootClaimId=packet['rootClaimId'], otherClaimId=packet['otherClaimId'], at=packet['at'],
-        policyId=packet['policyId'], operationId=str(uuid4()), selection=selection,
-        quantityUnit=account['quantity_code'], currency=account['currency_code'],
-        adjustmentDueAt=selection['cashout']['adjustmentDueAt'])))
+    path.write_text(json.dumps({'manifest': manifest, 'host': str(host), 'contextId': context,
+        'accountId': packet['accountId'], 'rootClaimId': packet['rootClaimId'], 'otherClaimId': packet['otherClaimId'], 'at': packet['at'],
+        'policyId': packet['policyId'], 'operationId': str(uuid4()), 'selection': selection,
+        'quantityUnit': account['quantity_code'], 'currency': account['currency_code'],
+        'adjustmentDueAt': selection['cashout']['adjustmentDueAt']}))
     result = subprocess.run([os.environ.get('DOTNET', 'dotnet'), 'run', '--no-build', '--no-restore',
         '--project', 'tests/OpenEtrm.Api.Checks', '--', '--gas-operator-correction', str(path)],
-        cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=120)
+        cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=120, check=False)
     print(result.stdout, flush=True)
     if result.returncode:
         raise RuntimeError(result.stderr)

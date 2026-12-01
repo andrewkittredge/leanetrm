@@ -1,5 +1,6 @@
 """Canonical payment-day program admission over populated synthetic schedules."""
 from pathlib import Path
+
 from check_reference_editing import main
 from check_retained_side_schedules import run_stage_checks
 

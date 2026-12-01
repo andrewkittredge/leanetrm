@@ -1,9 +1,9 @@
 """Independent source, authority and unsupported-correction counterexamples."""
-from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
+from authority_wait import lock_holder
 from gas_park_loan_fixture import rejected
 
 
@@ -20,7 +20,7 @@ def checks(f, booking, booked, accepted, operation, original_context, advance, r
         assert f.call(bound + f"SELECT security.require_gas_park_loan_scope('{catalog}','{selected}','{f.at}',ARRAY['{booking['bookId']}']::uuid[],ARRAY[]::uuid[]);") == 't'
         assert f.call(bound + f"SELECT security.require_gas_park_loan_scope('{catalog}','{selected}','{f.at}',ARRAY['d1000000-0000-0000-0000-000000000002']::uuid[],ARRAY[]::uuid[]);") == 'f'
         identities = f.call(bound + f"SELECT security.risk_gas_park_loan_trade_heads('{catalog}',ARRAY['{booking['bookId']}']::uuid[],ARRAY['{trade}']::uuid[])::text;")
-        assert json.loads(identities) == dict(trade_id=trade, book_id=booking['bookId'], revision=1)
+        assert json.loads(identities) == {'trade_id': trade, 'book_id': booking['bookId'], 'revision': 1}
         f.call(f"SELECT security.require_gas_park_loan_presence('{catalog}','{selected}','{f.at}',ARRAY['{booking['bookId']}']::uuid[],ARRAY[]::uuid[],"
             f"settlement_data.futures_margin_preview_authority('{catalog}'));")
         rejected(lambda: read(selected), 'gas_owned_denied')
@@ -67,8 +67,8 @@ def checks(f, booking, booked, accepted, operation, original_context, advance, r
     payment_key = f.query(f"SELECT business_key FROM trading.gas_owned_fee_payments WHERE(catalog_id,fee_id,revision)=('{catalog}','{fee_id}',1);")
     from native_read_transport import captured_input
     payment_cutoff = captured_input(f.query,f.capture())['known_at']
-    command('fee_payment', dict(expectedVersion=read()['stateVersion'], feeId=fee_id, businessKey=payment_key,
-        expectedRevision=1, paidAt='2020-12-23T11:00:00Z', amount='-5', evidence='Synthetic corrected bank payment time'))
+    command('fee_payment', {'expectedVersion': read()['stateVersion'], 'feeId': fee_id, 'businessKey': payment_key,
+        'expectedRevision': 1, 'paidAt': '2020-12-23T11:00:00Z', 'amount': '-5', 'evidence': 'Synthetic corrected bank payment time'})
     f.at, f.day = '2020-12-20T16:00:00Z', '2020-12-20'
     assert read()['fee']['paid'] == '0', 'An older payment revision revived before the corrected payment time.'
     assert read()['fee']['unpaid'] == '-12.5'

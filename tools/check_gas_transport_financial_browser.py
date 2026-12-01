@@ -1,17 +1,26 @@
 """Qualify whole-package Transport booking and financial actions on an owned preview."""
 import argparse
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import shutil
 import tempfile
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from check_reference_editing import main as native_main
 from close_session_fixture import sql_session
-from gas_transport_financial_fixture import FinancialTransportFixture, PROFILE, RIGHTS_POLICY, FEE_PROFILE, EXPIRY_POLICY, fixture, literal
-from owned_lifecycle_browser import api_artifact, build_assets, run as run_browser
+from gas_park_loan_fixture import fixture
+from gas_transport_financial_fixture import (
+    EXPIRY_POLICY,
+    FEE_PROFILE,
+    PROFILE,
+    RIGHTS_POLICY,
+    FinancialTransportFixture,
+    literal,
+)
+from owned_lifecycle_browser import api_artifact, build_assets
+from owned_lifecycle_browser import run as run_browser
 from preview_fixture import catalogue_fixture
 
 
@@ -59,11 +68,11 @@ def main():
             book, definition, outcome = state.new_capacity(key, name=book_name)
             fee = -Decimal(amount) if direction == 'pay' else Decimal(amount)
             provider = curve == 'provider_transport_rights'
-            cases.append(dict(businessKey=key, bookId=book, bookName=book_name, entitlementId=definition['entitlementId'], capacityVersionId=outcome['versionId'],
-                definition=definition, perspective=perspective, feeDirection=direction, fixedFeeAmount=amount, signedFee=str(fee),
-                curveCode=curve, contractId=state.provider_contract if provider else state.contract,
-                observationId=state.provider_observation if provider else state.observation,
-                expectedValue=str(Decimal(value) + fee), rightsValue=value))
+            cases.append({'businessKey': key, 'bookId': book, 'bookName': book_name, 'entitlementId': definition['entitlementId'], 'capacityVersionId': outcome['versionId'],
+                'definition': definition, 'perspective': perspective, 'feeDirection': direction, 'fixedFeeAmount': amount, 'signedFee': str(fee),
+                'curveCode': curve, 'contractId': state.provider_contract if provider else state.contract,
+                'observationId': state.provider_observation if provider else state.observation,
+                'expectedValue': str(Decimal(value) + fee), 'rightsValue': value})
         assert len({case['bookId'] for case in cases}) == len(cases)
         query("DELETE FROM security.role_permissions WHERE role_id=(SELECT id FROM security.roles WHERE code='trader') "
               "AND permission IN('ReadGasOwnedHoldings','RecordGasOwnedHoldings','ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits');"
@@ -76,28 +85,28 @@ def main():
         pins = json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,"
             f"'observationId',id,'inputUse','variable') ORDER BY series_id) FROM market_data.observations "
             f"WHERE catalog_id='{state.catalog}' AND id IN(SELECT value::uuid FROM jsonb_array_elements_text({literal(frame['observationIds'])}));"))
-        members = [dict(definitionRevisionId=state.definition_revision, curve=curve, contractId=contract, ordinal=index, scope='root')
+        members = [{'definitionRevisionId': state.definition_revision, 'curve': curve, 'contractId': contract, 'ordinal': index, 'scope': 'root'}
             for curve, contracts in frame['curveContracts'].items() for index, contract in enumerate(contracts)]
-        closes = dict(initial=state.call(f"SELECT security.register_market_close('{state.catalog}','{state.definition_revision}','{uuid4()}',"
+        closes = {'initial': state.call(f"SELECT security.register_market_close('{state.catalog}','{state.definition_revision}','{uuid4()}',"
             f"'Synthetic financial Transport close','{sessions['initial']}','{frame['at'][:10]}','{frame['at']}',"
-            f"{literal(pins)},{literal(members)});"), expiry=None)
+            f"{literal(pins)},{literal(members)});"), 'expiry': None}
         # Through is a separate working evaluation instant with the same exact
         # R2 rate pins as the managed matrix. There is no rights observation,
         # inferred close or carried package mark at Through.
-        manifest['frames'].append(dict(at=state.frames[1]['at'], observationIds=list(state.frames[1]['observationIds']), frozenObservationIds=[], curveContracts={}))
+        manifest['frames'].append({'at': state.frames[1]['at'], 'observationIds': list(state.frames[1]['observationIds']), 'frozenObservationIds': [], 'curveContracts': {}})
         unaffected = ['gas_owned_accounts', 'gas_owned_positions', 'gas_owned_loans', 'storage_facility_activities',
                       'storage_facility_plans', 'facility_gas_allocations', 'gas_transport_capacity_plans', 'gas_transport_route_plans']
         def counts():
             return {name: int(query(f"SELECT count(*) FROM trading.{name} WHERE catalog_id='{state.catalog}';")) for name in unaffected}
         before = counts()
         assert int(query(f"SELECT count(*) FROM trading.trades WHERE catalog_id='{state.catalog}';")) == 0, 'The empty-workspace consumer starts before any financial booking.'
-        packet = dict(profile=PROFILE, rightsPolicy=RIGHTS_POLICY, feeProfile=FEE_PROFILE, expiryPolicy=EXPIRY_POLICY,
-            sessions=sessions, closes=closes, cases=cases, expiryPolicyId=policy,
-            valuationDefinition=state.definition_revision, valuationBundle=state.reference + '@' + state.valuation_reference,
-            valuationReferenceCatalogId=state.reference, valuationReferenceRevisionId=state.valuation_reference,
-            operatingBundle=manifest['referenceCatalogId'] + '@' + manifest['referenceRevisionId'], packageQuantity='whole_transport_package', currency='usd',
-            legalEntity='d4000000-0000-0000-0000-000000000001@1', counterparty='d5000000-0000-0000-0000-000000000001@1',
-            valuationAt=state.valuation_at, through='2020-12-21T00:00:00Z', feeDueAt='2020-12-23T16:00:00Z')
+        packet = {'profile': PROFILE, 'rightsPolicy': RIGHTS_POLICY, 'feeProfile': FEE_PROFILE, 'expiryPolicy': EXPIRY_POLICY,
+            'sessions': sessions, 'closes': closes, 'cases': cases, 'expiryPolicyId': policy,
+            'valuationDefinition': state.definition_revision, 'valuationBundle': state.reference + '@' + state.valuation_reference,
+            'valuationReferenceCatalogId': state.reference, 'valuationReferenceRevisionId': state.valuation_reference,
+            'operatingBundle': manifest['referenceCatalogId'] + '@' + manifest['referenceRevisionId'], 'packageQuantity': 'whole_transport_package', 'currency': 'usd',
+            'legalEntity': 'd4000000-0000-0000-0000-000000000001@1', 'counterparty': 'd5000000-0000-0000-0000-000000000001@1',
+            'valuationAt': state.valuation_at, 'through': '2020-12-21T00:00:00Z', 'feeDueAt': '2020-12-23T16:00:00Z'}
         artifacts = ['transport-financial-entry.png', 'transport-financial-review.png', 'transport-financial-risk.png',
                      'transport-financial-payment.png', 'transport-financial-closed.png', 'transport-financial-reader.png', 'transport-financial-mobile.png',
                      'transport-financial-market-source.png', 'transport-financial-sides-mobile.png']
@@ -128,7 +137,7 @@ def main():
                 assert Decimal(source['cash']['amount']) == Decimal(case['signedFee'])
                 assert source['cash']['bindingId'] != source['instrumentId']
                 assert len(source['cash']['payments']) == (1 if index == 0 else 0)
-                assert sum((Decimal(payment['amount']) for payment in source['cash']['payments']), Decimal(0)) == (Decimal('-5') if index == 0 else Decimal(0))
+                assert sum((Decimal(payment['amount']) for payment in source['cash']['payments']), Decimal(0)) == (Decimal(-5) if index == 0 else Decimal(0))
         assert counts() == before, 'Financial Transport changed independent title, physical flow, route or chosen-capacity plans.'
         observations = json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('value',value::text,'role',role,'state',publication_state,'corrects',corrects_id)) "
             f"FROM market_data.observations WHERE(catalog_id,definition_revision_id,series_id)=('{state.catalog}','{state.definition_revision}','{state.provider_series}');"))

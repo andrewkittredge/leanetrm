@@ -5,13 +5,13 @@ An editor drives the same authorized HTTP routes as the Interval series screen; 
 step checks its own interval counts and values, and a refusal, timeout or wrong count fails the run
 naming the workload and step. The report is a dictionary of measurements; the launcher prints it as
 JSON (docs/implementation.md, "Audited interval series")."""
-from datetime import datetime, timedelta, timezone
 import json
 import os
-from pathlib import Path
 import platform
 import subprocess
 import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 from preview_client import PreviewClient
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # abandon a request after 20 seconds, so a slower revision fails the run instead of being reported.
 REQUEST_TIMEOUT_SECONDS = 20
 CYCLE = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9']
-WINDOW_START = datetime(2036, 7, 1, 5, tzinfo=timezone.utc)
+WINDOW_START = datetime(2036, 7, 1, 5, tzinfo=UTC)
 READ_WINDOW = timedelta(days=366)
 CHANGE_WINDOW = timedelta(days=31)
 CORRECTION_INTERVALS = 10_000
@@ -38,7 +38,7 @@ REWRITES = {'name': 'hourly_rewrites', 'minutes': 60, 'intervals': 10 * 175_320,
 
 def midnight_eastern(year):
     """The first instant of a year on synthetic_eastern in standard time, as a UTC instant."""
-    return datetime(year, 1, 1, 5, tzinfo=timezone.utc)
+    return datetime(year, 1, 1, 5, tzinfo=UTC)
 
 
 SERIES_START = midnight_eastern(2027)

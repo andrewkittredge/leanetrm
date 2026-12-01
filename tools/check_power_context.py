@@ -1,12 +1,11 @@
 """Power graph and close admission against two exact recorded input sources."""
-from copy import deepcopy
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 from close_session_fixture import sql_session
-from preview_client import PreviewClient,initial_frame
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url,query,manifest,dotnet,temporary,environment):
@@ -14,7 +13,7 @@ def run_checks(url,query,manifest,dotnet,temporary,environment):
     frame=initial_frame(client.call('workspace'),'2020-12-18')
     catalog=manifest['catalogId'];base=manifest['revisionId'];other=str(uuid4())
     reference=manifest['referenceCatalogId'];revision=manifest['referenceRevisionId']
-    from interval_curve_fixture import PEAK,OFF
+    from interval_curve_fixture import OFF, PEAK
     codes=[PEAK,OFF]
     quoted=','.join("'"+c+"'" for c in codes)
     query(f"INSERT INTO market_data.revisions VALUES('{catalog}','{other}','{reference}','{revision}','draft',0);INSERT INTO market_data.revision_periods SELECT catalog_id,'{other}',effective_from,effective_to FROM market_data.revision_periods WHERE(catalog_id,revision_id)=('{catalog}','{base}');")
@@ -40,8 +39,8 @@ def run_checks(url,query,manifest,dotnet,temporary,environment):
     session='synthetic_power_sources';sql_session(query,manifest,session,'test_utc_every_day','16:00',codes,['approver','trader'],curve_sources={code:other for code in codes})
     selected=','.join("'"+p+"'" for p in frame['observationIds'])
     pins=json.loads(query(f"SELECT json_agg(json_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',id,'inputUse',CASE WHEN role IN('final_contract_settlement','index_fixing') THEN 'frozen' ELSE 'variable' END)) FROM market_data.observations WHERE catalog_id='{catalog}' AND(id IN({selected}) OR(definition_revision_id='{other}' AND EXISTS(SELECT 1 FROM market_data.observations original WHERE original.id IN({selected}) AND observations.series_id=original.series_id AND observations.source_event_id='secondary_'||original.source_event_id AND observations.source_revision_id=original.source_revision_id)));"))
-    members=[dict(definitionRevisionId=base,curve='future',contractId=c,ordinal=i,scope='retained') for i,c in enumerate(frame['curveContracts']['future'])]
-    for code in codes:members.extend(dict(definitionRevisionId=other,curve=code,contractId=c,ordinal=i,scope='root') for i,c in enumerate(frame['curveContracts'][code]))
+    members=[{'definitionRevisionId': base,'curve': 'future','contractId': c,'ordinal': i,'scope': 'retained'} for i,c in enumerate(frame['curveContracts']['future'])]
+    for code in codes:members.extend({'definitionRevisionId': other,'curve': code,'contractId': c,'ordinal': i,'scope': 'root'} for i,c in enumerate(frame['curveContracts'][code]))
     def record(code,rows):return runtime(f"SELECT security.register_market_close('{catalog}','{base}','{uuid4()}','Synthetic power source check','{code}','2020-12-18','{frame['at']}',{literal(pins)},{literal(rows)});")
     first=record(session,members)
     client.call('workspace')
@@ -55,18 +54,18 @@ def run_checks(url,query,manifest,dotnet,temporary,environment):
     print('PASS compact curve follows the exact non-primary recorded source and lineage',flush=True)
     known=client.call('interval-series')['knownAt']
     product=next(p for p in client.call('custom-curves')['powerProducts'] if p['code']=='pjm')
-    node=lambda id,kind,parameters=None,inputs=None:dict(id=id,kind=kind,parameters=parameters or {},inputs=inputs or {})
-    recipe=dict(code='synthetic_source_power',name='Synthetic exact source power',output='result',nodes=[node('peak','source',dict(curve=codes[0])),node('off','source',dict(curve=codes[1])),node('hours','power_intervals',dict(implementation='flat_forward_only_v1',product=product['id'],productVersion=str(product['version']),profile='test_hourly_eastern',profileMapping='exact_native_grid_terms_v1',market='DA',**{'from':'2031-11-01','to':'2031-12-01'}),dict(peak='peak',offPeak='off')),node('result','output',inputs=dict(values='hours'))])
-    result=client.call('custom-curves/preview',dict(definition=recipe,snapshotId=first))
+    node=lambda id,kind,parameters=None,inputs=None:{'id': id,'kind': kind,'parameters': parameters or {},'inputs': inputs or {}}
+    recipe={'code': 'synthetic_source_power','name': 'Synthetic exact source power','output': 'result','nodes': [node('peak','source',{'curve': codes[0]}),node('off','source',{'curve': codes[1]}),node('hours','power_intervals',dict(implementation='flat_forward_only_v1',product=product['id'],productVersion=str(product['version']),profile='test_hourly_eastern',profileMapping='exact_native_grid_terms_v1',market='DA',**{'from':'2031-11-01','to':'2031-12-01'}),{'peak': 'peak','offPeak': 'off'}),node('result','output',inputs={'values': 'hours'})]}
+    result=client.call('custom-curves/preview',{'definition': recipe,'snapshotId': first})
     assert len(result['rows'])==721
     assert sum(r[2]=='70' for r in result['rows'])==304 and sum(r[2]=='50' for r in result['rows'])==417,result['rows'][:2]
     assert result['trace']['definitionRevision']['revisionId']==other
     omitted='synthetic_power_omitted';sql_session(query,manifest,omitted,'test_utc_every_day','16:00',['future'],['approver','trader'])
-    primary_members=[dict(definitionRevisionId=base,curve='future',contractId=c,ordinal=i,scope='root') for i,c in enumerate(frame['curveContracts']['future'])]
+    primary_members=[{'definitionRevisionId': base,'curve': 'future','contractId': c,'ordinal': i,'scope': 'root'} for i,c in enumerate(frame['curveContracts']['future'])]
     old_pins=pins;pins=[p for p in pins if p['definitionRevisionId']==base]
     missing=record(omitted,primary_members);pins=old_pins
     client.call('workspace')
-    assert client.call('custom-curves/preview',dict(definition=recipe,snapshotId=missing),expected=422)['code']=='market_inputs_missing'
+    assert client.call('custom-curves/preview',{'definition': recipe,'snapshotId': missing},expected=422)['code']=='market_inputs_missing'
     # A new close with unchanged OLD observations is nevertheless after `known`.
     # Change only an optional retained primary member to create a new close fact.
     assert len(frame['curveContracts']['future'])>1
@@ -75,7 +74,7 @@ def run_checks(url,query,manifest,dotnet,temporary,environment):
     client.call('workspace');latest=client.call('interval-series')['knownAt']
     token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',120);")
     connection=f"Host={temporary};Port=55439;Database=postgres;Username=preview_runtime;Pooling=false"
-    path=Path(temporary)/'power-context.json';path.write_text(json.dumps(dict(manifest=manifest,connection=connection,token=token,first=first,later=later,known=known,latest=latest)))
+    path=Path(temporary)/'power-context.json';path.write_text(json.dumps({'manifest': manifest,'connection': connection,'token': token,'first': first,'later': later,'known': known,'latest': latest}))
     dll=Path(__file__).resolve().parents[1]/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0/OpenEtrm.Api.Checks.dll'
     subprocess.run([str(dotnet),str(dll),'--power-close-context',str(path)],env=environment,check=True,timeout=45)
     print('PASS power sources: non-primary recorded70/50 versus primary60/40,721hours, omitted source refusal and explicit close knowledge qualification',flush=True)

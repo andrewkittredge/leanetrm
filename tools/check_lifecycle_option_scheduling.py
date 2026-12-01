@@ -1,12 +1,12 @@
 """Actual scheduled listed-option expiry, with exact linked-future continuation."""
-from datetime import datetime,timedelta,timezone
-from decimal import Decimal
 import json
 import os
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_lifecycle_actions import fixture as action_fixture
+from check_reference_editing import main
 from close_session_fixture import sql_session
 from futures_delivery_fixture import configure
 from lifecycle_schedule_fixture import execute
@@ -64,41 +64,41 @@ def prepare(query,manifest):
         "FROM ref_data.futures_option_series s JOIN market_data.contracts f ON(f.reference_catalog_id,f.reference_revision_id,f.futures_series_code)=(s.catalog_id,s.revision_id,s.underlying_series_code) "
         f"WHERE(s.catalog_id,s.revision_id,s.code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','synthetic_scheduled_call');").split('|')
     mark=query(f"SELECT c.id FROM market_data.contracts c JOIN market_data.curve_members m ON(m.catalog_id,m.revision_id,m.contract_id)=(c.catalog_id,c.revision_id,c.id) WHERE(c.catalog_id,c.revision_id,m.curve_code)=('{catalog}','{manifest['revisionId']}','nymex_ng') ORDER BY c.expiry_at DESC LIMIT 1;")
-    due=(datetime.strptime(delivery_to,'%Y-%m-%d').replace(tzinfo=timezone.utc)+timedelta(days=1,hours=12)).isoformat().replace('+00:00','Z')
+    due=(datetime.strptime(delivery_to,'%Y-%m-%d').replace(tzinfo=UTC)+timedelta(days=1,hours=12)).isoformat().replace('+00:00','Z')
     template=configure(query,manifest,call,capture,curve='nymex_ng',contract=future,book=book,entity=parties['legalEntityId'],entity_revision=parties['legalEntityRevision'],
         mark_contract=mark,account_code='synthetic_scheduled_option_delivery',account_effective_at='2026-10-01T00:00:00Z',as_of='2026-10-16T16:00:00Z',
         delivery_from=delivery_from+'T00:00:00Z',delivery_to=delivery_to+'T00:00:00Z',cash_due=due,carrying='currency_curve_v1',policy_from='2026-10-01T00:00:00Z',policy_until='2027-01-01T00:00:00Z')
-    margin=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=future,settlementCurve='nymex_ng',referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
-        currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',
-        roundingScope='held_binding_difference_payment_total_v1',implementation='dated_futures_margin_policy_v2',delivery=dict(id=template['profile']['id'],revision=1),occurrences=[dict(id=str(uuid4()),at=final_at,dueAt=final_at,phase='final')])
-    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{lit(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf='2026-10-16T16:00:00Z',policy=margin))});",'editor')
+    margin={'id': str(uuid4()),'definitionRevisionId': manifest['revisionId'],'contractId': future,'settlementCurve': 'nymex_ng','referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],
+        'currency': 'usd','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','opening': 'include_opening_instant','increment': '0.01','tie': 'to_even','stage': 'payment_total',
+        'roundingScope': 'held_binding_difference_payment_total_v1','implementation': 'dated_futures_margin_policy_v2','delivery': {'id': template['profile']['id'],'revision': 1},'occurrences': [{'id': str(uuid4()),'at': final_at,'dueAt': final_at,'phase': 'final'}]}
+    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{lit({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','policy': margin})});",'editor')
     booked=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='automatic',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.expiry','mode': 'automatic','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(policy)});")
-    profile=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng')
+    profile={'operationId': str(uuid4()),'tradeId': booked['tradeId'],'action': 'option.expiry','expectedRevision': 0,'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'}
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(profile)});")
     # An independently supplied official settlement at the native option expiry
     # is a source fact. The task does not generate its own market observation.
-    settlement=Decimal('5');assert settlement>Decimal(strike)
+    settlement=Decimal(5);assert settlement>Decimal(strike)
     observation=str(uuid4())
     query(f"INSERT INTO market_data.observations SELECT catalog_id,'{observation}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,'synthetic_option_expiry_task','1','daily_settlement','final','{option_at}',clock_timestamp(),{settlement},NULL FROM market_data.observations o WHERE o.id=(SELECT o.id FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id,s.contract_id)=('{catalog}','{manifest['revisionId']}','{future}') ORDER BY o.observed_at LIMIT 1);")
     day=option_at[:10];sql_session(query,manifest,'synthetic_option_task_close','synthetic_option_task_days',option_at[11:19],['nymex_ng'],['trader'],effective=('2026-01-01','2027-01-01'))
     pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',id,'inputUse','variable')) FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{observation}');"))
-    members=[dict(definitionRevisionId=manifest['revisionId'],curve='nymex_ng',contractId=future,ordinal=0,scope='root')]
+    members=[{'definitionRevisionId': manifest['revisionId'],'curve': 'nymex_ng','contractId': future,'ordinal': 0,'scope': 'root'}]
     close=call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','Synthetic option expiry close','synthetic_option_task_close','{day}','{option_at}',{lit(pins)},{lit(members)});")
-    return dict(call=call,lit=lit,catalog=catalog,close=close,booked=booked,policy=policy,margin=margin,observation=observation,settlement=settlement,
-        strike=strike,series=series,book=book,parties=parties,day=day,option_at=option_at,pins=pins,members=members,capture=capture)
+    return {'call': call,'lit': lit,'catalog': catalog,'close': close,'booked': booked,'policy': policy,'margin': margin,'observation': observation,'settlement': settlement,
+        'strike': strike,'series': series,'book': book,'parties': parties,'day': day,'option_at': option_at,'pins': pins,'members': members,'capture': capture}
 
 
 def checks(query,manifest,*,terminal_boundary=False):
     prepared=prepare(query,manifest)
-    call,lit,catalog,close,booked,policy,margin,observation,settlement,strike=(prepared[k] for k in
+    call,_lit,catalog,close,booked,policy,margin,observation,settlement,strike=(prepared[k] for k in
         ('call','lit','catalog','close','booked','policy','margin','observation','settlement','strike'))
     # The actual scheduler binary runs the occurrence with only its lifecycle service permissions.
     scheduler=native_scheduler(query,manifest,'option_task',dotnet=os.environ.get('DOTNET','dotnet'))
-    claim=execute(query,manifest,call,scheduler=scheduler,close_id=close,target=dict(handler='listed_option',scopeId=booked['tradeId'],bindingId=booked['optionInstrumentId']),action='option.expiry',occurrence_id=booked['tradeId'],
+    claim=execute(query,manifest,call,scheduler=scheduler,close_id=close,target={'handler': 'listed_option','scopeId': booked['tradeId'],'bindingId': booked['optionInstrumentId']},action='option.expiry',occurrence_id=booked['tradeId'],
         policy_id=policy['policyId'],policy_revision=1,execution_permission='BookTrade',extra_permissions=['ReadGasOwnedHoldings','RecordGasOwnedHoldings'],terminal_boundary=terminal_boundary,
-        settings=dict(tradeRevision=1,optionProfileRevision=1,swapProfileId=None,swapProfileRevision=None,marginPolicyId=margin['id'],marginPolicyRevision=1))
+        settings={'tradeRevision': 1,'optionProfileRevision': 1,'swapProfileId': None,'swapProfileRevision': None,'marginPolicyId': margin['id'],'marginPolicyRevision': 1})
     event=json.loads(query(f"SELECT to_jsonb(e)::text FROM trading.futures_option_events e WHERE(e.catalog_id,e.request_id)=('{catalog}','{claim['id']}');"))
     assert event['kind']=='expiry' and event['outcome']=='exercised' and Decimal(event['lots'])==2
     assert event['settlement_observation_id']==observation and Decimal(event['settlement_price'])==settlement

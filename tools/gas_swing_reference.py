@@ -1,7 +1,8 @@
 """Independent finite swing reference using forward probability distributions between decision dates."""
+import itertools
+import math
 from decimal import Decimal as D
 from functools import cache
-import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,7 @@ def reference(case, spacing):
     payoffs = []
     h = (D(3 * spacing) / (365 * 86400)).sqrt()
     previous = 0
-    durations = [b - a for a, b in zip(ticks, ticks[1:])]
+    durations = [b - a for a, b in itertools.pairwise(ticks)]
     for day, end in zip(days, ends):
         stop = ticks.index(end)
         blocks.append(distribution(durations[previous:stop], spacing))
@@ -59,11 +60,11 @@ def reference(case, spacing):
 
 
 def day(amount, fixed, vol, seconds):
-    return dict(Uncertain=str(amount), Certain=str(fixed), Volatility=vol, Seconds=seconds)
+    return {'Uncertain': str(amount), 'Certain': str(fixed), 'Volatility': vol, 'Seconds': seconds}
 
 
 def fixture(days, low=0, high=1, minimum=0, maximum=1, committed=0):
-    return dict(Days=days, Low=low, High=high, Minimum=minimum, Maximum=maximum, Committed=committed)
+    return {'Days': days, 'Low': low, 'High': high, 'Minimum': minimum, 'Maximum': maximum, 'Committed': committed}
 
 
 def analytic(forward, strike):
@@ -151,8 +152,7 @@ def marked_period(first_day, length, *, election=None, forward_shift=None, vol_s
                     future=following[D(move)] if state==0 and election is None else None
                     for i,reward in enumerate(increments):
                         candidate=(reward if move==1 else -reward)+(future[i] if future else 0)
-                        if candidate>best[i]:
-                            best[i]=candidate
+                        best[i] = max(best[i], candidate)
                 current[state]=best
             following,following_tick=current,tick
         if not rows:

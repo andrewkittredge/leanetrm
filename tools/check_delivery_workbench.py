@@ -2,10 +2,11 @@
 import json
 import os
 from uuid import uuid4
+
+from check_delivery_workbench_http import daily_route
 from check_reference_editing import main
 from gas_transport_route_fixture import RouteFixture, fixture, identity, literal
 from storage_facility_fixture import StorageFacilityFixture
-from check_delivery_workbench_http import daily_route
 
 
 def refuses(action, code):
@@ -34,7 +35,7 @@ def source_setup(query,manifest):
     # created by the same managed native operations as the installed product.
     owned = StorageFacilityFixture.__new__(StorageFacilityFixture)
     owned.query, owned.manifest, owned.catalog, owned.at = query, manifest, f.catalog, '2021-01-15T16:00:00Z'
-    owned.point = dict(point_code='synthetic_gas_point_a', quantity='test_gas_quantity')
+    owned.point = {'point_code': 'synthetic_gas_point_a', 'quantity': 'test_gas_quantity'}
     source = owned.source()
     route = daily_route(f, quantity='1000')
     facts = f.route_read(route['routeId'])
@@ -48,7 +49,7 @@ def source_setup(query,manifest):
         f.route_record(command, f.route_witness(facts, command, operation), operation=operation)
     retained = f.capture()
     route_facts = f.route_read(route['routeId'], context=retained)
-    return dict(f=f,owned=owned,source=source,route=route,retained=retained,route_facts=route_facts)
+    return {'f': f,'owned': owned,'source': source,'route': route,'retained': retained,'route_facts': route_facts}
 
 
 def temporal_target_regression(f, source, route):
@@ -56,10 +57,10 @@ def temporal_target_regression(f, source, route):
     facts = f.route_read(route['routeId'])
     plans = {p['business_key']:p for p in facts['plans']}
     def command(plan, *, kind='allocate', previous=None):
-        return dict(kind=kind, scopeId=route['routeId'], routePlanId=plan['id'], expectedPreviousId=previous,
-                    expectedRouteStateVersion=facts['stateVersion'], policy='exact_terminal_native_interval_v1',
-                    evidence='Synthetic explicit native target timing', allocations=[] if kind=='release' else [
-                        dict(nodeId=route['receiptNode'], obligationId=source['obligationId'], tradeRevision=source['tradeRevision'], day=source['day'], quantity='1000')])
+        return {'kind': kind, 'scopeId': route['routeId'], 'routePlanId': plan['id'], 'expectedPreviousId': previous,
+                    'expectedRouteStateVersion': facts['stateVersion'], 'policy': 'exact_terminal_native_interval_v1',
+                    'evidence': 'Synthetic explicit native target timing', 'allocations': [] if kind=='release' else [
+                        {'nodeId': route['receiptNode'], 'obligationId': source['obligationId'], 'tradeRevision': source['tradeRevision'], 'day': source['day'], 'quantity': '1000'}]}
     def record(body, effective, *, context=None, commit=True):
         context = context or f.capture(day=effective[:10])
         return json.loads(f.call(f"SELECT security.record_delivery_route_allocation('{f.catalog}','{uuid4()}',{literal(body)},'{effective}','{context}')::text;", commit=commit))
@@ -67,15 +68,15 @@ def temporal_target_regression(f, source, route):
     capacity = facts['sourceCapacities'][0]
     head = next(p for p in capacity['plans'] if p['business_key']=='synthetic_complete_daily_source')
     def native_claim(c):
-        return dict(claimId=c['id'], pathId=c['path_id'], receiptFrom=c['receipt_from'], receiptTo=c['receipt_to'], receiptQuantity=c['receipt_quantity'],
-                    deliveryFrom=c['delivery_from'], deliveryTo=c['delivery_to'], deliveryQuantity=c['delivery_quantity'])
+        return {'claimId': c['id'], 'pathId': c['path_id'], 'receiptFrom': c['receipt_from'], 'receiptTo': c['receipt_to'], 'receiptQuantity': c['receipt_quantity'],
+                    'deliveryFrom': c['delivery_from'], 'deliveryTo': c['delivery_to'], 'deliveryQuantity': c['delivery_quantity']}
     correction = str(uuid4())
     replacement = [native_claim(c) for c in capacity['claims'] if c['plan_id']==head['id']]
     for ordinal, claim in enumerate(replacement): claim['claimId'] = identity('gas_transport_claim_v1', correction, ordinal)
     complete = [native_claim(c) for c in capacity['claims'] if c['plan_id']!=head['id']] + replacement
-    capacity_command = dict(kind='plan', entitlementId=capacity['entitlement']['id'], expectedStateVersion=capacity['stateVersion'], expectedPreviousId=head['id'],
-        businessKey=head['business_key'], versionId=capacity['version']['id'], admissionPolicy='complete_feasible_replacement_v1',
-        evidence='Synthetic source correction after a certified cut', claims=sorted(replacement, key=lambda c:(c['pathId'],c['claimId'])))
+    capacity_command = {'kind': 'plan', 'entitlementId': capacity['entitlement']['id'], 'expectedStateVersion': capacity['stateVersion'], 'expectedPreviousId': head['id'],
+        'businessKey': head['business_key'], 'versionId': capacity['version']['id'], 'admissionPolicy': 'complete_feasible_replacement_v1',
+        'evidence': 'Synthetic source correction after a certified cut', 'claims': sorted(replacement, key=lambda c:(c['pathId'],c['claimId']))}
     f.record(capacity_command, f.capacity_witness(capacity, complete), operation=correction)
     refuses(lambda: record(command(plans['synthetic_route_chosen']), f.effective, context=old_context, commit=False), 'delivery_workbench_stale')
     for key, source_key in [('synthetic_route_chosen', 'synthetic_complete_daily_source'), ('synthetic_route_second', 'synthetic_delivery_second_source')]:
@@ -119,11 +120,11 @@ def checks(query, manifest):
     missing = json.loads(f.call(f"SELECT security.delivery_route_allocation_status('{f.catalog}','{uuid4()}')::text;"))
     assert missing['found'] is False and missing['authorityUntil']
     assert state['history'] == []
-    command = dict(kind='allocate', scopeId=definition['routeId'], routePlanId=str(uuid4()),
-                   expectedPreviousId=None, expectedRouteStateVersion=1,
-                   policy='exact_terminal_native_interval_v1', evidence='Synthetic explicit assignment',
-                   allocations=[dict(nodeId=str(uuid4()), obligationId=str(uuid4()), tradeRevision=1,
-                                     day='2020-12-20', quantity='1')])
+    command = {'kind': 'allocate', 'scopeId': definition['routeId'], 'routePlanId': str(uuid4()),
+                   'expectedPreviousId': None, 'expectedRouteStateVersion': 1,
+                   'policy': 'exact_terminal_native_interval_v1', 'evidence': 'Synthetic explicit assignment',
+                   'allocations': [{'nodeId': str(uuid4()), 'obligationId': str(uuid4()), 'tradeRevision': 1,
+                                     'day': '2020-12-20', 'quantity': '1'}]}
     def record(body):
         return f.call(f"SELECT security.record_delivery_route_allocation('{f.catalog}','{uuid4()}',{literal(body)},'{f.effective}','{context}')::text;")
     for field, value in [('policy', 'inferred'), ('allocations', []), ('extra', 'unsupported')]:

@@ -28,18 +28,18 @@ def checks(query, manifest):
     facility, port = str(uuid4()), str(uuid4())
     before_definition = fixture.capture()
 
-    call = lambda sql, context=None: fixture.call(sql, context=context)
+    lambda sql, context=None: fixture.call(sql, context=context)
     record = fixture.record
 
-    definition = dict(kind='define', facilityId=facility, expectedStateVersion=0, expectedPreviousId=None,
-        referenceCatalogId=point['catalog_id'], referenceRevisionId=point['revision_id'], facilityCode=point['point_code'],
-        commodity=point['product_code'], quantity=point['quantity'], clock=point['clock_code'], minimum='0', maximum='1000',
-        implementation='storage_total_physical_step_ratchets_v1', inventoryBasis='total_physical_inventory_v1',
-        rateBasis='native_quantity_per_elapsed_hour_v1', simultaneousFlow='separate_injection_withdrawal_v1', lossTreatment='no_loss_v1',
-        ports=[dict(portId=port, pipeline=point['pipeline_code'], zone=point['zone_code'], point=point['point_code'],
-            product=point['product_code'], direction='inject', contractDirection=1)],
-        ratchets=[dict(lower='0', upper='500', injectionPerHour='100', withdrawalPerHour='100'),
-            dict(lower='500', upper='1000', injectionPerHour='25', withdrawalPerHour='100')], evidence='Synthetic storage operating definition')
+    definition = {'kind': 'define', 'facilityId': facility, 'expectedStateVersion': 0, 'expectedPreviousId': None,
+        'referenceCatalogId': point['catalog_id'], 'referenceRevisionId': point['revision_id'], 'facilityCode': point['point_code'],
+        'commodity': point['product_code'], 'quantity': point['quantity'], 'clock': point['clock_code'], 'minimum': '0', 'maximum': '1000',
+        'implementation': 'storage_total_physical_step_ratchets_v1', 'inventoryBasis': 'total_physical_inventory_v1',
+        'rateBasis': 'native_quantity_per_elapsed_hour_v1', 'simultaneousFlow': 'separate_injection_withdrawal_v1', 'lossTreatment': 'no_loss_v1',
+        'ports': [{'portId': port, 'pipeline': point['pipeline_code'], 'zone': point['zone_code'], 'point': point['point_code'],
+            'product': point['product_code'], 'direction': 'inject', 'contractDirection': 1}],
+        'ratchets': [{'lower': '0', 'upper': '500', 'injectionPerHour': '100', 'withdrawalPerHour': '100'},
+            {'lower': '500', 'upper': '1000', 'injectionPerHour': '25', 'withdrawalPerHour': '100'}], 'evidence': 'Synthetic storage operating definition'}
     operation = str(uuid4())
     other_clock = query(f"SELECT code FROM ref_data.clock_rules WHERE(catalog_id,revision_id)=('{point['catalog_id']}','{point['revision_id']}') AND code<>'{point['clock_code']}' LIMIT 1;")
     assert other_clock
@@ -61,9 +61,9 @@ def checks(query, manifest):
     assert facts['version']['id'] == defined['versionId'] and len(facts['ports']) == 1
     assert facts['opening'] is None and facts['activities'] == [] and facts['coverage'] is None
     assert query("SELECT count(*) FROM trading.gas_owned_positions;") == '0'
-    opening_body = dict(kind='opening', facilityId=facility, expectedStateVersion=facts['stateVersion'],
-        businessKey='synthetic_opening', expectedPreviousId=None, observedAt='2021-01-15T00:00:00Z', quantity='400',
-        evidence='Synthetic dated physical level')
+    opening_body = {'kind': 'opening', 'facilityId': facility, 'expectedStateVersion': facts['stateVersion'],
+        'businessKey': 'synthetic_opening', 'expectedPreviousId': None, 'observedAt': '2021-01-15T00:00:00Z', 'quantity': '400',
+        'evidence': 'Synthetic dated physical level'}
     opening = record(opening_body)
     assert read()['opening']['id'] == opening['revisionId']
     plan = dict(kind='plan', facilityId=facility, expectedStateVersion=read()['stateVersion'], expectedPreviousId=None,
@@ -73,11 +73,11 @@ def checks(query, manifest):
             **{'from': '2021-01-15T00:00:00Z'}, through='2021-01-15T02:00:00Z', quantity='200')], evidence='Synthetic crossed-band plan')
     # End inventory600 is below capacity1000, but100/hour crosses a25/hour band.
     # A raw caller cannot replace the required native proof with a success flag.
-    rejected(lambda: record(plan, dict(implementation='storage_assessment_witness_v1', constraint='within_limit', intervals=[])),
+    rejected(lambda: record(plan, {'implementation': 'storage_assessment_witness_v1', 'constraint': 'within_limit', 'intervals': []}),
         'storage_facility_witness')
 
     def ratio(number, denominator=1):
-        return dict(n=str(number), d=str(denominator))
+        return {'n': str(number), 'd': str(denominator)}
 
     def witness(command, closing, intervals):
         return dict(implementation='storage_assessment_witness_v1', rulesVersion=command['versionId'],
@@ -93,8 +93,8 @@ def checks(query, manifest):
     other = fixture.points[1]
     later_facility, later_port = str(uuid4()), str(uuid4())
     later_definition = {**definition, 'facilityId': later_facility, 'facilityCode': other['point_code'],
-        'ports': [dict(portId=later_port, pipeline=other['pipeline_code'], zone=other['zone_code'], point=other['point_code'],
-            product=other['product_code'], direction='inject', contractDirection=1)]}
+        'ports': [{'portId': later_port, 'pipeline': other['pipeline_code'], 'zone': other['zone_code'], 'point': other['point_code'],
+            'product': other['product_code'], 'direction': 'inject', 'contractDirection': 1}]}
     later_version = record(later_definition, effective='2021-01-15T01:00:00Z')
     later_opening = record({**opening_body, 'facilityId': later_facility,
         'expectedStateVersion': fixture.read(later_facility)['stateVersion']})
@@ -157,7 +157,7 @@ def checks(query, manifest):
         'storage_facility_scope_change')
     next_definition = {**definition, 'expectedStateVersion': current['stateVersion'], 'expectedPreviousId': defined['versionId'],
         'ports': [{**definition['ports'][0], 'portId': str(uuid4())}], 'evidence': 'Synthetic future effective ratchet version'}
-    future = record(next_definition, effective='2021-01-16T01:00:00Z')
+    record(next_definition, effective='2021-01-16T01:00:00Z')
     assert read()['version']['id'] == defined['versionId'] and len(read()['versionBundles']) == 1
     extended = {**feasible, 'expectedStateVersion': read()['stateVersion'], 'expectedPreviousId': accepted['revisionId'],
         'planId': str(uuid4()), 'through': '2021-01-16T02:00:00Z', 'activities': [], 'evidence': 'Synthetic known future rule crossing'}

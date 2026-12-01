@@ -5,16 +5,17 @@ import json
 import threading
 import time
 import uuid
-from datetime import date, datetime, timedelta
-from decimal import Decimal
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import futures_brokers_sql, futures_brokers
+from preview_fixture import futures_brokers, futures_brokers_sql
 
 CONVENTION = 'futures_option_premium_v1'
 # Public specification facts: currency per option contract per unit of premium, and the premium tick.
-SPECIFICATION = {'nymex_on': (Decimal('10000'), Decimal('0.001')), 'nymex_lo': (Decimal('1000'), Decimal('0.01'))}
+SPECIFICATION = {'nymex_on': (Decimal(10000), Decimal('0.001')), 'nymex_lo': (Decimal(1000), Decimal('0.01'))}
 
 
 
@@ -277,7 +278,7 @@ def run_lifecycle_checks(url, query, manifest):
     catalog = c.call('options/catalog', context)
     catalog_id, reference = manifest['catalogId'], (manifest['referenceCatalogId'], manifest['referenceRevisionId'])
     call = next(o for o in catalog['options'] if o['product'] == 'nymex_on' and o['right'] == 'call')
-    put = next(o for o in catalog['options'] if o['product'] == 'nymex_on' and o['right'] == 'put' and o['underlyingSeries'] == call['underlyingSeries'])
+    next(o for o in catalog['options'] if o['product'] == 'nymex_on' and o['right'] == 'put' and o['underlyingSeries'] == call['underlyingSeries'])
     parties = {'legalEntityId': catalog['legalEntities'][0]['id'], 'legalEntityRevision': catalog['legalEntities'][0]['revision'],
                'counterpartyId': catalog['counterparties'][-1]['id'], 'counterpartyRevision': catalog['counterparties'][-1]['revision']}
     book = catalog['books'][-1]['id']
@@ -392,7 +393,7 @@ def run_lifecycle_checks(url, query, manifest):
     for _ in range(2):
         command=dict(operationId=str(uuid4()),**context,tradeId=raced,lots='1')
         request=c.request('exercise',command)
-        request['context']=dict(contextId=race_context,asOf=c.as_of,businessDate=c.business_date)
+        request['context']={'contextId': race_context,'asOf': c.as_of,'businessDate': c.business_date}
         request['previewHash']=json.loads(c.native(f"SELECT lifecycle.option_proposal('{catalog_id}',{c.lit(request)})::text;"))['hash']
         requests.append(request)
     start=threading.Barrier(2)

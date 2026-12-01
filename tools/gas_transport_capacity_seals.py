@@ -1,5 +1,4 @@
 """Independent owner-definer attacks against capacity source and member seals."""
-import json
 from copy import deepcopy
 from uuid import uuid4
 
@@ -25,12 +24,12 @@ def seals(f, rejected):
     f.record(body, operation=version)
     facts = f.read(body['entitlementId'])
     operation, chosen = f.plan(facts,'synthetic_sealed_plan',20)
-    accepted = f.record(chosen,f.hourly_witness(facts,chosen['claims']),operation=operation)
+    f.record(chosen,f.hourly_witness(facts,chosen['claims']),operation=operation)
     current = f.read(body['entitlementId'])
     source = f.capture()
     from native_read_transport import captured_input
     cut=captured_input(f.query,source)
-    inputs=dict(source_business_on=cut['effective_on'],source_known_at=cut['known_at'],source_system_id=cut['system_id'],source_timeline=cut['timeline'])
+    inputs={'source_business_on': cut['effective_on'],'source_known_at': cut['known_at'],'source_system_id': cut['system_id'],'source_timeline': cut['timeline']}
     fresh = str(uuid4())
     publication = f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}')"
     attack(f"INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
@@ -60,7 +59,7 @@ def seals(f, rejected):
     extra = identity('gas_transport_claim_v1',operation,1)
     attack(f"PERFORM security.record_gas_transport_capacity('{catalog}','{operation}',{literal(replacement)},'{f.effective}',{literal(witness)},'{source}');"
         "INSERT INTO trading.gas_transport_capacity_claims SELECT(jsonb_populate_record(NULL::trading.gas_transport_capacity_claims,to_jsonb(c)||"
-        f"{literal(dict(id=extra))})).* FROM trading.gas_transport_capacity_claims c WHERE(c.catalog_id,c.plan_id)=('{catalog}','{operation}');",
+        f"{literal({'id': extra})})).* FROM trading.gas_transport_capacity_claims c WHERE(c.catalog_id,c.plan_id)=('{catalog}','{operation}');",
         'gas_transport_capacity_integrity')
     assert f.read(body['entitlementId'])['stateVersion'] == current['stateVersion']
     assert f.read(body['entitlementId'])['claims'] == current['claims']
@@ -70,7 +69,7 @@ def seals(f, rejected):
         normalized=f"trading.gas_transport_capacity_fact({literal(command)})"
         effective=f"trading.gas_transport_capacity_instant('{f.effective}'::timestamptz)"
         actor="(SELECT actor_id FROM security.request_contexts WHERE backend_pid=pg_backend_pid() AND transaction_id=pg_current_xact_id_if_assigned() AND runtime_login=session_user)"
-        outcome=dict(entitlementId=body['entitlementId'],kind='plan',changed=True,revisionId=operation,versionId=version,revision=revision)
+        outcome={'entitlementId': body['entitlementId'],'kind': 'plan','changed': True,'revisionId': operation,'versionId': version,'revision': revision}
         return f"INSERT INTO trading.gas_transport_capacity_plans VALUES('{catalog}','{body['entitlementId']}','{operation}','{command['businessKey']}',{revision},"\
             f"'{command['expectedPreviousId']}','{version}','{command['admissionPolicy']}','{command['evidence']}','{source}',{command['expectedStateVersion']},{literal(assessment)},{actor},{publication},'{f.effective}');"\
             f"INSERT INTO trading.gas_transport_capacity_commands VALUES('{catalog}','{operation}',{actor},'{body['entitlementId']}',"\

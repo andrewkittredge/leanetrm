@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Qualify the public gateway template with owned nginx and a synthetic upstream."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import http.client
 import json
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 import re
 import shutil
 import socket
@@ -14,12 +11,15 @@ import subprocess
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from owned_process import stop_owned_group
 
 ROOT = Path(__file__).resolve().parents[1]
-from gateway_configuration import render_template, render_gateway
+from gateway_configuration import render_gateway
 
 
 def available_port():

@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 
 def run_checks(c,check,query,manifest):
-    catalog,reference,tenant,workspace=[str(UUID(manifest[key]))for key in
+    _catalog,reference,tenant,workspace=[str(UUID(manifest[key]))for key in
         ['catalogId','referenceCatalogId','tenantId','workspaceId']]
     assert query('SELECT (SELECT count(*)FROM trading.trade_revisions)+(SELECT count(*)FROM trading.swap_trade_revisions);')=='0', 'Run empty-directory checks before seeding positions'
     c.call('profile',{'profile':'trader'})

@@ -4,9 +4,9 @@ request as its current behaviour says, so a check can make the answer arrive, be
 exists. It does not filter a listing by time."""
 import json
 import threading
-from datetime import datetime, timezone
-from urllib.parse import parse_qs, urlsplit
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 TOKEN = 'synthetic-installation-token'
 
@@ -53,7 +53,7 @@ class FakeIssueTracker:
                 sent = json.loads(body)
                 number = len(fake.issues)+1
                 issue = {'number': number, 'html_url': f'https://github.com/{fake.repository}/issues/{number}', 'title': sent['title'], 'body': sent['body'],
-                         'created_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+                         'created_at': datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}
                 fake.issues.append(issue)
                 if fake.behaviour == 'lose':
                     self.close_connection = True

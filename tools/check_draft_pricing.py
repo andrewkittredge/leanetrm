@@ -1,10 +1,11 @@
 """Independent cash/exposure oracles for temporary, unit-aware deal valuation."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
 from fractions import Fraction as F
+from uuid import uuid4
+
 from preview_client import PreviewClient
 from preview_fixture import trade_booking
-from uuid import uuid4
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query, manifest, client=None):
@@ -44,7 +45,7 @@ def run_checks(url, query, manifest, client=None):
     base = draft_for('base_forward')
     point = next(p for p in c.call('evaluate', {'snapshotId': frame['id'], 'curve': 'base_forward'})['points'] if p['deliveryFrom'] == '2021-01-01')
     pv = (F(point['value'])-3)*100
-    priced, request = run(base, pv, [F(100), F(100)])
+    _priced, request = run(base, pv, [F(100), F(100)])
     negative = deepcopy(base); negative['fixedCoefficient'] = '1'
     run(negative, -pv, [F(-100), F(-100)])
     run(draft_for('daily_gas', '1'), F('0.16'), [F(1, 31)]*31)

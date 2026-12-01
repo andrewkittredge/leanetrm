@@ -3,17 +3,17 @@
 The current fee source, managed actions and browser qualify separately on the
 complete fresh schema; this historical probe does not cross the reset boundary.
 """
-from decimal import Decimal
 import json
-from pathlib import Path
 import re
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 import check_gas_fee_terms as fees
-from check_reference_editing import main as native_main
-from seed_fixture_market import load_fixture
-from preview_fixture import trading_fixture,catalogue_fixture,trade_booking
 from assistant_context import Contexts
+from check_reference_editing import main as native_main
+from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
+from seed_fixture_market import load_fixture
 
 
 def _literal(value):
@@ -71,19 +71,19 @@ def _seed_nonzero(query,manifest):
     policies={}
     for action in ('gas.loan.borrow','gas.cash.record_payment'):
         policy=str(uuid4())
-        request=dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action=action,mode='manual',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+        request={"operationId": str(uuid4()),"policyId": policy,"expectedRevision": 0,"action": action,"mode": 'manual',"fromAt": '2020-01-01T00:00:00Z',"untilAt": '2022-01-01T00:00:00Z',"implementation": 'explicit_lifecycle_action_policy_v1'}
         Contexts(query,manifest).runtime('trader',f"SELECT lifecycle.save_policy('{catalog}',{_literal(request)});")
-        record(account,'bind_policy',dict(action=action,policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+        record(account,'bind_policy',{"action": action,"policyId": policy,"policyRevision": 1,"effectiveAt": '2020-12-18T00:00:00Z'})
         policies[action]=policy
     evidence={}
     for kind in ('loan_agreement','title_receipt'):
-        _,created=record(account,'evidence',dict(sourceKey='synthetic_origin_'+kind,kind=kind,quantity='100',occurredAt='2020-12-20T10:00:00Z',evidence='Synthetic accepted loan origin',expectedRevision=0))
+        _,created=record(account,'evidence',{"sourceKey": 'synthetic_origin_'+kind,"kind": kind,"quantity": '100',"occurredAt": '2020-12-20T10:00:00Z',"evidence": 'Synthetic accepted loan origin',"expectedRevision": 0})
         evidence[kind]=created['id']
-    body=dict(agreementId=evidence['loan_agreement'],evidenceId=evidence['title_receipt'],quantity='100',titleAt='2020-12-20T10:00:00Z',availableAt='2020-12-20T10:00:00Z',
-        returnAt='2020-12-21T12:00:00Z',returnMarkCurve='future',returnMarkContractId=contract,carrying='nominal_mark_v1',feeAmount='-2',feeDueAt='2020-12-21T12:00:00Z',lenderId=party,lenderRevision=parties['counterpartyRevision'])
+    body={"agreementId": evidence['loan_agreement'],"evidenceId": evidence['title_receipt'],"quantity": '100',"titleAt": '2020-12-20T10:00:00Z',"availableAt": '2020-12-20T10:00:00Z',
+        "returnAt": '2020-12-21T12:00:00Z',"returnMarkCurve": 'future',"returnMarkContractId": contract,"carrying": 'nominal_mark_v1',"feeAmount": '-2',"feeDueAt": '2020-12-21T12:00:00Z',"lenderId": party,"lenderRevision": parties['counterpartyRevision']}
     _,loan=record(account,'borrow',body,policies['gas.loan.borrow'],1)
     fee=query(f"SELECT id FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{catalog}','{loan['id']}');")
-    payment=dict(feeId=fee,businessKey='synthetic_origin_payment',expectedRevision=0,paidAt='2020-12-20T14:00:00Z',amount='-1',evidence='Synthetic bank receipt')
+    payment={"feeId": fee,"businessKey": 'synthetic_origin_payment',"expectedRevision": 0,"paidAt": '2020-12-20T14:00:00Z',"amount": '-1',"evidence": 'Synthetic bank receipt'}
     record(account,'fee_payment',payment,policies['gas.cash.record_payment'],1)
     record(account,'fee_payment',{**payment,'expectedRevision':1,'amount':'-0.5'},policies['gas.cash.record_payment'],1)
 
@@ -95,21 +95,21 @@ def _seed_zero(query,manifest):
         f"WHERE l.catalog_id='{catalog}' AND a.code='synthetic_owned_inventory_1' AND l.quantity=100;"))
     account=source['account'];when='2020-12-20T15:00:00Z'
     def evidence(key,kind):
-        _,outcome=record(account,'evidence',dict(sourceKey=key,kind=kind,quantity='1',occurredAt=when,
-            evidence='Synthetic independently observed zero-fee loan',expectedRevision=0))
+        _,outcome=record(account,'evidence',{"sourceKey": key,"kind": kind,"quantity": '1',"occurredAt": when,
+            "evidence": 'Synthetic independently observed zero-fee loan',"expectedRevision": 0})
         return outcome['id']
     title=evidence('synthetic_zero_fee_title','title_receipt');agreement=evidence('synthetic_zero_fee_agreement','loan_agreement')
     policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.loan.borrow') ORDER BY revision DESC LIMIT 1;"))
-    body=dict(agreementId=agreement,evidenceId=title,quantity='1',titleAt=when,availableAt=when,returnAt='2020-12-22T12:00:00Z',
-        returnMarkCurve='future',returnMarkContractId='50000000-0000-0000-0000-000000000001',carrying='nominal_mark_v1',
-        feeAmount='0',feeDueAt=None,lenderId=source['lender'],lenderRevision=source['revision'])
+    body={"agreementId": agreement,"evidenceId": title,"quantity": '1',"titleAt": when,"availableAt": when,"returnAt": '2020-12-22T12:00:00Z',
+        "returnMarkCurve": 'future',"returnMarkContractId": '50000000-0000-0000-0000-000000000001',"carrying": 'nominal_mark_v1',
+        "feeAmount": '0',"feeDueAt": None,"lenderId": source['lender'],"lenderRevision": source['revision']}
     operation,created=record(account,'borrow',body,policy['id'],policy['revision'])
     acknowledgement,ack=record(account,'borrow',body,policy['id'],policy['revision'])
     assert created['changed'] and not created['semanticAcknowledgement']
     assert not ack['changed'] and ack['semanticAcknowledgement'] and ack['id']==created['id']
     assert query(f"SELECT count(*) FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{catalog}','{created['id']}');")=='0'
-    return dict(loan=created['id'],operation=operation,acknowledgement=acknowledgement,account=account,body=body,policy=policy)
+    return {"loan": created['id'],"operation": operation,"acknowledgement": acknowledgement,"account": account,"body": body,"policy": policy}
 
 
 def _origins(query,manifest,zero):
@@ -134,9 +134,9 @@ def _origins(query,manifest,zero):
             assert terms['origin_request_id']==zero['operation'] and terms['origin_request_id']!=zero['acknowledgement']
             assert Decimal(str(terms['amount']))==0 and terms['due_at'] is None and terms['original_fee_id'] is None and row['originalFee'] is None
         else:
-            assert Decimal(row['quantity'])==100 and Decimal(str(terms['amount']))==Decimal('-2')
+            assert Decimal(row['quantity'])==100 and Decimal(str(terms['amount']))==Decimal(-2)
             assert terms['due_at'].startswith('2020-12-21T12:00:00')
-            assert terms['original_fee_id']==row['originalFee']['id'] and Decimal(str(row['originalFee']['amount']))==Decimal('-2')
+            assert terms['original_fee_id']==row['originalFee']['id'] and Decimal(str(row['originalFee']['amount']))==Decimal(-2)
             assert terms['due_at']==row['originalFee']['due_at'] and terms['effective_at']==row['originalFee']['effective_at']
     assert len(rows)==2,'The upgrade fixture requires exactly its nonzero and zero-fee native loans.'
 

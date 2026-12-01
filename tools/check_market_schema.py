@@ -1,6 +1,6 @@
 """Market checks invoked only inside check_reference_schema's owned cluster."""
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = '40000000-0000-0000-0000-000000000001'
@@ -32,7 +32,7 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
            f"INSERT INTO ref_data.quantity_specifications VALUES ({REF},'invalid','test_gas','invalid_basis','energy_a','volume');")
     query((ROOT / 'tests/fixtures/market-synthetic.sql').read_text(), label='five-layer synthetic market definitions seal and observations load')
     assert query(f"SELECT count(*) FROM market_data.curves WHERE catalog_id='{CAT}';") == '9'
-    assert query(f"SELECT count(*) FROM ref_data.quantity_specifications WHERE commodity_code='test_gas';") == '2'
+    assert query("SELECT count(*) FROM ref_data.quantity_specifications WHERE commodity_code='test_gas';") == '2'
     query('SELECT 1;', label='gas energy and volume specifications coexist without implicit conversion')
 
     def clone(revision, changes=None, omit=None):

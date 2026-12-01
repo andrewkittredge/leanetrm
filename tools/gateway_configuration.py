@@ -1,8 +1,8 @@
 """Render the public gateway from explicit operator values and API process limits."""
 import argparse
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 VARIABLES = {'PUBLIC_HOST', 'CERTIFICATE_CHAIN', 'CERTIFICATE_KEY', 'UPSTREAM_ADDRESS',
              'UPSTREAM_PORT', 'LANDING_ROOT', 'LANDING_HEADERS'}
@@ -61,7 +61,7 @@ def main():
     args = parser.parse_args()
     host = json.loads(args.host.read_text())
     if not isinstance(host.get('limits'), dict):
-        raise ValueError('Complete explicit host limits are required.')
+        raise ValueError('Complete explicit host limits are required.')  # noqa: TRY004 - absent limits are a bad value, not a type misuse
     template = (Path(__file__).resolve().parents[1]/'deploy/nginx.conf.template').read_text()
     rendered = render_gateway(template, json.loads(args.values.read_text()), host['limits'])
     with args.output.open('x') as destination:

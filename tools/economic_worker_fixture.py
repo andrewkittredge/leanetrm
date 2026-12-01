@@ -1,8 +1,8 @@
 """Read-only worker replay of already captured economic reports in an owned fixture."""
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 from check_risk_jobs_db import provision_worker
@@ -31,16 +31,16 @@ def run_saved(query, manifest, packet, frozen, login, *, permissions, expected_j
     connection=directory/(login+'-connection')
     connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2');connection.chmod(0o600)
     config=directory/(login+'-config.json')
-    config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)));config.chmod(0o600)
+    config.write_text(json.dumps({'connectionFile': str(connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 60}));config.chmod(0o600)
     environment={key:value for key,value in os.environ.items() if not key.startswith('OPENETRM_')}
     environment['OPENETRM_RISK_WORKER_CONFIG']=str(config)
     root=Path(__file__).resolve().parents[1];dotnet=os.environ.get('DOTNET','dotnet')
     for saved in receipts['jobs']:
         assert query(f"SELECT risk.needs_gas(j) FROM risk.jobs j WHERE id='{saved['id']}';")==('t' if 'ReadGasOwnedHoldings' in permissions else 'f')
-        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90)
+        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90, check=False)
         if result.returncode:raise RuntimeError(result.stdout+result.stderr)
         actual=json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        assert actual['state']=='completed',dict(state=actual['state'],error=actual['error'],workerDiagnostics=result.stdout+result.stderr)
+        assert actual['state']=='completed',{'state': actual['state'],'error': actual['error'],'workerDiagnostics': result.stdout+result.stderr}
         if actual['result']!=saved['report']:
             differences=[]
             def compare(expected,observed,path='$'):
@@ -54,8 +54,8 @@ def run_saved(query, manifest, packet, frozen, login, *, permissions, expected_j
                     for index,(left,right) in enumerate(zip(expected,observed)):compare(left,right,f'{path}[{index}]')
                 elif expected!=observed:differences.append((path,repr(expected)[:160],repr(observed)[:160]))
             compare(saved['report'],actual['result'])
-            raise AssertionError(dict(state=actual['state'],differences=differences,workerDiagnostics=result.stdout+result.stderr))
-    result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),verify_mode,str(packet)],cwd=root,capture_output=True,text=True,timeout=90)
+            raise AssertionError({'state': actual['state'],'differences': differences,'workerDiagnostics': result.stdout+result.stderr})
+    result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),verify_mode,str(packet)],cwd=root,capture_output=True,text=True,timeout=90, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
     assert query(counts)==before,'An economic worker changed accepted financial or market facts.'

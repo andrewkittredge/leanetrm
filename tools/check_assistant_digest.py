@@ -1,7 +1,7 @@
 """Managed page-digest contracts; uses the repository's installed pinned .NET SDK."""
 import argparse
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

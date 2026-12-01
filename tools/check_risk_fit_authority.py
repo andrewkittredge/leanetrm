@@ -3,8 +3,9 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
-from check_reference_editing import main
+
 from check_lifecycle_actions import fixture
+from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
 from preview_fixture import catalogue_fixture
 
@@ -41,13 +42,13 @@ def checks(query,manifest):
     seed=manifest['frames'][0];at=seed['at'];day=at[:10]
     context=user(f"SELECT security.resolve_operation_context('{catalog}','{day}',NULL);")
     scope=f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{at}','{day}'::date);"
-    frame=dict(id=str(uuid4()),name='Synthetic fit authority inputs',at=at,businessDate=day,contextId=context,
-        observationIds=seed['observationIds'],frozenObservationIds=[],curveContracts=seed['curveContracts'],sourceInputs=None,resolvesLatestCorrection=False,
-        source=dict(definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId']))
-    request=dict(convention='vol_surface_fit_v1',engineVersion='synthetic_fit_authority_v1',businessDate=day,
-        futuresConvention=manifest['futuresConvention'],solverPolicy='american_futures_option_crr_v1',model='smile_quadratic_log_moneyness_v1',
-        product=dict(referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],code='nymex_on'),
-        sensitivities=dict(policy='synthetic_selection'))
+    frame={'id': str(uuid4()),'name': 'Synthetic fit authority inputs','at': at,'businessDate': day,'contextId': context,
+        'observationIds': seed['observationIds'],'frozenObservationIds': [],'curveContracts': seed['curveContracts'],'sourceInputs': None,'resolvesLatestCorrection': False,
+        'source': {'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId']}}
+    request={'convention': 'vol_surface_fit_v1','engineVersion': 'synthetic_fit_authority_v1','businessDate': day,
+        'futuresConvention': manifest['futuresConvention'],'solverPolicy': 'american_futures_option_crr_v1','model': 'smile_quadratic_log_moneyness_v1',
+        'product': {'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'code': 'nymex_on'},
+        'sensitivities': {'policy': 'synthetic_selection'}}
     def submit():return json.loads(user(scope+f"SELECT risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{context}','{manifest['revisionId']}','{at}',{literal(request)},{literal(frame)})::text;"))
     def worker(sql):return query('SET SESSION AUTHORIZATION synthetic_fit_reader;'+sql)
     def claim():return json.loads(worker("SELECT risk.claim(30,'synthetic_fit_authority_v1')::text;"))

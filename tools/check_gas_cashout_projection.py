@@ -1,14 +1,14 @@
 """Saved explicit operator cashout projection under an owned native source."""
 import json
 import os
-from decimal import Decimal, ROUND_HALF_EVEN
-from pathlib import Path
-import subprocess
 import shutil
+import subprocess
+from decimal import ROUND_HALF_EVEN, Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_gas_owned_holdings import checks as owned_checks
+from check_reference_editing import main
 
 before={}
 def upgrade_checks(query,migration):
@@ -52,20 +52,20 @@ def checks(query,manifest):
     def command(action,body,policy=None):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
             +(f"'{policy}',1" if policy else 'NULL,NULL')+",false)::text;"))
-    command('account',dict(code='synthetic_cashout_projection',kind='operator_balance',bookId=book,legalEntityId=original['legal_entity_id'],legalEntityRevision=original['legal_entity_revision'],
-        counterpartyId=original['counterparty_id'],counterpartyRevision=original['counterparty_revision'],referenceCatalogId=original['reference_catalog_id'],referenceRevisionId=original['reference_revision_id'],
-        definitionRevisionId=original['definition_revision_id'],markCurve=original['mark_curve_code'],markContractId=original['mark_contract_id'],quantity=original['quantity_code'],currency=original['currency_code'],
-        location=original['location_code'],titlePolicy=original['title_policy'],lossPolicy=original['loss_policy'],effectiveAt='2020-12-18T00:00:00Z'))
+    command('account',{'code': 'synthetic_cashout_projection','kind': 'operator_balance','bookId': book,'legalEntityId': original['legal_entity_id'],'legalEntityRevision': original['legal_entity_revision'],
+        'counterpartyId': original['counterparty_id'],'counterpartyRevision': original['counterparty_revision'],'referenceCatalogId': original['reference_catalog_id'],'referenceRevisionId': original['reference_revision_id'],
+        'definitionRevisionId': original['definition_revision_id'],'markCurve': original['mark_curve_code'],'markContractId': original['mark_contract_id'],'quantity': original['quantity_code'],'currency': original['currency_code'],
+        'location': original['location_code'],'titlePolicy': original['title_policy'],'lossPolicy': original['loss_policy'],'effectiveAt': '2020-12-18T00:00:00Z'})
     policy=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{original['id']}','gas.operator.record') ORDER BY revision DESC LIMIT 1;")
-    command('bind_policy',dict(action='gas.operator.record',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
-    evidence=command('evidence',dict(sourceKey='synthetic_cashout_projection_statement',kind='operator_statement',quantity='2',occurredAt=at,
-        evidence='Synthetic future cashout claim',expectedRevision=0))['id']
+    command('bind_policy',{'action': 'gas.operator.record','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
+    evidence=command('evidence',{'sourceKey': 'synthetic_cashout_projection_statement','kind': 'operator_statement','quantity': '2','occurredAt': at,
+        'evidence': 'Synthetic future cashout claim','expectedRevision': 0})['id']
     official=query(f"SELECT source_code FROM trading.gas_owned_cashout_terms WHERE catalog_id='{catalog}' LIMIT 1;")
-    claim=command('operator_claim',dict(evidenceId=evidence,quantity='2',effectiveAt=at,dueAt='2020-12-21T12:00:00Z',carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',
-        cashout=dict(source=official,role='daily_settlement',observedAt='2020-12-20T20:00:00Z',cashDueAt='2020-12-21T12:00:00Z',rounding='payment_total_half_even_2dp_v1')),policy)
-    body=dict(profileId=str(uuid4()),expectedRevision=0,implementation='gas_quantity_and_cashout_lifecycle_projection_v2',quantityDisposition='retain_quantity_obligations_v1',effectiveAt=at,performances=[],
-        cashouts=[dict(positionId=claim['id'],scenarioDefinitionRevisionId=original['definition_revision_id'],scenarioCurve=original['mark_curve_code'],scenarioContractId=original['mark_contract_id'],
-            priceInterpretation='selected_valuation_mark_is_cashout_expectation_v1',cashCarrying='captured_currency_curve_cashout_cash_v1')])
+    claim=command('operator_claim',{'evidenceId': evidence,'quantity': '2','effectiveAt': at,'dueAt': '2020-12-21T12:00:00Z','carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1',
+        'cashout': {'source': official,'role': 'daily_settlement','observedAt': '2020-12-20T20:00:00Z','cashDueAt': '2020-12-21T12:00:00Z','rounding': 'payment_total_half_even_2dp_v1'}},policy)
+    body={'profileId': str(uuid4()),'expectedRevision': 0,'implementation': 'gas_quantity_and_cashout_lifecycle_projection_v2','quantityDisposition': 'retain_quantity_obligations_v1','effectiveAt': at,'performances': [],
+        'cashouts': [{'positionId': claim['id'],'scenarioDefinitionRevisionId': original['definition_revision_id'],'scenarioCurve': original['mark_curve_code'],'scenarioContractId': original['mark_contract_id'],
+            'priceInterpretation': 'selected_valuation_mark_is_cashout_expectation_v1','cashCarrying': 'captured_currency_curve_cashout_cash_v1'}]}
     def configure(value,operation=None,context=None,rollback=False):
         return json.loads(call(f"SELECT security.configure_gas_owned_projection('{catalog}','{operation or uuid4()}','projection_profile','{account}',{literal(value)},'{at}','{context or capture()}',false)::text;",rollback))
     operation=str(uuid4());source=capture();saved=configure(body,operation,source)
@@ -102,25 +102,25 @@ def checks(query,manifest):
         "AND NOT EXISTS(SELECT 1 FROM market_data.observations n WHERE(n.catalog_id,n.corrects_id)=(o.catalog_id,o.id));"))
     marked=Decimal(query(f"SELECT o.value*q.multiplier*2 FROM market_data.observations o JOIN market_data.curves c ON(c.catalog_id,c.revision_id,c.code)=(o.catalog_id,o.definition_revision_id,'future') "
         f"JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(c.reference_catalog_id,c.reference_revision_id,c.quote_code) WHERE(o.catalog_id,o.id)=('{catalog}','70000000-0000-0000-0000-000000000001');"))
-    target=Path(host)/'gas-cashout-projection.json';target.write_text(json.dumps(dict(manifest=manifest,host=host,at=at,contextId=capture(),bookId=book,accountId=account,profileId=body['profileId'],positionId=claim['id'],
-        markId='70000000-0000-0000-0000-000000000001',contractId=original['mark_contract_id'],rateIds=rates,expectedOpening=str(marked),expectedCash=str(marked.quantize(Decimal('.01'),rounding=ROUND_HALF_EVEN)))));target.chmod(0o600)
+    target=Path(host)/'gas-cashout-projection.json';target.write_text(json.dumps({'manifest': manifest,'host': host,'at': at,'contextId': capture(),'bookId': book,'accountId': account,'profileId': body['profileId'],'positionId': claim['id'],
+        'markId': '70000000-0000-0000-0000-000000000001','contractId': original['mark_contract_id'],'rateIds': rates,'expectedOpening': str(marked),'expectedCash': str(marked.quantize(Decimal('.01'),rounding=ROUND_HALF_EVEN))}));target.chmod(0o600)
     # Establish the worker's exact role before submissions capture the epoch.
     from check_risk_jobs_db import provision_worker
     login='synthetic_cashout_worker';provision_worker(query,manifest,login);role=str(uuid4())
     query(f"INSERT INTO security.roles VALUES('{role}','synthetic_cashout_source_reader','Synthetic cashout source reader');INSERT INTO security.role_permissions VALUES('{role}','ReadGasOwnedHoldings');"
         f"INSERT INTO security.role_grants SELECT gen_random_uuid(),principal_id,'{role}',tenant_id,workspace_id,clock_timestamp(),'9999-12-31',false FROM risk.workers WHERE login='{login}';")
     publication=query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
-    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--gas-cashout-native',str(target)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--gas-cashout-native',str(target)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     assert query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")==publication
     print(result.stdout.strip(),flush=True)
     root=Path(__file__).resolve().parents[1];frozen=Path(host)/'cashout-worker-binaries';shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     connection=Path(host)/'cashout-worker-connection';connection.write_text(f'Host={host};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2');connection.chmod(0o600)
-    config=Path(host)/'cashout-worker.json';config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)));config.chmod(0o600)
+    config=Path(host)/'cashout-worker.json';config.write_text(json.dumps({'connectionFile': str(connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 60}));config.chmod(0o600)
     environment={k:v for k,v in os.environ.items() if not k.startswith(('PG','OPENETRM_','ASPNETCORE_','DOTNET_'))};environment['OPENETRM_RISK_WORKER_CONFIG']=str(config)
     jobs=json.loads(target.with_suffix('.economic-worker.json').read_text())['jobs'];assert len(jobs)==2
     for saved in jobs:
-        worker=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90)
+        worker=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90, check=False)
         if worker.returncode:raise RuntimeError(worker.stdout+worker.stderr)
         actual=json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result) FROM risk.jobs WHERE id='{saved['id']}';"))
         assert actual['state']=='completed' and actual['error'] is None and actual['result']==saved['report'],actual|{'workerDiagnostics':worker.stdout+worker.stderr}

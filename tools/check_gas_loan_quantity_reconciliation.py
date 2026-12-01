@@ -1,14 +1,15 @@
 """Exact loan corrections, retained source authority and independent cash continuation."""
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
+
 from check_reference_editing import main
-from gas_loan_quantity_fixture import fixture,configure
+from gas_loan_maturity_checks import checks as maturity_checks
+from gas_loan_quantity_fixture import configure, fixture
 from gas_loan_reconciliation_upgrade import checks as upgrade
 from gas_loan_retirement import checks as retirement_checks
-from gas_loan_maturity_checks import checks as maturity_checks
 from gas_loan_source_authority import checks as authority_checks
 
 

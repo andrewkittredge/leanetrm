@@ -6,7 +6,7 @@ sources at a certified cutoff. No synthetic context records are manufactured.
 """
 import re
 
-BLOCK=re.compile(r'DO \$(rate_curve|contract_curve)\$ BEGIN IF .*? THEN\n(.*?)\nEND IF; END \$\1\$;',re.S)
+BLOCK=re.compile(r'DO \$(rate_curve|contract_curve)\$ BEGIN IF .*? THEN\n(.*?)\nEND IF; END \$\1\$;',re.DOTALL)
 MARKER=re.compile(r'-- fixture-validation: ([0-9a-f-]+) ([0-9-]+) ([0-9a-f-]+)\n')
 
 

@@ -1,6 +1,6 @@
 """Independent zero-origin, overdue and due-only fixed-fee examples."""
-from decimal import Decimal
 import json
+from decimal import Decimal
 from uuid import uuid4
 
 from gas_fee_adversarial_cases import _literal, _refused, _state
@@ -9,21 +9,21 @@ from gas_fee_adversarial_cases import _literal, _refused, _state
 def checks(query,call,capture,record,read,manifest,fee,policy,at):
     catalog=manifest['catalogId'];account=fee['accountId'];title_at='2020-12-20T15:00:00Z'
     def evidence(key,kind):
-        return record('evidence',dict(sourceKey=key,kind=kind,quantity='1',occurredAt=title_at,
-            evidence='Synthetic independently observed timed-fee example',expectedRevision=0))['id']
+        return record('evidence',{'sourceKey': key,'kind': kind,'quantity': '1','occurredAt': title_at,
+            'evidence': 'Synthetic independently observed timed-fee example','expectedRevision': 0})['id']
     title=evidence('synthetic_timed_fee_title','title_receipt')
     agreement=evidence('synthetic_timed_fee_agreement','loan_agreement')
     borrowing=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) "
         f"FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.loan.borrow') ORDER BY revision DESC LIMIT 1;"))
-    loan=record('borrow',dict(agreementId=agreement,evidenceId=title,quantity='1',titleAt=title_at,availableAt=title_at,
-        returnAt='2020-12-22T12:00:00Z',returnMarkCurve='future',returnMarkContractId='50000000-0000-0000-0000-000000000001',
-        carrying='nominal_mark_v1',feeAmount='0',feeDueAt=None,lenderId=fee['lenderId'],lenderRevision=fee['lenderRevision']),
+    loan=record('borrow',{'agreementId': agreement,'evidenceId': title,'quantity': '1','titleAt': title_at,'availableAt': title_at,
+        'returnAt': '2020-12-22T12:00:00Z','returnMarkCurve': 'future','returnMarkContractId': '50000000-0000-0000-0000-000000000001',
+        'carrying': 'nominal_mark_v1','feeAmount': '0','feeDueAt': None,'lenderId': fee['lenderId'],'lenderRevision': fee['lenderRevision']},
         borrowing['id'],borrowing['revision'])['id']
     assert read(loan)['rootFee'] is None
     def command(body,context):
         return f"SELECT security.amend_gas_loan_fee_terms('{catalog}','{uuid4()}','{account}',{_literal(body)},'{at}','{context}','{policy}',1,false)::text;"
-    body=dict(loanId=loan,expectedRevision=1,amount='-1.25',dueAt='2020-12-19T12:00:00Z',effectiveAt='2020-12-20T15:51:00Z',
-        implementation='gross_timed_fixed_fee_adjustments_v1',evidence='Synthetic explicitly overdue contractual fee')
+    body={'loanId': loan,'expectedRevision': 1,'amount': '-1.25','dueAt': '2020-12-19T12:00:00Z','effectiveAt': '2020-12-20T15:51:00Z',
+        'implementation': 'gross_timed_fixed_fee_adjustments_v1','evidence': 'Synthetic explicitly overdue contractual fee'}
     first=json.loads(call(command(body,capture())),parse_float=Decimal)
     assert first['currentRevision']==2 and [(p['kind'],Decimal(p['amount']),p['dueAt'][:10]) for p in first['cashChanges']]==[
         ('revised_fee',Decimal('-1.25'),'2020-12-19')]

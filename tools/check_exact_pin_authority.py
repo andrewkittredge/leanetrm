@@ -1,6 +1,5 @@
 """Adversarial exact reads against the archived policy oracle; owned, rollback-only faults."""
-from uuid import uuid4
-from native_read_transport import captured_input,register_captured_input
+from native_read_transport import captured_input, register_captured_input
 
 
 def run_checks(query, manifest, context, pins, legacy, current):
@@ -65,7 +64,7 @@ def run_checks(query, manifest, context, pins, legacy, current):
         slow=core[:split]+"\nPERFORM pg_sleep(2.1);"+core[split:]+';'
         for grant_expiry in (False,True):
             token=issue(120 if grant_expiry else 2)
-            end_grants=(f"UPDATE security.role_grants SET granted_to=clock_timestamp()+interval '2 seconds' WHERE principal_id=(SELECT principal_id FROM security.identity_bindings WHERE subject='viewer') AND NOT revoked AND granted_from<=clock_timestamp() AND clock_timestamp()<granted_to;" if grant_expiry else '')
+            end_grants=("UPDATE security.role_grants SET granted_to=clock_timestamp()+interval '2 seconds' WHERE principal_id=(SELECT principal_id FROM security.identity_bindings WHERE subject='viewer') AND NOT revoked AND granted_from<=clock_timestamp() AND clock_timestamp()<granted_to;" if grant_expiry else '')
             entered="SELECT coalesce(sum(calls),0) FROM pg_stat_xact_user_functions WHERE schemaname='security' AND funcname='observation_visibility_scope';"
             assert query("SET track_functions='all';BEGIN;"+slow+end_grants+bound(token)+denied()+entered+'ROLLBACK;')=='1','The expiry fault did not complete the core read'
         print('PASS token/grant expiry while the core buffers results refuses the complete point read',flush=True)

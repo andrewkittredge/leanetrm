@@ -1,6 +1,6 @@
 """Security/RLS checks in the runner's newly owned disposable cluster only."""
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CAT = '40000000-0000-0000-0000-000000000001'
@@ -27,8 +27,8 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
                                (5,'human','human_interactive',6),(6,'agent','agent_credential',3)]:
         sql.extend([f"INSERT INTO security.principals VALUES ('{principal(n)}','{kind}',true);",
           f"INSERT INTO security.identity_bindings VALUES ('https://identity.invalid','subject_{n}','{principal(n)}','{login}');",
-          f"INSERT INTO security.role_grants VALUES ('{grant(n)}','{principal(n)}','a0000000-0000-0000-0000-{role:012d}',"
-          f"'{TENANT}','{WS}',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day',false);"])
+          (f"INSERT INTO security.role_grants VALUES ('{grant(n)}','{principal(n)}','a0000000-0000-0000-0000-{role:012d}',"
+          f"'{TENANT}','{WS}',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day',false);")])
     sql.extend([
       f"INSERT INTO security.role_grants VALUES ('{grant(30)}','{principal(3)}','a0000000-0000-0000-0000-000000000001','{TENANT}','{WS2}',CURRENT_TIMESTAMP-INTERVAL '1 day',CURRENT_TIMESTAMP+INTERVAL '1 day',false);",
       f"INSERT INTO security.market_catalog_scopes VALUES ('{CAT}','{TENANT}','{WS}');",
@@ -124,7 +124,7 @@ def run_checks(query, reject, connection, wait_for_lock, psql, environment, chil
     query('CREATE ROLE fixture_runtime LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS INHERIT IN ROLE openetrm_runtime;')
     actual_psql=list(psql); actual_psql[actual_psql.index('-U')+1]='fixture_runtime'
     def actual(sql, expected=None):
-        result=subprocess.run(actual_psql,input=sql,env=environment,text=True,capture_output=True,timeout=15)
+        result=subprocess.run(actual_psql,input=sql,env=environment,text=True,capture_output=True,timeout=15, check=False)
         if expected:
             assert result.returncode != 0 and expected+':' in result.stderr,result.stderr
         else:

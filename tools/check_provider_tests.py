@@ -7,9 +7,21 @@ import secrets
 import subprocess
 import time
 from uuid import uuid4
-from assistant_context import ISSUER, Contexts, check_guard, expect, holding, refused, refused_at, state, waiting
+
+from assistant_context import (
+    ISSUER,
+    Contexts,
+    check_guard,
+    expect,
+    holding,
+    refused,
+    refused_at,
+    state,
+    waiting,
+)
 from assistant_prompt_fixture import INSTRUCTION, PROMPT, configure_probe
-from check_model_qualification import command as provider_command, terms
+from check_model_qualification import command as provider_command
+from check_model_qualification import terms
 from check_model_versions import capabilities
 
 MODELS, PROVIDERS = 'settings/ai/models', 'settings/ai/providers'
@@ -222,7 +234,9 @@ def run_checks(query, psql, manifest, environment, admin):
         contexts.runtime(profile, refused(f'PERFORM {open_sql(model, **arguments)};', code))
         return True
 
-    def close(call, outcome="'succeeded'", served="'model-synthetic-tested'", status="'recognized'", counts=usage(1000, 2000, 3000, 4000, 500),
+    recognized_usage = usage(1000, 2000, 3000, 4000, 500)
+
+    def close(call, outcome="'succeeded'", served="'model-synthetic-tested'", status="'recognized'", counts=recognized_usage,
               with_token=None):
         presented = 'NULL' if with_token == 'NULL' else bytea(with_token or token)
         return query('SET SESSION AUTHORIZATION preview_runtime;'

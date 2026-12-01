@@ -1,21 +1,21 @@
 """Populated 0444-to-0445 cash-out upgrade in an owned disposable database (D497)."""
 import argparse
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import time
+from copy import deepcopy
+from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
 from assistant_context import migration_body
+from check_booked_side_programs import capture_context, runtime_query
 from check_reference_editing import main
-from check_booked_side_programs import runtime_query, capture_context
-from preview_fixture import fixture as baseline, trading_fixture, catalogue_fixture, CURRENCY
-
+from preview_fixture import CURRENCY, catalogue_fixture, trading_fixture
+from preview_fixture import fixture as baseline
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,15 +73,15 @@ def checks(query, manifest, dotnet):
                         time.sleep(.1)
                 client = PreviewClient(url)
                 client.bootstrap()
-                client.call('profile', dict(profile='trader'))
+                client.call('profile', {'profile': 'trader'})
                 _, template = request(client)
                 body = deepcopy(template)
                 body['physicalSides'][0].update(deliveryFrom='2021-01-01', deliveryTo='2021-01-05')
                 body['physicalSides'][0].pop('quantityPolicy')
                 body['cashSides'] = []
-                body['imbalanceCashouts'] = [dict(code='balance', profile='daily_index_cashout_v1', side='gas', index='synthetic_entry_daily',
-                    spreadOwedToUs='0', spreadOwedByUs='0', paymentDay=15, statementPolicy='final_statement_balance_v1',
-                    statementBasis='daily_imbalance_v1', accountNetting='net_accounts_v1', calendarPolicy=template['cashSides'][0]['calendarPolicy'])]
+                body['imbalanceCashouts'] = [{'code': 'balance', 'profile': 'daily_index_cashout_v1', 'side': 'gas', 'index': 'synthetic_entry_daily',
+                    'spreadOwedToUs': '0', 'spreadOwedByUs': '0', 'paymentDay': 15, 'statementPolicy': 'final_statement_balance_v1',
+                    'statementBasis': 'daily_imbalance_v1', 'accountNetting': 'net_accounts_v1', 'calendarPolicy': template['cashSides'][0]['calendarPolicy']}]
                 # Book an unstarted term. No new binding-aware stored valuation runs against the predecessor schema.
                 booked = client.call('gas/composition/book', body)
             finally:
@@ -95,9 +95,9 @@ def checks(query, manifest, dotnet):
     # Advance the ordinary knowledge-receipt frontier after the committed booking, as an operating read does.
     # Capturing its explicit business date does not bind the subsequent write to a historical read-only view.
     capture_context(query, manifest, '2021-01-05')
-    legacy = dict(operationId=str(uuid4()), tradeId=trade, expectedRevision=1, sourceSlot=0, month='2021-01-01',
-        paidAt='2021-01-05T01:00:00Z', currency=CURRENCY, amount='200',
-        toUs=[dict(occurrence=0, amount='300')], byUs=[dict(occurrence=1, amount='-100')])
+    legacy = {'operationId': str(uuid4()), 'tradeId': trade, 'expectedRevision': 1, 'sourceSlot': 0, 'month': '2021-01-01',
+        'paidAt': '2021-01-05T01:00:00Z', 'currency': CURRENCY, 'amount': '200',
+        'toUs': [{'occurrence': 0, 'amount': '300'}], 'byUs': [{'occurrence': 1, 'amount': '-100'}]}
     assert 'bindingId' not in legacy
 
     def settle(value):

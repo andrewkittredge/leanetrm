@@ -2,6 +2,7 @@
 import json
 from datetime import datetime
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 
 
@@ -15,7 +16,7 @@ def account(url, login, roles, session=None):
         session = client(url, 'admin')
     else:
         session.call('profile', {'profile': 'admin'})
-    session.call('admin/create', dict(operationId=str(uuid4()), login=login, name='Synthetic ' + login.replace('_', ' '), kind='human', roles=roles))
+    session.call('admin/create', {'operationId': str(uuid4()), 'login': login, 'name': 'Synthetic ' + login.replace('_', ' '), 'kind': 'human', 'roles': roles})
     session.call('profile', {'profile': login})
     return session
 
@@ -38,10 +39,10 @@ def run_checks(url, query, browsers):
     books = sorted(b['id'] for b in catalog['books'])
     unit = next(c['priceUnit'] for c in catalog['contracts'])
     other_unit = {**unit, 'multiplier': '100'}
-    size = lambda u, amount: dict(unit=u, size=amount)
+    size = lambda u, amount: {'unit': u, 'size': amount}
     def save(session, status=200, **terms):
-        body = dict(requestId=str(uuid4()), definitionId=None, expectedVersion=None, name='Gas desk shift', bookIds=books,
-                    preset='held_curves', sizes=[size(unit, '0.01')])
+        body = {'requestId': str(uuid4()), 'definitionId': None, 'expectedVersion': None, 'name': 'Gas desk shift', 'bookIds': books,
+                    'preset': 'held_curves', 'sizes': [size(unit, '0.01')]}
         return session.call('risk/definitions', {**body, **terms}, expected=status)
     def refused(**terms):
         return save(risk, 422, **terms)['code'] == 'risk_definition'
@@ -50,7 +51,7 @@ def run_checks(url, query, browsers):
     saved = save(risk)
     check('a definition is saved with exact books, preset and sizes',
           saved['version'] == 1 and saved['name'] == 'Gas desk shift' and saved['bookIds'] == books and saved['preset'] == 'held_curves'
-          and saved['sizes'] == [dict(unit=unit, size='0.01')] and saved['savedAt'] and other_browser.call('risk/definitions') == [saved])
+          and saved['sizes'] == [{'unit': unit, 'size': '0.01'}] and saved['savedAt'] and other_browser.call('risk/definitions') == [saved])
 
     revised = save(risk, definitionId=saved['definitionId'], expectedVersion=1, name='Gas desk shift, wider', preset='held_contracts',
                    bookIds=books[:1], sizes=[size(unit, '0.02'), size(other_unit, '1.5')])
@@ -137,12 +138,12 @@ def run_now_checks(url, query, run_worker):
     units = {f['unit']: f['priceUnit'] for f in held['factors'] + held['availableFactors']}
     labels = sorted({targets[t]['unit'] for t in held['heldContractTargets']})
     amounts = {label: f'0.{index + 1}' for index, label in enumerate(labels)}
-    size = lambda label, amount: dict(unit=units[label], size=amount)
+    size = lambda label, amount: {'unit': units[label], 'size': amount}
     def save(session, preset, sizes):
-        return session.call('risk/definitions', dict(requestId=str(uuid4()), definitionId=None, expectedVersion=None, name='Held shift',
-                                                     bookIds=books, preset=preset, sizes=sizes))
+        return session.call('risk/definitions', {'requestId': str(uuid4()), 'definitionId': None, 'expectedVersion': None, 'name': 'Held shift',
+                                                     'bookIds': books, 'preset': preset, 'sizes': sizes})
     def run(session, definition, status=200, context=retained, **terms):
-        body = dict(requestId=str(uuid4()), version=definition['version'], context=context)
+        body = {'requestId': str(uuid4()), 'version': definition['version'], 'context': context}
         return session.call(f"risk/definitions/{definition['definitionId']}/run", {**body, **terms}, expected=status)
     jobs = lambda: int(query('SELECT count(*) FROM risk.jobs;'))
     assert len(held['heldContractTargets']) > 16 and len(labels) > 1, 'The risk fixture holds more than sixteen contracts in more than one price unit'
@@ -153,7 +154,7 @@ def run_now_checks(url, query, run_worker):
     first = run(risk, shocked, requestId=request_id)
     bumps = [bump for job in first['jobs'] for bump in json.loads(query(f"SELECT request->'bumps' FROM risk.jobs WHERE id='{job['jobId']}';"))]
     check('run now queues the held targets of the definition\'s books at the retained context',
-          bumps == [dict(factor=targets[t]['factor'], size=amounts[targets[t]['unit']], convention=held['bumpConvention']) for t in held['heldContractTargets']]
+          bumps == [{'factor': targets[t]['factor'], 'size': amounts[targets[t]['unit']], 'convention': held['bumpConvention']} for t in held['heldContractTargets']]
           and first['definitionId'] == shocked['definitionId'] and first['version'] == shocked['version']
           and query(f"SELECT definition_id||'|'||version||'|'||context_id FROM risk.definition_runs WHERE run_id='{first['runId']}';")
           == f"{shocked['definitionId']}|{shocked['version']}|{retained['contextId']}")
@@ -161,7 +162,7 @@ def run_now_checks(url, query, run_worker):
     queued += len(parts)
     check('parts hold at most sixteen bumps and share one run id',
           [p['shocks'] for p in parts] == [len(bumps[i:i + 16]) for i in range(0, len(bumps), 16)]
-          and [p['run'] for p in parts] == [dict(id=first['runId'], part=i + 1, parts=len(parts)) for i in range(len(parts))]
+          and [p['run'] for p in parts] == [{'id': first['runId'], 'part': i + 1, 'parts': len(parts)} for i in range(len(parts))]
           and [job['part'] for job in first['jobs']] == list(range(1, len(parts) + 1)) and jobs() == queued)
     other = save(risk, 'held_curves', [size(label, '0.1') for label in labels])
     retried = run(risk, shocked, requestId=request_id)
@@ -175,7 +176,7 @@ def run_now_checks(url, query, run_worker):
     check('every catalog target states its exact price unit, the same as the factor it shocks',
           all('priceUnit' in t for t in held['scenarioTargets'])
           and all(units[t['unit']] == t['priceUnit'] for t in held['scenarioTargets'] if t['unit'] in units)
-          and run(risk, save(risk, 'held_contracts', [dict(unit=u, size='0.1') for u in {json.dumps(u, sort_keys=True): u for u in by_target}.values()]))['jobs'])
+          and run(risk, save(risk, 'held_contracts', [{'unit': u, 'size': '0.1'} for u in {json.dumps(u, sort_keys=True): u for u in by_target}.values()]))['jobs'])
     queued = jobs()
 
     refusal = run(risk, save(risk, 'held_contracts', [size(labels[0], '0.1')]), 422)
@@ -229,7 +230,7 @@ def run_now_checks(url, query, run_worker):
           and shown['run']['parts'] == parts and [p['run']['part'] for p in parts] == list(range(1, len(parts) + 1))
           and all(p['state'] == 'completed' and p['result']['factors'] for p in parts)
           and shown['newer'] is None and shown['incomplete'] is None and first['runId'] not in json.dumps(shown)
-          and shown['definition'] == dict(name=shocked['name'], version=shocked['version'])
+          and shown['definition'] == {'name': shocked['name'], 'version': shocked['version']}
           and latest(risk, shocked, retained)['state'] == 'none')
 
     failing = save(risk, 'held_curves', [size(label, '0.1') for label in labels])
@@ -239,8 +240,8 @@ def run_now_checks(url, query, run_worker):
     nothing = latest(risk, failing, at(risk, '2020-12-18')[0])
     check('a definition whose only run did not complete shows no run and names the incomplete one',
           nothing['state'] == 'none' and 'run' not in nothing and nothing['newer'] is None
-          and nothing['incomplete'] == dict(runId=failed['runId'], valuationAt=valued('2020-12-18'), failedParts=[1])
-          and nothing['definition'] == dict(name=failing['name'], version=failing['version']))
+          and nothing['incomplete'] == {'runId': failed['runId'], 'valuationAt': valued('2020-12-18'), 'failedParts': [1]}
+          and nothing['definition'] == {'name': failing['name'], 'version': failing['version']})
 
     daily = save(risk, 'held_curves', [size(label, '0.1') for label in labels])
     on15 = ran(risk, daily, '2020-12-15'); drain()
@@ -254,7 +255,7 @@ def run_now_checks(url, query, run_worker):
     hidden = latest(risk, daily, before17)
     check('a newer completed run beyond the selected effective time is stated',
           earlier['state'] == 'newer_available' and earlier['run']['runId'] == on15
-          and earlier['newer'] == dict(runId=on16, valuationAt=valued('2020-12-16'))
+          and earlier['newer'] == {'runId': on16, 'valuationAt': valued('2020-12-16')}
           and hidden['state'] == 'earlier_close' and hidden['run']['runId'] == on15 and hidden['newer'] is None and on16 not in json.dumps(hidden))
     check('a run valued at the selected close is the latest; one valued at an earlier close says so',
           latest(risk, daily, at(risk, '2020-12-16')[0])['state'] == 'latest' and past['run']['valuationAt'] < valued('2020-12-16'))
@@ -275,15 +276,15 @@ def run_now_checks(url, query, run_worker):
     after_cancel = latest(risk, daily, at(risk, '2020-12-17')[0])
     check('a run with a failed or cancelled part is not completed',
           after_cancel['run']['runId'] == on17
-          and after_cancel['incomplete'] == dict(runId=cancelled['runId'], valuationAt=valued('2020-12-17'), failedParts=[1]))
+          and after_cancel['incomplete'] == {'runId': cancelled['runId'], 'valuationAt': valued('2020-12-17'), 'failedParts': [1]})
 
     again = ran(risk, daily, '2020-12-17'); drain()
     tie = latest(risk, daily, at(risk, '2020-12-17')[0], 409)
     check('two completed runs at the same valuation time are refused, each named by its version, valuation and known time from its receipts',
           tie['code'] == 'risk_run_tie' and [{k: r[k] for k in ('runId', 'version', 'valuationAt')} for r in tie['runs']]
-          == [dict(runId=r, version=daily['version'], valuationAt=valued('2020-12-17')) for r in (on17, again)]
+          == [{'runId': r, 'version': daily['version'], 'valuationAt': valued('2020-12-17')} for r in (on17, again)]
           and [datetime.fromisoformat(r['knownAt']) for r in tie['runs']] == [known(on17), known(again)] and known(on17) < known(again)
-          and tie['definition'] == dict(name=daily['name'], version=daily['version']))
+          and tie['definition'] == {'name': daily['name'], 'version': daily['version']})
     chosen = [latest(risk, daily, at(risk, '2020-12-17')[0], runId=r) for r in (on17, again)]
     check('one of the tied runs, chosen explicitly, is shown as chosen; nothing else can be chosen',
           [c['state'] for c in chosen] == ['chosen', 'chosen'] and [c['run']['runId'] for c in chosen] == [on17, again]

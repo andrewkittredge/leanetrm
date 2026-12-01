@@ -3,6 +3,7 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
+
 def checks(query,manifest,state):
     catalog,tenant,workspace=(manifest[key] for key in ('catalogId','tenantId','workspaceId'))
     issuer=manifest['identityIssuer'];account=state['account'];at=state['at'];loan=state['loan'];failures=[]
@@ -20,18 +21,18 @@ def checks(query,manifest,state):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{operation or uuid4()}','{action}','{account}',{literal(body)},'{at}','{context or capture()}',"
             +(f"'{policy}',1" if policy else 'NULL,NULL')+",false)::text;",profile))
     def evidence(key,kind,quantity,when,revision):
-        return record('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,
-            evidence='Synthetic accepted quantity source snapshot',expectedRevision=revision))['id']
+        return record('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,
+            'evidence': 'Synthetic accepted quantity source snapshot','expectedRevision': revision})['id']
     def revise_uses(changes):
         current=source();uses={row['id']:row for row in current['consumptions']}
-        body=dict(loanId=loan['id'],expectedRevision=current['loan']['expectedRevision'],stockExpectedRevision=current['stock']['financialRevision'],
-            returnExpectedRevision=current['return']['financialRevision'],quantity=current['loan']['quantity'],
-            titleEvidenceId=current['loan']['title_evidence_id'],agreementEvidenceId=current['loan']['agreement_evidence_id'],
-            sourceAllocation='preserve_unallocated_source_quantity_v1',feeDisposition='retain_fixed_fee_memberships_v1',
-            consumptions=[dict(consumptionId=identity,expectedRevision=uses[identity]['financialRevision'],lotId=uses[identity]['lot_id'],quantity=quantity,
-                evidenceId=selected_evidence,reservationId=uses[identity]['reservation_id'],retracted=False,sourceAllocation='preserve_unallocated_source_quantity_v1')
+        body={'loanId': loan['id'],'expectedRevision': current['loan']['expectedRevision'],'stockExpectedRevision': current['stock']['financialRevision'],
+            'returnExpectedRevision': current['return']['financialRevision'],'quantity': current['loan']['quantity'],
+            'titleEvidenceId': current['loan']['title_evidence_id'],'agreementEvidenceId': current['loan']['agreement_evidence_id'],
+            'sourceAllocation': 'preserve_unallocated_source_quantity_v1','feeDisposition': 'retain_fixed_fee_memberships_v1',
+            'consumptions': [{'consumptionId': identity,'expectedRevision': uses[identity]['financialRevision'],'lotId': uses[identity]['lot_id'],'quantity': quantity,
+                'evidenceId': selected_evidence,'reservationId': uses[identity]['reservation_id'],'retracted': False,'sourceAllocation': 'preserve_unallocated_source_quantity_v1'}
                 for identity,quantity,selected_evidence in changes],
-            evidence='Synthetic complete current financial use correction')
+            'evidence': 'Synthetic complete current financial use correction'}
         result=json.loads(call(f"SELECT security.reconcile_gas_loan_quantities('{catalog}','{uuid4()}','{account}',{literal(body)},'{at}','{capture()}','{state['policy']}',1,false)::text;"))
         quantities={row['consumptionId']:Decimal(row['currentQuantity']) for row in result['consumptions']}
         assert result['changed'] and quantities=={identity:Decimal(quantity) for identity,quantity,_ in changes}
@@ -39,7 +40,7 @@ def checks(query,manifest,state):
     def revise(identity,quantity,selected_evidence):
         return revise_uses([(identity,quantity,selected_evidence)])[identity]
     def original(action,use,loan_id=None):
-        value=dict(lotId=use['lot_id'],evidenceId=use['evidence_id'],quantity=use['quantity'],reservationId=use['reservation_id'],effectiveAt=use['effective_at'].replace('+00:00','Z'))
+        value={'lotId': use['lot_id'],'evidenceId': use['evidence_id'],'quantity': use['quantity'],'reservationId': use['reservation_id'],'effectiveAt': use['effective_at'].replace('+00:00','Z')}
         if loan_id is not None:value['loanId']=loan_id
         return value
     def counts():
@@ -71,12 +72,12 @@ def checks(query,manifest,state):
         assert record('dispatch',body_b,state['dispatchPolicy'],operation=operation,context=operation_context)==first
     # A signed loss source uses magnitude for capacity; its accepted quantity
     # snapshot still has a positive consumed amount.
-    policy=str(uuid4());policy_body=dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.owned.loss',mode='manual',
-        fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    policy=str(uuid4());policy_body={'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.owned.loss','mode': 'manual',
+        'fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(policy_body)});")
-    record('bind_policy',dict(action='gas.owned.loss',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+    record('bind_policy',{'action': 'gas.owned.loss','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
     loss_at='2020-12-20T13:00:00Z';loss_a=evidence('synthetic_origin_loss','physical_loss','-0.125',loss_at,0)
-    loss=record('loss',dict(lotId=loan['stockId'],evidenceId=loss_a,quantity='0.125',reservationId=None,effectiveAt=loss_at),policy)['id']
+    loss=record('loss',{'lotId': loan['stockId'],'evidenceId': loss_a,'quantity': '0.125','reservationId': None,'effectiveAt': loss_at},policy)['id']
     loss_b=evidence('synthetic_origin_loss','physical_loss','-0.0625',loss_at,1)
     loss_use=revise(loss,'0.0625',loss_b)
     acknowledged('loss',original('loss',loss_use),policy,loss,2,2,'0.0625','current_signed_loss')
@@ -93,12 +94,12 @@ def checks(query,manifest,state):
     # through explicit corrections, while retaining every capacity/source check.
     common_at='2020-12-20T14:00:00Z'
     common_a=evidence('synthetic_ambiguous_origin','physical_delivery','0.25',common_at,0)
-    common_body=dict(lotId=loan['stockId'],evidenceId=common_a,quantity='0.125',reservationId=None,effectiveAt=common_at)
+    common_body={'lotId': loan['stockId'],'evidenceId': common_a,'quantity': '0.125','reservationId': None,'effectiveAt': common_at}
     common_first=record('dispatch',common_body,state['dispatchPolicy'])['id']
-    common_b=record('evidence',dict(sourceKey='synthetic_ambiguous_origin',kind='physical_delivery',quantity='0.25',occurredAt=common_at,
-        evidence='Synthetic successor evidence for exact retained partial allocations',expectedRevision=1))['id']
+    common_b=record('evidence',{'sourceKey': 'synthetic_ambiguous_origin','kind': 'physical_delivery','quantity': '0.25','occurredAt': common_at,
+        'evidence': 'Synthetic successor evidence for exact retained partial allocations','expectedRevision': 1})['id']
     revise(common_first,'0.125',common_b)
-    second=record('dispatch',common_body|dict(quantity='0.0625',evidenceId=common_b),state['dispatchPolicy'])['id']
+    second=record('dispatch',common_body|{'quantity': '0.0625','evidenceId': common_b},state['dispatchPolicy'])['id']
     assert second!=common_first,'Distinct partial allocations must retain independent native identities.'
     # Keep the original .0625 unallocated while both accepted uses become .125.
     common_c=evidence('synthetic_ambiguous_origin','physical_delivery','0.3125',common_at,2)
@@ -122,7 +123,7 @@ def checks(query,manifest,state):
             f"FROM security.role_grants WHERE principal_id='{actor}';")
         other=record('dispatch',body_b,state['dispatchPolicy'],profile=profile)
         assert other['id']==use['id'] and not other['changed'] and other['currentFinancialRevision']==3
-        for changed,who in [(body_b,profile),(body_b|dict(quantity='0.03125'),'trader')]:
+        for changed,who in [(body_b,profile),(body_b|{'quantity': '0.03125'},'trader')]:
             try:record('dispatch',changed,state['dispatchPolicy'],operation=operation,profile=who,context=operation_context)
             except RuntimeError as error:assert 'gas_owned_conflict' in str(error),str(error)
             else:raise AssertionError('A financial acknowledgement accepted another actor or changed exact operation payload.')

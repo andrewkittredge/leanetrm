@@ -1,10 +1,11 @@
 """Synthetic daily delivery facts and independently specified selection oracles."""
 from copy import deepcopy
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from native_read_transport import select_context_inputs
+from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
-from native_read_transport import select_context_inputs
 
 
 def assert_batch_equivalence(query,manifest,trade,context,at,include_history=True):
@@ -129,8 +130,9 @@ def run_checks(url,query=None,manifest=None):
     c.call('profile',{'profile':'risk'});c.call('gas/quantities/record',command('scheduled','980'),expected=403)
     c.call('profile',{'profile':'viewer'});c.call('gas/quantities/history',{'context':after,'tradeId':booked['tradeId']},expected=403);c.call('gas/quantities/read',{'context':after,'tradeId':booked['tradeId'],'selectionPolicy':'operational_projection_v1'},expected=403)
     if query:
-        from check_booked_side_programs import runtime_query
         import json
+
+        from check_booked_side_programs import runtime_query
         invalid=command('confirmed','980');encoded=json.dumps(invalid).replace("'","''")
         runtime_query(query,manifest,select_context_inputs(manifest['catalogId'],prebooking)+f"DO $$BEGIN BEGIN PERFORM security.record_gas_daily_quantity('{manifest['catalogId']}','{encoded}'::jsonb,'2021-01-15T08:00:00Z','{prebooking['contextId']}');RAISE EXCEPTION 'prebooking_context_accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'gas_quantity_context' THEN RAISE;END IF;END;END$$;")
         tables=['gas_delivery_obligations','gas_quantity_series','gas_quantity_revisions']

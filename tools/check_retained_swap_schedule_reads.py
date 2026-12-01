@@ -1,13 +1,14 @@
 """Guard the source-preserving retained scheduled-swap read upgrade on stock PostgreSQL."""
-from check_reference_editing import main
-from synthetic_side_calendars import all_dates_policy
-from assistant_context import migration_body
 import json
 import os
-from pathlib import Path
 import subprocess
 from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
+
+from assistant_context import migration_body
+from check_reference_editing import main
+from synthetic_side_calendars import all_dates_policy
 
 PERIODS=('indexed_whole_term_swap_period_input','whole_term_swap_period_input','contract_observation_evidence')
 
@@ -104,8 +105,8 @@ def checks(query,manifest):
 
 
 def child_visibility_checks(query,manifest,prepared=False):
-    from preview_fixture import catalogue_fixture,trading_fixture,trade_booking
     from check_index_fixings import RULE
+    from preview_fixture import catalogue_fixture, trade_booking, trading_fixture
     catalog,tenant,workspace=(manifest[k]for k in('catalogId','tenantId','workspaceId'))
     if not prepared:
         query(trading_fixture(catalog))
@@ -113,22 +114,22 @@ def child_visibility_checks(query,manifest,prepared=False):
         query(catalogue_fixture(manifest,'https://preview.invalid'))
     quantity=query(f"SELECT quantity_code FROM ref_data.quote_specifications WHERE(catalog_id,revision_id,code)="
         f"('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','test_gas_outright');")
-    specification=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code=quantity)
+    specification={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': quantity}
     periods=[('2021-01-01','2021-02-01','100','3'),('2021-02-01','2021-03-01','200','4')]
     def side(fixed):
-        return dict(calendarPolicy=all_dates_policy(observation=not fixed),basis='period_total',quantity=specification,amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,
-            periods=[dict(amount=amount,fixed=dict(price=price,currency='usd',deliveryFrom=start,deliveryTo=end,paymentSchedule=RULE)if fixed else None,
-                floating=None if fixed else dict(settlement=dict(mode='curve_target',index=None,projectionPolicy=None),curve='base_forward',index='test_price',currency='usd',
-                    deliveryFrom=start,deliveryTo=end,paymentSchedule=RULE,resetFrequency='monthly',averagingMethod='none',spread='0'))for start,end,amount,price in periods])
+        return {'calendarPolicy': all_dates_policy(observation=not fixed),'basis': 'period_total','quantity': specification,'amount': None,'allocation': None,'priceApplication': 'period_average_times_quantity_v1','power': None,
+            'periods': [{'amount': amount,'fixed': {'price': price,'currency': 'usd','deliveryFrom': start,'deliveryTo': end,'paymentSchedule': RULE}if fixed else None,
+                'floating': None if fixed else {'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None},'curve': 'base_forward','index': 'test_price','currency': 'usd',
+                    'deliveryFrom': start,'deliveryTo': end,'paymentSchedule': RULE,'resetFrequency': 'monthly','averagingMethod': 'none','spread': '0'}}for start,end,amount,price in periods]}
     snapshot=str(uuid4())
     booking=dict(operationId=str(uuid4()),snapshotId=snapshot,knowledgeMode='current',convention='independent_side_financial_swap_v2',
         bookId='d1000000-0000-0000-0000-000000000001',definitionRevisionId=manifest['revisionId'],commodity='test_gas',swapType='scheduled_financial_swap',
         quantity=None,fixed=None,floating=None,firstFloating=None,fixedCoefficient=None,firstCoefficient='-1',discounting=False,
-        scheduled=dict(implementation='whole_term_scheduled_financial_swap_v1',first=side(True),second=side(False)),**trade_booking())
+        scheduled={'implementation': 'whole_term_scheduled_financial_swap_v1','first': side(True),'second': side(False)},**trade_booking())
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'synthetic-retained-swap.json'
-    packet.write_text(json.dumps(dict(host=host,manifest=manifest,snapshotId=snapshot,booking=booking)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'host': host,'manifest': manifest,'snapshotId': snapshot,'booking': booking}));packet.chmod(0o600)
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-swap-native',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90)
+        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90, check=False)
     assert result.returncode==0,result.stdout+result.stderr
     booked=json.loads(next(line.split(' ',1)[1]for line in result.stdout.splitlines()if line.startswith('LIFECYCLE_SWAP_BOOKED ')))
     actual=projection_parity(query,manifest,'2020-12-18T16:00:00Z',require_observations=False)

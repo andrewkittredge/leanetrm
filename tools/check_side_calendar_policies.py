@@ -3,24 +3,25 @@ import copy
 import hashlib
 import json
 from uuid import uuid4
+
 from authority_wait import lock_holder
 from check_reference_editing import main
 
 
 def calendar_terms(reference, revision, code='test_utc_every_day', publication=None):
     # Independently specified published fixture, not a database-generated oracle.
-    calendar = dict(contract='captured_calendar_definition_v1', Exceptions=[], From='2020-01-01',
-                    Key=['reference', ['reference_revision', reference, revision], code],
-                    To='2100-01-01', WeekendMask=0)
+    calendar = {'contract': 'captured_calendar_definition_v1', 'Exceptions': [], 'From': '2020-01-01',
+                    'Key': ['reference', ['reference_revision', reference, revision], code],
+                    'To': '2100-01-01', 'WeekendMask': 0}
     canonical = json.dumps(calendar, separators=(',', ':'))
-    binding = dict(contract='side_calendar_binding_v1', Applicable=True, Calendar=calendar,
-                   DefinitionDigest=hashlib.sha256(canonical.encode()).hexdigest(), Publication=publication)
-    absent = dict(contract='side_calendar_binding_v1', Applicable=False, Calendar=None, DefinitionDigest=None, Publication=None)
-    policy = dict(contract='side_calendar_policy_v1', Delivery=binding, Observation=absent,
-                  Payment=binding, PaymentTiming='utc_payment_day_v1')
-    key = dict(revision=dict(catalogId=reference, revisionId=revision), code=code)
-    requested = dict(implementation='side_calendar_policy_v1', delivery=dict(applicable=True, calendar=key),
-                     observation=dict(applicable=False, calendar=None), payment=dict(applicable=True, calendar=key))
+    binding = {'contract': 'side_calendar_binding_v1', 'Applicable': True, 'Calendar': calendar,
+                   'DefinitionDigest': hashlib.sha256(canonical.encode()).hexdigest(), 'Publication': publication}
+    absent = {'contract': 'side_calendar_binding_v1', 'Applicable': False, 'Calendar': None, 'DefinitionDigest': None, 'Publication': None}
+    policy = {'contract': 'side_calendar_policy_v1', 'Delivery': binding, 'Observation': absent,
+                  'Payment': binding, 'PaymentTiming': 'utc_payment_day_v1'}
+    key = {'revision': {'catalogId': reference, 'revisionId': revision}, 'code': code}
+    requested = {'implementation': 'side_calendar_policy_v1', 'delivery': {'applicable': True, 'calendar': key},
+                     'observation': {'applicable': False, 'calendar': None}, 'payment': {'applicable': True, 'calendar': key}}
     return policy, requested
 
 
@@ -76,12 +77,12 @@ def run_checks(query, manifest):
     query('DROP FUNCTION security.synthetic_calendar_proof(uuid,uuid,jsonb);')
     policy, requested = calendar_terms(reference, revision, publication=captured['publication'])
     def begin(captured, selected, request=None, envelope=None):
-        identity = dict(contract='synthetic_calendar_admission_v1', CalendarPolicy=captured)
-        header = dict(family='fixed', definitionRevisionId=manifest['revisionId'], referenceCatalogId=reference,
-                      referenceRevisionId=revision, economicIdentity=json.dumps(identity, separators=(',', ':')),
-                      pricingBindingIdentity='', schemaVersion='side_schedule_blocks_v2', generatorVersion='whole_term_side_blocks_v3',
-                      manifest='c'*64, rowCount=1, edgeCount=0, bindingCount=0, rootCount=1, portCount=0, gridCount=0)
-        command = envelope if envelope is not None else dict(fixed=dict(calendarPolicy=selected))
+        identity = {'contract': 'synthetic_calendar_admission_v1', 'CalendarPolicy': captured}
+        header = {'family': 'fixed', 'definitionRevisionId': manifest['revisionId'], 'referenceCatalogId': reference,
+                      'referenceRevisionId': revision, 'economicIdentity': json.dumps(identity, separators=(',', ':')),
+                      'pricingBindingIdentity': '', 'schemaVersion': 'side_schedule_blocks_v2', 'generatorVersion': 'whole_term_side_blocks_v3',
+                      'manifest': 'c'*64, 'rowCount': 1, 'edgeCount': 0, 'bindingCount': 0, 'rootCount': 1, 'portCount': 0, 'gridCount': 0}
+        command = envelope if envelope is not None else {'fixed': {'calendarPolicy': selected}}
         return f"SELECT security.begin_side_schedule('{catalog}','{request or uuid4()}',0,{literal(command)},'BookTrade',NULL,NULL,{literal(header)});"
     def rejected(statement, code):
         runtime(f"DO $$BEGIN BEGIN {statement.replace('SELECT ', 'PERFORM ')} RAISE EXCEPTION 'accepted invalid calendar';"
@@ -105,13 +106,13 @@ def run_checks(query, manifest):
     frozen=f"SELECT security.use_market_context('{catalog}','{pricing_context}');"
     cold_read=json.loads(runtime(frozen+f"SELECT security.read_side_calendar('{reference}','{cold_revision}','synthetic_days');"))
     assert cold_read['publication']['CatalogId']==cold_catalog, 'An independent authorized source committed before the cutoff must work on its first read.'
-    late_catalog,late_revision=cold_source('synthetic_late_calendar')
+    _late_catalog,late_revision=cold_source('synthetic_late_calendar')
     rejected(frozen+f"SELECT security.read_side_calendar('{reference}','{late_revision}','synthetic_days');",'calendar_reference')
     assert query(no_contexts)=='t'
     # Admission can wait behind publication. Current authority must still exist
     # after that wait, and failed certification must not leave a receipt.
-    from threading import Thread
     import time
+    from threading import Thread
     expiry_catalog,expiry_revision=cold_source('synthetic_calendar_expiry')
     grants=json.loads(query("SELECT json_agg(json_build_object('id',g.id,'until',g.granted_to)) FROM security.role_grants g JOIN security.identity_bindings b ON b.principal_id=g.principal_id WHERE b.issuer='https://preview.invalid' AND b.subject='trader';"))
     ids=','.join("'"+g['id']+"'" for g in grants)
@@ -191,8 +192,8 @@ def run_checks(query, manifest):
       REVOKE ALL ON FUNCTION security.synthetic_payment_date(jsonb,date,date,jsonb) FROM PUBLIC;
       GRANT EXECUTE ON FUNCTION security.synthetic_payment_date(jsonb,date,date,jsonb) TO preview_runtime;""")
     _, payment_policy=calendar_terms(reference,independent_revision,'synthetic_six_day')
-    payment_rule=dict(frequency='monthly',rule='days_after_period_end',days=2,dayOfMonth=None,dayBasis='business_days',
-                      shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    payment_rule={'frequency': 'monthly','rule': 'days_after_period_end','days': 2,'dayOfMonth': None,'dayBasis': 'business_days',
+                      'shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     def native_date(rule, starts='2026-12-01', ends='2027-01-01'):
         return runtime(later+f"SELECT security.synthetic_payment_date({literal(payment_policy)},'{starts}','{ends}',{literal(rule)});")
     assert native_date(payment_rule)=='2027-01-04', 'A reopened Saturday counts and a closed Sunday does not.'
@@ -214,8 +215,8 @@ def run_checks(query, manifest):
       ALTER FUNCTION security.synthetic_fixed_period(uuid,uuid,uuid,jsonb,timestamptz) OWNER TO openetrm_security_owner;
       REVOKE ALL ON FUNCTION security.synthetic_fixed_period(uuid,uuid,uuid,jsonb,timestamptz) FROM PUBLIC;
       GRANT EXECUTE ON FUNCTION security.synthetic_fixed_period(uuid,uuid,uuid,jsonb,timestamptz) TO preview_runtime;""")
-    period=dict(price='3',currency='usd',deliveryFrom='2026-12-01',deliveryTo='2027-01-01',paymentAt=None,
-                paymentSchedule={**payment_rule,'days':1,'dayBasis':'calendar_days'},calendarPolicy=payment_policy)
+    period={'price': '3','currency': 'usd','deliveryFrom': '2026-12-01','deliveryTo': '2027-01-01','paymentAt': None,
+                'paymentSchedule': {**payment_rule,'days':1,'dayBasis':'calendar_days'},'calendarPolicy': payment_policy}
     def native_period(body):
         return f"SELECT security.synthetic_fixed_period('{catalog}','{reference}','{revision}',{literal(body)},'2027-01-01T23:00:00Z');"
     assert json.loads(runtime(later+native_period(period)))['paymentAt'].startswith('2027-01-01T00:00:00'), 'Same-day unpaid cash survives native admission after midnight.'
@@ -238,7 +239,7 @@ def run_checks(query, manifest):
     changed = copy.deepcopy(policy); changed['PaymentTiming'] = None
     rejected(begin(changed, requested), 'side_calendar_policy')
     inactive = {**policy, **{purpose:copy.deepcopy(policy['Observation']) for purpose in ('Delivery','Payment')}, 'PaymentTiming':None}
-    inactive_request = dict(implementation='side_calendar_policy_v1', **{purpose:dict(applicable=False,calendar=None) for purpose in ('delivery','observation','payment')})
+    inactive_request = dict(implementation='side_calendar_policy_v1', **{purpose:{'applicable': False,'calendar': None} for purpose in ('delivery','observation','payment')})
     rejected(begin(inactive, inactive_request), 'side_calendar_applicability')
     changed = copy.deepcopy(requested); changed['payment']['calendar']['code'] = 'test_business'
     rejected(begin(policy, changed), 'side_calendar_conflict')
@@ -247,8 +248,8 @@ def run_checks(query, manifest):
     command = begin(policy, requested, str(uuid4()))
     schedule = runtime(command)
     assert runtime(command) == schedule, 'A retry must reuse the same retained schedule.'
-    scheduled_envelope=dict(schema='scheduled_financial_swap_booking_v1',body=dict(scheduled=dict(first=dict(calendarPolicy=requested))),
-                            valuation='2021-01-01T00:00:00Z',booking={})
+    scheduled_envelope={'schema': 'scheduled_financial_swap_booking_v1','body': {'scheduled': {'first': {'calendarPolicy': requested}}},
+                            'valuation': '2021-01-01T00:00:00Z','booking': {}}
     assert runtime(begin(policy,requested,envelope=scheduled_envelope)), 'A scheduled command retains its whole-Side policy through its original typed envelope.'
 
     assert runtime("SET LOCAL DateStyle='SQL, DMY';" + command) == schedule, 'Calendar identity must not depend on the caller date format.'
@@ -309,10 +310,10 @@ def run_checks(query, manifest):
     assert query("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='openetrm_runtime' AND table_name='side_calendar_bindings' AND privilege_type IN('INSERT','UPDATE','DELETE');") == '0'
     uncovered = runtime(begin(policy, requested).replace('synthetic_calendar_admission_v1', 'synthetic_calendar_coverage_v1'))
     unit_code = query(f"SELECT quantity_code FROM ref_data.quote_specifications WHERE(catalog_id,revision_id,code)=('{reference}','{revision}','test_gas_outright');")
-    row = dict(ordinal=0,key='synthetic_quantity',role='source',operation='quantity_literal',version=1,outputKind='quantity',
-               unit=dict(revision=dict(catalogId=reference,revisionId=revision),code=unit_code),
-               deliveryFrom='2100-01-01',deliveryTo='2100-01-02',valueAt='2100-01-03T00:00:00Z',paymentOrdinal=0,
-               parameters=dict(numerator='1',denominator='1'))
+    row = {'ordinal': 0,'key': 'synthetic_quantity','role': 'source','operation': 'quantity_literal','version': 1,'outputKind': 'quantity',
+               'unit': {'revision': {'catalogId': reference,'revisionId': revision},'code': unit_code},
+               'deliveryFrom': '2100-01-01','deliveryTo': '2100-01-02','valueAt': '2100-01-03T00:00:00Z','paymentOrdinal': 0,
+               'parameters': {'numerator': '1','denominator': '1'}}
     operation = query(f"SELECT request_id FROM trading.side_schedules WHERE id='{uncovered}';")
     runtime(f"SELECT security.append_side_schedule_rows('{catalog}','{operation}','{uncovered}',{literal([row])});")
     rejected(f"SELECT security.seal_side_schedule('{catalog}','{operation}','{uncovered}','{'c'*64}');", 'calendar_coverage')

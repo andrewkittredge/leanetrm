@@ -1,8 +1,10 @@
 """Independent behavior oracles for an owned exchange-futures example."""
 from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import futures_brokers_sql, futures_brokers
+from preview_fixture import futures_brokers, futures_brokers_sql
+
 
 def run_checks(url,query=None,manifest=None):
     base=PreviewClient(url);base.bootstrap();base.call('profile',{'profile':'trader'})

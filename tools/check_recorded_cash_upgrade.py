@@ -1,9 +1,10 @@
 """Recorded-cash migration over existing native option bookings in an owned PG18 cluster."""
 import json
 from uuid import uuid4
+
 from check_reference_editing import main
-from exchange_fixture import fixture,remap
-from preview_fixture import catalogue_fixture,trade_booking
+from exchange_fixture import fixture, remap
+from preview_fixture import catalogue_fixture, trade_booking
 
 
 def qualification():

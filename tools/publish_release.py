@@ -3,9 +3,9 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 from release_bundle import COMMIT, REPOSITORY, require
 
@@ -23,7 +23,7 @@ def main():
     require(artifact.is_file() and args.attestation.is_file(), 'attested release outputs are missing')
     shutil.copyfile(args.attestation, attestation)
     tag = 'deploy-' + commit
-    result = subprocess.run(['gh', 'api', 'repos/' + repository + '/releases/tags/' + tag], text=True, capture_output=True)
+    result = subprocess.run(['gh', 'api', 'repos/' + repository + '/releases/tags/' + tag], text=True, capture_output=True, check=False)
     if result.returncode:
         require('HTTP 404' in result.stderr, 'could not resolve existing release')
         notes = args.directory / 'notes.txt'
@@ -34,9 +34,9 @@ def main():
         release = json.loads(result.stdout)
         require(release['tag_name'] == tag and release['target_commitish'] == commit
                 and release['author']['login'] == 'github-actions[bot]', 'existing release ownership/source mismatch')
-        require(set(asset['name'] for asset in release['assets']) <= {artifact.name, attestation.name}, 'unexpected existing release asset')
+        require({asset['name'] for asset in release['assets']} <= {artifact.name, attestation.name}, 'unexpected existing release asset')
         if not release['draft']:
-            require(set(asset['name'] for asset in release['assets']) == {artifact.name, attestation.name}, 'published release is incomplete')
+            require({asset['name'] for asset in release['assets']} == {artifact.name, attestation.name}, 'published release is incomplete')
             print('Existing immutable release retained.'); return
     subprocess.run(['gh', 'release', 'upload', tag, str(artifact), str(attestation), '--repo', repository, '--clobber'], check=True)
     subprocess.run(['gh', 'release', 'edit', tag, '--repo', repository, '--draft=false'], check=True)

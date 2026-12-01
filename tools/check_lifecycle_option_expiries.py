@@ -1,13 +1,13 @@
 """Native shared option expiry on explicit synthetic historical series and facts."""
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_lifecycle_option_scheduling import fixture as task_fixture
+from check_reference_editing import main
 from lifecycle_option_client import LifecycleOptionClient
 from preview_fixture import catalogue_fixture, futures_brokers_sql
 
@@ -113,8 +113,8 @@ def checks(query,manifest):
         enrolled.enroll(booked['tradeId']);rights.append((booked,outcome,future,strike))
     at=query(f"SELECT to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM ref_data.futures_option_series WHERE(catalog_id,revision_id,code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','synthetic_expiry_call_itm');")
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','{at[:10]}',NULL);")
-    def request(booked,context):return dict(operationId=str(uuid4()),context=dict(contextId=context,asOf=at,businessDate=at[:10]),target=enrolled.targets[booked['tradeId']],action='option.expiry',
-        policyId=enrolled.policies['option.expiry'],policyRevision=1,automatic=False,previewHash='0'*64,selection=dict(evidenceId=booked['tradeId'],lots=None,expectedEventVersion=0,profileRevision=1))
+    def request(booked,context):return {'operationId': str(uuid4()),'context': {'contextId': context,'asOf': at,'businessDate': at[:10]},'target': enrolled.targets[booked['tradeId']],'action': 'option.expiry',
+        'policyId': enrolled.policies['option.expiry'],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,'selection': {'evidenceId': booked['tradeId'],'lots': None,'expectedEventVersion': 0,'profileRevision': 1}}
     before=capture();missing=request(rights[0][0],before)
     try:call(f"SELECT lifecycle.option_proposal('{catalog}',{lit(missing)});")
     except RuntimeError as error:assert 'option_expiry_settlement_missing' in str(error),str(error)
@@ -139,9 +139,9 @@ def checks(query,manifest):
 
     unprocessed=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_expiry_call_itm',1,0.1,'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;"))
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'unprocessed-option-expiry.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,tradeId=unprocessed['tradeId'],bookId=book,contextId=capture(),at=at)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'tradeId': unprocessed['tradeId'],'bookId': book,'contextId': capture(),'at': at}));packet.chmod(0o600)
     checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-option-expiry-read',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
     print(checked.stdout.strip(),flush=True)
     assert query(f"SELECT count(*) FROM trading.futures_option_events WHERE(catalog_id,trade_id)=('{catalog}','{unprocessed['tradeId']}');")=='0'
@@ -154,9 +154,9 @@ def checks(query,manifest):
         enrolled.enroll(booked['tradeId']);return booked
     def instruction(booked,action,version=0,at='2026-10-16T16:00:00Z'):
         selected=call(f"SELECT security.resolve_operation_context('{catalog}','2026-10-16',NULL);")
-        return dict(operationId=str(uuid4()),context=dict(contextId=selected,asOf=at,businessDate='2026-10-16'),target=enrolled.targets[booked['tradeId']],
-            action=action,policyId=enrolled.policies[action],policyRevision=1,automatic=False,previewHash='0'*64,
-            selection=dict(evidenceId=str(uuid4()),lots=None,expectedEventVersion=version,profileRevision=1))
+        return {'operationId': str(uuid4()),'context': {'contextId': selected,'asOf': at,'businessDate': '2026-10-16'},'target': enrolled.targets[booked['tradeId']],
+            'action': action,'policyId': enrolled.policies[action],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,
+            'selection': {'evidenceId': str(uuid4()),'lots': None,'expectedEventVersion': version,'profileRevision': 1}}
     def refused(body,code):
         try:call(f"SELECT lifecycle.option_proposal('{catalog}',{lit(body)});")
         except RuntimeError as error:assert code in str(error),str(error)
@@ -197,14 +197,14 @@ def checks(query,manifest):
         query(f"BEGIN;SELECT pg_advisory_xact_lock(730849102);INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
             +"INSERT INTO trading.futures_option_events(catalog_id,id,trade_id,trade_revision,request_id,kind,lots,remaining_lots,business_at,actor_id,request,publication_order,effective_at) "
             +f"SELECT r.catalog_id,'{instruction_id}',r.trade_id,r.revision,'{operation}','{kind}',NULL,2,'2026-10-16T16:00:00Z',r.actor_id,"
-            +lit(dict(implementation='synthetic_accepted_historical_instruction_v1',instruction=kind))+f",(SELECT max(publication_order)FROM trading.publications WHERE catalog_id='{catalog}'),'2026-10-16T16:00:00Z' FROM trading.futures_option_trade_revisions r WHERE(r.catalog_id,r.trade_id,r.revision)=('{catalog}','{booked['tradeId']}',1);COMMIT;")
+            +lit({'implementation': 'synthetic_accepted_historical_instruction_v1','instruction': kind})+f",(SELECT max(publication_order)FROM trading.publications WHERE catalog_id='{catalog}'),'2026-10-16T16:00:00Z' FROM trading.futures_option_trade_revisions r WHERE(r.catalog_id,r.trade_id,r.revision)=('{catalog}','{booked['tradeId']}',1);COMMIT;")
         before_finance=json.loads(query(f"SELECT jsonb_build_array((SELECT count(*)FROM trading.trades WHERE catalog_id='{catalog}'),(SELECT count(*)FROM settlement_data.futures_margin_adoptions WHERE catalog_id='{catalog}'));"))
         body=request(booked,capture());body['selection']['expectedEventVersion']=1
         proposal=json.loads(call(f"SELECT lifecycle.option_proposal('{catalog}',{lit(body)})::text;"));assert proposal['details']['decision']==outcome
         body['previewHash']=proposal['hash'];result=json.loads(call(f"SELECT lifecycle.execute_option_action('{catalog}',{lit(body)})::text;"))
         assert result['outcome']==outcome and (result['futuresTradeId']is not None)==future
         assert query(f"SELECT instruction_id FROM trading.futures_option_events WHERE(catalog_id,id)=('{catalog}','{result['eventId']}');")==instruction_id
-        adopted=query(f"SELECT trim_scale(r.lots)::text||'|'||trim_scale(r.execution_price)::text||'|'||m.implementation||'|'||"
+        adopted=query("SELECT trim_scale(r.lots)::text||'|'||trim_scale(r.execution_price)::text||'|'||m.implementation||'|'||"
             +"((a.policy_id,a.policy_revision,a.publication_order)=(p.margin_policy_id,p.margin_policy_revision,e.publication_order))::text "
             +"FROM trading.futures_option_events e JOIN trading.trade_revisions r ON(r.catalog_id,r.trade_id,r.revision)=(e.catalog_id,e.futures_trade_id,1) "
             +"JOIN settlement_data.futures_margin_adoptions a ON(a.catalog_id,a.trade_id,a.binding_id)=(r.catalog_id,r.trade_id,r.binding_id) "
@@ -221,9 +221,9 @@ def checks(query,manifest):
     enrolled.enroll(window['tradeId'])
     for clock,code in [('2026-10-16T13:00:00Z','lifecycle_option_trade'),('2026-10-17T16:00:00Z','option_calendar'),('2026-10-28T16:00:00Z','option_exercise_window')]:
         selected=call(f"SELECT security.resolve_operation_context('{catalog}','{clock[:10]}',NULL);")
-        body=dict(operationId=str(uuid4()),context=dict(contextId=selected,asOf=clock,businessDate=clock[:10]),target=enrolled.targets[window['tradeId']],
-            action='option.exercise',policyId=enrolled.policies['option.exercise'],policyRevision=1,automatic=False,previewHash='0'*64,
-            selection=dict(evidenceId=str(uuid4()),lots='1',expectedEventVersion=0,profileRevision=1))
+        body={'operationId': str(uuid4()),'context': {'contextId': selected,'asOf': clock,'businessDate': clock[:10]},'target': enrolled.targets[window['tradeId']],
+            'action': 'option.exercise','policyId': enrolled.policies['option.exercise'],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,
+            'selection': {'evidenceId': str(uuid4()),'lots': '1','expectedEventVersion': 0,'profileRevision': 1}}
         refused(body,code)
     assert query(f"SELECT count(*)FROM trading.futures_option_events WHERE(catalog_id,trade_id)=('{catalog}','{window['tradeId']}');")=='0'
     print('PASS genuine exercise windows: pre-execution, non-trading calendar day and after-expiry requests refuse without recording an event',flush=True)

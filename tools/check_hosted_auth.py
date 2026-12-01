@@ -1,7 +1,7 @@
 """Local-account contracts exercised only inside the caller's disposable database."""
-from uuid import uuid4
-from concurrent.futures import ThreadPoolExecutor
 import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 
 def run_checks(query, manifest):
@@ -17,7 +17,7 @@ def run_checks(query, manifest):
     def auth(sql):
         return query('SET SESSION AUTHORIZATION preview_authenticator;' + sql)
     assert auth(f"SELECT security.claim_hosted_invitation('{invite}','synthetic_login','Synthetic human','private_hash_v1',15,(security.invitation_access_policy('{invite}')->>'revisionId')::uuid);") == account
-    assert auth(f"SELECT count(*) FROM security.hosted_login_lookup('synthetic_login');") == '1'
+    assert auth("SELECT count(*) FROM security.hosted_login_lookup('synthetic_login');") == '1'
     assert auth(f"SELECT security.claim_hosted_invitation('{invite}','attacker','Different human','replaced_hash',15,(security.invitation_access_policy('{invite}')->>'revisionId')::uuid) IS NULL;") == 't'
     assert query(f"SELECT password_hash='private_hash_v1' FROM security.hosted_accounts WHERE principal_id='{account}';") == 't'
     assert auth(f"SELECT security.finish_hosted_login('{account}',1,'wrong_hash',true,'{'f'*64}') IS NULL;") == 't'

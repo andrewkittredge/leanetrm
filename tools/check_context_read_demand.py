@@ -1,7 +1,8 @@
 """Native context application and close calendar must not enumerate unrelated observations."""
-from preview_client import PreviewClient
-from close_session_fixture import grant
 from uuid import uuid4
+
+from close_session_fixture import grant
+from preview_client import PreviewClient
 
 
 def run_checks(url,query,manifest):

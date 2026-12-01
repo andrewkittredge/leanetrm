@@ -2,9 +2,9 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 from uuid import uuid4
 
+from authority_wait import lock_holder
 from gas_transport_financial_fixture import literal
 
 
@@ -29,9 +29,9 @@ def accepted_expiry(f, closed, rejected):
     finally:
         f.at = previous_at
     # A newer policy is not a replacement for the exact accepted policy pin.
-    f.call(f"SELECT lifecycle.save_policy('{f.catalog}',{literal(dict(operationId=str(uuid4()), policyId=body['policyId'],
-        expectedRevision=body['policyRevision'], action='gas.transport_financial.expire', mode='review',
-        fromAt='2020-01-01T00:00:00Z', untilAt='2022-01-01T00:00:00Z', implementation='explicit_lifecycle_action_policy_v1'))});")
+    f.call(f"SELECT lifecycle.save_policy('{f.catalog}',{literal({'operationId': str(uuid4()), 'policyId': body['policyId'],
+        'expectedRevision': body['policyRevision'], 'action': 'gas.transport_financial.expire', 'mode': 'review',
+        'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z', 'implementation': 'explicit_lifecycle_action_policy_v1'})});")
     counts = lambda: f.query(f"SELECT jsonb_build_array((SELECT count(*) FROM trading.publications WHERE catalog_id='{f.catalog}'),"
         f"(SELECT count(*) FROM trading.gas_transport_financial_states WHERE catalog_id='{f.catalog}'),"
         f"(SELECT count(*) FROM trading.gas_transport_financial_commands WHERE catalog_id='{f.catalog}'));")

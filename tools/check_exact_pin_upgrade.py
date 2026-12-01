@@ -1,5 +1,6 @@
 """Exact observation reader predecessor and policy guards in an owned database."""
 import re
+
 from assistant_context import check_guard, migration_body
 
 

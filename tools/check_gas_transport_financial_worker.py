@@ -1,15 +1,16 @@
 """Qualify selected financial Transport PRICE with the real retained worker."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 from uuid import uuid4
 
+from check_gas_park_loan_worker import differences
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
-from check_gas_park_loan_worker import differences
-from gas_transport_financial_fixture import FinancialTransportFixture, fixture
+from gas_park_loan_fixture import fixture
+from gas_transport_financial_fixture import FinancialTransportFixture
 from gas_transport_financial_managed import _publication_heads
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,13 +45,13 @@ def checks(query, manifest):
     connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=15;Maximum Pool Size=2')
     connection.chmod(0o600)
     config = directory / 'financial-price-worker.json'
-    config.write_text(json.dumps(dict(connectionFile=str(connection), leaseSeconds=30, pollSeconds=1, timeoutSeconds=60)))
+    config.write_text(json.dumps({'connectionFile': str(connection), 'leaseSeconds': 30, 'pollSeconds': 1, 'timeoutSeconds': 60}))
     config.chmod(0o600)
 
     def managed(path, verify=False):
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.Checks.dll'),
             '--gas-transport-financial-worker-verify' if verify else '--gas-transport-financial-worker-submit', str(path)],
-            cwd=ROOT, capture_output=True, text=True, timeout=120)
+            cwd=ROOT, capture_output=True, text=True, timeout=120, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         print(result.stdout.strip(), flush=True)
@@ -59,11 +60,11 @@ def checks(query, manifest):
     def submit(booked, book, label, expected):
         source = f.read_financial(booked['tradeId'])
         mark = source['mark']
-        packet = dict(host=str(directory), manifest=manifest, contextId=f.capture(), asOf=f.valuation_at,
-            bookId=book, tradeId=booked['tradeId'], observationIds=[mark['observationId'], *f.rate_observations[f.valuation_at]],
-            curveContracts={mark['curveCode']: [mark['contractId']]}, pricingPolicy='base', bumpSize='1',
-            expectedBase=expected[0], expectedUp=expected[1], expectedDown=expected[2],
-            expectedCurrency=dict(catalogId=f.reference, revisionId=f.valuation_reference, code='usd'), checkpoint=label)
+        packet = {'host': str(directory), 'manifest': manifest, 'contextId': f.capture(), 'asOf': f.valuation_at,
+            'bookId': book, 'tradeId': booked['tradeId'], 'observationIds': [mark['observationId'], *f.rate_observations[f.valuation_at]],
+            'curveContracts': {mark['curveCode']: [mark['contractId']]}, 'pricingPolicy': 'base', 'bumpSize': '1',
+            'expectedBase': expected[0], 'expectedUp': expected[1], 'expectedDown': expected[2],
+            'expectedCurrency': {'catalogId': f.reference, 'revisionId': f.valuation_reference, 'code': 'usd'}, 'checkpoint': label}
         path = directory / (label + '.json')
         path.write_text(json.dumps(packet)); path.chmod(0o600)
         before = _publication_heads(f)
@@ -112,10 +113,10 @@ def checks(query, manifest):
     def run(path, saved):
         before = _publication_heads(f)
         result = subprocess.run([dotnet, str(frozen / 'OpenEtrm.Api.dll'), '--risk-worker', 'once'], cwd=ROOT,
-            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90)
+            env={**os.environ, 'OPENETRM_RISK_WORKER_CONFIG': str(config)}, capture_output=True, text=True, timeout=90, check=False)
         actual = json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
-        assert result.returncode == 0 and actual['state'] == 'completed' and actual['result'] == saved['report'], dict(
-            state=actual['state'], error=actual['error'], differences=differences(saved['report'], actual['result'])[:12], diagnostics=result.stdout + result.stderr)
+        assert result.returncode == 0 and actual['state'] == 'completed' and actual['result'] == saved['report'], {
+            'state': actual['state'], 'error': actual['error'], 'differences': differences(saved['report'], actual['result'])[:12], 'diagnostics': result.stdout + result.stderr}
         managed(path, True)
         assert _publication_heads(f) == before, 'A retained financial PRICE job published a financial, market or operating effect.'
 

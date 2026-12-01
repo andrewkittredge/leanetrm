@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import shlex
 import shutil
@@ -12,13 +11,14 @@ import socket
 import subprocess
 import tempfile
 import time
-from urllib.request import urlopen
+from pathlib import Path
 from urllib.parse import urlencode
+from urllib.request import urlopen
 from uuid import uuid4
 
+from check_risk_jobs_db import provision_worker
 from owned_process import stop_owned_group
 from preview_client import PreviewClient, initial_frame
-from check_risk_jobs_db import provision_worker
 from preview_fixture import fixture, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,9 +53,9 @@ def seed_dashboard(url, query, run_worker):
     held = risk.call('portfolio/risk/catalog', {'context': retained, 'bookIds': books, 'portfolioIds': []})
     targets = {t['id']: t for t in held['scenarioTargets']}
     units = {json.dumps(targets[t]['priceUnit'], sort_keys=True): targets[t]['priceUnit'] for t in held['heldContractTargets']}
-    definition = risk.call('risk/definitions', dict(requestId=str(uuid4()), definitionId=None, expectedVersion=None, name='Synthetic benchmark delta',
-                                                    bookIds=books, preset='held_contracts', sizes=[dict(unit=unit, size='0.5') for unit in units.values()]))
-    queued = risk.call(f"risk/definitions/{definition['definitionId']}/run", dict(requestId=str(uuid4()), version=definition['version'], context=retained))
+    definition = risk.call('risk/definitions', {'requestId': str(uuid4()), 'definitionId': None, 'expectedVersion': None, 'name': 'Synthetic benchmark delta',
+                                                    'bookIds': books, 'preset': 'held_contracts', 'sizes': [{'unit': unit, 'size': '0.5'} for unit in units.values()]})
+    queued = risk.call(f"risk/definitions/{definition['definitionId']}/run", {'requestId': str(uuid4()), 'version': definition['version'], 'context': retained})
     for _ in range(len(queued['jobs'])+5):
         if query("SELECT count(*) FROM risk.jobs WHERE state IN('queued','running')") == '0':
             break
@@ -65,10 +65,10 @@ def seed_dashboard(url, query, run_worker):
     curves = [c['code'] for c in risk.call('workspace/navigation')['curves'] if c['marketType'] != 'rates'][:12]
     chart = risk.call('market/curve-shapes', {'snapshotId': frame['id'], 'curves': ['local_power']})['curves'][0]
     def widget(kind, config, y, h):
-        return dict(id=str(uuid4()), kind=kind, config=config, board=dict(x=0, y=y, w=12, h=h), morning=dict(section='prices_positions', order=y))
+        return {'id': str(uuid4()), 'kind': kind, 'config': config, 'board': {'x': 0, 'y': y, 'w': 12, 'h': h}, 'morning': {'section': 'prices_positions', 'order': y}}
     widgets = [widget('latest_levels', {'curves': curves}, 0, 4), widget('price_chart', {'curve': 'local_power', 'contractId': chart['front']['contractId']}, 4, 6),
                widget('positions', {'definitionId': definition['definitionId']}, 10, 6)]
-    risk.call('dashboard/layout', dict(requestId=str(uuid4()), expectedVersion=None, layout=dict(version=1, arrangement='board', widgets=widgets)))
+    risk.call('dashboard/layout', {'requestId': str(uuid4()), 'expectedVersion': None, 'layout': {'version': 1, 'arrangement': 'board', 'widgets': widgets}})
     return {'widgets': {w['kind']: 1 for w in widgets}, 'levelCurves': len(curves), 'definitions': 1, 'definitionBooks': len(books),
             'definitionPriceUnits': len(units), 'heldContractTargets': len(held['heldContractTargets']), 'completedRuns': 1, 'runParts': len(queued['jobs'])}
 
@@ -311,15 +311,15 @@ def main():
             if process is not None:
                 try:
                     stop_owned_group(process)
-                except Exception:
+                except Exception:  # noqa: BLE001 - the harness records any failure and reports it
                     cleanup_ok = False
         if log is not None:
             log.close()
         if attempted:
-            status = subprocess.run([str(bins['pg_ctl']), '-D', str(data), 'status'], env=env, capture_output=True)
+            status = subprocess.run([str(bins['pg_ctl']), '-D', str(data), 'status'], env=env, capture_output=True, check=False)
             if status.returncode == 0:
                 subprocess.run([str(bins['pg_ctl']), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'], env=env, capture_output=True, timeout=20, check=True)
-            status = subprocess.run([str(bins['pg_ctl']), '-D', str(data), 'status'], env=env, capture_output=True)
+            status = subprocess.run([str(bins['pg_ctl']), '-D', str(data), 'status'], env=env, capture_output=True, check=False)
             stopped = status.returncode == 3
         if cleanup_ok and (not attempted or stopped):
             shutil.rmtree(temporary)

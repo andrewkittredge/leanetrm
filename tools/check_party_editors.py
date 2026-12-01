@@ -1,5 +1,6 @@
 """Versioned party editing against a newly owned synthetic workspace."""
 from uuid import uuid4
+
 from preview_client import PreviewClient
 from preview_fixture import futures_brokers
 
@@ -17,8 +18,8 @@ def run_checks(url):
     unicode_name = '\U0001f50c' * 80
     unicode_parties = {}
     for kind in ('legal_entity', 'counterparty'):
-        request = dict(operationId=str(uuid4()), kind=kind, id=None, expectedRevision=None,
-                       code='unicode_'+kind, name=unicode_name, effectiveAt='2020-12-18T12:00:00Z')
+        request = {'operationId': str(uuid4()), 'kind': kind, 'id': None, 'expectedRevision': None,
+                       'code': 'unicode_'+kind, 'name': unicode_name, 'effectiveAt': '2020-12-18T12:00:00Z'}
         saved = editor.call('parties/save', request)
         assert saved['name'] == unicode_name
         listed = editor.call('parties/catalog', {**context, 'kind': kind})['versions']
@@ -45,9 +46,9 @@ def run_checks(url):
         assert result['state']['booking']['counterparty'] == unicode_name
     print('PASS party names: 80 Unicode scalars survive save, read, booking and retained trade materialization; 81 reject', flush=True)
     for kind in ('legal_entity', 'counterparty'):
-        body = dict(operationId=str(uuid4()), kind=kind, id=None, expectedRevision=None,
-                    code='synthetic_'+kind, name='Synthetic editor '+kind,
-                    effectiveAt='2020-12-18T12:00:00Z')
+        body = {'operationId': str(uuid4()), 'kind': kind, 'id': None, 'expectedRevision': None,
+                    'code': 'synthetic_'+kind, 'name': 'Synthetic editor '+kind,
+                    'effectiveAt': '2020-12-18T12:00:00Z'}
         saved = editor.call('parties/save', body)
         assert saved['revision'] == 1 and saved == editor.call('parties/save', body)
         before_edit = editor.call('parties/catalog', {**context, 'kind': kind})['context']

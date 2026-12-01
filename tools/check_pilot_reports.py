@@ -1,9 +1,10 @@
 """Immutable generated-close reports, exercised only by the owned EOD fixture."""
-from preview_client import PreviewClient
-from uuid import uuid4
 import subprocess
 import time
-from datetime import date,timedelta
+from datetime import date, timedelta
+from uuid import uuid4
+
+from preview_client import PreviewClient
 
 
 def _token(query,manifest,profile):

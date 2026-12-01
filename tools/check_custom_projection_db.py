@@ -1,6 +1,7 @@
 """Typed projection retention checks for an owned, disposable preview database."""
 import json
 from uuid import uuid4
+
 from synthetic_schedule_stage import copy_stage
 from typed_recipe_fixture import author_token, draft_recipe, publish_recipe
 

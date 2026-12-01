@@ -6,10 +6,10 @@ import json
 from datetime import datetime
 from fractions import Fraction
 from uuid import uuid4
-from preview_client import PreviewClient, initial_frame
-from preview_fixture import gas_purchase, held_gas_measures, trade_booking, RCAT, RREV
-from synthetic_side_calendars import side_calendar_policy
 
+from preview_client import PreviewClient, initial_frame
+from preview_fixture import RCAT, RREV, gas_purchase, held_gas_measures, trade_booking
+from synthetic_side_calendars import side_calendar_policy
 
 # The side kind each booked composition role is drawn as (GasTicket's role map).
 ROLE_KIND={'physical':'physical','consideration':'cash','fee':'fee'}
@@ -127,7 +127,7 @@ def run_checks(url,query,manifest):
     assert description['product']=='physical_gas' and description['version']==1,description['product']
     c.call('tickets/description',{'context':context,'product':'power'},expected=422)
     p=next(p for p in cat['locations'] if p['deliveryPoint']=='synthetic_gas_point_a')
-    reference=dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day')
+    reference={'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'}
     cash=lambda code,role,direction,price:{'code':code,'role':role,'share':'1','direction':direction,'source':'physical','stage':'delivery','price':price,'tariffCode':None,'paymentAt':'2021-02-05T00:00:00Z','calendarPolicy':side_calendar_policy(reference,delivery=True,observation=False,payment=True)}
     body={**context,**trade_booking(),'operationId':str(uuid4()),'bookId':cat['books'][0]['id'],'definitionRevisionId':p['definitionRevisionId'],
           'gasSetupId':cat['gasSetupId'],'discounting':False,'profile':'fixed_gas_composition_v1',

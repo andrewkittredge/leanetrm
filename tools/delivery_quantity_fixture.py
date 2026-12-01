@@ -1,5 +1,5 @@
 """A synthetic monthly 3.20 location mark that stays live through delivery."""
-from preview_fixture import CAT,REV,R,M,identity
+from preview_fixture import CAT, REV, M, R, identity
 
 POINT='synthetic_quantity_point'
 CURVE='synthetic_quantity_location'

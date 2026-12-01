@@ -1,8 +1,9 @@
 """Owned synthetic live outputs with an expired, explicitly frozen upstream future."""
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
+
 from close_session_fixture import draft, grant, publish
 from preview_client import PreviewClient
 from preview_fixture import CAT, REV, R, identity
@@ -24,7 +25,7 @@ def prepare(reference,market,manifest):
     market=market.replace(edge,edge.replace('require_live','freeze_final_future'))
     observation=(f"INSERT INTO market_data.observations VALUES ('{CAT}','{FINAL}','{REV}','{identity('9',101)}',{R},"
                  f"'fixture','synthetic_expired_future_final','1','final_contract_settlement','final',"
-                 f"'2020-12-16T15:30:00Z','{datetime.now(timezone.utc).isoformat()}',3.25,NULL);")
+                 f"'2020-12-16T15:30:00Z','{datetime.now(UTC).isoformat()}',3.25,NULL);")
     market=market.rsplit('COMMIT;',1)[0]+observation+'\nCOMMIT;\n'
     manifest=deepcopy(manifest)
     for frame in manifest['frames']:

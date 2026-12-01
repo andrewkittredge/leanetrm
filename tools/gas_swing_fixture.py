@@ -1,13 +1,15 @@
 """Synthetic native point curves for the bounded gas swing route checks."""
+import itertools
+
 from delivery_quantity_fixture import add_fixture as location
-from preview_fixture import M,R,identity
+from preview_fixture import M, R, identity
 
 
 def add_fixture(reference,market,security,manifest):
     monthly = (('2021-01-01','2021-02-01'),('2021-02-01','2021-03-01'))
     daily = (('2021-01-31','2021-02-01'),('2021-02-01','2021-02-02'),('2021-02-02','2021-02-03'))
     period_starts = [f'{2021+i//12:04d}-{i%12+1:02d}-01' for i in range(41)]
-    long_months = tuple(zip(period_starts,period_starts[1:]))
+    long_months = tuple(itertools.pairwise(period_starts))
     curves = [
         ('synthetic_swing_long',187000,'3.10',long_months,555),
         ('synthetic_swing',95820,'3.10',monthly,555),
@@ -35,12 +37,12 @@ def add_workload(reference, market, security, manifest):
     starts = [f'2041-{month:02d}-01' for month in range(1,13)] + ['2042-01-01']
     reference,market,security,manifest=location(reference,market,security,manifest,
         price=['2.95','3.05']*6,prefix='synthetic_swing_workload',number=195000,
-        curve_name='Synthetic swing monthly forwards',start_minute=0,months=tuple(zip(starts,starts[1:])))
+        curve_name='Synthetic swing monthly forwards',start_minute=0,months=tuple(itertools.pairwise(starts)))
     # The physical Side requires the exact monthly fixing-series definition, including for
     # future observations. The workload only consumes its quoted forward before delivery.
     fixings=[f"""INSERT INTO market_data.index_fixing_observations VALUES({M},'test_price','{begin}','{end}',{R},
         'test_gas_outright','{identity('9',195000+i)}','fixture','{end}T12:00:00Z','published_index_observations_v1');"""
-        for i,(begin,end) in enumerate(zip(starts,starts[1:]))]
+        for i,(begin,end) in enumerate(itertools.pairwise(starts))]
     market=market.replace('UPDATE market_data.revisions SET','\n'.join(fixings)+'\nUPDATE market_data.revisions SET',1)
     observed=next(frame for frame in manifest['frames'] if frame['at']=='2020-12-18T16:00:00Z')
     for at in ('2040-12-31T12:00:00Z','2041-01-02T12:00:00Z'):

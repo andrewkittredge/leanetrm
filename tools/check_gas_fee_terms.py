@@ -2,8 +2,9 @@
 import json
 from decimal import Decimal
 from uuid import uuid4
-from check_reference_editing import main
+
 from check_gas_owned_holdings import checks as baseline
+from check_reference_editing import main
 from preview_fixture import fixture as native_fixture
 
 
@@ -42,20 +43,20 @@ def checks(query,manifest,after_amendments=None):
     source=read(fee['loan_id'])
     assert source['implementation']=='gas_fixed_loan_fee_terms_source_v1'
     assert source['loanId']==fee['loan_id'] and source['accountId']==account
-    assert source['terms']['revision']==1 and Decimal(source['terms']['amount'])==Decimal('-2')
+    assert source['terms']['revision']==1 and Decimal(source['terms']['amount'])==Decimal(-2)
     assert source['terms']['dueAt'].startswith('2020-12-21T12:00:00')
     assert len(source['payments'])==2 and Decimal(source['currentPaid'])==Decimal('-0.5')
     def record(action,body,policy=None,revision=None):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
             +(f"'{policy}',{revision}" if policy else 'NULL,NULL')+",false)::text;"))
     when='2020-12-20T15:00:00Z'
-    def evidence(key,kind):return record('evidence',dict(sourceKey=key,kind=kind,quantity='1',occurredAt=when,
-        evidence='Synthetic independently observed zero-fee loan',expectedRevision=0))['id']
+    def evidence(key,kind):return record('evidence',{'sourceKey': key,'kind': kind,'quantity': '1','occurredAt': when,
+        'evidence': 'Synthetic independently observed zero-fee loan','expectedRevision': 0})['id']
     title=evidence('synthetic_zero_fee_title','title_receipt');agreement=evidence('synthetic_zero_fee_agreement','loan_agreement')
     policy=json.loads(query(f"SELECT to_jsonb(p) FROM trading.gas_owned_action_bindings p WHERE(p.catalog_id,p.account_id,p.action)=('{catalog}','{account}','gas.loan.borrow') ORDER BY revision DESC LIMIT 1;"))
-    zero=record('borrow',dict(agreementId=agreement,evidenceId=title,quantity='1',titleAt=when,availableAt=when,returnAt='2020-12-22T12:00:00Z',
-        returnMarkCurve='future',returnMarkContractId='50000000-0000-0000-0000-000000000001',carrying='nominal_mark_v1',
-        feeAmount='0',feeDueAt=None,lenderId=fee['lenderId'],lenderRevision=fee['lenderRevision']),policy['policy_id'],policy['policy_revision'])
+    zero=record('borrow',{'agreementId': agreement,'evidenceId': title,'quantity': '1','titleAt': when,'availableAt': when,'returnAt': '2020-12-22T12:00:00Z',
+        'returnMarkCurve': 'future','returnMarkContractId': '50000000-0000-0000-0000-000000000001','carrying': 'nominal_mark_v1',
+        'feeAmount': '0','feeDueAt': None,'lenderId': fee['lenderId'],'lenderRevision': fee['lenderRevision']},policy['policy_id'],policy['policy_revision'])
     no_fee=read(zero['id'])
     assert no_fee['terms']['revision']==1 and Decimal(no_fee['terms']['amount'])==0 and no_fee['terms']['dueAt'] is None
     assert no_fee['rootFee'] is None and no_fee['payments']==[] and Decimal(no_fee['currentPaid'])==0

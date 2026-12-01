@@ -1,14 +1,19 @@
 """Exact published synthetic fixings: full, partial, missing, wrong and unpublished actual observations."""
-from synthetic_side_calendars import all_dates_policy
-from datetime import datetime, timezone
-from fractions import Fraction as F
 import json
+from datetime import UTC, datetime
+from fractions import Fraction as F
 from uuid import UUID, uuid4
-from preview_client import PreviewClient
-from preview_fixture import CAT, R, RCAT, REV, RREV, identity, trade_booking
-from swap_fixture import REVISION
-from check_trading_pin_reads import legacy_trading_reads, trading_context, trading_workspace
+
+from check_trading_pin_reads import (
+    legacy_trading_reads,
+    trading_context,
+    trading_workspace,
+)
 from close_session_fixture import record
+from preview_client import PreviewClient
+from preview_fixture import CAT, RCAT, REV, RREV, R, identity, trade_booking
+from swap_fixture import REVISION
+from synthetic_side_calendars import all_dates_policy
 
 CONVENTION='independent_side_financial_swap_v2'
 RULE={'frequency':'monthly','rule':'days_after_period_end','days':46,'dayOfMonth':None,
@@ -29,7 +34,7 @@ def prepare(reference, market, manifest):
     assert marker in market
     source=(f"INSERT INTO ref_data.sources (catalog_id,revision_id,code,kind,locator,retrieved_at,license_reference,distribution_review) "
             f"VALUES ({R},'fixture_alternate','synthetic','synthetic:alternate-fixing-source-v1','2021-01-01 00:00:00+00','Project-authored synthetic fixture','redistributable');")
-    now=datetime.now(timezone.utc).isoformat()
+    now=datetime.now(UTC).isoformat()
     def observation(oid,series,value,observed='2020-12-31 12:00:00+00',source='fixture',role='index_fixing',state='final'):
         return (f"INSERT INTO market_data.observations VALUES ('{CAT}','{oid}','{REV}','{series}',{R},'{source}','check_{oid[-7:]}','1',"
                 f"'{role}','{state}','{observed}','{now}',{value},NULL);")

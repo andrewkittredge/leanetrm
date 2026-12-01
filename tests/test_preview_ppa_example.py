@@ -1,12 +1,13 @@
 """Interactive PPA example selection is explicit and loads the real fixture."""
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import run_preview
+
 
 class PpaExampleTests(unittest.TestCase):
     def test_explicit_ppa_example_reaches_startup_without_running_checks(self):
@@ -15,9 +16,8 @@ class PpaExampleTests(unittest.TestCase):
              patch('check_standalone.main'), patch.object(Path, 'is_file', return_value=True), \
              patch('scheduler_fixture.stale_worker_assemblies', return_value=[]), \
              patch.object(run_preview.signal, 'signal'), \
-             patch.object(run_preview.subprocess, 'run', side_effect=RuntimeError('startup reached')):
-            with self.assertRaisesRegex(RuntimeError, 'startup reached'):
-                run_preview.main()
+             patch.object(run_preview.subprocess, 'run', side_effect=RuntimeError('startup reached')), self.assertRaisesRegex(RuntimeError, 'startup reached'):
+            run_preview.main()
 
 if __name__ == '__main__':
     unittest.main()

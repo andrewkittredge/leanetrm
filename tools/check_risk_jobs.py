@@ -1,6 +1,7 @@
 """Durable risk HTTP checks against the caller's newly owned synthetic preview."""
-from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
 from close_session_fixture import record
 
 

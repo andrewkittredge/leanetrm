@@ -1,13 +1,14 @@
 """Native risk reader scope over actual synthetic physical and option holdings."""
 import json
 from uuid import uuid4
-from check_reference_editing import main
-from check_futures_physical_delivery import fixture, checks as physical_checks
-from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
-from check_risk_jobs_db import provision_worker
-from role_fixture import hold_without, person
-from preview_fixture import futures_brokers_sql
 
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture
+from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from check_reference_editing import main
+from check_risk_jobs_db import provision_worker
+from preview_fixture import futures_brokers_sql
+from role_fixture import hold_without, person
 
 original_needs_gas=None
 
@@ -59,46 +60,46 @@ def checks(query, manifest):
     option_terms=json.loads(query(f"SELECT jsonb_build_object('series',s.code,'contract',c.id,'expiry',to_char(c.expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')) FROM ref_data.futures_option_series s JOIN market_data.contracts c ON(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code)=(s.catalog_id,s.revision_id,s.underlying_series_code) JOIN market_data.contracts o ON(o.catalog_id,o.revision_id,o.kind,o.futures_option_series_code)=(c.catalog_id,c.revision_id,'future_option',s.code) WHERE(c.catalog_id,c.revision_id,s.product_code,s.option_right)=('{catalog}','{manifest['revisionId']}','nymex_on','call') ORDER BY s.expiry_at,s.strike LIMIT 1;"))
     series=option_terms['series']
     existing=json.loads(query(f"SELECT jsonb_build_object('accountId',g.account_id,'actionPolicyId',g.action_policy_id,'actionPolicyRevision',g.action_policy_revision) FROM trading.gas_futures_delivery_terms g JOIN settlement_data.futures_margin_policies p ON(p.catalog_id,p.delivery_profile_id,p.delivery_profile_revision)=(g.catalog_id,g.profile_id,g.profile_revision) WHERE(p.catalog_id,p.id,p.revision)=('{catalog}','{policy}',{held['revision']});"))
-    option_delivery=dict(id=str(uuid4()),name='Synthetic option delivery',implementation='gas_future_physical_delivery_v1',definitionRevisionId=manifest['revisionId'],
-        contractId=option_terms['contract'],accountId=existing['accountId'],fromAt='2026-12-01T00:00:00Z',toAt='2027-01-01T00:00:00Z',cashDueAt='2027-01-02T12:00:00Z',
-        carrying='currency_curve_v1',principalIncrement='0.01',principalTie='to_even',principalScope='delivery_cumulative_principal_total_v1',correctionDuePolicy='contractual_principal_due_v1',
-        actionPolicyId=existing['actionPolicyId'],actionPolicyRevision=existing['actionPolicyRevision'])
-    option_policy=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=option_terms['contract'],settlementCurve='nymex_ng',
-        referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',
-        opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',
-        implementation='dated_futures_margin_policy_v2',delivery=dict(id=option_delivery['id'],revision=1),
-        occurrences=[dict(id=str(uuid4()),at=option_terms['expiry'],dueAt=option_terms['expiry'],phase='final')])
-    user(f"SELECT settlement_data.save_futures_delivery_profile('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=at,profile=option_delivery))});",'trader')
-    user(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=at,policy=option_policy))});",'editor')
+    option_delivery={'id': str(uuid4()),'name': 'Synthetic option delivery','implementation': 'gas_future_physical_delivery_v1','definitionRevisionId': manifest['revisionId'],
+        'contractId': option_terms['contract'],'accountId': existing['accountId'],'fromAt': '2026-12-01T00:00:00Z','toAt': '2027-01-01T00:00:00Z','cashDueAt': '2027-01-02T12:00:00Z',
+        'carrying': 'currency_curve_v1','principalIncrement': '0.01','principalTie': 'to_even','principalScope': 'delivery_cumulative_principal_total_v1','correctionDuePolicy': 'contractual_principal_due_v1',
+        'actionPolicyId': existing['actionPolicyId'],'actionPolicyRevision': existing['actionPolicyRevision']}
+    option_policy={'id': str(uuid4()),'definitionRevisionId': manifest['revisionId'],'contractId': option_terms['contract'],'settlementCurve': 'nymex_ng',
+        'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'currency': 'usd','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z',
+        'opening': 'include_opening_instant','increment': '0.01','tie': 'to_even','stage': 'payment_total','roundingScope': 'held_binding_difference_payment_total_v1',
+        'implementation': 'dated_futures_margin_policy_v2','delivery': {'id': option_delivery['id'],'revision': 1},
+        'occurrences': [{'id': str(uuid4()),'at': option_terms['expiry'],'dueAt': option_terms['expiry'],'phase': 'final'}]}
+    user(f"SELECT settlement_data.save_futures_delivery_profile('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': at,'profile': option_delivery})});",'trader')
+    user(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': at,'policy': option_policy})});",'editor')
     option=json.loads(user(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','{series}',2,0.1,'2026-10-19',"
         f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(parties)},'{futures_brokers_sql(parties)}'::jsonb)::text;",'trader'))
-    action=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='manual',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    action={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.expiry','mode': 'manual',
+        'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     user(f"SELECT lifecycle.save_policy('{catalog}',{literal(action)});",'trader')
-    profile=dict(operationId=str(uuid4()),tradeId=option['tradeId'],action='option.expiry',expectedRevision=0,
-        policyId=action['policyId'],policyRevision=1,marginPolicyId=option_policy['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng')
+    profile={'operationId': str(uuid4()),'tradeId': option['tradeId'],'action': 'option.expiry','expectedRevision': 0,
+        'policyId': action['policyId'],'policyRevision': 1,'marginPolicyId': option_policy['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'}
     user(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(profile)});",'trader')
     unused_policy={**option_policy,'id':str(uuid4())}
-    user(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=at,policy=unused_policy))});",'editor')
+    user(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': at,'policy': unused_policy})});",'editor')
     context=capture()
     def scope():return f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{at}','{day}'::date);"
     seed=next(f for f in manifest['frames']if f['at']==at)
-    curve=dict(revision=dict(catalogId=catalog,revisionId=manifest['revisionId']),code='nymex_ng')
-    factor=dict(coordinate='market_quote',target=dict(kind='contract',curve=curve,contract=dict(revision=curve['revision'],id=contract)))
-    frame=dict(id=str(uuid4()),name='Synthetic owned risk source scope',at=at,businessDate=day,contextId=context,observationIds=seed['observationIds'],
-        frozenObservationIds=[],curveContracts=seed['curveContracts'],sourceInputs=None,resolvesLatestCorrection=False,
-        source=dict(definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId']),
-        supplementalMarkets={},swapMarketSelections={},excludedPositions=[],optionCalibrations=[],ppaReadContexts=[],
-        scenarioAxes=[dict(id='a'*64,marketRevisionId=manifest['revisionId'],factor=factor,points=[dict(curve=curve,pointId=contract)])],
-        connectedMarkets=[dict(revisionId=manifest['revisionId'],manifestId='b'*64,sourceExecutionConvention='contract_lot_execution_pnl_v2',recipes=[],samples=[])])
+    curve={'revision': {'catalogId': catalog,'revisionId': manifest['revisionId']},'code': 'nymex_ng'}
+    factor={'coordinate': 'market_quote','target': {'kind': 'contract','curve': curve,'contract': {'revision': curve['revision'],'id': contract}}}
+    frame={'id': str(uuid4()),'name': 'Synthetic owned risk source scope','at': at,'businessDate': day,'contextId': context,'observationIds': seed['observationIds'],
+        'frozenObservationIds': [],'curveContracts': seed['curveContracts'],'sourceInputs': None,'resolvesLatestCorrection': False,
+        'source': {'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId']},
+        'supplementalMarkets': {},'swapMarketSelections': {},'excludedPositions': [],'optionCalibrations': [],'ppaReadContexts': [],
+        'scenarioAxes': [{'id': 'a'*64,'marketRevisionId': manifest['revisionId'],'factor': factor,'points': [{'curve': curve,'pointId': contract}]}],
+        'connectedMarkets': [{'revisionId': manifest['revisionId'],'manifestId': 'b'*64,'sourceExecutionConvention': 'contract_lot_execution_pnl_v2','recipes': [],'samples': []}]}
     # Native custody validates these scopes and prices no result. Numerical
     # workers separately rebuild and compare the actual connected graph.
-    request=dict(context=dict(snapshotId=frame['id'],contextId=context,knowledgeMode='retained',convention='trading_workspace_v1'),bookIds=[book],portfolioIds=[],
-        tradeIds=[option['tradeId']],bumps=[dict(factor=factor,size='0.01',convention='absolute_curve_coordinate_symmetric_v1')],stress=[],detail='holdings',
-        engineVersion='synthetic_lifecycle_reader_scope_v1',convention='portfolio_instrument_repricing_v1',numericalPolicy='exact_rational_portfolio_repricing_v1',
-        pricingPolicy=dict(curveNumericalPolicy='exact_18_fractional_abs_lt_1e24_v1',riskNumericalPolicy='exact_rational_portfolio_repricing_v1',
-            futuresConvention='native_margin_remaining_value_v1',swapConvention='independent_side_financial_swap_v2',rateNumericalPolicy='rate_curve_lattice30_to_even_18_v1',
-            discountInterpolationPolicy='log_discount_geometric_root_to_even_18_v1',bumpConvention='absolute_quote_v1',bumpBasis='trading_tick',bumpTicks=1))
+    request={'context': {'snapshotId': frame['id'],'contextId': context,'knowledgeMode': 'retained','convention': 'trading_workspace_v1'},'bookIds': [book],'portfolioIds': [],
+        'tradeIds': [option['tradeId']],'bumps': [{'factor': factor,'size': '0.01','convention': 'absolute_curve_coordinate_symmetric_v1'}],'stress': [],'detail': 'holdings',
+        'engineVersion': 'synthetic_lifecycle_reader_scope_v1','convention': 'portfolio_instrument_repricing_v1','numericalPolicy': 'exact_rational_portfolio_repricing_v1',
+        'pricingPolicy': {'curveNumericalPolicy': 'exact_18_fractional_abs_lt_1e24_v1','riskNumericalPolicy': 'exact_rational_portfolio_repricing_v1',
+            'futuresConvention': 'native_margin_remaining_value_v1','swapConvention': 'independent_side_financial_swap_v2','rateNumericalPolicy': 'rate_curve_lattice30_to_even_18_v1',
+            'discountInterpolationPolicy': 'log_discount_geometric_root_to_even_18_v1','bumpConvention': 'absolute_quote_v1','bumpBasis': 'trading_tick','bumpTicks': 1}}
     def submit():return json.loads(user(scope()+f"SELECT risk.submit('{catalog}','{uuid4()}','{context}','{manifest['revisionId']}','{at}',{literal(request)},{literal(frame)})::text;"))
     # The ordinary option value does not consume its saved physical action
     # profile. Its exact retained scope must remain readable without Gas.

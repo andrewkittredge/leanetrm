@@ -1,17 +1,18 @@
 """Economic projection of exact native physical parents, stock and principal."""
 import json
 import os
-from pathlib import Path
-import subprocess
 import shutil
+import subprocess
 import sys
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
+from check_gas_principal_carrying import checks as principal_checks
+from check_gas_principal_carrying import fixture as principal_fixture
 from check_reference_editing import main
-from check_gas_principal_carrying import fixture as principal_fixture,checks as principal_checks
 from close_session_fixture import sql_session
-from economic_worker_fixture import provision,run_saved
+from economic_worker_fixture import provision, run_saved
 from gas_physical_completion_fixture import complete
 
 
@@ -28,7 +29,7 @@ def checks(query,manifest,*,future_origin=False,closed=False):
     issuer=manifest['identityIssuer'];at='2026-11-09T16:00:00Z' if closed else '2026-11-05T16:00:00Z'
     if future_origin:
         final=query(f"SELECT to_char(min(o.at) AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM settlement_data.futures_delivery_obligations d JOIN settlement_data.futures_margin_policy_occurrences o ON(o.catalog_id,o.policy_id,o.policy_revision,o.id)=(d.catalog_id,d.policy_id,d.policy_revision,d.final_occurrence_id) WHERE d.catalog_id='{catalog}';")
-        at=(datetime.fromisoformat(final.replace('Z','+00:00'))-timedelta(minutes=1)).isoformat().replace('+00:00','Z')
+        at=(datetime.fromisoformat(final)-timedelta(minutes=1)).isoformat().replace('+00:00','Z')
     query("INSERT INTO security.role_permissions SELECT role_id,'RunScenario' FROM security.role_permissions WHERE permission='AmendTrade' ON CONFLICT DO NOTHING;")
     def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     def call(sql):
@@ -40,10 +41,10 @@ def checks(query,manifest,*,future_origin=False,closed=False):
     accounts=json.loads(query(f"SELECT jsonb_agg(to_jsonb(a) ORDER BY id) FROM trading.gas_owned_accounts a WHERE catalog_id='{catalog}';"))
     selections=[]
     for account in ([] if closed else accounts):
-        profile=dict(profileId=str(uuid4()),expectedRevision=0,implementation='gas_accepted_quantity_lifecycle_projection_v3',
-            quantityDisposition='retain_quantity_obligations_v1',effectiveAt='2026-10-01T00:00:00Z',performances=[],cashouts=[])
+        profile={"profileId": str(uuid4()),"expectedRevision": 0,"implementation": 'gas_accepted_quantity_lifecycle_projection_v3',
+            "quantityDisposition": 'retain_quantity_obligations_v1',"effectiveAt": '2026-10-01T00:00:00Z',"performances": [],"cashouts": []}
         call(f"SELECT security.configure_gas_owned_projection('{catalog}','{uuid4()}','projection_profile','{account['id']}',{literal(profile)},'{at}','{capture()}',false);")
-        selections.append(dict(accountId=account['id'],profileId=profile['profileId'],revision=1))
+        selections.append({"accountId": account['id'],"profileId": profile['profileId'],"revision": 1})
     account=accounts[0]
     pins=json.loads(query("SELECT jsonb_agg(o.id ORDER BY o.id) FROM market_data.observations o JOIN market_data.series s "
         "ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
@@ -55,13 +56,13 @@ def checks(query,manifest,*,future_origin=False,closed=False):
     contracts=json.loads(query(f"SELECT jsonb_agg(contract_id ORDER BY ordinal) FROM market_data.curve_members WHERE(catalog_id,revision_id,curve_code)="
         f"('{catalog}','{manifest['revisionId']}','nymex_ng');"))
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'native-physical-projection.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,contextId=capture(),at=at,bookId=account['book_id'],pins=pins,
-        contracts=contracts,parents=parents,gasProfiles=selections,mode='future' if future_origin else 'closed' if closed else 'active')));packet.chmod(0o600)
+    packet.write_text(json.dumps({"manifest": manifest,"host": host,"contextId": capture(),"at": at,"bookId": account['book_id'],"pins": pins,
+        "contracts": contracts,"parents": parents,"gasProfiles": selections,"mode": 'future' if future_origin else 'closed' if closed else 'active'}));packet.chmod(0o600)
     root=Path(__file__).resolve().parents[1];frozen=Path(host)/'physical-economic-binaries'
     shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     provision(query,manifest,'synthetic_physical_continuation_worker',permissions=('ReadGasOwnedHoldings',))
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.Checks.dll'),
-        '--gas-physical-projection',str(packet)],cwd=root,capture_output=True,text=True,timeout=120)
+        '--gas-physical-projection',str(packet)],cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
     run_saved(query,manifest,packet,frozen,'synthetic_physical_continuation_worker',permissions=('ReadGasOwnedHoldings',),expected_jobs=1 if closed else 2)
@@ -77,6 +78,6 @@ if __name__=='__main__':
     if skip_build:sys.argv.remove('--no-build')
     else:
         build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore'],
-            cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120)
+            cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120, check=False)
         if build.returncode:raise RuntimeError(build.stdout+build.stderr)
     main(checks=lambda query,manifest:checks(query,manifest,future_origin=future,closed=closed),fixture_factory=fixture)

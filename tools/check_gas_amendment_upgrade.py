@@ -1,5 +1,6 @@
 """Physical gas amendment migration guards, in an owned disposable database."""
 import re
+
 from assistant_context import check_guard, migration_body
 
 

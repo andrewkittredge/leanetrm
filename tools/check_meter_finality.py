@@ -96,7 +96,6 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
     query("INSERT INTO security.role_permissions SELECT id,'VerifySettlementMeters' FROM security.roles WHERE code='market_data_editor';")
     reject(publish(), 'meter_finality_calendar')
     check('missing retained clock proof refuses instead of using current tzdata')
-    from preview_fixture import installed_tzdb
     calendar_request, calendar_sql = temporary/'finality-calendar.json', temporary/'finality-calendar.sql'
     calendar_request.write_text(json.dumps({'referenceCatalogId': manifest['referenceCatalogId'],
         'referenceRevisionId': manifest['referenceRevisionId'], 'from': '2020-11-01', 'through': '2020-11-01',
@@ -198,8 +197,8 @@ def run_checks(query, manifest, psql, environment, dotnet, temporary):
     outcomes = race([publish(predecessor=concurrent_head, revision=3), publish(predecessor=concurrent_head, revision=3, state='withdrawn')])
     check('concurrent conflicting successors have exactly one winner', sum(p.returncode == 0 for p in outcomes) == 1 and any('meter_finality_predecessor' in p.stderr for p in outcomes))
     check('accepted publication rows and receipts are one to one', query(f"SELECT count(*)=(SELECT count(*) FROM settlement_data.meter_finality_requests WHERE catalog_id='{catalog}') FROM settlement_data.meter_finality_heads WHERE catalog_id='{catalog}';") == 't')
-    reject(f"SELECT * FROM settlement_data.meter_finality_heads;", 'permission denied', 'viewer')
-    reject(f"UPDATE settlement_data.meter_finality_heads SET state='withdrawn';", 'permission denied')
+    reject("SELECT * FROM settlement_data.meter_finality_heads;", 'permission denied', 'viewer')
+    reject("UPDATE settlement_data.meter_finality_heads SET state='withdrawn';", 'permission denied')
     check('runtime cannot bypass certified reads or mutate publication tables')
     # A second cell starts with no finality head: both first publishers must contend.
     raw(5, 7, end, '2020-11-01T07:00:00Z')

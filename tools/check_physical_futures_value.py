@@ -1,18 +1,18 @@
 """Full physical future PV on two exact synthetic native market sources."""
 import json
 import os
-from pathlib import Path
-import subprocess
 import shutil
+import subprocess
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_futures_physical_delivery import fixture as physical_fixture
+from check_reference_editing import main
+from check_risk_jobs_db import provision_worker
+from close_session_fixture import sql_session
 from futures_delivery_fixture import configure
 from preview_fixture import catalogue_fixture, futures_brokers_sql
 from rate_curve_fixture import discount_default
-from close_session_fixture import sql_session
-from check_risk_jobs_db import provision_worker
 
 
 def fixture(root):
@@ -64,7 +64,7 @@ def checks(query,manifest,*,configuration_checks=None,option_value=None):
     book=query(f"SELECT id FROM trading.books WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     entity=query(f"SELECT id FROM trading.legal_entities WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
-    option_contract="" if option_value is None else f" AND EXISTS(SELECT 1 FROM ref_data.futures_option_series s WHERE(s.catalog_id,s.revision_id,s.underlying_series_code)=(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code))"
+    option_contract="" if option_value is None else " AND EXISTS(SELECT 1 FROM ref_data.futures_option_series s WHERE(s.catalog_id,s.revision_id,s.underlying_series_code)=(c.reference_catalog_id,c.reference_revision_id,c.futures_series_code))"
     contract,expiry=query(f"SELECT id::text||'|'||to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM market_data.contracts c JOIN market_data.curve_members m ON(m.catalog_id,m.revision_id,m.contract_id)=(c.catalog_id,c.revision_id,c.id) WHERE(c.catalog_id,c.revision_id,m.curve_code)=('{catalog}','{manifest['revisionId']}','nymex_ng') {option_contract} ORDER BY expiry_at LIMIT 1;").split('|')
     mark=query(f"SELECT contract_id FROM market_data.curve_members WHERE(catalog_id,revision_id,curve_code)=('{catalog}','{secondary}','synthetic_inventory');")
     delivery_from,delivery_to,cash_due=('2026-11-01T00:00:00Z','2026-12-01T00:00:00Z','2026-12-02T12:00:00Z') if option_value is None else query(
@@ -73,23 +73,23 @@ def checks(query,manifest,*,configuration_checks=None,option_value=None):
         account_code='synthetic_two_source_delivery',account_effective_at='2026-10-01T00:00:00Z',as_of='2026-10-16T16:00:00Z',
         delivery_from=delivery_from,delivery_to=delivery_to,cash_due=cash_due,carrying='currency_curve_v1',
         policy_from='2026-10-01T00:00:00Z',policy_until='2027-01-01T00:00:00Z',mark_definition_revision_id=secondary,mark_curve='synthetic_inventory')
-    margin=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='nymex_ng',referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],currency='usd',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',
-        implementation='dated_futures_margin_policy_v2',delivery=dict(id=delivery['profile']['id'],revision=1),occurrences=[dict(id=str(uuid4()),at=expiry,dueAt=('2026-11-02T12:00:00Z' if option_value is None else delivery_from),phase='final')])
-    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf='2026-10-16T16:00:00Z',policy=margin))});",'editor')
-    booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
+    margin={"id": str(uuid4()),"definitionRevisionId": manifest['revisionId'],"contractId": contract,"settlementCurve": 'nymex_ng',"referenceCatalogId": manifest['referenceCatalogId'],"referenceRevisionId": manifest['referenceRevisionId'],"currency": 'usd',
+        "fromAt": '2026-10-01T00:00:00Z',"untilAt": '2027-01-01T00:00:00Z',"opening": 'include_opening_instant',"increment": '0.01',"tie": 'to_even',"stage": 'payment_total',"roundingScope": 'held_binding_difference_payment_total_v1',
+        "implementation": 'dated_futures_margin_policy_v2',"delivery": {"id": delivery['profile']['id'],"revision": 1},"occurrences": [{"id": str(uuid4()),"at": expiry,"dueAt": ('2026-11-02T12:00:00Z' if option_value is None else delivery_from),"phase": 'final'}]}
+    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','policy': margin})});",'editor')
+    booking={"legalEntityId": entity,"legalEntityRevision": 1,"counterpartyId": party,"counterpartyRevision": 1}
     if option_value is not None:
         return option_value(query,manifest,call,capture,delivery,margin,book,booking,contract,mark)
     booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
-    call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,policyId=margin['id'],policyRevision=1,contextId=capture(),asOf='2026-10-16T16:00:00Z',adoption='native_execution_inception_v1'))});")
+    call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({'operationId': str(uuid4()),'tradeId': booked['tradeId'],'bindingId': booked['bindingId'],'expectedRevision': 1,'policyId': margin['id'],'policyRevision': 1,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','adoption': 'native_execution_inception_v1'})});")
     if configuration_checks is not None:
-        configuration_checks(query,manifest,dict(bookId=book,booking=booking,booked=booked,margin=margin,delivery=delivery))
+        configuration_checks(query,manifest,{"bookId": book,"booking": booking,"booked": booked,"margin": margin,"delivery": delivery})
         return
     sql_session(query,manifest,'synthetic_physical_economic','source_business_days','16:00',['nymex_ng'],[],effective=('2026-10-01','2027-01-01'))
     directory=Path(query('SHOW unix_socket_directories;')).resolve();assert directory.name.startswith('oetrm-ref-')
     pins=json.loads(query(f"SELECT jsonb_object_agg(definition_revision_id,pins) FROM(SELECT definition_revision_id,jsonb_agg(id ORDER BY id)pins FROM market_data.observations WHERE catalog_id='{catalog}' AND observed_at='2026-10-16T16:00:00Z' AND(role='parameter' OR definition_revision_id='{secondary}' OR series_id IN(SELECT id FROM market_data.series WHERE(catalog_id,revision_id,contract_id)=('{catalog}','{manifest['revisionId']}','{contract}'))) GROUP BY definition_revision_id)s;"))
     def mark_price(revision,contract):return query(f"SELECT o.value FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id,s.contract_id,o.observed_at)=('{catalog}','{revision}','{contract}','2026-10-16T16:00:00Z');")
-    packet=directory/'physical-value.json';packet.write_text(json.dumps(dict(manifest=manifest,host=str(directory),contextId=capture(),at='2026-10-16T16:00:00Z',pins=pins,bookId=book,tradeId=booked['tradeId'],bindingId=booked['bindingId'],contractId=contract,markContractId=mark,secondaryRevision=secondary,futurePrice=mark_price(manifest['revisionId'],contract),inventoryPrice=mark_price(secondary,mark))));packet.chmod(0o600)
+    packet=directory/'physical-value.json';packet.write_text(json.dumps({"manifest": manifest,"host": str(directory),"contextId": capture(),"at": '2026-10-16T16:00:00Z',"pins": pins,"bookId": book,"tradeId": booked['tradeId'],"bindingId": booked['bindingId'],"contractId": contract,"markContractId": mark,"secondaryRevision": secondary,"futurePrice": mark_price(manifest['revisionId'],contract),"inventoryPrice": mark_price(secondary,mark)}));packet.chmod(0o600)
     login='synthetic_physical_value_worker';provision_worker(query,manifest,login)
     role=str(uuid4())
     query(f"INSERT INTO security.roles VALUES('{role}','synthetic_physical_value_gas_reader','Synthetic physical value source reader');INSERT INTO security.role_permissions VALUES('{role}','ReadGasOwnedHoldings');INSERT INTO security.role_grants SELECT gen_random_uuid(),principal_id,'{role}','{tenant}','{workspace}',clock_timestamp(),'9999-12-31',false FROM risk.workers WHERE login='{login}';")
@@ -97,18 +97,18 @@ def checks(query,manifest,*,configuration_checks=None,option_value=None):
     root=Path(__file__).resolve().parents[1];frozen=directory/'physical-value-binaries';shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     stamps={p.name:p.read_bytes() for p in frozen.glob('OpenEtrm.*.dll')};dotnet=os.environ.get('DOTNET','dotnet')
     def managed(mode):
-        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),mode,str(packet)],cwd=root,capture_output=True,text=True,timeout=120)
+        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.Checks.dll'),mode,str(packet)],cwd=root,capture_output=True,text=True,timeout=120, check=False)
         if result.returncode:raise RuntimeError(result.stdout+result.stderr)
         print(result.stdout.strip(),flush=True)
     managed('--physical-futures-value')
     receipts=json.loads(packet.with_suffix('.economic-worker.json').read_text());assert len(receipts['jobs'])==2
     connection=directory/'physical-worker-connection';connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2');connection.chmod(0o600)
-    config=directory/'physical-worker.json';config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)));config.chmod(0o600)
+    config=directory/'physical-worker.json';config.write_text(json.dumps({"connectionFile": str(connection),"leaseSeconds": 30,"pollSeconds": 1,"timeoutSeconds": 60}));config.chmod(0o600)
     counts=query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM settlement_data.futures_margin_runs))::text;")
     for saved in receipts['jobs']:
         assert query(f"SELECT risk.needs_gas(j) FROM risk.jobs j WHERE id='{saved['id']}';")=='t'
         environment={key:value for key,value in os.environ.items() if not key.startswith('OPENETRM_')};environment['OPENETRM_RISK_WORKER_CONFIG']=str(config)
-        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90)
+        result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=root,env=environment,capture_output=True,text=True,timeout=90, check=False)
         if result.returncode:raise RuntimeError(result.stdout+result.stderr)
         actual=json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
         assert actual['state']=='completed' and actual['result']==saved['report'],actual|{'workerDiagnostics':result.stdout+result.stderr}
@@ -119,6 +119,6 @@ def checks(query,manifest,*,configuration_checks=None,option_value=None):
 
 
 if __name__=='__main__':
-    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120)
+    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120, check=False)
     if build.returncode:raise RuntimeError(build.stdout+build.stderr)
     main(checks=checks,fixture_factory=fixture)

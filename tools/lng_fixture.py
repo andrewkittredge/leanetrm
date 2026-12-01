@@ -1,6 +1,7 @@
 """Project-authored LNG cargo qualification inputs for a newly owned preview only."""
-from datetime import datetime, timezone
-from preview_fixture import CAT, RCAT, RREV, R, CURRENCY, commodity
+from datetime import UTC, datetime
+
+from preview_fixture import CAT, CURRENCY, RREV, R, commodity
 
 REVISION = '60000000-0000-0000-0000-000000000176'
 CONTRACT = '50000000-0000-0000-0000-000000000176'
@@ -62,7 +63,7 @@ UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=({m});
     frames = []
     for n, frame in enumerate(manifest['frames']):
         oid = f'70000000-0000-0000-0000-{17600+n:012d}'
-        statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{SERIES}',{R},'fixture','synthetic_lng_mark_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',11,NULL);")
+        statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{SERIES}',{R},'fixture','synthetic_lng_mark_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(UTC).isoformat()}',11,NULL);")
         frames.append({'at':frame['at'], 'observationIds':[oid], 'frozenObservationIds':[], 'curveContracts':{'synthetic_lng_forward':[CONTRACT]}})
     statements.append('COMMIT;')
     return reference, market + '\n' + '\n'.join(statements), {**manifest,

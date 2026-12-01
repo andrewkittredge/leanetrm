@@ -1,9 +1,9 @@
 """An interruption inside an owned required stage cannot qualify the gate."""
-from contextlib import redirect_stdout
 import io
-from pathlib import Path
 import sys
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +28,8 @@ class PreviewInterruptTests(unittest.TestCase):
                  patch.object(run_preview.signal, 'signal'), \
                  patch.object(run_preview.subprocess, 'run', side_effect=KeyboardInterrupt):
                 run_preview.main()
-        with redirect_stdout(output):
-            with self.assertRaises(KeyboardInterrupt):
-                run_checks(Path('/synthetic/pg'), Path('/synthetic/dotnet'), Path('/synthetic/browser'), run=stage)
+        with redirect_stdout(output), self.assertRaises(KeyboardInterrupt):
+            run_checks(Path('/synthetic/pg'), Path('/synthetic/dotnet'), Path('/synthetic/browser'), run=stage)
         self.assertIn('Removed owned disposable preview database.', output.getvalue())
         self.assertNotIn('All synthetic verification suites passed', output.getvalue())
         self.assertEqual(sum('tools/run_preview.py' in c for c in commands), 1)

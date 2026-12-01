@@ -12,13 +12,13 @@ def checks(query,call,catalog,account,original,lender,policy):
         context=capture('2020-12-21')
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{context}',"
             +(f"'{selected_policy}',1" if selected_policy else 'NULL,NULL')+",false)::text;"))
-    title=record('evidence',dict(sourceKey='synthetic_future_loan_title',kind='title_receipt',quantity='0.4',occurredAt=when,
-        evidence='Synthetic future-effective accepted title',expectedRevision=0),None)['id']
-    agreement=record('evidence',dict(sourceKey='synthetic_future_loan_agreement',kind='loan_agreement',quantity='0.4',occurredAt=when,
-        evidence='Synthetic future-effective accepted agreement',expectedRevision=0),None)['id']
-    loan=record('borrow',dict(agreementId=agreement,evidenceId=title,quantity='0.4',titleAt=when,availableAt=when,returnAt='2020-12-22T12:00:00Z',
-        returnMarkCurve=original['mark_curve_code'],returnMarkContractId=original['mark_contract_id'],carrying='nominal_mark_v1',
-        feeAmount='0',feeDueAt=None,lenderId=lender['id'],lenderRevision=lender['revision']),policy)
+    title=record('evidence',{'sourceKey': 'synthetic_future_loan_title','kind': 'title_receipt','quantity': '0.4','occurredAt': when,
+        'evidence': 'Synthetic future-effective accepted title','expectedRevision': 0},None)['id']
+    agreement=record('evidence',{'sourceKey': 'synthetic_future_loan_agreement','kind': 'loan_agreement','quantity': '0.4','occurredAt': when,
+        'evidence': 'Synthetic future-effective accepted agreement','expectedRevision': 0},None)['id']
+    loan=record('borrow',{'agreementId': agreement,'evidenceId': title,'quantity': '0.4','titleAt': when,'availableAt': when,'returnAt': '2020-12-22T12:00:00Z',
+        'returnMarkCurve': original['mark_curve_code'],'returnMarkContractId': original['mark_contract_id'],'carrying': 'nominal_mark_v1',
+        'feeAmount': '0','feeDueAt': None,'lenderId': lender['id'],'lenderRevision': lender['revision']},policy)
     def read(kind,day,as_of):
         context=capture(day)
         bind=f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{as_of}');"

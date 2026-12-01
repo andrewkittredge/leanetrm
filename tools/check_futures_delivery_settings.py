@@ -3,9 +3,9 @@ import json
 import re
 from uuid import uuid4
 
-from check_futures_physical_delivery import fixture, checks as physical_checks
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture
 from check_reference_editing import main
-
 
 SIGNATURE = 'settlement_data.read_futures_delivery_settings(uuid,uuid,timestamptz)'
 
@@ -34,12 +34,12 @@ def configured(query, manifest, setup):
     original = settings(retained)
     assert len(original['accounts']) == 1 and len(original['profiles']) == 2
     base = original['accounts'][0]
-    fields = dict(bookId='book_id', legalEntityId='legal_entity_id', legalEntityRevision='legal_entity_revision',
-                  counterpartyId='counterparty_id', counterpartyRevision='counterparty_revision',
-                  referenceCatalogId='reference_catalog_id', referenceRevisionId='reference_revision_id',
-                  definitionRevisionId='definition_revision_id', markCurve='mark_curve_code', markContractId='mark_contract_id',
-                  quantity='quantity_code', currency='currency_code', location='location_code',
-                  titlePolicy='title_policy', lossPolicy='loss_policy')
+    fields = {'bookId': 'book_id', 'legalEntityId': 'legal_entity_id', 'legalEntityRevision': 'legal_entity_revision',
+                  'counterpartyId': 'counterparty_id', 'counterpartyRevision': 'counterparty_revision',
+                  'referenceCatalogId': 'reference_catalog_id', 'referenceRevisionId': 'reference_revision_id',
+                  'definitionRevisionId': 'definition_revision_id', 'markCurve': 'mark_curve_code', 'markContractId': 'mark_contract_id',
+                  'quantity': 'quantity_code', 'currency': 'currency_code', 'location': 'location_code',
+                  'titlePolicy': 'title_policy', 'lossPolicy': 'loss_policy'}
     terms = {key: base[column] for key, column in fields.items()}
     visible = {base['id']}
     for index in range(6):
@@ -63,7 +63,7 @@ def configured(query, manifest, setup):
         statement = re.sub(r'\b' + name + r'\b', lambda _: parameter, statement)
     from native_read_transport import captured_input
     source=captured_input(query,current)
-    context = dict(prefix=source['trading_prefix'],cut=source['known_at'])
+    context = {'prefix': source['trading_prefix'],'cut': source['known_at']}
 
     def work(node):
         visited = (node['Actual Rows'] + node.get('Rows Removed by Filter', 0)

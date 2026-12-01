@@ -1,6 +1,7 @@
 """Actual worker authority checks retain fresh decisions without duplicate work."""
-from uuid import UUID
+import itertools
 import json
+from uuid import UUID
 
 
 def run_checks(query, claim):
@@ -16,7 +17,7 @@ def run_checks(query, claim):
         result = query("SET track_functions='all';BEGIN;"+f"SET LOCAL plan_cache_mode={mode};SET LOCAL SESSION AUTHORIZATION pilot_fixture_runtime;SELECT security.use_context('{token}');"+
                        stats+"SELECT 'ALLOWED|'||security.has_permission('ReadMarketData');"+stats+"SELECT 'ALLOWED|'||security.has_permission('ReadMarketData');"+stats+'ROLLBACK;').splitlines()
         calls = [list(map(int, row.split('|')[1:])) for row in result if row.startswith('CALLS|')]
-        deltas = [[b-a for a,b in zip(start,end)] for start,end in zip(calls,calls[1:])]
+        deltas = [[b-a for a,b in zip(start,end)] for start,end in itertools.pairwise(calls)]
         assert result.count('ALLOWED|true') == 2 and deltas == [[1,1],[1,1]], (mode, deltas, result)
         print(f'PASS close-risk authority: {mode} performs one fresh complete authorization per live-context check', flush=True)
 
@@ -42,7 +43,7 @@ def run_checks(query, claim):
                     stats+f"SELECT 'VISIBLE|'||security.market_close_visible('{catalog}','{close}');"+stats+
                     f"SELECT 'VISIBLE|'||security.market_close_visible('{catalog}','{close}');"+stats+'ROLLBACK;').splitlines()
                 calls=[list(map(int,row.split('|')[1:])) for row in result if row.startswith('CALLS|')]
-                deltas=[end[1]-start[1] for start,end in zip(calls,calls[1:])]
+                deltas=[end[1]-start[1] for start,end in itertools.pairwise(calls)]
                 assert result.count('VISIBLE|true')==2 and all(2<=n<=20 for n in deltas),(mode,size,bound,deltas,result)
                 counts.extend(deltas)
             assert len(set(counts))==1,(mode,bound,counts)

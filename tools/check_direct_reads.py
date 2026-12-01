@@ -2,6 +2,7 @@
 import json
 import subprocess
 from pathlib import Path
+
 from preview_client import initial_frame
 
 # An author's pages also carry authoring rights, which differ between working and historical views.

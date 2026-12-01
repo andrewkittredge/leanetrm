@@ -1,11 +1,11 @@
 """Adversarial admission checks for retained dated-source risk samples."""
+import json
 from copy import deepcopy
 from datetime import datetime, timedelta
-import json
 from uuid import UUID, uuid4
 
-from preview_fixture import TENANT, WORKSPACE
 from native_read_transport import select_owned_inputs
+from preview_fixture import TENANT, WORKSPACE
 
 
 def run(query, job_id):
@@ -42,7 +42,7 @@ def run(query, job_id):
     qualify(sample, outside_scope=True, rejected=True)
     qualify({**sample, 'contractId': str(uuid4())}, rejected=True)
     qualify({**sample, 'freezeObservation': True}, rejected=True)
-    shifted = datetime.fromisoformat(sample['at'].replace('Z', '+00:00')) + timedelta(seconds=1)
+    shifted = datetime.fromisoformat(sample['at']) + timedelta(seconds=1)
     qualify({**sample, 'at': shifted.isoformat()}, rejected=True)
     wrong_series = deepcopy(sample)
     wrong_series['observations'][0]['seriesId'] = str(uuid4())

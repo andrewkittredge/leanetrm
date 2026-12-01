@@ -6,7 +6,6 @@ import hashlib
 import ipaddress
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import tempfile
@@ -14,8 +13,18 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
-from release_bundle import COMMIT, REPOSITORY, ReleaseError, inspect_image, require, require_baseline, sha256, unpack
+from release_bundle import (
+    COMMIT,
+    REPOSITORY,
+    ReleaseError,
+    inspect_image,
+    require,
+    require_baseline,
+    sha256,
+    unpack,
+)
 
 PROCESS_ENV = {'PATH': '/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8', 'XDG_CACHE_HOME': '/var/cache/openetrm-deploy'}
 BUNDLE_NAME = 'openetrm-release.tar.gz'
@@ -81,7 +90,7 @@ def atomic_bytes(path, data):
 
 
 def command(args, *, timeout=120):
-    result = subprocess.run(args, env=PROCESS_ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    result = subprocess.run(args, env=PROCESS_ENV, capture_output=True, timeout=timeout, check=False)
     if result.returncode:
         raise InfrastructureError('operator command failed: ' + Path(args[0]).name)
     require(len(result.stdout) <= 32 * 1024 * 1024, 'operator output limit exceeded')
@@ -389,7 +398,7 @@ class Deployment:
                 self.candidate_id = owned[0]
                 self.clean_candidate()
             self.candidate_file.unlink(missing_ok=True)
-        require(COMMIT.fullmatch((commit := api(s['repository'], 'commits/' + s['branch'])['sha'])), 'invalid branch head')
+        require(COMMIT.fullmatch(commit := api(s['repository'], 'commits/' + s['branch'])['sha']), 'invalid branch head')
         action = next_action(self.state, commit)
         if self.state.get('targetCommit') == commit and time.time() < self.state.get('retryAfter', 0):
             print('DEPLOYMENT_BACKOFF'); return
@@ -557,6 +566,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
         print(failure_line(error))
         raise SystemExit(1)

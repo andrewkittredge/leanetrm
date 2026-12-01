@@ -1,6 +1,7 @@
 """Title/principal acknowledgements retain the qualified native command boundary."""
 import json
-from gas_operator_native_upgrade import _changes,_view
+
+from gas_operator_native_upgrade import _changes, _view
 
 MIGRATION='0317_gas_owned_title_fact_acknowledgements.sql'
 RECORD='security.record_gas_owned(uuid,uuid,text,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'
@@ -56,6 +57,6 @@ def verify(query):
     private=query("SELECT jsonb_build_object('owner',p.proowner::regrole::text,'definer',p.prosecdef,'acl',p.proacl::text,"
         "'runtime',has_function_privilege('openetrm_runtime',p.oid,'EXECUTE'),'worker',has_function_privilege('openetrm_risk_worker',p.oid,'EXECUTE')) "
         "FROM pg_proc p WHERE p.oid='trading.gas_owned_title_fact(uuid,uuid,text,jsonb)'::regprocedure;")
-    assert json.loads(private)==dict(owner='openetrm_security_owner',definer=False,
-        acl='{openetrm_security_owner=X/openetrm_security_owner}',runtime=False,worker=False),private
+    assert json.loads(private)=={'owner': 'openetrm_security_owner','definer': False,
+        'acl': '{openetrm_security_owner=X/openetrm_security_owner}','runtime': False,'worker': False},private
     print('PASS title/principal actual upgrade retains ten native OIDs/metadata/ACLs, changes only record, preserves the operator view and keeps its new helper private',flush=True)

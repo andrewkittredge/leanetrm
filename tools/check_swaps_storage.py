@@ -1,9 +1,10 @@
 """Swap admission, immutable schedules and shared historical isolation on owned data."""
-from preview_fixture import trade_booking
 import json
 import subprocess
 import time
 from uuid import uuid4
+
+from preview_fixture import trade_booking
 from swap_fixture import REVISION
 
 
@@ -24,8 +25,8 @@ def run_checks(query, manifest, psql, environment):
         guard = '' if message is None else f"IF SQLERRM<>'{message}' THEN RAISE; END IF;"
         return f"DO $$ BEGIN {sql} RAISE EXCEPTION 'Expected rejection'; EXCEPTION WHEN SQLSTATE '{code}' THEN {guard} END $$;"
     def booking(operation=None, **changes):
-        terms = dict(operation=str(operation or uuid4()), definition=REVISION, curve='daily_gas', index=query(f"SELECT index_a_code FROM ref_data.settlement_targets WHERE catalog_id='{manifest['referenceCatalogId']}' AND revision_id='{manifest['referenceRevisionId']}' AND code='test_index_target';"),
-                     price='3', quantity='100', discounting='false', averaging='calendar_day_arithmetic')
+        terms = {'operation': str(operation or uuid4()), 'definition': REVISION, 'curve': 'daily_gas', 'index': query(f"SELECT index_a_code FROM ref_data.settlement_targets WHERE catalog_id='{manifest['referenceCatalogId']}' AND revision_id='{manifest['referenceRevisionId']}' AND code='test_index_target';"),
+                     'price': '3', 'quantity': '100', 'discounting': 'false', 'averaging': 'calendar_day_arithmetic'}
         terms.update(changes)
         def rule(days):
             return json.dumps({'frequency':'monthly','rule':'days_after_period_end','days':days,'dayOfMonth':None,'dayBasis':'calendar_days','shortMonth':None,'adjustment':'unadjusted','calendar':None,'implementation':'monthly_payment_date_rules_v1'})

@@ -1,12 +1,13 @@
 """Cookie/CSRF client for explicitly selected loopback synthetic previews."""
-import collections
 import base64
+import collections
 import hashlib
 import http.cookiejar
 import json
+from typing import ClassVar
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
-from urllib.request import Request, build_opener, HTTPCookieProcessor
+from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 
 def initial_frame(workspace, effective_on):
@@ -22,8 +23,8 @@ def initial_frame(workspace, effective_on):
 class PreviewClient:
     # The sessions clients open in each example's scope, which the preview caps (Program.cs): each new session cookie the
     # preview sets is one.
-    sessions = collections.Counter()
-    COOKIES = {'baseline': 'openetrm_preview', 'exchange': 'openetrm_exchange_preview'}
+    sessions: ClassVar[collections.Counter] = collections.Counter()
+    COOKIES: ClassVar[dict] = {'baseline': 'openetrm_preview', 'exchange': 'openetrm_exchange_preview'}
 
     def __init__(self, url, example='baseline'):
         address = urlsplit(url)
@@ -140,6 +141,6 @@ class PreviewClient:
 
     def select_inputs(self,context):
         """Explicitly select supplied coordinates under this client's own authority."""
-        selected=self.call('date-schedules/context',dict(effectiveOn=context['effectiveOn'],knownAt=context['knownAt'],mode='at'))['context']
+        selected=self.call('date-schedules/context',{'effectiveOn': context['effectiveOn'],'knownAt': context['knownAt'],'mode': 'at'})['context']
         assert selected==context,'The explicitly selected input coordinates changed'
         return selected

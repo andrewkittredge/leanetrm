@@ -2,11 +2,11 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,7 +110,7 @@ def main():
     safe_to_remove = True
 
     def run(command, **options):
-        result = subprocess.run([str(v) for v in command], cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30, **options)
+        result = subprocess.run([str(v) for v in command], cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30, **options, check=False)
         if result.returncode:
             raise RuntimeError(result.stderr)
         return result.stdout.strip()

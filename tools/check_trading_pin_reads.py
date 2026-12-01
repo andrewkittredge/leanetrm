@@ -1,10 +1,10 @@
 """Exact primary trading pins; supplemental markets resolve corrections only in certified contexts (D172)."""
 import json
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
-from preview_client import initial_frame
 
+from preview_client import initial_frame
 
 VIEW = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [],
         'measures': [], 'pivotConvention': None}
@@ -70,7 +70,7 @@ def run_checks(c, check, query, manifest):
         check('priced trading retains the explicitly selected corrected observation',
               new_result == legacy_trading_reads(c, new_pin, data['futuresConvention'])
               and old_result['catalog']['contracts'] != new_result['catalog']['contracts'])
-        restored=c.call('date-schedules/context',dict(effectiveOn=old_cut['effectiveOn'],knownAt=old_cut['knownAt'],mode='at'))['context']
+        restored=c.call('date-schedules/context',{'effectiveOn': old_cut['effectiveOn'],'knownAt': old_cut['knownAt'],'mode': 'at'})['context']
         assert restored==old_cut
         check('priced trading replays the original cutoff after later correction publication',
               trading_workspace(c, trading_context(frame, old_cut)) == before)

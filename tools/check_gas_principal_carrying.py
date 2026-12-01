@@ -1,15 +1,16 @@
 """Exact saved delivery carrying for source-qualified native principal cash."""
 import json
+import os
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
-import os
-import subprocess
 
-from check_reference_editing import main
 from check_gas_futures_delivery import checks as delivery_checks
 from check_lifecycle_actions import fixture as action_fixture
+from check_reference_editing import main
 from role_fixture import hold_without, person
+
 
 def fixture(root):
     return action_fixture(root,rate_inputs=[('2026-12-31',Decimal('0.04')),('2027-06-30',Decimal('0.045'))])
@@ -59,10 +60,10 @@ def checks(query,manifest,*,carrying):
     pins=json.loads(query(f"SELECT jsonb_agg(id) FROM market_data.observations WHERE catalog_id='{catalog}' AND "
         f"(id='{source['mark']}' OR role='parameter' AND observed_at='{manifest['example']['at']}');"))
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'principal-carrying-check.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,contextId=context,at='2026-11-06T16:00:00Z',
-        bookId=book,markContract=source['markContract'],pins=pins,carrying=carrying)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'contextId': context,'at': '2026-11-06T16:00:00Z',
+        'bookId': book,'markContract': source['markContract'],'pins': pins,'carrying': carrying}));packet.chmod(0o600)
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-        '--','--gas-principal-carrying',str(packet)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        '--','--gas-principal-carrying',str(packet)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
 

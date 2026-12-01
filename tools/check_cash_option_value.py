@@ -1,18 +1,18 @@
 """Explicit funded cash-option value on an owned synthetic native source."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_lifecycle_actions import fixture as source_fixture
 from check_lifecycle_actions import upgrade_checks as source_upgrades
+from check_reference_editing import main
+from economic_worker_fixture import provision, run_saved
 from preview_fixture import catalogue_fixture, futures_brokers_sql
-from economic_worker_fixture import provision,run_saved
 from role_fixture import hold_without, person
 
 history_signature='lifecycle.require_option_history_read(uuid,uuid,uuid,integer,uuid,timestamptz,date,timestamptz,timestamptz)'
@@ -22,8 +22,8 @@ def upgrade_checks(query,migration):
     global history_identity
     source_upgrades(query,migration)
     if migration.name=='0310_cash_option_read_admission.sql':
-        from check_fact_anchor_upgrade import run_checks
         from assistant_context import check_guard
+        from check_fact_anchor_upgrade import run_checks
         signature=history_signature
         history_identity=json.loads(query(f"SELECT(to_jsonb(p)-'prosrc')::text FROM pg_proc p WHERE oid='{signature}'::regprocedure;"))
         run_checks(query,migration,number='0310',guard='cash_option_read_upgrade',signatures=(signature,))
@@ -117,32 +117,32 @@ def checks(query,manifest,*,economic=False,native_child=False,solved=False,margi
     book=query(f"SELECT id FROM trading.books WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     entity=query(f"SELECT id FROM trading.legal_entities WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
-    booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
+    booking={'legalEntityId': entity,'legalEntityRevision': 1,'counterpartyId': party,'counterpartyRevision': 1}
     option=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',2,0.1,'2026-10-30',"
         f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     foreign=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','synthetic_cash_call',1,0.1,'2026-10-30',"
         f"'premium_paid_up_front','2026-10-16T14:01:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
     contract,expiry=query(f"SELECT id||'|'||to_char(expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM market_data.contracts WHERE(catalog_id,revision_id,futures_series_code)=('{catalog}','{manifest['revisionId']}','ice_cfb_20261101');").split('|')
-    margin=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='ice_cfb',referenceCatalogId=manifest['referenceCatalogId'],
-        referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',opening='include_opening_instant',
-        increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',implementation='dated_futures_margin_policy_v1',
-        occurrences=[dict(id=str(uuid4()),at='2026-10-16T16:45:00Z',dueAt='2026-10-20T12:00:00Z',phase='daily'),dict(id=str(uuid4()),at=expiry,dueAt='2026-11-02T12:00:00Z',phase='final')])
+    margin={'id': str(uuid4()),'definitionRevisionId': manifest['revisionId'],'contractId': contract,'settlementCurve': 'ice_cfb','referenceCatalogId': manifest['referenceCatalogId'],
+        'referenceRevisionId': manifest['referenceRevisionId'],'currency': 'usd','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','opening': 'include_opening_instant',
+        'increment': '0.01','tie': 'to_even','stage': 'payment_total','roundingScope': 'held_binding_difference_payment_total_v1','implementation': 'dated_futures_margin_policy_v1',
+        'occurrences': [{'id': str(uuid4()),'at': '2026-10-16T16:45:00Z','dueAt': '2026-10-20T12:00:00Z','phase': 'daily'},{'id': str(uuid4()),'at': expiry,'dueAt': '2026-11-02T12:00:00Z','phase': 'final'}]}
     if margin_v2:margin.update(implementation='dated_futures_margin_policy_v2',delivery=None)
-    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf='2026-10-16T16:00:00Z',policy=margin))});",'editor')
-    action=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='option.expiry',mode='review',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','policy': margin})});",'editor')
+    action={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'option.expiry','mode': 'review','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(action)});")
-    profile=dict(operationId=str(uuid4()),tradeId=option['tradeId'],action='option.expiry',expectedRevision=0,policyId=action['policyId'],policyRevision=1,
-        marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='ice_cfb',expiryCurve='ice_cfb')
+    profile={'operationId': str(uuid4()),'tradeId': option['tradeId'],'action': 'option.expiry','expectedRevision': 0,'policyId': action['policyId'],'policyRevision': 1,
+        'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'ice_cfb','expiryCurve': 'ice_cfb'}
     call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(profile)});")
     child=None
     if native_child:
         exercise={**action,'operationId':str(uuid4()),'policyId':str(uuid4()),'action':'option.exercise','mode':'manual'}
         call(f"SELECT lifecycle.save_policy('{catalog}',{literal(exercise)});")
         call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal({**profile,'operationId':str(uuid4()),'action':'option.exercise','policyId':exercise['policyId'],'expiryCurve':None})});")
-        request=dict(operationId=str(uuid4()),context=dict(contextId=capture(),asOf='2026-10-16T16:30:00Z',businessDate='2026-10-16'),
-            target=dict(handler='listed_option',scopeId=option['tradeId'],bindingId=option['optionInstrumentId']),action='option.exercise',
-            policyId=exercise['policyId'],policyRevision=1,automatic=False,previewHash='0'*64,
-            selection=dict(evidenceId=str(uuid4()),lots='2',expectedEventVersion=0,profileRevision=1))
+        request={'operationId': str(uuid4()),'context': {'contextId': capture(),'asOf': '2026-10-16T16:30:00Z','businessDate': '2026-10-16'},
+            'target': {'handler': 'listed_option','scopeId': option['tradeId'],'bindingId': option['optionInstrumentId']},'action': 'option.exercise',
+            'policyId': exercise['policyId'],'policyRevision': 1,'automatic': False,'previewHash': '0'*64,
+            'selection': {'evidenceId': str(uuid4()),'lots': '2','expectedEventVersion': 0,'profileRevision': 1}}
         request['previewHash']=json.loads(call(f"SELECT lifecycle.option_proposal('{catalog}',{literal(request)})::text;"))['hash']
         child=json.loads(call(f"SELECT lifecycle.execute_option_action('{catalog}',{literal(request)})::text;"))
         binding=query(f"SELECT binding_id FROM settlement_data.futures_margin_adoptions WHERE(catalog_id,trade_id)=('{catalog}','{child['futuresTradeId']}');")
@@ -154,10 +154,10 @@ def checks(query,manifest,*,economic=False,native_child=False,solved=False,margi
             f"ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) WHERE(o.catalog_id,o.definition_revision_id,o.observed_at,o.role,s.contract_id)="
             f"('{catalog}','{manifest['revisionId']}','2026-10-16T16:00:00Z','daily_settlement','{contract}');")
         variation=Decimal(5000)*(price-Decimal(2))
-        step=dict(occurrenceId=occurrence['id'],previousDeterminationId=None,sourceObservationId=observation,previousBasis='2',exactVariation=str(variation),
-            roundedTotal=str(variation),adjustment=str(variation),adjustmentDue=occurrence['dueAt'],noChange=False)
-        command=dict(operationId=str(uuid4()),tradeId=child['futuresTradeId'],bindingId=binding,expectedRevision=1,expectedMarginRevision=1,contextId=capture(),
-            asOf='2026-10-16T17:00:00Z',throughOccurrence=occurrence['id'],implementation='native_futures_margin_journal_v1',correctionDue=[],previewHash='0'*64)
+        step={'occurrenceId': occurrence['id'],'previousDeterminationId': None,'sourceObservationId': observation,'previousBasis': '2','exactVariation': str(variation),
+            'roundedTotal': str(variation),'adjustment': str(variation),'adjustmentDue': occurrence['dueAt'],'noChange': False}
+        command={'operationId': str(uuid4()),'tradeId': child['futuresTradeId'],'bindingId': binding,'expectedRevision': 1,'expectedMarginRevision': 1,'contextId': capture(),
+            'asOf': '2026-10-16T17:00:00Z','throughOccurrence': occurrence['id'],'implementation': 'native_futures_margin_journal_v1','correctionDue': [],'previewHash': '0'*64}
         call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(command)},{literal([step])});")
         child={**child,'bindingId':binding,'variation':str(variation),'dueAt':occurrence['dueAt'],'marginAt':occurrence['at']}
     if economic:
@@ -167,12 +167,12 @@ def checks(query,manifest,*,economic=False,native_child=False,solved=False,margi
     pins=json.loads(query(f"SELECT jsonb_agg(o.id ORDER BY o.id) FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
         f"WHERE(o.catalog_id,o.definition_revision_id,o.observed_at)=('{catalog}','{manifest['revisionId']}','2026-10-16T16:00:00Z') AND(o.role='parameter' OR o.role='daily_settlement' AND(s.code='synthetic_cash_call' OR s.contract_id='{contract}'));"))
     directory=Path(query('SHOW unix_socket_directories;'));packet=directory/'cash-option-value.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=str(directory),contextId=capture(),at='2026-10-16T16:00:00Z',bookId=book,tradeId=option['tradeId'],
-        bindingId=option['optionInstrumentId'],contractId=contract,optionContractId=manifest['cashOptionContract'],pins=pins,economic=economic,child=child,solved=solved,
-        foreign=foreign)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': str(directory),'contextId': capture(),'at': '2026-10-16T16:00:00Z','bookId': book,'tradeId': option['tradeId'],
+        'bindingId': option['optionInstrumentId'],'contractId': contract,'optionContractId': manifest['cashOptionContract'],'pins': pins,'economic': economic,'child': child,'solved': solved,
+        'foreign': foreign}));packet.chmod(0o600)
     frozen=directory/'cash-option-binaries';root=Path(__file__).resolve().parents[1];shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     provision(query,manifest,'synthetic_cash_option_worker',permissions=())
-    result=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.Checks.dll'),'--cash-option-value',str(packet)],cwd=root,capture_output=True,text=True,timeout=120)
+    result=subprocess.run([os.environ.get('DOTNET','dotnet'),str(frozen/'OpenEtrm.Api.Checks.dll'),'--cash-option-value',str(packet)],cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
     assert history_identity==json.loads(query(f"SELECT(to_jsonb(p)-'prosrc')::text FROM pg_proc p WHERE oid='{history_signature}'::regprocedure;"))
@@ -184,7 +184,7 @@ def checks(query,manifest,*,economic=False,native_child=False,solved=False,margi
 
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
-    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore','-m:1','-nodeReuse:false'],cwd=root,capture_output=True,text=True,timeout=120)
+    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore','-m:1','-nodeReuse:false'],cwd=root,capture_output=True,text=True,timeout=120, check=False)
     if build.returncode:raise RuntimeError(build.stdout+build.stderr)
     arguments=sys.argv[1:];economic='--economic' in arguments;native_child='--native-child' in arguments;solved='--solved' in arguments;margin_v2='--margin-v2' in arguments
     arguments=[arg for arg in arguments if arg not in ('--economic','--native-child','--solved','--margin-v2')]

@@ -1,9 +1,11 @@
 """Service option bookings keep exact causal task scope and actual actor facts."""
-from datetime import datetime,timedelta,timezone
 import json
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
+
+from check_lifecycle_option_scheduling import checks as option_checks
+from check_lifecycle_option_scheduling import fixture
 from check_reference_editing import main
-from check_lifecycle_option_scheduling import fixture,checks as option_checks
 from preview_fixture import futures_brokers_sql
 
 SIGNATURES=('security.stamp_trade_booking(uuid)','security.record_trade_booking()',
@@ -44,8 +46,8 @@ def checks(query,manifest):
     token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
         f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
     definition=json.loads(query("SELECT automation.lifecycle_definition(p)::text FROM automation.lifecycle_profiles p JOIN automation.jobs j ON j.lifecycle_profile_id=p.id JOIN automation.runs r ON r.job_id=j.id JOIN automation.lifecycle_results result ON result.run_id=r.id WHERE p.handler='listed_option' AND r.state='succeeded';"))
-    now=datetime.now(timezone.utc)
-    body=dict(schedule=dict(requestId=str(uuid4()),name='Synthetic service booking boundary',operation='lifecycle_action_v1',dueAt=(now-timedelta(seconds=1)).isoformat(),expiresAt=(now+timedelta(hours=1)).isoformat(),intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=30,maximumAttempts=1,profileId=None,profileVersion=None),definition=definition)
+    now=datetime.now(UTC)
+    body={'schedule': {'requestId': str(uuid4()),'name': 'Synthetic service booking boundary','operation': 'lifecycle_action_v1','dueAt': (now-timedelta(seconds=1)).isoformat(),'expiresAt': (now+timedelta(hours=1)).isoformat(),'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 30,'maximumAttempts': 1,'profileId': None,'profileVersion': None},'definition': definition}
     created=json.loads(query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');SELECT automation.create_lifecycle_job('{catalog}',{literal(body)})::text;COMMIT;"))['outcome']
     worker=str(uuid4());claim=json.loads(query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.claim_lifecycle_next('{worker}',120)::text;"));assert claim['jobId']==created['id']
     admission=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_lifecycle_context('{claim['id']}',{claim['fence']},'{worker}');")

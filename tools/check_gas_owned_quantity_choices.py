@@ -1,7 +1,6 @@
 """An authorized provider envelope must fit its encoded UTF-8 response budget."""
-from pathlib import Path
-from check_reference_editing import main
 from check_gas_owned_reconciliation_writes import checks as baseline
+from check_reference_editing import main
 from gas_owned_reconciliation_seal import upgrade_checks
 
 

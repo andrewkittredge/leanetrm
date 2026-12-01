@@ -1,21 +1,22 @@
 """Statement scaling and disclosure boundaries in the launcher's disposable database."""
-from copy import deepcopy
-from contextlib import contextmanager
-from datetime import date, timedelta
-from pathlib import Path
-import json
 import hashlib
-import platform
+import json
 import os
+import platform
 import re
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
+from copy import deepcopy
+from datetime import date, timedelta
+from pathlib import Path
 from uuid import uuid4
+
 from assistant_context import holding
+from check_market_dates import visibility_probe
 from preview_client import PreviewClient
 from seed_session_closes import publish_session, record_close
-from check_market_dates import visibility_probe
 
 SESSION = 'synthetic_calendar_scaling'
 # Business projections captured from unchanged cb582382 in this exact synthetic fixture.
@@ -263,7 +264,7 @@ def batch_authority_check(query, manifest):
     """A prepublished successor grant cannot extend a native batch's initial authority."""
     catalog, tenant, workspace = (manifest[key] for key in ('catalogId', 'tenantId', 'workspaceId'))
     principal = "(SELECT principal_id FROM security.identity_bindings WHERE issuer='https://preview.invalid' AND subject='viewer')"
-    closes = query(f"SELECT string_agg(quote_literal(id)||'::uuid',',') FROM(SELECT id FROM market_data.market_closes WHERE session_code='demo_close_1600' ORDER BY business_date DESC LIMIT 2)c;")
+    closes = query("SELECT string_agg(quote_literal(id)||'::uuid',',') FROM(SELECT id FROM market_data.market_closes WHERE session_code='demo_close_1600' ORDER BY business_date DESC LIMIT 2)c;")
     selected = [frame for frame in manifest['frames'] if frame['at'] in ('2020-12-17T16:00:00Z', '2020-12-18T16:00:00Z')]
     assert len(selected) == 2
     pins = json.dumps([{'id': str(uuid4()), 'pins': frame['observationIds']} for frame in selected]).replace("'", "''")
@@ -300,7 +301,7 @@ def batch_authority_check(query, manifest):
             + 'SET SESSION AUTHORIZATION preview_authenticator;'
             + f"INSERT INTO synthetic_calendar_token SELECT security.issue_context('https://preview.invalid','viewer','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);"
             + 'SET SESSION AUTHORIZATION preview_runtime;SELECT security.use_context((SELECT token FROM synthetic_calendar_token));'
-            + f"DO $$DECLARE denied boolean=false;until_at timestamptz=security.authority_until('ReadMarketData');BEGIN "
+            + "DO $$DECLARE denied boolean=false;until_at timestamptz=security.authority_until('ReadMarketData');BEGIN "
             + "IF until_at IS NULL OR clock_timestamp()>=until_at OR until_at>clock_timestamp()+interval '3 seconds' THEN RAISE EXCEPTION 'synthetic_initial_grant';END IF;"
             + f"BEGIN PERFORM * FROM {call};EXCEPTION WHEN insufficient_privilege THEN denied=true;END;"
             + f"IF clock_timestamp()<until_at OR security.market_access('{catalog}','ReadMarketData') IS NOT TRUE THEN RAISE EXCEPTION 'synthetic_successor_not_live';END IF;"
@@ -573,7 +574,7 @@ def run_checks(url, query, manifest, psql, environment, log, api_pid, *, verify=
         outcome = {}
         def work():
             try: outcome['answer'] = client.call('market/dates', {**body, 'session': SESSION}, expected=expected)
-            except Exception as error: outcome['error'] = repr(error)
+            except Exception as error: outcome['error'] = repr(error)  # noqa: BLE001 - the harness records any failure and reports it
         worker = threading.Thread(target=work); worker.start()
         deadline = time.monotonic()+8
         while query(waiting_sql.replace("market_data.observations", 'market_data.'+relation)) != '1':
@@ -584,7 +585,7 @@ def run_checks(url, query, manifest, psql, environment, log, api_pid, *, verify=
         worker, outcome = start_read()
         try:
             client.call('access', timeout=1)
-        except Exception:
+        except Exception:  # noqa: BLE001 - the harness records any failure and reports it
             failures.append('An ordinary request waits behind a market/dates observation read')
         return worker, outcome
     worker, outcome = holding(psql, environment, 'LOCK market_data.observations IN ACCESS EXCLUSIVE MODE', concurrent)

@@ -1,11 +1,12 @@
 """Bounded PPA authoring, directory and retained schedule inspection checks."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
-from preview_client import PreviewClient
-from preview_fixture import trade_booking
+
 from check_ppa_bookings_http import profile_terms
 from exact_values import fraction
+from preview_client import PreviewClient
+from preview_fixture import trade_booking
 
 
 def run_checks(url, query, manifest, **_):
@@ -40,13 +41,13 @@ def run_checks(url, query, manifest, **_):
     print('PASS PPA UI: exact authoring catalog and database cutoff',flush=True)
     def cutoff():return client.call('ppa/catalog',{'snapshotId':frame})['knownAt']
     def directory(books,expected=200,**changes):
-        body=dict(snapshotId=frame,bookIds=books,knownAt=cutoff(),offset=0,limit=1);body.update(changes)
+        body={'snapshotId': frame,'bookIds': books,'knownAt': cutoff(),'offset': 0,'limit': 1};body.update(changes)
         return client.call('ppa/directory',body,expected=expected)
     assert directory([])['total']==0
     assert directory([],expected=422,limit=65)['code']=='ppa_limit'
     books=[str(uuid4()),str(uuid4())]
     for book in books:query(f"INSERT INTO trading.books VALUES('{manifest['catalogId']}','{book}','d0000000-0000-0000-0000-000000000001','Synthetic authoring check',1,'2020-01-01T00:00:00Z');")
-    terms=profile_terms(manifest);body=dict(operationId=str(uuid4()),snapshotId=frame,tradeId=None,expectedRevision=None,bookId=books[0],boundaryAt=None,coverageFrom='2031-11-02T04:00:00Z',coverageTo='2031-11-03T05:00:00Z',quantity='80',reason='Synthetic inspection booking',memo='',booking=trade_booking(),terms=terms)
+    terms=profile_terms(manifest);body={'operationId': str(uuid4()),'snapshotId': frame,'tradeId': None,'expectedRevision': None,'bookId': books[0],'boundaryAt': None,'coverageFrom': '2031-11-02T04:00:00Z','coverageTo': '2031-11-03T05:00:00Z','quantity': '80','reason': 'Synthetic inspection booking','memo': '','booking': trade_booking(),'terms': terms}
     booked=client.call('ppa/book',body);trade=booked['tradeId']
     body2=deepcopy(body);body2['operationId']=str(uuid4());second=client.call('ppa/book',body2)
     page=directory(books)
@@ -58,15 +59,15 @@ def run_checks(url, query, manifest, **_):
     reader=PreviewClient(url);reader.bootstrap();reader.call('profile',{'profile':'risk'});reader.bootstrap()
     reader_frame=next(f['id'] for f in reader.call('ppa/frames') if not f.get('ppaBundle') and f['at']==next(f for f in frames if f['id']==frame)['at'])
     reader_cutoff=cutoff()
-    reader_editor=reader.call('ppa/editor',dict(snapshotId=reader_frame,tradeId=trade,knownAt=reader_cutoff))
+    reader_editor=reader.call('ppa/editor',{'snapshotId': reader_frame,'tradeId': trade,'knownAt': reader_cutoff})
     assert reader_editor['revisionBindings'][0]['bindings'][0]['bindingId']==booked['bindings'][0]['bindingId']
-    assert reader.call('ppa/status',dict(operationId=body['operationId']))['status']=='not_found'
-    editor=client.call('ppa/editor',dict(snapshotId=frame,tradeId=trade,knownAt=cutoff()))
+    assert reader.call('ppa/status',{'operationId': body['operationId']})['status']=='not_found'
+    editor=client.call('ppa/editor',{'snapshotId': frame,'tradeId': trade,'knownAt': cutoff()})
     assert len(editor['revisionBindings'])==1
     binding=editor['bindings'][0]['binding_id'];side=editor['instruments'][0]['sideIds'][0]['sideId']
-    preview=dict(snapshotId=frame,definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],scope='trades',selectedIds=[trade],explicitSubset=True,terms=None,quantity=None,coverageFrom=None,coverageTo=None,knownAt=cutoff(),pendingActuals='require_actuals_v1',detailMonths=['2031-11-01'])
+    preview={'snapshotId': frame,'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'scope': 'trades','selectedIds': [trade],'explicitSubset': True,'terms': None,'quantity': None,'coverageFrom': None,'coverageTo': None,'knownAt': cutoff(),'pendingActuals': 'require_actuals_v1','detailMonths': ['2031-11-01']}
     def inspect(expected=200,**changes):
-        request=dict(preview=preview,bindingId=binding,sideId=side,offset=0,limit=7);request.update(changes)
+        request={'preview': preview,'bindingId': binding,'sideId': side,'offset': 0,'limit': 7};request.update(changes)
         return client.call('ppa/inspect',request,expected=expected)
     assert inspect(expected=422,limit=129)['code']=='ppa_limit'
     assert inspect(expected=422,sideId=str(uuid4()))['code']=='ppa_scope'
@@ -75,13 +76,13 @@ def run_checks(url, query, manifest, **_):
     editor_client=PreviewClient(url);editor_client.bootstrap();editor_client.call('profile',{'profile':'editor'});editor_client.bootstrap()
     shape=manifest['intervalCurves']['shapeSeries']['additive']
     shape_head=next(s['head'] for s in editor_client.call('interval-series')['series'] if s['id']==shape)
-    editor_client.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=shape,expectedRevision=shape_head,reason='Synthetic native schedule inspection',segments=[dict(start='2031-11-01T04:00:00Z',values=['0']*721)]))
+    editor_client.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': shape,'expectedRevision': shape_head,'reason': 'Synthetic native schedule inspection','segments': [{'start': '2031-11-01T04:00:00Z','values': ['0']*721}]})
     preview['knownAt']=cutoff()
     pages=[inspect(offset=offset) for offset in (0,7,14,21)]
     draft_preview={**preview,'scope':'draft','selectedIds':[],'explicitSubset':False,'terms':terms,
                    'quantity':body['quantity'],'coverageFrom':body['coverageFrom'],'coverageTo':body['coverageTo']}
     draft_slot={key:terms['memberships'][0][key] for key in ('role','ordinal')}
-    draft_request=dict(preview=draft_preview,bindingId=None,sideId=None,draftSide=draft_slot,offset=0,limit=7)
+    draft_request={'preview': draft_preview,'bindingId': None,'sideId': None,'draftSide': draft_slot,'offset': 0,'limit': 7}
     draft_pages=[client.call('ppa/inspect',{**draft_request,'offset':offset}) for offset in (0,7,14,21)]
     assert all(p['detail']['draftSide']==draft_slot and p['detail']['month']=='2031-11-01' for p in draft_pages)
     assert sum(len(p['detail']['rows']) for p in draft_pages)==25
@@ -134,16 +135,16 @@ def run_checks(url, query, manifest, **_):
     from check_side_schedule_inspection import check_ppa
     check_ppa(client,frame,trade,binding,rows)
     old=cutoff();change=deepcopy(body);change.update(operationId=str(uuid4()),tradeId=trade,expectedRevision=1,boundaryAt='2031-11-02T06:00:00Z',coverageFrom='2031-11-02T06:00:00Z',quantity='60');client.call('ppa/amend',change)
-    latest=client.call('ppa/editor',dict(snapshotId=frame,tradeId=trade,knownAt=cutoff()))
-    prior=client.call('ppa/editor',dict(snapshotId=frame,tradeId=trade,knownAt=old))
+    latest=client.call('ppa/editor',{'snapshotId': frame,'tradeId': trade,'knownAt': cutoff()})
+    prior=client.call('ppa/editor',{'snapshotId': frame,'tradeId': trade,'knownAt': old})
     assert [len(r['bindings']) for r in latest['revisionBindings']]==[1,2] and len(prior['revisionBindings'])==1
     assert latest['revisionBindings'][0]['bindings'][0]['coverageTo'].startswith('2031-11-03')
-    reader_history=reader.call('ppa/editor',dict(snapshotId=reader_frame,tradeId=trade,knownAt=cutoff()))
+    reader_history=reader.call('ppa/editor',{'snapshotId': reader_frame,'tradeId': trade,'knownAt': cutoff()})
     assert reader_history['revisionBindings']==latest['revisionBindings']
-    assert reader.call('ppa/editor',dict(snapshotId=reader_frame,tradeId=trade,knownAt=old))['revisionBindings']==prior['revisionBindings']
+    assert reader.call('ppa/editor',{'snapshotId': reader_frame,'tradeId': trade,'knownAt': old})['revisionBindings']==prior['revisionBindings']
     print('PASS PPA UI: original revision and retained-prefix binding inspection',flush=True)
     bundle=manifest['ppaR3']['bundle'];other_frame=next(f for f in frames if f.get('ppaBundle')==bundle and f['at']==next(f for f in frames if f['id']==frame)['at'])['id']
-    other_catalog=client.call('ppa/catalog',dict(snapshotId=other_frame))
+    other_catalog=client.call('ppa/catalog',{'snapshotId': other_frame})
     reference_locations(other_catalog)
     assert other_catalog['definitions']['revisionId']==bundle['definitionRevisionId']
     assert all(r['revision_id']==bundle['referenceRevisionId'] for r in other_catalog['references']['quantitySpecs'])
@@ -156,21 +157,22 @@ def run_checks(url, query, manifest, **_):
         assert directory(books,expected=403)['code']=='access_denied'
     finally:query(f"INSERT INTO security.reference_catalog_scopes VALUES('{bundle['referenceCatalogId']}','{manifest['tenantId']}','{manifest['workspaceId']}','owner');")
     # The actual cutoff must follow booking; authoring's earlier database cutoff is immutable.
-    known=client.call('ppa/catalog',dict(snapshotId=other_frame))['knownAt']
+    known=client.call('ppa/catalog',{'snapshotId': other_frame})['knownAt']
     query(f"DELETE FROM security.reference_catalog_scopes WHERE catalog_id='{manifest['referenceCatalogId']}';")
     try:
-        assert client.call('ppa/catalog',dict(snapshotId=other_frame))['reference']['catalogId']==bundle['referenceCatalogId']
-        assert client.call('ppa/editor',dict(snapshotId=other_frame,tradeId=other_trade,knownAt=known))['head']['reference_catalog_id']==bundle['referenceCatalogId']
-        assert client.call('ppa/legs',dict(snapshotId=other_frame,tradeId=other_trade,knownAt=known,offset=0,limit=1))['total']==1
+        assert client.call('ppa/catalog',{'snapshotId': other_frame})['reference']['catalogId']==bundle['referenceCatalogId']
+        assert client.call('ppa/editor',{'snapshotId': other_frame,'tradeId': other_trade,'knownAt': known})['head']['reference_catalog_id']==bundle['referenceCatalogId']
+        assert client.call('ppa/legs',{'snapshotId': other_frame,'tradeId': other_trade,'knownAt': known,'offset': 0,'limit': 1})['total']==1
     finally:query(f"INSERT INTO security.reference_catalog_scopes VALUES('{manifest['referenceCatalogId']}','{manifest['tenantId']}','{manifest['workspaceId']}','owner');")
     print('PASS PPA UI: mixed bundle directory and selected-reference inspection authorization',flush=True)
-    from benchmark_ppa_http import HttpFixture, terms as volume_terms
+    from benchmark_ppa_http import HttpFixture
+    from benchmark_ppa_http import terms as volume_terms
     volume_fixture=HttpFixture(url,manifest,frame)
     volume_fixture.heads={s['id']:s['head'] for s in volume_fixture.editor.call('interval-series')['series']}
     volume_fixture.load(60,'2031-11-01','2031-12-01')
     volume=deepcopy(body);volume.update(operationId=str(uuid4()),terms=volume_terms(manifest))
     volume_trade=client.call('ppa/book',volume)['tradeId'];preview['selectedIds']=[volume_trade];preview['knownAt']=cutoff()
-    volume_editor=client.call('ppa/editor',dict(snapshotId=frame,tradeId=volume_trade,knownAt=preview['knownAt']))
+    volume_editor=client.call('ppa/editor',{'snapshotId': frame,'tradeId': volume_trade,'knownAt': preview['knownAt']})
     binding=volume_editor['bindings'][0]['binding_id'];side=volume_editor['instruments'][0]['sideIds'][0]['sideId']
     detailed=inspect(limit=1)['detail']['rows'][0]
     assert fraction(detailed['quantity'])==40 and detailed['quantityLineage']
@@ -183,16 +185,16 @@ def run_checks(url, query, manifest, **_):
     precise_booking=deepcopy(body);precise_booking.update(operationId=str(uuid4()),bookId=books[1],quantity=precise_mw)
     precise_trade=client.call('ppa/book',precise_booking)['tradeId']
     precise_known=cutoff()
-    precise_editor=client.call('ppa/editor',dict(snapshotId=frame,tradeId=precise_trade,knownAt=precise_known))
-    precise_legs=client.call('ppa/legs',dict(snapshotId=frame,tradeId=precise_trade,knownAt=precise_known,offset=0,limit=1))
+    precise_editor=client.call('ppa/editor',{'snapshotId': frame,'tradeId': precise_trade,'knownAt': precise_known})
+    precise_legs=client.call('ppa/legs',{'snapshotId': frame,'tradeId': precise_trade,'knownAt': precise_known,'offset': 0,'limit': 1})
     precise_directory=directory([books[1]],limit=64)
     assert precise_editor['bindings'][0]['quantity']==precise_mw, 'editable current binding must retain all 18 decimal places as text'
     assert precise_legs['bindings'][0]['quantity']==precise_mw and precise_directory['bindings'][0]['quantity']==precise_mw
     assert precise_editor['revisionBindings'][0]['bindings'][0]['quantity']==precise_mw
     print('PASS PPA UI: editable binding MW stays exact text across current/history/directory/legs',flush=True)
     # Retained overdue balances and certificate holdings for the browser's read-only inspection.
-    from power_collection_fixture import Collector
     from exact_values import instant
+    from power_collection_fixture import Collector
     source=manifest['intervalCurves']['source']
     collector=Collector(query,manifest,{'energy':{'provider':'PJM','sourceId':source,'clock':'synthetic_eastern'}})
     price_revision=int(query(f"SELECT coalesce(max(provider_revision),0)+1 FROM power_data.prices WHERE source_id='{source}';"))
@@ -229,18 +231,18 @@ def check_unpriced_blotter(client,query,manifest,snapshot):
     query(f"INSERT INTO trading.books VALUES('{manifest['catalogId']}','{refused}','d0000000-0000-0000-0000-000000000001','Synthetic uncovered delivery',1,'2020-01-01T00:00:00Z');")
     terms=profile_terms(manifest)
     terms['delivery'].update({'from':'2031-04-01','to':'2031-05-01'})
-    request=dict(operationId=str(uuid4()),snapshotId=snapshot,tradeId=None,expectedRevision=None,bookId=refused,boundaryAt=None,
-                 coverageFrom='2031-04-02T04:00:00Z',coverageTo='2031-04-03T04:00:00Z',quantity='80',
-                 reason='Synthetic uncovered native price delivery',memo='',booking=trade_booking(),terms=terms)
+    request={'operationId': str(uuid4()),'snapshotId': snapshot,'tradeId': None,'expectedRevision': None,'bookId': refused,'boundaryAt': None,
+                 'coverageFrom': '2031-04-02T04:00:00Z','coverageTo': '2031-04-03T04:00:00Z','quantity': '80',
+                 'reason': 'Synthetic uncovered native price delivery','memo': '','booking': trade_booking(),'terms': terms}
     booked=client.call('ppa/book',request)
     # Two retained bindings must still count as one unvalued position.
     amendment={**request,'operationId':str(uuid4()),'tradeId':booked['tradeId'],'expectedRevision':1,
                'boundaryAt':'2031-04-02T06:00:00Z','coverageFrom':'2031-04-02T06:00:00Z','quantity':'60'}
     client.call('ppa/amend',amendment)
     catalog=client.call('ppa/catalog',{'snapshotId':snapshot})
-    preview=dict(snapshotId=snapshot,definitionRevisionId=catalog['definitions']['revisionId'],referenceCatalogId=catalog['reference']['catalogId'],
-                 referenceRevisionId=catalog['reference']['revisionId'],scope='books',selectedIds=[refused],explicitSubset=False,terms=None,quantity=None,
-                 coverageFrom=None,coverageTo=None,knownAt=catalog['knownAt'],pendingActuals='estimate_until_actual_v1',detailMonths=[])
+    preview={'snapshotId': snapshot,'definitionRevisionId': catalog['definitions']['revisionId'],'referenceCatalogId': catalog['reference']['catalogId'],
+                 'referenceRevisionId': catalog['reference']['revisionId'],'scope': 'books','selectedIds': [refused],'explicitSubset': False,'terms': None,'quantity': None,
+                 'coverageFrom': None,'coverageTo': None,'knownAt': catalog['knownAt'],'pendingActuals': 'estimate_until_actual_v1','detailMonths': []}
     # The engine itself must name the missing block, before Blotter isolation runs.
     assert client.call('ppa/preview',preview,expected=422)['code']=='interval_block_coverage'
     print('PASS PPA UI: explicit uncovered native delivery refuses with interval_block_coverage',flush=True)

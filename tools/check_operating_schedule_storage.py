@@ -2,8 +2,9 @@
 """Qualify the operating schedule grammar using disposable synthetic staging."""
 import json
 from uuid import uuid4
-from check_reference_editing import main
+
 from assistant_context import migration_body
+from check_reference_editing import main
 
 
 def run_checks(query, manifest):

@@ -3,7 +3,7 @@
 Every name, date and price is synthetic. Five monthly futures E to J expire at 19:30 UTC and settle daily; every observation
 is sampled at 12:00 UTC. Four closes hold the context marks, and a fifth omits one for a refusal; the other settlements
 are history read at their own day's 12:00. The 2027-01-19 settlement of G is recorded by the check, after its first knowledge view."""
-from preview_fixture import CAT, REV, R, M, commodity
+from preview_fixture import CAT, REV, M, R, commodity
 
 CURVE, DIFFERENTIAL, CALENDAR = 'synthetic_crude_future', 'synthetic_crude_differential', 'synthetic_crude_days'
 # Contract, delivery month, last trading day; each expires at 19:30 UTC.
@@ -52,9 +52,9 @@ def prepare(market, manifest):
             f"INSERT INTO ref_data.commodity_locations VALUES({R},'synthetic_crude','test_hub_a');",
             f"INSERT INTO ref_data.price_index_definitions VALUES({R},'synthetic_crude_differential_index','synthetic_crude','test_hub_a','usd','petroleum_barrel',1,'test_business');",
             f"INSERT INTO ref_data.settlement_targets VALUES({R},'synthetic_crude_differential_target','index','synthetic_crude_differential_index',NULL);",
-            f"INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||'{{\"code\":\"{CURVE}\",\"name\":\"Synthetic crude future\","
+            (f"INSERT INTO ref_data.futures_products SELECT (jsonb_populate_record(NULL::ref_data.futures_products,to_jsonb(p)||'{{\"code\":\"{CURVE}\",\"name\":\"Synthetic crude future\","
             f"\"commodity_code\":\"synthetic_crude\",\"lot_unit_code\":\"petroleum_barrel\",\"quote_unit_code\":\"petroleum_barrel\",\"contract_size\":1000,\"outright_tick_size\":0.01}}'::jsonb)).* "
-            f"FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},'test_gas_future');",
+            f"FROM ref_data.futures_products p WHERE(p.catalog_id,p.revision_id,p.code)=({R},'test_gas_future');"),
             f"INSERT INTO ref_data.futures_product_terms VALUES({R},'{CURVE}','test_uniform',NULL);",
             # Every day is closed but the nine stated business days.
             f"INSERT INTO ref_data.calendars VALUES({R},'{CALENDAR}','test_utc',127,'2026-11-01','2027-04-01');",
@@ -68,8 +68,8 @@ def prepare(market, manifest):
         refs.extend([f"INSERT INTO ref_data.futures_series VALUES({R},'{series}','{CURVE}','{month}','synthetic','{start}','{end}');",
                      f"INSERT INTO ref_data.futures_milestones VALUES({R},'{series}','first_trading','known','2026-01-02','2026-01-02 00:00:00+00','test_utc','fixture');",
                      f"INSERT INTO ref_data.futures_milestones VALUES({R},'{series}','last_trading','known','{last}','{last} 19:30:00+00','test_utc','fixture');",
-                     f"INSERT INTO ref_data.futures_execution_policies(catalog_id,revision_id,series_code,implementation,eligibility_rule,eligible_from,source_date_offset_seconds,source_date_tzdb_version,price_role,price_source_code,evidence_source_code) "
-                     f"VALUES({R},'{series}','contract_lot_execution_pnl_v2','source_first_trade_instant_v1','2026-01-02 00:00:00+00',NULL,NULL,'daily_settlement','fixture','fixture');"])
+                     (f"INSERT INTO ref_data.futures_execution_policies(catalog_id,revision_id,series_code,implementation,eligibility_rule,eligible_from,source_date_offset_seconds,source_date_tzdb_version,price_role,price_source_code,evidence_source_code) "
+                     f"VALUES({R},'{series}','contract_lot_execution_pnl_v2','source_first_trade_instant_v1','2026-01-02 00:00:00+00',NULL,NULL,'daily_settlement','fixture','fixture');")])
         definitions.extend([f"INSERT INTO market_data.contracts VALUES({M},'{CONTRACT[code]}',{R},'future','{start}','{end}','{last} 19:30:00+00','{series}');",
                             f"INSERT INTO market_data.series VALUES({M},'{SERIES[code]}','synthetic_crude_future_{code.lower()}',{R},'{CONTRACT[code]}','synthetic_crude_outright',NULL);",
                             f"INSERT INTO market_data.curve_members VALUES({M},'{CURVE}','{CONTRACT[code]}',{ordinal});"])

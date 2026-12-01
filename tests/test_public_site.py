@@ -1,8 +1,8 @@
 """Content checks for the repository's default public page (D385)."""
+import unittest
 from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
-import unittest
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1] / 'site'
@@ -43,7 +43,7 @@ class DefaultPublicPage(unittest.TestCase):
     def test_default_page_carries_no_contact_offer_or_outside_destination(self):
         # An installation's own contact, offer and destinations belong on the page it installs (D385).
         elsewhere = [x for x in self.page.links
-                     if not (x in ('/', '/app') or x.startswith('#') or x == SOURCE_URL or x.startswith(SOURCE_URL + '/'))]
+                     if not (x in ('/', '/app') or x.startswith(('#', SOURCE_URL + '/')) or x == SOURCE_URL)]
         self.assertEqual(elsewhere, [])
 
     def test_default_page_loads_no_images_or_media(self):

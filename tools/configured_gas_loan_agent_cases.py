@@ -1,7 +1,7 @@
 """A normally published gas agent reviews independent loan and fixed-fee effects."""
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
+from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import uuid4
 
 
@@ -29,9 +29,9 @@ def checks(query,manifest,base,invoke,call,capture):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"))
     def policy(action):
         identity=str(uuid4())
-        call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=identity,expectedRevision=0,
-            action=action,mode='review',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
-        record('bind_policy',dict(action=action,policyId=identity,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+        call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': identity,'expectedRevision': 0,
+            'action': action,'mode': 'review','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
+        record('bind_policy',{'action': action,'policyId': identity,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
         return identity
     quantity_policy=policy('gas.loan.reconcile_quantity');fee_policy=policy('gas.loan.amend_fee')
     head=json.loads(query(f"SELECT to_jsonb(q) FROM trading.gas_owned_loan_quantities q WHERE(catalog_id,loan_id,revision)=('{catalog}','{loan_id}',1);"))
@@ -39,18 +39,18 @@ def checks(query,manifest,base,invoke,call,capture):
     for key in ('title_evidence_id','agreement_evidence_id'):
         evidence=json.loads(query(f"SELECT to_jsonb(e) FROM trading.gas_owned_evidence e WHERE(catalog_id,id)=('{catalog}','{head[key]}');"))
         assert evidence['revision']==1 and Decimal(evidence['quantity'])==100
-        occurred=datetime.fromisoformat(evidence['occurred_at']).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
-        title.append(record('evidence',dict(sourceKey=evidence['source_key'],kind=evidence['kind'],quantity='101',occurredAt=occurred,
-            expectedRevision=1,evidence='Synthetic revised loan source observed before delegated review'))['id'])
-    selection=dict(loanId=loan_id,expectedRevision=1,stockExpectedRevision=1,returnExpectedRevision=1,quantity='101',
-        titleEvidenceId=title[0],agreementEvidenceId=title[1],sourceAllocation='preserve_unallocated_source_quantity_v1',
-        feeDisposition='retain_fixed_fee_memberships_v1',consumptions=[],evidence='Synthetic explicitly reviewed delegated loan correction')
+        occurred=datetime.fromisoformat(evidence['occurred_at']).astimezone(UTC).isoformat().replace('+00:00','Z')
+        title.append(record('evidence',{'sourceKey': evidence['source_key'],'kind': evidence['kind'],'quantity': '101','occurredAt': occurred,
+            'expectedRevision': 1,'evidence': 'Synthetic revised loan source observed before delegated review'})['id'])
+    selection={'loanId': loan_id,'expectedRevision': 1,'stockExpectedRevision': 1,'returnExpectedRevision': 1,'quantity': '101',
+        'titleEvidenceId': title[0],'agreementEvidenceId': title[1],'sourceAllocation': 'preserve_unallocated_source_quantity_v1',
+        'feeDisposition': 'retain_fixed_fee_memberships_v1','consumptions': [],'evidence': 'Synthetic explicitly reviewed delegated loan correction'}
     packets=[]
     for name,handler,selected,selected_policy,expected in (
-        ('loan','gas_loan_quantity_reconciliation',selection,quantity_policy,dict(currentRevision=2,currentQuantity='101')),
-        ('fee','gas_loan_fee_amendment',dict(loanId=loan_id,expectedRevision=1,amount='-2.5',dueAt='2020-12-23T12:00:00Z',
-            effectiveAt='2020-12-20T15:50:00Z',implementation='gross_timed_fixed_fee_adjustments_v1',
-            evidence='Synthetic explicitly reviewed delegated fixed fee'),fee_policy,dict(currentRevision=2,currentAmount='-2.5'))):
+        ('loan','gas_loan_quantity_reconciliation',selection,quantity_policy,{'currentRevision': 2,'currentQuantity': '101'}),
+        ('fee','gas_loan_fee_amendment',{'loanId': loan_id,'expectedRevision': 1,'amount': '-2.5','dueAt': '2020-12-23T12:00:00Z',
+            'effectiveAt': '2020-12-20T15:50:00Z','implementation': 'gross_timed_fixed_fee_adjustments_v1',
+            'evidence': 'Synthetic explicitly reviewed delegated fixed fee'},fee_policy,{'currentRevision': 2,'currentAmount': '-2.5'})):
         packet={key:value for key,value in base.items() if key not in ('approvedRequest','deniedReplay')}
         packet.update(handler=handler,accountId=account,loanId=loan_id,operationId=str(uuid4()),policyId=selected_policy,
             selection=selected,contextId=capture(),expectedOutcome=expected)
@@ -73,8 +73,8 @@ def checks(query,manifest,base,invoke,call,capture):
             assert len(current)==3 and next(row for row in current if row['id']==original[0]['id'])==original[0]
             additions=[row for row in current if row['id']!=original[0]['id']]
             assert sorted((Decimal(row['amount']),datetime.fromisoformat(row['due_at']),datetime.fromisoformat(row['effective_at'])) for row in additions)==[
-                (Decimal('-2.5'),datetime(2020,12,23,12,tzinfo=timezone.utc),datetime(2020,12,20,15,50,tzinfo=timezone.utc)),
-                (Decimal('2'),datetime(2020,12,21,12,tzinfo=timezone.utc),datetime(2020,12,20,15,50,tzinfo=timezone.utc))]
+                (Decimal('-2.5'),datetime(2020,12,23,12,tzinfo=UTC),datetime(2020,12,20,15,50,tzinfo=UTC)),
+                (Decimal(2),datetime(2020,12,21,12,tzinfo=UTC),datetime(2020,12,20,15,50,tzinfo=UTC))]
             assert sum(Decimal(row['amount']) for row in current)==Decimal('-2.5')
             fee_source=json.loads(call(f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{at}');"
                 f"SELECT security.read_gas_loan_fee_terms('{catalog}','{loan_id}','{context}','{at}')::text;"))

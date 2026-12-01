@@ -3,15 +3,15 @@
 Uses Python's civil-time database and Fraction; consumes fixture definitions and
 input observations, never server prices, block assignments or calibration means.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from zoneinfo import ZoneInfo
 
 
 def hours(first, last, zone='America/New_York'):
     clock = ZoneInfo(zone)
-    start = datetime.combine(first, datetime.min.time(), clock).astimezone(timezone.utc)
-    end = datetime.combine(last, datetime.min.time(), clock).astimezone(timezone.utc)
+    start = datetime.combine(first, datetime.min.time(), clock).astimezone(UTC)
+    end = datetime.combine(last, datetime.min.time(), clock).astimezone(UTC)
     while start < end:
         yield start, start.astimezone(clock)
         start += timedelta(hours=1)
@@ -39,7 +39,7 @@ def shaped_prices(first, last, marks, method, shape, holidays=(), bump=None):
 
 def compare(points, expected):
     """Compare every point's exact numerator and denominator, including coverage."""
-    actual = {datetime.fromisoformat(p['interval']['start'].replace('Z', '+00:00')):
+    actual = {datetime.fromisoformat(p['interval']['start']):
               Fraction(int(p['price']['numerator']), int(p['price']['denominator'])) for p in points}
     assert len(points) == len(expected) == len(actual), "Oracle interval coverage contains missing or duplicate cells"
     assert actual == expected, next(((str(at), actual.get(at), value) for at, value in expected.items()

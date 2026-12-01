@@ -2,10 +2,8 @@
 import hashlib
 import http.client
 import http.cookiejar
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import re
 import secrets
 import socket
@@ -13,10 +11,19 @@ import ssl
 import subprocess
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import build_opener, HTTPCookieProcessor, HTTPSHandler, HTTPRedirectHandler, Request
+from urllib.request import (
+    HTTPCookieProcessor,
+    HTTPRedirectHandler,
+    HTTPSHandler,
+    Request,
+    build_opener,
+)
 from uuid import uuid4
+
 from check_hosted_assistant import run_checks as check_hosted_assistant
 from check_hosted_access_log import run_checks as check_access_log
 from check_hosted_access_review import run_checks as check_access_review
@@ -109,7 +116,7 @@ def run_checks(root, manifest, query, dotnet, dll, environment, browser=None, co
                 assert response.status == expected, (path, response.status, data[:200])
                 return (json.loads(data) if 'application/json' in response.headers.get('Content-Type', '') else data), response.headers
         def form_token(self):
-            html, headers = self.call('/auth')
+            html, _headers = self.call('/auth')
             return re.search(r'name="__RequestVerificationToken" value="([^"]+)"', html)[1]
         def login(self, login, password, expected='/'):
             _, headers = self.call('/auth/login', {'login': login, 'password': password, '__RequestVerificationToken': self.form_token()}, form=True, expected=302)
@@ -226,7 +233,9 @@ def run_checks(root, manifest, query, dotnet, dll, environment, browser=None, co
         workspace, _ = client.call('/api/workspace'); assert workspace['profile'] == first
         from check_power_history_http import run_checks as check_power_history
         check_power_history(client,query,manifest)
-        from check_trading_compression import run_hosted_checks as check_hosted_compression
+        from check_trading_compression import (
+            run_hosted_checks as check_hosted_compression,
+        )
         # Built-in frames are recorded closes, which the workspace discovers; a bootstrap lists working snapshots only (D334).
         check_hosted_compression(client,origin,cert,workspace)
         from check_blotter_stream import run_hosted_checks as check_hosted_stream

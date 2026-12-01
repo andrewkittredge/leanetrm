@@ -11,6 +11,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 from uuid import uuid4
+
 from assistant_fixture import Fixture
 from check_agent_turn_http import closing, delta, opening
 from check_turn_stream_http import Stream, events

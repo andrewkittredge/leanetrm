@@ -1,17 +1,18 @@
 """Physical futures require an explicit continuation for every new enrollment."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture
 from check_reference_editing import main
-from check_futures_physical_delivery import fixture,checks as physical_checks
 from preview_fixture import catalogue_fixture
 from seed_fixture_market import load_fixture
 
 
 def helpers(query,manifest):
-    catalog,tenant,workspace=(manifest[k] for k in ('catalogId','tenantId','workspaceId'))
+    _catalog,tenant,workspace=(manifest[k] for k in ('catalogId','tenantId','workspaceId'))
     def lit(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     def call(sql,profile='trader'):
         token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
@@ -26,7 +27,7 @@ def helpers(query,manifest):
 
 def checks(query,manifest):
     def configured(query,manifest,setup):
-        lit,call,refused=helpers(query,manifest);catalog=manifest['catalogId']
+        lit,_call,refused=helpers(query,manifest);catalog=manifest['catalogId']
         old=deepcopy(setup['marginRequest']);old['operationId']=str(uuid4());old['policy']['id']=str(uuid4())
         old['policy']['implementation']='dated_futures_margin_policy_v1';del old['policy']['delivery']
         before=query(f"SELECT count(*) FROM settlement_data.futures_margin_policies WHERE catalog_id='{catalog}';")
@@ -61,16 +62,16 @@ def upgrade_checks(query,migration):
             key,revision=child(f"SELECT id::text||'|'||revision::text FROM trading.{table} WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;").split('|')
             parties[role+'Id'],parties[role+'Revision']=key,int(revision)
         contract,expiry=child(f"SELECT c.id::text||'|'||to_char(c.expiry_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') FROM market_data.contracts c JOIN market_data.curve_members m ON(m.catalog_id,m.revision_id,m.contract_id)=(c.catalog_id,c.revision_id,c.id) WHERE(c.catalog_id,c.revision_id,m.curve_code)=('{catalog}','{manifest['revisionId']}','nymex_ng') ORDER BY c.expiry_at LIMIT 1;").split('|')
-        policy=dict(id=str(uuid4()),definitionRevisionId=manifest['revisionId'],contractId=contract,settlementCurve='nymex_ng',
-            referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',
-            opening='include_opening_instant',increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',implementation='dated_futures_margin_policy_v1',
-            occurrences=[dict(id=str(uuid4()),at=expiry,dueAt=expiry,phase='final')])
-        saved=dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf='2026-10-16T16:00:00Z',policy=policy)
+        policy={'id': str(uuid4()),'definitionRevisionId': manifest['revisionId'],'contractId': contract,'settlementCurve': 'nymex_ng',
+            'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'currency': 'usd','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z',
+            'opening': 'include_opening_instant','increment': '0.01','tie': 'to_even','stage': 'payment_total','roundingScope': 'held_binding_difference_payment_total_v1','implementation': 'dated_futures_margin_policy_v1',
+            'occurrences': [{'id': str(uuid4()),'at': expiry,'dueAt': expiry,'phase': 'final'}]}
+        saved={'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','policy': policy}
         original_policy=json.loads(call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{lit(saved)})::text;",'editor'))
         def book_future():return json.loads(call(f"SELECT security.book_futures_with_parties('{catalog}','{uuid4()}','{book}','{manifest['revisionId']}','nymex_ng','{contract}','2026-10-16T14:00:00Z',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{lit(parties)})::text;"))
         trade=book_future()
-        adopted=dict(operationId=str(uuid4()),tradeId=trade['tradeId'],bindingId=trade['bindingId'],expectedRevision=1,policyId=policy['id'],policyRevision=1,
-            contextId=capture(),asOf='2026-10-16T16:00:00Z',adoption='native_execution_inception_v1')
+        adopted={'operationId': str(uuid4()),'tradeId': trade['tradeId'],'bindingId': trade['bindingId'],'expectedRevision': 1,'policyId': policy['id'],'policyRevision': 1,
+            'contextId': capture(),'asOf': '2026-10-16T16:00:00Z','adoption': 'native_execution_inception_v1'}
         original_adoption=json.loads(call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{lit(adopted)})::text;"))
         second=book_future()
         child(migration.read_text())

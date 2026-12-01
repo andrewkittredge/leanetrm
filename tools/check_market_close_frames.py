@@ -1,11 +1,12 @@
 """Qualify the bounded close-parts operation in the caller's owned database."""
-from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
-from preview_client import PreviewClient
+
 from assistant_context import Contexts
+from preview_client import PreviewClient
 
 
 def run_checks(query,manifest,psql,environment,close_id,context):

@@ -5,6 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 PRODUCTS = ('nymex_on', 'nymex_lo')

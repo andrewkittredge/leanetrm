@@ -1,8 +1,8 @@
 """Check statistical clock custody with an issuer and an independently bound runtime."""
-from contextlib import contextmanager
 import json
 import subprocess
-from uuid import UUID,uuid4
+from contextlib import contextmanager
+from uuid import UUID, uuid4
 
 from assistant_context import Contexts
 

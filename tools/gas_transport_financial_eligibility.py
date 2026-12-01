@@ -1,5 +1,4 @@
 """Native source admission agrees with the pricer's strict live-point boundary."""
-import json
 from uuid import uuid4
 
 
@@ -21,9 +20,9 @@ def _source(f, customer_expiry, provider_expiry):
             f"FROM market_data.observations o WHERE(catalog_id,id)=('{f.catalog}','{original}');")
     sql.append('COMMIT;')
     f.query('\n'.join(sql))
-    f.manifest.setdefault('inputMarkets', []).append(dict(revisionId=definition, frames=[dict(at=f.valuation_at,
-        frozenObservationIds=[], observationIds=observations,
-        curveContracts={'transport_rights': [f.contract], 'provider_transport_rights': [f.provider_contract]})]))
+    f.manifest.setdefault('inputMarkets', []).append({'revisionId': definition, 'frames': [{'at': f.valuation_at,
+        'frozenObservationIds': [], 'observationIds': observations,
+        'curveContracts': {'transport_rights': [f.contract], 'provider_transport_rights': [f.provider_contract]}}]})
     return definition, observations
 
 

@@ -1,7 +1,8 @@
 """Populated-schema drift checks for the canonical calendar migration chain."""
 import json
-from check_fact_anchor_upgrade import run_checks as check_helpers
+
 from assistant_context import check_guard, migration_body
+from check_fact_anchor_upgrade import run_checks as check_helpers
 
 # Installed consumers, kept separately from the migration guard documents.
 REQUIRED_SIGNATURES = {

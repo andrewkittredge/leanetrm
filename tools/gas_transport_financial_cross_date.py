@@ -8,9 +8,9 @@ def cross_date(f):
     try:
         day, at = '2020-12-20', '2020-12-19T23:00:00Z'
         mark_id, rate_ids = str(uuid4()), []
-        sql = [f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||"
+        sql = [(f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,to_jsonb(o)||"
             f"jsonb_build_object('id','{mark_id}','source_event_id','{mark_id}','source_revision_id','1','corrects_id',NULL,'observed_at','{at}','received_at',clock_timestamp(),'value',20))).* "
-            f"FROM market_data.observations o WHERE(o.catalog_id,o.id)=('{f.catalog}','{f.observation}');"]
+            f"FROM market_data.observations o WHERE(o.catalog_id,o.id)=('{f.catalog}','{f.observation}');")]
         for original in f.rate_observations['2020-12-19T16:00:00Z']:
             identifier = str(uuid4())
             rate_ids.append(identifier)
@@ -32,7 +32,7 @@ def cross_date(f):
                 f"SELECT security.use_trading_context('{f.catalog}','{at}','{day}');"
                 f"SELECT jsonb_build_object('dayMatches',security.trading_context_day_matches('{f.catalog}','{context}','{at}'),"
                 f"'entitlementVisible',security.trading_visible('{f.catalog}',{version['stateVersion']},'{f.effective}'));"))
-            assert proof == dict(dayMatches=True, entitlementVisible=True), proof
+            assert proof == {'dayMatches': True, 'entitlementVisible': True}, proof
             body = {**f.booking(key='synthetic_explicit_business_day_' + label), 'contextId': context,
                 'fixedFeeAmount': amount, 'feeDueAt': due}
             booked = f.book_financial(body)

@@ -7,6 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID, uuid4
+
 from assistant_context import Contexts, expect, holding, refused, state, waiting
 from preview_client import PreviewClient
 
@@ -62,14 +63,7 @@ def run_checks(url, query, psql, manifest, temporary, environment, dotnet, admin
           query(f"SELECT count(*) {tables} AND(has_table_privilege('preview_runtime',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') "
                 "OR has_any_column_privilege('preview_runtime',c.oid,'SELECT,INSERT,UPDATE,REFERENCES'));") == '0')
     functions = "SELECT string_agg(proname,',' ORDER BY proname) FROM pg_proc WHERE pronamespace='assistant'::regnamespace"
-    public_operations = set(('add_model,add_price,agent_directory,append_turn_text,ask_turn,attest,close_test,close_turn_call,conversation,conversations,'
-        'create_agent,credential_slot,curve_proposal,disable_model,disable_provider,edit_model,enable_model,enable_provider,end_turn,end_turn_session,'
-        'export_usage,grant_agent,grants,mark_read,model_directory,open_test,open_turn_call,pin_turn,provider_directory,publish_agent,'
-        'record_terms,record_tool_step,rename_model,replace_credential,retire_agent,revoke_grant,save_agent_version,start_turn,start_worker,'
-        'stop_turn,turn_stream,unfinished_turn,usable_agents,usage_directory,usage_report,use_agent_admission,use_grant_admission,withdraw_price,'
-        'workspace_grants,action_proposal,authorize_action,action_outcome,record_action_outcome,page_prompt_directory,save_page_prompt,workspace_sources,resolve_turn_context,search_history,'
-        'register_turn_inputs,turn_read_inputs,issue_report_policy_directory,save_issue_report_policy,my_issue_reports,request_issue_report,'
-        'admit_issue_report_dispatch,admit_issue_report_resend,complete_issue_report,issue_report_status,admit_issue_report_lookup,abandon_issue_report').split(','))
+    public_operations = {'add_model', 'add_price', 'agent_directory', 'append_turn_text', 'ask_turn', 'attest', 'close_test', 'close_turn_call', 'conversation', 'conversations', 'create_agent', 'credential_slot', 'curve_proposal', 'disable_model', 'disable_provider', 'edit_model', 'enable_model', 'enable_provider', 'end_turn', 'end_turn_session', 'export_usage', 'grant_agent', 'grants', 'mark_read', 'model_directory', 'open_test', 'open_turn_call', 'pin_turn', 'provider_directory', 'publish_agent', 'record_terms', 'record_tool_step', 'rename_model', 'replace_credential', 'retire_agent', 'revoke_grant', 'save_agent_version', 'start_turn', 'start_worker', 'stop_turn', 'turn_stream', 'unfinished_turn', 'usable_agents', 'usage_directory', 'usage_report', 'use_agent_admission', 'use_grant_admission', 'withdraw_price', 'workspace_grants', 'action_proposal', 'authorize_action', 'action_outcome', 'record_action_outcome', 'page_prompt_directory', 'save_page_prompt', 'workspace_sources', 'resolve_turn_context', 'search_history', 'register_turn_inputs', 'turn_read_inputs', 'issue_report_policy_directory', 'save_issue_report_policy', 'my_issue_reports', 'request_issue_report', 'admit_issue_report_dispatch', 'admit_issue_report_resend', 'complete_issue_report', 'issue_report_status', 'admit_issue_report_lookup', 'abandon_issue_report'}
     private_definers = {'ask_turn_core','pin_page_prompt','pin_market_turn','start_turn_without_page_prompt','start_turn_with_page_prompt',
         'open_test_without_prompt','pin_installation_instructions','pin_operating_limits','turn_operating_limits','pin_agent_operating_policy','pin_grant_operating_policy'}
     check('runtime execution is limited to the named application operations and excludes private pin/trigger helpers',

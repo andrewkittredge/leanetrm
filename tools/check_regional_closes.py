@@ -1,14 +1,15 @@
 """D334 regional closes over HTTP: recording for a session business day, the close in force and replaced history."""
 import json
-from datetime import datetime
 import threading
+from datetime import datetime
 from uuid import uuid4
-from preview_client import PreviewClient
+
 from close_session_fixture import draft, grant, publish
+from preview_client import PreviewClient
 
 
 def instant(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00')).isoformat()
+    return datetime.fromisoformat(value).isoformat()
 
 
 def snapshot(who, at):
@@ -82,7 +83,7 @@ def run_checks(url, query, manifest):
         try:
             own = snapshot(who, '2020-12-18T16:00:00Z')
             results.append(record(who, 'test_utc_close', '2020-12-18', 'Synthetic race', snapshot=own['id']))
-        except Exception as error: results.append(repr(error))
+        except Exception as error: results.append(repr(error))  # noqa: BLE001 - the harness records any failure and reports it
     threads = [threading.Thread(target=race, args=(who,)) for who in racers]
     for thread in threads: thread.start()
     for thread in threads: thread.join()
@@ -185,7 +186,7 @@ def run_checks(url, query, manifest):
     outcomes=[]
     def capture_once(who):
         try:outcomes.append(who.call('market/closes/capture-live',concurrent))
-        except BaseException as error:outcomes.append(repr(error))
+        except BaseException as error:outcomes.append(repr(error))  # noqa: BLE001 - the harness records any failure and reports it
     workers=[threading.Thread(target=capture_once,args=(who,)) for who in (approver,replay)]
     for worker in workers:worker.start()
     for worker in workers:worker.join(timeout=30)

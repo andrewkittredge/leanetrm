@@ -1,12 +1,12 @@
 """Guard and install route admission over populated retained capacity sources."""
-from pathlib import Path
 import json
+from pathlib import Path
 from uuid import uuid4
 
 from check_fact_anchor_upgrade import run_checks as guard_checks
 from check_reference_editing import main
+from gas_transport_route_fixture import RouteFixture, fixture
 from seed_fixture_market import load_fixture
-from gas_transport_route_fixture import RouteFixture,fixture
 
 
 def run():
@@ -47,7 +47,7 @@ def run():
         facts=f.route_read(definition['routeId']);plan=f.route_plan(facts);operation=str(uuid4())
         accepted=f.route_record(plan,f.route_witness(facts,plan,operation),operation=operation)
         assert accepted['definitionId']==defined['definitionId'] and len(f.route_read(definition['routeId'])['memberships'])==4
-        assert f.call(f"SELECT has_function_privilege(current_user,'trading.verify_gas_transport_capacity_snapshot(uuid,uuid,uuid,integer,text,jsonb)','EXECUTE');")=='f'
+        assert f.call("SELECT has_function_privilege(current_user,'trading.verify_gas_transport_capacity_snapshot(uuid,uuid,uuid,integer,text,jsonb)','EXECUTE');")=='f'
         print('PASS populated route upgrade preserves all four capacity source streams/seven claims, historical exact reads and original receipts; extracted verifier remains private and new route adoption is executable.',flush=True)
     main(verify,before_migration=before,fixture_factory=loaded,through_migration='0353')
 

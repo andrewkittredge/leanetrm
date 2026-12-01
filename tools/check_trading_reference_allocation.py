@@ -4,6 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 from uuid import UUID, uuid4
+
 from preview_fixture import futures_brokers
 
 
@@ -121,7 +122,7 @@ def run_upgrade_checks(query, psql, environment):
     target = [str(v) for v in psql]; target[target.index('-d') + 1] = name
     def upgraded(sql):
         result = subprocess.run(target, input=sql, text=True, capture_output=True,
-                                env=environment, cwd=root, timeout=30)
+                                env=environment, cwd=root, timeout=30, check=False)
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
     def existing_roles(sql):

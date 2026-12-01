@@ -6,19 +6,30 @@ and the worker; owned synthetic preview only."""
 import base64
 import hashlib
 import json
-from pathlib import Path
 import re
 import secrets
 import subprocess
 import tempfile
 import threading
 import time
+from pathlib import Path
 from uuid import UUID, uuid4
-from assistant_context import ISSUER, WINDOW, Contexts, check_guard, expect, holding, migration_body, refused, waiting
+
+from assistant_context import (
+    ISSUER,
+    WINDOW,
+    Contexts,
+    check_guard,
+    expect,
+    holding,
+    migration_body,
+    refused,
+    waiting,
+)
 from assistant_fixture import AGENTS, MODELS, Fixture
 from check_model_versions import command as model_command
 from check_provider_tests import Worker, bytea, usage
-from preview_client import PreviewClient, initial_frame
+from preview_client import PreviewClient
 
 ROOT = Path(__file__).resolve().parents[1]
 GRANTS = 'assistant/grants'
@@ -447,7 +458,7 @@ def check_assistant_curve_saves(query, check, dotnet, environment, catalog, turn
             fixture.write_text(json.dumps({'principal': principal, 'delegation': delegation, 'turn': turn, 'token': token.hex(), 'steps': steps,
                                            'definition': definition, **moved}))
             ran = subprocess.run([str(dotnet), 'run', '--project', 'tests/OpenEtrm.Api.Checks', '--', '--custom-curve-savers', str(fixture)],
-                                 cwd=ROOT, env=environment, capture_output=True, text=True, timeout=180)
+                                 cwd=ROOT, env=environment, capture_output=True, text=True, timeout=180, check=False)
         assert ran.returncode == 0, ran.stdout + ran.stderr
         lines = [line for line in ran.stdout.splitlines() if line.strip()]
         for line in lines[:-1]:
@@ -514,7 +525,7 @@ def check_curve_draft_tool(query, check, dotnet, environment, catalog, stamp, to
             fixture.write_text(json.dumps({'phase': phase, 'turn': started['turn'], 'started': started['started'], 'token': turn.token.hex(),
                                            'definition': definition, **extra}))
             ran = subprocess.run([str(dotnet), 'run', '--project', 'tests/OpenEtrm.Api.Checks', '--', '--custom-curve-tool', str(fixture)],
-                                 cwd=ROOT, env=environment, capture_output=True, text=True, timeout=180)
+                                 cwd=ROOT, env=environment, capture_output=True, text=True, timeout=180, check=False)
         assert ran.returncode == 0, ran.stdout + ran.stderr
         lines = [line for line in ran.stdout.splitlines() if line.strip()]
         for line in lines[:-1]:
@@ -547,7 +558,7 @@ def check_curve_draft_tool(query, check, dotnet, environment, catalog, stamp, to
           steps(main) == ('1:custom_curves.save_draft_v1:-,2:custom_curves.save_draft_v1:-,3:custom_curves.save_draft_v1:-,4:-:custom_curve_open_unsaved,'
                           '5:-:historical_read_only,6:custom_curves.save_draft_v1:custom_curve_agent_scope,7:custom_curves.save_draft_v1:custom_curve_conflict')
           and rows(f"SELECT generation||':'||saved_by||':'||step FROM market_data.custom_curve_generation_savers WHERE turn_id='{main.id}'")
-          == f'1:assistant:1,2:assistant:2'
+          == '1:assistant:1,2:assistant:2'
           and query(f"SELECT count(DISTINCT curve_id) FROM market_data.custom_curve_generation_savers WHERE turn_id='{main.id}';") == '1'
           and query(f"SELECT curve_id FROM market_data.custom_curve_generation_savers WHERE turn_id='{main.id}' LIMIT 1;") == curve
           and query(f"SELECT count(*) FROM market_data.custom_curve_requests WHERE actor_id='{principal}' AND curve_id='{curve}';") == '2'
@@ -682,7 +693,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
         people.call('admin/create', {'operationId': str(uuid4()), 'login': login(name), 'name': f'Synthetic turn {name}', 'kind': 'human', 'roles': roles})
         return Person(login(name))
     admin, trader, risk = (client(profile) for profile in ('admin', 'trader', 'risk'))
-    analyst, curator = persona('analyst', ['risk_analyst']), persona('curator', ['market_data_editor', 'access_administrator'])
+    analyst, _curator = persona('analyst', ['risk_analyst']), persona('curator', ['market_data_editor', 'access_administrator'])
     catalog, reference = (str(UUID(manifest[key])) for key in ('catalogId', 'referenceCatalogId'))
     # What a read of the catalog's market data runs under.
     market = [('market_access', catalog, 'ReadMarketData')]
@@ -1153,8 +1164,8 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
     check('the call after its price was withdrawn opens nothing and ends the turn model_unpriced, and an ask is refused so',
           'opened' not in refused_call and state(unpriced) == 'failed:model_unpriced', refused_call)
     for setup, code in (("DELETE FROM assistant.adapter_mappings WHERE vendor='anthropic';", 'model_unqualified'),
-                        (f"INSERT INTO assistant.credentials SELECT '{provider_id}',max(version)+1,'\\x{'00' * 12}','\\x{'00' * 8}','\\x{'00' * 16}','0009',"
-                         f"'{contexts.administrator}',clock_timestamp() FROM assistant.credentials WHERE provider_id='{provider_id}';", 'model_provider_unqualified')):
+                        ((f"INSERT INTO assistant.credentials SELECT '{provider_id}',max(version)+1,'\\x{'00' * 12}','\\x{'00' * 8}','\\x{'00' * 16}','0009',"
+                         f"'{contexts.administrator}',clock_timestamp() FROM assistant.credentials WHERE provider_id='{provider_id}';"), 'model_provider_unqualified')):
         contexts.rolled_back(setup, 'trader', 'human_interactive', contexts.workspace, 'NULL', refused(f'PERFORM {ask_sql(Turn())};', code))
     check("an ask is refused while the model's mapping or the provider's current key is unqualified")
 
@@ -1638,7 +1649,7 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
                                ('trader', f"PERFORM assistant.turn_stream('exchange','{stream_of}',NULL,0,256);", 'conversation_not_found'),
                                ('trader', f"PERFORM assistant.turn_stream('api','{uuid4()}',NULL,0,256);", 'conversation_not_found'),
                                ('trader', f"PERFORM assistant.turn_stream('elsewhere','{stream_of}',NULL,0,256);", 'turn_input'),
-                               ('trader', f"PERFORM assistant.turn_stream('api',NULL,NULL,0,256);", 'turn_input'),
+                               ('trader', "PERFORM assistant.turn_stream('api',NULL,NULL,0,256);", 'turn_input'),
                                ('trader', f"PERFORM assistant.turn_stream('api','{stream_of}',NULL,-1,256);", 'turn_input'),
                                ('trader', f"PERFORM assistant.turn_stream('api','{stream_of}',NULL,0,0);", 'turn_input'),
                                ('trader', f"PERFORM assistant.turn_stream('api','{stream_of}','{first.id}',0,256);", 'turn_input')):
@@ -2128,10 +2139,10 @@ def run_checks(url, query, psql, manifest, environment, dotnet):
                       f"UPDATE assistant.tool_read_access SET market_catalog_id=NULL WHERE turn_id='{sourced.id}';",
                       f"DELETE FROM assistant.tool_read_access WHERE turn_id='{sourced.id}';"):
         query(expect(statement, '55000'))
-    for statement, code in ((f"INSERT INTO assistant.tool_steps SELECT turn_id,99,id,'read_market_data',NULL,NULL,NULL,NULL,clock_timestamp() "
-                             f"FROM assistant.model_calls WHERE turn_id='{sourced.id}' LIMIT 1;", '23514'),
-                            (f"INSERT INTO assistant.tool_steps SELECT '{sourced.id}',99,id,'read_market_data',NULL,'{{}}',NULL,NULL,clock_timestamp() "
-                             f"FROM assistant.model_calls WHERE turn_id='{looping.id}' LIMIT 1;", '23503')):
+    for statement, code in (((f"INSERT INTO assistant.tool_steps SELECT turn_id,99,id,'read_market_data',NULL,NULL,NULL,NULL,clock_timestamp() "
+                             f"FROM assistant.model_calls WHERE turn_id='{sourced.id}' LIMIT 1;"), '23514'),
+                            ((f"INSERT INTO assistant.tool_steps SELECT '{sourced.id}',99,id,'read_market_data',NULL,'{{}}',NULL,NULL,clock_timestamp() "
+                             f"FROM assistant.model_calls WHERE turn_id='{looping.id}' LIMIT 1;"), '23503')):
         query(expect(statement, code))
     check("steps and what their reads ran under never change, a step without input is a refusal of its arguments, and a step answers its "
           "own turn's call")

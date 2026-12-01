@@ -1,9 +1,9 @@
 """The hosted release must carry its separately launched worker and notices."""
-from pathlib import Path
 import json
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))

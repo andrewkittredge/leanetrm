@@ -1,6 +1,6 @@
 """One certified cutoff for market definitions, exact references, rates and observations."""
 from decimal import Decimal
-from uuid import uuid4
+
 from close_session_fixture import record
 
 
@@ -48,7 +48,7 @@ def run_checks(Client, check, after_browser):
     snapshot = next(f for f in c.call('workspace')['frames'] if 'close' not in f and changed['observationId'] in f['observationIds'])
     corrected = record(c, snapshot, 'Synthetic corrected close')
     c.call('profile', {'profile': 'editor'})
-    latest = c.call('market/context', request)
+    c.call('market/context', request)
     current = c.call('workspace')
     newer = next(f for f in current['frames'] if f.get('originCloseId') == corrected['id'])
     assert original['id'] not in {f.get('originCloseId') for f in current['frames']}, 'A replaced close is still offered'

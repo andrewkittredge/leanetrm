@@ -32,10 +32,10 @@ def run_checks(owner,definition,query):
             # This qualifier intentionally stops before any financial work. The
             # owner resumes the blocked schedule for its next logical occurrence.
             version=int(query(f"SELECT version FROM automation.jobs WHERE id='{job['id']}';"))
-            owner.call('jobs/control',dict(requestId=str(uuid4()),id=job['id'],action='run_again',expectedVersion=version))
+            owner.call('jobs/control',{'requestId': str(uuid4()),'id': job['id'],'action': 'run_again','expectedVersion': version})
     assert runs[0]!=runs[1] and inputs[0]['id']!=inputs[1]['id'] and inputs[0]['known_at']<inputs[1]['known_at']
     assert query(f"SELECT input_known_at='{inputs[0]['known_at']}'::timestamptz FROM automation.runs WHERE id='{runs[0]}';")=='t'
     assert query('SELECT (SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM trading.publications);')==before
     version=int(query(f"SELECT version FROM automation.jobs WHERE id='{job['id']}';"))
-    owner.call('jobs/control',dict(requestId=str(uuid4()),id=job['id'],action='cancel',expectedVersion=version))
+    owner.call('jobs/control',{'requestId': str(uuid4()),'id': job['id'],'action': 'cancel','expectedVersion': version})
     print('PASS repeated admission keeps each occurrence exact; a later recurrence independently selects a newer cutoff without financial writes',flush=True)

@@ -1,6 +1,7 @@
 """Project-authored synthetic fixed-standard-volume crude inputs, owned preview only."""
-from datetime import datetime, timezone
-from preview_fixture import CAT, RCAT, RREV, R, CURRENCY, commodity
+from datetime import UTC, datetime
+
+from preview_fixture import CAT, CURRENCY, RCAT, RREV, R, commodity
 
 REVISION = '60000000-0000-0000-0000-000000000051'
 CONTRACT = '50000000-0000-0000-0000-000000000051'
@@ -57,12 +58,12 @@ INSERT INTO market_data.curve_members VALUES({m},'synthetic_crude_{name}','{cont
     frames = []
     for n, frame in enumerate(manifest['frames']):
         oid = f'70000000-0000-0000-0000-{5100+n:012d}'
-        statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{SERIES}',{R},'fixture','synthetic_crude_mark_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',80,NULL);")
+        statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{oid}','{REVISION}','{SERIES}',{R},'fixture','synthetic_crude_mark_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(UTC).isoformat()}',80,NULL);")
         pins = [oid]
         curves = {'synthetic_crude_forward': [CONTRACT]}
         if indexed:
             forecast = f'70000000-0000-0000-0000-{5300+n:012d}'
-            statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{forecast}','{REVISION}','90000000-0000-0000-0000-000000000053',{R},'fixture','synthetic_crude_forecast_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(timezone.utc).isoformat()}',80,NULL);")
+            statements.append(f"INSERT INTO market_data.observations VALUES('{CAT}','{forecast}','{REVISION}','90000000-0000-0000-0000-000000000053',{R},'fixture','synthetic_crude_forecast_{n}','1','trader_mark','final','{frame['at']}','{datetime.now(UTC).isoformat()}',80,NULL);")
             pins.append(forecast)
             curves.update(synthetic_crude_assessment=[CONTRACT], synthetic_crude_forecast=[FORECAST_CONTRACT])
         frames.append({'at':frame['at'],'observationIds':pins,'frozenObservationIds':[],'curveContracts':curves})

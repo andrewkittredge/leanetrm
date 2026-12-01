@@ -1,12 +1,14 @@
 """Knowledge-only native physical attachments on disposable PostgreSQL."""
 import json
-from decimal import Decimal
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 
+from check_gas_futures_delivery import checks as performance_checks
+from check_gas_futures_delivery import fixture
+from check_gas_futures_delivery import upgrade_checks as performance_upgrade_checks
 from check_reference_editing import main
-from check_gas_futures_delivery import checks as performance_checks, fixture, upgrade_checks as performance_upgrade_checks
 
 
 def upgrade_checks(query, migration):
@@ -18,8 +20,8 @@ def upgrade_checks(query, migration):
         f"UPDATE pg_proc SET proargnames=ARRAY['catalog','context','changed_at','books'] WHERE oid='{signature}'::regprocedure;",
         f"UPDATE pg_proc SET proallargtypes=ARRAY['uuid'::regtype::oid,'uuid'::regtype::oid,'timestamptz'::regtype::oid,'uuid[]'::regtype::oid] WHERE oid='{signature}'::regprocedure;",
         f"UPDATE pg_proc SET pronargdefaults=1 WHERE oid='{signature}'::regprocedure;",
-        "CREATE FUNCTION security.synthetic_gas_default_guard(value uuid[] DEFAULT NULL) RETURNS uuid[] LANGUAGE sql AS 'SELECT value';"
-        f"UPDATE pg_proc SET proargdefaults=(SELECT proargdefaults FROM pg_proc WHERE oid='security.synthetic_gas_default_guard(uuid[])'::regprocedure) WHERE oid='{signature}'::regprocedure;",
+        ("CREATE FUNCTION security.synthetic_gas_default_guard(value uuid[] DEFAULT NULL) RETURNS uuid[] LANGUAGE sql AS 'SELECT value';"
+        f"UPDATE pg_proc SET proargdefaults=(SELECT proargdefaults FROM pg_proc WHERE oid='security.synthetic_gas_default_guard(uuid[])'::regprocedure) WHERE oid='{signature}'::regprocedure;"),
         f"UPDATE pg_proc SET proargmodes=array_fill('i'::\"char\",ARRAY[4]) WHERE oid='{signature}'::regprocedure;",
         f"UPDATE pg_proc SET provariadic='uuid'::regtype WHERE oid='{signature}'::regprocedure;",
         f"ALTER FUNCTION {signature} SET work_mem='64kB';",f"ALTER FUNCTION {signature} STRICT;",
@@ -64,7 +66,7 @@ def checks(query, manifest):
     assert len(long['payments']) == 2
     assert len(long['runs']) == 6 and len(long['finals']) == 4
     from uuid import uuid4
-    malformed=json.dumps([dict(tradeId=str(uuid4()),bindingId=str(uuid4()))])
+    malformed=json.dumps([{'tradeId': str(uuid4()),'bindingId': str(uuid4())}])
     try:call(bound+f"SELECT security.read_gas_physical_known_attachments('{catalog}','{context}','{at}',ARRAY['{book}']::uuid[],'{malformed}'::jsonb);")
     except RuntimeError as error:assert 'gas_physical_parent_scope' in str(error),str(error)
     else:raise AssertionError('An unknown parent binding bypassed the exact native source scope')
@@ -74,10 +76,10 @@ def checks(query, manifest):
     pins=json.loads(query(f"SELECT jsonb_agg(o.id) FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
         f"WHERE o.catalog_id='{catalog}' AND o.observed_at='{manifest['example']['at']}' AND(s.contract_id='{mark_contract}' OR o.role='parameter');"))
     packet=Path(host)/'physical-known-check.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,contextId=context,at=at,pins=pins,bookId=book,markContract=mark_contract)))
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'contextId': context,'at': at,'pins': pins,'bookId': book,'markContract': mark_contract}))
     packet.chmod(0o600)
     checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--gas-physical-known',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
     print(checked.stdout.strip(),flush=True)
 

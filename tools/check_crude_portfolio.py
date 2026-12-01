@@ -1,9 +1,10 @@
 """Independent mixed-portfolio crude risk oracles in an owned disposable database."""
 from fractions import Fraction
 from uuid import uuid4
-from synthetic_side_calendars import side_calendar_policy
+
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
+from synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(url, receipt, *, run_worker):
@@ -11,8 +12,8 @@ def run_checks(url, receipt, *, run_worker):
     c.bootstrap()
     c.call('profile', {'profile': 'trader'})
     frame = initial_frame(c.call('workspace'), '2020-12-18')
-    context = dict(snapshotId=frame['id'], convention='trading_workspace_v1', knowledgeMode='current')
-    positions = c.call('trading/positions', dict(context=context, bookIds=[], portfolioIds=[], offset=0, limit=64))
+    context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    positions = c.call('trading/positions', {'context': context, 'bookIds': [], 'portfolioIds': [], 'offset': 0, 'limit': 64})
     crude = next(p for p in positions['positions'] if p['tradeId'] == receipt['tradeId'])
     book = crude['bookId']
 
@@ -36,8 +37,8 @@ def run_checks(url, receipt, *, run_worker):
             'quantityBasis': 'period_total_equal_days', 'quantity': '1000', 'link': None, 'calendarPolicy':side_calendar_policy(reference,delivery=True,observation=False,payment=False)}],
         'cashSides': [cash('cash', 'consideration', '3'), cash('fee', 'fee', '0.1')]})
 
-    view = dict(mode='trades', bookIds=[book], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)
-    blotter = c.call('trading/blotter', dict(context=context, view=view))
+    view = {'mode': 'trades', 'bookIds': [book], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
+    blotter = c.call('trading/blotter', {'context': context, 'view': view})
     held = {row['tradeId']: row for row in blotter['holdings']}
     assert {receipt['tradeId'], future['tradeId'], gas['tradeId']} <= held.keys()
     assert Fraction(held[receipt['tradeId']]['presentValue']) == 10100
@@ -47,7 +48,7 @@ def run_checks(url, receipt, *, run_worker):
 
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(blotter['context'])
-    catalog = c.call('portfolio/risk/catalog', dict(context=retained, bookIds=[book], portfolioIds=[]))
+    catalog = c.call('portfolio/risk/catalog', {'context': retained, 'bookIds': [book], 'portfolioIds': []})
     assert not any(x['tradeId'] == gas['tradeId'] for x in catalog['excludedPositions']), 'PV-capable gas must enter the common risk portfolio'
     assert not any(x['tradeId'] == receipt['tradeId'] for x in catalog['excludedPositions'])
     crude_factor = next(f for f in catalog['factors'] if 'synthetic_crude_forward' in f['curves'])
@@ -56,11 +57,11 @@ def run_checks(url, receipt, *, run_worker):
     assert len({f['id'] for f in catalog['factors']}) == len(catalog['factors']), 'Shared market factors must appear once'
     assert any(t['id'] in catalog['heldCurveTargets'] and t['factor']['target']['curve']['code'] == gas_curve for t in catalog['scenarioTargets'])
     gas_factor = next(f for f in catalog['factors'] if 'gas_basis' in f['curves'])
-    request = dict(context=retained, bookIds=[book], portfolioIds=[], bumps=[
-        dict(factor=crude_factor['factor'], size='1', convention=catalog['bumpConvention']),
-        dict(factor=future_factor['factor'], size='1', convention=catalog['bumpConvention']),
-        dict(factor=gas_factor['factor'], size='0.1', convention=catalog['bumpConvention'])],
-        convention=catalog['convention'], numericalPolicy=catalog['numericalPolicy'], pricingPolicy=catalog['pricingPolicy'], stress=[])
+    request = {'context': retained, 'bookIds': [book], 'portfolioIds': [], 'bumps': [
+        {'factor': crude_factor['factor'], 'size': '1', 'convention': catalog['bumpConvention']},
+        {'factor': future_factor['factor'], 'size': '1', 'convention': catalog['bumpConvention']},
+        {'factor': gas_factor['factor'], 'size': '0.1', 'convention': catalog['bumpConvention']}],
+        'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'], 'pricingPolicy': catalog['pricingPolicy'], 'stress': []}
     report = c.call('portfolio/risk', request)
     from check_trade_risk import selected_scope
     selected_scope(c, request, receipt['tradeId'], report, run_worker=run_worker)
@@ -79,12 +80,12 @@ def run_checks(url, receipt, *, run_worker):
     assert Fraction(untouched_gas['values']['upPnl']) == Fraction(untouched_gas['values']['downPnl']) == 0
     shared_gas = next(p for p in report['factors'][1]['positions'] if p['tradeId'] == gas['tradeId'])
     assert Fraction(shared_gas['values']['delta']) == 1000, 'The shared futures factor must also propagate into physical gas'
-    stressed = c.call('portfolio/risk', {**request, 'stress': [dict(factor=crude_factor['factor'], size='2', convention=catalog['stressConvention'])]})
+    stressed = c.call('portfolio/risk', {**request, 'stress': [{'factor': crude_factor['factor'], 'size': '2', 'convention': catalog['stressConvention']}]})
     stressed_crude = next(p for p in stressed['factors'][0]['positions'] if p['tradeId'] == receipt['tradeId'])
     assert Fraction(stressed_crude['values']['base']) == 12100
     assert c.call('portfolio/risk', request)['factors'] == report['factors'], 'Stress must not mutate the base market'
 
-    job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
+    job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request})
     run_worker()
     completed = c.call('portfolio/risk/jobs/' + job['id'])
     assert completed['state'] == 'completed', completed

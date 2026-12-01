@@ -1,16 +1,16 @@
 """The page assistant's credential key files that hosted provisioning writes (docs/ai-assistant.md §5.2, §11)."""
-import os
 import json
-from pathlib import Path
+import os
 import stat
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from provision_hosted import credential_keys, prepare  # noqa: E402
+from provision_hosted import credential_keys, prepare
 
 KEYS = ('credential.key', 'credential-retry.key')
 
@@ -46,9 +46,8 @@ class CredentialKeyChecks(unittest.TestCase):
             self.assertLess(sql.index('SELECT synthetic_capture_publication'),sql.index('UPDATE ref_data.revisions'))
 
     def test_collection_requires_explicit_captured_clock_coverage(self):
-        with tempfile.TemporaryDirectory() as root:
-            with self.assertRaisesRegex(ValueError,'clock coverage'):
-                prepare('https://pilot.synthetic.invalid',str(uuid4()),'2026c',Path(root)/'pilot',collection={})
+        with tempfile.TemporaryDirectory() as root, self.assertRaisesRegex(ValueError,'clock coverage'):
+            prepare('https://pilot.synthetic.invalid',str(uuid4()),'2026c',Path(root)/'pilot',collection={})
 
     def test_an_existing_installation_gets_just_the_two_files_for_the_api_account(self):
         with tempfile.TemporaryDirectory() as root:

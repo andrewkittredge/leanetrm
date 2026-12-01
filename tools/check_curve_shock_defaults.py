@@ -11,7 +11,7 @@ def run_checks(Client, check, query):
         value = Client(); value.bootstrap(); value.call('profile', {'profile': profile}); return value
     risk, approver, editor, viewer = (client(p) for p in ('risk', 'approver', 'editor', 'viewer'))
     frame = initial_frame(risk.call('workspace'), '2020-12-18')
-    at = datetime.fromisoformat(frame['at'].replace('Z', '+00:00'))
+    at = datetime.fromisoformat(frame['at'])
 
     def catalog(knowledge='current', context_id=None):
         context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': knowledge}

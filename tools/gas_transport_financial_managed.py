@@ -1,9 +1,9 @@
 """Required ordinary managed operations over the owned financial fixture."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 
 def _environment(f):
@@ -36,8 +36,8 @@ def checkpoint(f, trade, mode, *, context=None, at=None, business_date=None, sta
     root, directory = _environment(f)
     when = at or f.valuation_at
     day = when[:10] if business_date is None else business_date
-    packet = dict(host=str(directory), manifest=f.manifest, at=when, businessDate=day,
-        contextId=context or f.capture(day=day), tradeId=trade, mode=mode)
+    packet = {'host': str(directory), 'manifest': f.manifest, 'at': when, 'businessDate': day,
+        'contextId': context or f.capture(day=day), 'tradeId': trade, 'mode': mode}
     if mode == 'read':
         packet.update(expectedStateStatus=status, expectedUnpricedReason=reason)
     elif mode == 'command':
@@ -49,7 +49,7 @@ def checkpoint(f, trade, mode, *, context=None, at=None, business_date=None, sta
     path.chmod(0o600)
     before = _publication_heads(f)
     result = subprocess.run([os.environ['DOTNET'], str(f._financial_checks / 'OpenEtrm.Api.Checks.dll'),
-        '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=120)
+        '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     if mode == 'read':
@@ -62,11 +62,11 @@ def value(f, trade, *, rate_ids, expected=None, reason=None, refusal=None, conte
     if sum(selected is not None for selected in (expected, reason, refusal)) != 1:
         raise ValueError('Select one independent exact value, explicit unpriced reason or required complete-value refusal.')
     when = at or f.valuation_at
-    packet = dict(host=str(directory), manifest=f.manifest, asOf=when, contextId=context or f.capture(day=when[:10]), tradeId=trade,
-        observationIds=([mark['observationId']] if mark else []) + list(rate_ids),
-        curveContracts={mark['curveCode']: [mark['contractId']]} if mark else {})
+    packet = {'host': str(directory), 'manifest': f.manifest, 'asOf': when, 'contextId': context or f.capture(day=when[:10]), 'tradeId': trade,
+        'observationIds': ([mark['observationId']] if mark else []) + list(rate_ids),
+        'curveContracts': {mark['curveCode']: [mark['contractId']]} if mark else {}}
     if expected is not None:
-        packet.update(expectedValue=expected, expectedCurrency=dict(catalogId=f.reference, revisionId=f.valuation_reference, code='usd'))
+        packet.update(expectedValue=expected, expectedCurrency={'catalogId': f.reference, 'revisionId': f.valuation_reference, 'code': 'usd'})
     elif reason is not None:
         packet['expectedUnpricedReason'] = reason
     else:
@@ -76,7 +76,7 @@ def value(f, trade, *, rate_ids, expected=None, reason=None, refusal=None, conte
     path.chmod(0o600)
     before = _publication_heads(f)
     result = subprocess.run([os.environ['DOTNET'], str(f._financial_checks / 'OpenEtrm.Api.Checks.dll'),
-        '--gas-transport-financial-value', str(path)], cwd=root, capture_output=True, text=True, timeout=120)
+        '--gas-transport-financial-value', str(path)], cwd=root, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     assert _publication_heads(f) == before, 'A financial valuation published an effect.'
@@ -86,14 +86,14 @@ def value(f, trade, *, rate_ids, expected=None, reason=None, refusal=None, conte
 def lifecycle_checkpoint(f, trade, state, policy, *, context, at):
     root, directory = _environment(f)
     from uuid import uuid4
-    packet = dict(host=str(directory), manifest=f.manifest, mode='lifecycle',
-        contextId=context, at=at, businessDate=at[:10], tradeId=trade,
-        expectedFinancialStateId=state, policyId=policy, operationId=str(uuid4()), effectiveAt=at)
+    packet = {'host': str(directory), 'manifest': f.manifest, 'mode': 'lifecycle',
+        'contextId': context, 'at': at, 'businessDate': at[:10], 'tradeId': trade,
+        'expectedFinancialStateId': state, 'policyId': policy, 'operationId': str(uuid4()), 'effectiveAt': at}
     path = directory / 'financial-lifecycle.json'
     path.write_text(json.dumps(packet))
     path.chmod(0o600)
     result = subprocess.run([os.environ['DOTNET'], str(f._financial_checks / 'OpenEtrm.Api.Checks.dll'),
-        '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=120)
+        '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=120, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     print(result.stdout.strip(), flush=True)

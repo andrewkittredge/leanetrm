@@ -1,8 +1,8 @@
 """Gas operation authorization is re-evaluated after observed real storage waits."""
-from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 
 def check(query,manifest,nomination,application,calculation,context):

@@ -1,17 +1,18 @@
 """Delivery binding authoring against an owned preview, with original market pins."""
-from uuid import uuid4
-from decimal import Decimal
 import json
-from synthetic_side_calendars import side_calendar_policy
-from preview_fixture import RCAT, RREV
+import socket
 import subprocess
 import time
-import socket
+from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from pathlib import Path
 from urllib.request import urlopen
-from concurrent.futures import ThreadPoolExecutor
-from preview_client import PreviewClient, initial_frame
+from uuid import uuid4
+
 from exact_values import instant
+from preview_client import PreviewClient, initial_frame
+from preview_fixture import RCAT, RREV
+from synthetic_side_calendars import side_calendar_policy
 
 
 def run_gas_reference_bootstrap(manifest,owned_root,dotnet,dll,environment,browser=None):
@@ -53,7 +54,7 @@ def run_gas_reference_bootstrap(manifest,owned_root,dotnet,dll,environment,brows
             assert 'synthetic_gas_point_unpriced' in {p['value'] for p in choices}
             refusal=c.call('tickets/lookup',{'context':context,'draft':draft,'side':'physical','field':'price'},expected=422)
             assert refusal=={'code':'ticket_lookup','message':"Choose the delivery from on side 'physical' first."},refusal
-            priced={**draft,'sides':[{'kind':'physical','code':'physical','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False),'values':{**draft['sides'][0]['values'],
+            priced={**draft,'sides':[{'kind':'physical','code':'physical','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False),'values':{**draft['sides'][0]['values'],
                 'delivery_from':'2021-01-01','delivery_to':'2021-02-01','delivery_point':'synthetic_gas_point_a'}}]}
             price=c.call('tickets/lookup',{'context':context,'draft':priced,'side':'physical','field':'price'})
             assert price['value']=='3.2' and price['source']['kind']=='market' and instant(price['asOf'])==instant(frame['at']),price
@@ -223,7 +224,7 @@ def run_checks(url, query, manifest):
     assert resolved['priceUnit'] and resolved['quantityUnit']
     assert trader.call('crude/resolve', {**resolution, 'physical': {**physical, 'grade': 'synthetic_unmapped_grade'}}, expected=422)['code']=='crude_price_mapping_missing'
     assert trader.call('crude/resolve', {**resolution, 'physical': {**physical, 'facility': 'test_hub_a'}}, expected=422)['code']=='crude_delivery_relationship_missing'
-    from crude_fixture import UNRELATED_CATALOG,UNRELATED_REVISION
+    from crude_fixture import UNRELATED_CATALOG, UNRELATED_REVISION
     c.call('profile',{'profile':'editor'})
     unrelated=c.call('crude-setup/save',{'operationId':str(uuid4()),'baseSetupId':None,'configuration':{**config,'code':'synthetic_unrelated_binding','deliveryReferenceCatalogId':UNRELATED_CATALOG,'deliveryReferenceRevisionId':UNRELATED_REVISION}})
     c.call('profile',{'profile':'approver'});c.call('crude-setup/publish',{'operationId':str(uuid4()),'setupId':unrelated['setupId']})
@@ -269,16 +270,16 @@ def run_checks(url, query, manifest):
     c.call('profile', {'profile': 'trader'})
     frame = initial_frame(c.call('workspace'), '2020-12-18')
     quoted = c.call('crude-setup/preview', {'snapshotId': frame['id'], 'setupId': saved['setupId'], 'knowledgeMode': 'current',
-                      'deliveryFrom': '2021-01-01T00:00:00Z', 'deliveryTo': '2021-02-01T00:00:00Z', 'quantity': '1000', 'calendarPolicy': side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)})
+                      'deliveryFrom': '2021-01-01T00:00:00Z', 'deliveryTo': '2021-02-01T00:00:00Z', 'quantity': '1000', 'calendarPolicy': side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)})
     assert Decimal(quoted['presentValue']) == 80000
     assert quoted['deliveryQuantity']['revision']['revisionId'] == delivery['revision_id']
     assert quoted['pricingQuantity']['revision']['revisionId'] == source['referenceRevisionId']
     c.call('crude-setup/preview', {'snapshotId': frame['id'], 'setupId': saved['setupId'], 'knowledgeMode': 'current',
-        'deliveryFrom': '2020-12-18T00:00:00Z', 'deliveryTo': '2021-01-01T00:00:00Z', 'quantity': '1000', 'calendarPolicy': side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)}, expected=422)
+        'deliveryFrom': '2020-12-18T00:00:00Z', 'deliveryTo': '2021-01-01T00:00:00Z', 'quantity': '1000', 'calendarPolicy': side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)}, expected=422)
     assert quoted['curve'] == source['curve'] and quoted['definitionRevisionId'] == source['definitionRevisionId']
     from native_read_transport import select_context_inputs
-    quote_inputs=c.call('trading/positions',dict(context=dict(snapshotId=frame['id'],convention='trading_workspace_v1',
-        knowledgeMode='retained',contextId=quoted['contextId']),bookIds=[],portfolioIds=[],offset=0,limit=1))['context']
+    quote_inputs=c.call('trading/positions',{'context': {'snapshotId': frame['id'],'convention': 'trading_workspace_v1',
+        'knowledgeMode': 'retained','contextId': quoted['contextId']},'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 1})['context']
     assert quote_inputs['contextId']==quoted['contextId']
     query(runtime(select_context_inputs(catalog_id,quote_inputs)))
     for context, expected in ((before,'0'),(quoted['contextId'],'1')):
@@ -293,7 +294,7 @@ def run_checks(url, query, manifest):
             assert refused['code'] == ('snapshot_missing' if hidden else 'access_denied'), refused
             if reference == delivery['catalog_id']:
                 explicit = c.call('crude-setup/preview', {'snapshotId':frame['id'],'setupId':original_head['setupId'],'knowledgeMode':'current',
-                    'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'1000','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)})
+                    'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'1000','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)})
                 assert Decimal(explicit['presentValue']) == 80000
             c.call('profile', {'profile': 'editor'}); c.call('crude-setup/save', body, expected=403)
             c.call('profile', {'profile': 'approver'}); c.call('crude-setup/publish', command, expected=403)
@@ -326,9 +327,9 @@ def run_booking_checks(url, query, manifest, *, run_worker):
             'definitionRevisionId': assignment['definitionRevisionId'], 'assignmentCode': assignment['code'], 'crudeSetupId': assignment['crudeSetupId'],
             'profile': catalog['profiles'][0]['code'], 'quantityBasis': 'standard_volume_total', 'tolerance': '0', 'discounting': False,
             'deliveryFrom': '2021-01-10T00:00:00Z', 'deliveryTo': '2021-01-11T00:00:00Z', 'paymentAt': '2021-02-01T00:00:00Z',
-            'quantity': '1000', 'calendarPolicy': side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False), 'direction': 'receive', 'considerationDirection': 'pay', 'fixedPrice': '78', 'handlingFee': None, 'handlingFeeDirection': None}
+            'quantity': '1000', 'calendarPolicy': side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False), 'direction': 'receive', 'considerationDirection': 'pay', 'fixedPrice': '78', 'handlingFee': None, 'handlingFeeDirection': None}
     body['deliveryCalendarPolicy']=body.pop('calendarPolicy')
-    body['considerationCalendarPolicy']=side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=True)
+    body['considerationCalendarPolicy']=side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=True)
     ticket=c.call('crude/references',context);references=ticket['deliveryReferences']
     assert ticket['clocks'] and all(k['kind']=='fixed_offset' and int(k['fixed_offset_seconds'])==0 for k in ticket['clocks']), ticket['clocks']
     grade=next(g for g in references['grades'] if g['code']==assignment['grade'])
@@ -406,10 +407,10 @@ def run_booking_checks(url, query, manifest, *, run_worker):
     current = next(a for a in c.call('crude/catalog', {**context, 'snapshotId': selected})['assignments'] if a['crudeSetupId'] == draft['setupId'])
     b_body = {**body, 'operationId': str(uuid4()), 'snapshotId': selected, 'assignmentCode': current['code'], 'crudeSetupId': current['crudeSetupId']}
     mark = c.call('crude-setup/preview', {'snapshotId': selected, 'setupId': current['crudeSetupId'], 'knowledgeMode': 'current',
-        'deliveryFrom': body['deliveryFrom'], 'deliveryTo': body['deliveryTo'], 'quantity': '1000', 'calendarPolicy': side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)})
+        'deliveryFrom': body['deliveryFrom'], 'deliveryTo': body['deliveryTo'], 'quantity': '1000', 'calendarPolicy': side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)})
     assert Decimal(mark['presentValue']) == 81000
     contextual_body={'snapshotId':selected,'setupId':current['crudeSetupId'],'knowledgeMode':'context',
-        'deliveryFrom':body['deliveryFrom'],'deliveryTo':body['deliveryTo'],'quantity':'1000','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)}
+        'deliveryFrom':body['deliveryFrom'],'deliveryTo':body['deliveryTo'],'quantity':'1000','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)}
     assert Decimal(c.call('crude-setup/preview',contextual_body)['presentValue'])==81000
     stale=c.call('crude-setup/preview',{**contextual_body,'setupId':assignment['crudeSetupId']},expected=422)
     assert stale['code']=='crude_setup_context'
@@ -478,6 +479,7 @@ def run_booking_checks(url, query, manifest, *, run_worker):
     # preflight. The synthetic request is sealed only far enough to reach the
     # mapping guard; no trade can be published and all staging is rolled back.
     import json
+
     from check_booked_side_programs import runtime_query
     native={**b_body,'operationId':str(uuid4())}
     encoded=json.dumps(native).replace("'","''")

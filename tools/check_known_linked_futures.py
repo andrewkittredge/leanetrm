@@ -1,8 +1,10 @@
 """Knowledge-only generated futures retain their accepted option causality."""
 import json
 from uuid import uuid4
+
+from check_lifecycle_actions import checks as action_checks
+from check_lifecycle_actions import fixture
 from check_reference_editing import main
-from check_lifecycle_actions import checks as action_checks, fixture
 
 
 def checks(query, manifest):
@@ -32,9 +34,9 @@ def checks(query, manifest):
     assert result['available'] and result['causalEventId'] == event and result['origin']['trade_id'] == trade
     assert result['asOf'].startswith('2026-10-16T15:30:00') and result['origin']['effective_at'] > result['asOf']
     assert result['heads'] == [] and result['cash'] == []
-    for kwargs, code in ((dict(event_id=str(uuid4())), 'futures_known_history_context'),
-                         (dict(binding_id=str(uuid4())), 'futures_known_history_context'),
-                         (dict(linked=False), 'futures_margin_unavailable')):
+    for kwargs, code in (({'event_id': str(uuid4())}, 'futures_known_history_context'),
+                         ({'binding_id': str(uuid4())}, 'futures_known_history_context'),
+                         ({'linked': False}, 'futures_margin_unavailable')):
         try:
             read(**kwargs)
         except RuntimeError as error:

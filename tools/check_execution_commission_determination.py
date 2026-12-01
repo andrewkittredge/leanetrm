@@ -2,6 +2,7 @@
 import json
 from datetime import date, timedelta
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 
@@ -170,10 +171,10 @@ WHERE(catalog_id,trade_id)=('{manifest['catalogId']}','{first['tradeId']}');""")
     native('editor', f"SELECT security.save_reference_display_edit('{rcat}','{rrev}','{rrev}','{successor}','currencies','{currency}',"
         "'{\"name\":\"Synthetic successor currency\"}'::jsonb);")
     native('approver', f"SELECT security.apply_reference_display('{rcat}','{rrev}','{successor}','{uuid4()}',0);")
-    terms = dict(rowId=None, expectedRevision=0, kind='clearing_commission', brokerId=reference_broker['id'], brokerRevision=reference_broker['revision'],
-        product='futures', referenceCatalogId=rcat, referenceRevisionId=successor, productCode=product, validFrom='2020-01-01', validTo=None,
-        status='active', basis='per_notional_v1', rate='0.0001', currencyCode=currency, decimalPlaces=2, rounding='currency_minor_units_to_even_v1',
-        dueRule='trade_date_utc_v1', dueParameter=None)
+    terms = {'rowId': None, 'expectedRevision': 0, 'kind': 'clearing_commission', 'brokerId': reference_broker['id'], 'brokerRevision': reference_broker['revision'],
+        'product': 'futures', 'referenceCatalogId': rcat, 'referenceRevisionId': successor, 'productCode': product, 'validFrom': '2020-01-01', 'validTo': None,
+        'status': 'active', 'basis': 'per_notional_v1', 'rate': '0.0001', 'currencyCode': currency, 'decimalPlaces': 2, 'rounding': 'currency_minor_units_to_even_v1',
+        'dueRule': 'trade_date_utc_v1', 'dueParameter': None}
     encoded = json.dumps(terms).replace("'", "''")
     native('editor', f"SELECT security.save_execution_commission_row('{manifest['catalogId']}','{uuid4()}','{encoded}'::jsonb);")
     observed = c.call('futures/commissions/determine', {'context': context, 'tradeId': reference_trade, 'operationId': str(uuid4())})['commissions']

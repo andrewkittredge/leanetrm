@@ -1,10 +1,11 @@
 """Working synthetic reference rows through exact-version discounted swap pricing."""
-from synthetic_side_calendars import all_dates_policy
-from decimal import Decimal, localcontext, ROUND_HALF_EVEN
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url,manifest,demo,query,run_worker):
@@ -40,7 +41,7 @@ def run_checks(url,manifest,demo,query,run_worker):
         'floating':{'calendarPolicy': all_dates_policy(observation=True), 'spread': '0', 'settlement': {'mode': 'curve_target', 'index': None, 'projectionPolicy': None}, 'curve':'demo_forward','index':'demo_monthly_index','currency':index['currencyCode'],**delivery,'paymentSchedule':payment,'resetFrequency':'monthly','averagingMethod':'none'}}
     priced=client.call('swaps/preview',request)
     # Independent simple ACT/365 zero-rate oracle: ten units at 50 minus 40.
-    from datetime import date,datetime
+    from datetime import date, datetime
     days=(date.fromisoformat(demo['paymentDate'])-date.fromisoformat(frame['at'][:10])).days
     with localcontext() as ctx:
         ctx.prec=80;factor=(Decimal(365)/(Decimal(365)+Decimal('0.03')*days)).quantize(Decimal('1e-18'),rounding=ROUND_HALF_EVEN)
@@ -64,7 +65,7 @@ def run_checks(url,manifest,demo,query,run_worker):
     value=report['factors'][0]['positions'][0]['values']
     assert Fraction(value['base'])==Fraction(factor*100) and Fraction(value['delta'])==Fraction(factor*10)
     client.call('profile',{'profile':'editor'})
-    price_pin=next(f for f in demo['frames'] if datetime.fromisoformat(f['at'].replace('Z','+00:00'))==datetime.fromisoformat(frame['at'].replace('Z','+00:00')))['observationIds'][0]
+    price_pin=next(f for f in demo['frames'] if datetime.fromisoformat(f['at'])==datetime.fromisoformat(frame['at']))['observationIds'][0]
     corrected=client.call('corrections',{'snapshotId':frame['id'],'observationId':price_pin,'value':'51'})
     client.call('profile',{'profile':'risk'})
     scope['context']['snapshotId']=corrected['frame']['id']

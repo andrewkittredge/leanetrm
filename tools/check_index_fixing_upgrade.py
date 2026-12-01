@@ -15,7 +15,7 @@ def run_checks(query, psql, environment, root):
 
     def upgraded(sql):
         result = subprocess.run([str(p) for p in target], input=sql, text=True,
-                                capture_output=True, env=environment, cwd=root, timeout=30)
+                                capture_output=True, env=environment, cwd=root, timeout=30, check=False)
         if result.returncode:
             raise AssertionError(result.stderr)
         return result.stdout.strip()
@@ -46,10 +46,10 @@ def run_checks(query, psql, environment, root):
             return upgraded(f"SET SESSION AUTHORIZATION preview_runtime; BEGIN; SELECT security.use_context('{token}'); {sql} COMMIT;")
 
         def rule(days):
-            return json.dumps(dict(frequency='monthly', rule='days_after_period_end', days=days,
-                                   dayOfMonth=None, dayBasis='calendar_days', shortMonth=None,
-                                   adjustment='unadjusted', calendar=None,
-                                   implementation='monthly_payment_date_rules_v1'))
+            return json.dumps({'frequency': 'monthly', 'rule': 'days_after_period_end', 'days': days,
+                                   'dayOfMonth': None, 'dayBasis': 'calendar_days', 'shortMonth': None,
+                                   'adjustment': 'unadjusted', 'calendar': None,
+                                   'implementation': 'monthly_payment_date_rules_v1'})
 
         operation = str(uuid4())
         index = upgraded(f"SELECT index_a_code FROM ref_data.settlement_targets WHERE catalog_id='{manifest['referenceCatalogId']}' AND revision_id='{manifest['referenceRevisionId']}' AND code='test_index_target';")

@@ -3,12 +3,12 @@
 The read barrier belongs only to disclosure checks. Measured calculations run
 without barriers, injected delays or a modified database engine.
 """
-from concurrent.futures import ThreadPoolExecutor
-from fractions import Fraction
 import json
 import os
 import platform
 import time
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 from uuid import UUID, uuid4
 
 from check_managed_pool import CLUSTER, NODE, SERVICE, TASK, selected_request

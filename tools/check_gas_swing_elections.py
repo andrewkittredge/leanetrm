@@ -1,10 +1,10 @@
 """Commercial swing facts, both clocks and whole-right concurrency."""
+import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Barrier
 from time import monotonic, sleep
 from uuid import uuid4
-import json
 
 from check_booked_side_programs import runtime_query
 from preview_client import PreviewClient
@@ -127,7 +127,7 @@ def ticket_source_lookups(client, context, draft):
         path = next(p for p in catalog['locations'] if p['deliveryPoint']==point)
         source['values'].update(pipeline=path['pipeline'],zone=path['zone'],delivery_point=point,product=path['product'])
         for endpoint, side, field in [('choices',source,'forecast_curve'),('lookup',source,'price'),('lookup',cash,'cash_price')]:
-            value=client.call('tickets/'+endpoint,dict(context=context,draft=draft,side=side['code'],field=field),expected=(200,422))
+            value=client.call('tickets/'+endpoint,{'context': context,'draft': draft,'side': side['code'],'field': field},expected=(200,422))
             assert client.last_status==status,(point,endpoint,side['code'],field,value)
             if status==422:
                 assert (value['code'],value['side'],value['field'])==('gas_composition_input',source['code'],'delivery_point')
@@ -185,10 +185,10 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     def read(ctx=context, target=selected):
         return client.call('gas/swing/read', dict(context=ctx, **target))
     def heads(view):
-        return [dict(day=h['day'], revisionId=h['revisionId']) for h in view['heads']]
+        return [{'day': h['day'], 'revisionId': h['revisionId']} for h in view['heads']]
     def row(i, quantity, effective=AT):
-        return dict(day=DAYS[i], quantity=quantity, exercisingParty='us', submittedAt=AT,
-                    effectiveAt=effective, evidence='Synthetic accepted election')
+        return {'day': DAYS[i], 'quantity': quantity, 'exercisingParty': 'us', 'submittedAt': AT,
+                    'effectiveAt': effective, 'evidence': 'Synthetic accepted election'}
     def command(expected, *rows, target=selected):
         return dict(context=context, **target, expectedRevision=1, operationId=str(uuid4()), right=0,
                     expectedHeads=expected, elections=list(rows))
@@ -203,7 +203,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
         assert state() == before, body
 
     initial = read()
-    empty = [dict(day=day,revisionId=None) for day in DAYS]
+    empty = [{'day': day,'revisionId': None} for day in DAYS]
     assert heads(initial) == empty and initial['elections'] == [] and initial['nextElectionEffectiveAt'] is None
     old = {**context,'knowledgeMode':'retained','contextId':initial['context']['contextId']}
     first = row(0,'700')
@@ -219,17 +219,17 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
         cutoff = dict(context, knowledgeMode='retained', contextId=read()['context']['contextId'])
         retained = read(cutoff)
         assert heads(retained) == empty and retained['elections'] == []
-        ticket = client.call('tickets/trade', dict(context=cutoff, tradeId=selected['tradeId'], bindingId=selected['instrumentId'], revision=1))
+        ticket = client.call('tickets/trade', {'context': cutoff, 'tradeId': selected['tradeId'], 'bindingId': selected['instrumentId'], 'revision': 1})
         assert all(d['effectiveRevision'] is None for d in ticket['actions']['recordSwing']['days'])
-    for bad in [dict(exercisingParty='counterparty'),dict(quantity='-1'),dict(quantity='1200'),
-                dict(day='2021-01-30'),dict(submittedAt=LATER),
-                dict(effectiveAt='2021-01-31T03:15:00.000001Z'),dict(effectiveAt='2021-01-31T03:15:00.0000001Z'),
-                dict(evidence='\t')]:
+    for bad in [{'exercisingParty': 'counterparty'},{'quantity': '-1'},{'quantity': '1200'},
+                {'day': '2021-01-30'},{'submittedAt': LATER},
+                {'effectiveAt': '2021-01-31T03:15:00.000001Z'},{'effectiveAt': '2021-01-31T03:15:00.0000001Z'},
+                {'evidence': '\t'}]:
         reject(command(empty, {**first, **bad}), 'swing_election')
     for malformed in [{k:v for k,v in first.items() if k!='quantity'}, {**first,'unknownField':1}]:
         reject(command(empty,malformed),'request_format',400)
-    for bad in [dict(expectedHeads=empty[:-1]),dict(expectedHeads=[empty[0],empty[0],empty[2]]),
-                dict(expectedRevision=2)]:
+    for bad in [{'expectedHeads': empty[:-1]},{'expectedHeads': [empty[0],empty[0],empty[2]]},
+                {'expectedRevision': 2}]:
         reject({**command(empty,first),**bad},'swing_election_conflict',409)
     reject({k:v for k,v in command(empty,first).items() if k!='right'},'request_format',400)
     reject(command(empty, first, first), 'swing_election')
@@ -248,10 +248,10 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     assert heads(now)[0]['revisionId']==future['revisionId'] and now['elections'][0]['revisionId']==d1
     assert now['nextElectionEffectiveAt'].startswith(LATER[:-1])
     # The ticket keeps the effective commercial fact separate from the later known predecessor.
-    ticket=client.call('tickets/trade',dict(context=context,tradeId=selected['tradeId'],bindingId=selected['instrumentId'],revision=1))
+    ticket=client.call('tickets/trade',{'context': context,'tradeId': selected['tradeId'],'bindingId': selected['instrumentId'],'revision': 1})
     contract=ticket['swingContract']
     assert contract['referenceQuantity']=='1000' and contract['priceUnit'] and [d['day'] for d in contract['days']]==DAYS
-    new_terms=client.call('tickets/preview',dict(context=context,draft=ticket['draft']))
+    new_terms=client.call('tickets/preview',{'context': context,'draft': ticket['draft']})
     assert new_terms['swingContract']==contract and new_terms['context']['knownAt']
     action=ticket['actions']['recordSwing']
     assert action['allowed'] and action['readContextId']==ticket['context']['contextId']
@@ -261,8 +261,8 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     choice=dict(context=context,readContextId=action['readContextId'],**selected,expectedRevision=1,operationId=str(uuid4()),right=0,
         firstDay=DAYS[1],lastDay=DAYS[2],decision='elect',quantity='600',exercisingParty='us',
         submittedAt=AT,effectiveAt=BETWEEN,evidence='Synthetic ticket range')
-    ticket_request=dict(context=context,tradeId=selected['tradeId'],bindingId=selected['instrumentId'],revision=1)
-    plain_request=dict(context=context,tradeId=plain['tradeId'],bindingId=plain['instrumentId'],revision=1)
+    ticket_request={'context': context,'tradeId': selected['tradeId'],'bindingId': selected['instrumentId'],'revision': 1}
+    plain_request={'context': context,'tradeId': plain['tradeId'],'bindingId': plain['instrumentId'],'revision': 1}
     action_grant_transition(client,query,manifest,'tickets/trade',plain_request,'security.market_catalog_scopes',successor=False)
     print('PASS ordinary working ticket retains its schedule and disables recording when AmendTrade expires during a catalog-scope wait',flush=True)
     for path,body,table in [('gas/swing/prepare',choice,'security.market_catalog_scopes'),
@@ -301,9 +301,9 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     all_rows = [row(0,'700'),row(1,'300'),row(2,'0')]
     all_command = command(empty,*all_rows,target=complete)
     accepted = record(all_command)
-    value = client.call('gas/composition/editor', dict(context=context,tradeId=complete['tradeId']))
+    value = client.call('gas/composition/editor', {'context': context,'tradeId': complete['tradeId']})
     assert value['valuation']['presentValue']=='100',value['valuation']
-    client.call('gas/swing/read',dict(context=context,tradeId=complete['tradeId'],instrumentId=plain['instrumentId']),expected=403)
+    client.call('gas/swing/read',{'context': context,'tradeId': complete['tradeId'],'instrumentId': plain['instrumentId']},expected=403)
     assert record({**all_command,'operationId':str(uuid4()),'instrumentId':plain['instrumentId']},expected=403)['code']=='access_denied'
     wire = json.dumps({k:v for k,v in all_command.items() if k!='context'})
     call = f"security.record_gas_swing_elections('{cat}','{wire}','{AT}')"
@@ -328,7 +328,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
         PERFORM {call};PERFORM security.use_market_context('{cat}',original);PERFORM security.check_operation_seals();
         IF NOT EXISTS(SELECT 1 FROM security.operation_knowledge WHERE id=original) THEN RAISE EXCEPTION 'Original source lost';END IF;
         END$proof$;""",commit=False)
-    for change in [dict(elections=[{**first,'unknown':1}]),dict(expectedHeads=[{'day':DAYS[0]}]),dict(extra=1)]:
+    for change in [{'elections': [{**first,'unknown':1}]},{'expectedHeads': [{'day':DAYS[0]}]},{'extra': 1}]:
         invalid = {**pending,**change}
         malformed = json.dumps({k:v for k,v in invalid.items() if k!='context'})
         runtime_query(query,manifest,f"""DO $proof$ BEGIN BEGIN PERFORM security.record_gas_swing_elections('{cat}','{malformed}','{AT}');
@@ -349,7 +349,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     for _ in range(2):
         writer = PreviewClient(client.url)
         writer.bootstrap()
-        writer.call('profile',dict(profile='trader'))
+        writer.call('profile',{'profile': 'trader'})
         clients.append(writer)
 
     def compete(target):
@@ -383,7 +383,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     assert sum(int(e['quantity']) for e in read(target=concurrent)['elections'])==1000
     # A historical ticket must use its original facts even after a later withdrawal.
     withdrawal=record(command(heads(read()),{**row(2,None),'evidence':'Synthetic zero withdrawn'}))['elections'][0]
-    location=dict(tradeId=selected['tradeId'],bindingId=selected['instrumentId'],revision=1)
+    location={'tradeId': selected['tradeId'],'bindingId': selected['instrumentId'],'revision': 1}
     historical=client.call('tickets/trade',dict(context=cutoff,**location))
     assert historical['context']['contextId']==cutoff['contextId'] and historical['scheduleRefusal']['code']=='exercise_marks'
     previous=historical['actions']['recordSwing']
@@ -392,7 +392,7 @@ def election_checks(client, query, manifest, context, booking, plain, run_worker
     assert previous['days'][0]['head']==future['revisionId'] and previous['days'][2]['electedQuantity']=='0'
     reader=PreviewClient(client.url)
     reader.bootstrap()
-    reader.call('profile',dict(profile='risk'))
+    reader.call('profile',{'profile': 'risk'})
     current=reader.call('tickets/trade',dict(context=context,**location))
     action=current['actions']['recordSwing']
     assert not action['allowed'] and action['readContextId'] is None and action['periods'][0]['elected']=='700'
@@ -426,15 +426,15 @@ def check_worker(client, query, manifest, context, selected, other, accepted, ru
     query('BEGIN;SET LOCAL SESSION AUTHORIZATION preview_risk_worker;' + denied(call) + 'ROLLBACK;')
     risk = PreviewClient(client.url)
     risk.bootstrap()
-    risk.call('profile',dict(profile='risk'))
-    scope = dict(context={**context,'convention':'trading_workspace_v1'},bookIds=[],portfolioIds=[],tradeIds=[selected['tradeId']])
+    risk.call('profile',{'profile': 'risk'})
+    scope = {'context': {**context,'convention':'trading_workspace_v1'},'bookIds': [],'portfolioIds': [],'tradeIds': [selected['tradeId']]}
     catalog = risk.call('portfolio/risk/catalog',scope)
     assert not catalog['excludedPositions'],catalog['excludedPositions']
     req = {**scope,'context':{**scope['context'],'knowledgeMode':'retained','contextId':catalog['context']['contextId']},
            'detail':'holdings','convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],
            'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-           'bumps':[dict(factor=catalog['factors'][0]['factor'],size='0.1',convention=catalog['bumpConvention'])]}
-    job = risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=req))
+           'bumps':[{'factor': catalog['factors'][0]['factor'],'size': '0.1','convention': catalog['bumpConvention']}]}
+    job = risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': req})
     engine = query(f"SELECT request->>'engineVersion' FROM risk.jobs WHERE id='{job['id']}';")
     # Each probe rolls back its lease so the real worker can recover the queued request.
     bind = f"""DO $bind$ DECLARE lease jsonb=risk.claim(120,'{engine}');BEGIN
@@ -492,7 +492,7 @@ class ElectionFixture:
         return dict(self.context, knowledgeMode='retained', contextId=self.read()['context']['contextId'])
 
     def command(self, *rows):
-        heads = [dict(day=h['day'], revisionId=h['revisionId']) for h in self.read()['heads']]
+        heads = [{'day': h['day'], 'revisionId': h['revisionId']} for h in self.read()['heads']]
         return dict(context=self.context, **self.ids, operationId=str(uuid4()), expectedRevision=1,
                     right=0, expectedHeads=heads, elections=list(rows))
 
@@ -506,14 +506,14 @@ class ElectionFixture:
             firstDay=row['day'], lastDay=row['day'], **{k:v for k,v in row.items() if k!='day'}))['command']
 
     def periods(self, context=None):
-        ticket = self.client.call('tickets/trade', dict(context=context or self.context,
-            tradeId=self.ids['tradeId'], bindingId=self.ids['instrumentId'], revision=1))
+        ticket = self.client.call('tickets/trade', {'context': context or self.context,
+            'tradeId': self.ids['tradeId'], 'bindingId': self.ids['instrumentId'], 'revision': 1})
         return ticket['actions']['recordSwing']['periods']
 
 
 def acceptance(day, amount, at):
-    return dict(day=day, quantity=amount, exercisingParty='us', submittedAt=at, effectiveAt=at,
-                evidence='Synthetic commercial election')
+    return {'day': day, 'quantity': amount, 'exercisingParty': 'us', 'submittedAt': at, 'effectiveAt': at,
+                'evidence': 'Synthetic commercial election'}
 
 
 def period_history(client, context, booking):

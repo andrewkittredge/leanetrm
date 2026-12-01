@@ -209,11 +209,12 @@ def main(checks=run_checks, before_migration=None, fixture_factory=None, argumen
          server_settings=()):
     import argparse
     import os
-    from pathlib import Path
     import shlex
     import shutil
     import subprocess
     import tempfile
+    from pathlib import Path
+
     from preview_fixture import fixture
 
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE') not in (None, '', '0'):
@@ -232,7 +233,7 @@ def main(checks=run_checks, before_migration=None, fixture_factory=None, argumen
     environment.update(PGHOST=str(directory),PGPORT='55439',PGDATABASE='postgres',PGUSER='preview_owner',PGTZ='UTC')
     safe_to_remove=True
     def run(command,**options):
-        result=subprocess.run([str(v) for v in command],cwd=root,env=environment,capture_output=True,text=True,timeout=30,**options)
+        result=subprocess.run([str(v) for v in command],cwd=root,env=environment,capture_output=True,text=True,timeout=30,**options, check=False)
         if result.returncode:
             raise RuntimeError(result.stderr)
         return result.stdout.strip()
@@ -254,43 +255,63 @@ def main(checks=run_checks, before_migration=None, fixture_factory=None, argumen
             for migration in sorted((root/'db/migrations').glob('*.sql')):
                 if through_migration is not None and migration.name[:4]>through_migration:break
                 if migration.name in('0223_bounded_fact_anchor_reads.sql','0225_bounded_observation_matching.sql'):
-                    from check_fact_anchor_upgrade import run_checks as check_fact_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_fact_upgrade,
+                    )
                     number=migration.name[:4]
                     check_fact_upgrade(query,migration,number=number,guard='fact_anchor_upgrade' if number=='0223' else 'close_pin_upgrade')
                 if migration.name=='0227_selected_fact_generic_plan.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_fact_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_fact_upgrade,
+                    )
                     check_fact_upgrade(query,migration,number='0227',guard='fact_plan_upgrade',
                         signatures=('security.read_observation_facts(uuid,uuid,uuid[])',))
                 if migration.name=='0238_selected_observation_event_probes.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_observation_event_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_observation_event_upgrade,
+                    )
                     check_observation_event_upgrade(query,migration,number='0238',guard='observation_event_upgrade',
                         signatures=('security.observation_visibility_scope(uuid,uuid,uuid[])',))
                 if migration.name=='0249_reference_version_receipt_probes.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_reference_receipt_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_reference_receipt_upgrade,
+                    )
                     check_reference_receipt_upgrade(query,migration,number='0249',guard='reference_receipt_upgrade',
                         signatures=('security.reference_version_visible(uuid,uuid)',))
                 if migration.name=='0332_calendar_publication_certification.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_calendar_certification_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_calendar_certification_upgrade,
+                    )
                     check_calendar_certification_upgrade(query,migration,number=migration.name[:4],guard='calendar_certification_upgrade',signatures=('security.capture_market_and_schedule_context(uuid,date,timestamptz)','security.resolve_side_calendar(uuid,uuid,text,jsonb)','security.list_side_calendars()'))
                 if migration.name=='0333_collection_operating_clock.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_operating_clock_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_operating_clock_upgrade,
+                    )
                     check_operating_clock_upgrade(query,migration,number=migration.name[:4],guard='operating_clock_upgrade',signatures=('power_data.begin_attempt(uuid,date,date)','power_data.finish_attempt(uuid,jsonb,text)'))
                 if migration.name=='0331_published_clock_consumers.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_clock_consumer_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_clock_consumer_upgrade,
+                    )
                     check_clock_consumer_upgrade(query,migration,number=migration.name[:4],guard='published_clock_consumer_upgrade',signatures=('power_data.source_config(uuid)',))
 
                 if migration.name=='0259_explicit_trading_business_date.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_trading_date_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_trading_date_upgrade,
+                    )
                     check_trading_date_upgrade(query,migration,number=migration.name[:4],guard='trading_business_date_upgrade',signatures=(
                         'settlement_data.require_futures_margin_source(uuid,uuid,timestamptz,uuid)',
                         'settlement_data.determine_swap(uuid,uuid,uuid,integer,integer,uuid,timestamptz,integer,date,date,timestamptz,uuid,uuid,text,integer,timestamptz,text,text,text,numeric,numeric,numeric,jsonb,jsonb,timestamptz)',
                         'settlement_data.apply_swap_cash(uuid,uuid,uuid,integer,integer,uuid,timestamptz,jsonb,numeric,uuid,uuid,text,timestamptz,text,uuid,jsonb,text)'))
                 if migration.name=='0260_known_futures_history.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_known_futures_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_known_futures_upgrade,
+                    )
                     check_known_futures_upgrade(query,migration,number=migration.name[:4],guard='known_futures_upgrade',
                         signatures=('security.record_cash_payment(uuid,jsonb,timestamptz)',))
                 if migration.name=='0270_gas_owned_projection.sql':
-                    from check_fact_anchor_upgrade import run_checks as check_gas_projection_upgrade
+                    from check_fact_anchor_upgrade import (
+                        run_checks as check_gas_projection_upgrade,
+                    )
                     check_gas_projection_upgrade(query,migration,number=migration.name[:4],guard='gas_projection_upgrade',signatures=(
                         'security.read_gas_owned_holdings(uuid,uuid,timestamptz,uuid[])',
                         'security.gas_owned_admission(uuid,text,jsonb,boolean)',

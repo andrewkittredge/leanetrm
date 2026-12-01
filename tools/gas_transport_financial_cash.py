@@ -52,8 +52,8 @@ def provider_and_cash(f, customer, rejected):
     row = f.read_financial(trade, at=at)
     assert row['financialState']['status'] == 'closed'
     binding = row['cash']['bindingId']
-    payment = dict(operationId=str(uuid4()), tradeId=trade, bindingId=binding, allocationId=str(uuid4()),
-        expectedRevision=0, policy='explicit_paid_cash_nominal_due_v1', paidAt=at, amount='-5')
+    payment = {'operationId': str(uuid4()), 'tradeId': trade, 'bindingId': binding, 'allocationId': str(uuid4()),
+        'expectedRevision': 0, 'policy': 'explicit_paid_cash_nominal_due_v1', 'paidAt': at, 'amount': '-5'}
 
     def record(body, when=at):
         return f.call(f"SELECT security.record_cash_payment('{f.catalog}',{literal(body)},'{when}');")

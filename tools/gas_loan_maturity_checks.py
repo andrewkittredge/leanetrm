@@ -1,13 +1,13 @@
 """Fully performed positive native loan heads do not require commodity inputs."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from gas_loan_quantity_fixture import configure
 from gas_loan_maturity import checks as mature
+from gas_loan_quantity_fixture import configure
 
 
 def checks(query,manifest):

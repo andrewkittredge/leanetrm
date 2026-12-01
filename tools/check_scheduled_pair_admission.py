@@ -2,6 +2,7 @@
 import json
 from copy import deepcopy
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from synthetic_schedule_stage import copy_stage
 
@@ -9,7 +10,7 @@ from synthetic_schedule_stage import copy_stage
 def run_checks(query,manifest,request):
     catalog=manifest['catalogId'];rc=manifest['referenceCatalogId'];rr=manifest['referenceRevisionId'];accepted=[]
     literal=lambda value:"'"+json.dumps(value).replace("'","''")+"'::jsonb"
-    shape=[dict(relativeNumerator='1',relativeDenominator='1',periods=[dict(numerator=str(n),denominator='3') for n in (1,2)]) for _ in range(2)]
+    shape=[{'relativeNumerator': '1','relativeDenominator': '1','periods': [{'numerator': str(n),'denominator': '3'} for n in (1,2)]} for _ in range(2)]
     target=f"(SELECT h.side_id FROM trading.side_schedule_request_items i JOIN trading.side_schedules h ON(h.catalog_id,h.id)=(i.catalog_id,i.schedule_id) WHERE(i.catalog_id,i.request_id,i.slot)=('{catalog}','{request['operationId']}',1))"
     for mutation in (None,'currency','native_quantity'):
         body=deepcopy(request);operation=str(uuid4())

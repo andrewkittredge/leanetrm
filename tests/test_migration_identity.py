@@ -1,7 +1,7 @@
 """Retained migration identities are a release compatibility boundary."""
 import hashlib
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

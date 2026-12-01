@@ -4,21 +4,20 @@ The checks retain their product-native preview/read assertions. Financial writes
 use saved review policies and the shared action API; the retired routes remain
 separately tested as unavailable to new commands.
 """
+import json
 from copy import deepcopy
 from uuid import NAMESPACE_URL, uuid4, uuid5
-import json
 
-
-SYNTHETIC_SWAP_REVIEW=dict(from_at='2020-01-01T00:00:00Z',until_at='2035-01-01T00:00:00Z',
-    rounding_policy='currency_minor_units_to_even_v1',due_policy='swap_due_nominal_v1',
-    recognition_policy='swap_completed_period_trading_pnl_v1',correction_policy='swap_explicit_correction_due_v1')
+SYNTHETIC_SWAP_REVIEW={'from_at': '2020-01-01T00:00:00Z','until_at': '2035-01-01T00:00:00Z',
+    'rounding_policy': 'currency_minor_units_to_even_v1','due_policy': 'swap_due_nominal_v1',
+    'recognition_policy': 'swap_completed_period_trading_pnl_v1','correction_policy': 'swap_explicit_correction_due_v1'}
 
 
 class LifecycleSwapClient:
     def __init__(self, client, *, from_at, until_at, rounding_policy, due_policy, recognition_policy, correction_policy):
         self.client=client
         self.window=(from_at,until_at)
-        self.terms=dict(duePolicy=due_policy,recognitionPolicy=recognition_policy,correctionPolicy=correction_policy)
+        self.terms={'duePolicy': due_policy,'recognitionPolicy': recognition_policy,'correctionPolicy': correction_policy}
         self.receipts={}
         self.retired_checked=set()
         self.rounding_policy=rounding_policy
@@ -37,16 +36,16 @@ class LifecycleSwapClient:
 
     def policy(self, action):
         policy_id=self.key(action,*self.window)
-        self.client.call('lifecycle/policies/save',dict(operationId=str(uuid4()),policyId=policy_id,expectedRevision=0,action=action,mode='review',
-            fromAt=self.window[0],untilAt=self.window[1],implementation='explicit_lifecycle_action_policy_v1'))
+        self.client.call('lifecycle/policies/save',{'operationId': str(uuid4()),'policyId': policy_id,'expectedRevision': 0,'action': action,'mode': 'review',
+            'fromAt': self.window[0],'untilAt': self.window[1],'implementation': 'explicit_lifecycle_action_policy_v1'})
         return policy_id
 
     def configure(self, preview, action, determination=None):
         data=self.view(preview['context']);trade=preview['tradeId']
         rows=[p for p in data['swapOccurrences'] if p['trade_id']==trade]
         if determination:
-            inspection=self.client.call('swaps/settlement/inspect',dict(context=preview['context'],tradeId=trade,revision=None,
-                duePolicy=self.terms['duePolicy'],recognitionPolicy=self.terms['recognitionPolicy']))
+            inspection=self.client.call('swaps/settlement/inspect',{'context': preview['context'],'tradeId': trade,'revision': None,
+                'duePolicy': self.terms['duePolicy'],'recognitionPolicy': self.terms['recognitionPolicy']})
             state=inspection['settlement']
             contribution=next(d for d in state['determinations'] if d['id']==determination)
             occurrence=next(o for o in state['occurrences'] if o['id']==contribution['occurrence_id'])
@@ -88,8 +87,8 @@ class LifecycleSwapClient:
         handler='financial_swap_net' if action=='swap.net' else 'financial_swap'
         offer=next(a for a in data['actions'] if a['target']['handler']==handler and a['target']['scopeId']==preview['tradeId'] and
             a['action']==action and a['selection'] and a['selection']['profileId']==profile_id)
-        request=dict(operationId=body['operationId'],context=data['context'],target=offer['target'],action=action,
-            policyId=offer['policyId'],policyRevision=offer['policyRevision'],automatic=False,previewHash='0'*64,selection=deepcopy(offer['selection']))
+        request={'operationId': body['operationId'],'context': data['context'],'target': offer['target'],'action': action,
+            'policyId': offer['policyId'],'policyRevision': offer['policyRevision'],'automatic': False,'previewHash': '0'*64,'selection': deepcopy(offer['selection'])}
         return self.fill(request,action,body)
 
     @staticmethod

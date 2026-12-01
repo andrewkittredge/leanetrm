@@ -4,10 +4,13 @@ import json
 import os
 from pathlib import Path
 from uuid import uuid4
+
+from check_gas_mixed_quantity_reconciliation import checks
+from check_gas_mixed_quantity_reconciliation import fixture as native_fixture
 from check_reference_editing import main as native_main
-from check_gas_mixed_quantity_reconciliation import checks, fixture as native_fixture
 from close_session_fixture import sql_session
-from owned_lifecycle_browser import run as run_browser, build_assets
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def fixture(root):
@@ -34,7 +37,7 @@ def main():
             "FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id) "
             f"WHERE(o.catalog_id,o.definition_revision_id)=('{catalog}','{manifest['revisionId']}') AND o.id=ANY(ARRAY[{','.join(repr(v)+'::uuid' for v in manifest['frames'][0]['observationIds'])}]);"))
         contract=query(f"SELECT contract_id FROM market_data.curve_members WHERE(catalog_id,revision_id,curve_code)=('{catalog}','{manifest['revisionId']}','nymex_ng') ORDER BY ordinal LIMIT 1;")
-        members=[dict(definitionRevisionId=manifest['revisionId'],curve='nymex_ng',contractId=contract,ordinal=0,scope='root')]
+        members=[{"definitionRevisionId": manifest['revisionId'],"curve": 'nymex_ng',"contractId": contract,"ordinal": 0,"scope": 'root'}]
         def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
         token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
             f"'{manifest['identityIssuer']}','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")

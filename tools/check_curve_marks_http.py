@@ -1,10 +1,10 @@
 """Exercise the market editor with certified browser inputs on a disposable preview."""
-from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID, uuid4
 
+from authority_wait import lock_holder
 from check_booked_side_programs import runtime_query
 from check_curve_marks import literal
 from preview_client import PreviewClient
@@ -35,43 +35,43 @@ def run_checks(url, query, manifest):
     def client(profile):
         c = PreviewClient(url)
         c.bootstrap()
-        c.call('profile', dict(profile=profile))
+        c.call('profile', {"profile": profile})
         return c
 
     day = '2020-12-18'
     at = day + 'T16:00:00Z'
     def capture(c):
-        known = c.call('date-schedules/context', dict(effectiveOn=day, mode='current'))['context']
-        return dict(contextId=known['contextId'], asOf=at, businessDate=day, snapshotId=None)
+        known = c.call('date-schedules/context', {"effectiveOn": day, "mode": 'current'})['context']
+        return {"contextId": known['contextId'], "asOf": at, "businessDate": day, "snapshotId": None}
 
     def call(c, route, body, expected=200):
         return c.call('curve-marks/editor/' + route, body, expected=expected)
 
     editor = client('editor')
     query("DELETE FROM security.role_permissions WHERE permission='ReadTrades';")
-    source = dict(definitionRevisionId=manifest['revisionId'], referenceCatalogId=manifest['referenceCatalogId'],
-                  referenceRevisionId=manifest['referenceRevisionId'])
+    source = {"definitionRevisionId": manifest['revisionId'], "referenceCatalogId": manifest['referenceCatalogId'],
+                  "referenceRevisionId": manifest['referenceRevisionId']}
     original = capture(editor)
     frames = editor.bootstrap()['frames']
     frame = next(f for f in frames if f['at'].startswith(at[:-1]) and f['businessDate'] == day)
     original['snapshotId'] = frame['id']
-    setup = dict(context=original, source=source, view=None, search='', offset=0, limit=50)
+    setup = {"context": original, "source": source, "view": None, "search": '', "offset": 0, "limit": 50}
     choices = call(editor, 'setup', setup)
     assert choices['canPublish'] and choices['source'] == source and choices['context']['mode'] == 'working'
     first = choices['curves'][0]['code']
-    key = dict(firstCurve=first, secondCurve=None, month='2024-06')
-    view = dict(kind='volatility', mode='grid', curves=[first], fromMonth=key['month'], toMonth=key['month'])
+    key = {"firstCurve": first, "secondCurve": None, "month": '2024-06'}
+    view = {"kind": 'volatility', "mode": 'grid', "curves": [first], "fromMonth": key['month'], "toMonth": key['month']}
     diagonal = {**view,'kind':'correlation'}
     one = call(editor,'setup',{**setup,'view':diagonal})
-    assert one['layout']['cells'] == [dict(address=dict(row=0,column=0),key=None,editable=False)]
-    assert one['draft']['coverage'] == dict(marked=0,missing=0,changed=0,invalid=0)
+    assert one['layout']['cells'] == [{"address": {"row": 0,"column": 0},"key": None,"editable": False}]
+    assert one['draft']['coverage'] == {"marked": 0,"missing": 0,"changed": 0,"invalid": 0}
     assert call(editor,'setup',{**setup,'view':{**diagonal,'curves':['absent_curve']}},422)['code'] == 'curve_mark_source'
     setup['view'] = view
-    batch = dict(policy='curve_mark_batch_v1', kind='volatility', ownerId=choices['ownerId'], operationId=str(uuid4()),
-                 context=original, source=source, changes=[dict(**key, expectedRevision=0, value='0.50')],
-                 reason='Synthetic publisher review')
+    batch = {"policy": 'curve_mark_batch_v1', "kind": 'volatility', "ownerId": choices['ownerId'], "operationId": str(uuid4()),
+                 "context": original, "source": source, "changes": [dict(**key, expectedRevision=0, value='0.50')],
+                 "reason": 'Synthetic publisher review'}
     status = {k: batch[k] for k in ('kind', 'ownerId', 'operationId')}
-    assert call(editor, 'status', status) == dict(status='absent', receipt=None)
+    assert call(editor, 'status', status) == {"status": 'absent', "receipt": None}
     def counts():
         return query('SELECT jsonb_build_array((SELECT count(*) FROM trading.curve_mark_requests),'
                      '(SELECT count(*) FROM trading.curve_mark_facts),(SELECT count(*) FROM trading.publications));')
@@ -84,31 +84,31 @@ def run_checks(url, query, manifest):
     assert call(editor, 'status', status)['status'] == 'absent'
     first_receipt = call(editor, 'record', batch)
     assert first_receipt['cells'][0]['value'] == '0.5'
-    assert call(client('editor'), 'status', status) == dict(status='committed', receipt=first_receipt)
+    assert call(client('editor'), 'status', status) == {"status": 'committed', "receipt": first_receipt}
     renewed = client('editor')
     assert frame['id'] not in [f['id'] for f in renewed.bootstrap()['frames']]
     assert call(renewed, 'record', batch) == first_receipt
     assert call(renewed, 'record', {**batch, 'reason':'Different reason'}, 409)['code'] == 'curve_mark_request_conflict'
     pinned = call(editor, 'setup', setup)['draft']
-    assert pinned['coverage'] == dict(marked=0, missing=1, changed=0, invalid=0)
+    assert pinned['coverage'] == {"marked": 0, "missing": 1, "changed": 0, "invalid": 0}
     assert pinned['cells'][0]['state']['writeHead'] is None
     fresh = capture(editor)
     check_catalogue_read_only(query, lambda: call(editor,'setup',{**setup,'context':fresh}))
     mismatched = {**original,'asOf':day+'T16:01:00Z'}
     assert call(editor,'setup',{**setup,'context':mismatched},422)['code'] == 'curve_mark_context'
-    validated = dict(context=fresh, source=source, view=view, edits=[dict(key=key,value='0.600000000001')])
+    validated = {"context": fresh, "source": source, "view": view, "edits": [{"key": key,"value": '0.600000000001'}]}
     draft = call(editor, 'validate', validated)['draft']
-    assert draft['coverage'] == dict(marked=1,missing=0,changed=1,invalid=0)
+    assert draft['coverage'] == {"marked": 1,"missing": 0,"changed": 1,"invalid": 0}
     assert draft['cells'][0]['difference'] == '0.100000000001'
-    assert call(editor, 'validate', {**validated, 'edits':[dict(key=key,value='')]})['draft']['coverage']['invalid'] == 1
-    assert call(editor, 'validate', {**validated, 'edits':[dict(key=key,value=None)]}, 400)['code'] == 'request_format'
+    assert call(editor, 'validate', {**validated, 'edits':[{"key": key,"value": ''}]})['draft']['coverage']['invalid'] == 1
+    assert call(editor, 'validate', {**validated, 'edits':[{"key": key,"value": None}]}, 400)['code'] == 'request_format'
     duplicate = json.dumps(validated).replace('"edits":', '"edits": [], "edits":').encode()
     assert call(editor, 'validate', duplicate, 400)['code'] == 'request_format'
-    paste = call(editor, 'validate', {**validated, 'paste':dict(mode='rectangle',start=dict(row=0,column=0),text='0.25')})
+    paste = call(editor, 'validate', {**validated, 'paste':{"mode": 'rectangle',"start": {"row": 0,"column": 0},"text": '0.25'}})
     assert paste['addressed'][0]['key'] == key and paste['draft']['cells'][0]['difference'] == '-0.25'
-    invalid = call(editor, 'validate', {**validated, 'paste':dict(mode='rectangle',start=dict(row=0,column=0),text='=4')}, 422)
-    assert invalid['code'] == 'curve_mark_value' and invalid['address'] == dict(row=0,column=0)
-    for changes in [dict(businessDate='2020-12-19'),dict(snapshotId=str(uuid4())),dict(contextId=str(uuid4()))]:
+    invalid = call(editor, 'validate', {**validated, 'paste':{"mode": 'rectangle',"start": {"row": 0,"column": 0},"text": '=4'}}, 422)
+    assert invalid['code'] == 'curve_mark_value' and invalid['address'] == {"row": 0,"column": 0}
+    for changes in [{"businessDate": '2020-12-19'},{"snapshotId": str(uuid4())},{"contextId": str(uuid4())}]:
         assert call(editor,'setup',{**setup,'context':{**fresh,**changes}},422)['code'] in ('curve_mark_context','temporal_context')
     assert call(editor,'setup',{**setup,'source':{**source,'definitionRevisionId':str(uuid4())}},422)['code'] == 'curve_mark_source'
 
@@ -134,27 +134,27 @@ def run_checks(url, query, manifest):
     current = capture(editor)
     latest = call(editor,'setup',{**setup,'context':current})['draft']['cells'][0]['state']
     assert (latest['selected']['value'],latest['writeHead']['value'],latest['expectedRevision'],latest['editBlock']['code']) == ('0.6','0.8',None,'curve_mark_time')
-    hist = dict(source=source,context=current,kind='volatility',key=key,offset=0,limit=2)
+    hist = {"source": source,"context": current,"kind": 'volatility',"key": key,"offset": 0,"limit": 2}
     result = call(editor,'history',hist)
     assert result['hasMore'] and [r['effectiveEligible'] for r in result['revisions']] == [False, True]
     assert [r['mark']['value'] for r in result['revisions']] == ['0.8','0.6']
     # Canonical pair writes and mirror reads use one stored mark per month.
     currency = choices['curves'][0]['currency']
     second_curve = next(c['code'] for c in choices['curves'] if c['code'] != first and c['currency'] == currency)
-    pair = dict(firstCurve=second_curve,secondCurve=first,month=key['month'])
+    pair = {"firstCurve": second_curve,"secondCurve": first,"month": key['month']}
     correlation = {**batch,'operationId':str(uuid4()),'kind':'correlation','context':current,
                    'changes':[dict(**pair,value='-0.25',expectedRevision=0)]}
     pair_review = call(editor,'review',correlation)
-    pair_key = dict(firstCurve=min(first,second_curve),secondCurve=max(first,second_curve),month=key['month'])
+    pair_key = {"firstCurve": min(first,second_curve),"secondCurve": max(first,second_curve),"month": key['month']}
     assert pair_review['changes'][0]['key'] == pair_key
     assert call(editor,'record',correlation)['cells'][0]['key'] == pair_key
     matrix = {**diagonal,'curves':[second_curve,first]}
     grid = call(editor,'setup',{**setup,'context':capture(editor),'view':matrix})
     assert [cell['key'] for cell in grid['layout']['cells']] == [None,pair_key,pair_key,None]
-    assert grid['draft']['coverage'] == dict(marked=1,missing=0,invalid=0,changed=0)
+    assert grid['draft']['coverage'] == {"marked": 1,"missing": 0,"invalid": 0,"changed": 0}
     assert grid['draft']['cells'][0]['state']['selected']['value'] == '-0.25'
     before = call(editor,'setup',{**setup,'context':fresh})['context']
-    editor.call('market/context',dict(effectiveOn=day,mode='at',knownAt=before['knownAt'],selection='latest_correction'))
+    editor.call('market/context',{"effectiveOn": day,"mode": 'at',"knownAt": before['knownAt'],"selection": 'latest_correction'})
     historical = call(editor,'setup',{**setup,'context':fresh})
     state = historical['draft']['cells'][0]['state']
     assert historical['context']['mode'] == 'historical' and not historical['canPublish']
@@ -206,8 +206,8 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
                                  f"'{catalog}','{selected['contextId']}','{at}',{literal(body)});"))
 
     def status(body):
-        return editor.call('curve-marks/editor/status', dict(kind=body['kind'], ownerId=body['ownerId'],
-                                                            operationId=str(UUID(body['operationId']))))
+        return editor.call('curve-marks/editor/status', {"kind": body['kind'], "ownerId": body['ownerId'],
+                                                            "operationId": str(UUID(body['operationId']))})
 
     def refused(body, error, selected=context):
         before = counts()
@@ -217,14 +217,14 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
             assert error in str(problem), problem
         else:
             raise AssertionError(f"Expected native refusal {error}")
-        assert counts() == before and status(body) == dict(status='absent', receipt=None)
+        assert counts() == before and status(body) == {"status": 'absent', "receipt": None}
 
     outcome = publish(canonical, settings="SET LOCAL TIME ZONE 'America/Chicago';")
     after = counts()
     recovered = status(canonical)
     retry = {k:v for k,v in canonical.items() if k != 'snapshotId'}
     replayed = editor.call('curve-marks/editor/record', {**retry, 'context':context})
-    assert recovered == dict(status='committed', receipt=replayed)
+    assert recovered == {"status": 'committed', "receipt": replayed}
     receipt = recovered['receipt']
     assert receipt == outcome and receipt['reason'] == canonical['reason']
     assert [c['key']['month'] for c in receipt['cells']] == ['2027-03', '2027-04']
@@ -239,16 +239,16 @@ def check_native_receipt(query, manifest, editor, batch, curves, counts):
     def pair(left, right):
         return {**cells[0], 'firstCurve':left, 'secondCurve':right}
     variants = [
-        dict(changes=list(reversed(cells))),
-        dict(kind='correlation', changes=[pair(second,third), pair(first,third)]),
-        dict(kind='correlation', changes=[pair(first,third), pair(first,second)]),
-        dict(reason=' Padded'), dict(reason='Padded\u00a0'), dict(reason='\u0085Padded'), dict(reason='Padded\u3000'),
-        dict(reason=canonical['reason']+'x'), dict(operationId='{'+str(uuid4())+'}'),
-        dict(operationId='01234567-89AB-4CDE-8FAB-0123456789AB'),
-        dict(snapshotId=canonical['snapshotId'].replace('-','')),
+        {"changes": list(reversed(cells))},
+        {"kind": 'correlation', "changes": [pair(second,third), pair(first,third)]},
+        {"kind": 'correlation', "changes": [pair(first,third), pair(first,second)]},
+        {"reason": ' Padded'}, {"reason": 'Padded\u00a0'}, {"reason": '\u0085Padded'}, {"reason": 'Padded\u3000'},
+        {"reason": canonical['reason']+'x'}, {"operationId": '{'+str(uuid4())+'}'},
+        {"operationId": '01234567-89AB-4CDE-8FAB-0123456789AB'},
+        {"snapshotId": canonical['snapshotId'].replace('-','')},
     ]
     for field, value in canonical['source'].items():
-        variants.append(dict(source={**canonical['source'], field:'{'+value+'}'}))
+        variants.append({"source": {**canonical['source'], field:'{'+value+'}'}})
     for variant in variants:
         refused({**canonical, 'operationId':str(uuid4()), **variant}, 'curve_mark_input')
     refused({**canonical, 'operationId':str(uuid4())}, 'curve_mark_context',

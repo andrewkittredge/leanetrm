@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
@@ -11,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 from uuid import uuid4
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -18,9 +18,9 @@ parser = argparse.ArgumentParser(description='Refuse volatility-fit replay and r
 parser.add_argument('--pg-bin', type=Path, required=True)
 PG = parser.parse_args().pg_bin.resolve()
 sys.path.insert(0, str(SOURCE / 'tools'))
-from preview_fixture import fixture as baseline
 from exchange_fixture import fixture as exchange
 from native_read_transport import NativeReadTransport
+from preview_fixture import fixture as baseline
 from seed_fixture_market import load_market
 
 env = {k: v for k, v in os.environ.items() if not k.startswith('PG')}
@@ -35,7 +35,7 @@ transport=None
 
 
 def query(sql, checked=True):
-    r = subprocess.run(psql, input=transport.prepare(sql) if transport else sql, text=True, capture_output=True, env=env, timeout=60, cwd=SOURCE)
+    r = subprocess.run(psql, input=transport.prepare(sql) if transport else sql, text=True, capture_output=True, env=env, timeout=60, cwd=SOURCE, check=False)
     if checked and r.returncode:
         raise RuntimeError(r.stderr)
     if transport and r.returncode==0:r.stdout=transport.receive(r.stdout)
@@ -164,8 +164,8 @@ finally:
     if startup_attempted:
         assert (owned / '.check-owned').read_text() == marker
         assert data.resolve() == owned / 'data' and not data.is_symlink()
-        subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'], capture_output=True, env=env, cwd=SOURCE, timeout=20)
-        status = subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), 'status'], capture_output=True, env=env, cwd=SOURCE, timeout=5)
+        subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'], capture_output=True, env=env, cwd=SOURCE, timeout=20, check=False)
+        status = subprocess.run([str(PG / 'pg_ctl'), '-D', str(data), 'status'], capture_output=True, env=env, cwd=SOURCE, timeout=5, check=False)
         if status.returncode != 3:
             raise RuntimeError('Owned PostgreSQL stop is uncertain; retain its directory: ' + str(owned))
     shutil.rmtree(owned)

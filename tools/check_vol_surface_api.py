@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 OPTION = 'futures_option_premium_v1'
@@ -209,15 +210,15 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     # Booked option positions are scaled from these stored analytics; the read prices nothing.
     held = c.call('options/positions', {'context': {'snapshotId': frame['id'], 'convention': OPTION, 'knowledgeMode': 'current'}, 'model': MODEL}, timeout=TIMEOUT)
     rows = [(group, row) for group in held['groups'] for row in group['rows']]
-    reference=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId'])
-    currency=dict(revision=reference,code='usd')
+    reference={'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']}
+    currency={'revision': reference,'code': 'usd'}
     check('position groups, held series and cash totals retain their exact reference identities',
           all(group['currencyReference']==currency and row['currencyReference']==currency
-              and row['seriesReference']==dict(revision=reference,code=row['series'])
+              and row['seriesReference']=={'revision': reference,'code': row['series']}
               and group['priceUnitReference']['currency']==currency
               and group['priceUnitReference']['quantity']['revision']==reference for group,row in rows)
           and all(total['currencyReference']==currency for total in held['totals'])
-          and all(series['seriesReference']==dict(revision=reference,code=series['series']) for series in held['held']))
+          and all(series['seriesReference']=={'revision': reference,'code': series['series']} for series in held['held']))
     figures = ('value',) + measures
     check('position delta and gamma are stated in the unit the underlying is quoted per, never the option contract',
           rows and {(group['product'], group['quantityUnit']) for group, _ in rows} <= {('nymex_on', 'MMBtu (IT)'), ('nymex_lo', 'bbl (42 US gal)')},
@@ -427,7 +428,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
                 f"SELECT security.use_market_context('{catalog}','{earlier}');SELECT security.use_trading_context('{catalog}','{frame['at']}');"
                 f"SELECT risk.submit_vol_surface_fit('{catalog}','{uuid4()}','{earlier}','{retained['revision']}','{frame['at']}','{json.dumps(retained['request'])}'::jsonb,"
                 f"jsonb_set('{json.dumps(retained['frame'])}'::jsonb,'{{contextId}}',to_jsonb('{earlier}'::text)))->>'jobId';SELECT pg_sleep(3);ROLLBACK;SELECT 'held';")
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
             held['error'] = error
     holding = threading.Thread(target=hold)
     holding.start()
@@ -530,7 +531,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
     check('a completion after the fitter lost PublishMarketData is refused and records nothing',
           'risk_job_authority_changed' in lost and revisions(PRODUCT) == 3 and job(fenced['jobId'])['state'] == 'running', lost)
     # Once its lease expires, the next claim fails the fenced attempt through the queue's own authority-changed path.
-    time.sleep(max(0, (datetime.fromisoformat(claim['leaseExpiresAt']) - datetime.now(timezone.utc)).total_seconds()) + 0.5)
+    time.sleep(max(0, (datetime.fromisoformat(claim['leaseExpiresAt']) - datetime.now(timezone.utc)).total_seconds()) + 0.5)  # noqa: UP017 - UTC names this module's clock selection
     query(f"SET SESSION AUTHORIZATION {worker_login};SELECT risk.claim(10,'{engine}');")
     check('the fenced attempt is failed once its lease expires', (job(fenced['jobId'])['state'], job(fenced['jobId'])['errorCode'])
           == ('failed', 'risk_job_authority_changed') and revisions(PRODUCT) == 3, job(fenced['jobId']))
@@ -583,7 +584,7 @@ def run_checks(url, query, manifest, *, run_worker, worker_login):
                                                'product': PRODUCT, 'model': MODEL, 'axis': 'log_moneyness_v1', 'points': ['0']}, timeout=TIMEOUT)
     check('another sign-in reads the same surface at that close', seen['state'] == 'fitted' and seen['revision']['id'] == fitted_east['revision']['id'], seen['state'])
     # A historical view sees the close under a session-scoped alias id, and still reads the surface fitted at that close.
-    view = c.call('market/context', {'effectiveOn': DAY, 'knownAt': datetime.now(timezone.utc).isoformat(), 'mode': 'at', 'selection': 'latest_correction'})['context']
+    view = c.call('market/context', {'effectiveOn': DAY, 'knownAt': datetime.now(timezone.utc).isoformat(), 'mode': 'at', 'selection': 'latest_correction'})['context']  # noqa: UP017 - UTC names this module's clock selection
     try:
         alias = close_frame(c, east)
         aliased = read(snapshot=alias['id'], knowledgeMode='retained', contextId=view['contextId'])

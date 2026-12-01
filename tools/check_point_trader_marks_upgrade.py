@@ -7,8 +7,9 @@ from uuid import uuid4
 from assistant_context import migration_body
 from check_fact_anchor_upgrade import run_checks as guard_checks
 from check_reference_editing import main
+from gas_park_loan_fixture import fixture
+from point_trader_mark_fixture import PointTraderMarkFixture
 from seed_fixture_market import load_fixture
-from point_trader_mark_fixture import PointTraderMarkFixture, fixture
 
 
 def assert_native_value(f,source):

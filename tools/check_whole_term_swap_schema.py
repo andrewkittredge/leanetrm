@@ -41,26 +41,27 @@ def run_checks(query):
 
 def run_storage_checks(query, manifest, require_retention=False):
     """Use a caller-owned synthetic fixture after its other book assertions."""
-    from copy import deepcopy
     import json
+    from copy import deepcopy
     from uuid import uuid4
+
     from preview_fixture import trade_booking
 
     catalog=manifest['catalogId'];reference=manifest['referenceCatalogId'];revision=manifest['referenceRevisionId']
     tenant=manifest['tenantId'];workspace=manifest['workspaceId']
     quantity=query(f"SELECT quantity_code FROM ref_data.quote_specifications WHERE(catalog_id,revision_id,code)=('{reference}','{revision}','test_gas_outright');")
-    exact=dict(revision=dict(catalogId=reference,revisionId=revision),code=quantity)
-    rule=dict(frequency='monthly',rule='days_after_period_end',days=18,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    exact={"revision": {"catalogId": reference,"revisionId": revision},"code": quantity}
+    rule={"frequency": 'monthly',"rule": 'days_after_period_end',"days": 18,"dayOfMonth": None,"dayBasis": 'calendar_days',"shortMonth": None,"adjustment": 'unadjusted',"calendar": None,"implementation": 'monthly_payment_date_rules_v1'}
     windows=[('2021-01-01','2021-02-01'),('2021-02-01','2021-03-01')]
     def side(fixed):
-        return dict(basis='period_total',quantity=exact,amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,
-            periods=[dict(amount=amount,fixed=dict(price=price,currency='usd',deliveryFrom=start,deliveryTo=end,paymentSchedule=rule) if fixed else None,
-                floating=None if fixed else dict(settlement=dict(mode='curve_target',index=None,projectionPolicy=None),curve='base_forward',index='test_price',currency='usd',deliveryFrom=start,deliveryTo=end,paymentSchedule=rule,resetFrequency='monthly',averagingMethod='none',spread='0'))
-                for (start,end),amount,price in zip(windows,['100','200'],['3','4'])])
+        return {"basis": 'period_total',"quantity": exact,"amount": None,"allocation": None,"priceApplication": 'period_average_times_quantity_v1',"power": None,
+            "periods": [{"amount": amount,"fixed": {"price": price,"currency": 'usd',"deliveryFrom": start,"deliveryTo": end,"paymentSchedule": rule} if fixed else None,
+                "floating": None if fixed else {"settlement": {"mode": 'curve_target',"index": None,"projectionPolicy": None},"curve": 'base_forward',"index": 'test_price',"currency": 'usd',"deliveryFrom": start,"deliveryTo": end,"paymentSchedule": rule,"resetFrequency": 'monthly',"averagingMethod": 'none',"spread": '0'}}
+                for (start,end),amount,price in zip(windows,['100','200'],['3','4'])]}
     body=dict(operationId=str(uuid4()),knowledgeMode='current',convention='independent_side_financial_swap_v2',bookId='d1000000-0000-0000-0000-000000000001',definitionRevisionId=manifest['revisionId'],commodity='test_gas',
         swapType='scheduled_financial_swap',quantity=None,fixed=None,floating=None,firstFloating=None,fixedCoefficient=None,firstCoefficient='-1',discounting=False,
-        scheduled=dict(implementation='whole_term_scheduled_financial_swap_v1',first=side(True),second=side(False)),**trade_booking())
-    compiled=[dict(relativeNumerator='1',relativeDenominator='1',clock=None,periods=[dict(numerator=n,denominator='3',fixingPins=[],power=None) for n in ['1','2']]) for _ in range(2)]
+        scheduled={"implementation": 'whole_term_scheduled_financial_swap_v1',"first": side(True),"second": side(False)},**trade_booking())
+    compiled=[{"relativeNumerator": '1',"relativeDenominator": '1',"clock": None,"periods": [{"numerator": n,"denominator": '3',"fixingPins": [],"power": None} for n in ['1','2']]} for _ in range(2)]
     def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
     def runtime(statement):
         token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
@@ -99,7 +100,7 @@ def run_storage_checks(query, manifest, require_retention=False):
     bind=f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','2020-12-18T16:00:00Z');"
     retained=json.loads(runtime(bind+f"SELECT trading.scheduled_swap_terms('{catalog}','{receipt['tradeId']}',1,'{instrument}');"))
     assert [p['fixed']['price'] for p in retained['terms']['first']['periods']]==['3','4']
-    assert all(p['floating']['settlement']==dict(mode='curve_target',index=None,projectionPolicy=None) for p in retained['terms']['second']['periods']), 'Readback must carry the exact authored settlement policy'
+    assert all(p['floating']['settlement']=={"mode": 'curve_target',"index": None,"projectionPolicy": None} for p in retained['terms']['second']['periods']), 'Readback must carry the exact authored settlement policy'
     assert [p['n']+'/'+p['d'] for p in retained['bindings'][0]['periods']]==['1/3','2/3']
     assert query(f"SELECT num_nonnulls(fixed_side_id,first_floating_side_id,floating_side_id) FROM trading.swap_instruments WHERE(catalog_id,instrument_id)=('{catalog}','{instrument}');")=='0'
     assert query(f"SELECT count(*) FROM trading.swap_side_periods p JOIN trading.swap_whole_term_sides s ON(s.catalog_id,s.id)=(p.catalog_id,p.side_id) WHERE(p.catalog_id,p.side_id) IN(SELECT catalog_id,scheduled_first_id FROM trading.swap_instruments WHERE instrument_id='{instrument}') AND p.kind=s.kind;")=='2'
@@ -117,12 +118,13 @@ def check_rebooking_guard(query, psql, environment, root):
     """Old definitions are refused without rewriting their retained economics."""
     import subprocess
     from uuid import uuid4
+
     from preview_fixture import fixture, trading_fixture
 
     database='openetrm_side_upgrade_'+uuid4().hex
     target=list(psql);target[target.index('-d')+1]=database
     def sql(statement, expected=None):
-        result=subprocess.run([str(x) for x in target],input=statement,text=True,capture_output=True,env=environment,cwd=root,timeout=30)
+        result=subprocess.run([str(x) for x in target],input=statement,text=True,capture_output=True,env=environment,cwd=root,timeout=30, check=False)
         if expected is not None:
             assert result.returncode and expected in result.stderr, result.stderr
         elif result.returncode:

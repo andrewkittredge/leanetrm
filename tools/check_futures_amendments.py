@@ -1,10 +1,11 @@
 """Amendment, retained-state and concurrency checks in the disposable preview."""
 import json
-from preview_fixture import trade_booking, futures_brokers, futures_brokers_sql
-from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+from preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
 
 
 def run_checks(url, query, manifest, psql, environment):

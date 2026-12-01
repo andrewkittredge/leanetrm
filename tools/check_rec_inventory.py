@@ -35,10 +35,10 @@ def run_checks(query, manifest, psql=None, environment=None):
         else:
             raise AssertionError('Accepted invalid certificate operation: ' + code)
 
-    account = dict(accountId=str(uuid4()), bookId='d1000000-0000-0000-0000-000000000001',
-        legalEntityId='d4000000-0000-0000-0000-000000000001', legalEntityRevision=1,
-        referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'],
-        registryCode='fixture', registryAccountReference='SYNTHETIC-OWNED-001')
+    account = {'accountId': str(uuid4()), 'bookId': 'd1000000-0000-0000-0000-000000000001',
+        'legalEntityId': 'd4000000-0000-0000-0000-000000000001', 'legalEntityRevision': 1,
+        'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'],
+        'registryCode': 'fixture', 'registryAccountReference': 'SYNTHETIC-OWNED-001'}
     operation = str(uuid4())
     def configure(body=account, request=operation):
         return f"SELECT security.configure_rec_account('{catalog}','{request}',{literal(body)},'2020-12-15T12:00:00Z');"
@@ -124,7 +124,7 @@ def run_checks(query, manifest, psql=None, environment=None):
     check('retired certificate overlap cannot be spent again')
     other = dict(account, accountId=str(uuid4()), registryAccountReference='SYNTHETIC-OWNED-002')
     query(runtime(configure(other, str(uuid4()))))
-    duplicate_holding = record(dict(receipt, **{'to': '50'}), 0).replace(account['accountId'], other['accountId'])
+    duplicate_holding = record(dict(receipt, to='50'), 0).replace(account['accountId'], other['accountId'])
     reject(duplicate_holding, 'rec_overlap')
     check('another owned account cannot issue the same registry serials')
     context = query(runtime(f"SELECT security.resolve_operation_context('{catalog}','2020-12-15',NULL);"))
@@ -149,8 +149,8 @@ def run_checks(query, manifest, psql=None, environment=None):
     check('a trade reader records and sets up nothing')
     status = json.loads(query(runtime(f"SELECT security.rec_inventory_status('{catalog}','{operation}');")))
     check('status returns the original actor scoped account receipt', status == first)
-    destination = dict(destinationId=str(uuid4()), counterpartyId='d5000000-0000-0000-0000-000000000001', counterpartyRevision=1,
-        referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'], registryCode='fixture', registryAccountReference='SYNTHETIC-DESTINATION-001')
+    destination = {'destinationId': str(uuid4()), 'counterpartyId': 'd5000000-0000-0000-0000-000000000001', 'counterpartyRevision': 1,
+        'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'registryCode': 'fixture', 'registryAccountReference': 'SYNTHETIC-DESTINATION-001'}
     destination_request = str(uuid4())
     destination_call = f"SELECT security.configure_rec_destination('{catalog}','{destination_request}',{literal(destination)},'2020-12-15T12:00:00Z');"
     configured = json.loads(query(runtime(destination_call)))

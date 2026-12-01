@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Verify durable risk ownership only in a newly allocated stock PostgreSQL cluster."""
 import argparse
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import select
 import shlex
 import shutil
@@ -12,6 +10,8 @@ import subprocess
 import tempfile
 import threading
 import time
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
 from preview_fixture import fixture, trading_fixture
@@ -651,7 +651,7 @@ def main():
     startup_attempted = False
     safe_to_remove = True
     def run(command, **kwargs):
-        return subprocess.run([str(x) for x in command], cwd=ROOT, env=environment, text=True, capture_output=True, timeout=30, **kwargs)
+        return subprocess.run([str(x) for x in command], cwd=ROOT, env=environment, text=True, capture_output=True, timeout=30, **kwargs, check=False)
     try:
         result = run([bins['initdb'], '-D', data, '--auth-local=trust', '--auth-host=reject', '--encoding=UTF8', '--locale=C', '--no-instructions', '--username=preview_owner'])
         if result.returncode:

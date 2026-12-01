@@ -18,12 +18,12 @@ def source_check(query,call,capture,catalog,account,ordinary,correction,at,ordin
     policy=json.loads(query("SELECT to_jsonb(b) FROM trading.gas_owned_action_bindings b "
         f"WHERE(b.catalog_id,b.account_id,b.action)=('{catalog}','{account}','gas.cash.record_payment') ORDER BY b.revision DESC LIMIT 1;"))
     stale=capture()
-    payment=dict(positionId=position,cashId=cash['id'],businessReference='synthetic_unseen_counterpart_payment',expectedVersion=0,
-        paidAt=at,amount='0.01' if Decimal(str(cash['amount']))>0 else '-0.01',evidence='Synthetic separately recorded bank payment')
+    payment={"positionId": position,"cashId": cash['id'],"businessReference": 'synthetic_unseen_counterpart_payment',"expectedVersion": 0,
+        "paidAt": at,"amount": '0.01' if Decimal(str(cash['amount']))>0 else '-0.01',"evidence": 'Synthetic separately recorded bank payment'}
     call(f"SELECT security.record_gas_futures_delivery('{catalog}','{uuid4()}','{position}','payment',{literal(payment)},'{at}','{capture()}',"
          f"'{policy['policy_id']}',{policy['policy_revision']},false,NULL);")
     before=query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
-    body=dict(ordinary=ordinary,physical=dict(corrections=[correction,selected]),physicalAccountId=account)
+    body={"ordinary": ordinary,"physical": {"corrections": [correction,selected]},"physicalAccountId": account}
     statement=f"SELECT security.reconcile_gas_quantity_bundle('{catalog}','{uuid4()}','{account}',{literal(body)},'{at}','{stale}',"
     statement+=f"'{ordinary_policy}',1,'{physical_policy}',1,false,{literal(continuation)});SELECT security.finish_operation_read();SET CONSTRAINTS ALL IMMEDIATE;"
     try:call(statement,rollback=True)

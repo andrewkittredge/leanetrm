@@ -1,12 +1,11 @@
 """Independent fee facts, source clocks and original-authority counterexamples."""
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import uuid4
-
 
 PRODUCER='security.amend_gas_loan_fee_terms(uuid,uuid,uuid,jsonb,timestamptz,uuid,uuid,integer,boolean)'
 SEAL='trading.check_gas_loan_fee_change()'
@@ -19,7 +18,7 @@ def _literal(value):
 def _utc(value):
     instant=datetime.fromisoformat(value)
     assert instant.utcoffset() is not None,'Native fixture instants require an explicit offset.'
-    return instant.astimezone(timezone.utc).isoformat().replace('+00:00','Z')
+    return instant.astimezone(UTC).isoformat().replace('+00:00','Z')
 
 
 def _state(query,catalog):
@@ -153,28 +152,28 @@ def _unrelated_stock(query,call,capture,manifest,fee,at):
     def record(action,body,policy=None,revision=None):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{_literal(body)},'{at}','{capture()}',"
             +(f"'{policy}',{revision}" if policy else 'NULL,NULL')+",false)::text;"))
-    record('account',dict(code='synthetic_fee_unrelated_stock',kind='owned_inventory',bookId=owner['book_id'],
-        legalEntityId=owner['legal_entity_id'],legalEntityRevision=owner['legal_entity_revision'],counterpartyId=None,counterpartyRevision=None,
-        referenceCatalogId=owner['reference_catalog_id'],referenceRevisionId=owner['reference_revision_id'],quantity=owner['quantity_code'],location=owner['location_code'],
-        definitionRevisionId=owner['definition_revision_id'],markCurve=owner['mark_curve_code'],markContractId=owner['mark_contract_id'],currency=owner['currency_code'],
-        titlePolicy=owner['title_policy'],lossPolicy=owner['loss_policy'],effectiveAt='2020-12-18T00:00:00Z'))
+    record('account',{'code': 'synthetic_fee_unrelated_stock','kind': 'owned_inventory','bookId': owner['book_id'],
+        'legalEntityId': owner['legal_entity_id'],'legalEntityRevision': owner['legal_entity_revision'],'counterpartyId': None,'counterpartyRevision': None,
+        'referenceCatalogId': owner['reference_catalog_id'],'referenceRevisionId': owner['reference_revision_id'],'quantity': owner['quantity_code'],'location': owner['location_code'],
+        'definitionRevisionId': owner['definition_revision_id'],'markCurve': owner['mark_curve_code'],'markContractId': owner['mark_contract_id'],'currency': owner['currency_code'],
+        'titlePolicy': owner['title_policy'],'lossPolicy': owner['loss_policy'],'effectiveAt': '2020-12-18T00:00:00Z'})
     policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action)=('{catalog}','{fee['accountId']}','gas.owned.receive_title') ORDER BY revision DESC LIMIT 1;"))
-    record('bind_policy',dict(action='gas.owned.receive_title',policyId=policy['id'],policyRevision=policy['revision'],effectiveAt='2020-12-18T00:00:00Z'))
-    title=record('evidence',dict(sourceKey='synthetic_fee_unrelated_stock_title',kind='title_receipt',quantity='1',occurredAt='2020-12-20T15:00:00Z',
-        evidence='Synthetic independent resource for exact fee effect closure',expectedRevision=0))['id']
-    stock=record('receive_title',dict(evidenceId=title,quantity='1',titleAt='2020-12-20T15:00:00Z',availableAt='2020-12-20T15:00:00Z',
-        originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'),policy['id'],policy['revision'])['id']
+    record('bind_policy',{'action': 'gas.owned.receive_title','policyId': policy['id'],'policyRevision': policy['revision'],'effectiveAt': '2020-12-18T00:00:00Z'})
+    title=record('evidence',{'sourceKey': 'synthetic_fee_unrelated_stock_title','kind': 'title_receipt','quantity': '1','occurredAt': '2020-12-20T15:00:00Z',
+        'evidence': 'Synthetic independent resource for exact fee effect closure','expectedRevision': 0})['id']
+    stock=record('receive_title',{'evidenceId': title,'quantity': '1','titleAt': '2020-12-20T15:00:00Z','availableAt': '2020-12-20T15:00:00Z',
+        'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'},policy['id'],policy['revision'])['id']
     reserve_policy=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action)=('{catalog}','{fee['accountId']}','gas.owned.reserve') ORDER BY revision DESC LIMIT 1;"))
-    record('bind_policy',dict(action='gas.owned.reserve',policyId=reserve_policy['id'],policyRevision=reserve_policy['revision'],effectiveAt='2020-12-18T00:00:00Z'))
-    reservation=record('reserve',dict(lotId=stock,businessKey='synthetic_fee_release_control',quantity='0.25',effectiveAt='2020-12-20T15:10:00Z'),
+    record('bind_policy',{'action': 'gas.owned.reserve','policyId': reserve_policy['id'],'policyRevision': reserve_policy['revision'],'effectiveAt': '2020-12-18T00:00:00Z'})
+    reservation=record('reserve',{'lotId': stock,'businessKey': 'synthetic_fee_release_control','quantity': '0.25','effectiveAt': '2020-12-20T15:10:00Z'},
         reserve_policy['id'],reserve_policy['revision'])['id']
     # Certify the accepted fixture publication before any rejected command's
     # whole-state snapshot; a later capture must not be mistaken for its effect.
     capture()
     assert account!=fee['accountId']
-    return dict(stock=stock,reservation=reservation)
+    return {'stock': stock,'reservation': reservation}
 
 
 def _policy_source(query,call,command,candidate,capture,manifest,fee,at):
@@ -182,11 +181,11 @@ def _policy_source(query,call,command,candidate,capture,manifest,fee,at):
     original=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.loan.amend_fee') ORDER BY revision DESC LIMIT 1;"))
     policy=str(uuid4())
-    draft=dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.loan.amend_fee',mode='manual',
-        fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    draft={'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.loan.amend_fee','mode': 'manual',
+        'fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{_literal(draft)});")
     def bind(identity,revision,effective):
-        body=dict(action='gas.loan.amend_fee',policyId=identity,policyRevision=revision,effectiveAt=effective)
+        body={'action': 'gas.loan.amend_fee','policyId': identity,'policyRevision': revision,'effectiveAt': effective}
         call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{account}',{_literal(body)},'{at}','{capture()}',NULL,NULL,false);")
     bind(policy,1,'2020-12-20T15:33:00Z')
     try:

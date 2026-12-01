@@ -13,15 +13,16 @@ across quantity units within one currency and instrument type; its totals are co
 The risk catalog's held targets, which the risk report's presets shock, are compared with what each position is priced from:
 a future's own contract and the contracts of a swap's projected resets, as the swap's own editor read states them.
 """
-from synthetic_side_calendars import all_dates_policy
+import json
 from collections import defaultdict
 from fractions import Fraction
-import json
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from seed_preview_positions import BOOKS
 from seed_preview_swaps import FIXED_COEFFICIENT
+from synthetic_side_calendars import all_dates_policy
 
 SWAP_CONVENTION = 'independent_side_financial_swap_v2'
 TOTALS, MONEY_TOTALS = 'trading_blotter_totals_v1', 'trading_blotter_money_totals_v1'

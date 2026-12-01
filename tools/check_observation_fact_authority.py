@@ -5,17 +5,17 @@ close pins, and the later unrelated facts from the exact-pin checks. Temporary
 policy faults roll back. Committed observations/closes use an isolated synthetic
 fact and two new sessions; no existing close or observation is rewritten.
 """
-from contextlib import contextmanager
 import json
-from pathlib import Path
 import select
 import subprocess
 import time
+from contextlib import contextmanager
+from pathlib import Path
 from uuid import UUID, uuid4
 
 
 def run_checks(query, manifest, context, pins, psql, environment, owned_root):
-    from native_read_transport import captured_input,register_captured_input
+    from native_read_transport import captured_input, register_captured_input
     inputs=captured_input(query,context)
     root = Path(owned_root).resolve()
     assert (root / '.openetrm-preview').is_file()
@@ -103,7 +103,7 @@ def run_checks(query, manifest, context, pins, psql, environment, owned_root):
     query('BEGIN;' + bind(issue()) +
           'RESET SESSION AUTHORIZATION;GRANT openetrm_risk_worker TO preview_runtime;SET LOCAL SESSION AUTHORIZATION preview_runtime;' +
           refuses(f'PERFORM * FROM {facts()}') + 'ROLLBACK;')
-    assert query(f"SELECT NOT has_function_privilege('preview_runtime','security.observation_visibility_scope(uuid,uuid,uuid[])','EXECUTE');") == 't'
+    assert query("SELECT NOT has_function_privilege('preview_runtime','security.observation_visibility_scope(uuid,uuid,uuid[])','EXECUTE');") == 't'
     invalid = [
         f"security.read_observation_facts(NULL,'{revision}',{selected})",
         f"security.read_observation_facts('{catalog}',NULL,{selected})",
@@ -374,7 +374,7 @@ def run_frame_checks(query, manifest, context, pins, psql, environment, owned_ro
     # Build before creating the time-bounded grants; a compiler is not part of
     # the authority fault and must not consume its calibration window.
     build = subprocess.run([str(dotnet), 'build', '--no-restore', 'tests/OpenEtrm.Api.Checks'],
-                           cwd=repository, env=environment, capture_output=True, text=True, timeout=120)
+                           cwd=repository, env=environment, capture_output=True, text=True, timeout=120, check=False)
     assert build.returncode == 0, build.stdout + build.stderr
     signature = 'security.read_observation_pins(uuid,uuid,uuid[])'
     original = query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
@@ -420,8 +420,8 @@ BEGIN
               INSERT INTO security.role_grants SELECT '{later}','{principal}',id,'{tenant}','{workspace}',clock_timestamp()+interval '4 seconds',clock_timestamp()+interval '1 minute',false FROM security.roles WHERE code='viewer';""")
             deadline = query(f"SELECT granted_to FROM security.role_grants WHERE id='{first}';")
             fixture = root / ('frame-authority-filtered.json' if filtered else 'frame-authority-all.json')
-            fixture.write_text(json.dumps(dict(subject=subject, application=application, contextId=context,
-                session='test_utc_close', pins=pins, seriesId=series[0], filtered=filtered, initialDeadline=deadline, expectDenied=True)))
+            fixture.write_text(json.dumps({'subject': subject, 'application': application, 'contextId': context,
+                'session': 'test_utc_close', 'pins': pins, 'seriesId': series[0], 'filtered': filtered, 'initialDeadline': deadline, 'expectDenied': True}))
             managed = subprocess.Popen([str(dotnet), 'run', '--no-build', '--no-restore', '--project',
                 'tests/OpenEtrm.Api.Checks', '--', '--frame-read-authority', str(fixture)],
                 cwd=repository, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -442,12 +442,12 @@ BEGIN
             # Prove the refusal did not invalidate the reader or the successor:
             # the SAME managed batch implementation must now return both frames.
             fresh = root / ('frame-authority-filtered-fresh.json' if filtered else 'frame-authority-all-fresh.json')
-            fresh.write_text(json.dumps(dict(subject=subject, application='synthetic-frame-fresh-' + uuid4().hex,
-                contextId=context, session='test_utc_close', pins=pins, seriesId=series[0], filtered=filtered,
-                initialDeadline=query(f"SELECT granted_to FROM security.role_grants WHERE id='{later}';"), expectDenied=False)))
+            fresh.write_text(json.dumps({'subject': subject, 'application': 'synthetic-frame-fresh-' + uuid4().hex,
+                'contextId': context, 'session': 'test_utc_close', 'pins': pins, 'seriesId': series[0], 'filtered': filtered,
+                'initialDeadline': query(f"SELECT granted_to FROM security.role_grants WHERE id='{later}';"), 'expectDenied': False}))
             positive = subprocess.run([str(dotnet), 'run', '--no-build', '--no-restore', '--project',
                 'tests/OpenEtrm.Api.Checks', '--', '--frame-read-authority', str(fresh)], cwd=repository,
-                env=environment, capture_output=True, text=True, timeout=25)
+                env=environment, capture_output=True, text=True, timeout=25, check=False)
             assert positive.returncode == 0, positive.stdout + positive.stderr
             print(positive.stdout.strip(), flush=True)
         finally:

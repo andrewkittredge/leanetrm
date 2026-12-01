@@ -1,7 +1,8 @@
 """A definition cutover cannot present archived trading history as a complete book."""
-from uuid import UUID, uuid4
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime, timezone
+from uuid import UUID, uuid4
+
 from native_read_transport import captured_input
 
 
@@ -100,7 +101,7 @@ def run_http_checks(query, manifest, url, owned_root, client=None):
     current = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
     directory = c.call('trading/directory', current)
     old = directory['context']; book = directory['books'][0]['id']
-    ppa_cutoff = datetime.fromisoformat(old['knownAt']).astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+    ppa_cutoff = datetime.fromisoformat(old['knownAt']).astimezone(UTC).isoformat().replace('+00:00', 'Z')
     retained = {**current, 'knowledgeMode': 'retained', 'contextId': old['contextId']}
     facts = {'context': retained, 'bookIds': [], 'portfolioIds': [], 'offset': 0, 'limit': 64}
     before = c.call('trading/positions', facts)

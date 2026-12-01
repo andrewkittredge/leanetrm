@@ -13,11 +13,11 @@ def amendments(query,call,capture,record,read,manifest,fee,zero,at):
         "AND configuration_permission='ConfigureGasOwnedHoldings' AND execution_permission='RecordGasOwnedHoldings';")=='1', 'The explicit manual loan-fee amendment is not registered.'
     def literal(body):return "'"+json.dumps(body).replace("'","''")+"'::jsonb"
     policy=str(uuid4())
-    call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.loan.amend_fee',mode='manual',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
-    record('bind_policy',dict(action='gas.loan.amend_fee',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+    call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.loan.amend_fee','mode': 'manual','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
+    record('bind_policy',{'action': 'gas.loan.amend_fee','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
     context=capture();operation=str(uuid4())
-    body=dict(loanId=loan,expectedRevision=1,amount='-2.4',dueAt='2020-12-22T12:00:00Z',effectiveAt='2020-12-20T15:30:00Z',
-        implementation='gross_timed_fixed_fee_adjustments_v1',evidence='Synthetic revised fixed borrower fee')
+    body={'loanId': loan,'expectedRevision': 1,'amount': '-2.4','dueAt': '2020-12-22T12:00:00Z','effectiveAt': '2020-12-20T15:30:00Z',
+        'implementation': 'gross_timed_fixed_fee_adjustments_v1','evidence': 'Synthetic revised fixed borrower fee'}
     def command(selection,identity=operation,selected_context=context):
         return f"SELECT security.amend_gas_loan_fee_terms('{catalog}','{identity}','{account}',{literal(selection)},'{at}','{selected_context}','{policy}',1,false)::text;"
     original=query(f"SELECT to_jsonb(f) FROM trading.gas_owned_fees f WHERE(f.catalog_id,f.id)=('{catalog}','{fee['id']}');")
@@ -28,7 +28,7 @@ def amendments(query,call,capture,record,read,manifest,fee,zero,at):
     assert accepted['publicationOrder']==before+1
     changes=accepted['cashChanges']
     assert [(c['kind'],Decimal(c['amount']),c['dueAt'][:10]) for c in changes]==[
-        ('reverse_prior_fee',Decimal('2'),'2020-12-21'),('revised_fee',Decimal('-2.4'),'2020-12-22')]
+        ('reverse_prior_fee',Decimal(2),'2020-12-21'),('revised_fee',Decimal('-2.4'),'2020-12-22')]
     assert query(f"SELECT to_jsonb(f) FROM trading.gas_owned_fees f WHERE(f.catalog_id,f.id)=('{catalog}','{fee['id']}');")==original
     assert query(f"SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY id),'[]')::text) FROM trading.gas_owned_fee_payments p WHERE p.catalog_id='{catalog}';")==bank
     assert Decimal(query(f"SELECT sum(amount) FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{catalog}','{loan}');"))==Decimal('-2.4')
@@ -54,18 +54,18 @@ def amendments(query,call,capture,record,read,manifest,fee,zero,at):
     from gas_fee_read_authority import checks as read_authority
     read_authority(query,call,capture,manifest,loan,at)
     host=Path(query('SHOW unix_socket_directories;'));path=host/'gas-fixed-fee-managed.json'
-    path.write_text(json.dumps(dict(manifest=manifest,host=str(host),at=at,accountId=account,loanId=loan,contextId=capture(),markId='70000000-0000-0000-0000-000000000001',
-        policyId=policy,operationId=str(uuid4()),selection={**body,'expectedRevision':2,'amount':'-3',
-            'dueAt':'2020-12-23T12:00:00Z','effectiveAt':'2020-12-20T15:45:00Z'})))
+    path.write_text(json.dumps({'manifest': manifest,'host': str(host),'at': at,'accountId': account,'loanId': loan,'contextId': capture(),'markId': '70000000-0000-0000-0000-000000000001',
+        'policyId': policy,'operationId': str(uuid4()),'selection': {**body,'expectedRevision':2,'amount':'-3',
+            'dueAt':'2020-12-23T12:00:00Z','effectiveAt':'2020-12-20T15:45:00Z'}}))
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-        '--','--gas-loan-fee',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120)
+        '--','--gas-loan-fee',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120, check=False)
     print(result.stdout,flush=True)
     if result.returncode:raise RuntimeError(result.stderr)
     removed=json.loads(call(command({**body,'expectedRevision':3,'amount':'0','dueAt':None,
         'effectiveAt':'2020-12-20T15:50:00Z'},str(uuid4()),capture())))
     assert removed['changed'] and removed['currentRevision']==4 and Decimal(removed['currentAmount'])==0
     assert [(c['kind'],Decimal(c['amount']),c['dueAt'][:10]) for c in removed['cashChanges']]==[
-        ('reverse_prior_fee',Decimal('3'),'2020-12-23')]
+        ('reverse_prior_fee',Decimal(3),'2020-12-23')]
     assert query(f"SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY id),'[]')::text) FROM trading.gas_owned_fee_payments p WHERE p.catalog_id='{catalog}';")==bank
     assert Decimal(query(f"SELECT sum(amount) FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{catalog}','{loan}');"))==0
     retired=read(loan)
@@ -73,12 +73,12 @@ def amendments(query,call,capture,record,read,manifest,fee,zero,at):
     assert len(retired['payments'])==2 and Decimal(retired['terms']['amount'])-Decimal(retired['currentPaid'])==Decimal('.5')
     print('PASS committed zero fee retains every original bank revision and an unpaid refund receivable; no refund payment is inferred',flush=True)
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-        '--','--gas-loan-fee-zero-pv',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120)
+        '--','--gas-loan-fee-zero-pv',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120, check=False)
     print(result.stdout,flush=True)
     if result.returncode:raise RuntimeError(result.stderr)
     from gas_fee_timed_cases import checks as timed_cases
     timed_cases(query,call,capture,record,read,manifest,fee,policy,at)
     reference=query(f"SELECT e.source_key FROM trading.gas_owned_loans l JOIN trading.gas_owned_positions_current p ON(p.catalog_id,p.id)=(l.catalog_id,l.return_position_id) "
         f"JOIN trading.gas_owned_evidence e ON(e.catalog_id,e.id)=(p.catalog_id,p.evidence_id) WHERE(l.catalog_id,l.id)=('{catalog}','{loan}');")
-    return dict(accountId=account,loanId=loan,policyId=policy,policyRevision=1,at=at,contextId=capture(),currentRevision=4,
-        originalFeeId=fee['id'],originalFeeJson=original,bankHash=bank,reference=reference)
+    return {'accountId': account,'loanId': loan,'policyId': policy,'policyRevision': 1,'at': at,'contextId': capture(),'currentRevision': 4,
+        'originalFeeId': fee['id'],'originalFeeJson': original,'bankHash': bank,'reference': reference}

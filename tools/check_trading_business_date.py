@@ -1,7 +1,7 @@
 """Explicit trading business dates in an owned, unmodified PostgreSQL cluster."""
+from check_futures_margin_adoption import successor_grants
 from check_reference_editing import main
 from preview_fixture import catalogue_fixture, trading_fixture
-from check_futures_margin_adoption import successor_grants
 
 
 def checks(query, manifest):

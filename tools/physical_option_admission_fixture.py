@@ -58,7 +58,7 @@ def check(query,manifest,login,packet,foreign,original_until):
     boundary=query(f"SELECT pg_get_functiondef('{signature}'::regprocedure);")
     minimum=" IF source_until IS NULL OR history_until IS NULL OR NOT isfinite(source_until) OR NOT isfinite(history_until)\n  OR clock_timestamp()>=least(source_until,history_until)\n THEN RAISE EXCEPTION 'lifecycle_denied' USING ERRCODE='42501';END IF;"
     assert boundary.count(minimum)==1
-    expiry_probe=(f"CREATE TEMP SEQUENCE synthetic_source_calls;GRANT USAGE ON SEQUENCE synthetic_source_calls TO openetrm_security_owner;"
+    expiry_probe=("CREATE TEMP SEQUENCE synthetic_source_calls;GRANT USAGE ON SEQUENCE synthetic_source_calls TO openetrm_security_owner;"
                   +f"SET SESSION AUTHORIZATION {login};BEGIN;DO $probe${declaration}"+setup
                   +"history_until=clock_timestamp()+interval '0.8 seconds';"
                   +refuses(invocation())+"END$probe$;ROLLBACK;")

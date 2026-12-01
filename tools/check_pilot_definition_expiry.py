@@ -1,8 +1,8 @@
 """Financial job details must retain authority through their payload read."""
-from concurrent.futures import ThreadPoolExecutor
 import json
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 

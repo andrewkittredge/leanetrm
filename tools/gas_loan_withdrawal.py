@@ -23,14 +23,14 @@ def checks(query,call,record,evidence,capture,state,manifest):
     selected=[]
     for use in original['consumptions']:
         if use['id'] not in [state['dispatch'],repayment_consumption]:continue
-        selected.append(dict(consumptionId=use['id'],expectedRevision=use['financialRevision'],lotId=use['lot_id'],quantity='0',
-            evidenceId=withdraw(sources[use['evidence_id']]),reservationId=use['reservation_id'],retracted=True,
-            sourceAllocation='withdraw_all_source_allocations_v1'))
+        selected.append({'consumptionId': use['id'],'expectedRevision': use['financialRevision'],'lotId': use['lot_id'],'quantity': '0',
+            'evidenceId': withdraw(sources[use['evidence_id']]),'reservationId': use['reservation_id'],'retracted': True,
+            'sourceAllocation': 'withdraw_all_source_allocations_v1'})
     assert len(selected)==2
-    body=dict(loanId=loan['id'],expectedRevision=original['loan']['expectedRevision'],stockExpectedRevision=original['stock']['financialRevision'],
-        returnExpectedRevision=original['return']['financialRevision'],quantity='0',titleEvidenceId=title,agreementEvidenceId=agreement,
-        sourceAllocation='withdraw_all_source_allocations_v1',feeDisposition='retain_fixed_fee_memberships_v1',consumptions=selected,
-        evidence='Synthetic explicit withdrawal of the complete observed loan and its recorded uses')
+    body={'loanId': loan['id'],'expectedRevision': original['loan']['expectedRevision'],'stockExpectedRevision': original['stock']['financialRevision'],
+        'returnExpectedRevision': original['return']['financialRevision'],'quantity': '0','titleEvidenceId': title,'agreementEvidenceId': agreement,
+        'sourceAllocation': 'withdraw_all_source_allocations_v1','feeDisposition': 'retain_fixed_fee_memberships_v1','consumptions': selected,
+        'evidence': 'Synthetic explicit withdrawal of the complete observed loan and its recorded uses'}
     context=capture();operation=str(uuid4());publication=query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
     result=json.loads(call(f"SELECT security.reconcile_gas_loan_quantities('{catalog}','{operation}','{account}',{literal(body)},'{at}','{context}','{state['policy']}',1,false)::text;"))
     assert result['changed'] and result['currentQuantity']=='0' and len(result['sourceAllocations'])==4
@@ -43,5 +43,5 @@ def checks(query,call,record,evidence,capture,state,manifest):
         f"SELECT security.read_gas_owned_operations('{catalog}','{before}','{at}','{account}')::text;"))
     assert Decimal(next(row for row in old['loans'] if row['id']==loan['id'])['quantity'])==Decimal('.375')
     print('PASS complete zero loan withdrawal: both exact stock/return owners and recorded uses retired, old view stable, fixed fee and bank bytes unchanged',flush=True)
-    return dict(contextId=capture(),loanId=loan['id'],stockId=loan['stockId'],returnId=loan['returnId'],
-        dispatchId=state['dispatch'],repaymentId=state['repayment'],repaymentConsumptionId=repayment_consumption,fundingId=state['funding'],accountId=account)
+    return {'contextId': capture(),'loanId': loan['id'],'stockId': loan['stockId'],'returnId': loan['returnId'],
+        'dispatchId': state['dispatch'],'repaymentId': state['repayment'],'repaymentConsumptionId': repayment_consumption,'fundingId': state['funding'],'accountId': account}

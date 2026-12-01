@@ -1,9 +1,9 @@
 import contextlib
 import io
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -31,9 +31,8 @@ class StorageBrowserArtifactTests(unittest.TestCase):
             error = io.StringIO()
             with patch.object(sys, 'argv', self.arguments(directory) + ['--api-bin', str(artifact)]), \
                     patch.object(storage_browser, 'native_main') as provision, \
-                    patch.object(storage_browser, 'build_assets') as build, contextlib.redirect_stderr(error):
-                with self.assertRaises(SystemExit) as refused:
-                    storage_browser.main()
+                    patch.object(storage_browser, 'build_assets') as build, contextlib.redirect_stderr(error), self.assertRaises(SystemExit) as refused:
+                storage_browser.main()
             self.assertEqual(refused.exception.code, 2)
             self.assertIn('A coherent current-tree API artifact is required:', error.getvalue())
             provision.assert_not_called()

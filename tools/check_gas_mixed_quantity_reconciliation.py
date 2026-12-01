@@ -6,8 +6,9 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
+from check_gas_quantity_reconciliation import checks as quantity_checks
+from check_gas_quantity_reconciliation import fixture
 from check_reference_editing import main
-from check_gas_quantity_reconciliation import checks as quantity_checks, fixture
 from gas_quantity_bundle_seal import upgrade_checks
 from gas_quantity_fixture import principal_plan
 
@@ -38,22 +39,22 @@ def checks(query, manifest, *, run_correction=None):
 
     def bind(action):
         policy = str(uuid4())
-        call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,
-             action=action,mode='manual',fromAt='2026-01-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
-        gas('bind_policy',dict(action=action,policyId=policy,policyRevision=1,effectiveAt='2026-11-06T00:00:00Z'))
+        call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,
+             'action': action,'mode': 'manual','fromAt': '2026-01-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
+        gas('bind_policy',{'action': action,'policyId': policy,'policyRevision': 1,'effectiveAt': '2026-11-06T00:00:00Z'})
         return policy
 
     receive = bind('gas.owned.receive_title')
     ordinary_policy = bind('gas.owned.reconcile_quantity')
     def evidence(key, quantity, when, kind='title_receipt', revision=0):
-        return gas('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,
-                                   evidence='Synthetic mixed quantity reconciliation evidence',expectedRevision=revision))['id']
+        return gas('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,
+                                   'evidence': 'Synthetic mixed quantity reconciliation evidence','expectedRevision': revision})['id']
 
     def stock(quantity, when):
         key = str(uuid4())
         source = evidence(key,quantity,when)
-        accepted = gas('receive_title',dict(evidenceId=source,quantity=quantity,titleAt=when,availableAt=when,
-                                           originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'),receive)
+        accepted = gas('receive_title',{'evidenceId': source,'quantity': quantity,'titleAt': when,'availableAt': when,
+                                           'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'},receive)
         return accepted['id'], key
 
     opening, source_key = stock('1','2026-11-06T13:15:00Z')
@@ -63,17 +64,17 @@ def checks(query, manifest, *, run_correction=None):
     proof = evidence(str(uuid4()),'0.25',performed_at,'physical_delivery')
     terms = json.loads(query("SELECT to_jsonb(t) FROM trading.gas_futures_delivery_terms t "
                              f"WHERE(t.catalog_id,t.profile_id,t.profile_revision)=('{catalog}','{physical['profile_id']}',{physical['profile_revision']});"))
-    proposal = principal_plan(query,catalog,position,added=dict(id=performance,business_reference='synthetic_mixed_dispatch',
-                                                              performed_at=performed_at,quantity='0.25'))
-    body = dict(positionId=position,businessReference='synthetic_mixed_dispatch',expectedVersion=proposal['expectedVersion'],
-                quantity='0.25',performedAt=performed_at,titleEvidenceId=None,availableAt=None,
-                supply=[dict(lotId=opening,evidenceId=proof,reservationId=None,quantity='0.25')])
+    proposal = principal_plan(query,catalog,position,added={'id': performance,'business_reference': 'synthetic_mixed_dispatch',
+                                                              'performed_at': performed_at,'quantity': '0.25'})
+    body = {'positionId': position,'businessReference': 'synthetic_mixed_dispatch','expectedVersion': proposal['expectedVersion'],
+                'quantity': '0.25','performedAt': performed_at,'titleEvidenceId': None,'availableAt': None,
+                'supply': [{'lotId': opening,'evidenceId': proof,'reservationId': None,'quantity': '0.25'}]}
     call(f"SELECT security.record_gas_futures_delivery('{catalog}','{performance}','{position}','performance',{literal(body)},"
          f"'{at}','{capture()}','{terms['action_policy_id']}',{terms['action_policy_revision']},false,{literal(proposal)});")
     corrected = evidence(source_key,'0.125','2026-11-06T13:15:00Z',revision=1)
-    ordinary = dict(positions=[dict(positionId=opening,expectedRevision=1,quantity='0.125',retracted=False,evidenceId=corrected,
-                                   sourceAllocation='preserve_unallocated_source_quantity_v1')],consumptions=[],
-                    evidence='Synthetic explicit correction of title funding an accepted dispatch')
+    ordinary = {'positions': [{'positionId': opening,'expectedRevision': 1,'quantity': '0.125','retracted': False,'evidenceId': corrected,
+                                   'sourceAllocation': 'preserve_unallocated_source_quantity_v1'}],'consumptions': [],
+                    'evidence': 'Synthetic explicit correction of title funding an accepted dispatch'}
     supplies = json.loads(query("SELECT jsonb_agg(to_jsonb(s)||jsonb_build_object('quantity',c.quantity)) "
                                  "FROM trading.gas_futures_performance_quantity_supplies s JOIN trading.gas_owned_consumption_quantities c "
                                  "ON(c.catalog_id,c.consumption_id,c.revision)=(s.catalog_id,s.consumption_id,s.consumption_revision) "
@@ -81,14 +82,14 @@ def checks(query, manifest, *, run_correction=None):
     assert len(supplies)==1 and Decimal(str(supplies[0]['quantity']))==Decimal('.25')
     supplied = supplies[0]
     plan = principal_plan(query,catalog,position)
-    correction = dict(positionId=position,performanceId=performance,expectedRevision=1,expectedPrincipalVersion=plan['expectedVersion'],
-                      quantity='0.25',retracted=False,titleEvidenceId=None,sourceAllocation='preserve_unallocated_source_quantity_v1',
-                      evidence='Synthetic explicit split of original and replacement stock',supply=[
-                          dict(consumptionId=supplied['consumption_id'],expectedRevision=supplied['consumption_revision'],lotId=opening,
-                               quantity='0.125',retracted=False,evidenceId=proof,reservationId=None),
-                          dict(consumptionId=None,expectedRevision=0,lotId=replacement,quantity='0.125',retracted=False,evidenceId=proof,reservationId=None)])
-    physical_body = dict(corrections=[correction])
-    continuation = dict(implementation='gas_futures_quantity_batch_continuation_v1',positions=[plan])
+    correction = {'positionId': position,'performanceId': performance,'expectedRevision': 1,'expectedPrincipalVersion': plan['expectedVersion'],
+                      'quantity': '0.25','retracted': False,'titleEvidenceId': None,'sourceAllocation': 'preserve_unallocated_source_quantity_v1',
+                      'evidence': 'Synthetic explicit split of original and replacement stock','supply': [
+                          {'consumptionId': supplied['consumption_id'],'expectedRevision': supplied['consumption_revision'],'lotId': opening,
+                               'quantity': '0.125','retracted': False,'evidenceId': proof,'reservationId': None},
+                          {'consumptionId': None,'expectedRevision': 0,'lotId': replacement,'quantity': '0.125','retracted': False,'evidenceId': proof,'reservationId': None}]}
+    physical_body = {'corrections': [correction]}
+    continuation = {'implementation': 'gas_futures_quantity_batch_continuation_v1','positions': [plan]}
     physical_policy = query("SELECT policy_id FROM trading.gas_owned_action_bindings "
                             f"WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.futures.reconcile_quantity') ORDER BY revision DESC LIMIT 1;")
     context = capture()
@@ -107,14 +108,14 @@ def checks(query, manifest, *, run_correction=None):
     total = query(f"SELECT trim_scale(sum(amount)) FROM trading.gas_futures_delivery_cash WHERE(catalog_id,position_id)=('{catalog}','{position}');")
     payments = query(f"SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY id),'[]')::text) FROM trading.gas_futures_delivery_payments p WHERE catalog_id='{catalog}';")
     operation = str(uuid4())
-    request = f"SELECT security.reconcile_gas_quantity_bundle('{catalog}','{operation}','{account}',{literal(dict(ordinary=ordinary,physical=physical_body,physicalAccountId=account))},'{at}','{context}','{ordinary_policy}',1,'{physical_policy}',1,false,{literal(continuation)})::text;"
+    request = f"SELECT security.reconcile_gas_quantity_bundle('{catalog}','{operation}','{account}',{literal({'ordinary': ordinary,'physical': physical_body,'physicalAccountId': account})},'{at}','{context}','{ordinary_policy}',1,'{physical_policy}',1,false,{literal(continuation)})::text;"
     # Naming an unrelated unchanged title cannot authorize the pending title
     # source that actually funds this dispatch.
     replacement_source=query(f"SELECT evidence_id FROM trading.gas_owned_position_quantities WHERE(catalog_id,position_id,revision)=('{catalog}','{replacement}',1);")
-    unrelated={**ordinary,'positions':[dict(positionId=replacement,expectedRevision=1,quantity='0.25',retracted=False,evidenceId=replacement_source,
-        sourceAllocation='preserve_unallocated_source_quantity_v1')]}
-    incomplete=request.replace(operation,str(uuid4())).replace(literal(dict(ordinary=ordinary,physical=physical_body,physicalAccountId=account)),
-        literal(dict(ordinary=unrelated,physical=physical_body,physicalAccountId=account)))
+    unrelated={**ordinary,'positions':[{'positionId': replacement,'expectedRevision': 1,'quantity': '0.25','retracted': False,'evidenceId': replacement_source,
+        'sourceAllocation': 'preserve_unallocated_source_quantity_v1'}]}
+    incomplete=request.replace(operation,str(uuid4())).replace(literal({'ordinary': ordinary,'physical': physical_body,'physicalAccountId': account}),
+        literal({'ordinary': unrelated,'physical': physical_body,'physicalAccountId': account}))
     try:call(incomplete)
     except RuntimeError as error:assert 'gas_owned_reconciliation' in str(error),str(error)
     else:raise AssertionError('An unrelated acknowledged title bypassed the exact pending-source closure')
@@ -124,8 +125,8 @@ def checks(query, manifest, *, run_correction=None):
     authority_checks(query,call,request,manifest,issuer=manifest['identityIssuer'])
     before=int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))
     host=query('SHOW unix_socket_directories;');path=Path(host)/'gas-mixed-correction.json'
-    packet=dict(manifest=manifest,host=host,at=at,contextId=context,operationId=operation,accountId=account,policyId=ordinary_policy,
-        selection=dict(ordinary=ordinary,physical=physical_body,physicalAccountId=account,physicalPolicyId=physical_policy,physicalPolicyRevision=1))
+    packet={'manifest': manifest,'host': host,'at': at,'contextId': context,'operationId': operation,'accountId': account,'policyId': ordinary_policy,
+        'selection': {'ordinary': ordinary,'physical': physical_body,'physicalAccountId': account,'physicalPolicyId': physical_policy,'physicalPolicyRevision': 1}}
     if run_correction is None:
         path.write_text(json.dumps(packet))
         subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--project','tests/OpenEtrm.Api.Checks','--no-build','--no-restore','--',

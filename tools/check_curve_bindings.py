@@ -3,9 +3,10 @@ import json
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
-from preview_fixture import held_gas_measures, trade_booking, RCAT, RREV
-from synthetic_side_calendars import side_calendar_policy
+
 from check_portfolio_risk import financial
+from preview_fixture import RCAT, RREV, held_gas_measures, trade_booking
+from synthetic_side_calendars import side_calendar_policy
 
 
 def run_checks(client, manifest, query, run_worker, frame, mixed, daily_graph, publish, preview, exact):
@@ -17,11 +18,11 @@ def run_checks(client, manifest, query, run_worker, frame, mixed, daily_graph, p
     context={'snapshotId':frame['id'],'convention':'physical_gas_fixed_quantity_v4','knowledgeMode':'current'}
     catalog=client.call('gas/catalog',context)
     path=next(p for p in catalog['locations'] if p['deliveryPoint']=='synthetic_gas_point_a')
-    reference=lambda saved:dict(catalogId=manifest['catalogId'],curveId=saved['id'],version=saved['version'],outputNode='output',position=None,
-        selection='containing_delivery_interval_v1',implementation='published_custom_curve_projection_v1')
+    reference=lambda saved:{'catalogId': manifest['catalogId'],'curveId': saved['id'],'version': saved['version'],'outputNode': 'output','position': None,
+        'selection': 'containing_delivery_interval_v1','implementation': 'published_custom_curve_projection_v1'}
     def physical(code,start,end):
-        return dict(code=code,pipeline=path['pipeline'],zone=path['zone'],deliveryPoint=path['deliveryPoint'],product=path['product'],direction='receive',
-            deliveryFrom=start,deliveryTo=end,quantityBasis='per_operating_day',quantity='1',link=None,forecastCurve=reference(mixed),calendarPolicy=side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False))
+        return {'code': code,'pipeline': path['pipeline'],'zone': path['zone'],'deliveryPoint': path['deliveryPoint'],'product': path['product'],'direction': 'receive',
+            'deliveryFrom': start,'deliveryTo': end,'quantityBasis': 'per_operating_day','quantity': '1','link': None,'forecastCurve': reference(mixed),'calendarPolicy': side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)}
     book=str(uuid4())
     query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic mixed curve gas',publication_order,effective_at FROM trading.books LIMIT 1;")
     terms={**context,**trade_booking(), 'operationId':str(uuid4()),'bookId':book,'definitionRevisionId':path['definitionRevisionId'],

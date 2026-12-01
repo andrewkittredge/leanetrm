@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Qualify context-selected catalogue publications in an isolated, disposable stock PostgreSQL cluster."""
 import argparse
-from copy import deepcopy
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+from copy import deepcopy
+from pathlib import Path
 from uuid import uuid4
 
-from preview_fixture import fixture, trading_fixture, trade_booking, futures_brokers_sql
 from close_session_fixture import sql_session
+from preview_fixture import fixture, futures_brokers_sql, trade_booking, trading_fixture
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,7 +37,7 @@ def main():
 
     def run(command, *, include_diagnostics=False, **kwargs):
         result = subprocess.run([str(c) for c in command], cwd=ROOT, env=env, text=True,
-                                capture_output=True, timeout=90, **kwargs)
+                                capture_output=True, timeout=90, **kwargs, check=False)
         if result.returncode: raise RuntimeError(result.stdout+result.stderr)
         return (result.stdout+result.stderr if include_diagnostics else result.stdout).strip()
 
@@ -92,7 +92,7 @@ def main():
             sql_session(query,manifest,'test_existing_source','test_utc_every_day',before['at'][11:16],['future'],['trader'])
             selected=literal(before['observationIds'])
             original_pins=json.loads(query(f"SELECT json_agg(json_build_object('seriesId',series_id,'observationId',id,'inputUse','variable')) FROM market_data.observations WHERE catalog_id='{catalog}' AND id IN(SELECT value::uuid FROM jsonb_array_elements_text({selected}));"))
-            original_members=[dict(curve='future',contractId=contract,ordinal=i) for i,contract in enumerate(before['curveContracts']['future'])]
+            original_members=[{'curve': 'future','contractId': contract,'ordinal': i} for i,contract in enumerate(before['curveContracts']['future'])]
             original_close=runtime(f"SELECT security.register_market_close('{catalog}','{revision}','{uuid4()}','Synthetic retained source','test_existing_source','2020-12-17','{before['at']}',{literal(original_pins)},{literal(original_members)});")
             original_context=runtime(f"SELECT security.capture_date_context('{catalog}','2020-12-17',NULL);")
             lineage_sql=f"SELECT concat_ws('|',c.id,c.publication_order,c.publication_xid,r.known_from) FROM market_data.market_closes c JOIN market_data.market_close_receipts r ON(r.catalog_id,r.publication_order,r.publication_xid)=(c.catalog_id,c.publication_order,c.publication_xid) WHERE(c.catalog_id,c.id)=('{catalog}','{original_close}');"
@@ -107,9 +107,9 @@ def main():
             assert [m['contract_id'] for m in source['members']]==before['curveContracts']['future']
             assert query(f"SELECT count(*) FROM market_data.catalogue_contexts WHERE catalog_id='{catalog}' AND context_id='{original_context}';")=='0'
             print('PASS upgrade retains the exact recorded close, pins, publication transaction and original certified knowledge without inventing catalogue history')
-        pin=dict(definitionRevisionId=revision,referenceCatalogId=rcat,referenceRevisionId=rrev)
+        pin={'definitionRevisionId': revision,'referenceCatalogId': rcat,'referenceRevisionId': rrev}
         curves=json.loads(query(f"SELECT json_agg(x ORDER BY code) FROM(SELECT code,'curve' kind,revision_id AS \"definitionRevisionId\",reference_catalog_id AS \"referenceCatalogId\",reference_revision_id AS \"referenceRevisionId\" FROM market_data.curves WHERE catalog_id='{catalog}' AND revision_id='{revision}' UNION ALL SELECT code,'rate',revision_id,reference_catalog_id,reference_revision_id FROM market_data.rate_curves WHERE catalog_id='{catalog}' AND revision_id='{revision}')x;"))
-        definition=dict(effectiveFrom='2020-12-15',effectiveTo='2020-12-19',curves=curves,roles=dict(primary=pin,units=pin,gas=pin,ppa=pin))
+        definition={'effectiveFrom': '2020-12-15','effectiveTo': '2020-12-19','curves': curves,'roles': {'primary': pin,'units': pin,'gas': pin,'ppa': pin}}
         reference_tables=json.loads(query("SELECT json_agg(c.relname ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='ref_data' AND c.relkind='r' AND EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='catalog_id' AND NOT a.attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='revision_id' AND NOT a.attisdropped);"))
         definition['roles'].update({'reference:'+table:pin for table in reference_tables})
         def publish(body, expected=None, request=None):
@@ -188,7 +188,7 @@ def main():
         sql_session(query,manifest,'test_source_inputs','test_utc_every_day',frame['at'][11:16],['future'],['trader'])
         selected_ids=frame['observationIds']
         pins=json.loads(query(f"SELECT json_agg(json_build_object('definitionRevisionId',definition_revision_id,'seriesId',series_id,'observationId',id,'inputUse','variable')) FROM market_data.observations WHERE catalog_id='{catalog}' AND(id IN({','.join(chr(39)+i+chr(39) for i in selected_ids)}) OR(definition_revision_id='{additional}' AND observed_at='{frame['at']}'));"))
-        members=[dict(definitionRevisionId=owner,curve=code,contractId=contract,ordinal=i,scope=scope)
+        members=[{'definitionRevisionId': owner,'curve': code,'contractId': contract,'ordinal': i,'scope': scope}
                  for owner,code,contracts,scope in [(revision,'future',frame['curveContracts']['future'],'root'),
                     (additional,'additional_future',frame['curveContracts']['future'],'retained')]
                  for i,contract in enumerate(contracts)]
@@ -208,14 +208,14 @@ def main():
         assert native_parts['primary_definition_revision_id']==revision
         # Generation v1 has one exact source in its profile and report contract.
         # Admission must reject the composite anchor before allocating a job.
-        schedule=dict(requestId=str(uuid4()),name='Synthetic source qualification',operation='generated_pilot_close_v1',
-                      dueAt=None,expiresAt=None,intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',
-                      timeoutSeconds=120,maximumAttempts=1,profileId=None,profileVersion=None)
-        generated=dict(session='test_source_inputs',priorCloseId=close,bookIds=[str(uuid4())],curveCodes=['future'],
-                       sourceCode='fixture',seed=1,leafMoves=[dict(curve='future',maxTicks=1)],
-                       generator='seeded_clearing_tick_move_v1',tickBasis='clearing_increment',parameterPolicy='carry_exact_anchor_v1',
-                       frozenPolicy='carry_exact_anchor_frozen_facts_v1',membershipPolicy='retained_live_members_v1',
-                       calendarPolicy='every_utc_calendar_day_v1',closePolicy='utc_due_instant_v1',valuationPolicy={})
+        schedule={'requestId': str(uuid4()),'name': 'Synthetic source qualification','operation': 'generated_pilot_close_v1',
+                      'dueAt': None,'expiresAt': None,'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid',
+                      'timeoutSeconds': 120,'maximumAttempts': 1,'profileId': None,'profileVersion': None}
+        generated={'session': 'test_source_inputs','priorCloseId': close,'bookIds': [str(uuid4())],'curveCodes': ['future'],
+                       'sourceCode': 'fixture','seed': 1,'leafMoves': [{'curve': 'future','maxTicks': 1}],
+                       'generator': 'seeded_clearing_tick_move_v1','tickBasis': 'clearing_increment','parameterPolicy': 'carry_exact_anchor_v1',
+                       'frozenPolicy': 'carry_exact_anchor_frozen_facts_v1','membershipPolicy': 'retained_live_members_v1',
+                       'calendarPolicy': 'every_utc_calendar_day_v1','closePolicy': 'utc_due_instant_v1','valuationPolicy': {}}
         reject('pilot_close_source_scope',lambda:runtime(
             f"SELECT automation.create_pilot_close_job({literal(schedule)},{literal(generated)});"))
         earlier_frame=next(f for f in manifest['frames'] if f['at'].startswith('2020-12-17'))
@@ -225,12 +225,12 @@ def main():
         if args.dotnet and not args.upgrade_existing_close:
             frame=next(f for f in manifest['frames'] if f['at'].startswith('2020-12-18'))
             contract=frame['curveContracts']['future'][0]
-            parts=json.loads(query(f"SELECT json_build_object('at','{frame['at']}','frozenObservationIds','[]'::json,'observationIds',(SELECT json_agg(id ORDER BY id) FROM market_data.observations WHERE catalog_id='{catalog}' AND definition_revision_id='{additional}' AND observed_at='{frame['at']}'),'curveContracts',json_build_object('additional_future',json_build_array('{contract}')))::text;"))
+            json.loads(query(f"SELECT json_build_object('at','{frame['at']}','frozenObservationIds','[]'::json,'observationIds',(SELECT json_agg(id ORDER BY id) FROM market_data.observations WHERE catalog_id='{catalog}' AND definition_revision_id='{additional}' AND observed_at='{frame['at']}'),'curveContracts',json_build_object('additional_future',json_build_array('{contract}')))::text;"))
             operation=lambda definition,curve,request=None:runtime(f"SELECT security.book_futures_with_brokers('{catalog}','{request or uuid4()}','d1000000-0000-0000-0000-000000000001','{definition}','{curve}','{contract}','{frame['at']}',NULL,1,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;")
             original_trade=json.loads(operation(revision,'future'))
             added_operation=str(uuid4());added_trade=json.loads(operation(additional,'additional_future',added_operation))
             managed_context=context()
-            malformed=dict(businessDate='2020-02-30',at=frame['at'],source=pin,sourceInputs=None,resolvesLatestCorrection=False)
+            malformed={'businessDate': '2020-02-30','at': frame['at'],'source': pin,'sourceInputs': None,'resolvesLatestCorrection': False}
             reject('temporal_inputs',lambda:runtime(f"SELECT security.use_market_context('{catalog}','{managed_context}');SELECT risk.submit('{catalog}','{uuid4()}','{managed_context}','{revision}','{frame['at']}','{{}}'::jsonb,{literal(malformed)});"))
             removed=deepcopy(after);removed['curves']=[c for c in removed['curves'] if c['code']!='additional_future']
             removal=publish(removed,second['id'])
@@ -241,7 +241,7 @@ def main():
             expected=[]
             for definition,trade in [(revision,original_trade),(additional,added_trade)]:
                 mark=query(f"SELECT value FROM market_data.observations WHERE catalog_id='{catalog}' AND definition_revision_id='{definition}' AND observed_at='{frame['at']}' AND series_id=(SELECT id FROM market_data.series WHERE catalog_id='{catalog}' AND revision_id='{definition}' AND contract_id='{contract}');")
-                expected.append(dict(trade=trade['tradeId'],definition=definition,mark=mark))
+                expected.append({'trade': trade['tradeId'],'definition': definition,'mark': mark})
             clone=deepcopy(manifest);clone['revisionId']=additional;clone['referenceRevisionId']=str(uuid4());clone['frames']=[];clone['inputMarkets']=[]
             token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                         f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);")
@@ -258,13 +258,13 @@ def main():
             rate_owner_context=context()
             assert read(managed_context)['id']==second['id'],'Retained rate ownership widened after a new publication'
             assert read(rate_owner_context)['id']==third['id']
-            check_file.write_text(json.dumps(dict(rateOwnerContext=rate_owner_context,rateOwnerRevision=additional,earlierClose=earlier_close,shapeToken=shape_token,manifest=clone,connection=f'Host={directory};Port=55479;Database=postgres;Username=preview_runtime;Pooling=false',token=token,context=managed_context,frame=frame,close=close,original=revision,expected=expected)))
+            check_file.write_text(json.dumps({'rateOwnerContext': rate_owner_context,'rateOwnerRevision': additional,'earlierClose': earlier_close,'shapeToken': shape_token,'manifest': clone,'connection': f'Host={directory};Port=55479;Database=postgres;Username=preview_runtime;Pooling=false','token': token,'context': managed_context,'frame': frame,'close': close,'original': revision,'expected': expected}))
             print(run([args.dotnet,'run','--project','tests/OpenEtrm.Api.Checks','--','--catalogue-trading',check_file]))
             worker_connection=directory/'worker-connection'
             worker_connection.write_text(f'Host={directory};Port=55479;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2')
             worker_connection.chmod(0o600)
             worker_config=directory/'worker.json'
-            worker_config.write_text(json.dumps(dict(connectionFile=str(worker_connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=45)))
+            worker_config.write_text(json.dumps({'connectionFile': str(worker_connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 45}))
             worker_config.chmod(0o600)
             env['OPENETRM_RISK_WORKER_CONFIG']=str(worker_config)
             try:
@@ -283,8 +283,8 @@ def main():
             token=query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
                         f"'https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',120);")
             listing_check=directory/'listings.json'
-            listing_check.write_text(json.dumps(dict(connection=f'Host={directory};Port=55479;Database=postgres;Username=preview_runtime;Pooling=false',
-                                                    token=token,catalog=catalog,retired=close,active=active_close)))
+            listing_check.write_text(json.dumps({'connection': f'Host={directory};Port=55479;Database=postgres;Username=preview_runtime;Pooling=false',
+                                                    'token': token,'catalog': catalog,'retired': close,'active': active_close}))
             print(run([args.dotnet,'run','--project','tests/OpenEtrm.Api.Checks','--','--close-listings',listing_check]))
         if args.upgrade_existing_close:
             reject('permission denied',lambda:runtime(f"SELECT security.capture_pre_catalogue_context('{catalog}','2020-12-18',NULL);"))
@@ -296,7 +296,7 @@ def main():
     finally:
         if started:
             result = subprocess.run([str(bins['pg_ctl']), '-D', str(data), '-m', 'immediate', '-w', '-t', '15', 'stop'],
-                                    env=env, text=True, capture_output=True, timeout=25)
+                                    env=env, text=True, capture_output=True, timeout=25, check=False)
             if result.returncode:
                 print(f'Owned cluster retained for inspection: {directory}')
                 raise RuntimeError('Could not stop the owned catalogue test cluster')

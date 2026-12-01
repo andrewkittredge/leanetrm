@@ -1,7 +1,7 @@
 """Adversarial statistical input checks in the harness-owned stock database."""
-from copy import deepcopy
-import json
 import hashlib
+import json
+from copy import deepcopy
 from uuid import uuid4
 
 
@@ -10,7 +10,7 @@ def run_checks(query, manifest, job_id, run_worker, method="parametric"):
     row = json.loads(query(f"SELECT jsonb_build_object('request',request,'frame',frame,'context',context_id,'revision',revision_id,'at',valuation_at,'source',jsonb_build_object('id',context_id,'effective_on',input_business_on,'known_at',input_known_at,'system_id',input_system_id,'timeline',input_timeline)) FROM risk.jobs WHERE id='{job_id}';"))
     request, frame, context = row['request'], row['frame'], row['context']
     from assistant_context import Contexts
-    from native_read_transport import captured_input,select_owned_inputs
+    from native_read_transport import captured_input, select_owned_inputs
     Contexts(query,manifest).runtime('risk',select_owned_inputs(catalog,row['source']))
     literal = lambda value: "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
     def reject(work, expected):

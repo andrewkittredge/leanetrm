@@ -1,13 +1,14 @@
 """Qualify stored swap risk materialization against real isolated bookings."""
-from synthetic_side_calendars import all_dates_policy
 import json
-from datetime import datetime
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
@@ -68,8 +69,8 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
                                  'amendedTradeId':first['tradeId'],'earlierQuantity':body['quantity'],'earlierContext':earlier,'currentContext':editor['context'],'holdings':expected,
                                  'futureTradeId':future_trade['tradeId'],'futureExecutionPnl':future_price,'actualCases':actual_cases}))
     repository=Path(__file__).resolve().parents[1]
-    from native_read_transport import select_context_inputs
     from check_booked_side_programs import runtime_query
+    from native_read_transport import select_context_inputs
     for inputs in [earlier,editor['context'],*(case['context'] for case in actual_cases)]:
         runtime_query(query,manifest,select_context_inputs(manifest['catalogId'],inputs))
     def managed(mode):subprocess.run([str(dotnet),'run',*(['--no-build'] if mode=='--swap-risk-holdings-expired' else []),'--project','tests/OpenEtrm.Api.Checks','--',mode,str(fixture)],cwd=repository,env=environment,check=True,timeout=90)

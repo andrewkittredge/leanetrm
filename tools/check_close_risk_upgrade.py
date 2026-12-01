@@ -13,11 +13,11 @@ def run_checks(query, retained, manifest, migration):
     swap, fixed, floating, mapping = (str(uuid4()) for _ in range(4))
     jobs = [str(uuid4()) for _ in range(3)]
     runs = [str(uuid4()) for _ in range(3)]
-    policy = json.dumps(dict(curveNumericalPolicy='exact_18_fractional_abs_lt_1e24_v1',
-        riskNumericalPolicy='exact_rational_portfolio_repricing_v1', futuresConvention='unprocessed_futures_execution_pnl_risk_v2',
-        swapConvention='independent_side_financial_swap_v2', rateNumericalPolicy='simple_actual365fixed_rational_to_even_18_v1',
-        discountInterpolationPolicy='log_discount_geometric_root_to_even_18_v1', bumpConvention='absolute_quote_input_symmetric_v1',
-        bumpBasis='trading_tick', bumpTicks=1))
+    policy = json.dumps({'curveNumericalPolicy': 'exact_18_fractional_abs_lt_1e24_v1',
+        'riskNumericalPolicy': 'exact_rational_portfolio_repricing_v1', 'futuresConvention': 'unprocessed_futures_execution_pnl_risk_v2',
+        'swapConvention': 'independent_side_financial_swap_v2', 'rateNumericalPolicy': 'simple_actual365fixed_rational_to_even_18_v1',
+        'discountInterpolationPolicy': 'log_discount_geometric_root_to_even_18_v1', 'bumpConvention': 'absolute_quote_input_symmetric_v1',
+        'bumpBasis': 'trading_tick', 'bumpTicks': 1})
     setup = f"""
     CREATE TEMP TABLE retained_actor AS SELECT principal_id id FROM security.workspace_memberships
       WHERE tenant_id='{tenant}' AND workspace_id='{workspace}' AND login_handle='approver';

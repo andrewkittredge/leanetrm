@@ -2,9 +2,11 @@
 import json
 from decimal import Decimal
 from pathlib import Path
-from uuid import UUID,uuid5
+from uuid import UUID, uuid5
+
 from preview_client import PreviewClient
 from preview_fixture import futures_brokers
+
 
 def seed_positions(url,run_id,owned_root):
     root=Path(owned_root).resolve()

@@ -1,6 +1,7 @@
 """Deal/side precision must not amend financial state or personal preferences."""
 from preview_client import PreviewClient
 
+
 def run_checks(url):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'});w=c.call('workspace')
     frame=next(f for f in w['frames'] if f['at'].startswith('2020-12-18'))

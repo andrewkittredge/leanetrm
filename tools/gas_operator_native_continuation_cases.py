@@ -1,6 +1,6 @@
 """Original-operation acknowledgements and accepted-prefix continuation."""
-from decimal import Decimal
 import json
+from decimal import Decimal
 from uuid import uuid4
 
 from gas_operator_cashout_cases import _body
@@ -24,25 +24,25 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
         f"source_code,'{tag}','1',role,'final','2020-12-19T15:08:00Z',clock_timestamp(),1.005,NULL "
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
     def evidence(suffix,kind,quantity,revision=0):
-        return record('evidence',dict(sourceKey=tag+suffix,kind=kind,quantity=quantity,occurredAt='2020-12-19T12:00:00Z' if kind=='operator_statement' else '2020-12-20T13:00:00Z',
-            expectedRevision=revision,evidence='Synthetic accepted-prefix continuation'))['id']
+        return record('evidence',{'sourceKey': tag+suffix,'kind': kind,'quantity': quantity,'occurredAt': '2020-12-19T12:00:00Z' if kind=='operator_statement' else '2020-12-20T13:00:00Z',
+            'expectedRevision': revision,'evidence': 'Synthetic accepted-prefix continuation'})['id']
     statement=evidence('_statement','operator_statement','3')
-    claim=record('operator_claim',dict(evidenceId=statement,quantity='3',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-            observedAt='2020-12-19T15:08:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')['id']
+    claim=record('operator_claim',{'evidenceId': statement,'quantity': '3','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+            'observedAt': '2020-12-19T15:08:00Z','cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')['id']
     document=evidence('_determination','cashout_determination','3')
     binding=json.loads(query("SELECT jsonb_build_object('id',policy_id,'revision',policy_revision) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action,revision)=('{catalog}','{account}','gas.operator.settle',1);"))
     def execute(body,operation=None,context=None):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{operation or uuid4()}','operator_settle','{account}',"
             +"'"+json.dumps(body).replace("'","''")+"'::jsonb,"+f"'2020-12-22T16:00:00Z','{context or capture('2020-12-22')}','{binding['id']}',{binding['revision']},false)::text;"))
-    def body(quantity,selected_document=document):return dict(positionId=claim,quantity=quantity,ownedAccountId=None,lotId=None,reservationId=None,
-        evidenceId=selected_document,effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point)
+    def body(quantity,selected_document=document):return {'positionId': claim,'quantity': quantity,'ownedAccountId': None,'lotId': None,'reservationId': None,
+        'evidenceId': selected_document,'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point}
     first_operation=str(uuid4());first_context=capture('2020-12-22');first=execute(body('1'),first_operation,first_context)
     second=execute(body('2'));ids=[first['id'],second['id']]
-    assert [Decimal(row['effect']['cashAmount']) for row in [first,second]]==[Decimal('1'),Decimal('2.02')]
-    record('fee_payment',dict(feeId=first['cashId'],businessKey=tag+'_bank',expectedRevision=0,amount='0.5',paidAt='2020-12-20T14:00:00Z',
-        evidence='Synthetic retained native bank payment'),'gas.cash.record_payment')
+    assert [Decimal(row['effect']['cashAmount']) for row in [first,second]]==[Decimal(1),Decimal('2.02')]
+    record('fee_payment',{'feeId': first['cashId'],'businessKey': tag+'_bank','expectedRevision': 0,'amount': '0.5','paidAt': '2020-12-20T14:00:00Z',
+        'evidence': 'Synthetic retained native bank payment'},'gas.cash.record_payment')
     originals=query("SELECT jsonb_agg(to_jsonb(s) ORDER BY s.id) FROM trading.gas_owned_claim_settlements s "
         f"WHERE(s.catalog_id,s.position_id)=('{catalog}','{claim}');")
     cash=query("SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM trading.gas_owned_fees f "
@@ -94,7 +94,7 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
         assert added['changed'] and not added['semanticAcknowledgement'] and added['id'] not in ids
         assert Decimal(added['effect']['cashAmount'])==Decimal('1.01'),'New quantity1 must contribute3.27-2.26=1.01; the original raw prefix would give1.00.'
         source=read(claim,capture());assert Decimal(source['claim']['remainingQuantity'])==0
-        assert [Decimal(row['quantity']) for row in source['settlements']]==[Decimal('.75'),Decimal('1.5'),Decimal('1')]
+        assert [Decimal(row['quantity']) for row in source['settlements']]==[Decimal('.75'),Decimal('1.5'),Decimal(1)]
         assert [Decimal(row['cashAmount']) for row in source['settlements']]==[Decimal('.75'),Decimal('1.51'),Decimal('1.01')]
         successor=str(uuid4())
         query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{successor}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"

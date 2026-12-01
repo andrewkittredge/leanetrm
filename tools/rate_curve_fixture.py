@@ -47,32 +47,32 @@ def admitted_curve(cat, rev, ref, code, name, tenors, *, currency, unit, specifi
                  'shortMonth': None, 'adjustment': None, 'calendar': None, 'dates': None,
                  'daily': {'days': 'calendar', 'firstDate': first, 'lastDate': last}}
         rows += [f"INSERT INTO market_data.date_schedules VALUES('{cat}','{schedule}','{symbol}');",
-                 "INSERT INTO market_data.date_schedule_versions(catalog_id,schedule_id,version,generation,state,definition,selection,effective_from,"
+                 ("INSERT INTO market_data.date_schedule_versions(catalog_id,schedule_id,version,generation,state,definition,selection,effective_from,"
                  f"effective_to,engine_version,publication_order,published_at,publication_xid) VALUES('{cat}','{schedule}',1,1,'published',"
                  f"'{json.dumps(daily)}'::jsonb,'on_or_after','{first}','{last}'::date+1,'date_schedule_v4',{order('date_schedule_versions')},"
-                 "clock_timestamp(),pg_current_xact_id());"]
+                 "clock_timestamp(),pg_current_xact_id());")]
     rows += [f"INSERT INTO market_data.contract_date_definitions VALUES('{cat}','{date_list}','{code[:24]}_tenors');",
-             "INSERT INTO market_data.contract_date_versions(catalog_id,definition_id,version,generation,state,name,engine_version,validation_context_id,"
-             f"publication_order,published_at,publication_xid) VALUES('{cat}','{date_list}',1,1,'draft','{name} tenors','date_list_v1','{context}',NULL,NULL,NULL);"]
+             ("INSERT INTO market_data.contract_date_versions(catalog_id,definition_id,version,generation,state,name,engine_version,validation_context_id,"
+             f"publication_order,published_at,publication_xid) VALUES('{cat}','{date_list}',1,1,'draft','{name} tenors','date_list_v1','{context}',NULL,NULL,NULL);")]
     for ordinal, (label, at) in enumerate(tenors):
         rows.append(f"INSERT INTO market_data.contract_date_contracts VALUES('{cat}','{date_list}',1,{ordinal},'{label}',NULL);")
         field = f"NULL,'{cat}','{schedule}',1,{at},NULL" if isinstance(at, int) else f"'{at}',NULL,NULL,NULL,NULL,NULL"
         rows.append(f"INSERT INTO market_data.contract_date_fields VALUES('{cat}','{date_list}',1,{ordinal},'date',{field});")
     rows += [
-        f"UPDATE market_data.contract_date_versions SET state='published',publication_order={order('contract_date_versions')},published_at=clock_timestamp(),"
-        f"publication_xid=pg_current_xact_id() WHERE(catalog_id,definition_id,version)=('{cat}','{date_list}',1);",
+        (f"UPDATE market_data.contract_date_versions SET state='published',publication_order={order('contract_date_versions')},published_at=clock_timestamp(),"
+        f"publication_xid=pg_current_xact_id() WHERE(catalog_id,definition_id,version)=('{cat}','{date_list}',1);"),
         f"INSERT INTO market_data.curve_definitions VALUES('{cat}','{curve}','{code}');",
-        "INSERT INTO market_data.curve_definition_versions(catalog_id,definition_id,version,generation,state,name,kind,reference_catalog_id,"
+        ("INSERT INTO market_data.curve_definition_versions(catalog_id,definition_id,version,generation,state,name,kind,reference_catalog_id,"
         "reference_revision_id,mapping_definition_id,mapping_version,mapping_generation,contract_count,interpolation,currency_code,mark_unit,day_count,"
         "compounding,extrapolation,mark_source_code,validation_context_id,publication_order,published_at,publication_xid) "
         f"VALUES('{cat}','{curve}',1,1,'published','{name}','interest_rate',{ref},'{date_list}',1,1,{len(tenors)},'{interpolation}','{currency}',"
-        f"'{unit}','{day_count}','{compounding}','{extrapolation}','{source}','{context}',{order('curve_definition_versions')},clock_timestamp(),pg_current_xact_id());"]
+        f"'{unit}','{day_count}','{compounding}','{extrapolation}','{source}','{context}',{order('curve_definition_versions')},clock_timestamp(),pg_current_xact_id());")]
     # Another definition revision of the same fixture admits the same published definition again.
     rows = [f"IF NOT EXISTS(SELECT 1 FROM market_data.curve_definitions WHERE(catalog_id,code)=('{cat}','{code}')) THEN", *rows, "END IF;",
-        "INSERT INTO market_data.rate_curves(catalog_id,revision_id,code,reference_catalog_id,reference_revision_id,source_code,name,definition_id,"
+        ("INSERT INTO market_data.rate_curves(catalog_id,revision_id,code,reference_catalog_id,reference_revision_id,source_code,name,definition_id,"
         "definition_version,currency_code,mark_unit,day_count,compounding,interpolation,extrapolation,mapping_definition_id,mapping_version) "
         f"VALUES('{cat}','{rev}','{code}',{ref},'{source}','{name}','{curve}',1,'{currency}','{unit}','{day_count}','{compounding}','{interpolation}',"
-        f"'{extrapolation}','{date_list}',1);"]
+        f"'{extrapolation}','{date_list}',1);")]
     owned = series is None
     series = series or [tenor_series(cat, code, label, unit) for label, _ in tenors]
     for ordinal, ((label, _), sid) in enumerate(zip(tenors, series)):
@@ -90,9 +90,9 @@ def dated_curve(cat, rev, ref, code, name, pillars, series, *, currency, source,
     admitted, _ = admitted_curve(cat, rev, ref, code, name, [(maturity, maturity) for maturity in pillars], series=series, currency=currency,
                                  unit='decimal_per_year', specification=specification, source=source, day_count='actual_365_fixed',
                                  compounding='simple', interpolation='log_linear_discount', extrapolation='none')
-    earlier = '\n'.join([f"INSERT INTO market_data.rate_curves(catalog_id,revision_id,code,reference_catalog_id,reference_revision_id,interest_rate_code,"
+    earlier = '\n'.join([(f"INSERT INTO market_data.rate_curves(catalog_id,revision_id,code,reference_catalog_id,reference_revision_id,interest_rate_code,"
                          f"source_code,date_basis{',name' if named else ''}) VALUES('{cat}','{rev}','{code}',{ref},'{interest_rate}','{source}','valuation_utc_date'"
-                         f"{f",'{name}'" if named else ''});"] +
+                         f"{f",'{name}'" if named else ''});")] +
                         [f"INSERT INTO market_data.rate_curve_points VALUES('{cat}','{rev}','{code}','{maturity}','{sid}',{n});"
                          for n, (maturity, sid) in enumerate(zip(pillars, series))])
     return by_schema(admitted, earlier)

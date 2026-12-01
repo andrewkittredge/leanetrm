@@ -5,8 +5,9 @@ import shutil
 import subprocess
 from pathlib import Path
 from uuid import uuid4
-from check_reference_editing import main
+
 from check_gas_owned_reconciliation import checks as source_checks
+from check_reference_editing import main
 from gas_lifecycle_agent_upgrade import checks as upgrade_checks
 from preview_fixture import fixture as base_fixture
 
@@ -72,12 +73,12 @@ def checks(query,manifest):
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','2020-12-20',NULL);")
     policy=str(uuid4());account=source['account'];at=source['at']
-    call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.owned.reconcile_quantity',mode='review',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
-    call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{account}',{literal(dict(action='gas.owned.reconcile_quantity',policyId=policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))},'{at}','{capture()}',NULL,NULL,false);")
+    call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.owned.reconcile_quantity','mode': 'review','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
+    call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{account}',{literal({'action': 'gas.owned.reconcile_quantity','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})},'{at}','{capture()}',NULL,NULL,false);")
     packet=host/'gas-lifecycle-agent.json';operation=str(uuid4())
-    packet.write_text(json.dumps(dict(manifest=manifest,host=str(host),at=at,contextId=capture(),otherContextId=source['before'],accountId=account,
-        operationId=operation,policyId=policy,selection=source['body'],principal='synthetic_gas_lifecycle_agent',readonlyPrincipal='synthetic_gas_lifecycle_reader',
-        delegation=delegation,readonlyDelegation=readonly,revokedDelegation=revoked,foreignDelegation=foreign)));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': str(host),'at': at,'contextId': capture(),'otherContextId': source['before'],'accountId': account,
+        'operationId': operation,'policyId': policy,'selection': source['body'],'principal': 'synthetic_gas_lifecycle_agent','readonlyPrincipal': 'synthetic_gas_lifecycle_reader',
+        'delegation': delegation,'readonlyDelegation': readonly,'revokedDelegation': revoked,'foreignDelegation': foreign}));packet.chmod(0o600)
     root=Path(__file__).resolve().parents[1]
     (host/'manifest.json').write_text(json.dumps(manifest));(host/'manifest.json').chmod(0o600)
     shutil.copyfile(root/'deploy/process-limits.example.json',host/'process-limits.json')

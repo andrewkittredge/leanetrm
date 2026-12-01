@@ -6,8 +6,8 @@ def fences(f, customer, zero):
     from gas_transport_financial_managed import value
     at = '2020-12-21T00:00:00Z'
     policy = f.expiry_policy()
-    body = dict(kind='expire', tradeId=zero['tradeId'], expectedFinancialStateId=zero['financialState']['id'],
-        policyId=policy, policyRevision=1, evidence='Synthetic explicit fee-free rights expiry')
+    body = {'kind': 'expire', 'tradeId': zero['tradeId'], 'expectedFinancialStateId': zero['financialState']['id'],
+        'policyId': policy, 'policyRevision': 1, 'evidence': 'Synthetic explicit fee-free rights expiry'}
     f.record_financial(body, effective=at, at=at)
     ended = f.read_financial(zero['tradeId'], at=at)
     assert ended['financialState']['status'] == 'closed' and ended['cash'] is None and ended['mark'] is None and ended['unpricedReason'] is None

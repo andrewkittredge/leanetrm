@@ -1,9 +1,10 @@
 """Exercise an actual report commit whose worker finish acknowledgement is lost."""
-from pathlib import Path
 import json
 import subprocess
 import time
+from pathlib import Path
 from uuid import uuid4
+
 from owned_process import stop_owned_group
 
 
@@ -65,7 +66,7 @@ def run_checks(owner,body,query,psql,environment,worker_command,worker_environme
     assert query(f"SELECT state FROM automation.runs WHERE id='{run}';")=='running','The killed finish transaction unexpectedly committed'
     _finish_expiry(query,run,job['id'],psql,environment)
     query(f"UPDATE automation.runs SET lease_until=clock_timestamp()-interval '1 second' WHERE id='{run}';")
-    completed=subprocess.run(worker_command,cwd=Path(repository),env=worker_environment,capture_output=True,text=True,timeout=90)
+    completed=subprocess.run(worker_command,cwd=Path(repository),env=worker_environment,capture_output=True,text=True,timeout=90, check=False)
     assert completed.returncode==0,completed.stdout+completed.stderr
     assert query(f"SELECT state FROM automation.runs WHERE id='{run}';")=='succeeded'
     assert query(f"SELECT request_sha256 FROM automation.pilot_reports WHERE run_id='{run}';")==report
@@ -84,7 +85,7 @@ def _finish_expiry(query,run,job,psql,environment):
         query(f"CREATE FUNCTION automation.{function}() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE NOTICE 'synthetic_finish_wait_entered';PERFORM pg_sleep(9);IF OLD.lease_until>clock_timestamp() THEN RAISE EXCEPTION 'fixture_lease_not_expired';END IF;RETURN NEW;END$$;CREATE TRIGGER {trigger} BEFORE UPDATE OF state ON automation.runs FOR EACH ROW WHEN(NEW.job_id='{job}' AND NEW.state='succeeded') EXECUTE FUNCTION automation.{function}();")
         query(f"UPDATE automation.runs SET lease_until=clock_timestamp()+interval '8 seconds' WHERE id='{run}';")
         command=f"\\set VERBOSITY verbose\nSET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.finish_run('{run}',{claim['fence']},'{claim['worker']}',true,NULL,NULL);\n"
-        completed=subprocess.run(psql,env=environment,input=command,capture_output=True,text=True,timeout=20)
+        completed=subprocess.run(psql,env=environment,input=command,capture_output=True,text=True,timeout=20, check=False)
         assert 'synthetic_finish_wait_entered' in completed.stderr,'The finish did not pass its initial guards and reach the controlled UPDATE wait: '+completed.stdout+completed.stderr
         assert completed.returncode!=0 and '42501' in completed.stderr,'A pilot finish committed after its actual lease expired during UPDATE: '+completed.stdout+completed.stderr
         assert query(f"SELECT jsonb_build_object('run',r.state,'job',j.state,'version',j.version)::text FROM automation.runs r JOIN automation.jobs j ON j.id=r.job_id WHERE r.id='{run}';")==before,'The refused finish changed the occurrence or job'

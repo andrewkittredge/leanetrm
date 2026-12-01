@@ -2,6 +2,7 @@
 import json
 import re
 from uuid import uuid4
+
 from check_booked_side_programs import literal_program
 
 
@@ -13,24 +14,24 @@ def run_checks(query, root, manifest, retained):
     catalog=manifest['catalogId'];reference=manifest['referenceCatalogId'];revision=manifest['referenceRevisionId'];request=str(uuid4())
     unit={'revision':{'catalogId':reference,'revisionId':revision},'code':'test_gas_quantity'}
     currency={'revision':unit['revision'],'code':'usd'}
-    header=dict(family='fixed',definitionRevisionId=manifest['revisionId'],referenceCatalogId=reference,referenceRevisionId=revision,
-        economicIdentity='{"contract":"synthetic_upgrade_cash_v1"}',pricingBindingIdentity='',schemaVersion='side_schedule_blocks_v2',generatorVersion='whole_term_side_blocks_v2',
-        manifest='a'*64,rowCount=7,edgeCount=7,bindingCount=0,rootCount=2,portCount=0,gridCount=0)
+    header={'family': 'fixed','definitionRevisionId': manifest['revisionId'],'referenceCatalogId': reference,'referenceRevisionId': revision,
+        'economicIdentity': '{"contract":"synthetic_upgrade_cash_v1"}','pricingBindingIdentity': '','schemaVersion': 'side_schedule_blocks_v2','generatorVersion': 'whole_term_side_blocks_v2',
+        'manifest': 'a'*64,'rowCount': 7,'edgeCount': 7,'bindingCount': 0,'rootCount': 2,'portCount': 0,'gridCount': 0}
     rows=[]
     for n,(op,kind,role,parameters) in enumerate([
-        ('quantity_literal','quantity','source',dict(numerator='1',denominator='1')),
-        ('constant_price','price','source',dict(numerator='3',denominator='1')),
-        ('amount','money','contribution',{}),('discount','factor','source',dict(policy='context_required_v1')),
-        ('pv','money','intermediate',{}),('output_guard','money','root',dict(measure='present_value_v1',lifecycle='undue_payment_v1',pricePolicy='selected_context_v1',averaging='none',firstFixingAt='none',paymentRule='explicit_payment_date_v1',unadjustedPayment='none')),
+        ('quantity_literal','quantity','source',{'numerator': '1','denominator': '1'}),
+        ('constant_price','price','source',{'numerator': '3','denominator': '1'}),
+        ('amount','money','contribution',{}),('discount','factor','source',{'policy': 'context_required_v1'}),
+        ('pv','money','intermediate',{}),('output_guard','money','root',{'measure': 'present_value_v1','lifecycle': 'undue_payment_v1','pricePolicy': 'selected_context_v1','averaging': 'none','firstFixingAt': 'none','paymentRule': 'explicit_payment_date_v1','unadjustedPayment': 'none'}),
         ('sum','money','root',{})]):
-        rows.append(dict(ordinal=n,key=f'logical/{n}',role=role,operation=op,version=1,outputKind=kind,
-            unit=unit if kind in ('quantity','price') else None,currency=currency if kind in ('price','money') else None,
-            quoteMultiplier='1' if kind=='price' else None,deliveryFrom='2021-01-01',deliveryTo='2021-02-01',interval=None,
-            observationFrom=None,observationTo=None,valueAt='2021-02-18T00:00:00Z',paymentOrdinal=0,occurrenceKey=None,termsDigest=None,parameters=parameters))
+        rows.append({'ordinal': n,'key': f'logical/{n}','role': role,'operation': op,'version': 1,'outputKind': kind,
+            'unit': unit if kind in ('quantity','price') else None,'currency': currency if kind in ('price','money') else None,
+            'quoteMultiplier': '1' if kind=='price' else None,'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','interval': None,
+            'observationFrom': None,'observationTo': None,'valueAt': '2021-02-18T00:00:00Z','paymentOrdinal': 0,'occurrenceKey': None,'termsDigest': None,'parameters': parameters})
     rows[5].update(occurrenceKey='synthetic_upgrade_payment_v1',termsDigest='b'*64)
-    edges=[dict(target=t,port=p,ordinal=0,source=s,sequence=n) for n,(t,p,s) in enumerate([
+    edges=[{'target': t,'port': p,'ordinal': 0,'source': s,'sequence': n} for n,(t,p,s) in enumerate([
         (2,'quantity',0),(2,'price',1),(4,'amount',2),(4,'discount',3),(5,'amount',2),(5,'discounted',4),(6,'input',5)])]
-    roots=[dict(name='cash',row=2,measure='contractual_amount',sequence=0),dict(name='pv',row=6,measure='pv',sequence=1)]
+    roots=[{'name': 'cash','row': 2,'measure': 'contractual_amount','sequence': 0},{'name': 'pv','row': 6,'measure': 'pv','sequence': 1}]
     program=json.dumps(literal_program(header,rows,roots,version='booked_side_program_v1'),separators=(',',':')).encode().hex()
     migrations=[root/'db/migrations'/name for name in ['0176_lng_cargo_references.sql','0177_lng_cargo_programs.sql','0178_lng_cargo_admission.sql','0179_lng_portfolio_scope.sql']]
     upgrade='\n'.join(body(p.read_text()) for p in migrations)

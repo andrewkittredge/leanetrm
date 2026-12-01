@@ -9,7 +9,7 @@ Importers call black76 inside a 60-digit decimal context of their own.
 import functools
 import json
 import pathlib
-from decimal import Decimal, ROUND_HALF_EVEN, getcontext, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, getcontext, localcontext
 
 QUANTUM = Decimal(1).scaleb(-30)
 

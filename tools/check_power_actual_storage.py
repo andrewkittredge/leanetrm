@@ -1,9 +1,9 @@
 """Exact curve/source storage checks in the launcher's owned synthetic database."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 from power_collection_fixture import Collector
-from uuid import UUID, uuid4
 
 
 def prepare_market(market, manifest):
@@ -89,7 +89,7 @@ def run_checks(query, manifest):
     """) == 't')
     reject('BEGIN;' + runtime(issue(), f"SELECT power_data.read_prices_pre_portfolio_worker('{source}','2021-03-01T06:30:00Z','2021-03-01T08:30:00Z',clock_timestamp());") + 'ROLLBACK;', '42501')
     collector = Collector(query, manifest, {'pjm': {**selected, 'provider': 'PJM'}})
-    receipt = collector.publish('pjm', '2021-03-01', datetime(2021, 3, 1, 5, tzinfo=timezone.utc),
+    receipt = collector.publish('pjm', '2021-03-01', datetime(2021, 3, 1, 5, tzinfo=UTC),
                                 24, 60, [str(n) for n in range(24)], 1)
     # Cut through two native intervals: their starts/ends each violate one bound.
     # Read through the public entry point with an actual authorized runtime token.
@@ -101,8 +101,8 @@ def run_checks(query, manifest):
           history['source']['id'] == source and len(history['rows']) == 1 and
           history['rows'][0]['price'] == '2' and
           history['rows'][0]['batch_id'] == receipt['batchId'] and
-          datetime.fromisoformat(history['rows'][0]['starts_at']) == datetime(2021, 3, 1, 7, tzinfo=timezone.utc) and
-          datetime.fromisoformat(history['rows'][0]['ends_at']) == datetime(2021, 3, 1, 8, tzinfo=timezone.utc))
+          datetime.fromisoformat(history['rows'][0]['starts_at']) == datetime(2021, 3, 1, 7, tzinfo=UTC) and
+          datetime.fromisoformat(history['rows'][0]['ends_at']) == datetime(2021, 3, 1, 8, tzinfo=UTC))
     # The tiny correctness fixture need not make the planner prefer an index.
     # Disable sequential scans only to prove the available bounded access path.
     plan = json.loads(query(f"""BEGIN;SET LOCAL enable_seqscan=off;

@@ -1,6 +1,6 @@
 """An actual storage wait must not preserve an expired adoption replay authority."""
-from concurrent.futures import ThreadPoolExecutor
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 
 def check(query, manifest, operation):

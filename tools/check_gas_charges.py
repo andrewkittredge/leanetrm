@@ -1,9 +1,9 @@
 """Synthetic gas charges booked with explicit fixed payment terms and calendar pins."""
-from copy import deepcopy
-from datetime import datetime, timezone
-from fractions import Fraction
 import json
 import re
+from copy import deepcopy
+from datetime import UTC, datetime
+from fractions import Fraction
 from uuid import uuid4
 
 from check_booked_side_programs import capture_context, runtime_query
@@ -12,10 +12,9 @@ from check_gas_pricing import request, staged_booking
 from check_portfolio_risk import VIEW, financial
 from delivery_quantity_fixture import add_fixture as add_location
 from gas_pricing_fixture import ADMINISTRATOR
-from preview_fixture import CURRENCY, M, R, RCAT, RREV, identity
 from preview_client import PreviewClient, initial_frame
+from preview_fixture import CURRENCY, RCAT, RREV, M, R, identity
 from synthetic_side_calendars import side_calendar_policy
-
 
 REFERENCE_DATES = ('2021-04-01T08:00:00Z', '2021-04-11T15:00:00Z', '2021-05-02T15:00:00Z')
 REFERENCE_POINT = 'synthetic_charge_reference'
@@ -26,7 +25,7 @@ def utc_instant(value):
     parts = re.fullmatch(r'(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})', value)
     assert parts, value
     seconds, fraction, offset = parts.groups()
-    return datetime.fromisoformat(seconds + offset).astimezone(timezone.utc), Fraction(fraction or '0')
+    return datetime.fromisoformat(seconds + offset).astimezone(UTC), Fraction(fraction or '0')
 
 
 def add_quote_fixture(reference,market,security,manifest):
@@ -75,7 +74,7 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
     workspace = c.call('workspace')
     frames = [initial_frame(workspace, at[:10]) for at in REFERENCE_DATES]
     assert [(utc_instant(f['at']), f['originCloseId']) for f in frames] == [(utc_instant(at), f['id']) for at, f in zip(REFERENCE_DATES, frames)]
-    contexts = [dict(snapshotId=f['id'], convention=body['convention'], knowledgeMode='current') for f in frames]
+    contexts = [{'snapshotId': f['id'], 'convention': body['convention'], 'knowledgeMode': 'current'} for f in frames]
     point = next(p for p in c.call('gas/catalog', contexts[0])['locations'] if p['deliveryPoint'] == REFERENCE_POINT + '_point')
     physical = {**body['physicalSides'][0], **{k: point[k] for k in ('pipeline', 'zone', 'deliveryPoint', 'product')},
                 'deliveryFrom': '2021-04-01', 'deliveryTo': '2021-05-05'}
@@ -85,8 +84,8 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
         {**lump, 'code': 'one_week', 'paymentAt': '2021-04-08T00:00:00Z'},
         {**capacity, 'from': '2021-04-01', 'to': '2021-05-01'},
     ]
-    cash = dict(code='price', role='consideration', direction='pay', source='gas', stage='delivery',
-                share='1', price='3', tariffCode=None, paymentAt='2021-05-10T00:00:00Z', calendarPolicy=lump['calendarPolicy'])
+    cash = {'code': 'price', 'role': 'consideration', 'direction': 'pay', 'source': 'gas', 'stage': 'delivery',
+                'share': '1', 'price': '3', 'tariffCode': None, 'paymentAt': '2021-05-10T00:00:00Z', 'calendarPolicy': lump['calendarPolicy']}
     template = {**body, 'physicalSides': [physical], 'cashSides': [cash]}
     variants = [(1, []), (1, [0]), (1, [1]), (1, [2]), (1, [0, 1, 2]), (2, [0, 1, 2])]
     def book(context, started):
@@ -99,7 +98,7 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
                 if size == 1 and len(entries) == len(charges):
                     refused = c.call('gas/composition/book', terms, expected=422)
                     assert refused['code'] == 'gas_delivery_lifecycle', refused
-                result = admin_load(dict(administrator=ADMINISTRATOR[0], composition=terms))
+                result = admin_load({'administrator': ADMINISTRATOR[0], 'composition': terms})
                 assert result.returncode == 0, result.stderr
                 held = json.loads(result.stdout)
             else:
@@ -142,11 +141,11 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
 
     risk = PreviewClient(c.url)
     risk.bootstrap()
-    risk.call('profile', dict(profile='risk'))
+    risk.call('profile', {'profile': 'risk'})
 
     def routes(holdings, context, purchase, amounts, active_months, *, queued=False):
         shared = {**context, 'convention': 'trading_workspace_v1'}
-        scope = dict(context=shared, bookIds=[], portfolioIds=[], tradeIds=[held['tradeId'] for held, _ in holdings])
+        scope = {'context': shared, 'bookIds': [], 'portfolioIds': [], 'tradeIds': [held['tradeId'] for held, _ in holdings]}
         catalog = risk.call('portfolio/risk/catalog', scope)
         assert not catalog['excludedPositions'], catalog['excludedPositions']
         factors = {f['deliveryFrom']: f for f in catalog['factors'] if f['curves'] == [REFERENCE_POINT + '_location']}
@@ -154,19 +153,19 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
         risk_request = {**scope, 'context': {**shared, 'knowledgeMode': 'retained', 'contextId': catalog['context']['contextId']},
                         'detail': 'holdings', 'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'],
                         'pricingPolicy': catalog['pricingPolicy'], 'stress': [],
-                        'bumps': [dict(factor=f['factor'], size='1', convention=catalog['bumpConvention']) for f in factors.values()]}
+                        'bumps': [{'factor': f['factor'], 'size': '1', 'convention': catalog['bumpConvention']} for f in factors.values()]}
         report = risk.call('portfolio/risk', risk_request)
         assert [f['factor']['deliveryFrom'] for f in report['factors']] == list(factors), report['factors']
         assert not report['excludedPositions'], report['excludedPositions']
         if queued:
-            job = risk.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=risk_request))
+            job = risk.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': risk_request})
             run_worker()
             finished = risk.call('portfolio/risk/jobs/' + job['id'])
             assert finished['state'] == 'completed' and financial(finished['result']) == financial(report), finished
-        blotter = {h['tradeId']: h for h in c.call('trading/blotter', dict(context=shared, view=VIEW))['holdings']}
+        blotter = {h['tradeId']: h for h in c.call('trading/blotter', {'context': shared, 'view': VIEW})['holdings']}
         for (held, terms), (size, entries) in zip(holdings, variants):
             trade = held['tradeId']
-            editor = c.call('gas/composition/editor', dict(context=context, tradeId=trade))['valuation']
+            editor = c.call('gas/composition/editor', {'context': context, 'tradeId': trade})['valuation']
             preview = c.call('gas/composition/preview', {**terms, 'snapshotId': context['snapshotId'], 'knowledgeMode': context['knowledgeMode'],
                                                         'previewTradeId': trade, 'previewContextId': context.get('contextId')})
             assert_valuation('editor', editor, size, entries, purchase, amounts)
@@ -187,12 +186,12 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
         term_dates = [('2021-03-30', '2021-03-31', '2021-04-01'), ('2021-04-06', '2021-04-07', '2021-04-08'),
                       ('2021-04-01', '2021-05-01', '2021-05-02')]
         for held, _ in holdings[-2:]:
-            position = dict(context={**context, 'convention': 'trading_workspace_v1'}, tradeId=held['tradeId'],
-                            bindingId=held['instrumentId'], revision=1, instrumentType='physical_gas')
-            [physical_row] = c.call('trading/side-schedules', dict(position=position, sideSlot=0, contribution=None, offset=0, limit=1))['page']['rows']
+            position = {'context': {**context, 'convention': 'trading_workspace_v1'}, 'tradeId': held['tradeId'],
+                            'bindingId': held['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'}
+            [physical_row] = c.call('trading/side-schedules', {'position': position, 'sideSlot': 0, 'contribution': None, 'offset': 0, 'limit': 1})['page']['rows']
             assert physical_row['lifecycle']['cash'] == 'NotApplicable' and 'remaining' not in physical_row, physical_row
             for i, (owed, remaining) in enumerate(amounts):
-                page = c.call('trading/side-schedules', dict(position=position, sideSlot=i + 2, contribution=None, offset=0, limit=8))['page']
+                page = c.call('trading/side-schedules', {'position': position, 'sideSlot': i + 2, 'contribution': None, 'offset': 0, 'limit': 8})['page']
                 [row] = page['rows']
                 first, last, due = term_dates[i]
                 assert (row['deliveryFrom'], row['deliveryTo']) == (first, last), row
@@ -205,8 +204,8 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
                     owed + paid[i], paid[i], owed, remaining, owed + remaining], row
 
     def payment(trade, slot, amount, paid_at, as_of, key):
-        wire = json.dumps(dict(operationId=str(uuid4()), tradeId=trade, expectedRevision=1, slot=slot, businessKey=key,
-                               paidAt=paid_at, currency=CURRENCY, amount=str(amount), allocations=[dict(occurrence=0, amount=str(amount))]))
+        wire = json.dumps({'operationId': str(uuid4()), 'tradeId': trade, 'expectedRevision': 1, 'slot': slot, 'businessKey': key,
+                               'paidAt': paid_at, 'currency': CURRENCY, 'amount': str(amount), 'allocations': [{'occurrence': 0, 'amount': str(amount)}]})
         statement = f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{wire}'::jsonb,'{as_of}');"
         return json.loads(runtime_query(query, manifest, statement).splitlines()[-1])
 
@@ -253,23 +252,23 @@ def reference_routes(c, query, manifest, body, run_worker, admin_load):
 def billing_refusal(c, query, manifest, held, context):
     trade = held['tradeId']
     day = '2021-04-01'
-    selection = c.call('gas/quantities/read', dict(context=context, tradeId=trade, selectionPolicy='operational_projection_v1'))
+    selection = c.call('gas/quantities/read', {'context': context, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})
     obligation = next(r['obligationId'] for r in selection['rows'] if r['day'] == day)
-    c.call('gas/quantities/record', dict(context=context, tradeId=trade, expectedRevision=1, operationId=str(uuid4()),
-        obligationId=obligation, kind='allocated', status='final', day=day, quantity='9000', evidence='Synthetic charge billing boundary', expectedPreviousId=None))
-    request = dict(context=context, tradeId=trade, expectedRevision=1, cashSlot=1, day=day,
-                   selectionPolicy='final_allocated_billing_v1', profile='gas_final_daily_fixed_cash_v1',
-                   decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+    c.call('gas/quantities/record', {'context': context, 'tradeId': trade, 'expectedRevision': 1, 'operationId': str(uuid4()),
+        'obligationId': obligation, 'kind': 'allocated', 'status': 'final', 'day': day, 'quantity': '9000', 'evidence': 'Synthetic charge billing boundary', 'expectedPreviousId': None})
+    request = {'context': context, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': 1, 'day': day,
+                   'selectionPolicy': 'final_allocated_billing_v1', 'profile': 'gas_final_daily_fixed_cash_v1',
+                   'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
     accepted = c.call('gas/billing/preview', request)
     assert Fraction(accepted['amount']) == -27000, accepted
-    calculation = json.dumps(dict(sourceId=accepted['sourceId'], amount='-27000', numerator='-27000', denominator='1'))
+    calculation = json.dumps({'sourceId': accepted['sourceId'], 'amount': '-27000', 'numerator': '-27000', 'denominator': '1'})
     for slot in (2, 3, 4):
         preview = {**request, 'cashSlot': slot}
         refused = c.call('gas/billing/preview', preview, expected=422)
         assert refused['code'] == 'gas_billing_profile', refused
-        wire = json.dumps(dict(preview=preview, operationId=str(uuid4()), previewHash=accepted['previewHash'],
-                               sourceId=accepted['sourceId'], expectedPreviousId=None, correctionDueAt=None,
-                               reason=None, evidence='Synthetic charge billing boundary'))
+        wire = json.dumps({'preview': preview, 'operationId': str(uuid4()), 'previewHash': accepted['previewHash'],
+                               'sourceId': accepted['sourceId'], 'expectedPreviousId': None, 'correctionDueAt': None,
+                               'reason': None, 'evidence': 'Synthetic charge billing boundary'})
         try:
             runtime_query(query, manifest, f"SELECT security.record_gas_billing('{manifest['catalogId']}','{wire}'::jsonb,"
                           f"'{REFERENCE_DATES[2]}','{accepted['context']['contextId']}','{calculation}'::jsonb);")
@@ -283,7 +282,7 @@ def billing_refusal(c, query, manifest, held, context):
 def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
     c = PreviewClient(url)
     c.bootstrap()
-    c.call('profile', dict(profile='trader'))
+    c.call('profile', {'profile': 'trader'})
     context, body = request(c)
     calendar = body['cashSides'][0]['calendarPolicy']['payment']['calendar']
     calendar_policy = side_calendar_policy(calendar, delivery=True, observation=False, payment=True)
@@ -308,7 +307,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
     draft = c.call('gas/composition/preview', body)
     booked = c.call('gas/composition/book', body)
     assert c.call('gas/composition/book', body) == booked
-    loaded = c.call('gas/composition/editor', dict(context=context, tradeId=booked['tradeId']))
+    loaded = c.call('gas/composition/editor', {'context': context, 'tradeId': booked['tradeId']})
     for value in [draft,loaded['valuation']]:
         assert [Fraction(s['presentValue']) for s in value['sides'][1:]] == [-5000,-10000], value['sides']
         assert Fraction(value['measures']['realizedUnsettled']) == -5000
@@ -323,8 +322,8 @@ def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
     assert payments == [['2021-01-20','2021-02-01','2021-02-02T00:00:00'],['2021-02-01','2021-03-01','2021-03-02T00:00:00'],
                         ['2021-03-01','2021-03-11','2021-04-02T00:00:00']], payments
     assert loaded['terms']['chargeSides'] == body['chargeSides']
-    overview = c.call('trading/gas', dict(context={**context, 'convention': 'trading_workspace_v1'},
-        tradeId=booked['tradeId'], bindingId=booked['instrumentId'], revision=1, instrumentType='physical_gas'))
+    overview = c.call('trading/gas', {'context': {**context, 'convention': 'trading_workspace_v1'},
+        'tradeId': booked['tradeId'], 'bindingId': booked['instrumentId'], 'revision': 1, 'instrumentType': 'physical_gas'})
     [group] = overview['sideGroups']
     assert group['bindingId'] == group['instrumentId'] == booked['instrumentId'], group
     native = json.loads(query(f"""SELECT jsonb_agg(jsonb_build_array(slot,side_id) ORDER BY slot)
@@ -352,7 +351,7 @@ def run_checks(url, query, manifest, run_worker, admin_load, check_boundary):
     named.update(operationId=str(uuid4()),chargeSides=[{**lump,'clockSide':'true'}])
     named['physicalSides'][0]['code']='true'
     valid=c.call('gas/composition/book',named)
-    assert c.call('gas/composition/editor',dict(context=context,tradeId=valid['tradeId']))['terms']['chargeSides'][0]['clockSide']=='true'
+    assert c.call('gas/composition/editor',{'context': context,'tradeId': valid['tradeId']})['terms']['chargeSides'][0]['clockSide']=='true'
     boolean=deepcopy(named)
     boolean['operationId']=str(uuid4())
     boolean['chargeSides'][0]['clockSide']=True
@@ -378,7 +377,7 @@ def non_unit_quote_checks(c,query,manifest,context,body):
     selected['operationId']=str(uuid4())
     selected['physicalSides'][0].update({key:point[key] for key in ('pipeline','zone','deliveryPoint','product')})
     booked=c.call('gas/composition/book',selected)
-    loaded=c.call('gas/composition/editor',dict(context=context,tradeId=booked['tradeId']))
+    loaded=c.call('gas/composition/editor',{'context': context,'tradeId': booked['tradeId']})
     assert loaded['terms']['chargeSides']==selected['chargeSides']
     assert [Fraction(s['presentValue']) for s in loaded['valuation']['sides'][1:]]==[-5000,-10000]
     terms=json.loads(query(f"""SELECT jsonb_agg(jsonb_build_array(m.code,m.price::text,s.economic_identity::jsonb->'DateQuoteKey',
@@ -412,9 +411,9 @@ def payment_checks(c,query,manifest,body,booked,context,currency):
     # The first owned capacity day lies after physical delivery. Its boundary, to the
     # microsecond, controls payment admission independently of the payment date.
     def record(at, slot, occurrence, amount, key, held=booked):
-        payment = dict(operationId=str(uuid4()), tradeId=held['tradeId'], expectedRevision=1, slot=slot,
-                       businessKey=key, paidAt=at, currency=currency, amount=amount,
-                       allocations=[dict(occurrence=occurrence,amount=amount)])
+        payment = {'operationId': str(uuid4()), 'tradeId': held['tradeId'], 'expectedRevision': 1, 'slot': slot,
+                       'businessKey': key, 'paidAt': at, 'currency': currency, 'amount': amount,
+                       'allocations': [{'occurrence': occurrence,'amount': amount}]}
         wire=json.dumps(payment)
         statement=f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{wire}'::jsonb,'2021-02-03T00:00:00Z');"
         return json.loads(runtime_query(query,manifest,statement).splitlines()[-1])
@@ -428,7 +427,7 @@ def payment_checks(c,query,manifest,body,booked,context,currency):
     assert record('2021-01-21T00:00:00Z',2,0,'-10','capacity_partial')['paymentId']==first['paymentId']
     assert record('2020-12-18T00:00:00Z',1,0,'-5000','lump_sum_payment')['revision']==1
     signed=c.call('gas/composition/book',{**body,'operationId':str(uuid4()),'chargeSides':[{**lump,'price':'-50'},{**lump,'code':'zero','price':'0'}]})
-    before=c.call('gas/composition/editor',dict(context=context,tradeId=signed['tradeId']))['valuation']
+    before=c.call('gas/composition/editor',{'context': context,'tradeId': signed['tradeId']})['valuation']
     assert [Fraction(s['presentValue']) for s in before['sides'][1:]]==[50,0]
     paid=record('2020-12-18T00:00:00Z',1,0,'50','negative_nominal',signed)
     assert paid['revision']==1
@@ -445,7 +444,7 @@ def payment_checks(c,query,manifest,body,booked,context,currency):
         assert 'gas_payment_allocation' in str(error),error
     else:
         raise AssertionError('Deferred allocation check accepted payment in the opposite direction')
-    signed_value=c.call('gas/composition/editor',dict(context=context,tradeId=signed['tradeId']))['valuation']
+    signed_value=c.call('gas/composition/editor',{'context': context,'tradeId': signed['tradeId']})['valuation']
     assert [Fraction(s['presentValue']) for s in signed_value['sides'][1:]]==[0,0]
     for slot,amount in [(1,'-50'),(2,'1'),(2,'0')]:
         try:
@@ -459,7 +458,7 @@ def payment_checks(c,query,manifest,body,booked,context,currency):
 def rejection_checks(c,query,manifest,body):
     lump=body['chargeSides'][0]
     bad = []
-    for changes in [dict(clockSide='premium'),dict(paymentDay=29),dict(dailyQuantity='0'),dict(paymentAt=lump['paymentAt']),{'from':'2021-02-30'}]:
+    for changes in [{'clockSide': 'premium'},{'paymentDay': 29},{'dailyQuantity': '0'},{'paymentAt': lump['paymentAt']},{'from':'2021-02-30'}]:
         invalid=deepcopy(body)
         invalid['chargeSides'][1].update(changes)
         bad.append(invalid)
@@ -470,13 +469,13 @@ def rejection_checks(c,query,manifest,body):
     ninth['chargeSides']=[{**lump,'code':f'premium_{i}'} for i in range(8)]
     bad.append(ninth)
     covered=deepcopy(body)
-    covered['exerciseRights']=[dict(entries=['premium'],period='delivery_day',holder='us',settlement='cash_automatic',leadHours=None)]
+    covered['exerciseRights']=[{'entries': ['premium'],'period': 'delivery_day','holder': 'us','settlement': 'cash_automatic','leadHours': None}]
     bad.append(covered)
     for invalid in bad:
         invalid['operationId']=str(uuid4())
         assert c.call('gas/composition/book',invalid,expected=422)['code']=='gas_composition_input'
         staged_booking(query,manifest,body,invalid,'gas_composition_input')
-    for changes in [dict(source='gas'),dict(stage='delivery'),dict(price='4999'),dict(calendarPolicy=None)]:
+    for changes in [{'source': 'gas'},{'stage': 'delivery'},{'price': '4999'},{'calendarPolicy': None}]:
         invalid=deepcopy(body)
         invalid['operationId']=str(uuid4())
         invalid['chargeSides'][0].update(changes)
@@ -495,8 +494,8 @@ def lifecycle_admission(c,query,manifest,context,body,calendar_policy):
     c.call('gas/composition/book',multiple)
     following=deepcopy(multiple)
     following.pop('chargeSides')
-    following.update(operationId=str(uuid4()),cashSides=[dict(code='capacity',role='consideration',direction='pay',source='gas',
-        stage='delivery',share='1',price='0.02',tariffCode=None,paymentAt='2021-03-02T00:00:00Z',calendarPolicy=calendar_policy)])
+    following.update(operationId=str(uuid4()),cashSides=[{'code': 'capacity','role': 'consideration','direction': 'pay','source': 'gas',
+        'stage': 'delivery','share': '1','price': '0.02','tariffCode': None,'paymentAt': '2021-03-02T00:00:00Z','calendarPolicy': calendar_policy}])
     c.call('gas/composition/preview',following)
     staged_booking(query,manifest,multiple,following,'gas_schedule_completion')
 
@@ -511,7 +510,7 @@ def lifecycle_admission(c,query,manifest,context,body,calendar_policy):
     one_am=c.call('gas/composition/book',clocked)
     assert query(f"SELECT delivery_from FROM trading.gas_component_terms WHERE instrument_id='{one_am['instrumentId']}' AND role='charge';")=='2020-12-15'
     late=c.call('gas/composition/book',overdue)
-    late_value=c.call('gas/composition/editor',dict(context=context,tradeId=late['tradeId']))['valuation']
+    late_value=c.call('gas/composition/editor',{'context': context,'tradeId': late['tradeId']})['valuation']
     assert Fraction(late_value['measures']['realizedUnsettled'])==-5000
     after=next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))
     following.update(snapshotId=after['id'],operationId=str(uuid4()))
@@ -524,19 +523,19 @@ def exercise_premium(c,url,context,body,calendar_policy):
     lump=body['chargeSides'][0]
     exercise=deepcopy(body)
     exercise['chargeSides']=[lump]
-    exercise.update(operationId=str(uuid4()),exerciseRights=[dict(entries=['gas','strike'],period='delivery_day',holder='us',settlement='physical',leadHours=6)])
-    exercise['cashSides']=[dict(code='strike',role='consideration',direction='pay',source='gas',stage='delivery',share='1',
-        price='3',tariffCode=None,paymentAt='2021-02-10T00:00:00Z',calendarPolicy=calendar_policy)]
+    exercise.update(operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','strike'],'period': 'delivery_day','holder': 'us','settlement': 'physical','leadHours': 6}])
+    exercise['cashSides']=[{'code': 'strike','role': 'consideration','direction': 'pay','source': 'gas','stage': 'delivery','share': '1',
+        'price': '3','tariffCode': None,'paymentAt': '2021-02-10T00:00:00Z','calendarPolicy': calendar_policy}]
     exercise_with=c.call('gas/composition/book',exercise)
     exercise_without=c.call('gas/composition/book',{**exercise,'operationId':str(uuid4()),'chargeSides':[]})
     writer=PreviewClient(url)
     writer.bootstrap()
-    writer.call('profile',dict(profile='editor'))
-    writer.call('volatility-marks/record',dict(context=context,definitionRevisionId=body['definitionRevisionId'],
-        operationId=str(uuid4()),reason='Synthetic capacity premium check',curve='synthetic_quantity_location',
-        marks=[dict(month='2021-01',expectedRevision=0,volatility='0.5')]))
+    writer.call('profile',{'profile': 'editor'})
+    writer.call('volatility-marks/record',{'context': context,'definitionRevisionId': body['definitionRevisionId'],
+        'operationId': str(uuid4()),'reason': 'Synthetic capacity premium check','curve': 'synthetic_quantity_location',
+        'marks': [{'month': '2021-01','expectedRevision': 0,'volatility': '0.5'}]})
     def valuation(held):
-        return c.call('gas/composition/editor',dict(context=context,tradeId=held['tradeId']))['valuation']
+        return c.call('gas/composition/editor',{'context': context,'tradeId': held['tradeId']})['valuation']
     with_premium=valuation(exercise_with)
     without_premium=valuation(exercise_without)
     assert with_premium['groups']==without_premium['groups'] and with_premium['groups']
@@ -563,9 +562,9 @@ def amendment_checks(c, query, manifest, context, body):
 
     def pay(held, paid_at, recorded_at):
         capture_context(query, manifest, recorded_at[:10])
-        wire = json.dumps(dict(operationId=str(uuid4()), tradeId=held['tradeId'], expectedRevision=held['revision'], slot=1,
-            businessKey='synthetic_premium', paidAt=paid_at, currency=CURRENCY, amount='-5000',
-            allocations=[dict(occurrence=0, amount='-5000')]))
+        wire = json.dumps({'operationId': str(uuid4()), 'tradeId': held['tradeId'], 'expectedRevision': held['revision'], 'slot': 1,
+            'businessKey': 'synthetic_premium', 'paidAt': paid_at, 'currency': CURRENCY, 'amount': '-5000',
+            'allocations': [{'occurrence': 0, 'amount': '-5000'}]})
         receipt = runtime_query(query, manifest, f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{wire}'::jsonb,'{recorded_at}');")
         assert json.loads(receipt.splitlines()[-1])['revision'] == 1
 
@@ -578,11 +577,11 @@ def amendment_checks(c, query, manifest, context, body):
             (SELECT count(*) FROM trading.gas_amendment_commands WHERE trade_id='{trade}'));""")
 
     def ticket(held):
-        return c.call('tickets/trade', dict(context=context, tradeId=held['tradeId'], bindingId=held['instrumentId'], revision=held['revision']))
+        return c.call('tickets/trade', {'context': context, 'tradeId': held['tradeId'], 'bindingId': held['instrumentId'], 'revision': held['revision']})
 
     def change(held, draft):
-        return dict(context=context, draft=draft, tradeId=held['tradeId'], bindingId=held['instrumentId'], expectedRevision=held['revision'],
-                    definitionRevisionId=body['definitionRevisionId'], reason='Synthetic replacement', policy=policy)
+        return {'context': context, 'draft': draft, 'tradeId': held['tradeId'], 'bindingId': held['instrumentId'], 'expectedRevision': held['revision'],
+                    'definitionRevisionId': body['definitionRevisionId'], 'reason': 'Synthetic replacement', 'policy': policy}
 
     cases = [
         # The settled premium's days all lie before the day after the trade's last: the forward amendment is offered.
@@ -611,7 +610,7 @@ def amendment_checks(c, query, manifest, context, body):
         offered = 'running_gas_composition_forward_v1' if refusal=='gas_amendment_started' and name!='proposed capacity in its first day' else policy
         assert not available or opened['actions']['amend']['policy']==offered, (name, opened['actions']['amend'])
         if name=='settled upfront premium':
-            assert Fraction(c.call('gas/composition/editor', dict(context=context, tradeId=held['tradeId']))['valuation']['sides'][1]['presentValue'])==0
+            assert Fraction(c.call('gas/composition/editor', {'context': context, 'tradeId': held['tradeId']})['valuation']['sides'][1]['presentValue'])==0
         draft = deepcopy(opened['draft'])
         next(s for s in draft['sides'] if s['code']=='gas')['values']['quantity']=quantity
         values = next(s for s in draft['sides'] if s['code']==original['code'])['values']

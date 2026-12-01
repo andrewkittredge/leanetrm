@@ -1,9 +1,8 @@
 """Native managed point reads in an owned synthetic database; broad-read fault always restored."""
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 from uuid import UUID
-from native_read_transport import captured_input
 
 
 def run_checks(query, manifest, dotnet, environment, owned_root, psql, psql_environment):
@@ -33,14 +32,14 @@ def run_checks(query, manifest, dotnet, environment, owned_root, psql, psql_envi
               SELECT coalesce(json_agg(to_jsonb(o)||jsonb_build_object('value',o.value::text) ORDER BY o.observed_at,o.received_at,o.id),'[]')::text
               FROM market_data.observations o JOIN anchors a USING(series_id,source_code,source_event_id,observed_at,role)
               WHERE o.catalog_id='{catalog}' AND o.definition_revision_id='{revision}';ROLLBACK;""")
-            samples.append(dict(contextId=retained,session=session,pins=pins,expectedJson=expected,expectedFactsJson=facts))
+            samples.append({'contextId': retained,'session': session,'pins': pins,'expectedJson': expected,'expectedFactsJson': facts})
     finally:
         query(original)
     fixture=root/'exact-pin-reads.json';fixture.write_text(json.dumps(samples))
     def managed(mode='--exact-pin-reads'):
         try:
             query("CREATE OR REPLACE FUNCTION security.visible_observations() RETURNS TABLE(catalog uuid,revision uuid,observation uuid) LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$BEGIN RAISE EXCEPTION 'synthetic_broad_observation_scan';END$$;")
-            result=subprocess.run([str(dotnet),'run','--no-restore','--project','tests/OpenEtrm.Api.Checks','--',mode,str(fixture)],cwd=Path(__file__).resolve().parents[1],env=environment,capture_output=True,text=True,timeout=120)
+            result=subprocess.run([str(dotnet),'run','--no-restore','--project','tests/OpenEtrm.Api.Checks','--',mode,str(fixture)],cwd=Path(__file__).resolve().parents[1],env=environment,capture_output=True,text=True,timeout=120, check=False)
             assert result.returncode==0,result.stdout+result.stderr
         finally:
             query(original)
@@ -56,13 +55,14 @@ def run_checks(query, manifest, dotnet, environment, owned_root, psql, psql_envi
           {stats}ROLLBACK;""").splitlines()
         calls=[int(line.split('|')[1]) for line in output if line.startswith('CLOSE_CALLS|')]
         rows=int(next(line.split('|')[1] for line in output if line.startswith('PIN_ROWS|')))
-        assert rows>1 and calls[1]-calls[0]==0,dict(mode=mode,rows=rows,closeVisibilityCalls=calls[1]-calls[0])
+        assert rows>1 and calls[1]-calls[0]==0,{'mode': mode,'rows': rows,'closeVisibilityCalls': calls[1]-calls[0]}
         print(f'PASS observation read: {mode}, {rows} exact pins obey the certified prefix without close-based releases',flush=True)
     from check_exact_pin_authority import run_checks as authority
     authority(query,manifest,context,pins,legacy,original)
     managed()
     managed('--observation-fact-reads')
     print('PASS later unrelated history does not add a broad scan to native exact-pin retrieval',flush=True)
-    from check_observation_fact_authority import run_checks as fact_authority,run_frame_checks
+    from check_observation_fact_authority import run_checks as fact_authority
+    from check_observation_fact_authority import run_frame_checks
     run_frame_checks(query,manifest,context,pins,psql,environment,owned_root,dotnet)
     fact_authority(query,manifest,context,pins,psql,psql_environment,owned_root)

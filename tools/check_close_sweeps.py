@@ -1,13 +1,12 @@
 """Close-triggered lifecycle sweeps (D493) on disposable native PostgreSQL."""
-from datetime import date,datetime,timedelta,timezone
 import json
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
+from check_lifecycle_option_scheduling import fixture, prepare
 from check_reference_editing import main
-from check_lifecycle_option_scheduling import fixture,prepare
 from lifecycle_schedule_fixture import process
 from preview_fixture import futures_brokers
-
 
 # The shared lifecycle helpers migration 0440 replaces, each guarded by the digest it was written against.
 GUARDED=('automation.lifecycle_permissions(uuid)','automation.require_gas_billing_job_family()','automation.gas_billing_discovery_context()',
@@ -19,7 +18,7 @@ GUARDED=('automation.lifecycle_permissions(uuid)','automation.require_gas_billin
 
 def upgrade_checks(query,migration):
     if migration.name!='0440_lifecycle_close_sweeps.sql':return
-    from assistant_context import check_guard,migration_body
+    from assistant_context import check_guard, migration_body
     check_guard(query,migration.read_text(),migration.name[:4],'close_sweep_upgrade',
         [(f"ALTER FUNCTION {signature} SET work_mem='64kB';",signature) for signature in GUARDED])
     try:query("BEGIN;ALTER TABLE automation.lifecycle_profiles DROP CONSTRAINT lifecycle_profiles_check;"
@@ -71,11 +70,11 @@ def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
 
 def enrollment(source,**schedule):
     """One explicit synthetic enrollment request; every source field is stated by the caller."""
-    now=datetime.now(timezone.utc)
-    return dict(schedule=dict(requestId=str(uuid4()),name='Synthetic close sweep',operation='lifecycle_action_v1',dueAt=(now-timedelta(seconds=1)).isoformat(),
-        expiresAt=(now+timedelta(hours=2)).isoformat(),intervalSeconds=60,timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=30,maximumAttempts=2,
-        profileId=None,profileVersion=None)|schedule,enrollmentId=str(uuid4()),expectedRevision=0,jobId=None,expectedJobVersion=None,
-        source=dict(discoveryPolicy='lifecycle_close_sweep_v1',knowledgePolicy='current_knowledge_at_execution_v1',childTimeoutSeconds=30,childMaximumAttempts=2)|source)
+    now=datetime.now(UTC)
+    return {'schedule': {'requestId': str(uuid4()),'name': 'Synthetic close sweep','operation': 'lifecycle_action_v1','dueAt': (now-timedelta(seconds=1)).isoformat(),
+        'expiresAt': (now+timedelta(hours=2)).isoformat(),'intervalSeconds': 60,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 30,'maximumAttempts': 2,
+        'profileId': None,'profileVersion': None}|schedule,'enrollmentId': str(uuid4()),'expectedRevision': 0,'jobId': None,'expectedJobVersion': None,
+        'source': {'discoveryPolicy': 'lifecycle_close_sweep_v1','knowledgePolicy': 'current_knowledge_at_execution_v1','childTimeoutSeconds': 30,'childMaximumAttempts': 2}|source}
 
 
 def save(call,catalog,body):return json.loads(call(f"SELECT automation.save_close_sweep_enrollment('{catalog}',{literal(body)})::text;"))['outcome']
@@ -116,11 +115,11 @@ def checks(query,manifest):
         return json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
             f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])},{lit(futures_brokers(prepared['parties']))})::text;"))
     configured=book_option();unconfigured=book_option()
-    call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(dict(operationId=str(uuid4()),tradeId=configured['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
-    futures_policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='futures.margin',mode='review',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit({'operationId': str(uuid4()),'tradeId': configured['tradeId'],'action': 'option.expiry','expectedRevision': 0,'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'})});")
+    futures_policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'futures.margin','mode': 'review','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(futures_policy)});")
     day=date.fromisoformat(prepared['day']);final_day=date.fromisoformat(margin['occurrences'][0]['at'][:10])
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     def option_enrollment(**changes):
         source=dict(session='synthetic_option_task_close',bookIds=[prepared['book']],actions=['futures.margin','option.expiry'],
             futuresPolicyId=futures_policy['policyId'],futuresPolicyRevision=1,swapDuePolicy=None,physicalDelivery=True,pageLimit=8,dispatchLimit=1,
@@ -137,7 +136,7 @@ def checks(query,manifest):
     refused(option_enrollment(actions=['option.expiry','option.expiry']),'close_sweep_enrollment')
     refused(option_enrollment(actions=['option.expiry']),'close_sweep_enrollment')
     refused(option_enrollment(actions=['swap.determine'],futuresPolicyId=None,futuresPolicyRevision=None),'close_sweep_enrollment')
-    refused(option_enrollment(**{'to':(day+timedelta(days=400)).isoformat()}),'close_sweep_enrollment')
+    refused(option_enrollment(to=(day+timedelta(days=400)).isoformat()),'close_sweep_enrollment')
     refused(option_enrollment(session='synthetic_missing_session'),'close_session')
     refused(option_enrollment(physicalDelivery=None),'close_sweep_enrollment')
     choices=json.loads(call(f"SELECT automation.close_sweep_choices('{catalog}')::text;"))
@@ -190,7 +189,7 @@ def checks(query,manifest):
         'action':'option.expiry','occurrenceId':booked['tradeId'],'policyId':policy['policyId'],'policyRevision':1,'knowledgePolicy':'current_knowledge_at_execution_v1',
         'settingsPolicy':'source_known_exact_action_settings_v1','inputPolicy':'source_derived_only_no_cash_corrections_v1',
         'settings':{'tradeRevision':1,'optionProfileRevision':1,'swapProfileId':None,'swapProfileRevision':None,'marginPolicyId':margin['id'],'marginPolicyRevision':1}},
-        'schedule':{'requestId':str(uuid4()),'name':'Forged sweep child','operation':'lifecycle_action_v1','dueAt':datetime.now(timezone.utc).isoformat(),
+        'schedule':{'requestId':str(uuid4()),'name':'Forged sweep child','operation':'lifecycle_action_v1','dueAt':datetime.now(UTC).isoformat(),
         'expiresAt':(now+timedelta(hours=2)).isoformat(),'intervalSeconds':None,'timeZone':'UTC','misfire':'run_once','overlap':'forbid','timeoutSeconds':30,
         'maximumAttempts':2,'profileId':None,'profileVersion':None}}
     due_now(query,job)
@@ -208,7 +207,7 @@ def checks(query,manifest):
     assert sorted(d['state'] for d in margins)==['deferred','queued'] and final['backpressure'],final
     margin_child=json.loads(query(f"SELECT jsonb_build_object('handler',p.handler,'policy',p.policy_id,'close',p.close_id,'margin',p.margin_policy_id)::text FROM automation.jobs j "
         f"JOIN automation.lifecycle_profiles p ON p.id=j.lifecycle_profile_id WHERE j.id='{next(d['jobId'] for d in margins if d['state']=='queued')}';"))
-    assert margin_child==dict(handler='futures',policy=futures_policy['policyId'],close=later,margin=margin['id']),margin_child
+    assert margin_child=={'handler': 'futures','policy': futures_policy['policyId'],'close': later,'margin': margin['id']},margin_child
     print('PASS close sweep futures margin: exercise-created futures come due at a later close and are dispatched under the enrollment futures policy',flush=True)
 
     # A child awaiting its run stands for its occurrence at every later close; nothing is dispatched twice.
@@ -239,10 +238,11 @@ def checks(query,manifest):
     # The physical delivery profile belongs to the scenario's book, so the held call is booked there too.
     held=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
         f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{lit(prepared['parties'])},{lit(futures_brokers(prepared['parties']))})::text;"))
-    call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit(dict(operationId=str(uuid4()),tradeId=held['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
+    call(f"SELECT lifecycle.save_option_profile('{catalog}',{lit({'operationId': str(uuid4()),'tradeId': held['tradeId'],'action': 'option.expiry','expectedRevision': 0,'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'})});")
     worker=enroll(option_enrollment(actions=['option.expiry'],futuresPolicyId=None,futuresPolicyRevision=None,dispatchLimit=8))['id']
-    from scheduler_fixture import native
     import os
+
+    from scheduler_fixture import native
     login,run_once=native(query,manifest,'sweep_worker',dotnet=os.environ.get('DOTNET','dotnet'))
     run_once()
     scan=query(f"SELECT automation.close_sweep_scan_outcome(s)::text FROM automation.close_sweep_scan_results s JOIN automation.runs r ON r.id=s.run_id "
@@ -283,10 +283,10 @@ def regression_checks(query,manifest,case):
     def second_option():
         held=json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{prepared['book']}','{manifest['revisionId']}','{prepared['series']}',2,0.1,"
             f"'2026-10-19','premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(prepared['parties'])},{literal(futures_brokers(prepared['parties']))})::text;"))
-        call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=held['tradeId'],action='option.expiry',expectedRevision=0,policyId=policy['policyId'],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='nymex_ng',expiryCurve='nymex_ng'))});")
+        call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal({'operationId': str(uuid4()),'tradeId': held['tradeId'],'action': 'option.expiry','expectedRevision': 0,'policyId': policy['policyId'],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'nymex_ng','expiryCurve': 'nymex_ng'})});")
     def control(job,action):
         version=int(query(f"SELECT version FROM automation.jobs WHERE id='{job}';"))
-        return json.loads(call(f"SELECT automation.control_job({literal(dict(requestId=str(uuid4()),id=job,action=action,expectedVersion=version))})::text;"))
+        return json.loads(call(f"SELECT automation.control_job({literal({'requestId': str(uuid4()),'id': job,'action': action,'expectedVersion': version})})::text;"))
     request=body()
     if case=='changed-anchor':
         later=record(day+timedelta(days=1),'Synthetic later waiting close')
@@ -310,10 +310,10 @@ def regression_checks(query,manifest,case):
         control(child,'cancel')
         replacement=record(day,'Synthetic replacement under quota pressure')
         # Ordinary unrelated readiness jobs consume the same owner's quota without entering lifecycle claims.
-        now=datetime.now(timezone.utc)
-        filler=dict(requestId=None,name='Synthetic quota reservation',operation='worker_check',dueAt=(now+timedelta(hours=1)).isoformat(),
-                    expiresAt=(now+timedelta(hours=2)).isoformat(),intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',
-                    timeoutSeconds=30,maximumAttempts=1,profileId=None,profileVersion=None)
+        now=datetime.now(UTC)
+        filler={'requestId': None,'name': 'Synthetic quota reservation','operation': 'worker_check','dueAt': (now+timedelta(hours=1)).isoformat(),
+                    'expiresAt': (now+timedelta(hours=2)).isoformat(),'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid',
+                    'timeoutSeconds': 30,'maximumAttempts': 1,'profileId': None,'profileVersion': None}
         fillers=json.loads(call(f"SELECT jsonb_agg(outcome->>'id')::text FROM (SELECT automation.create_job({literal(filler)}||jsonb_build_object('requestId',gen_random_uuid())) outcome "
             f"FROM generate_series(1,64-(SELECT count(*)::integer FROM automation.jobs WHERE owner_id=(SELECT owner_id FROM automation.jobs WHERE id='{job}') AND state IN('active','paused','blocked')))) reservations;"))
         due_now(query,job)
@@ -321,7 +321,7 @@ def regression_checks(query,manifest,case):
         assert blocked['closeId']==replacement and blocked['backpressure'] and blocked['dispatch'][0]['reason']=='owner_quota',blocked
         cursor=json.loads(query(f"SELECT jsonb_build_object('close',close_id,'action',after_action,'trade',after_trade_id,'binding',after_binding_id,'occurrence',after_occurrence_id)::text "
             f"FROM automation.close_sweep_progress WHERE profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{job}');"))
-        assert cursor==dict(close=replacement,action=None,trade=None,binding=None,occurrence=None),cursor
+        assert cursor=={'close': replacement,'action': None,'trade': None,'binding': None,'occurrence': None},cursor
         control(fillers[0],'cancel');due_now(query,job)
         _,resumed=page(query,manifest,job)
         assert [(d['tradeId'],d['state']) for d in resumed['dispatch']]==[(first_trade,'queued')],resumed

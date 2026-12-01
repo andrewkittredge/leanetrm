@@ -1,16 +1,16 @@
 """Native loan withdrawal retains exact proof and independently surviving cash."""
 import json
 import os
-from decimal import Decimal
-from pathlib import Path
 import subprocess
 import sys
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
+from gas_loan_fee_only import checks as fee_only
 from gas_loan_quantity_fixture import configure as loan_checks
 from gas_loan_withdrawal import checks as withdraw
-from gas_loan_fee_only import checks as fee_only
 
 
 def checks(query,manifest,*,state=None):
@@ -25,8 +25,8 @@ def checks(query,manifest,*,state=None):
     def capture():return call(f"SELECT security.resolve_operation_context('{catalog}','2020-12-20',NULL);")
     def record(action,body):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"))
-    def evidence(key,kind,quantity,when,revision):return record('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,
-        evidence='Synthetic explicit complete principal withdrawal',expectedRevision=revision))['id']
+    def evidence(key,kind,quantity,when,revision):return record('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,
+        'evidence': 'Synthetic explicit complete principal withdrawal','expectedRevision': revision})['id']
     retired=withdraw(query,call,record,evidence,capture,state,manifest)
     definition=state['original']['definition_revision_id'];mark_curve=state['original']['mark_curve_code']
     contract=state['original']['mark_contract_id']

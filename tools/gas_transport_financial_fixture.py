@@ -2,9 +2,8 @@
 import json
 from uuid import uuid4
 
-from gas_transport_capacity_fixture import TransportCapacityFixture, fixture, literal
+from gas_transport_capacity_fixture import TransportCapacityFixture, literal
 from preview_fixture import commodity
-
 
 PROFILE = 'physical_gas_transport_direct_rights_v1'
 RIGHTS_POLICY = 'signed_current_whole_remaining_rights_pv_excluding_fees_and_owned_gas_v1'
@@ -138,8 +137,8 @@ COMMIT;"""
                 pins.append(observation)
                 observations.append(f"INSERT INTO market_data.observations(catalog_id,id,definition_revision_id,series_id,reference_catalog_id,reference_revision_id,source_code,source_event_id,source_revision_id,role,publication_state,observed_at,received_at,value) "
                     f"VALUES('{self.catalog}','{observation}','{self.definition_revision}','{series}',{r},'synthetic_transport_marks','{observation}','1','parameter','final','{when}',clock_timestamp(),0);")
-            self.frames.append(dict(at=when, frozenObservationIds=[], observationIds=([self.observation, self.provider_observation] if when == self.valuation_at else []) + pins,
-                curveContracts={'transport_rights': [self.contract], 'provider_transport_rights': [self.provider_contract]} if when == self.valuation_at else {}))
+            self.frames.append({'at': when, 'frozenObservationIds': [], 'observationIds': ([self.observation, self.provider_observation] if when == self.valuation_at else []) + pins,
+                'curveContracts': {'transport_rights': [self.contract], 'provider_transport_rights': [self.provider_contract]} if when == self.valuation_at else {}})
             self.rate_observations[when] = pins
         publication = f"(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{self.catalog}')"
         observations.append(f"INSERT INTO trading.publications SELECT '{self.catalog}',coalesce(max(publication_order),0)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{self.catalog}';")
@@ -149,19 +148,19 @@ COMMIT;"""
         access=f"INSERT INTO security.reference_catalog_scopes VALUES('{self.reference}','{self.manifest['tenantId']}','{self.manifest['workspaceId']}','owner');"
         remaining=load_market(self.query,sql,access,self.manifest)
         assert not remaining
-        self.manifest.setdefault('inputMarkets', []).append(dict(revisionId=self.definition_revision, frames=self.frames))
+        self.manifest.setdefault('inputMarkets', []).append({'revisionId': self.definition_revision, 'frames': self.frames})
 
     def booking(self, *, key='synthetic_financial_transport', perspective='customer', fee='12.5', direction='pay'):
-        return dict(operationId=str(uuid4()), snapshotId=str(uuid4()), contextId=self.capture(),
-            definitionRevisionId=self.definition_revision, knowledgeMode='current', profile=PROFILE, businessKey=key,
-            bookId=self.book, legalEntityId='d4000000-0000-0000-0000-000000000001', legalEntityRevision=1,
-            counterpartyId='d5000000-0000-0000-0000-000000000001', counterpartyRevision=1,
-            valuationReferenceCatalogId=self.reference, valuationReferenceRevisionId=self.valuation_reference,
-            entitlementId=self.entitlement, capacityVersionId=self.capacity_version, perspective=perspective,
-            packageQuantity='whole_transport_package', currency='usd', rightsValuationPolicy=RIGHTS_POLICY,
-            feeProfile=FEE_PROFILE, fixedFeeAmount=fee, feeDirection=direction,
-            feeDueAt=None if fee == '0' else '2020-12-23T16:00:00Z', expiryPolicy=EXPIRY_POLICY,
-            evidence='Synthetic explicit whole Transport agreement')
+        return {'operationId': str(uuid4()), 'snapshotId': str(uuid4()), 'contextId': self.capture(),
+            'definitionRevisionId': self.definition_revision, 'knowledgeMode': 'current', 'profile': PROFILE, 'businessKey': key,
+            'bookId': self.book, 'legalEntityId': 'd4000000-0000-0000-0000-000000000001', 'legalEntityRevision': 1,
+            'counterpartyId': 'd5000000-0000-0000-0000-000000000001', 'counterpartyRevision': 1,
+            'valuationReferenceCatalogId': self.reference, 'valuationReferenceRevisionId': self.valuation_reference,
+            'entitlementId': self.entitlement, 'capacityVersionId': self.capacity_version, 'perspective': perspective,
+            'packageQuantity': 'whole_transport_package', 'currency': 'usd', 'rightsValuationPolicy': RIGHTS_POLICY,
+            'feeProfile': FEE_PROFILE, 'fixedFeeAmount': fee, 'feeDirection': direction,
+            'feeDueAt': None if fee == '0' else '2020-12-23T16:00:00Z', 'expiryPolicy': EXPIRY_POLICY,
+            'evidence': 'Synthetic explicit whole Transport agreement'}
 
     def book_financial(self, body):
         return json.loads(self.call(f"SELECT security.book_gas_transport_financial('{self.catalog}',"
@@ -175,11 +174,11 @@ COMMIT;"""
             f"SELECT security.read_gas_transport_financial('{self.catalog}','{trade}','{selected}','{when}')::text;", profile=profile))
 
     def mark(self, trade, state):
-        return dict(kind='adopt_rights_mark', tradeId=trade, financialStateId=state, expectedPreviousMarkId=None,
-            valuationAt=self.valuation_at, marketDefinitionRevisionId=self.definition_revision,
-            curveCode='transport_rights', contractId=self.contract, seriesId=self.series,
-            observationId=self.observation, source='synthetic_transport_marks', quote='signed_transport_pv',
-            evidence='Synthetic exact signed package mark adoption')
+        return {'kind': 'adopt_rights_mark', 'tradeId': trade, 'financialStateId': state, 'expectedPreviousMarkId': None,
+            'valuationAt': self.valuation_at, 'marketDefinitionRevisionId': self.definition_revision,
+            'curveCode': 'transport_rights', 'contractId': self.contract, 'seriesId': self.series,
+            'observationId': self.observation, 'source': 'synthetic_transport_marks', 'quote': 'signed_transport_pv',
+            'evidence': 'Synthetic exact signed package mark adoption'}
 
     def record_financial(self, body, *, operation=None, effective=None, context=None, at=None):
         return json.loads(self.call(f"SELECT security.record_gas_transport_financial('{self.catalog}','{operation or uuid4()}',"
@@ -188,9 +187,9 @@ COMMIT;"""
 
     def expiry_policy(self):
         policy = str(uuid4())
-        body = dict(operationId=str(uuid4()), policyId=policy, expectedRevision=0,
-            action='gas.transport_financial.expire', mode='manual', fromAt='2020-01-01T00:00:00Z', untilAt='2022-01-01T00:00:00Z',
-            implementation='explicit_lifecycle_action_policy_v1')
+        body = {'operationId': str(uuid4()), 'policyId': policy, 'expectedRevision': 0,
+            'action': 'gas.transport_financial.expire', 'mode': 'manual', 'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z',
+            'implementation': 'explicit_lifecycle_action_policy_v1'}
         self.call(f"SELECT lifecycle.save_policy('{self.catalog}',{literal(body)});")
         return policy
 
@@ -204,9 +203,9 @@ COMMIT;"""
                 f"to_jsonb(r)||jsonb_build_object('revision_id','{definition}'))).* FROM market_data.{table} r "
                 f"WHERE(catalog_id,revision_id)=('{self.catalog}','{self.definition_revision}');")
         sql.extend([f"UPDATE market_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{self.catalog}','{definition}');",
-            f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
+            (f"INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
             f"to_jsonb(o)||jsonb_build_object('id','{observation}','definition_revision_id','{definition}','source_event_id','{observation}'))).* "
-            f"FROM market_data.observations o WHERE(catalog_id,id)=('{self.catalog}','{self.observation}');", 'COMMIT;'])
+            f"FROM market_data.observations o WHERE(catalog_id,id)=('{self.catalog}','{self.observation}');"), 'COMMIT;'])
         self.query('\n'.join(sql))
         return {**mark, 'marketDefinitionRevisionId': definition, 'observationId': observation}
 

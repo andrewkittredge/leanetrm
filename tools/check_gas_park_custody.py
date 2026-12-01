@@ -2,12 +2,18 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 from uuid import uuid4
+
+from authority_wait import lock_holder
 from check_reference_editing import main
-from gas_park_custody_fixture import CustodyFixture, PROFILE, fixture
-from gas_park_loan_fixture import rejected, literal
-from gas_park_custody_valuation import checkpoint, directory_refusal, fee_input_demand, opaque_keys
+from gas_park_custody_fixture import PROFILE, CustodyFixture, fixture
+from gas_park_custody_valuation import (
+    checkpoint,
+    directory_refusal,
+    fee_input_demand,
+    opaque_keys,
+)
+from gas_park_loan_fixture import literal, rejected
 
 
 def checks(query, manifest):
@@ -15,8 +21,8 @@ def checks(query, manifest):
     owned, book = f.account('custody_customer')
     title_policy = f.bind(owned, 'gas.owned.receive_title')
     title = f.evidence(owned, 'custody_customer_owned', 'title_receipt', '1000', '2020-12-18T08:00:00Z')
-    lot = f.native(owned, 'receive_title', dict(evidenceId=title, quantity='1000', titleAt='2020-12-18T08:00:00Z',
-        availableAt='2020-12-18T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=title_policy)
+    lot = f.native(owned, 'receive_title', {'evidenceId': title, 'quantity': '1000', 'titleAt': '2020-12-18T08:00:00Z',
+        'availableAt': '2020-12-18T08:00:00Z', 'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=title_policy)
     f.at, f.day = '2020-12-19T16:00:00Z', '2020-12-19'
     booked = f.book(f.booking(book, 'customer', owned))
     state = f.read(booked['tradeId'])
@@ -38,11 +44,11 @@ def checks(query, manifest):
     publication = f.publication()
     assert f.custody_evidence(booked['tradeId'], 'synthetic_canonical_key', 'custody_agreement', '720',
         '2020-12-19T08:00:00Z')['id'] == padded['id'] and f.publication() == publication
-    raw = dict(sourceKey='\u00a0synthetic_opaque_key\u00a0', expectedRevision=0, kind='custody_agreement', quantity='720',
-        observedAt='2020-12-19T08:00:00Z', evidence='Synthetic evidence\nretains its explicit second line')
+    raw = {'sourceKey': '\u00a0synthetic_opaque_key\u00a0', 'expectedRevision': 0, 'kind': 'custody_agreement', 'quantity': '720',
+        'observedAt': '2020-12-19T08:00:00Z', 'evidence': 'Synthetic evidence\nretains its explicit second line'}
     f.call(f"SELECT security.record_gas_park_custody_evidence('{f.catalog}','{uuid4()}','{booked['tradeId']}',{literal(raw)},'{f.at}','{f.capture()}');")
     assert any(row['sourceKey'] == raw['sourceKey'] and row['evidence'] == raw['evidence'] for row in f.read(booked['tradeId'])['evidence'])
-    invalid = dict(id=str(uuid4()), operation_id=str(uuid4()), source_key='synthetic\nraw_table_key', revision=1, previous_id=None)
+    invalid = {'id': str(uuid4()), 'operation_id': str(uuid4()), 'source_key': 'synthetic\nraw_table_key', 'revision': 1, 'previous_id': None}
     # The copied row already carries its complete original source. Probe the
     # independent raw-key constraint without requiring a new caller admission.
     rejected(lambda: query("BEGIN;ALTER TABLE trading.gas_park_custody_evidence DISABLE TRIGGER aaa_source_read_inputs;"
@@ -85,8 +91,8 @@ def checks(query, manifest):
     state = f.read(booked['tradeId'])
     checkpoint(f, booked, book, '-12.5', '2987.5', [lot['id']], 'customer_before_acceptance')
     accept_context, accept_operation = f.capture(), str(uuid4())
-    accept_body = dict(expectedVersion=state['stateVersion'], agreementEvidenceId=observed['id'], receiptEvidenceId=receipt['id'],
-        effectiveAt='2020-12-20T10:00:00Z', allocations=[dict(lotId=lot['id'], quantity='720')])
+    accept_body = {'expectedVersion': state['stateVersion'], 'agreementEvidenceId': observed['id'], 'receiptEvidenceId': receipt['id'],
+        'effectiveAt': '2020-12-20T10:00:00Z', 'allocations': [{'lotId': lot['id'], 'quantity': '720'}]}
     accepted = f.record(booked['tradeId'], 'accept', accept_body, accept_policy, context=accept_context, operation=accept_operation)
     publication = f.publication()
     acknowledged = f.record(booked['tradeId'], 'accept', accept_body, accept_policy, context=accept_context)
@@ -108,21 +114,21 @@ def checks(query, manifest):
     assert state['cash']['amount'] == '-12.5' and len(state['reservations']) == 1
     checkpoint(f, booked, book, '-12.5', '2987.5', [lot['id']], 'customer_accepted')
     assert f.holdings(book)['positions'][0]['remaining_quantity'] == '1000'
-    rejected(lambda: f.native(owned, 'release', dict(reservationId=state['reservations'][0]['reservationId'],
-        effectiveAt='2020-12-20T11:00:00Z'), policy=release_policy), 'gas_custody_reservation_protected')
+    rejected(lambda: f.native(owned, 'release', {'reservationId': state['reservations'][0]['reservationId'],
+        'effectiveAt': '2020-12-20T11:00:00Z'}, policy=release_policy), 'gas_custody_reservation_protected')
     delivery = f.evidence(owned, 'synthetic_custody_forbidden_sale', 'physical_delivery', '10', '2020-12-20T11:00:00Z')
     dispatch_policy = f.bind(owned, 'gas.owned.dispatch')
-    rejected(lambda: f.native(owned, 'dispatch', dict(lotId=lot['id'], evidenceId=delivery, quantity='10',
-        reservationId=state['reservations'][0]['reservationId'], effectiveAt='2020-12-20T11:00:00Z'),
+    rejected(lambda: f.native(owned, 'dispatch', {'lotId': lot['id'], 'evidenceId': delivery, 'quantity': '10',
+        'reservationId': state['reservations'][0]['reservationId'], 'effectiveAt': '2020-12-20T11:00:00Z'},
         policy=dispatch_policy), 'gas_custody_reservation_protected')
     # Free stock remains independently usable under its own title/physical evidence.
-    f.native(owned, 'dispatch', dict(lotId=lot['id'], evidenceId=delivery, quantity='10',
-        reservationId=None, effectiveAt='2020-12-20T11:00:00Z'), policy=dispatch_policy)
+    f.native(owned, 'dispatch', {'lotId': lot['id'], 'evidenceId': delivery, 'quantity': '10',
+        'reservationId': None, 'effectiveAt': '2020-12-20T11:00:00Z'}, policy=dispatch_policy)
     returned = f.custody_evidence(booked['tradeId'], 'synthetic_custody_return_one', 'custody_return', '270', '2020-12-20T12:00:00Z')
     state = f.read(booked['tradeId'])
-    return_body = dict(expectedVersion=state['stateVersion'], businessKey=' synthetic_return_one ',
-        evidenceId=returned['id'], quantity='270', effectiveAt='2020-12-20T12:00:00Z',
-        allocations=[dict(reservationId=state['reservations'][0]['reservationId'], quantity='270')])
+    return_body = {'expectedVersion': state['stateVersion'], 'businessKey': ' synthetic_return_one ',
+        'evidenceId': returned['id'], 'quantity': '270', 'effectiveAt': '2020-12-20T12:00:00Z',
+        'allocations': [{'reservationId': state['reservations'][0]['reservationId'], 'quantity': '270'}]}
     f.record(booked['tradeId'], 'return', return_body, return_policy)
     state = f.read(booked['tradeId'])
     assert state['returns'][0]['businessKey'] == 'synthetic_return_one'
@@ -130,7 +136,7 @@ def checks(query, manifest):
     assert f.record(booked['tradeId'], 'return', {**return_body, 'businessKey': 'synthetic_return_one'}, return_policy)['changed'] is False
     for business_key in ['synthetic\nreturn', 'synthetic\u0085return']:
         rejected(lambda: f.record(booked['tradeId'], 'return', {**return_body, 'businessKey': business_key}, return_policy), 'gas_custody_input')
-    invalid = dict(id=str(uuid4()), operation_id=str(uuid4()), business_key='synthetic\u0085raw_table_return')
+    invalid = {'id': str(uuid4()), 'operation_id': str(uuid4()), 'business_key': 'synthetic\u0085raw_table_return'}
     rejected(lambda: query("BEGIN;ALTER TABLE trading.gas_park_custody_returns DISABLE TRIGGER aaa_source_read_inputs;"
         "INSERT INTO trading.gas_park_custody_returns SELECT(jsonb_populate_record(NULL::trading.gas_park_custody_returns,"
         f"to_jsonb(r)||{literal(invalid)})).* FROM trading.gas_park_custody_returns r WHERE catalog_id='{f.catalog}' LIMIT 1;ROLLBACK;"), 'business_key_check')
@@ -142,22 +148,22 @@ def checks(query, manifest):
     old_context = f.capture()
     late = f.custody_evidence(booked['tradeId'], 'synthetic_earlier_return', 'custody_return', '1', '2020-12-20T11:30:00Z')
     state = f.read(booked['tradeId'])
-    rejected(lambda: f.record(booked['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='synthetic_late_report',
-        evidenceId=late['id'], quantity='1', effectiveAt='2020-12-20T11:30:00Z',
-        allocations=[dict(reservationId=state['reservations'][0]['reservationId'], quantity='1')]), return_policy), 'gas_custody_return_reconciliation_required')
-    expired = dict(operationId=str(uuid4()), policyId=reserve_policy, expectedRevision=1, action='gas.owned.reserve', mode='manual',
-        fromAt='2020-01-01T00:00:00Z', untilAt='2020-12-19T00:00:00Z', implementation='explicit_lifecycle_action_policy_v1')
+    rejected(lambda: f.record(booked['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'synthetic_late_report',
+        'evidenceId': late['id'], 'quantity': '1', 'effectiveAt': '2020-12-20T11:30:00Z',
+        'allocations': [{'reservationId': state['reservations'][0]['reservationId'], 'quantity': '1'}]}, return_policy), 'gas_custody_return_reconciliation_required')
+    expired = {'operationId': str(uuid4()), 'policyId': reserve_policy, 'expectedRevision': 1, 'action': 'gas.owned.reserve', 'mode': 'manual',
+        'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2020-12-19T00:00:00Z', 'implementation': 'explicit_lifecycle_action_policy_v1'}
     f.call(f"SELECT lifecycle.save_policy('{f.catalog}',{literal(expired)});")
     partial = f.custody_evidence(booked['tradeId'], 'synthetic_missing_reserve_right', 'custody_return', '1', '2020-12-20T12:00:00Z')
     state = f.read(booked['tradeId'])
-    rejected(lambda: f.record(booked['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='synthetic_partial_without_reserve',
-        evidenceId=partial['id'], quantity='1', effectiveAt='2020-12-20T12:00:00Z',
-        allocations=[dict(reservationId=state['reservations'][0]['reservationId'], quantity='1')]), return_policy), 'gas_custody_policy_changed')
+    rejected(lambda: f.record(booked['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'synthetic_partial_without_reserve',
+        'evidenceId': partial['id'], 'quantity': '1', 'effectiveAt': '2020-12-20T12:00:00Z',
+        'allocations': [{'reservationId': state['reservations'][0]['reservationId'], 'quantity': '1'}]}, return_policy), 'gas_custody_policy_changed')
     final = f.custody_evidence(booked['tradeId'], 'synthetic_final_return', 'custody_return', '450', '2020-12-20T12:00:00Z')
     state = f.read(booked['tradeId'])
-    f.record(booked['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='synthetic_final',
-        evidenceId=final['id'], quantity='450', effectiveAt='2020-12-20T12:00:00Z',
-        allocations=[dict(reservationId=state['reservations'][0]['reservationId'], quantity='450')]), return_policy)
+    f.record(booked['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'synthetic_final',
+        'evidenceId': final['id'], 'quantity': '450', 'effectiveAt': '2020-12-20T12:00:00Z',
+        'allocations': [{'reservationId': state['reservations'][0]['reservationId'], 'quantity': '450'}]}, return_policy)
     state = f.read(booked['tradeId'])
     assert state['balances']['inCustody'] == '0' and state['reservations'] == [] and state['cash']['amount'] == '-12.5'
     assert f.read(booked['tradeId'], context=old_context)['balances']['inCustody'] == '450'
@@ -181,21 +187,21 @@ def checks(query, manifest):
         f.at, f.day = '2020-12-20T16:00:00Z', '2020-12-20'
         arrived = f.custody_evidence(provider['tradeId'], 'synthetic_provider_received', 'custody_receipt', '720', '2020-12-20T10:00:00Z')
         state = f.read(provider['tradeId'])
-        f.record(provider['tradeId'], 'accept', dict(expectedVersion=state['stateVersion'], agreementEvidenceId=agreement['id'],
-            receiptEvidenceId=arrived['id'], effectiveAt='2020-12-20T10:00:00Z', allocations=[]), accept_policy)
+        f.record(provider['tradeId'], 'accept', {'expectedVersion': state['stateVersion'], 'agreementEvidenceId': agreement['id'],
+            'receiptEvidenceId': arrived['id'], 'effectiveAt': '2020-12-20T10:00:00Z', 'allocations': []}, accept_policy)
         state = f.read(provider['tradeId'])
         assert state['ownedAccountId'] is None and state['reservations'] == []
         assert state['balances']['inCustody'] == '720' and state['balances']['reserved'] == '0' and state['cash']['amount'] == '12.5'
         checkpoint(f, provider, provider_book, '12.5', '12.5', [], 'provider_accepted_no_gas_inputs', provider=True)
         returned = f.custody_evidence(provider['tradeId'], 'synthetic_provider_returned', 'custody_return', '270', '2020-12-20T12:00:00Z')
         state = f.read(provider['tradeId'])
-        f.record(provider['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='synthetic_provider_return',
-            evidenceId=returned['id'], quantity='270', effectiveAt='2020-12-20T12:00:00Z', allocations=[]), return_policy)
+        f.record(provider['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'synthetic_provider_return',
+            'evidenceId': returned['id'], 'quantity': '270', 'effectiveAt': '2020-12-20T12:00:00Z', 'allocations': []}, return_policy)
         state = f.read(provider['tradeId'])
         assert state['balances']['inCustody'] == '450' and state['cash']['amount'] == '12.5'
         checkpoint(f, provider, provider_book, '12.5', '12.5', [], 'provider_partial_no_gas_inputs', provider=True)
-        payment = dict(operationId=str(uuid4()), tradeId=provider['tradeId'], bindingId=state['cash']['bindingId'],
-            allocationId=str(uuid4()), expectedRevision=0, policy='explicit_paid_cash_nominal_due_v1', paidAt='2020-12-20T15:00:00Z', amount='12.5')
+        payment = {'operationId': str(uuid4()), 'tradeId': provider['tradeId'], 'bindingId': state['cash']['bindingId'],
+            'allocationId': str(uuid4()), 'expectedRevision': 0, 'policy': 'explicit_paid_cash_nominal_due_v1', 'paidAt': '2020-12-20T15:00:00Z', 'amount': '12.5'}
         rejected(lambda: f.call(f"SELECT security.record_cash_payment('{f.catalog}',{literal(payment)},'{f.at}');"), 'cash_payment_denied')
         assert query(f"SELECT count(*) FROM trading.gas_owned_accounts WHERE catalog_id='{f.catalog}';") == owned_rows
     finally:
@@ -278,12 +284,12 @@ def checks(query, manifest):
     other, other_book = f.account('future_funded')
     title_policy = f.bind(other, 'gas.owned.receive_title')
     title = f.evidence(other, 'synthetic_other_title', 'title_receipt', '1000', '2020-12-18T08:00:00Z')
-    other_lot = f.native(other, 'receive_title', dict(evidenceId=title, quantity='1000', titleAt='2020-12-18T08:00:00Z',
-        availableAt='2020-12-18T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=title_policy)
+    other_lot = f.native(other, 'receive_title', {'evidenceId': title, 'quantity': '1000', 'titleAt': '2020-12-18T08:00:00Z',
+        'availableAt': '2020-12-18T08:00:00Z', 'originPolicy': 'opening_owned_stock_v1', 'carrying': 'nominal_mark_v1'}, policy=title_policy)
     sale_policy = f.bind(other, 'gas.owned.dispatch')
     sale = f.evidence(other, 'synthetic_future_stock_use', 'physical_delivery', '500', '2020-12-20T14:00:00Z')
-    f.native(other, 'dispatch', dict(lotId=other_lot['id'], evidenceId=sale, quantity='500', reservationId=None,
-        effectiveAt='2020-12-20T14:00:00Z'), policy=sale_policy)
+    f.native(other, 'dispatch', {'lotId': other_lot['id'], 'evidenceId': sale, 'quantity': '500', 'reservationId': None,
+        'effectiveAt': '2020-12-20T14:00:00Z'}, policy=sale_policy)
     f.bind(other, 'gas.owned.reserve')
     f.at, f.day = '2020-12-19T16:00:00Z', '2020-12-19'
     future = f.book(f.booking(other_book, 'customer', other))
@@ -291,19 +297,19 @@ def checks(query, manifest):
     agreement = f.custody_evidence(future['tradeId'], 'synthetic_future_stock_agreement', 'custody_agreement', '720', '2020-12-20T09:00:00Z')
     receipt = f.custody_evidence(future['tradeId'], 'synthetic_future_stock_receipt', 'custody_receipt', '720', '2020-12-20T10:00:00Z')
     future_state = f.read(future['tradeId'])
-    rejected(lambda: f.record(future['tradeId'], 'accept', dict(expectedVersion=future_state['stateVersion'],
-        agreementEvidenceId=agreement['id'], receiptEvidenceId=receipt['id'], effectiveAt='2020-12-20T10:00:00Z',
-        allocations=[dict(lotId=other_lot['id'], quantity='720')]), accept_policy, preview=True), 'gas_stock_reservation')
+    rejected(lambda: f.record(future['tradeId'], 'accept', {'expectedVersion': future_state['stateVersion'],
+        'agreementEvidenceId': agreement['id'], 'receiptEvidenceId': receipt['id'], 'effectiveAt': '2020-12-20T10:00:00Z',
+        'allocations': [{'lotId': other_lot['id'], 'quantity': '720'}]}, accept_policy, preview=True), 'gas_stock_reservation')
     assert f.read(future['tradeId'])['acceptance'] is None
     print('PASS native preview checks later stock-use boundaries and leaves no accepted custody or cash.', flush=True)
 
     prior_cut = f.capture()
-    correction = f.custody_evidence(provider['tradeId'], 'synthetic_provider_agreement', 'custody_agreement', '721', '2020-12-19T08:00:00Z', revision=1)
+    f.custody_evidence(provider['tradeId'], 'synthetic_provider_agreement', 'custody_agreement', '721', '2020-12-19T08:00:00Z', revision=1)
     observed = f.custody_evidence(provider['tradeId'], 'synthetic_corrected_source_return', 'custody_return', '1', '2020-12-20T13:00:00Z')
     context = f.capture();state = f.read(provider['tradeId'], context=context)
     assert state['reconciliationRequired'] and not f.read(provider['tradeId'], context=prior_cut)['reconciliationRequired']
-    rejected(lambda: f.record(provider['tradeId'], 'return', dict(expectedVersion=state['stateVersion'], businessKey='synthetic_after_correction',
-        evidenceId=observed['id'], quantity='1', effectiveAt='2020-12-20T13:00:00Z', allocations=[]), return_policy, context=context), 'gas_custody_correction_required')
+    rejected(lambda: f.record(provider['tradeId'], 'return', {'expectedVersion': state['stateVersion'], 'businessKey': 'synthetic_after_correction',
+        'evidenceId': observed['id'], 'quantity': '1', 'effectiveAt': '2020-12-20T13:00:00Z', 'allocations': []}, return_policy, context=context), 'gas_custody_correction_required')
     query("""CREATE FUNCTION trading.synthetic_custody_corrected_return(catalog uuid,trade uuid,context uuid,head integer,selected_evidence uuid,policy uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
     DECLARE pub integer;op uuid=gen_random_uuid();id uuid=gen_random_uuid();actor uuid;e trading.gas_park_custody_evidence;body jsonb;request jsonb;outcome jsonb;BEGIN

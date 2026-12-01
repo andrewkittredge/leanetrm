@@ -3,6 +3,7 @@
 The drift checks run in every owned preview. The populated-database qualification runs once, under the contract
 observation curve check, on a minimal synthetic catalogue and real published combination on the prior schema."""
 from uuid import uuid4
+
 from assistant_context import check_guard, migration_body
 
 

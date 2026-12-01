@@ -1,7 +1,7 @@
 """Bounded same-actor permission loss during an owned operator browser check."""
+import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-import json
 from threading import Event
 from uuid import uuid4
 
@@ -38,10 +38,10 @@ def control(query,manifest,directory):
                 assert previous is not None and previous['stage']=='revoke'
                 restore();assert allowed()=='t'
             previous=message
-            temporary=response.with_suffix('.tmp');temporary.write_text(json.dumps(dict(nonce=nonce,stage=stage)));temporary.chmod(0o600);temporary.replace(response)
+            temporary=response.with_suffix('.tmp');temporary.write_text(json.dumps({'nonce': nonce,'stage': stage}));temporary.chmod(0o600);temporary.replace(response)
     with ThreadPoolExecutor(max_workers=1) as executor:
         future=executor.submit(monitor)
-        try:yield dict(nonce=nonce)
+        try:yield {'nonce': nonce}
         finally:
             stopped.set()
             try:future.result(timeout=5)

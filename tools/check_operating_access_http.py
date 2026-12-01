@@ -1,12 +1,13 @@
 """Which installed roles reach operating facilities and operating rights through the public routes."""
 from uuid import uuid4
+
 from exact_values import fraction
 from preview_client import PreviewClient, initial_frame
 
 FACILITIES, TRADES = 'physical/power-facilities/', 'physical/power-trades/'
 # The preview's built-in people hold one role each; every other role gets a person created for it.
-BUILT_IN = dict(viewer='viewer', market_data_editor='editor', market_data_approver='approver', trader='trader',
-                risk_analyst='risk')
+BUILT_IN = {'viewer': 'viewer', 'market_data_editor': 'editor', 'market_data_approver': 'approver', 'trader': 'trader',
+                'risk_analyst': 'risk'}
 TRADE_READERS = ('facility_operator', 'facility_limits_admin', 'gas_operator', 'gas_service_admin',
                  'contracts_officer', 'credit_officer', 'trade_confirmations', 'trade_supervisor')
 # What a person holding exactly one installed role may do:
@@ -41,8 +42,8 @@ def run_checks(url, query, facility_command, plan, operating):
     def become(role):
         if role not in BUILT_IN and role not in created:
             client.call('profile', {'profile': 'admin'})
-            client.call('admin/create', dict(operationId=str(uuid4()), login='operating_access_' + role,
-                                             name='Synthetic operating access check', kind='human', roles=[role]))
+            client.call('admin/create', {'operationId': str(uuid4()), 'login': 'operating_access_' + role,
+                                             'name': 'Synthetic operating access check', 'kind': 'human', 'roles': [role]})
             created.add(role)
         client.call('profile', {'profile': BUILT_IN.get(role, 'operating_access_' + role)})
         return initial_frame(client.call('workspace'), '2020-12-15')['id']
@@ -56,8 +57,8 @@ def run_checks(url, query, facility_command, plan, operating):
     hedge = {}      # the hedge report request a scenario reader prepares
 
     def facilities(role, frame, may):
-        directory = dict(snapshotId=frame, selectionPolicy='all_known_versions_v1')
-        exact = dict(snapshotId=frame, facilityId=facility['id'], version=facility['version'])
+        directory = {'snapshotId': frame, 'selectionPolicy': 'all_known_versions_v1'}
+        exact = {'snapshotId': frame, 'facilityId': facility['id'], 'version': facility['version']}
         if 'facilities' in may:
             catalog = client.call(FACILITIES + 'catalog', {'snapshotId': frame})
             check(role + ' is offered setup only with setup authority', catalog['canSave'] is ('setup' in may))
@@ -82,16 +83,16 @@ def run_checks(url, query, facility_command, plan, operating):
 
     def scenarios(role, frame, may):
         preview = dict(plan, snapshotId=frame)
-        context = dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current')
+        context = {'snapshotId': frame, 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
         if 'scenarios' in may:
             check(role + ' previews the supplied plan', fraction(client.call(FACILITIES + 'preview', preview)['valuation']['value']) == 610)
-            risk = client.call('portfolio/risk/catalog', dict(context=context, bookIds=[book], portfolioIds=[],
-                                                               tradeIds=[trade, operating['hedge']['tradeId']]))
+            risk = client.call('portfolio/risk/catalog', {'context': context, 'bookIds': [book], 'portfolioIds': [],
+                                                               'tradeIds': [trade, operating['hedge']['tradeId']]})
             factor = next(t for t in risk['scenarioTargets'] if t['kind'] != 'delivery_bucket'
                           and t['factor']['target']['curve']['code'] == operating['hedge']['curveCode'])
             hedge.update(context=dict(context, knowledgeMode='retained', contextId=risk['context']['contextId']),
                 bookIds=[book], operatingTradeId=trade, hedgeTradeIds=[operating['hedge']['tradeId']],
-                bumps=[dict(factor=factor['factor'], size='1', convention=risk['bumpConvention'])],
+                bumps=[{'factor': factor['factor'], 'size': '1', 'convention': risk['bumpConvention']}],
                 convention='operating_right_price_hedge_v1', numericalPolicy=risk['numericalPolicy'],
                 pricingPolicy=risk['pricingPolicy'], aggregationPolicy='shared_price_changes_v1')
             check(role + ' reads the hedge report of the operating right',
@@ -101,10 +102,10 @@ def run_checks(url, query, facility_command, plan, operating):
                   refused(FACILITIES + 'preview', preview) and refused(TRADES + 'hedges', hedge))
 
     def rights(role, frame, may):
-        selected = dict(snapshotId=frame, tradeId=trade)
-        directory = dict(snapshotId=frame, bookIds=[book], offset=0, limit=50)
-        positions = dict(context=dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current'),
-                         bookIds=[book], portfolioIds=[], offset=0, limit=64)
+        selected = {'snapshotId': frame, 'tradeId': trade}
+        directory = {'snapshotId': frame, 'bookIds': [book], 'offset': 0, 'limit': 50}
+        positions = {'context': {'snapshotId': frame, 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'},
+                         'bookIds': [book], 'portfolioIds': [], 'offset': 0, 'limit': 64}
         if 'rights' in may:
             catalog = client.call(TRADES + 'catalog', {'snapshotId': frame})
             check(role + ' is offered booking only with booking authority', catalog['canBook'] is ('booking' in may))
@@ -157,8 +158,8 @@ def run_checks(url, query, facility_command, plan, operating):
     try:
         frame = become('gas_service_admin')
         check('a trade reader without Physical read authority is refused the whole position read of that book',
-              refused('trading/positions', dict(context=dict(snapshotId=frame, convention='trading_workspace_v1',
-                      knowledgeMode='current'), bookIds=[book], portfolioIds=[], offset=0, limit=64)))
+              refused('trading/positions', {'context': {'snapshotId': frame, 'convention': 'trading_workspace_v1',
+                      'knowledgeMode': 'current'}, 'bookIds': [book], 'portfolioIds': [], 'offset': 0, 'limit': 64}))
     finally:
         query(f"INSERT INTO security.role_permissions VALUES('{role}','ReadPhysical');")
     print('PASS operating access HTTP: the confirmations desk lists an operating right, and a trade reader without '

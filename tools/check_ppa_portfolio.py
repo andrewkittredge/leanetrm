@@ -3,15 +3,16 @@
 The Blotter is a report, not a whole-book consumer (D246): it lists a PPA booked under other reference or
 definition versions than the selected close as a position it cannot value, and leaves it out of valuation totals.
 """
-from concurrent.futures import ThreadPoolExecutor
-from assistant_context import holding
 import json
-import time
-from pathlib import Path
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
+
+from assistant_context import holding
 from preview_client import PreviewClient
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
 
 TRADES = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
 MONEY_BY_BOOK = {**TRADES, 'mode': 'pivot', 'groupBy': ['book'], 'measures': ['presentValue', 'executionPnl', 'tradeCount'],
@@ -80,9 +81,9 @@ def run_checks(url, query, manifest, dotnet, owned_root, environment, psql, data
     other=next(f for f in client.call('ppa/frames') if f.get('ppaBundle')==bundle and f['at']==frame['at'])
     terms=profile_terms(manifest);terms.update(bundle)
     terms['delivery'].update({'from':'2020-12-01','to':'2021-01-01'})
-    payload=dict(operationId=str(uuid4()),snapshotId=other['id'],tradeId=None,expectedRevision=None,
-        bookId=book,boundaryAt=None,coverageFrom='2020-12-19T05:00:00Z',coverageTo='2020-12-19T06:00:00Z',
-        quantity='80',reason='Synthetic whole-book refusal check',memo='',booking=trade_booking(),terms=terms)
+    payload={'operationId': str(uuid4()),'snapshotId': other['id'],'tradeId': None,'expectedRevision': None,
+        'bookId': book,'boundaryAt': None,'coverageFrom': '2020-12-19T05:00:00Z','coverageTo': '2020-12-19T06:00:00Z',
+        'quantity': '80','reason': 'Synthetic whole-book refusal check','memo': '','booking': trade_booking(),'terms': terms}
     ppa=client.call('ppa/book',payload)['tradeId']
     fixture = Path(owned_root) / 'ppa-portfolio.json'
     fixture.write_text(json.dumps({'frame': frame, 'bookId': book, 'futureTradeId': future['tradeId'], 'before': before, 'after': capture()}))
@@ -114,7 +115,7 @@ def check_publication_reference(client,context,view,reference,manifest,query,psq
     where=f"catalog_id='{reference}' AND tenant_id='{manifest['tenantId']}' AND workspace_id='{manifest['workspaceId']}'"
     saved=query(f"SELECT row_to_json(s) FROM security.reference_catalog_scopes s WHERE {where};")
     assert saved
-    request=dict(context=context,view=view,bookingCatalog='directory',summaries=[],progressive=True)
+    request={'context': context,'view': view,'bookingCatalog': 'directory','summaries': [],'progressive': True}
     def until(predicate,message):
         end=time.monotonic()+10
         while time.monotonic()<end:

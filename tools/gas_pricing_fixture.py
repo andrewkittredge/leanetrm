@@ -1,9 +1,9 @@
 """Independent synthetic location, daily index and monthly index for exact entries."""
 from copy import deepcopy
-from datetime import date,timedelta
-from preview_fixture import CAT,REV,R,M,TENANT,WORKSPACE,identity
-from delivery_quantity_fixture import add_fixture as location_fixture
+from datetime import date, timedelta
 
+from delivery_quantity_fixture import add_fixture as location_fixture
+from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 ADMINISTRATOR=('pricing_administrator',identity('c',94690))
 

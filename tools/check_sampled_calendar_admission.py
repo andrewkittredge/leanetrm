@@ -1,14 +1,15 @@
 """Sampled futures observations retain complete ordered canonical source terms."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
-from preview_fixture import CAT,TENANT,WORKSPACE
+
 from check_booked_side_programs import runtime_query
+from preview_fixture import CAT, TENANT, WORKSPACE
 from synthetic_schedule_stage import copy_stage
 
 
 def run_checks(query,request):
-    source=request['operationId'];manifest=dict(tenantId=TENANT,workspaceId=WORKSPACE)
+    source=request['operationId'];manifest={'tenantId': TENANT,'workspaceId': WORKSPACE}
     retained=json.loads(query(f"SELECT request FROM trading.swap_trade_revisions WHERE(catalog_id,operation_id)=('{CAT}','{source}');"))
     literal=lambda value:"'"+json.dumps(value).replace("'","''")+"'::jsonb"
     target=f"(SELECT h.side_id FROM trading.side_schedule_request_items i JOIN trading.side_schedules h ON(h.catalog_id,h.id)=(i.catalog_id,i.schedule_id) WHERE(i.catalog_id,i.request_id,i.slot)=('{CAT}','{source}',1))"
@@ -37,7 +38,7 @@ def run_checks(query,request):
         if mutation:
             change="pricing_binding_identity='{}'" if mutation=='pricing_binding' else f"economic_identity=jsonb_set(economic_identity::jsonb,'{mutations[mutation][0]}',{mutations[mutation][1]})::text"
             prefix+=f"SET LOCAL session_replication_role=replica;UPDATE trading.sides SET {change} WHERE(catalog_id,id)=('{CAT}',{target});SET LOCAL session_replication_role=origin;"
-        compiled=[dict(relativeNumerator='1',relativeDenominator='1',periods=[dict(numerator='1',denominator='1',fixingPins=[])]) for _ in range(2)]
+        compiled=[{'relativeNumerator': '1','relativeDenominator': '1','periods': [{'numerator': '1','denominator': '1','fixingPins': []}]} for _ in range(2)]
         compiled[1]['periods'][0].update(contractObservations=observations,fixingPins=pins)
         write=f"""result=security.save_scheduled_swap('{CAT}',{literal(body)},{literal(compiled)},31,'{retained['valuation']}',{literal(parties)},{pin_array});
          PERFORM security.publish_side_schedules('{CAT}','{operation}',(result->>'instrumentId')::uuid);"""

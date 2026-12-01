@@ -1,12 +1,10 @@
 """Adversarial temporal/RLS checks in the launcher's newly owned cluster."""
-import http.cookiejar
 import json
-from pathlib import Path
 import subprocess
 import time
-from urllib.error import HTTPError
-from urllib.request import Request, build_opener, HTTPCookieProcessor
+from pathlib import Path
 from uuid import UUID, uuid4
+
 from preview_client import PreviewClient
 
 
@@ -278,10 +276,10 @@ def run_checks(query, psql, environment, manifest, url):
         finish(locker);_,error=waiter.communicate(timeout=10)
         check('exclusive administrative admission rechecks expiry after waiting',waiter.returncode!=0 and '42501' in error)
         migration=(Path(__file__).resolve().parents[1]/'db/migrations/0010_workspace_administration.sql').read_text()
-        rejected=subprocess.run(psql,env=environment,input=migration,text=True,capture_output=True,timeout=10)
+        rejected=subprocess.run(psql,env=environment,input=migration,text=True,capture_output=True,timeout=10, check=False)
         check('existing grants cannot receive an inferred membership migration',rejected.returncode!=0 and 'Existing grants require a verified workspace membership migration' in rejected.stderr)
         names=(Path(__file__).resolve().parents[1]/'db/migrations/0026_display_names.sql').read_text()
-        rejected=subprocess.run(psql,env=environment,input=names,text=True,capture_output=True,timeout=10)
+        rejected=subprocess.run(psql,env=environment,input=names,text=True,capture_output=True,timeout=10, check=False)
         check('existing curves cannot receive inferred display names',rejected.returncode!=0 and 'Existing curves require a verified display-name migration' in rejected.stderr)
         # Fault injection is confined to this disposable database and restored.
         timeline=query(f"SELECT timeline_id FROM market_data.knowledge_clocks WHERE catalog_id='{catalog}';")

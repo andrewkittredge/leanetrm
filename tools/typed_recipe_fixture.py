@@ -1,6 +1,7 @@
 """A complete, source-pinned synthetic recipe for native storage checks."""
 import json
 from uuid import uuid4
+
 from seed_exact_rows import literal
 
 
@@ -25,8 +26,8 @@ def draft_recipe(catalog, curve, code, output, source_catalog, source_revision, 
     """Insert under the transaction's already-bound author context, then resume owner-only fixture setup."""
     # Reference parameters are normalized into custom_curve_node_sources, never stored in JSON.
     nodes=[('source','source',{}),
-           ('select','select',dict(mode='positions',first='1',count='1',binding='context')),
-           ('dates','dates',dict(mode='prior_calendar',count='1',includeContext='true',sampling='context_utc_time',corrections='exact_context_frame_history_latest_visible')),
+           ('select','select',{'mode': 'positions','first': '1','count': '1','binding': 'context'}),
+           ('dates','dates',{'mode': 'prior_calendar','count': '1','includeContext': 'true','sampling': 'context_utc_time','corrections': 'exact_context_frame_history_latest_visible'}),
            ('sample','sample',{}),(output,'output',{})]
     prefix=literal(catalog)+','+literal(curve)+',1'
     values=','.join('('+prefix+','+literal(node)+','+literal(kind)+','+literal(json.dumps(parameters))+'::jsonb)' for node,kind,parameters in nodes)

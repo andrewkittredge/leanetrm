@@ -1,9 +1,10 @@
 """Direct RLS, temporal and immutable-booking checks in a disposable cluster."""
 import json
-from preview_fixture import trade_booking, futures_brokers_sql
 import subprocess
 import time
 from uuid import UUID, uuid4
+
+from preview_fixture import futures_brokers_sql, trade_booking
 
 
 def run_checks(query, manifest, psql, environment):

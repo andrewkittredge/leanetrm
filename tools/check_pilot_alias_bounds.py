@@ -1,6 +1,7 @@
 """Qualify native-factor alias policies using a new tiny immutable bundle."""
 import json
 from uuid import uuid4
+
 from close_session_fixture import sql_session
 
 

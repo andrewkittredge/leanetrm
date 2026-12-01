@@ -2,9 +2,10 @@
 import base64
 import json
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from check_reference_editing import main
-from preview_fixture import blank_agreement_pdf, trading_fixture, trade_booking
+from preview_fixture import blank_agreement_pdf, trade_booking, trading_fixture
 
 
 def checks(query, manifest):
@@ -97,8 +98,8 @@ INSERT INTO desk.admissions SELECT '{catalog}','{trade}',v.revision,'{book}','ph
 COMMIT;""")
     for cap in ('ConfirmBilateralTrades', 'ReadTradeParties'):
         query(f"INSERT INTO security.role_permissions SELECT id,'{cap}' FROM security.roles WHERE code='market_data_editor' ON CONFLICT DO NOTHING;")
-    confirmation = lambda revision: dict(kind='confirmation', tradeId=trade, tradeRevision=revision, effectiveAt='2020-12-02T00:00:00Z',
-        reference='CP-2020-1', evidence='Synthetic matched confirmation', status='matched', expectedRevision=0)
+    confirmation = lambda revision: {'kind': 'confirmation', 'tradeId': trade, 'tradeRevision': revision, 'effectiveAt': '2020-12-02T00:00:00Z',
+        'reference': 'CP-2020-1', 'evidence': 'Synthetic matched confirmation', 'status': 'matched', 'expectedRevision': 0}
     refused(lambda: save(confirmation(2), 'editor'), 'desk_confirmation')
     save(confirmation(1), 'editor')
     rows = [row for row in json.loads(run(f"SELECT desk.directory('{catalog}');", 'editor'))['trades'] if row['trade_id'] == trade]

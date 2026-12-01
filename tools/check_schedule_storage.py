@@ -1,8 +1,8 @@
 """Storage adversarial checks; called only in a newly owned preview cluster."""
-import os
 import subprocess
 import time
 from uuid import UUID, uuid4
+
 from preview_fixture import RCAT, RREV
 
 

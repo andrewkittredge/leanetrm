@@ -2,10 +2,16 @@
 import json
 from uuid import uuid4
 
+from check_gas_transport_financial_presence import (
+    SIGNATURES,
+    absence_commit,
+    rejected,
+    scope,
+)
 from check_reference_editing import main
+from gas_park_loan_fixture import fixture
+from gas_transport_financial_fixture import FinancialTransportFixture
 from seed_fixture_market import load_fixture
-from check_gas_transport_financial_presence import SIGNATURES, absence_commit, rejected, scope
-from gas_transport_financial_fixture import FinancialTransportFixture, fixture
 
 
 def run():

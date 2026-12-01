@@ -33,18 +33,18 @@ def checks(f, template):
 
     agreement = f.evidence(owned, 'synthetic_race_agreement', 'loan_agreement', '720', '2020-12-20T10:00:00Z')
     title = f.evidence(owned, 'synthetic_race_title', 'title_receipt', '720', '2020-12-20T10:00:00Z')
-    advance = dict(expectedVersion=version(), agreementEvidenceId=agreement, evidenceId=title, claimEvidenceId=None,
-        lotId=None, reservationId=None, effectiveAt='2020-12-20T10:00:00Z')
+    advance = {'expectedVersion': version(), 'agreementEvidenceId': agreement, 'evidenceId': title, 'claimEvidenceId': None,
+        'lotId': None, 'reservationId': None, 'effectiveAt': '2020-12-20T10:00:00Z'}
     operation, original = str(uuid4()), f.capture()
     accepted = record('advance', advance, operation, original)
     evidence = f.evidence(owned, 'synthetic_race_return', 'loan_return', '270', '2020-12-20T12:00:00Z')
-    returned = dict(expectedVersion=version(), businessKey='synthetic_reviewed_return', evidenceId=evidence,
-        lotId=accepted['stockId'], reservationId=None, quantity='270', effectiveAt='2020-12-20T12:00:00Z')
+    returned = {'expectedVersion': version(), 'businessKey': 'synthetic_reviewed_return', 'evidenceId': evidence,
+        'lotId': accepted['stockId'], 'reservationId': None, 'quantity': '270', 'effectiveAt': '2020-12-20T12:00:00Z'}
     pinned = f.capture()
     record('return', returned, context=pinned, preview=True)
     sale = f.evidence(owned, 'synthetic_race_dispatch', 'physical_delivery', '10', '2020-12-20T11:00:00Z')
-    f.native(owned, 'dispatch', dict(lotId=accepted['stockId'], evidenceId=sale, quantity='10', reservationId=None,
-        effectiveAt='2020-12-20T11:00:00Z'), policy=policies['gas.owned.dispatch'])
+    f.native(owned, 'dispatch', {'lotId': accepted['stockId'], 'evidenceId': sale, 'quantity': '10', 'reservationId': None,
+        'effectiveAt': '2020-12-20T11:00:00Z'}, policy=policies['gas.owned.dispatch'])
     rejected(lambda: record('return', returned, context=pinned), 'gas_owned_context')
     assert f.query(f"SELECT count(*) FROM trading.gas_park_loan_returns WHERE(catalog_id,trade_id)=('{f.catalog}','{trade}');") == '0'
     assert f.query(f"SELECT count(*) FROM trading.gas_owned_repayments WHERE(catalog_id,loan_id)=('{f.catalog}','{accepted['loanId']}');") == '0'

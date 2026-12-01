@@ -1,8 +1,8 @@
 """Run independent whole-book PV and ordinary scenario checkpoints."""
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 
 def checkpoint(f, booked, book, exposure, unpaid, service_components, name):
@@ -11,10 +11,10 @@ def checkpoint(f, booked, book, exposure, unpaid, service_components, name):
         return
     market = f.valuation_inputs()
     directory = Path(f.query('SHOW unix_socket_directories;')).resolve()
-    packet = dict(host=str(directory), manifest=f.manifest, at=f.at, businessDate=f.day, contextId=f.capture(),
-        bookId=book, tradeId=booked['tradeId'], contractId=f.contract, markId=market['markId'], rateIds=market['rateIds'],
-        bumpSize='1', expectedBase=str(exposure * 3 + unpaid), expectedUp=str(exposure * 4 + unpaid),
-        expectedDown=str(exposure * 2 + unpaid), expectedServiceComponents=service_components, checkpoint=name)
+    packet = {'host': str(directory), 'manifest': f.manifest, 'at': f.at, 'businessDate': f.day, 'contextId': f.capture(),
+        'bookId': book, 'tradeId': booked['tradeId'], 'contractId': f.contract, 'markId': market['markId'], 'rateIds': market['rateIds'],
+        'bumpSize': '1', 'expectedBase': str(exposure * 3 + unpaid), 'expectedUp': str(exposure * 4 + unpaid),
+        'expectedDown': str(exposure * 2 + unpaid), 'expectedServiceComponents': service_components, 'checkpoint': name}
     path = directory / 'park-loan-valuation.json'
     path.write_text(json.dumps(packet)); path.chmod(0o600)
     root = Path(__file__).resolve().parents[1]

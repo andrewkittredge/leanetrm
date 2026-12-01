@@ -1,8 +1,8 @@
 """Observed storage waits must not retain expired billing authority."""
-from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 
 def check(query, manifest, original, pending, calculation, context):

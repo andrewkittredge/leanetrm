@@ -5,6 +5,7 @@ the read's knowledge cutoff; an amendment's reversal nets with the fee it revers
 from decimal import Decimal
 from fractions import Fraction
 from uuid import uuid4
+
 from preview_client import PreviewClient
 
 TRADING = 'trading_workspace_v1'
@@ -146,8 +147,9 @@ def run_checks(url, query, manifest, client=None):
           line(blotter(later), trade) == (True, [(label, '0.27', '-3.3')]), line(blotter(later), trade))
     check('a read at the earlier date still sees the booked fees, which the amendment had not yet replaced',
           line(blotter(first), trade) == (True, [(label, '-1.24', '-3.3')]), line(blotter(first), trade))
+    r = row(blotter(later), trade)
     check('execution P&L at the later date stays gross',
-          (lambda r: Fraction(r['executionPnl']) == (Fraction(r['mark']) - Fraction(r['executionPrice'])) * Fraction(r['quoteMultiplier']) * Fraction(r['quantity']))(row(blotter(later), trade)))
+          Fraction(r['executionPnl']) == (Fraction(r['mark']) - Fraction(r['executionPrice'])) * Fraction(r['quoteMultiplier']) * Fraction(r['quantity']))
 
     pending = c.call('futures/book', {**body, **context(later), **_broker_fields(uncovered), 'operationId': str(uuid4())})['tradeId']
     # A row saved after the booking covers the trade only once Determine commissions runs.

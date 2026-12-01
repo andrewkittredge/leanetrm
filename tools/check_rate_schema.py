@@ -1,5 +1,6 @@
 """Rate curve storage checks in the schema runner's owned cluster only."""
 from pathlib import Path
+
 ROOT=Path(__file__).resolve().parents[1]
 CAT='40000000-0000-0000-0000-000000000001'
 RCAT='10000000-0000-0000-0000-000000000001'

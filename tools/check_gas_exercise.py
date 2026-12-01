@@ -1,10 +1,11 @@
 """Exercise-term booking, independent native admission and retained group times."""
+import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from fractions import Fraction
-import json
-import time
 from uuid import uuid4
+
 from check_gas_pricing import request, staged_booking
 from preview_client import PreviewClient
 from synthetic_side_calendars import side_calendar_policy
@@ -13,12 +14,12 @@ from synthetic_side_calendars import side_calendar_policy
 def run_checks(url,query,manifest,run_worker,browse=None):
     c=PreviewClient(url)
     c.bootstrap()
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'trader'})
     context,base=request(c)
     base['physicalSides'][0].pop('quantityPolicy')
     monthly,daily=base['cashSides'][:2]
     base['cashSides']=[{**monthly,'part':None,'direction':'receive'},{**daily,'part':None}]
-    right=dict(entries=['above','gas'],period='delivery_day',holder='us',settlement='physical',leadHours=6)
+    right={'entries': ['above','gas'],'period': 'delivery_day','holder': 'us','settlement': 'physical','leadHours': 6}
 
     def book(body):
         saved=c.call('gas/composition/book',body)
@@ -38,10 +39,10 @@ def run_checks(url,query,manifest,run_worker,browse=None):
     assert rows(saved,'right_entries','ordinal,slot','entry_ordinal')==[[0,2],[0,0]]
     assert rows(saved,'groups','period_from,period_to,exercise_at','period_from')==[
         [f'2021-01-{n}',f'2021-01-{n+1}',f'2021-01-{n-1}T18:00:00+00:00'] for n in (13,14,15)]
-    assert c.call('gas/composition/editor',dict(context=context,tradeId=saved['tradeId']),expected=422)['code']=='exercise_marks'
+    assert c.call('gas/composition/editor',{'context': context,'tradeId': saved['tradeId']},expected=422)['code']=='exercise_marks'
     assert c.call('gas/composition/preview',body,expected=422)['code']=='exercise_marks'
 
-    cash_right=dict(entries=['base','above'],period='delivery_month',holder='counterparty',settlement='cash_automatic',leadHours=None)
+    cash_right={'entries': ['base','above'],'period': 'delivery_month','holder': 'counterparty','settlement': 'cash_automatic','leadHours': None}
     cash=book({**base,'operationId':str(uuid4()),'exerciseRights':[cash_right]})
     assert rows(cash,'groups','period_from,period_to,exercise_at','period_from')==[['2021-01-13','2021-01-16','2021-01-15T12:00:00+00:00']]
     assert rows(cash,'rights','time_rule,lead_hours','ordinal')==[[None,None]]
@@ -62,7 +63,7 @@ def run_checks(url,query,manifest,run_worker,browse=None):
     outside.update(operationId=str(uuid4()),exerciseRights=[cash_right])
     outside['physicalSides'].append({**outside['physicalSides'][0],'code':'ordinary','quantity':'9'})
     outside_saved=book(outside)
-    assert c.call('gas/composition/editor',dict(context=context,tradeId=outside_saved['tradeId']),expected=422)['code']=='exercise_marks'
+    assert c.call('gas/composition/editor',{'context': context,'tradeId': outside_saved['tradeId']},expected=422)['code']=='exercise_marks'
 
     for table in ('rights','right_entries','groups'):
         try:query(f"BEGIN;DELETE FROM trading.gas_exercise_{table} WHERE instrument_id='{saved['instrumentId']}';ROLLBACK;")
@@ -86,7 +87,7 @@ def run_checks(url,query,manifest,run_worker,browse=None):
     linked=deepcopy(base)
     linked['operationId']=str(uuid4())
     linked['physicalSides'].append({**linked['physicalSides'][0],'code':'linked','direction':'deliver','quantity':None,
-                                   'link':dict(source='gas',formula='none',fraction='0')})
+                                   'link':{'source': 'gas','formula': 'none','fraction': '0'}})
     book(linked)
     reject(linked,[right])
     linked_policy=deepcopy(linked)
@@ -104,19 +105,19 @@ def run_checks(url,query,manifest,run_worker,browse=None):
     fixed=deepcopy(base)
     fixed.update(operationId=str(uuid4()),profile='fixed_gas_composition_v1')
     calendar=fixed['cashSides'][0]['calendarPolicy']['payment']['calendar']
-    fixed['cashSides']=[dict(code='fixed',role='consideration',direction='pay',source='gas',stage='delivery',share='1',
-                             price='3',paymentAt='2021-02-10T00:00:00Z',tariffCode=None,
-                             calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    fixed['cashSides']=[{'code': 'fixed','role': 'consideration','direction': 'pay','source': 'gas','stage': 'delivery','share': '1',
+                             'price': '3','paymentAt': '2021-02-10T00:00:00Z','tariffCode': None,
+                             'calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     book(fixed)
     reject(fixed,[{**cash_right,'entries':['fixed']}])
     election_checks(c,query,manifest,context,fixed,cash,plain,run_worker)
     curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse)
     explicit_empty={**fixed,'operationId':str(uuid4()),'exerciseRights':[]}
     original=book(explicit_empty)
-    ticket=c.call('tickets/trade',dict(context=context,tradeId=original['tradeId'],bindingId=original['instrumentId'],revision=1))
+    ticket=c.call('tickets/trade',{'context': context,'tradeId': original['tradeId'],'bindingId': original['instrumentId'],'revision': 1})
     assert 'exerciseRights' not in ticket['draft'] and 'recordExercise' not in ticket['actions']
-    assert c.call('tickets/book',dict(context=context,draft=ticket['draft'],definitionRevisionId=ticket['definitionRevisionId'],
-                                     operationId=explicit_empty['operationId']))==original
+    assert c.call('tickets/book',{'context': context,'draft': ticket['draft'],'definitionRevisionId': ticket['definitionRevisionId'],
+                                     'operationId': explicit_empty['operationId']})==original
     print('PASS no-right ticket replays the original explicit empty-array command',flush=True)
     from check_gas_rights_amendment import exercise_checks
     exercise_checks(c,context,fixed,cash,cross)
@@ -124,11 +125,11 @@ def run_checks(url,query,manifest,run_worker,browse=None):
 
 def publish_editor_volatility(writer,manifest,curve,expected_revision,value):
     day='2020-12-18'
-    source=dict(definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],
-                referenceRevisionId=manifest['referenceRevisionId'])
-    clock=writer.call('date-schedules/context',dict(effectiveOn=day,mode='current'))['context']
-    scope=dict(source=source,context=dict(contextId=clock['contextId'],businessDate=day,asOf=day+'T16:00:00Z',snapshotId=None))
-    view=dict(kind='volatility',mode='grid',curves=[curve],fromMonth='2021-01',toMonth='2021-01')
+    source={'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],
+                'referenceRevisionId': manifest['referenceRevisionId']}
+    clock=writer.call('date-schedules/context',{'effectiveOn': day,'mode': 'current'})['context']
+    scope={'source': source,'context': {'contextId': clock['contextId'],'businessDate': day,'asOf': day+'T16:00:00Z','snapshotId': None}}
+    view={'kind': 'volatility','mode': 'grid','curves': [curve],'fromMonth': '2021-01','toMonth': '2021-01'}
     setup=writer.call('curve-marks/editor/setup',dict(**scope,view=view,offset=0,limit=50,search=''))
     cell,=setup['draft']['cells']
     assert cell['state']['expectedRevision']==expected_revision
@@ -144,38 +145,38 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     point='synthetic_exercise_location'
     other='synthetic_entry_daily'
     definition=fixed['definitionRevisionId']
-    selected=dict(context=context,definitionRevisionId=definition)
+    selected={'context': context,'definitionRevisionId': definition}
     mark=dict(**selected,operationId=str(uuid4()),reason='Synthetic January volatility',curve=point,
-              marks=[dict(month='2021-01',expectedRevision=0,volatility='0.5')])
+              marks=[{'month': '2021-01','expectedRevision': 0,'volatility': '0.5'}])
     c.call('volatility-marks/record',mark,expected=403)
     call=deepcopy(fixed)
     path=next(p for p in c.call('gas/catalog',context)['locations'] if p['deliveryPoint']=='synthetic_exercise_point')
     call['physicalSides'][0].update({k:path[k] for k in ('pipeline','zone','deliveryPoint','product')},
                                    deliveryFrom='2021-01-16',deliveryTo='2021-01-19')
-    call.update(operationId=str(uuid4()),exerciseRights=[dict(entries=['gas','fixed'],period='delivery_day',holder='us',
-                                                              settlement='physical',leadHours=8)])
+    call.update(operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','fixed'],'period': 'delivery_day','holder': 'us',
+                                                              'settlement': 'physical','leadHours': 8}])
     saved=c.call('gas/composition/book',call)
     def editor(ctx,expected=200):
-        return c.call('gas/composition/editor',dict(context=ctx,tradeId=saved['tradeId']),expected=expected)
+        return c.call('gas/composition/editor',{'context': ctx,'tradeId': saved['tradeId']},expected=expected)
     assert editor(context,422)['code']=='exercise_marks'
     shared={**context,'convention':'trading_workspace_v1'}
     def holding(trade):
-        return c.call('trading/position',dict(context=shared,tradeId=trade['tradeId'],bindingId=trade['instrumentId'],
-                      revision=1,instrumentType='physical_gas'))['holding']
+        return c.call('trading/position',{'context': shared,'tradeId': trade['tradeId'],'bindingId': trade['instrumentId'],
+                      'revision': 1,'instrumentType': 'physical_gas'})['holding']
     risk=PreviewClient(c.url)
     risk.bootstrap()
-    risk.call('profile',dict(profile='risk'))
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[plain['tradeId'],saved['tradeId']])
+    risk.call('profile',{'profile': 'risk'})
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [plain['tradeId'],saved['tradeId']]}
     excluded=risk.call('portfolio/risk/catalog',scope)['excludedPositions']
     assert [(r['tradeId'],r['reason']) for r in excluded]==[(saved['tradeId'],'exercise_marks')],excluded
     assert holding(saved)['unavailableReason']=='exercise_marks'
     assert holding(plain)['presentValue'] is not None
-    pin=c.call('gas/quantities/read',dict(context=context,tradeId=saved['tradeId'],selectionPolicy='operational_projection_v1'))['context']
+    pin=c.call('gas/quantities/read',{'context': context,'tradeId': saved['tradeId'],'selectionPolicy': 'operational_projection_v1'})['context']
     prior={**context,'contextId':pin['contextId'],'knowledgeMode':'retained'}
     read=dict(**selected,curves=[other,point],months=['2021-01'])
     writer=PreviewClient(c.url)
     writer.bootstrap()
-    writer.call('profile',dict(profile='editor'))
+    writer.call('profile',{'profile': 'editor'})
     first=writer.call('volatility-marks/record',mark)
     assert first['marks'][0]['revision']==1 and first['marks'][0]['changed']
     assert writer.call('volatility-marks/record',mark)==first
@@ -194,12 +195,12 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     assert not catalog['excludedPositions']
     request={**priced,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
              'convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-             'bumps':[dict(factor=f['factor'],size='0.1',convention=catalog['bumpConvention']) for f in catalog['factors'][:1]]}
+             'bumps':[{'factor': f['factor'],'size': '0.1','convention': catalog['bumpConvention']} for f in catalog['factors'][:1]]}
     report=risk.call('portfolio/risk',request)
     assert Fraction(report['factors'][0]['positions'][0]['values']['base'])==value
-    job=risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))
+    job=risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})
 
-    raised={**mark,'operationId':str(uuid4()),'marks':[dict(month='2021-01',expectedRevision=1,volatility='0.6')]}
+    raised={**mark,'operationId':str(uuid4()),'marks':[{'month': '2021-01','expectedRevision': 1,'volatility': '0.6'}]}
     publish_editor_volatility(writer,manifest,point,1,'0.6')
     assert writer.call('volatility-marks/record',raised)['marks'][0]['revision']==2
     run_worker()
@@ -207,19 +208,19 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     assert finished['state']=='completed' and finished['result']['factors']==report['factors'],finished
     assert c.call('volatility-marks/record',mark,expected=403)
     assert writer.call('volatility-marks/record',{**raised,'operationId':mark['operationId']},expected=409)['code']=='curve_mark_request_conflict'
-    assert writer.call('volatility-marks/record',{**mark,'operationId':str(uuid4()),'marks':[dict(month='2021-01',expectedRevision=0,volatility='0.7')]},expected=409)['code']=='curve_mark_stale'
+    assert writer.call('volatility-marks/record',{**mark,'operationId':str(uuid4()),'marks':[{'month': '2021-01','expectedRevision': 0,'volatility': '0.7'}]},expected=409)['code']=='curve_mark_stale'
     assert writer.call('volatility-marks/record',mark)==first
     assert writer.call('volatility-marks/record',{**mark,'operationId':str(uuid4())})['marks']==[{**first['marks'][0],'changed':False}]
     pair=dict(**selected,operationId=mark['operationId'],reason='Synthetic gas curve correlation',firstCurve=point,secondCurve=other,
-              marks=[dict(month='2021-01',expectedRevision=0,correlation='0.7')])
+              marks=[{'month': '2021-01','expectedRevision': 0,'correlation': '0.7'}])
     # A zero projected payment still selects its curve. Only PV knows it needs no volatility or correlation.
     def spread(spread_amount):
         spread=deepcopy(base)
         spread['physicalSides'][0].update({key:path[key] for key in ('pipeline','zone','deliveryPoint','product')})
         spread['cashSides']=[spread['cashSides'][1]]
         spread['cashSides'][0]['indexed']['spread']=spread_amount
-        spread.update(operationId=str(uuid4()),exerciseRights=[dict(entries=['gas','above'],period='delivery_day',holder='us',
-                                                                   settlement='physical',leadHours=6)])
+        spread.update(operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','above'],'period': 'delivery_day','holder': 'us',
+                                                                   'settlement': 'physical','leadHours': 6}])
         return c.call('gas/composition/book',spread)
     zero=spread('-3.20')
     positive=spread('0')
@@ -232,7 +233,7 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     zero_catalog=risk.call('portfolio/risk/catalog',zero_scope)
     point_factor,=[f for f in zero_catalog['factors'] if f['curves']==[point]]
     zero_request={**request,**zero_scope,'context':{**shared,'knowledgeMode':'retained','contextId':zero_catalog['context']['contextId']},
-                  'bumps':[dict(factor=point_factor['factor'],size='0.1',convention=zero_catalog['bumpConvention'])]}
+                  'bumps':[{'factor': point_factor['factor'],'size': '0.1','convention': zero_catalog['bumpConvention']}]}
     work=risk.call('portfolio/risk',zero_request)['work']
     assert (work['scenarioCount'],work['unitScenarioCandidates'],work['unitPricerCalls'],work['reusedUnitScenarioValues'])==(3,3,3,0),work
     assert (work['preparationUnitPricerCalls'],work['totalUnitPricerCalls'])==(1,4),work
@@ -253,7 +254,7 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     current=c.call('curve-marks/read',read)
     assert [(v['curve'],v['volatility'],v['revision']) for v in current['volatilities']]==sorted([(point,'0.6',2),(other,'0.5',1)])
     assert [(r['firstCurve'],r['secondCurve'],r['correlation'],r['revision']) for r in current['correlations']]==[(*sorted([point,other]),'0.7',1)]
-    correction={**reverse,'operationId':str(uuid4()),'marks':[dict(month='2021-01',expectedRevision=1,correlation='-0.25')]}
+    correction={**reverse,'operationId':str(uuid4()),'marks':[{'month': '2021-01','expectedRevision': 1,'correlation': '-0.25'}]}
     assert writer.call('correlation-marks/record',correction)['marks'][0]['revision']==2
     assert writer.call('correlation-marks/record',pair)['marks']==[rho]
     from preview_client import initial_frame
@@ -275,7 +276,7 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     cat=manifest['catalogId']
     command={key:value for key,value in raised.items() if key!='context'}
     command.update(operationId=str(uuid4()),convention='curve_marks_log_return_held_v1',
-                   marks=[dict(month='2021-01',expectedRevision=2,volatility='0.8')])
+                   marks=[{'month': '2021-01','expectedRevision': 2,'volatility': '0.8'}])
     runtime_query(query,manifest,f"SELECT security.record_volatility_marks('{cat}','{json.dumps(command)}'::jsonb,'2020-12-18T16:01:00Z');",profile='editor')
     earlier=c.call('curve-marks/read',read)
     assert earlier['volatilities']==current['volatilities'] and earlier['correlations']==revised['correlations'],earlier
@@ -292,14 +293,14 @@ def curve_marks(c,query,manifest,context,fixed,base,plain,run_worker,browse):
     worked['physicalSides'][0]['deliveryPoint']='synthetic_worked_point'
     worked_saved=c.call('gas/composition/book',worked)
     def worked_editor(ctx,expected=200):
-        return c.call('gas/composition/editor',dict(context=ctx,tradeId=worked_saved['tradeId']),expected=expected)
+        return c.call('gas/composition/editor',{'context': ctx,'tradeId': worked_saved['tradeId']},expected=expected)
     assert worked_editor(context,422)['code']=='exercise_marks'
-    held_cut=c.call('gas/quantities/read',dict(context=context,tradeId=worked_saved['tradeId'],
-                    selectionPolicy='operational_projection_v1'))['context']
+    held_cut=c.call('gas/quantities/read',{'context': context,'tradeId': worked_saved['tradeId'],
+                    'selectionPolicy': 'operational_projection_v1'})['context']
     held_context={**context,'contextId':held_cut['contextId'],'knowledgeMode':'retained'}
     curve='synthetic_worked_location'
     if browse:
-        browse('--gas-curve-mark',dict(curve=curve))
+        browse('--gas-curve-mark',{'curve': curve})
     else:
         publish_editor_volatility(writer,manifest,curve,0,'0.5')
     assert worked_editor(held_context,422)['code']=='exercise_marks'
@@ -322,12 +323,12 @@ def check_unpriced_ticket(c,context,call):
     assert c.call('gas/composition/preview',unpriced,expected=422)['code']=='exercise_marks'
     structurally_booked=c.call('gas/composition/book',unpriced)
     def read(saved):
-        return c.call('tickets/trade',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=saved['revision']))
+        return c.call('tickets/trade',{'context': context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': saved['revision']})
     draft=read(structurally_booked)['draft']
-    preview=c.call('tickets/preview',dict(context=context,draft=draft))
+    preview=c.call('tickets/preview',{'context': context,'draft': draft})
     assert preview['presentValue'] is None and preview['groups'] is None and preview['schedule'] is None,preview
     assert preview['scheduleRefusal']['code']=='exercise_marks' and preview['source']['definitionRevisionId']==call['definitionRevisionId'],preview
-    request=dict(context=context,draft=draft,operationId=str(uuid4()),definitionRevisionId=preview['source']['definitionRevisionId'])
+    request={'context': context,'draft': draft,'operationId': str(uuid4()),'definitionRevisionId': preview['source']['definitionRevisionId']}
     saved=c.call('tickets/book',request)
     assert c.call('tickets/book',request)==saved
     result=read(saved)
@@ -341,9 +342,9 @@ def check_unpriced_ticket(c,context,call):
     revised=deepcopy(draft)
     for revision,lead in [(2,'8'),(3,'6')]:
         revised['exerciseRights'][0]['right_lead_hours']=lead
-        amendment=dict(context=context,draft=revised,tradeId=prior['tradeId'],bindingId=prior['instrumentId'],
-                       expectedRevision=revision-1,definitionRevisionId=call['definitionRevisionId'],
-                       reason='Synthetic exercise terms correction',policy='future_gas_composition_replace_v1')
+        amendment={'context': context,'draft': revised,'tradeId': prior['tradeId'],'bindingId': prior['instrumentId'],
+                       'expectedRevision': revision-1,'definitionRevisionId': call['definitionRevisionId'],
+                       'reason': 'Synthetic exercise terms correction','policy': 'future_gas_composition_replace_v1'}
         reviewed=c.call('tickets/amend-preview',amendment)
         assert reviewed['presentValue'] is None and reviewed['groups'] is None and reviewed['schedule'] is None,reviewed
         assert reviewed['scheduleRefusal']['code']=='exercise_marks' and reviewed['source']==preview['source'],reviewed
@@ -353,7 +354,7 @@ def check_unpriced_ticket(c,context,call):
         assert c.call('tickets/amend',command)==amended
         retained=read(amended)
         assert retained['draft']==revised and retained['scheduleRefusal']['code']=='exercise_marks' and retained['schedule'] is None,retained
-        assert c.call('gas/composition/editor',dict(context=context,tradeId=amended['tradeId']),expected=422)['code']=='exercise_marks'
+        assert c.call('gas/composition/editor',{'context': context,'tradeId': amended['tradeId']},expected=422)['code']=='exercise_marks'
         assert c.call('tickets/amend-preview',amendment,expected=409)['code']=='gas_revision_conflict'
         assert c.call('tickets/amend',{**amendment,'operationId':str(uuid4())},expected=409)['code']=='gas_revision_conflict'
         assert c.call('tickets/amend-preview',{**amendment,'expectedRevision':revision},expected=409)['code']=='gas_revision_conflict'
@@ -369,16 +370,16 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     path=next(p for p in c.call('gas/catalog',context)['locations'] if p['deliveryPoint']=='synthetic_exercise_point')
     call['physicalSides'][0].update({k:path[k] for k in ('pipeline','zone','deliveryPoint','product')})
     call['physicalSides'][0]['deliveryTo']='2021-01-15'
-    call.update(operationId=str(uuid4()),exerciseRights=[dict(entries=['gas','fixed'],period='delivery_day',holder='us',
-                                                              settlement='physical',leadHours=8)])
+    call.update(operationId=str(uuid4()),exerciseRights=[{'entries': ['gas','fixed'],'period': 'delivery_day','holder': 'us',
+                                                              'settlement': 'physical','leadHours': 8}])
     saved=c.call('gas/composition/book',call)
-    selected=dict(tradeId=saved['tradeId'],instrumentId=saved['instrumentId'])
-    pin=c.call('gas/quantities/read',dict(context=context,tradeId=saved['tradeId'],selectionPolicy='operational_projection_v1'))['context']
+    selected={'tradeId': saved['tradeId'],'instrumentId': saved['instrumentId']}
+    pin=c.call('gas/quantities/read',{'context': context,'tradeId': saved['tradeId'],'selectionPolicy': 'operational_projection_v1'})['context']
     prior={**context,'knowledgeMode':'retained','contextId':pin['contextId']}
     def read(ctx=context,**kwargs):
         return c.call('gas/exercise/read',dict(context=ctx,**selected),**kwargs)
     def row(day,outcome,previous=None,effective=at):
-        return dict(right=0,fromDate=day,outcome=outcome,expectedPreviousId=previous,effectiveAt=effective,evidence='Synthetic group instruction')
+        return {'right': 0,'fromDate': day,'outcome': outcome,'expectedPreviousId': previous,'effectiveAt': effective,'evidence': 'Synthetic group instruction'}
     first_day,second_day='2021-01-13','2021-01-14'
     first,second=row(first_day,'exercised'),row(second_day,'abandoned')
     def command(*entries):
@@ -390,7 +391,7 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     recorded=record(batch)
     d1,d2=[r['revisionId'] for r in recorded['elections']]
     def ticket(ctx):
-        return c.call('tickets/trade',dict(context=ctx,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1))
+        return c.call('tickets/trade',{'context': ctx,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1})
     unpriced=ticket(prior)
     assert unpriced['schedule'] is None and unpriced['scheduleRefusal']['code']=='exercise_marks'
     assert not unpriced['actions']['recordExercise']['allowed']
@@ -401,7 +402,7 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     invalid=deepcopy(priced['draft'])
     invalid['exerciseRights'][0].update(right_sides=['fixed'],right_settlement='cash_automatic')
     invalid['exerciseRights'][0].pop('right_lead_hours')
-    error=c.call('tickets/preview',dict(context=context,draft=invalid),expected=422)
+    error=c.call('tickets/preview',{'context': context,'draft': invalid},expected=422)
     assert (error['code'],error.get('termRow'),error.get('field'))==('gas_composition_input',0,'right_sides'),error
     selection=dict(context=context,readContextId=pin['contextId'],**selected,expectedRevision=1,
                    operationId=str(uuid4()),right=0,firstPeriod=first_day,lastPeriod=second_day,
@@ -422,21 +423,21 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     assert [r['outcome'] for r in read()['elections']]==['exercised','abandoned']
     assert read(prior)['elections']==[]
     def editor(ctx=context,expected=200):
-        return c.call('gas/composition/editor',dict(context=ctx,tradeId=saved['tradeId']),expected=expected)
+        return c.call('gas/composition/editor',{'context': ctx,'tradeId': saved['tradeId']},expected=expected)
     assert editor(prior,422)['code']=='exercise_marks'
     present=Fraction(editor()['valuation']['presentValue'])
     assert present==2000,present
     assert Fraction(c.call('gas/composition/preview',{**call,'previewTradeId':saved['tradeId']})['presentValue'])==present
     assert c.call('gas/composition/preview',call,expected=422)['code']=='exercise_marks'
     shared={**context,'convention':'trading_workspace_v1'}
-    position=c.call('trading/position',dict(context=shared,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1,instrumentType='physical_gas'))
+    position=c.call('trading/position',{'context': shared,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1,'instrumentType': 'physical_gas'})
     assert Fraction(position['holding']['presentValue'])==present
     risk=PreviewClient(c.url)
     risk.bootstrap()
-    risk.call('profile',dict(profile='risk'))
+    risk.call('profile',{'profile': 'risk'})
     check_contract_delivery_conflict(c,risk,context,shared,call,batch,plain,second_day,present)
     risk.call('gas/exercise/record',batch,expected=403)
-    read_only=risk.call('tickets/trade',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1))
+    read_only=risk.call('tickets/trade',{'context': context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1})
     assert not read_only['actions']['recordExercise']['allowed']
     risk.call('gas/exercise/prepare',{**selection,'readContextId':read_only['context']['contextId']},expected=403)
     wire=json.dumps({k:v for k,v in batch.items() if k!='context'})
@@ -482,15 +483,15 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     shared_heads=query(f"""SELECT count(*) FROM (SELECT DISTINCT ON (trade_id) instrument_id FROM trading.gas_trade_revisions
       WHERE catalog_id='{cat}' ORDER BY trade_id,revision DESC) heads WHERE instrument_id='{saved['instrumentId']}';""")
     assert shared_heads=='2',shared_heads
-    scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[saved['tradeId']])
+    scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [saved['tradeId']]}
     catalog=risk.call('portfolio/risk/catalog',scope)
     assert not catalog['excludedPositions']
     request={**scope,'context':{**shared,'knowledgeMode':'retained','contextId':catalog['context']['contextId']},'detail':'holdings',
              'convention':catalog['convention'],'numericalPolicy':catalog['numericalPolicy'],'pricingPolicy':catalog['pricingPolicy'],'stress':[],
-             'bumps':[dict(factor=catalog['factors'][0]['factor'],size='0.1',convention=catalog['bumpConvention'])]}
+             'bumps':[{'factor': catalog['factors'][0]['factor'],'size': '0.1','convention': catalog['bumpConvention']}]}
     report=risk.call('portfolio/risk',request)
     assert Fraction(report['factors'][0]['positions'][0]['values']['base'])==present
-    job=risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=request))
+    job=risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': request})
     def worker(sql):
         return query('SET SESSION AUTHORIZATION preview_risk_worker;'+sql)
     def native(trade):
@@ -555,7 +556,7 @@ def election_checks(c,query,manifest,context,fixed,cash,plain,run_worker):
     assert Fraction(editor()['valuation']['presentValue'])==present
     revised=amend_rights(query,manifest,saved,[{**call['exerciseRights'][0],'holder':'counterparty'}],at)
     assert not revised['unchanged'] and revised['revision']==2 and revised['instrumentId']!=saved['instrumentId']
-    assert c.call('gas/exercise/read',dict(context=context,tradeId=saved['tradeId'],instrumentId=revised['instrumentId']))['elections']==[]
+    assert c.call('gas/exercise/read',{'context': context,'tradeId': saved['tradeId'],'instrumentId': revised['instrumentId']})['elections']==[]
     read(expected=403)
     assert [r['revisionId'] for r in read(old_context)['elections']]==[active['revisionId'],d2]
     historical=editor(old_context)
@@ -569,26 +570,26 @@ def check_contract_delivery_conflict(c,risk,context,shared,call,batch,plain,seco
     saved=c.call('gas/composition/book',{**call,'operationId':str(uuid4())})
     c.call('gas/exercise/record',{**batch,'operationId':str(uuid4()),'tradeId':saved['tradeId'],'instrumentId':saved['instrumentId']})
     def editor(ctx=context):
-        return c.call('gas/composition/editor',dict(context=ctx,tradeId=saved['tradeId']))
+        return c.call('gas/composition/editor',{'context': ctx,'tradeId': saved['tradeId']})
     # The physical member keeps contractual volume. Its independently recorded schedule still conflicts with abandonment.
-    quantity_read=c.call('gas/quantities/read',dict(context=context,tradeId=saved['tradeId'],selectionPolicy='operational_projection_v1'))
+    quantity_read=c.call('gas/quantities/read',{'context': context,'tradeId': saved['tradeId'],'selectionPolicy': 'operational_projection_v1'})
     before_fact={**context,'knowledgeMode':'retained','contextId':quantity_read['context']['contextId']}
-    evidence=dict(context=context,tradeId=saved['tradeId'],expectedRevision=1,obligationId=quantity_read['rows'][0]['obligationId'],
-                  day=second_day,kind='scheduled',status='provisional',quantity='9000',evidence='Synthetic scheduled delivery',expectedPreviousId=None)
+    evidence={'context': context,'tradeId': saved['tradeId'],'expectedRevision': 1,'obligationId': quantity_read['rows'][0]['obligationId'],
+                  'day': second_day,'kind': 'scheduled','status': 'provisional','quantity': '9000','evidence': 'Synthetic scheduled delivery','expectedPreviousId': None}
     fact=c.call('gas/quantities/record',{**evidence,'operationId':str(uuid4())})
     assert editor(before_fact)['valuation']['presentValue']==str(present)
-    view=dict(mode='trades',bookIds=[call['bookId']],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
-    holdings={h['tradeId']:h for h in c.call('trading/blotter',dict(context=shared,view=view))['holdings']}
+    view={'mode': 'trades','bookIds': [call['bookId']],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}
+    holdings={h['tradeId']:h for h in c.call('trading/blotter',{'context': shared,'view': view})['holdings']}
     assert holdings[saved['tradeId']]['unavailableReason']=='exercise_conflict' and holdings[plain['tradeId']]['presentValue'] is not None
-    repair=c.call('tickets/trade',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1))
+    repair=c.call('tickets/trade',{'context': context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1})
     assert repair['groups'] is None and repair['scheduleRefusal']['code']=='exercise_conflict' and repair['actions']['recordExercise']['allowed']
-    pair_scope=dict(context=shared,bookIds=[],portfolioIds=[],tradeIds=[saved['tradeId'],plain['tradeId']])
+    pair_scope={'context': shared,'bookIds': [],'portfolioIds': [],'tradeIds': [saved['tradeId'],plain['tradeId']]}
     pair_catalog=risk.call('portfolio/risk/catalog',pair_scope)
     assert [(p['tradeId'],p['reason']) for p in pair_catalog['excludedPositions']]==[(saved['tradeId'],'exercise_conflict')]
     held_request={**pair_scope,'context':{**shared,'knowledgeMode':'retained','contextId':pair_catalog['context']['contextId']},
                   'detail':'holdings','convention':pair_catalog['convention'],'numericalPolicy':pair_catalog['numericalPolicy'],
                   'pricingPolicy':pair_catalog['pricingPolicy'],'stress':[],
-                  'bumps':[dict(factor=pair_catalog['factors'][0]['factor'],size='0.1',convention=pair_catalog['bumpConvention'])]}
+                  'bumps':[{'factor': pair_catalog['factors'][0]['factor'],'size': '0.1','convention': pair_catalog['bumpConvention']}]}
     c.call('gas/quantities/record',{**evidence,'operationId':str(uuid4()),'status':'withdrawn','quantity':None,'expectedPreviousId':fact['revisionId']})
     assert Fraction(editor()['valuation']['presentValue'])==present
     assert risk.call('portfolio/risk',held_request)['excludedPositions']==pair_catalog['excludedPositions']
@@ -596,7 +597,7 @@ def check_contract_delivery_conflict(c,risk,context,shared,call,batch,plain,seco
 
 
 def ticket_authority_expiry(risk,query,manifest,context,saved,pending_head):
-    request=dict(context=context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=1)
+    request={'context': context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': 1}
     role,grant=uuid4(),uuid4()
     name='exercise_expiry_'+role.hex
     table='trading.facility_gas_targets'
@@ -635,7 +636,6 @@ def ticket_authority_expiry(risk,query,manifest,context,saved,pending_head):
 
 def amend_rights(query,manifest,saved,rights,at,*,swing_rights=None,before_commit=''):
     """Stage the unchanged retained Sides through the native API and amend just the right terms."""
-    from check_booked_side_programs import runtime_query
     cat=manifest['catalogId']
     trade=saved['tradeId']
     inst=saved['instrumentId']
@@ -683,21 +683,21 @@ def stage_gas_composition(query,manifest,inst,body,at,*,refusal=None,attest=None
 
 
 def publish_daily_point(c,context,source):
-    c.call('profile',dict(profile='editor'))
+    c.call('profile',{'profile': 'editor'})
     inputs=next(s for s in c.call('custom-curves')['sources'] if s['code']==source)
     contracts=[r for r in inputs['contracts'] if '2021-01-16'<=r['deliveryFrom']<='2021-01-18']
     assert len(contracts)==3
-    graph=dict(code='worked_point_daily',name='Synthetic daily point forecast',output='output',nodes=[
-        dict(id='source',kind='source',parameters=dict(curve=source),inputs={}),
-        dict(id='daily',kind='weighted_contracts',parameters=dict(aggregation='signed_sum_v1'),inputs=dict(price='source'),
-             contractWeights=[dict(outputPosition=i,sourcePort='price',contractId=r['id'],weight='1') for i,r in enumerate(contracts,1)]),
-        dict(id='dates',kind='dates',parameters=dict(mode='context',sampling='context_utc_time',corrections='exact_context_frame_history_latest_visible'),inputs={}),
-        dict(id='sample',kind='sample',parameters={},inputs=dict(selection='daily',dates='dates')),
-        dict(id='output',kind='output',parameters={},inputs=dict(values='sample'))])
-    saved=c.call('custom-curves/save',dict(requestId=str(uuid4()),snapshotId=context['snapshotId'],definition=graph,layout={}))
-    c.call('profile',dict(profile='approver'))
-    published=c.call('custom-curves/publish',dict(requestId=str(uuid4()),shockDefault={'basis':'absolute','amount':'0.01','ticks':None},snapshotId=context['snapshotId'],id=saved['id'],version=saved['version'],generation=saved['generation']))
-    c.call('profile',dict(profile='trader'))
+    graph={'code': 'worked_point_daily','name': 'Synthetic daily point forecast','output': 'output','nodes': [
+        {'id': 'source','kind': 'source','parameters': {'curve': source},'inputs': {}},
+        {'id': 'daily','kind': 'weighted_contracts','parameters': {'aggregation': 'signed_sum_v1'},'inputs': {'price': 'source'},
+             'contractWeights': [{'outputPosition': i,'sourcePort': 'price','contractId': r['id'],'weight': '1'} for i,r in enumerate(contracts,1)]},
+        {'id': 'dates','kind': 'dates','parameters': {'mode': 'context','sampling': 'context_utc_time','corrections': 'exact_context_frame_history_latest_visible'},'inputs': {}},
+        {'id': 'sample','kind': 'sample','parameters': {},'inputs': {'selection': 'daily','dates': 'dates'}},
+        {'id': 'output','kind': 'output','parameters': {},'inputs': {'values': 'sample'}}]}
+    saved=c.call('custom-curves/save',{'requestId': str(uuid4()),'snapshotId': context['snapshotId'],'definition': graph,'layout': {}})
+    c.call('profile',{'profile': 'approver'})
+    published=c.call('custom-curves/publish',{'requestId': str(uuid4()),'shockDefault': {'basis':'absolute','amount':'0.01','ticks':None},'snapshotId': context['snapshotId'],'id': saved['id'],'version': saved['version'],'generation': saved['generation']})
+    c.call('profile',{'profile': 'trader'})
     return published
 
 
@@ -706,14 +706,14 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     from preview_client import initial_frame
     source='synthetic_entry_worked_daily'
     published=publish_daily_point(c,context,source)
-    if browse: browse('--gas-exercise',dict(curveId=published['id']))
+    if browse: browse('--gas-exercise',{'curveId': published['id']})
     body=deepcopy(call)
     book=str(uuid4())
     query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic exercise routes',publication_order,effective_at FROM trading.books LIMIT 1;")
     body.update(operationId=str(uuid4()),bookId=book)
     body['physicalSides'][0]['deliveryPoint']='synthetic_worked_point'
-    body['physicalSides'][0]['forecastCurve']=dict(catalogId=manifest['catalogId'],curveId=published['id'],version=published['version'],
-        outputNode='output',position=None,selection='containing_delivery_interval_v1',implementation='published_custom_curve_projection_v1')
+    body['physicalSides'][0]['forecastCurve']={'catalogId': manifest['catalogId'],'curveId': published['id'],'version': published['version'],
+        'outputNode': 'output','position': None,'selection': 'containing_delivery_interval_v1','implementation': 'published_custom_curve_projection_v1'}
     def book_trade(terms):
         return c.call('gas/composition/book',terms)
     held=book_trade(body)
@@ -721,11 +721,11 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     sold.update(operationId=str(uuid4()))
     sold['exerciseRights'][0]['holder']='counterparty'
     written=book_trade(sold)
-    pin=c.call('gas/exercise/read',dict(context=context,tradeId=held['tradeId'],instrumentId=held['instrumentId']))['context']
+    pin=c.call('gas/exercise/read',{'context': context,'tradeId': held['tradeId'],'instrumentId': held['instrumentId']})['context']
     prior={**context,'knowledgeMode':'retained','contextId':pin['contextId']}
     def elect(trade,day,outcome,at,previous=None):
-        return c.call('gas/exercise/record',dict(context=context,tradeId=trade['tradeId'],instrumentId=trade['instrumentId'],expectedRevision=1,
-            operationId=str(uuid4()),elections=[dict(right=0,fromDate=day,outcome=outcome,effectiveAt=at,expectedPreviousId=previous,evidence='Synthetic worked election')]))['elections'][0]
+        return c.call('gas/exercise/record',{'context': context,'tradeId': trade['tradeId'],'instrumentId': trade['instrumentId'],'expectedRevision': 1,
+            'operationId': str(uuid4()),'elections': [{'right': 0,'fromDate': day,'outcome': outcome,'effectiveAt': at,'expectedPreviousId': previous,'evidence': 'Synthetic worked election'}]})['elections'][0]
     def initial_elections(trade):
         first=elect(trade,'2021-01-16','exercised','2020-12-18T16:00:00Z')
         elect(trade,'2021-01-17','abandoned','2020-12-18T16:00:00Z')
@@ -737,12 +737,12 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     def shared(ctx):
         return {**ctx,'convention':'trading_workspace_v1'}
     def blotter(ctx):
-        view=dict(mode='trades',bookIds=[book],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
-        return {h['tradeId']:h for h in c.call('trading/blotter',dict(context=shared(ctx),view=view))['holdings']}
+        view={'mode': 'trades','bookIds': [book],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}
+        return {h['tradeId']:h for h in c.call('trading/blotter',{'context': shared(ctx),'view': view})['holdings']}
     def projections(terms,trade,ctx):
         preview=c.call('gas/composition/preview',{**terms,'snapshotId':ctx['snapshotId'],'previewTradeId':trade['tradeId'],'knowledgeMode':ctx['knowledgeMode'],
             **({'previewContextId':ctx['contextId']} if 'contextId' in ctx else {})})
-        editor=c.call('gas/composition/editor',dict(context=ctx,tradeId=trade['tradeId']))['valuation']
+        editor=c.call('gas/composition/editor',{'context': ctx,'tradeId': trade['tradeId']})['valuation']
         holding=blotter(ctx)[trade['tradeId']]
         assert preview['groups']==editor['groups']==holding['groups']
         assert preview['presentValue']==editor['presentValue']==holding['presentValue']
@@ -770,9 +770,9 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     later=projections(body,held,future)
     assert [g['state'] for g in later['groups']]==['abandoned','abandoned','undecided']
 
-    risk=PreviewClient(c.url);risk.bootstrap();risk.call('profile',dict(profile='risk'))
+    risk=PreviewClient(c.url);risk.bootstrap();risk.call('profile',{'profile': 'risk'})
     def request_for(trade,ctx,extra=()):
-        scope=dict(context=shared(ctx),bookIds=[],portfolioIds=[],tradeIds=[trade['tradeId'],*extra])
+        scope={'context': shared(ctx),'bookIds': [],'portfolioIds': [],'tradeIds': [trade['tradeId'],*extra]}
         cat=risk.call('portfolio/risk/catalog',scope)
         assert not cat['excludedPositions'],cat['excludedPositions']
         return cat,{**scope,'context':{**shared(ctx),'contextId':cat['context']['contextId'],'knowledgeMode':'retained'},'detail':'holdings',
@@ -780,7 +780,7 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     def factor_result(trade,ctx,expected,custom=False,extra=()):
         cat,req=request_for(trade,ctx,extra)
         factor=next(f for f in cat['factors'] if not custom or f['deliveryFrom']=='2021-01-18' and source in f['curves'])
-        req['bumps']=[dict(factor=factor['factor'],size='0.0001',convention=cat['bumpConvention'])]
+        req['bumps']=[{'factor': factor['factor'],'size': '0.0001','convention': cat['bumpConvention']}]
         result=risk.call('portfolio/risk',req)
         row=next(p for p in result['factors'][0]['positions'] if p['tradeId']==trade['tradeId'])
         assert row['groups']['base']==expected['groups'] and row['values']['base']==expected['presentValue']
@@ -790,19 +790,19 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     cat,req,result,row=factor_result(held,context,value,True)
     assert Fraction(row['groups']['up'][2]['counted'])>Fraction(groups[2]['counted'])>Fraction(row['groups']['down'][2]['counted'])
     assert len(row['exerciseContributions'])==1 and row['exerciseContributions'][0]['from']=='2021-01-18'
-    job=risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=req))
+    job=risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': req})
     vol_job,samples=check_volatility_scenarios(risk,query,cat,req,value)
-    restored=risk.call('date-schedules/context',dict(effectiveOn=pin['effectiveOn'],knownAt=pin['knownAt'],mode='at'))['context']
+    restored=risk.call('date-schedules/context',{'effectiveOn': pin['effectiveOn'],'knownAt': pin['knownAt'],'mode': 'at'})['context']
     assert restored['contextId']==prior['contextId']
     factor_result(held,prior,historical,True)
     factor_result(held,future,later,True)
     factor_result(written,context,projections(sold,written,context),True)
     # The worker must recover the submitted input ID and value after a new mark is published.
-    c.call('profile',dict(profile='editor'))
-    c.call('volatility-marks/record',dict(context=context,definitionRevisionId=body['definitionRevisionId'],
-        operationId=str(uuid4()),reason='Synthetic revised point volatility',curve='synthetic_worked_location',
-        marks=[dict(month='2021-01',expectedRevision=1,volatility='0.55')]))
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'editor'})
+    c.call('volatility-marks/record',{'context': context,'definitionRevisionId': body['definitionRevisionId'],
+        'operationId': str(uuid4()),'reason': 'Synthetic revised point volatility','curve': 'synthetic_worked_location',
+        'marks': [{'month': '2021-01','expectedRevision': 1,'volatility': '0.55'}]})
+    c.call('profile',{'profile': 'trader'})
     for queued,expected,key in [(job,result['factors'],'factors'),(vol_job,samples,'joint')]:
         run_worker()
         finished=risk.call('portfolio/risk/jobs/'+queued['id'])
@@ -815,7 +815,7 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     daily=deepcopy(base['cashSides'][1]);daily.update(code='ordinary',direction='pay',part=None)
     daily['indexed'].update(index=source,spread='0')
     cap['cashSides']=[daily,{**daily,'code':'receive','direction':'receive'},{**body['cashSides'][0],'price':'3.50'}]
-    cap['exerciseRights']=[dict(entries=['receive','fixed'],period='delivery_day',holder='us',settlement='cash_automatic',leadHours=None)]
+    cap['exerciseRights']=[{'entries': ['receive','fixed'],'period': 'delivery_day','holder': 'us','settlement': 'cash_automatic','leadHours': None}]
     cap_trade=book_trade(cap)
     cap_value=projections(cap,cap_trade,context)
     assert finite(cap_value['groups'][0]['counted'])==7754967 and finite(cap_value['presentValue'])==-312245033
@@ -824,20 +824,20 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     expired=blotter(deadline)
     assert expired[held['tradeId']]['unavailableReason']=='exercise_determination' and expired[held['tradeId']]['presentValue'] is None
     assert Fraction(expired[cap_trade['tradeId']]['presentValue'])==-35000
-    expired_ticket=c.call('tickets/trade',dict(context=deadline,tradeId=held['tradeId'],bindingId=held['instrumentId'],revision=1))
+    expired_ticket=c.call('tickets/trade',{'context': deadline,'tradeId': held['tradeId'],'bindingId': held['instrumentId'],'revision': 1})
     assert expired_ticket['scheduleRefusal']['code']=='exercise_determination' and expired_ticket['actions']['recordExercise']['allowed']
-    prepared=c.call('gas/exercise/prepare',dict(context=deadline,readContextId=expired_ticket['actions']['recordExercise']['readContextId'],
-        tradeId=held['tradeId'],instrumentId=held['instrumentId'],expectedRevision=1,operationId=str(uuid4()),right=0,
-        firstPeriod='2021-01-18',lastPeriod='2021-01-18',outcome='exercised',effectiveAt='2020-12-18T16:00:00Z',evidence='Synthetic dated instruction'))
+    prepared=c.call('gas/exercise/prepare',{'context': deadline,'readContextId': expired_ticket['actions']['recordExercise']['readContextId'],
+        'tradeId': held['tradeId'],'instrumentId': held['instrumentId'],'expectedRevision': 1,'operationId': str(uuid4()),'right': 0,
+        'firstPeriod': '2021-01-18','lastPeriod': '2021-01-18','outcome': 'exercised','effectiveAt': '2020-12-18T16:00:00Z','evidence': 'Synthetic dated instruction'})
     assert prepared['command']['elections'][0]['fromDate']=='2021-01-18'
-    catalog=risk.call('portfolio/risk/catalog',dict(context=shared(deadline),bookIds=[],portfolioIds=[],tradeIds=[held['tradeId'],cap_trade['tradeId']]))
+    catalog=risk.call('portfolio/risk/catalog',{'context': shared(deadline),'bookIds': [],'portfolioIds': [],'tradeIds': [held['tradeId'],cap_trade['tradeId']]})
     assert [(r['tradeId'],r['reason']) for r in catalog['excludedPositions']]==[(held['tradeId'],'exercise_determination')]
     decided=projections(cap,cap_trade,deadline)
     assert [(g['state'],Fraction(g['counted']),g['inputs']) for g in decided['groups']]==[('exercised',3000,None)]
     factor_result(cap_trade,deadline,decided)
     paid=at('2021-01-31')
-    amount=dict(operationId=str(uuid4()),tradeId=cap_trade['tradeId'],expectedRevision=1,slot=3,businessKey='synthetic-cap-remittance',
-        paidAt='2021-01-23T00:00:00Z',currency='usd',amount='-500',allocations=[dict(occurrence=0,amount='-500')])
+    amount={'operationId': str(uuid4()),'tradeId': cap_trade['tradeId'],'expectedRevision': 1,'slot': 3,'businessKey': 'synthetic-cap-remittance',
+        'paidAt': '2021-01-23T00:00:00Z','currency': 'usd','amount': '-500','allocations': [{'occurrence': 0,'amount': '-500'}]}
     runtime_query(query,manifest,f"SELECT security.record_gas_cash_payment('{manifest['catalogId']}','{json.dumps(amount)}'::jsonb,'2021-01-31T08:00:00Z');")
     after=projections(cap,cap_trade,paid)
     assert Fraction(after['groups'][0]['counted'])==3000 and Fraction(after['presentValue'])==-34500
@@ -853,7 +853,7 @@ def worked_routes(c,query,manifest,context,call,base,run_worker,browse):
     for selected,ctx,expected in [(held,context,projections(body,held,context)),(cap_trade,at('2021-01-24'),after)]:
         cat,req=request_for(selected,ctx,[swap['tradeId']])
         other=next(f for f in cat['factors'] if 'daily_gas' in f['curves'] and f['deliveryFrom']=='2021-01-29')
-        req['bumps']=[dict(factor=other['factor'],size='0.0001',convention=cat['bumpConvention'])]
+        req['bumps']=[{'factor': other['factor'],'size': '0.0001','convention': cat['bumpConvention']}]
         report=risk.call('portfolio/risk',req)
         work=report['work']
         assert (work['unitScenarioCandidates'],work['unitPricerCalls'],work['reusedUnitScenarioValues'])==(6,4,2),work
@@ -873,9 +873,9 @@ def check_worked_schedule(c,position_context,held,value):
     days={r['key']:r for r in value['schedule']['rows'] if r['level']=='day'}
     for g in groups:
         assert ('contingent' in days[g['from']]['cells']['gas.amount']['sources'])==(g['state']=='undecided')
-    position=dict(context=position_context,tradeId=held['tradeId'],bindingId=held['instrumentId'],revision=1,instrumentType='physical_gas')
+    position={'context': position_context,'tradeId': held['tradeId'],'bindingId': held['instrumentId'],'revision': 1,'instrumentType': 'physical_gas'}
     for slot in (0,1):
-        page=c.call('trading/side-schedules',dict(position=position,sideSlot=slot,contribution=None,offset=0,limit=8))['page']
+        page=c.call('trading/side-schedules',{'position': position,'sideSlot': slot,'contribution': None,'offset': 0,'limit': 8})['page']
         assert page['groups']==groups
         if slot==0:
             for row,g in zip(page['rows'],groups,strict=True):
@@ -892,10 +892,10 @@ def check_volatility_scenarios(risk,query,cat,req,value):
     groups=value['groups']
     [vol]=cat['volatilityInputs']
     convention=cat['joint']['volatilityShiftConvention']
-    scenarios=[dict(id=code,label=code,shifts=[],volatility=[dict(inputId=vol['id'],size=size,convention=convention)]) for code,size in [('raised','0.01'),('lowered','-0.01')]]
+    scenarios=[{'id': code,'label': code,'shifts': [],'volatility': [{'inputId': vol['id'],'size': size,'convention': convention}]} for code,size in [('raised','0.01'),('lowered','-0.01')]]
     def joint(samples):
-        return {**req,'bumps':[],'joint':dict(convention=cat['joint']['convention'],derivatives=None,
-            scenarios=dict(id='worked-volatility',version='1',convention=cat['joint']['scenarioConvention'],scenarios=samples))}
+        return {**req,'bumps':[],'joint':{'convention': cat['joint']['convention'],'derivatives': None,
+            'scenarios': {'id': 'worked-volatility','version': '1','convention': cat['joint']['scenarioConvention'],'scenarios': samples}}}
     joint_request=joint(scenarios)
     samples=risk.call('portfolio/risk',joint_request)['joint']['samples']
     assert Fraction(samples[0]['positions'][0]['values']['value'])>Fraction(value['presentValue'])>Fraction(samples[1]['positions'][0]['values']['value'])
@@ -903,30 +903,30 @@ def check_volatility_scenarios(risk,query,cat,req,value):
         assert sample.get('volatility')==scenario['volatility'],sample.keys()
         assert sample['positions'][0]['groups']['base']==groups
         assert sample['positions'][0]['groups']['value'][2]['inputs']['receivesVolatility']==volatility
-    price=dict(factor=req['bumps'][0]['factor'],size='0.0001',convention=cat['joint']['shiftConvention'])
+    price={'factor': req['bumps'][0]['factor'],'size': '0.0001','convention': cat['joint']['shiftConvention']}
     [price_only,mixed]=risk.call('portfolio/risk',joint([
-        dict(id='price',label='Price alone',shifts=[price]),
+        {'id': 'price','label': 'Price alone','shifts': [price]},
         dict(**{**scenarios[0],'id':'mixed','shifts':[price]})]))['joint']['samples']
     assert 'volatility' not in price_only and len(price_only['shifts'])==1,price_only
     assert mixed['shifts']==price_only['shifts'] and mixed['volatility']==scenarios[0]['volatility'],mixed
     stressed=joint([{**scenarios[0],'shifts':[{**price,'size':'-100'}]}])
     assert risk.call('portfolio/risk',stressed,expected=422)['code']=='exercise_model_scope'
-    vol_job=risk.call('portfolio/risk/jobs',dict(requestId=str(uuid4()),request=joint_request))
+    vol_job=risk.call('portfolio/risk/jobs',{'requestId': str(uuid4()),'request': joint_request})
     def native_sample(sample,allowed):
         command=json.dumps(joint([sample])).replace("'","''")
         try:query(f"SELECT risk.axis_commands('{command}'::jsonb);")
         except RuntimeError as error:assert not allowed and 'risk_joint_input' in str(error),error
         else:assert allowed,sample
     for count,allowed in ((15,True),(16,False)):
-        shifts=[dict(inputId=str(uuid4()),size='0.01',convention=convention) for _ in range(count)]
+        shifts=[{'inputId': str(uuid4()),'size': '0.01','convention': convention} for _ in range(count)]
         native_sample({**scenarios[0],'shifts':[price],'volatility':shifts},allowed)
     native_sample(scenarios[0],True)
     for shifts in [[],[None],{},scenarios[0]['volatility']*2,[{**scenarios[0]['volatility'][0],'inputId':'invalid'}],
                    [{**scenarios[0]['volatility'][0],'size':'1e-4'}],
                    [{**scenarios[0]['volatility'][0],'convention':'other'}],
-                   [dict(inputId=str(uuid4()),size='0.01',convention=convention) for _ in range(17)]]:
+                   [{'inputId': str(uuid4()),'size': '0.01','convention': convention} for _ in range(17)]]:
         native_sample({**scenarios[0],'volatility':shifts},False)
-    for change in [dict(inputId=str(uuid4())),dict(convention='other'),dict(size='x'),dict(size='-0.51')]:
+    for change in [{'inputId': str(uuid4())},{'convention': 'other'},{'size': 'x'},{'size': '-0.51'}]:
         invalid=deepcopy(scenarios[:1]);invalid[0]['volatility'][0].update(change)
         risk.call('portfolio/risk',joint(invalid),expected=422)
     duplicate=deepcopy(scenarios[:1]);duplicate[0]['volatility']*=2

@@ -1,9 +1,10 @@
 """Original synthetic PPA quantity references, composed after the interval-curve fixture."""
 from copy import deepcopy
-from datetime import datetime, timezone
-from preview_fixture import CAT, REV, R, M, TENANT, WORKSPACE, identity
-from interval_curve_fixture import SHAPED, MARKED, EDITOR
+from datetime import UTC, datetime
+
 from demo_date_plan import declare_outside_plan
+from interval_curve_fixture import EDITOR, MARKED, SHAPED
+from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 ASSETS=('test_asset_a','test_asset_b')
 FROM, SWITCH, TO='2020-01-01T05:00:00Z','2031-11-15T05:00:00Z','2032-01-01T05:00:00Z'
@@ -22,7 +23,7 @@ def prepare(reference, market, security, manifest):
           f"INSERT INTO ref_data.price_index_definitions VALUES({R},'test_rec_index','test_power','test_hub_a','usd','test_rec',1,'test_business');",
           f"INSERT INTO ref_data.settlement_targets VALUES({R},'test_rec_target','index','test_rec_index',NULL);"]
     definitions=[];sources=[];series={};assignments=[]
-    now=datetime.now(timezone.utc).isoformat()
+    now=datetime.now(UTC).isoformat()
     for n,asset in enumerate(ASSETS):
         definitions.append(f"INSERT INTO market_data.generation_assets VALUES({M},'{asset}','Synthetic generation asset {n+1}',{R},'test_hub_a','test_capacity_quantity','synthetic_eastern');")
         for first,last,basis,accredited in [(FROM,SWITCH,200 if n==0 else 100,160 if n==0 else 80),

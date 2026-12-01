@@ -1,7 +1,8 @@
 """Deferred route counterparts reject incomplete authorized-definer writes."""
 import json
 from uuid import uuid4
-from gas_transport_capacity_fixture import literal,identity
+
+from gas_transport_capacity_fixture import identity, literal
 
 
 def seals(f,refuses,facts):
@@ -49,13 +50,13 @@ def seals(f,refuses,facts):
     command=f.route_plan(facts);command['evidence']='Synthetic deferred source-currency proof'
     operation=str(uuid4());witness=f.route_witness(facts,command,operation)
     capacity=facts['sourceCapacities'][0];native_head=capacity['plans'][0];capacity_operation=str(uuid4())
-    claims=[dict(pathId=c['path_id'],receiptFrom=f.instant(c['receipt_from']),receiptTo=f.instant(c['receipt_to']),receiptQuantity=c['receipt_quantity'],
-        deliveryFrom=f.instant(c['delivery_from']),deliveryTo=f.instant(c['delivery_to']),deliveryQuantity=c['delivery_quantity']) for c in capacity['claims']]
+    claims=[{'pathId': c['path_id'],'receiptFrom': f.instant(c['receipt_from']),'receiptTo': f.instant(c['receipt_to']),'receiptQuantity': c['receipt_quantity'],
+        'deliveryFrom': f.instant(c['delivery_from']),'deliveryTo': f.instant(c['delivery_to']),'deliveryQuantity': c['delivery_quantity']} for c in capacity['claims']]
     claims.sort(key=lambda c:json.dumps(c,separators=(',',':')))
     for ordinal,claim in enumerate(claims):claim['claimId']=identity('gas_transport_claim_v1',capacity_operation,ordinal)
     claims.sort(key=lambda c:(c['pathId'],c['claimId']))
-    revised=dict(kind='plan',entitlementId=capacity['entitlement']['id'],expectedStateVersion=capacity['stateVersion'],expectedPreviousId=native_head['id'],businessKey=native_head['business_key'],
-        versionId=capacity['version']['id'],admissionPolicy='complete_feasible_replacement_v1',evidence='Synthetic same-transaction capacity correction',claims=claims)
+    revised={'kind': 'plan','entitlementId': capacity['entitlement']['id'],'expectedStateVersion': capacity['stateVersion'],'expectedPreviousId': native_head['id'],'businessKey': native_head['business_key'],
+        'versionId': capacity['version']['id'],'admissionPolicy': 'complete_feasible_replacement_v1','evidence': 'Synthetic same-transaction capacity correction','claims': claims}
     attack(f"r=security.record_gas_transport_route('{f.catalog}','{operation}',{literal(command)},'{f.effective}',{literal(witness)},'{context}');"
         f"PERFORM security.record_gas_transport_capacity('{f.catalog}','{capacity_operation}',{literal(revised)},'{f.effective}',{literal(f.capacity_witness(capacity,claims))},'{context}');",'gas_transport_route_stale')
     # Flush only the original command's independent deferred gate, before the

@@ -1,20 +1,21 @@
 """Independent owned-lot disposal and sales cash oracles for the disposable preview."""
 import json
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
-from preview_client import PreviewClient, initial_frame
 from native_read_transport import select_context_inputs
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest, booked):
     c=PreviewClient(url); c.bootstrap(); c.call('profile',{'profile':'trader'})
     workspace=c.call('workspace')
-    before=dict(snapshotId=initial_frame(workspace,'2020-12-18')['id'],convention='physical_crude_fixed_volume_v1',knowledgeMode='current')
+    before={'snapshotId': initial_frame(workspace,'2020-12-18')['id'],'convention': 'physical_crude_fixed_volume_v1','knowledgeMode': 'current'}
     context={**before,'snapshotId':next(f['id'] for f in workspace['frames'] if f['at'].startswith('2021-01-15T08:'))}
-    terms=c.call('crude/editor',dict(context=before,tradeId=booked['tradeId']))['terms']
+    terms=c.call('crude/editor',{'context': before,'tradeId': booked['tradeId']})['terms']
     purchase=c.call('crude/book',{**terms,'operationId':str(uuid4())})['tradeId']
     sale=c.call('crude/book',{**terms,'operationId':str(uuid4()),'direction':'deliver','considerationDirection':'receive','quantity':'600','fixedPrice':'80','handlingFee':None,'handlingFeeDirection':None,'feeCalendarPolicy':None,'handlingFeePaymentAt':None})['tradeId']
-    def read(trade=purchase,ctx=context):return c.call('crude/operations/read',dict(context=ctx,tradeId=trade))
+    def read(trade=purchase,ctx=context):return c.call('crude/operations/read',{'context': ctx,'tradeId': trade})
     def command(key,trade=purchase,**extra):
         return dict(context=context,tradeId=trade,expectedRevision=1,expectedVersion=read(trade)['version'],operationId=str(uuid4()),businessKey=key,
                     profile='physical_crude_sale_cash_v1' if trade==sale else 'physical_crude_receipt_cash_v1',effectiveAt='2021-01-05T12:00:00Z',evidence='Synthetic certified lot disposal and sales cash evidence',**extra)
@@ -31,7 +32,7 @@ def run_checks(url, query, manifest, booked):
     same=c.call('crude/operations/allocation',{**allocation_body,'operationId':str(uuid4()),'quantity':'600.000'})
     assert same['unchanged'] and same['eventId']==allocation['eventId']
     c.call('crude/operations/allocation',{**allocation_body,'quantity':'599'},expected=409)
-    for extra in [dict(quantity='601'),dict(quantity='0'),dict(saleTradeId=purchase),dict(saleRevision=2),dict(receiptId=str(uuid4()))]:
+    for extra in [{'quantity': '601'},{'quantity': '0'},{'saleTradeId': purchase},{'saleRevision': 2},{'receiptId': str(uuid4())}]:
         c.call('crude/operations/allocation',{**command('invalid-allocation',receiptId=receipt['eventId'],quantity='1',saleTradeId=sale,saleRevision=1),**extra},expected=422)
     c.call('crude/operations/receipt',command('inventory-receipt',quantity='999',titleTransferred=True,disposition='owned_inventory',saleTradeId=None,saleRevision=None),expected=422)
     companion=c.call('crude/book',{**terms,'operationId':str(uuid4())})['tradeId']
@@ -47,7 +48,7 @@ def run_checks(url, query, manifest, booked):
     reserved=read(); retained={**context,'knowledgeMode':'retained','contextId':reserved['context']['contextId']}
     assert reserved['balances']['ownedInventoryQuantity']=='400' and reserved['balances']['reservedQuantity']=='600'
     assert reserved['balances']['ownedQuantity']=='1000'
-    dispatch_base=dict(receiptId=receipt['eventId'],allocationId=allocation['eventId'],titleTransferred=True)
+    dispatch_base={'receiptId': receipt['eventId'],'allocationId': allocation['eventId'],'titleTransferred': True}
     c.call('crude/operations/dispatch',command('dispatch-too-much',quantity='601',**dispatch_base),expected=422)
     dispatched=[]
     for n,quantity in enumerate(['250','350']):
@@ -68,7 +69,7 @@ def run_checks(url, query, manifest, booked):
         issued={**body,'previewHash':preview['previewHash']}
         result=c.call('crude/operations/invoice/issue',issued);invoices.append(result['eventId'])
         assert c.call('crude/operations/invoice/issue',issued)==result
-    for change in [dict(amount='20000.01',direction='receive'),dict(amount='1',direction='pay'),dict(amount='0.001',direction='receive')]:
+    for change in [{'amount': '20000.01','direction': 'receive'},{'amount': '1','direction': 'pay'},{'amount': '0.001','direction': 'receive'}]:
         c.call('crude/operations/payment',command('invalid-sale-cash',trade=sale,invoiceId=invoices[0],**change),expected=422)
     part=command('sale-part-payment',trade=sale,invoiceId=invoices[0],amount='10000',direction='receive')
     payment=c.call('crude/operations/payment',part)
@@ -169,7 +170,7 @@ def run_checks(url, query, manifest, booked):
     historic=read(multi_sale,old_sale_context)
     assert len(historic['allocations'])==1 and historic['dispatches']==[] and historic['invoices']==[]
     query(f"CREATE POLICY inventory_source_hidden ON trading.crude_trade_revisions AS RESTRICTIVE FOR SELECT TO openetrm_runtime USING(trade_id<>'{purchases[0]}'::uuid);")
-    try:c.call('crude/operations/read',dict(context=context,tradeId=multi_sale),expected=422)
+    try:c.call('crude/operations/read',{'context': context,'tradeId': multi_sale},expected=422)
     finally:query('DROP POLICY inventory_source_hidden ON trading.crude_trade_revisions;')
     # Onward dispatches recorded before inventory allocation support remain valid
     # sales evidence; they use their immutable exact dispatch-to-sale relationship.

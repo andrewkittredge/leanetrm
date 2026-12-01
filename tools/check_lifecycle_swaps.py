@@ -1,21 +1,22 @@
 """Exact saved swap lifecycle profiles against native owned period metadata."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 from copy import deepcopy
-from check_reference_editing import main
-from synthetic_side_calendars import all_dates_policy,side_calendar_policy
-from lifecycle_calendar_fixture import independent_calendar,check_calendar_authority
-from close_session_fixture import sql_session
-from check_index_fixings import RULE
-from preview_fixture import catalogue_fixture, trading_fixture,trade_booking,fixture as baseline,identity
-from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
-from check_futures_margin_adoption import successor_grants
+from pathlib import Path
+from uuid import uuid4
 
+from check_futures_margin_adoption import successor_grants
+from check_index_fixings import RULE
+from check_lifecycle_actions import upgrade_checks as action_upgrade_checks
+from check_reference_editing import main
+from close_session_fixture import sql_session
+from lifecycle_calendar_fixture import check_calendar_authority, independent_calendar
+from preview_fixture import catalogue_fixture, identity, trade_booking, trading_fixture
+from preview_fixture import fixture as baseline
+from synthetic_side_calendars import all_dates_policy, side_calendar_policy
 
 
 def upgrade_checks(query,migration):
@@ -55,30 +56,30 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
         else:raise AssertionError('Expected '+code)
     calendar_source,calendar_reference=independent_calendar(query,manifest)
     snapshot=str(uuid4())
-    period=dict(currency='usd',deliveryFrom='2021-01-01',deliveryTo='2021-02-01',paymentSchedule=RULE)
+    period={'currency': 'usd','deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01','paymentSchedule': RULE}
     booking=dict(operationId=str(uuid4()),snapshotId=snapshot,bookId='d1000000-0000-0000-0000-000000000001',definitionRevisionId=manifest['revisionId'],
                  convention='independent_side_financial_swap_v2',knowledgeMode='current',quantity='100',fixedCoefficient='-1',discounting=False,commodity='test_gas',
                  fixed=dict(**period,price='3',calendarPolicy=all_dates_policy(observation=False)),floating=dict(**period,calendarPolicy=side_calendar_policy(calendar_reference,delivery=True,observation=True,payment=True),curve='base_forward',index='test_price',resetFrequency='monthly',averagingMethod='none',spread='0',
-                 settlement=dict(mode='curve_target',index=None,projectionPolicy=None)),**trade_booking())
+                 settlement={'mode': 'curve_target','index': None,'projectionPolicy': None}),**trade_booking())
     host=query('SHOW unix_socket_directories;')
     path=Path(host)/'lifecycle-swap-check.json'
     def managed(packet):
         path.write_text(json.dumps(dict(manifest=manifest,host=host,**packet)));path.chmod(0o600)
         checked=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--lifecycle-swap-native',str(path)],
-                              cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90)
+                              cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=90, check=False)
         if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
         for line in checked.stdout.splitlines():
             if line.startswith('PASS '):print(line,flush=True)
         return {key:json.loads(line[len(key)+1:]) for line in checked.stdout.splitlines() for key in ['LIFECYCLE_SWAP_BOOKED','LIFECYCLE_SWAP_REVIEWED','LIFECYCLE_SWAP_OUTCOME'] if line.startswith(key+' ')}
-    booked=managed(dict(snapshotId=snapshot,booking=booking))['LIFECYCLE_SWAP_BOOKED']
-    policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='swap.determine',mode='review',
-                fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    booked=managed({'snapshotId': snapshot,'booking': booking})['LIFECYCLE_SWAP_BOOKED']
+    policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'swap.determine','mode': 'review',
+                'fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(policy)});")
-    profile=dict(operationId=str(uuid4()),profileId=str(uuid4()),tradeId=booked['tradeId'],expectedRevision=0,originRevision=1,action='swap.determine',
-                 policyId=policy['policyId'],policyRevision=1,membershipOrdinal=1,paymentOrdinal=0,deliveryFrom='2021-01-01',deliveryTo='2021-02-01',
-                 referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],currency='usd',decimalPlaces=2,
-                 roundingPolicy='currency_minor_units_to_even_v1',duePolicy='swap_due_nominal_v1',
-                 recognitionPolicy='swap_completed_period_trading_pnl_v1',correctionPolicy='swap_explicit_correction_due_v1')
+    profile={'operationId': str(uuid4()),'profileId': str(uuid4()),'tradeId': booked['tradeId'],'expectedRevision': 0,'originRevision': 1,'action': 'swap.determine',
+                 'policyId': policy['policyId'],'policyRevision': 1,'membershipOrdinal': 1,'paymentOrdinal': 0,'deliveryFrom': '2021-01-01','deliveryTo': '2021-02-01',
+                 'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId'],'currency': 'usd','decimalPlaces': 2,
+                 'roundingPolicy': 'currency_minor_units_to_even_v1','duePolicy': 'swap_due_nominal_v1',
+                 'recognitionPolicy': 'swap_completed_period_trading_pnl_v1','correctionPolicy': 'swap_explicit_correction_due_v1'}
     first=json.loads(call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit(profile)})::text;"))
     assert json.loads(call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit(profile)})::text;"))==first
     publications=query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")
@@ -97,9 +98,9 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
     call(f"SELECT lifecycle.finish_command('{catalog}','{profile['operationId']}','swap_profile',{lit(profile)},'AmendTrade',clock_timestamp()+interval '20 seconds');")
     source=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
     binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{booked['tradeId']}',1);")
-    packet=dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',
-                    context=dict(contextId=source,asOf='2021-01-15T08:00:00Z',businessDate='2021-01-15',snapshotId=snapshot),
-                    target=dict(handler='financial_swap',scopeId=booked['tradeId'],bindingId=binding))
+    packet={'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z',
+                    'context': {'contextId': source,'asOf': '2021-01-15T08:00:00Z','businessDate': '2021-01-15','snapshotId': snapshot},
+                    'target': {'handler': 'financial_swap','scopeId': booked['tradeId'],'bindingId': binding}}
     if cross_trade_checks is not None:
         cross_trade_checks(query,manifest,call,managed,booking,profile,policy,snapshot,calendar_source)
         return
@@ -129,8 +130,8 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
     assert reconciled['found'] and reconciled['operationId']==racing['operationId'] and reconciled['tradeId']==booked['tradeId'], 'A negative status escaped an in-flight earlier settlement request'
     print('PASS retained swap status: exact actor receipt and negative lookup serialized with an in-flight authorized producer',flush=True)
     with successor_grants(query,manifest,'trader','ReadMarketData'):
-        managed(dict(status=dict(operationId=original['operationId'],expire=True)))
-        managed(dict(status=dict(operationId=original['operationId'],expire=False)))
+        managed({'status': {'operationId': original['operationId'],'expire': True}})
+        managed({'status': {'operationId': original['operationId'],'expire': False}})
     def counts():return query(f"SELECT(SELECT count(*) FROM settlement_data.swap_determinations WHERE trade_id='{booked['tradeId']}')::text||':'||(SELECT count(*) FROM settlement_data.swap_cash_payments WHERE trade_id='{booked['tradeId']}')::text||':'||(SELECT count(*) FROM settlement_data.swap_payment_allocations WHERE trade_id='{booked['tradeId']}')::text||':'||(SELECT count(*) FROM settlement_data.swap_commands WHERE trade_id='{booked['tradeId']}' AND acknowledged_operation_id IS NULL)::text;")
     assert counts()=='1:0:0:1'
     old=identity('7',5000000)
@@ -156,8 +157,8 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(payment_policy)});")
     call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit({**profile,'operationId':str(uuid4()),'profileId':str(uuid4()),'action':'swap.payment','policyId':payment_policy['policyId']})});")
     old_payment_context=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-20',NULL);")
-    payment=dict(expectedRevision=1,expectedVersion=3,determinationId=latest,amount='100',currency=original['selection']['determination']['preview']['currency'],
-                 effectiveAt='2021-01-20T08:00:00Z',reference='Synthetic observed cash 1',reversesId=None)
+    payment={'expectedRevision': 1,'expectedVersion': 3,'determinationId': latest,'amount': '100','currency': original['selection']['determination']['preview']['currency'],
+                 'effectiveAt': '2021-01-20T08:00:00Z','reference': 'Synthetic observed cash 1','reversesId': None}
     paid_packet={**current,'action':'swap.payment','payment':payment,'context':{**current['context'],'contextId':old_payment_context,'asOf':'2021-01-20T08:00:00Z','businessDate':'2021-01-20'},
                  'expectedVersion':4,'expectedCurrentVersion':4}
     paid_result=managed(paid_packet);assert counts()=='3:1:1:4'
@@ -189,19 +190,19 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
              'context':{**current['context'],'contextId':economic_source}}
     if economic_worker is None:managed(economic_packet)
     else:economic_worker(query,manifest,path,managed,economic_packet)
-    quantity=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_gas_quantity')
+    quantity={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_gas_quantity'}
     periods=[('2021-01-01','2021-02-01'),('2021-02-01','2021-03-01')]
     def side(fixed):
         native_periods=[]
         for start,end in periods:
             terms={**(booking['fixed'] if fixed else booking['floating']),'deliveryFrom':start,'deliveryTo':end}
             terms.pop('calendarPolicy')
-            native_periods.append(dict(amount='100',fixed=terms if fixed else None,floating=None if fixed else terms))
-        return dict(calendarPolicy=all_dates_policy(observation=not fixed),basis='period_total',quantity=quantity,amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,periods=native_periods)
+            native_periods.append({'amount': '100','fixed': terms if fixed else None,'floating': None if fixed else terms})
+        return {'calendarPolicy': all_dates_policy(observation=not fixed),'basis': 'period_total','quantity': quantity,'amount': None,'allocation': None,'priceApplication': 'period_average_times_quantity_v1','power': None,'periods': native_periods}
     scheduled={**booking,'operationId':str(uuid4()),'quantity':None,'fixedCoefficient':None,'fixed':None,'floating':None,
                'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-               'scheduled':dict(implementation='whole_term_scheduled_financial_swap_v1',first=side(True),second=side(False))}
-    multi=managed(dict(snapshotId=snapshot,booking=scheduled))['LIFECYCLE_SWAP_BOOKED']
+               'scheduled':{'implementation': 'whole_term_scheduled_financial_swap_v1','first': side(True),'second': side(False)}}
+    multi=managed({'snapshotId': snapshot,'booking': scheduled})['LIFECYCLE_SWAP_BOOKED']
     profiles=[]
     for ordinal,(start,end) in enumerate(periods):
         occurrence={**profile,'operationId':str(uuid4()),'profileId':str(uuid4()),'tradeId':multi['tradeId'],'paymentOrdinal':ordinal,
@@ -210,7 +211,7 @@ def checks(query,manifest,economic_worker=None,*,schedule_only=False,cross_trade
         profiles.append(occurrence['profileId'])
     multi_source=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
     multi_binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{multi['tradeId']}',1);")
-    managed({**packet,'context':{**packet['context'],'contextId':multi_source},'target':dict(handler='financial_swap',scopeId=multi['tradeId'],bindingId=multi_binding),'profileIds':profiles})
+    managed({**packet,'context':{**packet['context'],'contextId':multi_source},'target':{'handler': 'financial_swap','scopeId': multi['tradeId'],'bindingId': multi_binding},'profileIds':profiles})
     assert query("SELECT bool_and(NOT has_function_privilege('preview_runtime',p.oid,'EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE(n.nspname,p.proname) IN(('settlement_data','determine_swap'),('security','record_swap_cash'),('security','record_swap_net'));")=='t'
     print('PASS accepted swap snapshots: old source after later corrections, same-price changed lineage, no publication or financial sequence on acknowledgement',flush=True)
     print('PASS native swap lifecycle settings: exact period ordinal/quote currency, idempotent financial configuration, stable publication and final source admission',flush=True)
@@ -236,7 +237,7 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
         frame=next(f for f in manifest['frames'] if f['at']==frame_at)
         pinned=','.join(repr(v)+'::uuid' for v in frame['observationIds'])
         pins=json.loads(query(f"SELECT jsonb_agg(jsonb_build_object('definitionRevisionId',o.definition_revision_id,'seriesId',o.series_id,'observationId',o.id,'inputUse',CASE WHEN o.role IN('final_contract_settlement','index_fixing') THEN 'frozen' ELSE 'variable' END)) FROM market_data.observations o WHERE o.catalog_id='{catalog}' AND o.id=ANY(ARRAY[{pinned}]);"))
-        members=[dict(definitionRevisionId=manifest['revisionId'],curve='base_forward',contractId=contract,ordinal=n,scope='root')
+        members=[{'definitionRevisionId': manifest['revisionId'],'curve': 'base_forward','contractId': contract,'ordinal': n,'scope': 'root'}
             for n,contract in enumerate(frame['curveContracts']['base_forward'])]
         return pins,members
     def record_close(name,frame_at,day):
@@ -245,7 +246,7 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
         return call(f"SELECT security.register_market_close('{catalog}','{manifest['revisionId']}','{uuid4()}','{name}','synthetic_swap_lifecycle_close','{day}','{day}T08:00:00Z',{lit(inputs[0])},{lit(inputs[1])});")
     pins,members=close_inputs('2021-01-15T08:00:00Z')
     close=record_close('Synthetic swap action close','2021-01-15T08:00:00Z','2021-01-15')
-    booked=managed(dict(snapshotId=snapshot,booking={**booking,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED']
+    booked=managed({'snapshotId': snapshot,'booking': {**booking,'operationId':str(uuid4())}})['LIFECYCLE_SWAP_BOOKED']
     binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{booked['tradeId']}',1);")
     automatic={**policy,'operationId':str(uuid4()),'policyId':str(uuid4()),'mode':'automatic'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{lit(automatic)});")
@@ -254,9 +255,9 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     source=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
     occurrence=call(f"SELECT security.use_market_context('{catalog}','{source}');SELECT security.use_trading_context('{catalog}','2021-01-15T08:00:00Z','2021-01-15'::date);SELECT lifecycle.swap_profile_occurrence('{catalog}','{saved['profileId']}',1);")
     from lifecycle_schedule_fixture import execute
-    claim=execute(query,manifest,call,close_id=close,target=dict(handler='financial_swap',scopeId=booked['tradeId'],bindingId=binding),
+    claim=execute(query,manifest,call,close_id=close,target={'handler': 'financial_swap','scopeId': booked['tradeId'],'bindingId': binding},
         action='swap.determine',occurrence_id=occurrence,policy_id=automatic['policyId'],policy_revision=1,execution_permission='AmendTrade',extra_permissions=[],
-        settings=dict(tradeRevision=1,optionProfileRevision=None,swapProfileId=saved['profileId'],swapProfileRevision=1,marginPolicyId=None,marginPolicyRevision=None))
+        settings={'tradeRevision': 1,'optionProfileRevision': None,'swapProfileId': saved['profileId'],'swapProfileRevision': 1,'marginPolicyId': None,'marginPolicyRevision': None})
     count,total=query(f"SELECT count(*)||'|'||min(rounded_total)::text FROM settlement_data.swap_determinations WHERE trade_id='{booked['tradeId']}';").split('|')
     from fractions import Fraction
     assert count=='1' and Fraction(total)==350
@@ -266,7 +267,7 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     from check_close_sweeps import swap_checks
     swap_checks(query,manifest,call,close=close,profile=profile,policy_id=automatic['policyId'],
         record_close=lambda day:record_close(f'Synthetic swap sweep close {day}','2021-01-31T08:00:00Z',day),
-        book_swap=lambda book:managed(dict(snapshotId=snapshot,booking={**booking,'bookId':book,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED'])
+        book_swap=lambda book:managed({'snapshotId': snapshot,'booking': {**booking,'bookId':book,'operationId':str(uuid4())}})['LIFECYCLE_SWAP_BOOKED'])
 
     # The source's explicit primary is independent of the swap's declared price
     # definition. Only a complete recorded matrix may carry its second source.
@@ -290,22 +291,22 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     query(catalogue_fixture(manifest,'https://preview.invalid',curve_sources=[other],request_id=str(uuid4()),
         expected_head=query(f"SELECT id FROM market_data.catalogue_publications WHERE catalog_id='{catalog}' ORDER BY publication_order DESC LIMIT 1;")))
     sql_session(query,manifest,'synthetic_swap_second_source','test_business','08:00',['synthetic_anchor'],['trader'],revision=other)
-    anchor_pin=dict(definitionRevisionId=other,seriesId=series,observationId=observation,inputUse='variable')
+    anchor_pin={'definitionRevisionId': other,'seriesId': series,'observationId': observation,'inputUse': 'variable'}
     anchor_contract=query(f"SELECT id FROM market_data.contracts WHERE(catalog_id,revision_id)=('{catalog}','{other}');")
-    anchor_member=dict(definitionRevisionId=other,curve='synthetic_anchor',contractId=anchor_contract,ordinal=0,scope='root')
+    anchor_member={'definitionRevisionId': other,'curve': 'synthetic_anchor','contractId': anchor_contract,'ordinal': 0,'scope': 'root'}
     def register_complete(complete):
         return call(f"SELECT security.register_market_close('{catalog}','{other}','{uuid4()}','Synthetic selected source matrix','synthetic_swap_second_source','2021-01-15','2021-01-15T08:00:00Z',"
             f"{lit([anchor_pin]+(pins if complete else []))},{lit([anchor_member]+([{**m,'scope':'retained'} for m in members] if complete else []))});")
     missing=register_complete(False)
-    second=managed(dict(snapshotId=snapshot,booking={**booking,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED']
+    second=managed({'snapshotId': snapshot,'booking': {**booking,'operationId':str(uuid4())}})['LIFECYCLE_SWAP_BOOKED']
     def configure(trade,membership=1):
         saved_period={**saved,'operationId':str(uuid4()),'profileId':str(uuid4()),'tradeId':trade['tradeId'],'membershipOrdinal':membership}
         call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit(saved_period)});")
         selected=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
         occurrence=call(f"SELECT security.use_market_context('{catalog}','{selected}');SELECT security.use_trading_context('{catalog}','2021-01-15T08:00:00Z','2021-01-15'::date);SELECT lifecycle.swap_profile_occurrence('{catalog}','{saved_period['profileId']}',1);")
-        return dict(query=query,manifest=manifest,call=call,target=dict(handler='financial_swap',scopeId=trade['tradeId'],bindingId=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{trade['tradeId']}',1);")),
-            action='swap.determine',occurrence_id=occurrence,policy_id=automatic['policyId'],policy_revision=1,execution_permission='AmendTrade',extra_permissions=[],
-            settings=dict(tradeRevision=1,optionProfileRevision=None,swapProfileId=saved_period['profileId'],swapProfileRevision=1,marginPolicyId=None,marginPolicyRevision=None))
+        return {'query': query,'manifest': manifest,'call': call,'target': {'handler': 'financial_swap','scopeId': trade['tradeId'],'bindingId': query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{trade['tradeId']}',1);")},
+            'action': 'swap.determine','occurrence_id': occurrence,'policy_id': automatic['policyId'],'policy_revision': 1,'execution_permission': 'AmendTrade','extra_permissions': [],
+            'settings': {'tradeRevision': 1,'optionProfileRevision': None,'swapProfileId': saved_period['profileId'],'swapProfileRevision': 1,'marginPolicyId': None,'marginPolicyRevision': None}}
     arguments=configure(second)
     execute(close_id=missing,expected_admission_error='lifecycle_schedule_source',**arguments)
     complete=register_complete(True)
@@ -314,15 +315,15 @@ def scheduled_checks(query,manifest,call,managed,booking,profile,policy,snapshot
     print('PASS swap task source closure: omitted independent price definition refused without enrolment; exact two-definition close executes the retained native period',flush=True)
 
     reader_context=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
-    managed(dict(snapshotId=snapshot,sourceViews=complete,bookId=booking['bookId'],context=dict(contextId=reader_context,asOf='2021-01-15T08:00:00Z',businessDate='2021-01-15',snapshotId=snapshot),target=arguments['target']))
+    managed({'snapshotId': snapshot,'sourceViews': complete,'bookId': booking['bookId'],'context': {'contextId': reader_context,'asOf': '2021-01-15T08:00:00Z','businessDate': '2021-01-15','snapshotId': snapshot},'target': arguments['target']})
 
-    quantity=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_gas_quantity')
-    def fixed(price):return dict(calendarPolicy=all_dates_policy(observation=False),basis='period_total',quantity=quantity,amount=None,allocation=None,priceApplication='period_average_times_quantity_v1',power=None,
-        periods=[dict(amount='100',fixed={**{k:v for k,v in booking['fixed'].items() if k!='calendarPolicy'},'price':price},floating=None)])
+    quantity={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_gas_quantity'}
+    def fixed(price):return {'calendarPolicy': all_dates_policy(observation=False),'basis': 'period_total','quantity': quantity,'amount': None,'allocation': None,'priceApplication': 'period_average_times_quantity_v1','power': None,
+        'periods': [{'amount': '100','fixed': {**{k:v for k,v in booking['fixed'].items() if k!='calendarPolicy'},'price':price},'floating': None}]}
     deterministic={**booking,'operationId':str(uuid4()),'quantity':None,'fixedCoefficient':None,'fixed':None,'floating':None,'swapType':'scheduled_financial_swap','firstCoefficient':'-1',
-        'scheduled':dict(implementation='whole_term_scheduled_financial_swap_v1',first=fixed('3'),second=fixed('4'))}
+        'scheduled':{'implementation': 'whole_term_scheduled_financial_swap_v1','first': fixed('3'),'second': fixed('4')}}
     before_fixed=query("SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.swap_trade_revisions;")
-    managed(dict(snapshotId=snapshot,booking=deterministic,expectedBookingError='scheduled_swap_input'))
+    managed({'snapshotId': snapshot,'booking': deterministic,'expectedBookingError': 'scheduled_swap_input'})
     assert query("SELECT count(*)::text||':'||(SELECT count(*) FROM trading.publications)::text FROM trading.swap_trade_revisions;")==before_fixed
     print('PASS fixed-only composition is explicitly unsupported by the current native swap product, with no guessed floating source or financial enrollment',flush=True)
 

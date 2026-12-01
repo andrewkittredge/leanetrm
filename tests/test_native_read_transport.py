@@ -1,7 +1,7 @@
 import json
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from native_read_transport import NativeReadTransport
@@ -9,8 +9,8 @@ from native_read_transport import NativeReadTransport
 
 class NativeReadTransportChecks(unittest.TestCase):
     def source(self,instant):
-        return dict(catalog_id='00000000-0000-0000-0000-000000000001',id='00000000-0000-0000-0000-000000000002',
-                    effective_on='2020-12-18',known_at=instant,schedule_prefix=3,system_id='synthetic',timeline=1)
+        return {'catalog_id': '00000000-0000-0000-0000-000000000001','id': '00000000-0000-0000-0000-000000000002',
+                    'effective_on': '2020-12-18','known_at': instant,'schedule_prefix': 3,'system_id': 'synthetic','timeline': 1}
 
     def test_timezone_changes_do_not_change_the_certified_instant(self):
         transport=NativeReadTransport()

@@ -1,8 +1,9 @@
 """Synthetic swap lifecycle and independent economic bridge oracles."""
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from fractions import Fraction as F
 from uuid import uuid4
-from copy import deepcopy
-from concurrent.futures import ThreadPoolExecutor
+
 from preview_client import PreviewClient
 
 TRADES={'mode':'trades','bookIds':[],'portfolioIds':[],'groupBy':[],'measures':[],'pivotConvention':None}
@@ -13,7 +14,7 @@ SETTLEMENT_VALUES={'presentValue','mark','markMinusPrice','settlement','lifecycl
 
 def held_row(c,context,trade):
     """A trade's Blotter row at the close of a swap context."""
-    report=c.call('trading/blotter',dict(context={**context,'convention':'trading_workspace_v1'},view=TRADES))
+    report=c.call('trading/blotter',{'context': {**context,'convention':'trading_workspace_v1'},'view': TRADES})
     return next(h for h in report['holdings'] if h['tradeId']==trade)
 
 
@@ -26,7 +27,7 @@ def check_settlement_keeps_facts(projected,settled,what):
 
 def check_stated_sides(c,context,trade,expected):
     """A read with no pure valuation, as a swap valued by its lifecycle has, states each membership's kind and direction (D207)."""
-    read=c.call('swaps/editor',dict(context=context,tradeId=trade,revision=None))
+    read=c.call('swaps/editor',{'context': context,'tradeId': trade,'revision': None})
     assert read['valuation'] is None and read.get('memberships')==expected,read.get('memberships')
 
 
@@ -40,8 +41,8 @@ def check_pnl_scope(c,query,body,context,at):
         effectiveAt=at,reason='Synthetic selected P&L head')
     amended['scheduled']['first']['periods'][1]['amount']='211'
     assert c.call('swaps/amend',amended)['revision']==2
-    request=dict(opening=context,closing=context,tradeIds=[selected['tradeId']],bookIds=[],
-        contractChanges='reject_contract_changes_v1',duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
+    request={'opening': context,'closing': context,'tradeIds': [selected['tradeId']],'bookIds': [],
+        'contractChanges': 'reject_contract_changes_v1','duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
     expected=c.call('swaps/settlement/pnl',request)['report']
     assert len(expected['trades'])==1 and expected['trades'][0]['tradeId']==selected['tradeId']
     assert F(expected['trades'][0]['bridge']['economicPnl'])==0
@@ -62,10 +63,10 @@ def check_pnl_scope(c,query,body,context,at):
 def run_foundation(c,query,url,body,before,after,before_at,currency):
     terms=deepcopy(body);terms['operationId']=str(uuid4())
     booked=c.call('swaps/book',terms)
-    def preview(trade,context,revision=1):return dict(context=context,tradeId=trade,expectedRevision=revision,membershipOrdinal=0,paymentOrdinal=0,
-        currency=currency,decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
-    def command(p,value,version):return dict(preview=p,operationId=str(uuid4()),expectedVersion=version,previewHash=value['previewHash'],
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None)
+    def preview(trade,context,revision=1):return {'context': context,'tradeId': trade,'expectedRevision': revision,'membershipOrdinal': 0,'paymentOrdinal': 0,
+        'currency': currency,'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
+    def command(p,value,version):return {'preview': p,'operationId': str(uuid4()),'expectedVersion': version,'previewHash': value['previewHash'],
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1','correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': None}
     p=preview(booked['tradeId'],before);original=c.call('swaps/settlement/preview',p)
     accepted=c.call('swaps/settlement/determine',command(p,original,0))
     amendment={**terms,'operationId':str(uuid4()),'tradeId':booked['tradeId'],'expectedRevision':1,'effectiveAt':before_at,'reason':'Synthetic unchanged January continuity'}
@@ -77,12 +78,12 @@ def run_foundation(c,query,url,body,before,after,before_at,currency):
     rewrite=deepcopy(amendment);rewrite.update(operationId=str(uuid4()),expectedRevision=2)
     rewrite['scheduled']['first']['periods'][0]['amount']='101'
     c.call('swaps/amend',rewrite,expected=422)
-    c.call('swaps/editor',dict(context=before,tradeId=booked['tradeId'],revision=1),expected=422)
+    c.call('swaps/editor',{'context': before,'tradeId': booked['tradeId'],'revision': 1},expected=422)
     if query:
         assert query(f"SELECT max(revision) FROM trading.swap_trade_revisions WHERE trade_id='{booked['tradeId']}';").strip()=='2'
         query(f"DO $$BEGIN UPDATE settlement_data.swap_determinations SET rounded_total=0 WHERE id='{accepted['determinationId']}';RAISE EXCEPTION 'Expected immutable determination';EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END$$;")
-    bridge=dict(opening={**before,'knowledgeMode':'retained','contextId':original['context']['contextId']},closing=before,
-        tradeIds=[booked['tradeId']],bookIds=[],contractChanges='reject_contract_changes_v1',duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
+    bridge={'opening': {**before,'knowledgeMode':'retained','contextId':original['context']['contextId']},'closing': before,
+        'tradeIds': [booked['tradeId']],'bookIds': [],'contractChanges': 'reject_contract_changes_v1','duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
     c.call('swaps/settlement/pnl',bridge,expected=422)
     changed=c.call('swaps/settlement/pnl',{**bridge,'contractChanges':'closing_context_contract_changes_v1'})['report']
     row=changed['trades'][0]
@@ -97,7 +98,7 @@ def run_foundation(c,query,url,body,before,after,before_at,currency):
     c.call('swaps/settlement/pnl',{**bridge,'opening':before,'tradeIds':[booked['tradeId'],str(uuid4())]},expected=422)
     c.call('swaps/settlement/pnl',{**bridge,'opening':after,'closing':before},expected=422)
     concurrent=deepcopy(terms);concurrent['operationId']=str(uuid4());other=c.call('swaps/book',concurrent)
-    selected=preview(other['tradeId'],after);value=c.call('swaps/settlement/preview',selected)
+    selected=preview(other['tradeId'],after);c.call('swaps/settlement/preview',selected)
     clients=[c.with_client(PreviewClient(url)),c.with_client(PreviewClient(url))]
     after_at=next(f['at'] for f in c.call('workspace')['frames'] if f['id']==after['snapshotId'])
     attempts=[]
@@ -124,22 +125,22 @@ def run_foundation(c,query,url,body,before,after,before_at,currency):
 def run_lifecycle(c, workspace, context, trade, currency):
     frames={f['at'][:19]:f for f in workspace['frames']}
     def at(day):return {**context,'snapshotId':frames[day]['id']}
-    def inspect(selected):return c.call('swaps/settlement/inspect',dict(context=selected,tradeId=trade,revision=None,
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1'))
-    def preview(selected,slot):return dict(context=selected,tradeId=trade,expectedRevision=1,membershipOrdinal=slot,paymentOrdinal=0,
-        currency=currency,decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    def inspect(selected):return c.call('swaps/settlement/inspect',{'context': selected,'tradeId': trade,'revision': None,
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})
+    def preview(selected,slot):return {'context': selected,'tradeId': trade,'expectedRevision': 1,'membershipOrdinal': slot,'paymentOrdinal': 0,
+        'currency': currency,'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     def determine(selected,slot,version,due=None):
         p=preview(selected,slot);value=c.call('swaps/settlement/preview',p)
-        return dict(preview=p,operationId=str(uuid4()),expectedVersion=version,previewHash=value['previewHash'],
-            duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',
-            correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=due)
+        return {'preview': p,'operationId': str(uuid4()),'expectedVersion': version,'previewHash': value['previewHash'],
+            'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1',
+            'correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': due}
     def cash(selected,determination,amount,version):
-        return c.call('swaps/settlement/payment',dict(context=selected,tradeId=trade,operationId=str(uuid4()),
-            expectedRevision=1,expectedVersion=version,determinationId=determination,amount=amount,currency=currency,
-            effectiveAt=frames[next(k for k,v in frames.items() if v['id']==selected['snapshotId'])]['at'],
-            reference=f'Synthetic contractual cash {determination}',reversesId=None))
+        return c.call('swaps/settlement/payment',{'context': selected,'tradeId': trade,'operationId': str(uuid4()),
+            'expectedRevision': 1,'expectedVersion': version,'determinationId': determination,'amount': amount,'currency': currency,
+            'effectiveAt': frames[next(k for k,v in frames.items() if v['id']==selected['snapshotId'])]['at'],
+            'reference': f'Synthetic contractual cash {determination}','reversesId': None})
     january=at('2021-01-15T08:00:00')
-    first=inspect(january)
+    inspect(january)
     projected=held_row(c,january,trade)
     fixed=c.call('swaps/settlement/determine',determine(january,0,0))
     floating=c.call('swaps/settlement/determine',determine(january,1,1))
@@ -165,7 +166,7 @@ def run_lifecycle(c, workspace, context, trade, currency):
     original_pin=c.call('swaps/settlement/preview',preview(due_context,1))['calculation']['prices'][0]['lineage'][0]['id']
     correction_context=at('2021-03-19T08:00:00')
     c.call('profile',{'profile':'editor'})
-    corrected=c.call('corrections',dict(snapshotId=correction_context['snapshotId'],observationId=original_pin,value='3.7'))
+    corrected=c.call('corrections',{'snapshotId': correction_context['snapshotId'],'observationId': original_pin,'value': '3.7'})
     c.call('profile',{'profile':'trader'})
     correction_context={**correction_context,'snapshotId':corrected['frame']['id']}
     # A revised fixing does not reprice the already determined original balance.
@@ -189,8 +190,8 @@ def run_lifecycle(c, workspace, context, trade, currency):
     old={**due_context,'knowledgeMode':'retained','contextId':paid['context']['contextId']}
     replay=inspect(old)
     assert replay['valuation']==paid['valuation'] and replay['settlement']==paid['settlement']
-    report=c.call('swaps/settlement/pnl',dict(opening=old,closing=correction_context,tradeIds=[trade],bookIds=[],
-        contractChanges='reject_contract_changes_v1',duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1'))['report']
+    report=c.call('swaps/settlement/pnl',{'opening': old,'closing': correction_context,'tradeIds': [trade],'bookIds': [],
+        'contractChanges': 'reject_contract_changes_v1','duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})['report']
     bridge=report['trades'][0]['bridge']
     assert F(bridge['economicPnl'])==F(bridge['remainingValueMovement'])+F(bridge['netCashMovement'])==20
     assert F(bridge['economicPnl'])==F(bridge['realizedTransfer'])+F(bridge['unrealizedMovement'])
@@ -205,17 +206,17 @@ def run_lifecycle(c, workspace, context, trade, currency):
 
 def run_late_cash(c,monthly_body,opening_context,closing_context,currency,opening_at):
     body={**monthly_body,'operationId':str(uuid4())};booked=c.call('swaps/book',body)
-    preview=dict(context=opening_context,tradeId=booked['tradeId'],expectedRevision=1,membershipOrdinal=0,paymentOrdinal=0,
-        currency=currency,decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    preview={'context': opening_context,'tradeId': booked['tradeId'],'expectedRevision': 1,'membershipOrdinal': 0,'paymentOrdinal': 0,
+        'currency': currency,'decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     calculated=c.call('swaps/settlement/preview',preview)
-    original=c.call('swaps/settlement/determine',dict(preview=preview,operationId=str(uuid4()),expectedVersion=0,previewHash=calculated['previewHash'],
-        duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1',correctionPolicy='swap_explicit_correction_due_v1',correctionDueAt=None))
-    inspection=dict(context=opening_context,tradeId=booked['tradeId'],revision=None,duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
+    original=c.call('swaps/settlement/determine',{'preview': preview,'operationId': str(uuid4()),'expectedVersion': 0,'previewHash': calculated['previewHash'],
+        'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1','correctionPolicy': 'swap_explicit_correction_due_v1','correctionDueAt': None})
+    inspection={'context': opening_context,'tradeId': booked['tradeId'],'revision': None,'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
     opening=c.call('swaps/settlement/inspect',inspection)
-    c.call('swaps/settlement/payment',dict(context=closing_context,tradeId=booked['tradeId'],operationId=str(uuid4()),expectedRevision=1,expectedVersion=1,
-        determinationId=original['determinationId'],amount='-100',currency=currency,effectiveAt=opening_at,reference='Synthetic late-recorded contractual cash',reversesId=None))
-    report=c.call('swaps/settlement/pnl',dict(opening={**opening_context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},closing=closing_context,
-        tradeIds=[booked['tradeId']],bookIds=[],contractChanges='reject_contract_changes_v1',duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1'))['report']
+    c.call('swaps/settlement/payment',{'context': closing_context,'tradeId': booked['tradeId'],'operationId': str(uuid4()),'expectedRevision': 1,'expectedVersion': 1,
+        'determinationId': original['determinationId'],'amount': '-100','currency': currency,'effectiveAt': opening_at,'reference': 'Synthetic late-recorded contractual cash','reversesId': None})
+    report=c.call('swaps/settlement/pnl',{'opening': {**opening_context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},'closing': closing_context,
+        'tradeIds': [booked['tradeId']],'bookIds': [],'contractChanges': 'reject_contract_changes_v1','duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'})['report']
     bridge=report['trades'][0]['bridge']
     assert bridge['economicPnl']=='0' and bridge['periodCashReceived']=='0' and bridge['priorCashKnowledgeAdjustment']=='-100'
     assert bridge['remainingValueMovement']=='100' and bridge['netCashMovement']=='-100'
@@ -230,14 +231,14 @@ def run_future_boundary(c,body,before,after):
     first['periods'][0]['fixed']['paymentSchedule']['days']=90
     floating=second['periods'][0]['floating'];floating['deliveryFrom']='2021-03-01';floating['deliveryTo']='2021-04-01'
     trade=c.call('swaps/book',terms)['tradeId']
-    inspection=dict(context=before,tradeId=trade,revision=None,duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
+    inspection={'context': before,'tradeId': trade,'revision': None,'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
     initial=c.call('swaps/settlement/inspect',inspection)
     amendment={**terms,**after,'operationId':str(uuid4()),'tradeId':trade,'expectedRevision':1,'effectiveAt':next(f['at'] for f in c.call('workspace')['frames'] if f['id']==after['snapshotId']),'reason':'Synthetic completed fixed period boundary'}
     amendment['scheduled']=deepcopy(terms['scheduled']);amendment['scheduled']['first']['periods'][0]['fixed']['price']='4'
     refusal=c.call('swaps/amend',amendment,expected=422)
     assert refusal['code']=='swap_amendment_locked' and 'January 2021 has been delivered' in refusal['message'],refusal
-    unchanged=c.call('swaps/settlement/pnl',dict(opening={**before,'knowledgeMode':'retained','contextId':initial['context']['contextId']},closing=after,
-        tradeIds=[trade],bookIds=[],contractChanges='closing_context_contract_changes_v1',duePolicy=inspection['duePolicy'],recognitionPolicy=inspection['recognitionPolicy']))['report']['trades'][0]['bridge']
+    unchanged=c.call('swaps/settlement/pnl',{'opening': {**before,'knowledgeMode':'retained','contextId':initial['context']['contextId']},'closing': after,
+        'tradeIds': [trade],'bookIds': [],'contractChanges': 'closing_context_contract_changes_v1','duePolicy': inspection['duePolicy'],'recognitionPolicy': inspection['recognitionPolicy']})['report']['trades'][0]['bridge']
     assert F(unchanged['contractualAmendment'])==0
     print('PASS a completed undetermined fixed period cannot be rewritten at booking, with independent later floating delivery, and its bridge states no amendment')
 
@@ -248,14 +249,14 @@ def run_cross_market_bridge(c,legacy,context):
     terms=deepcopy(legacy);terms.update(operationId=str(uuid4()),definitionRevisionId=source['definitionRevisionId'])
     terms['floating'].update(curve='daily_gas',index=source['index'],resetFrequency='daily',averagingMethod='arithmetic')
     trade=c.call('swaps/book',terms)['tradeId']
-    inspection=dict(context=context,tradeId=trade,revision=None,duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1')
+    inspection={'context': context,'tradeId': trade,'revision': None,'duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'}
     opening=c.call('swaps/settlement/inspect',inspection)
     assert F(opening['valuation']['remainingValue'])==16
     amendment={**deepcopy(legacy),'operationId':str(uuid4()),'tradeId':trade,'expectedRevision':1,
         'effectiveAt':next(f['at'] for f in c.call('workspace')['frames'] if f['id']==context['snapshotId']),'reason':'Synthetic supplemental to primary market amendment'}
     c.call('swaps/amend',amendment)
-    report=c.call('swaps/settlement/pnl',dict(opening={**context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},closing=context,
-        tradeIds=[trade],bookIds=[],contractChanges='closing_context_contract_changes_v1',duePolicy=inspection['duePolicy'],recognitionPolicy=inspection['recognitionPolicy']))['report']['trades'][0]['bridge']
+    report=c.call('swaps/settlement/pnl',{'opening': {**context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},'closing': context,
+        'tradeIds': [trade],'bookIds': [],'contractChanges': 'closing_context_contract_changes_v1','duePolicy': inspection['duePolicy'],'recognitionPolicy': inspection['recognitionPolicy']})['report']['trades'][0]['bridge']
     assert F(report['contractualAmendment'])==-6 and F(report['continuingEconomics'])==0 and F(report['economicPnl'])==-6
     print('PASS closing-context amendment resolves supplemental prior and primary revised markets independently with a -6 cash oracle')
 
@@ -275,6 +276,6 @@ def run_newtrade_basis_refusal(c,body,context):
             if period['fixed']:period['fixed'].update(price='40',currency=source['currencyCode'])
             else:period['floating'].update(curve=source['curve'],index=source['index'],currency=source['currencyCode'],resetFrequency='daily',averagingMethod='arithmetic')
     c.call('swaps/amend',amendment)
-    c.call('swaps/settlement/pnl',dict(opening={**context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},closing=context,
-        tradeIds=[trade],bookIds=[],contractChanges='closing_context_contract_changes_v1',duePolicy='swap_due_nominal_v1',recognitionPolicy='swap_completed_period_trading_pnl_v1'),expected=422)
+    c.call('swaps/settlement/pnl',{'opening': {**context,'knowledgeMode':'retained','contextId':opening['context']['contextId']},'closing': context,
+        'tradeIds': [trade],'bookIds': [],'contractChanges': 'closing_context_contract_changes_v1','duePolicy': 'swap_due_nominal_v1','recognitionPolicy': 'swap_completed_period_trading_pnl_v1'},expected=422)
     print('PASS newly visible amended trade refuses an intervening exact currency/quantity-basis transformation')

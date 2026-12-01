@@ -37,7 +37,7 @@ def run_checks(query, manifest, receipt):
     expected=doc(receipt)
     query(prefix+enter+f"DO $$ BEGIN IF {call} IS DISTINCT FROM {expected} THEN RAISE EXCEPTION 'receipt_changed';END IF;END$$;RESET SESSION AUTHORIZATION;DO $$BEGIN IF (SELECT request::text FROM trading.swap_trade_revisions WHERE operation_id='{operation}') IS DISTINCT FROM ({doc(admitted)})::text THEN RAISE EXCEPTION 'receipt_request_rewritten';END IF;END$$;ROLLBACK;")
     # Remove current pricing-reference authority without changing trade access.
-    revoke=f"DELETE FROM security.role_permissions WHERE permission='ReadMarketData';"
+    revoke="DELETE FROM security.role_permissions WHERE permission='ReadMarketData';"
     query(prefix+revoke+enter+f"DO $$ BEGIN PERFORM {call};RAISE EXCEPTION 'receipt_authority_bypassed';EXCEPTION WHEN insufficient_privilege THEN NULL;END$$;ROLLBACK;")
     assert json.loads(query(f"SELECT request::text FROM trading.swap_trade_revisions WHERE operation_id='{operation}';"))==original
     print('PASS committed observation receipt: original pre-policy request and outcome survive without regeneration; revoked current authority refuses; stored bytes remain exact',flush=True)

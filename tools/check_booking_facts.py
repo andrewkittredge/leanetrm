@@ -1,21 +1,22 @@
 """Server booking facts are immutable across retries and financial amendments."""
-from synthetic_side_calendars import all_dates_policy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import trade_booking, futures_brokers, futures_brokers_sql
+from preview_fixture import futures_brokers, futures_brokers_sql, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url,query=None,manifest=None,client=None,administrator=None):
-    c=client or PreviewClient(url);c.bootstrap();profile=c.call('profile',{'profile':'trader'})
+    c=client or PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     w=c.call('workspace');frame=next(f for f in w['frames'] if f['at'].startswith('2020-12-18'))
     context={'snapshotId':frame['id'],'convention':'contract_lot_execution_pnl_v2','knowledgeMode':'current'}
     catalog=c.call('futures/catalog',context);contract=catalog['contracts'][0]
     parties={k:v for k,v in trade_booking().items() if k!='tradeDate'}
     body={**context,**parties,**futures_brokers(parties),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'curve':contract['curve'],'contractId':contract['id'],'definitionRevisionId':contract['definitionRevisionId'],'lots':'2','executionPrice':'3','memo':'Synthetic automatic booking facts'}
-    before=datetime.now(timezone.utc);result=c.call('futures/book',body);after=datetime.now(timezone.utc)
+    before=datetime.now(UTC);result=c.call('futures/book',body);after=datetime.now(UTC)
     state=c.call('futures/editor',{'context':context,'tradeId':result['tradeId'],'revision':None})['state']
-    executed=datetime.fromisoformat(state['executedAt'].replace('Z','+00:00'))
+    executed=datetime.fromisoformat(state['executedAt'])
     assert before<=executed<=after
     assert state['booking']['tradeDate']==executed.date().isoformat()
     assert state['traderId']==catalog['bookingActor']['id'] and state['trader']==catalog['bookingActor']['name']
@@ -40,7 +41,7 @@ def run_checks(url,query=None,manifest=None,client=None,administrator=None):
           'floating':{'calendarPolicy': all_dates_policy(observation=True), 'spread': '0', 'settlement': {'mode': 'curve_target', 'index': None, 'projectionPolicy': None}, 'curve':index['curve'],'index':index['index'],'currency':index['currencyCode'],'deliveryFrom':'2021-01-01','deliveryTo':'2021-02-01','paymentSchedule':rule,'resetFrequency':'monthly','averagingMethod':'none'}}
     c.call('swaps/preview',swap);swap_result=c.call('swaps/book',swap)
     swap_state=c.call('swaps/editor',{'context':swap_context,'tradeId':swap_result['tradeId'],'revision':None})['state']
-    assert swap_state['traderId']==state['traderId'] and swap_state['booking']['tradeDate']==datetime.fromisoformat(swap_state['executedAt'].replace('Z','+00:00')).date().isoformat()
+    assert swap_state['traderId']==state['traderId'] and swap_state['booking']['tradeDate']==datetime.fromisoformat(swap_state['executedAt']).date().isoformat()
     for patch in [{'executedAt':'2020-12-18T15:00:00Z'},{'tradeDate':'2020-12-18'},{'traderId':str(uuid4())}]:
         assert c.call('swaps/book',{**swap,'operationId':str(uuid4()),**patch},expected=422)['code']=='trade_booking_read_only'
     assert swap_result==c.call('swaps/book',swap)

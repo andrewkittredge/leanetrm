@@ -1,17 +1,16 @@
 """Source-known accepted gas projection in an owned native fixture."""
 import json
 import os
-from decimal import Decimal
-from pathlib import Path
 import shutil
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_gas_owned_holdings import checks as owned_checks
 from check_gas_cashout_projection import upgrade_checks as cashout_upgrade
+from check_gas_owned_holdings import checks as owned_checks
+from check_reference_editing import main
 from owned_process import stop_owned_groups
-
 
 SIGNATURES=('security.configure_gas_owned_projection(uuid,uuid,text,uuid,jsonb,timestamptz,uuid,boolean)',
     'trading.require_gas_cashout_projection(uuid,uuid,jsonb,uuid,timestamptz)')
@@ -53,8 +52,8 @@ def accepted_checks(query,manifest,fixture):
     for signature in SIGNATURES:
         assert before[signature]==query(f"SELECT oid FROM pg_proc WHERE oid='{signature}'::regprocedure;"),'Upgrade replaced native operation identity'
     source=call(f"SELECT security.resolve_operation_context('{catalog}','{f['at'][:10]}',NULL);")
-    body=dict(profileId=str(uuid4()),expectedRevision=0,implementation='gas_accepted_quantity_lifecycle_projection_v3',
-        quantityDisposition='retain_quantity_obligations_v1',effectiveAt=f['at'],performances=[],cashouts=[])
+    body={'profileId': str(uuid4()),'expectedRevision': 0,'implementation': 'gas_accepted_quantity_lifecycle_projection_v3',
+        'quantityDisposition': 'retain_quantity_obligations_v1','effectiveAt': f['at'],'performances': [],'cashouts': []}
     def configure(selected,operation=None,context=None,account=None):
         current=context or call(f"SELECT security.resolve_operation_context('{catalog}','{f['at'][:10]}',NULL);")
         literal="'"+json.dumps(selected).replace("'","''")+"'::jsonb"
@@ -94,9 +93,9 @@ def accepted_checks(query,manifest,fixture):
         literal="'"+json.dumps(selected).replace("'","''")+"'::jsonb";policy_sql='NULL' if policy is None else "'"+policy+"'"
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account or f['accountId']}',{literal},'{asof}',"
             f"'{context}',{policy_sql},{revision or 'NULL'},false)::text;"))
-    evidence=native('evidence',dict(sourceKey='synthetic_accepted_projection_loss',kind='physical_loss',quantity='0.125',occurredAt=future,
-        evidence='Synthetic source-known physical loss before the next close',expectedRevision=0))
-    native('loss',dict(lotId=lots[0],evidenceId=evidence['id'],quantity='0.125',reservationId=None,effectiveAt=future),binding['policy'],binding['revision'])
+    evidence=native('evidence',{'sourceKey': 'synthetic_accepted_projection_loss','kind': 'physical_loss','quantity': '0.125','occurredAt': future,
+        'evidence': 'Synthetic source-known physical loss before the next close','expectedRevision': 0})
+    native('loss',{'lotId': lots[0],'evidenceId': evidence['id'],'quantity': '0.125','reservationId': None,'effectiveAt': future},binding['policy'],binding['revision'])
     # Establish exact worker rights before capture/submission pins the epoch.
     from check_risk_jobs_db import provision_worker
     login='synthetic_accepted_gas_worker';provision_worker(query,manifest,login);role=str(uuid4())
@@ -109,7 +108,7 @@ def accepted_checks(query,manifest,fixture):
     # positive historical move is .2, so its loss is 3.025 plus actual lost gas.
     target=Path(f['host'])/'gas-accepted-projection.json'
     target.write_text(json.dumps({**f,'profileId':body['profileId'],
-        'profiles':[dict(accountId=f['accountId'],profileId=body['profileId'],revision=1)],'futureOwnerIds':[],
+        'profiles':[{'accountId': f['accountId'],'profileId': body['profileId'],'revision': 1}],'futureOwnerIds':[],
         'contextId':call(f"SELECT security.resolve_operation_context('{catalog}','{f['at'][:10]}',NULL);"),
         'expectedEconomicPnl':str(-Decimal('.125')*mark*multiplier),
         'expectedHistoricalVar':str((Decimal('.125')*mark+Decimal('3.025'))*multiplier)}));target.chmod(0o600)
@@ -119,24 +118,24 @@ def accepted_checks(query,manifest,fixture):
         return json.loads(query("SELECT jsonb_build_object('policy',policy_id,'revision',policy_revision)::text FROM trading.gas_owned_action_bindings b "
             f"WHERE(b.catalog_id,b.account_id,b.action)=('{catalog}','{account}','{action}') AND NOT EXISTS(SELECT 1 FROM trading.gas_owned_action_bindings n "
             "WHERE(n.catalog_id,n.account_id,n.action)=(b.catalog_id,b.account_id,b.action) AND n.revision>b.revision);"))
-    statement=native('evidence',dict(sourceKey='synthetic_partial_operator_projection',kind='operator_statement',quantity='6',occurredAt=f['at'],
-        evidence='Synthetic accepted operator claim',expectedRevision=0),account=operator,asof=f['at'])
+    statement=native('evidence',{'sourceKey': 'synthetic_partial_operator_projection','kind': 'operator_statement','quantity': '6','occurredAt': f['at'],
+        'evidence': 'Synthetic accepted operator claim','expectedRevision': 0},account=operator,asof=f['at'])
     record=action_binding(operator,'gas.operator.record')
-    claim=native('operator_claim',dict(evidenceId=statement['id'],quantity='6',effectiveAt=f['at'],dueAt=future,
-        carrying='nominal_mark_v1',settlementMode='return_quantity_v1',cashout=None),record['policy'],record['revision'],operator,f['at'])
-    title=native('evidence',dict(sourceKey='synthetic_partial_operator_receipt',kind='title_receipt',quantity='2',occurredAt=future,
-        evidence='Synthetic actual partial title receipt',expectedRevision=0))
+    claim=native('operator_claim',{'evidenceId': statement['id'],'quantity': '6','effectiveAt': f['at'],'dueAt': future,
+        'carrying': 'nominal_mark_v1','settlementMode': 'return_quantity_v1','cashout': None},record['policy'],record['revision'],operator,f['at'])
+    title=native('evidence',{'sourceKey': 'synthetic_partial_operator_receipt','kind': 'title_receipt','quantity': '2','occurredAt': future,
+        'evidence': 'Synthetic actual partial title receipt','expectedRevision': 0})
     settlement=action_binding(operator,'gas.operator.settle')
-    native('operator_settle',dict(positionId=claim['id'],quantity='2',ownedAccountId=f['accountId'],lotId=None,reservationId=None,
-        evidenceId=title['id'],effectiveAt=future,availableAt=future,sourceObservationId=None),settlement['policy'],settlement['revision'],operator)
+    native('operator_settle',{'positionId': claim['id'],'quantity': '2','ownedAccountId': f['accountId'],'lotId': None,'reservationId': None,
+        'evidenceId': title['id'],'effectiveAt': future,'availableAt': future,'sourceObservationId': None},settlement['policy'],settlement['revision'],operator)
     receipt=query(f"SELECT receipt_lot_id FROM trading.gas_owned_claim_settlements WHERE(catalog_id,position_id)=('{catalog}','{claim['id']}');")
     partial={**body,'profileId':str(uuid4()),'quantityDisposition':'perform_full_quantity_at_contractual_due_v1',
-        'performances':[dict(positionId=claim['id'],quantity='4',destinationAccountId=f['accountId'],inventoryDefinitionRevisionId=manifest['revisionId'],
-            inventoryCurve='future',inventoryContractId=f['contractId'],availability='available_at_projected_title_v1',supply=[])]}
+        'performances':[{'positionId': claim['id'],'quantity': '4','destinationAccountId': f['accountId'],'inventoryDefinitionRevisionId': manifest['revisionId'],
+            'inventoryCurve': 'future','inventoryContractId': f['contractId'],'availability': 'available_at_projected_title_v1','supply': []}]}
     configure(partial,account=operator)
     target=Path(f['host'])/'gas-accepted-partial-projection.json'
     target.write_text(json.dumps({**f,'profileId':body['profileId'],
-        'profiles':[dict(accountId=f['accountId'],profileId=body['profileId'],revision=1),dict(accountId=operator,profileId=partial['profileId'],revision=1)],
+        'profiles':[{'accountId': f['accountId'],'profileId': body['profileId'],'revision': 1},{'accountId': operator,'profileId': partial['profileId'],'revision': 1}],
         'futureOwnerIds':[receipt],'contextId':call(f"SELECT security.resolve_operation_context('{catalog}','{f['at'][:10]}',NULL);"),
         'expectedEconomicPnl':str(-Decimal('.125')*mark*multiplier),
         'expectedHistoricalVar':str((Decimal('.125')*mark+Decimal('1.825'))*multiplier)}));target.chmod(0o600)
@@ -152,7 +151,7 @@ def qualify(query,target):
     print(managed.stdout.strip(),flush=True)
     frozen=Path(f['host'])/(target.stem+'-worker-binaries');shutil.copytree(root/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     connection=Path(f['host'])/'accepted-worker-connection';connection.write_text(f'Host={f["host"]};Port=55439;Database=postgres;Username=synthetic_accepted_gas_worker;SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2');connection.chmod(0o600)
-    config=Path(f['host'])/'accepted-worker.json';config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)));config.chmod(0o600)
+    config=Path(f['host'])/'accepted-worker.json';config.write_text(json.dumps({'connectionFile': str(connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 60}));config.chmod(0o600)
     environment={k:v for k,v in os.environ.items() if not k.startswith(('PG','OPENETRM_','ASPNETCORE_','DOTNET_'))};environment['OPENETRM_RISK_WORKER_CONFIG']=str(config)
     jobs=json.loads(target.with_suffix('.economic-worker.json').read_text())['jobs'];assert len(jobs)==2
     for saved in jobs:

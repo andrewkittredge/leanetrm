@@ -1,13 +1,13 @@
 """Qualify explicit economic cash funding and exact native input custody."""
-from copy import deepcopy
-from decimal import Decimal,localcontext,ROUND_HALF_EVEN
-from fractions import Fraction
 import json
+from copy import deepcopy
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from fractions import Fraction
 from uuid import uuid4
 
 from assistant_context import migration_body
-from check_reference_editing import main
 from check_lifecycle_future_worker import fixture
+from check_reference_editing import main
 from native_read_transport import select_owned_inputs
 
 
@@ -15,16 +15,16 @@ def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
 
 
 def request():
-    return dict(context=dict(snapshotId=str(uuid4())),bumps=[],stress=[],detail='holdings',economic=dict(
-        projection=dict(implementation='native_portfolio_economic_lifecycle_v2',session='synthetic_cash_session',sessionVersion=1,
-            horizonPolicy='source_known_effective_session_schedule_v1',rateTimingPolicy='linear_utc_day_discount_ratio_v1',
-            eventMarketPolicy='selected_contract_projection_curves_v1',gasOwned=[],cashAccumulationSelections=[],
-            policy=dict(implementation='economic_lifecycle_projection_v1',pricePath='shock_then_hold_native_quotes_v1',
-                cashDisposition='project_scheduled_cash_paid_at_due_v1',cashAccumulation='nominal_currency_cash_v1',
-                numericalPolicy='exact_residual_plus_horizon_cash_less_opening_v1',nonPriceInputs='captured_rates_and_volatility_held_v1',
-                inputExpiry='declared_curve_expiry_policy_v1',physicalDelivery='retain_generated_delivery_until_observed_performance_v1')),
-        policy=dict(implementation='economic_lifecycle_no_variable_factors_v1',confidence='0.99',quantilePolicy='empirical_inverse_cdf_v1',
-            tailPolicy='signed_upper_loss_fractional_mass_uniform_ties_v1'),history=None,simulation=None,factors=[]))
+    return {"context": {"snapshotId": str(uuid4())},"bumps": [],"stress": [],"detail": 'holdings',"economic": {
+        "projection": {"implementation": 'native_portfolio_economic_lifecycle_v2',"session": 'synthetic_cash_session',"sessionVersion": 1,
+            "horizonPolicy": 'source_known_effective_session_schedule_v1',"rateTimingPolicy": 'linear_utc_day_discount_ratio_v1',
+            "eventMarketPolicy": 'selected_contract_projection_curves_v1',"gasOwned": [],"cashAccumulationSelections": [],
+            "policy": {"implementation": 'economic_lifecycle_projection_v1',"pricePath": 'shock_then_hold_native_quotes_v1',
+                "cashDisposition": 'project_scheduled_cash_paid_at_due_v1',"cashAccumulation": 'nominal_currency_cash_v1',
+                "numericalPolicy": 'exact_residual_plus_horizon_cash_less_opening_v1',"nonPriceInputs": 'captured_rates_and_volatility_held_v1',
+                "inputExpiry": 'declared_curve_expiry_policy_v1',"physicalDelivery": 'retain_generated_delivery_until_observed_performance_v1'}},
+        "policy": {"implementation": 'economic_lifecycle_no_variable_factors_v1',"confidence": '0.99',"quantilePolicy": 'empirical_inverse_cdf_v1',
+            "tailPolicy": 'signed_upper_loss_fractional_mass_uniform_ties_v1'},"history": None,"simulation": None,"factors": []}}
 
 
 def before_migration(query,migration):
@@ -84,8 +84,8 @@ def checks(query,manifest):
 def custody_checks(query,manifest,jobs):
     original=json.loads(query(f"SELECT to_jsonb(j)FROM risk.jobs j WHERE id='{jobs[0]['id']}';"))
     catalog,tenant,workspace=(manifest[k]for k in('catalogId','tenantId','workspaceId'))
-    inputs=select_owned_inputs(catalog,dict(id=original['context_id'],effective_on=original['input_business_on'],
-        known_at=original['input_known_at'],system_id=original['input_system_id'],timeline=original['input_timeline']))
+    inputs=select_owned_inputs(catalog,{"id": original['context_id'],"effective_on": original['input_business_on'],
+        "known_at": original['input_known_at'],"system_id": original['input_system_id'],"timeline": original['input_timeline']})
     def runtime(sql):
         token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{tenant}','{workspace}',NULL,'preview_runtime',60);")
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');"+inputs+
@@ -132,7 +132,7 @@ def custody_checks(query,manifest,jobs):
 
 
 def funding_source(query,manifest,frame):
-    from rate_curve_fixture import admitted_curve,discount_default,by_schema
+    from rate_curve_fixture import admitted_curve, by_schema, discount_default
     from seed_fixture_market import load_market
     catalog,reference,revision=(manifest[k]for k in('catalogId','referenceCatalogId','referenceRevisionId'))
     funding=str(uuid4());snapshot=str(uuid4());mapping=str(uuid4());observation=str(uuid4());code='synthetic_cash_funding'
@@ -156,10 +156,10 @@ def funding_source(query,manifest,frame):
     selected=json.loads(query(f"SELECT jsonb_build_object('currency',jsonb_build_object('revision',jsonb_build_object('catalogId','{reference}','revisionId','{revision}'),'code','usd'),"
         f"'snapshotId','{snapshot}','curve',jsonb_build_object('revision',jsonb_build_object('catalogId',catalog_id,'revisionId',revision_id),'code',code),"
         f"'mappingId','{mapping}','definitionId',definition_id,'definitionVersion',definition_version)FROM market_data.rate_curves WHERE(catalog_id,revision_id,code)=('{catalog}','{funding}','{code}');"))
-    def source(rev):return dict(definitionRevisionId=rev,referenceCatalogId=reference,referenceRevisionId=revision)
-    matrix={manifest['revisionId']:dict(source=source(manifest['revisionId']),observationIds=frame['observationIds'],frozenObservationIds=[],rootCurves=['future'],
-                curveContracts={'future':['50000000-0000-0000-0000-000000000001']}),
-            funding:dict(source=source(funding),observationIds=[observation],frozenObservationIds=[],rootCurves=[],curveContracts={})}
+    def source(rev):return {"definitionRevisionId": rev,"referenceCatalogId": reference,"referenceRevisionId": revision}
+    matrix={manifest['revisionId']:{"source": source(manifest['revisionId']),"observationIds": frame['observationIds'],"frozenObservationIds": [],"rootCurves": ['future'],
+                "curveContracts": {'future':['50000000-0000-0000-0000-000000000001']}},
+            funding:{"source": source(funding),"observationIds": [observation],"frozenObservationIds": [],"rootCurves": [],"curveContracts": {}}}
     price=query(f"SELECT o.value FROM market_data.observations o JOIN market_data.series s ON(s.catalog_id,s.revision_id,s.id)=(o.catalog_id,o.definition_revision_id,o.series_id)"
         f" WHERE o.id IN({','.join(chr(39)+p+chr(39)for p in frame['observationIds'])}) AND s.contract_id='50000000-0000-0000-0000-000000000001' AND s.quote_code='test_gas_outright' AND o.role='daily_settlement';")
     assert len(price.splitlines())==1
@@ -175,7 +175,7 @@ def funding_source(query,manifest,frame):
         horizon=((d[3]+2*d[4])/3/opening).quantize(unit,rounding=ROUND_HALF_EVEN)
         cash=((Decimal(price)-Decimal('2.8'))*80).quantize(Decimal('0.01'),rounding=ROUND_HALF_EVEN)
         oracle=Fraction(cash)*Fraction(due)/Fraction(horizon)
-    return dict(snapshotId=snapshot,cashAccumulation=selected,sourceInputs=matrix,fundingOracle=str(oracle))
+    return {"snapshotId": snapshot,"cashAccumulation": selected,"sourceInputs": matrix,"fundingOracle": str(oracle)}
 
 
 if __name__=='__main__':main(checks=checks,before_migration=before_migration,fixture_factory=fixture)

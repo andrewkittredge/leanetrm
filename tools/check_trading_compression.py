@@ -5,7 +5,8 @@ import json
 import ssl
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, Request
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 
 
 def _raw(client, origin, csrf, path, body=None, encoding=None, headers=None, tls=None):

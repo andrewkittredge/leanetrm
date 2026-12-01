@@ -2,6 +2,7 @@
 import json
 import time
 from uuid import uuid4
+
 from assistant_context import Contexts
 from assistant_fixture import Fixture
 from fake_model_provider import recording, stream, tool_use
@@ -21,8 +22,8 @@ def run_checks(url, query, manifest, fake, booking):
     from preview_client import initial_frame
     booking={**booking,'operationId':str(uuid4()),'snapshotId':initial_frame(owner.call('workspace'),'2020-12-18')['id']}
     trade=owner.call('crude/book',booking)['tradeId']
-    day='2021-01-15';current=dict(convention='facility_business_date_end_utc_v1',effectiveOn=day,knowledgeMode='current',retained=None)
-    def op(name,body):return dict(operation='crude.indexed.'+name+'_v1',inputJson=json.dumps(dict(body=body,parameters={})))
+    day='2021-01-15';current={'convention': 'facility_business_date_end_utc_v1','effectiveOn': day,'knowledgeMode': 'current','retained': None}
+    def op(name,body):return {'operation': 'crude.indexed.'+name+'_v1','inputJson': json.dumps({'body': body,'parameters': {}})}
     def ask(steps,knowledge=None):
         start=len(fake.received)
         for n,step in enumerate(steps):
@@ -32,10 +33,10 @@ def run_checks(url, query, manifest, fake, booking):
                 stream(tool_use(identifier,[(str(n),tool,data)]))(handler)
             fake.respond(reply)
         fake.respond(stream(recording(identifier,text='Synthetic reviewed cash result.')))
-        turn=owner.call('assistant/turns/ask',dict(operationId=str(uuid4()),conversationId=None,agentId=agent['id'],version=1,
-            question='Inspect the explicit physical cash operation and prepare it for review.',
-            pageReport=dict(page='physical_operations',businessDate=day,selection={}),
-            knowledge=knowledge or dict(mode='current',contextId=None,frameId=None)))['turn']
+        turn=owner.call('assistant/turns/ask',{'operationId': str(uuid4()),'conversationId': None,'agentId': agent['id'],'version': 1,
+            'question': 'Inspect the explicit physical cash operation and prepare it for review.',
+            'pageReport': {'page': 'physical_operations','businessDate': day,'selection': {}},
+            'knowledge': knowledge or {'mode': 'current','contextId': None,'frameId': None}})['turn']
         deadline=time.monotonic()+40
         while turn['state'] not in ('completed','failed','cancelled','interrupted'):
             assert time.monotonic()<deadline,turn
@@ -43,8 +44,8 @@ def run_checks(url, query, manifest, fake, booking):
         assert turn['state']=='completed',turn
         calls=[json.loads(r['body']) for r in fake.received[start:]]
         return turn,[json.loads(p['content']) for call in calls[1:] for p in call['messages'][-1]['content'] if p['type']=='tool_result']
-    request=dict(context=current,tradeId=trade,expectedRevision=1,expectedVersion=0,operationId=str(uuid4()),businessKey='synthetic_assistant_receipt',
-                 profile='crude_indexed_receipt_cash_v1',effectiveAt=day+'T15:00:00Z',evidence='Synthetic assistant certificate',quantity='1000',titleTransferred=True)
+    request={'context': current,'tradeId': trade,'expectedRevision': 1,'expectedVersion': 0,'operationId': str(uuid4()),'businessKey': 'synthetic_assistant_receipt',
+                 'profile': 'crude_indexed_receipt_cash_v1','effectiveAt': day+'T15:00:00Z','evidence': 'Synthetic assistant certificate','quantity': '1000','titleTransferred': True}
     certificates=[];previews=[]
     def preview(rows):
         certificate=rows[0]['context'];certificates.append(certificate)
@@ -52,18 +53,18 @@ def run_checks(url, query, manifest, fake, booking):
     def propose(rows):
         preview=rows[0]['data'];previews.append(preview)
         return 'propose_page_action',op('receipt',{**request,'previewHash':preview['previewHash']})
-    turn,results=ask([('discover_page_operations',dict(page='physical_operations',operation='crude.indexed.receipt.preview_v1')),preview,propose])
+    turn,results=ask([('discover_page_operations',{'page': 'physical_operations','operation': 'crude.indexed.receipt.preview_v1'}),preview,propose])
     assert results[1]['data']['calculation']['data']['quantity']=='1000',results
-    assert owner.call('crude/indexed/read',dict(context=current,tradeId=trade))['state']['receipts']==[]
-    approval=dict(turnId=turn['id'],step=3)
+    assert owner.call('crude/indexed/read',{'context': current,'tradeId': trade})['state']['receipts']==[]
+    approval={'turnId': turn['id'],'step': 3}
     accepted=owner.call('assistant/actions/authorize',approval)
     assert owner.call('assistant/actions/authorize',approval)==accepted
     assert accepted['operationId']==request['operationId']
-    assert len(owner.call('crude/indexed/read',dict(context=current,tradeId=trade))['state']['receipts'])==1
-    historical=owner.call('market/context',dict(effectiveOn=day,knownAt=certificates[0]['knownAt'],mode='at',selection='latest_correction'))['context']
-    _,old=ask([('read_page_operation',op('read',dict(context={**current,'knowledgeMode':'retained','retained':historical},tradeId=trade))),
+    assert len(owner.call('crude/indexed/read',{'context': current,'tradeId': trade})['state']['receipts'])==1
+    historical=owner.call('market/context',{'effectiveOn': day,'knownAt': certificates[0]['knownAt'],'mode': 'at','selection': 'latest_correction'})['context']
+    _,old=ask([('read_page_operation',op('read',{'context': {**current,'knowledgeMode':'retained','retained':historical},'tradeId': trade})),
                ('read_page_operation',op('receipt.preview',{**request,'context':{**current,'knowledgeMode':'retained','retained':historical}}))],
-              dict(mode='retained',contextId=historical['contextId'],frameId=None))
+              {'mode': 'retained','contextId': historical['contextId'],'frameId': None})
     assert old[0]['data']['state']['receipts']==[],old
     assert old[1].get('code')=='historical_read_only',old
     owner.call('market/current',{})
@@ -83,10 +84,10 @@ def run_checks(url, query, manifest, fake, booking):
           source_code,source_event_id,'assistant_after_cutoff',role,'final',observed_at,clock_timestamp(),value,id
           FROM market_data.observations WHERE(catalog_id,id)=('{CAT}','{prior}');""")
         return 'read_page_operation',op('determination.preview',{**determination,'context':{**current,'knowledgeMode':'retained','retained':certificate}})
-    _,priced=ask([('discover_page_operations',dict(page='physical_operations',operation='crude.indexed.determination.preview_v1')),pinned_price])
+    _,priced=ask([('discover_page_operations',{'page': 'physical_operations','operation': 'crude.indexed.determination.preview_v1'}),pinned_price])
     reviewed=priced[1]['data']
     assert prior in json.dumps(reviewed) and changed not in json.dumps(reviewed),reviewed
     refused=owner.call('crude/indexed/determination',{**determination,'previewHash':reviewed['previewHash']},expected=409)
     assert refused['code']=='crude_indexed_preview_changed',refused
-    assert owner.call('crude/indexed/read',dict(context=current,tradeId=trade))['state']['determinations']==[]
+    assert owner.call('crude/indexed/read',{'context': current,'tradeId': trade})['state']['determinations']==[]
     print('PASS indexed assistant: typed discovery, exact date/cutoff, post-cutoff source exclusion, reviewed identity, approval/retry and historical refusal',flush=True)

@@ -1,10 +1,11 @@
 """Synthetic checks for independent swap sides, spreads and reviewed par entry."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
-from decimal import Decimal, localcontext, ROUND_HALF_EVEN
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url, query=None, manifest=None):
@@ -13,7 +14,7 @@ def run_checks(url, query=None, manifest=None):
     context={'snapshotId':f['id'],'knowledgeMode':'current','convention':'independent_side_financial_swap_v2'}
     catalog=c.call('swaps/catalog',context)
     assert catalog['entryTemplate']['version']=='monthly_18_calendar_days_v1' and catalog['entryTemplate']['firstCoefficient']=='-1' and catalog['entryTemplate']['spread']=='0'
-    assert catalog['entryTemplate']['payment']==dict(frequency='monthly',rule='days_after_period_end',days=18,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    assert catalog['entryTemplate']['payment']=={'frequency': 'monthly','rule': 'days_after_period_end','days': 18,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     daily=next(i for i in catalog['indices'] if i['curve']=='daily_gas')
     monthly=daily
     def side(i,spread,frequency):

@@ -60,13 +60,13 @@ def checks(fixture, facility, version, port, rejected):
         f"AND outcome->>'versionId'='{current['version']['id']}' LIMIT 1;"))
     connection = fixture.points[1]
     retired = fixture.record({**definition, 'expectedStateVersion': current['stateVersion'], 'expectedPreviousId': current['version']['id'],
-        'ports': [dict(portId=str(uuid4()), pipeline=connection['pipeline_code'], zone=connection['zone_code'], point=connection['point_code'],
-            product=connection['product_code'], direction='inject', contractDirection=1)], 'evidence': 'Synthetic retirement preserves historical source reconciliation'},
+        'ports': [{"portId": str(uuid4()), "pipeline": connection['pipeline_code'], "zone": connection['zone_code'], "point": connection['point_code'],
+            "product": connection['product_code'], "direction": 'inject', "contractDirection": 1}], 'evidence': 'Synthetic retirement preserves historical source reconciliation'},
         effective='2021-01-17T00:00:00Z')
     assert fixture.read(facility)['version']['id'] == retired['versionId']
     historical = fixture.capture()
-    revision = dict(kind='source', ledgerId=source['ledgerId'], expectedPreviousId=source['sourceRevisionId'], quantity='90',
-        evidence='Synthetic independently corrected reported flow')
+    revision = {"kind": 'source', "ledgerId": source['ledgerId'], "expectedPreviousId": source['sourceRevisionId'], "quantity": '90',
+        "evidence": 'Synthetic independently corrected reported flow'}
     corrected = json.loads(runtime_query(query, fixture.manifest,
         f"SELECT security.record_facility_quantity_command('{catalog}','{uuid4()}',{literal(revision)},'{fixture.at}')::text;"))
     compatible = search(source['day'] + ' ' + source['point'])

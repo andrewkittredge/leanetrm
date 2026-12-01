@@ -4,7 +4,7 @@ Authority/head arguments represent trusted snapshots, not caller claims. Serial
 transitions specify future atomic outcomes, not SQL/RLS/durability implementation.
 """
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction as F
 from zoneinfo import ZoneInfo
 
@@ -24,8 +24,8 @@ def require(condition, code):
 def native_month(year, month, zone, minutes):
     require(minutes in (15, 60), 'cadence')
     z = ZoneInfo(zone)
-    start = datetime(year, month, 1, tzinfo=z).astimezone(timezone.utc)
-    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=z).astimezone(timezone.utc)
+    start = datetime(year, month, 1, tzinfo=z).astimezone(UTC)
+    end = datetime(year + (month == 12), month % 12 + 1, 1, tzinfo=z).astimezone(UTC)
     step = timedelta(minutes=minutes)
     cells = []
     while start < end:

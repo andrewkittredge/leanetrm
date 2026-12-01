@@ -1,10 +1,11 @@
 """Shared contract-date library checks in a newly owned synthetic preview."""
-from uuid import uuid4
-from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
 from preview_client import PreviewClient
 
 

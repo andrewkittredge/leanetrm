@@ -4,11 +4,11 @@ This is a compatibility/knowledge test, not a sourced market seed. The real
 2021 Eastern DST grid is shared with the existing collected-price fixture.
 """
 
-from price_publication_fixture import index_binding
 from copy import deepcopy
 from uuid import uuid4
 
 from exact_values import instant
+from price_publication_fixture import index_binding
 
 
 def prepare_market(market, manifest):
@@ -38,7 +38,7 @@ def prepare_market(market, manifest):
 
 def run_checks(client, query, manifest, snapshot, first, second, first_prices, second_prices):
     client.call('profile', {'profile': 'editor'})
-    client.call('price-publications/preview', dict(snapshotId=snapshot, definition=None, occurrence=None), expected=422)
+    client.call('price-publications/preview', {'snapshotId': snapshot, 'definition': None, 'occurrence': None}, expected=422)
     catalog = client.call('price-publications?snapshotId=' + snapshot)
     source_id = manifest['powerActual']['pjm']['sourceId']
     source = next(s for s in client.call('power-imports')['sources'] if s['id'] == source_id)
@@ -49,16 +49,16 @@ def run_checks(client, query, manifest, snapshot, first, second, first_prices, s
     calendar = query("SELECT calendar_code FROM ref_data.price_index_definitions WHERE "
                      f"catalog_id='{catalog['references']['catalogId']}' AND revision_id='{catalog['references']['revisionId']}' "
                      f"AND code='{index['key']['code']}';")
-    definition = dict(key=dict(catalogId=catalog['catalogId'], id=str(uuid4()), version=1), references=catalog['references'],
-        publisher=dict(key=dict(catalogId=catalog['catalogId'], id=str(uuid4()), version=1), name='Synthetic capture inspector'),
-        name='Captured hourly compatibility check', commodities=[index['commodity']],
-        indices=[index_binding(index, symbol='CAPTURED_PRICE', statistic='hourly_total_lmp')],
-        calendar=next(c['reference'] for c in catalog['calendars'] if c['reference']['code'] == calendar),
-        clock=next(c['reference'] for c in catalog['clocks'] if c['reference']['code'] == source['clock_code']),
-        implementation='power_placeholder_v1')
-    client.call('price-publications/save', dict(requestId=str(uuid4()), snapshotId=snapshot, expectedVersion=0, definition=definition))
-    body = dict(snapshotId=snapshot, publication=definition['key'], indexCode=index['key']['code'], sourceId=source_id,
-                market='DA', fromDate='2021-03-14', throughDate='2021-03-14', knownAt=first['knownAt'])
+    definition = {'key': {'catalogId': catalog['catalogId'], 'id': str(uuid4()), 'version': 1}, 'references': catalog['references'],
+        'publisher': {'key': {'catalogId': catalog['catalogId'], 'id': str(uuid4()), 'version': 1}, 'name': 'Synthetic capture inspector'},
+        'name': 'Captured hourly compatibility check', 'commodities': [index['commodity']],
+        'indices': [index_binding(index, symbol='CAPTURED_PRICE', statistic='hourly_total_lmp')],
+        'calendar': next(c['reference'] for c in catalog['calendars'] if c['reference']['code'] == calendar),
+        'clock': next(c['reference'] for c in catalog['clocks'] if c['reference']['code'] == source['clock_code']),
+        'implementation': 'power_placeholder_v1'}
+    client.call('price-publications/save', {'requestId': str(uuid4()), 'snapshotId': snapshot, 'expectedVersion': 0, 'definition': definition})
+    body = {'snapshotId': snapshot, 'publication': definition['key'], 'indexCode': index['key']['code'], 'sourceId': source_id,
+                'market': 'DA', 'fromDate': '2021-03-14', 'throughDate': '2021-03-14', 'knownAt': first['knownAt']}
     before = query('SELECT (SELECT count(*) FROM power_data.prices),(SELECT count(*) FROM market_data.observations),'
                    '(SELECT count(*) FROM market_data.price_publication_versions),(SELECT count(*) FROM market_data.price_publication_releases);')
 
@@ -85,15 +85,15 @@ def run_checks(client, query, manifest, snapshot, first, second, first_prices, s
     incompatible=deepcopy(definition);incompatible['key']['id']=str(uuid4())
     incompatible['references']['revisionId']=str(uuid4())
     client.call('profile',{'profile':'editor'})
-    assert client.call('price-publications/save',dict(requestId=str(uuid4()),snapshotId=snapshot,expectedVersion=0,definition=incompatible),expected=422)['code']=='publication_definition'
+    assert client.call('price-publications/save',{'requestId': str(uuid4()),'snapshotId': snapshot,'expectedVersion': 0,'definition': incompatible},expected=422)['code']=='publication_definition'
     client.call('profile', {'profile': 'viewer'})
     empty = client.call('price-publications/power/preview', body | {'fromDate': '2021-03-15', 'throughDate': '2021-03-15'})
     assert empty['complete'] is False and empty['expectedIntervals'] == 24 and empty['missingIntervals'] == 24
     assert empty['rows'] == [] and empty['contractuallyFinal'] is False
-    for change in [dict(market='RT'), dict(market=''), dict(indexCode='missing'),
-                   dict(sourceId=manifest['powerActual']['ercot']['sourceId']), dict(throughDate='2021-04-14'),
-                   dict(fromDate='9999-12-31', throughDate='9999-12-31'),
-                   dict(knownAt='2999-01-01T00:00:00Z')]:
+    for change in [{'market': 'RT'}, {'market': ''}, {'indexCode': 'missing'},
+                   {'sourceId': manifest['powerActual']['ercot']['sourceId']}, {'throughDate': '2021-04-14'},
+                   {'fromDate': '9999-12-31', 'throughDate': '9999-12-31'},
+                   {'knownAt': '2999-01-01T00:00:00Z'}]:
         client.call('price-publications/power/preview', body | change, expected=422)
     client.call('price-publications/power/preview', body | {'sourceId': str(uuid4())}, expected=403)
     client.call('profile', {'profile': 'editor'})
@@ -103,7 +103,7 @@ def run_checks(client, query, manifest, snapshot, first, second, first_prices, s
         incompatible['key']['id'] = str(uuid4())
         incompatible['indices'] = [index_binding(member, symbol='CAPTURED_MISMATCH', statistic='hourly_total_lmp')]
         incompatible['clock'] = clock
-        client.call('price-publications/save', dict(requestId=str(uuid4()), snapshotId=snapshot, expectedVersion=0, definition=incompatible))
+        client.call('price-publications/save', {'requestId': str(uuid4()), 'snapshotId': snapshot, 'expectedVersion': 0, 'definition': incompatible})
         assert client.call('price-publications/power/preview', body | {'publication': incompatible['key'], 'indexCode': member['key']['code']}, expected=422)['code'] == 'publication_power_source'
     client.call('profile', {'profile': 'viewer'})
     missing = deepcopy(body); missing['publication']['version'] = 999

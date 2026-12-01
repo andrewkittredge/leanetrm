@@ -1,18 +1,20 @@
 """Independent enabled-discount receipt control for the existing-close worker."""
-from synthetic_side_calendars import all_dates_policy
 from copy import deepcopy
-from datetime import date
+from datetime import UTC, date
 from fractions import Fraction
 from uuid import uuid4
-from exact_values import fraction, instant, rounded
+
 from check_ppa_bookings_http import profile_terms
 from close_session_fixture import record
+from exact_values import fraction, instant, rounded
+from synthetic_side_calendars import all_dates_policy
 
 
 def prepare_discount(reference,market,security,manifest):
     """One exact native hour supports the historical discount control."""
-    from datetime import datetime,timezone
-    from preview_fixture import CAT,REV,R,M,identity
+    from datetime import datetime
+
+    from preview_fixture import CAT, REV, M, R, identity
     manifest=deepcopy(manifest)
     code='test_existing_close_discount_hour'
     contract,series,observation=(identity('d',991000+n) for n in range(3))
@@ -26,7 +28,7 @@ def prepare_discount(reference,market,security,manifest):
         f"INSERT INTO market_data.curve_physical_price_sources VALUES({M},'{code}',{R},'{source}');",
         f"INSERT INTO market_data.curve_actual_rules VALUES({M},'{code}','interval_end',60,'interval_actual_due_v1');"]
     market=market.replace('UPDATE market_data.revisions SET','\n'.join(definitions)+'\nUPDATE market_data.revisions SET',1)
-    market=market.rsplit('COMMIT;',1)[0]+f"\nINSERT INTO market_data.observations VALUES('{CAT}','{observation}','{REV}','{series}',{R},'fixture','synthetic_discount_hour','1','trader_mark','final','2020-12-18T16:00:00Z','{datetime.now(timezone.utc).isoformat()}',31.52,NULL);\nCOMMIT;\n"
+    market=market.rsplit('COMMIT;',1)[0]+f"\nINSERT INTO market_data.observations VALUES('{CAT}','{observation}','{REV}','{series}',{R},'fixture','synthetic_discount_hour','1','trader_mark','final','2020-12-18T16:00:00Z','{datetime.now(UTC).isoformat()}',31.52,NULL);\nCOMMIT;\n"
     frame=deepcopy(next(f for f in manifest['frames'] if instant(f['at']).isoformat()=='2020-12-18T16:00:00+00:00' and not f.get('ppaBundle')))
     frame['curveContracts']={code:[contract]};frame['observationIds'].append(observation)
     manifest['frames'].append(frame);manifest['closeRisk']['discountCurve']=code
@@ -85,6 +87,7 @@ def run_checks(owner, fixture, query, manifest, request, due, work):
 def check_floating_pair(owner,trader,query,manifest,request,due,work):
     """Existing-close scope and receipts retain both independent floating sides."""
     import json
+
     from preview_fixture import trade_booking
     frames=trader.call('workspace')['frames']
     frame=next(f for f in frames if instant(f['at']).isoformat()=='2020-12-18T16:00:00+00:00' and set(f['curveContracts'])=={'base_forward'} and not f.get('ppaBundle'))

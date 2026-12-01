@@ -1,8 +1,9 @@
 """Certified cargo booking and cash in the runner's owned synthetic database."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from uuid import uuid4
-from concurrent.futures import ThreadPoolExecutor
+
 from preview_client import PreviewClient, initial_frame
 
 
@@ -11,22 +12,22 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
     frame=initial_frame(c.call('workspace'),'2020-12-18')
     body=json.loads(query(f"SELECT request FROM trading.trades WHERE(catalog_id,id)=('{manifest['catalogId']}','{legacy['tradeId']}');"))
     body.update(snapshotId=frame['id'],operationId=str(uuid4()),profile='fixed_certified_cargo_cash_v1')
-    fee=lambda role,basis,amount:dict(role=role,stage='discharge',basis=basis,amount=amount,direction='pay',
-        paymentAt=body['paymentAt'],calendarPolicy=body['considerationCalendarPolicy'])
-    body['certifiedCash']=dict(billableStage='discharge',quantityPolicy='full_cargo_certified_energy_v1',
-        duePolicy='explicit_due_instant_v1',correctionDuePolicy='explicit_per_determination_v1',
-        roundingPolicy='currency_minor_units_to_even_v1',titleClause='discharge',riskClause='load',
-        fees=[fee('freight','fixed_per_cargo','20000'),fee('handling','certified_energy','0.1')])
+    fee=lambda role,basis,amount:{'role': role,'stage': 'discharge','basis': basis,'amount': amount,'direction': 'pay',
+        'paymentAt': body['paymentAt'],'calendarPolicy': body['considerationCalendarPolicy']}
+    body['certifiedCash']={'billableStage': 'discharge','quantityPolicy': 'full_cargo_certified_energy_v1',
+        'duePolicy': 'explicit_due_instant_v1','correctionDuePolicy': 'explicit_per_determination_v1',
+        'roundingPolicy': 'currency_minor_units_to_even_v1','titleClause': 'discharge','riskClause': 'load',
+        'fees': [fee('freight','fixed_per_cargo','20000'),fee('handling','certified_energy','0.1')]}
     value=c.call('lng/preview',body)
     assert Decimal(value['presentValue'])==24100,value
     assert [Decimal(s['presentValue']) for s in value['sides']]==[539000,-490000,-20000,-4900],value
     booked=c.call('lng/book',body)
     assert c.call('lng/book',body)==booked
-    loaded=c.call('lng/editor',dict(context={k:body[k] for k in ('snapshotId','convention','knowledgeMode')},tradeId=booked['tradeId']))
+    loaded=c.call('lng/editor',{'context': {k:body[k] for k in ('snapshotId','convention','knowledgeMode')},'tradeId': booked['tradeId']})
     assert loaded['terms']['certifiedCash']==body['certifiedCash']
     assert Decimal(loaded['valuation']['presentValue'])==24100
     print('PASS certified LNG: explicit cash contract, exact freight normalization, independent retained fee Sides and replay',flush=True)
-    terms=c.call('trading/lng',dict(context={**{k:body[k] for k in ('snapshotId','knowledgeMode')},'convention':'trading_workspace_v1'},tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1,instrumentType='physical_lng'))
+    terms=c.call('trading/lng',{'context': {**{k:body[k] for k in ('snapshotId','knowledgeMode')},'convention':'trading_workspace_v1'},'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1,'instrumentType': 'physical_lng'})
     assert len(terms['sideGroups'][0]['sides'])==4
     assert any(c['code']=='lng_actuals' and c['implemented'] for c in terms['delivery']['capabilities'])
     from check_side_schedule_inspection import check_physical
@@ -43,9 +44,9 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
        WHERE(catalog_id,instrument_id)=('{manifest['catalogId']}','{booked['instrumentId']}');
       SET CONSTRAINTS ALL IMMEDIATE;RAISE EXCEPTION 'synthetic guard did not refuse';
       EXCEPTION WHEN SQLSTATE 'P0001' THEN IF SQLERRM<>'lng_cash_contract_publication' THEN RAISE;END IF;END;END$$;""")
-    operating=dict(effectiveOn='2021-01-16',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
+    operating={'effectiveOn': '2021-01-16','knowledgeMode': 'current','retained': None,'convention': 'facility_business_date_end_utc_v1'}
     def read(day='2021-01-16',trade=None):
-        return c.call('lng/cash/read',dict(context={**operating,'effectiveOn':day},tradeId=trade or booked['tradeId']))
+        return c.call('lng/cash/read',{'context': {**operating,'effectiveOn':day},'tradeId': trade or booked['tradeId']})
     def request(kind,day,key,trade=None,**fields):
         state=read(day,trade)['state']
         return dict(context={**operating,'effectiveOn':day},tradeId=trade or booked['tradeId'],expectedRevision=1,expectedVersion=state['version'],
@@ -59,10 +60,10 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
         assert c.call('lng/cash/'+kind,accepted)==result
         return result,accepted
     def certificate(stage,quantity,previous=None,quality='conforming'):
-        return dict(stage=stage,quantity=quantity,quantityCode='synthetic_lng_energy' if stage=='load' else 'synthetic_lng_mass',
-            quantityUnit='mmbtu_it' if stage=='load' else 'metric_tonne',conversionCode=None if stage=='load' else 'synthetic_lng_factor',
-            previousCertificateId=previous,quality=quality,qualityEvidence='Synthetic independent quality certificate',
-            completedAt='2021-01-05T00:00:00Z' if stage=='load' else '2021-01-15T18:00:00Z')
+        return {'stage': stage,'quantity': quantity,'quantityCode': 'synthetic_lng_energy' if stage=='load' else 'synthetic_lng_mass',
+            'quantityUnit': 'mmbtu_it' if stage=='load' else 'metric_tonne','conversionCode': None if stage=='load' else 'synthetic_lng_factor',
+            'previousCertificateId': previous,'quality': quality,'qualityEvidence': 'Synthetic independent quality certificate',
+            'completedAt': '2021-01-05T00:00:00Z' if stage=='load' else '2021-01-15T18:00:00Z'}
     load,load_command=record('certificate','2021-01-16','synthetic_load',**certificate('load','50000'))
     discharge,_=record('certificate','2021-01-16','synthetic_discharge',**certificate('discharge','980'))
     equivalent={**load_command,'operationId':str(uuid4()),'evidence':'Synthetic equivalent external evidence'}
@@ -82,14 +83,14 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
             competitor=PreviewClient(url);competitor.bootstrap();competitor.call('profile',{'profile':'trader'})
             commands=[]
             for client in (c,competitor):
-                payment=request('payment','2021-01-16','synthetic_competing_'+str(uuid4()),slot=slot,amount=total,allocations=[dict(determinationId=determination['eventId'],amount=total)])
+                payment=request('payment','2021-01-16','synthetic_competing_'+str(uuid4()),slot=slot,amount=total,allocations=[{'determinationId': determination['eventId'],'amount': total}])
                 commands.append((client,{**payment,'previewHash':client.call('lng/cash/payment/preview',payment)['previewHash']}))
             def send(pair):
                 client,payment=pair;result=client.call('lng/cash/payment',payment,expected=(200,409));return client.last_status,result
             with ThreadPoolExecutor(max_workers=2) as pool:outcomes=list(pool.map(send,commands))
             assert sorted(status for status,_ in outcomes)==[200,409],outcomes
         else:
-            record('payment','2021-01-16','synthetic_bank_'+str(slot),slot=slot,amount=total,allocations=[dict(determinationId=determination['eventId'],amount=total)])
+            record('payment','2021-01-16','synthetic_bank_'+str(slot),slot=slot,amount=total,allocations=[{'determinationId': determination['eventId'],'amount': total}])
         determinations.append(determination);documents.append(document)
     paid=read()
     assert paid['cash']['determined']=='-514900' and paid['cash']['paid']=='-514900' and paid['cash']['payable']=='0'
@@ -112,11 +113,11 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
     assert revised['cash']['determined']=='-515910' and revised['cash']['payable']=='-1010' and revised['cash']['paid']=='-514900'
     assert revised['physical']['forecastEnergy']=='49000' and revised['physical']['dischargeEnergy']=='49100'
     assert revised['physical']['loadEnergy']=='50000','Load and discharge evidence must not replace one another'
-    crossed=request('payment','2021-01-17','synthetic_foreign_component',slot=1,amount='-10',allocations=[dict(determinationId=adjustments[2]['eventId'],amount='-10')])
+    crossed=request('payment','2021-01-17','synthetic_foreign_component',slot=1,amount='-10',allocations=[{'determinationId': adjustments[2]['eventId'],'amount': '-10'}])
     assert c.call('lng/cash/payment/preview',crossed,expected=422)['code']=='lng_cash_payment'
     for slot,amount in [(1,'-1000'),(3,'-10')]:
         record('payment','2021-01-17','synthetic_adjustment_bank_'+str(slot),slot=slot,amount=amount,
-            allocations=[dict(determinationId=adjustments[slot-1]['eventId'],amount=amount)])
+            allocations=[{'determinationId': adjustments[slot-1]['eventId'],'amount': amount}])
     assert read('2021-01-17')['cash']['payable']=='0'
     wrong=request('determination','2021-01-17','synthetic_wrong_stage',slot=1,certificateId=load['eventId'],dueAt='2021-01-25T00:00:00Z')
     assert c.call('lng/cash/determination/preview',wrong,expected=422)['code']=='lng_cash_stage'
@@ -127,13 +128,13 @@ def run_checks(url,query,manifest,legacy,*,run_worker=None,run_assistant=None):
     blocked=request('determination','2021-01-18','synthetic_quality_refusal',slot=1,certificateId=offspec['eventId'],dueAt='2021-01-25T00:00:00Z')
     assert c.call('lng/cash/determination/preview',blocked,expected=422)['code']=='lng_cash_quality'
     assert read('2021-01-18')['cash']['determined']=='-515910'
-    retained=c.call('market/context',dict(effectiveOn=paid['context']['effectiveOn'],knownAt=paid['context']['knownAt'],mode='at',selection='latest_correction'))['context']
-    history=c.call('lng/cash/read',dict(context={**operating,'knowledgeMode':'retained','retained':retained},tradeId=booked['tradeId']))
+    retained=c.call('market/context',{'effectiveOn': paid['context']['effectiveOn'],'knownAt': paid['context']['knownAt'],'mode': 'at','selection': 'latest_correction'})['context']
+    history=c.call('lng/cash/read',{'context': {**operating,'knowledgeMode':'retained','retained':retained},'tradeId': booked['tradeId']})
     assert history['cash']==paid['cash'] and history['state']['certificates']==paid['state']['certificates']
     c.call('market/current',{})
-    c.call('lng/cash/read',dict(context=operating,tradeId=legacy['tradeId']),expected=422)
+    c.call('lng/cash/read',{'context': operating,'tradeId': legacy['tradeId']},expected=422)
     c.call('profile',{'profile':'viewer'})
-    c.call('lng/cash/read',dict(context=operating,tradeId=booked['tradeId']),expected=403)
+    c.call('lng/cash/read',{'context': operating,'tradeId': booked['tradeId']},expected=403)
     c.call('profile',{'profile':'trader'})
     # A corrected-down entitlement and a later corrected-up entitlement remain
     # gross obligations until the operator explicitly applies the opposing credit.

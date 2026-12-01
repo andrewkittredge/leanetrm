@@ -3,11 +3,12 @@
 These commands deliberately bypass managed compilation. Expected coverage and term
 documents are authored here, rather than obtained from storage reconstruction.
 """
-from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from uuid import UUID, uuid4
+
 from preview_fixture import trade_booking
 
 
@@ -89,7 +90,9 @@ def run_checks(query, manifest):
     retained = json.loads(query('BEGIN;' + runtime(document_sql) + 'ROLLBACK;'))
     check('typed storage reconstructs the independently authored exact terms', retained['terms'] == terms and
           {(x['role'], x['ordinal']) for x in retained['sideIds']} == {('energy_delivery', 0), ('strike_payment', 0)})
-    from check_ppa_side_schedule_schema import run_storage_checks as check_schedule_retention
+    from check_ppa_side_schedule_schema import (
+        run_storage_checks as check_schedule_retention,
+    )
     check_schedule_retention(query, request, save, catalog, instrument)
     before_amendment = query('BEGIN;' + runtime(f"SELECT security.capture_date_context('{catalog}','2020-12-15',NULL);") + 'COMMIT;')
 

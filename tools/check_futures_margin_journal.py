@@ -1,14 +1,19 @@
 """Actual futures margin, correction closure and shared cash in owned PostgreSQL."""
 import json
-from decimal import Decimal
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_futures_margin_adoption import successor_grants
-from preview_fixture import catalogue_fixture, trade_booking, trading_fixture, futures_brokers_sql
+from check_reference_editing import main
+from preview_fixture import (
+    catalogue_fixture,
+    futures_brokers_sql,
+    trade_booking,
+    trading_fixture,
+)
 
 
 def checks(query, manifest):
@@ -44,20 +49,20 @@ def checks(query, manifest):
     booked = json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{book}',"
                              f"'{manifest['revisionId']}','future','{contract}','2020-12-18T15:00:00Z',NULL,2,3,"
                              f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
-    occurrences = [dict(id=str(uuid4()), at=at, dueAt=due, phase=phase) for at, due, phase in
+    occurrences = [{'id': str(uuid4()), 'at': at, 'dueAt': due, 'phase': phase} for at, due, phase in
                    [('2020-12-18T17:00:00Z', '2020-12-19T12:00:00Z', 'daily'),
                     ('2020-12-19T17:00:00Z', '2020-12-20T12:00:00Z', 'daily'),
                     ('2020-12-28T15:30:00Z', '2020-12-29T12:00:00Z', 'final')]]
-    policy = dict(id=str(uuid4()), definitionRevisionId=manifest['revisionId'], contractId=contract, settlementCurve='future',
-                  referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'], currency='usd',
-                  fromAt='2020-01-01T00:00:00Z', untilAt='2021-01-01T00:00:00Z', opening='include_opening_instant',
-                  increment='0.01', tie='to_even', stage='payment_total', roundingScope='held_binding_difference_payment_total_v1',
-                  implementation='dated_futures_margin_policy_v1', occurrences=occurrences)
-    saved = dict(operationId=str(uuid4()), expectedRevision=0, contextId=capture(), asOf='2020-12-20T16:00:00Z', policy=policy)
+    policy = {'id': str(uuid4()), 'definitionRevisionId': manifest['revisionId'], 'contractId': contract, 'settlementCurve': 'future',
+                  'referenceCatalogId': manifest['referenceCatalogId'], 'referenceRevisionId': manifest['referenceRevisionId'], 'currency': 'usd',
+                  'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2021-01-01T00:00:00Z', 'opening': 'include_opening_instant',
+                  'increment': '0.01', 'tie': 'to_even', 'stage': 'payment_total', 'roundingScope': 'held_binding_difference_payment_total_v1',
+                  'implementation': 'dated_futures_margin_policy_v1', 'occurrences': occurrences}
+    saved = {'operationId': str(uuid4()), 'expectedRevision': 0, 'contextId': capture(), 'asOf': '2020-12-20T16:00:00Z', 'policy': policy}
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(saved)});", 'editor')
-    adoption = dict(operationId=str(uuid4()), tradeId=booked['tradeId'], bindingId=booked['bindingId'], expectedRevision=1,
-                    policyId=policy['id'], policyRevision=1, contextId=capture(), asOf='2020-12-20T16:00:00Z',
-                    adoption='native_execution_inception_v1')
+    adoption = {'operationId': str(uuid4()), 'tradeId': booked['tradeId'], 'bindingId': booked['bindingId'], 'expectedRevision': 1,
+                    'policyId': policy['id'], 'policyRevision': 1, 'contextId': capture(), 'asOf': '2020-12-20T16:00:00Z',
+                    'adoption': 'native_execution_inception_v1'}
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")
     context = capture()
     initial = json.loads(call(f"SELECT security.use_market_context('{catalog}','{context}');"
@@ -76,12 +81,12 @@ def checks(query, manifest):
     size = Decimal(query(f"SELECT contract_size FROM ref_data.futures_products WHERE(catalog_id,revision_id,code)="
                          f"('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','test_gas_future');"))*2
     totals = [size*Decimal('.4'), size*Decimal('-.1')]
-    steps = [dict(occurrenceId=o['id'], previousDeterminationId=None, sourceObservationId=observation, previousBasis=basis,
-                  exactVariation=str(total), roundedTotal=str(total), adjustment=str(total), adjustmentDue=o['dueAt'], noChange=False)
+    steps = [{'occurrenceId': o['id'], 'previousDeterminationId': None, 'sourceObservationId': observation, 'previousBasis': basis,
+                  'exactVariation': str(total), 'roundedTotal': str(total), 'adjustment': str(total), 'adjustmentDue': o['dueAt'], 'noChange': False}
              for o, observation, basis, total in zip(occurrences, observations, ['3', '3.4'], totals)]
-    request = dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,expectedMarginRevision=1,
-                   contextId=capture(),asOf='2020-12-20T16:00:00Z',throughOccurrence=occurrences[1]['id'],
-                   implementation='native_futures_margin_journal_v1',correctionDue=[])
+    request = {'operationId': str(uuid4()),'tradeId': booked['tradeId'],'bindingId': booked['bindingId'],'expectedRevision': 1,'expectedMarginRevision': 1,
+                   'contextId': capture(),'asOf': '2020-12-20T16:00:00Z','throughOccurrence': occurrences[1]['id'],
+                   'implementation': 'native_futures_margin_journal_v1','correctionDue': []}
     request['previewHash'] = '0'*64  # Native-only operands below have an independent numerical oracle.
     result = json.loads(call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(request)},{literal(steps)})::text;"))
     assert result['version'] == 2
@@ -130,16 +135,16 @@ def checks(query, manifest):
     assert not failures, '\n'.join(failures)
     print('PASS native no-op versions remain explicit; shared cash definitions preserve earlier holding visibility', flush=True)
 
-    samples = [dict(contextId=request['contextId'],basis='3',cashCount=0,expectedPv=str(size*Decimal('.5'))),
-               dict(contextId=context,basis='3.3',cashCount=2,expectedPv=str(size*Decimal('.5')))]
-    payment = dict(operationId=str(uuid4()), allocationId=str(uuid4()), tradeId=booked['tradeId'],
-                   bindingId=state['obligations'][0]['cash_binding_id'], expectedRevision=0, paidAt='2020-12-20T15:30:00Z',
-                   amount=str(size*Decimal('.15')),policy='explicit_paid_cash_nominal_due_v1')
+    samples = [{'contextId': request['contextId'],'basis': '3','cashCount': 0,'expectedPv': str(size*Decimal('.5'))},
+               {'contextId': context,'basis': '3.3','cashCount': 2,'expectedPv': str(size*Decimal('.5'))}]
+    payment = {'operationId': str(uuid4()), 'allocationId': str(uuid4()), 'tradeId': booked['tradeId'],
+                   'bindingId': state['obligations'][0]['cash_binding_id'], 'expectedRevision': 0, 'paidAt': '2020-12-20T15:30:00Z',
+                   'amount': str(size*Decimal('.15')),'policy': 'explicit_paid_cash_nominal_due_v1'}
     premature = {**payment,'operationId':str(uuid4()),'allocationId':str(uuid4()),'paidAt':'2020-12-18T16:00:00Z','amount':'1'}
     rejected(f"SELECT security.record_cash_payment('{catalog}',{literal(premature)},'2020-12-20T16:00:00Z');",'cash_payment_membership_time')
     call(f"SELECT security.record_cash_payment('{catalog}',{literal(payment)},'2020-12-20T16:00:00Z');")
     paid_context = capture()
-    samples.append(dict(contextId=paid_context,basis='3.3',cashCount=2,expectedPv=str(size*Decimal('.35'))))
+    samples.append({'contextId': paid_context,'basis': '3.3','cashCount': 2,'expectedPv': str(size*Decimal('.35'))})
 
     def read_state(context):
         return json.loads(call(f"SELECT security.use_market_context('{catalog}','{context}');"
@@ -159,7 +164,7 @@ def checks(query, manifest):
                       'adjustmentDue':'2020-12-20T15:45:00Z'}]
     corrected_request = {**request,'operationId':str(uuid4()),'contextId':capture(),'expectedMarginRevision':2,
                          'throughOccurrence':occurrences[0]['id'],
-                         'correctionDue':[dict(occurrenceId=o['id'],dueAt='2020-12-20T15:45:00Z') for o in occurrences[:2]]}
+                         'correctionDue':[{'occurrenceId': o['id'],'dueAt': '2020-12-20T15:45:00Z'} for o in occurrences[:2]]}
     rejected(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(corrected_request)},{literal(changed_steps[:1])});",'futures_margin_coverage')
     corrected = json.loads(call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(corrected_request)},{literal(changed_steps)})::text;"))
     assert corrected['version'] == 3 and corrected['changed'] == 2
@@ -169,7 +174,7 @@ def checks(query, manifest):
     assert len(corrected_state['obligations']) == 4
     assert sum(Decimal(o['adjustment']) for o in corrected_state['obligations']) == sum(totals)
     assert corrected_state['determinations'][1]['basis_id'] == corrected_state['determinations'][0]['id']
-    samples.append(dict(contextId=corrected_context,basis='3.3',cashCount=4,expectedPv=str(size*Decimal('.35'))))
+    samples.append({'contextId': corrected_context,'basis': '3.3','cashCount': 4,'expectedPv': str(size*Decimal('.35'))})
 
     restated = str(uuid4())
     query(f"INSERT INTO market_data.observations SELECT catalog_id,'{restated}',definition_revision_id,series_id,reference_catalog_id,"
@@ -186,7 +191,7 @@ def checks(query, manifest):
     assert len(restated_state['obligations']) == 4
     assert restated_state['determinations'][1]['basis_id'] == restated_state['determinations'][0]['id']
     assert restated_state['determinations'][0]['source_observation_id'] == restated
-    samples.append(dict(contextId=restated_context,basis='3.3',cashCount=4,expectedPv=str(size*Decimal('.35'))))
+    samples.append({'contextId': restated_context,'basis': '3.3','cashCount': 4,'expectedPv': str(size*Decimal('.35'))})
     # Returning a prior immutable financial fact must not reapply it or move
     # today's basis backwards, even after a different source was accepted.
     prior_fact = {**request,'operationId':str(uuid4())}
@@ -200,9 +205,9 @@ def checks(query, manifest):
           f"reference_revision_id,source_code,'margin_journal_terminal','1','final_contract_settlement','final','{occurrences[2]['at']}',"
           f"clock_timestamp(),3.7,NULL FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{observations[0]}');")
     final_steps = [{**s,'previousDeterminationId':d['id'],'noChange':True} for s,d in zip(restated_steps,restated_state['determinations'])]
-    final_steps.append(dict(occurrenceId=occurrences[2]['id'],previousDeterminationId=None,sourceObservationId=final_source,previousBasis='3.3',
-                            exactVariation=str(size*Decimal('.4')),roundedTotal=str(size*Decimal('.4')),adjustment=str(size*Decimal('.4')),
-                            adjustmentDue=occurrences[2]['dueAt'],noChange=False))
+    final_steps.append({'occurrenceId': occurrences[2]['id'],'previousDeterminationId': None,'sourceObservationId': final_source,'previousBasis': '3.3',
+                            'exactVariation': str(size*Decimal('.4')),'roundedTotal': str(size*Decimal('.4')),'adjustment': str(size*Decimal('.4')),
+                            'adjustmentDue': occurrences[2]['dueAt'],'noChange': False})
     final_request = {**request,'operationId':str(uuid4()),'contextId':capture('2020-12-28'),'asOf':'2020-12-28T16:00:00Z',
                      'expectedMarginRevision':4,'throughOccurrence':occurrences[2]['id']}
     final = json.loads(call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(final_request)},{literal(final_steps)})::text;"))
@@ -222,21 +227,21 @@ def checks(query, manifest):
     assert sum(Decimal(p['amount']) for c in known['cash'] for p in c['payments']) == size*Decimal('.15')
     assert known_history(request['contextId'], '2020-12-20T16:00:00Z')['heads'] == []
     print('PASS knowledge-only futures history freezes later known corrections and payment facts without advancing opening effectiveness', flush=True)
-    samples.append(dict(contextId=capture('2020-12-28'),basis='3.7',cashCount=5,noOpenMark=True,discount='0.95',
-                        at='2020-12-28T16:00:00Z',expectedPv=str(size*(Decimal('.15')+Decimal('.4')*Decimal('.95')))))
+    samples.append({'contextId': capture('2020-12-28'),'basis': '3.7','cashCount': 5,'noOpenMark': True,'discount': '0.95',
+                        'at': '2020-12-28T16:00:00Z','expectedPv': str(size*(Decimal('.15')+Decimal('.4')*Decimal('.95')))})
     for sample in samples:
         sample.update(token=issue('risk'))
         sample.setdefault('at','2020-12-20T16:00:00Z')
     host = query('SHOW unix_socket_directories;')
     path = Path(host)/'margin-journal-check.json'
-    known_samples = [dict(contextId=early_known,token=issue('risk'),at='2020-12-18T16:00:00Z',heads=3,cashCount=5,
-                          cashTotal=str(size*Decimal('.7')),paidTotal=str(size*Decimal('.15'))),
-                     dict(contextId=request['contextId'],token=issue('risk'),at='2020-12-20T16:00:00Z',heads=0,cashCount=0,cashTotal='0',paidTotal='0')]
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,samples=samples,knownSamples=known_samples,
-                                   tradeId=booked['tradeId'],bindingId=booked['bindingId'],mark=observations[2],contract=contract)))
+    known_samples = [{'contextId': early_known,'token': issue('risk'),'at': '2020-12-18T16:00:00Z','heads': 3,'cashCount': 5,
+                          'cashTotal': str(size*Decimal('.7')),'paidTotal': str(size*Decimal('.15'))},
+                     {'contextId': request['contextId'],'token': issue('risk'),'at': '2020-12-20T16:00:00Z','heads': 0,'cashCount': 0,'cashTotal': '0','paidTotal': '0'}]
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'samples': samples,'knownSamples': known_samples,
+                                   'tradeId': booked['tradeId'],'bindingId': booked['bindingId'],'mark': observations[2],'contract': contract}))
     path.chmod(0o600)
     result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
@@ -250,7 +255,7 @@ def checks(query, manifest):
          f"'Synthetic amended origin','contract_lot_execution_pnl_v2','unprocessed_futures_booking_amendment_v1',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb);")
     amended_policy = deepcopy(policy)
     amended_policy['id'] = str(uuid4())
-    amended_policy['occurrences'] = [dict(id=str(uuid4()),at='2020-12-18T16:15:00Z',dueAt=occurrences[1]['dueAt'],phase='daily'),occurrences[2]]
+    amended_policy['occurrences'] = [{'id': str(uuid4()),'at': '2020-12-18T16:15:00Z','dueAt': occurrences[1]['dueAt'],'phase': 'daily'},occurrences[2]]
     call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({**saved,'operationId':str(uuid4()),'contextId':capture(),'policy':amended_policy})});",'editor')
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':amended_trade['tradeId'],'bindingId':amended_trade['bindingId'],'expectedRevision':2,'policyId':amended_policy['id'],'contextId':capture()})});")
     early_source = str(uuid4())
@@ -264,9 +269,9 @@ def checks(query, manifest):
                     'exactVariation':early_total,'roundedTotal':early_total,'adjustment':early_total,'adjustmentDue':occurrences[1]['dueAt']}]
     rejected(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(amended_request)},{literal(early_steps)});",'futures_margin_continuity')
     print('PASS amended-origin margin refuses required events before the held financial revision takes effect',flush=True)
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=amended_request,expectContinuity=True))))
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'command': {'request': amended_request,'expectContinuity': True}}))
     result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
@@ -277,9 +282,9 @@ def checks(query, manifest):
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':managed_trade['tradeId'],'bindingId':managed_trade['bindingId'],'contextId':capture()})});")
     managed_request = {**request,'operationId':str(uuid4()),'tradeId':managed_trade['tradeId'],'bindingId':managed_trade['bindingId'],'contextId':capture()}
     before_managed = query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=managed_request,expectedAdjustment=str(size*Decimal('.3'))))))
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'command': {'request': managed_request,'expectedAdjustment': str(size*Decimal('.3'))}}))
     result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
@@ -287,9 +292,9 @@ def checks(query, manifest):
     assert query(f"SELECT count(*) FROM settlement_data.futures_margin_runs WHERE(catalog_id,trade_id)=('{catalog}','{managed_trade['tradeId']}');") == '1'
     with successor_grants(query,manifest,'trader','ReadTrades'):
         for expire in (True,False):
-            path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=managed_request,previewExpires=expire))))
+            path.write_text(json.dumps({'manifest': manifest,'host': host,'command': {'request': managed_request,'previewExpires': expire}}))
             result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                                     '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                                     '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
             if result.returncode:
                 raise RuntimeError(result.stdout+result.stderr)
             print(result.stdout.strip(),flush=True)
@@ -299,9 +304,9 @@ def checks(query, manifest):
                                     f"'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(trade_booking())},'{futures_brokers_sql(trade_booking())}'::jsonb)::text;"))
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal({**adoption,'operationId':str(uuid4()),'tradeId':reviewed_trade['tradeId'],'bindingId':reviewed_trade['bindingId'],'contextId':capture()})});")
     reviewed_request = {**request,'operationId':str(uuid4()),'tradeId':reviewed_trade['tradeId'],'bindingId':reviewed_trade['bindingId'],'contextId':capture()}
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=reviewed_request,hashOnly=True))))
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'command': {'request': reviewed_request,'hashOnly': True}}))
     result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     reviewed_hash = next(line.removeprefix('REVIEW_HASH:') for line in result.stdout.splitlines() if line.startswith('REVIEW_HASH:'))
@@ -311,9 +316,9 @@ def checks(query, manifest):
           f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{restated}');")
     stale_request = {**reviewed_request,'contextId':capture(),'previewHash':reviewed_hash}
     before_stale = query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';")
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,command=dict(request=stale_request,expectStale=True))))
+    path.write_text(json.dumps({'manifest': manifest,'host': host,'command': {'request': stale_request,'expectStale': True}}))
     result = subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+                             '--','--futures-margin-journal',str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     assert query(f"SELECT count(*) FROM trading.publications WHERE catalog_id='{catalog}';") == before_stale
@@ -355,7 +360,7 @@ def checks(query, manifest):
         if revision == 2:
             changed[1].update(adjustment=str(size*Decimal('.1')),adjustmentDue='2020-12-20T15:50:00Z')
         guarded_request.update(operationId=str(uuid4()),contextId=capture(),expectedMarginRevision=revision,
-                               correctionDue=[dict(occurrenceId=occurrences[1]['id'],dueAt='2020-12-20T15:50:00Z')] if revision==2 else [])
+                               correctionDue=[{'occurrenceId': occurrences[1]['id'],'dueAt': '2020-12-20T15:50:00Z'}] if revision==2 else [])
         call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(guarded_request)},{literal(changed)});")
         actual = capture()
         from native_read_transport import captured_input
@@ -371,15 +376,15 @@ def checks(query, manifest):
     print('PASS latest accepted heads cannot fall back through a missing source prefix, including same-price lineage',flush=True)
 
     for sql, code in [(
-        f"BEGIN;INSERT INTO settlement_data.futures_margin_determinations SELECT(jsonb_populate_record(NULL::settlement_data.futures_margin_determinations,"
+        (f"BEGIN;INSERT INTO settlement_data.futures_margin_determinations SELECT(jsonb_populate_record(NULL::settlement_data.futures_margin_determinations,"
         f"to_jsonb(d)||jsonb_build_object('id','{uuid4()}'))).* FROM settlement_data.futures_margin_determinations d "
-        f"WHERE(d.catalog_id,d.trade_id)=('{catalog}','{booked['tradeId']}') LIMIT 1;COMMIT;",'futures_margin_run_sealed'),(
-        f"BEGIN;INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
+        f"WHERE(d.catalog_id,d.trade_id)=('{catalog}','{booked['tradeId']}') LIMIT 1;COMMIT;"),'futures_margin_run_sealed'),(
+        (f"BEGIN;INSERT INTO trading.publications SELECT '{catalog}',max(publication_order)+1,pg_current_xact_id() FROM trading.publications WHERE catalog_id='{catalog}';"
         "ALTER TABLE settlement_data.futures_margin_runs DISABLE TRIGGER aaa_source_read_inputs;"
         "INSERT INTO settlement_data.futures_margin_runs SELECT(jsonb_populate_record(NULL::settlement_data.futures_margin_runs,"
         f"to_jsonb(r)||jsonb_build_object('revision',100,'determination_count',1,'publication_order',(SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}')))).* "
         f"FROM settlement_data.futures_margin_runs r WHERE(r.catalog_id,r.trade_id)=('{catalog}','{booked['tradeId']}') LIMIT 1;"
-        "SET CONSTRAINTS ALL IMMEDIATE;ALTER TABLE settlement_data.futures_margin_runs ENABLE TRIGGER aaa_source_read_inputs;COMMIT;",'futures_margin_run_incomplete')]:
+        "SET CONSTRAINTS ALL IMMEDIATE;ALTER TABLE settlement_data.futures_margin_runs ENABLE TRIGGER aaa_source_read_inputs;COMMIT;"),'futures_margin_run_incomplete')]:
         try:
             query(sql)
         except RuntimeError as error:

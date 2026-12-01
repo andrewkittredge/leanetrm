@@ -1,5 +1,6 @@
 """An explicitly delegated synthetic agent uses the same managed settlement operations."""
 from uuid import uuid4
+
 from preview_fixture import TENANT, WORKSPACE, identity
 
 

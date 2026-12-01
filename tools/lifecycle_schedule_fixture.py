@@ -1,9 +1,9 @@
 """Execute one explicitly configured synthetic product through the real task processor."""
-from datetime import datetime,timedelta,timezone
 import json
 import os
-from pathlib import Path
 import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 
@@ -11,13 +11,13 @@ def _lit(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
 
 
 def _request(*,close_id,target,action,occurrence_id,policy_id,policy_revision,settings):
-    now=datetime.now(timezone.utc)
-    return dict(schedule=dict(requestId=str(uuid4()),name='Synthetic scheduled '+action,operation='lifecycle_action_v1',
-        dueAt=(now-timedelta(seconds=1)).isoformat(),expiresAt=(now+timedelta(hours=1)).isoformat(),intervalSeconds=None,timeZone='UTC',
-        misfire='run_once',overlap='forbid',timeoutSeconds=30,maximumAttempts=2,profileId=None,profileVersion=None),
-        definition=dict(closeId=close_id,target=target,action=action,occurrenceId=occurrence_id,policyId=policy_id,policyRevision=policy_revision,
-            knowledgePolicy='current_knowledge_at_execution_v1',settingsPolicy='source_known_exact_action_settings_v1',
-            inputPolicy='source_derived_only_no_cash_corrections_v1',settings=settings))
+    now=datetime.now(UTC)
+    return {"schedule": {"requestId": str(uuid4()),"name": 'Synthetic scheduled '+action,"operation": 'lifecycle_action_v1',
+        "dueAt": (now-timedelta(seconds=1)).isoformat(),"expiresAt": (now+timedelta(hours=1)).isoformat(),"intervalSeconds": None,"timeZone": 'UTC',
+        "misfire": 'run_once',"overlap": 'forbid',"timeoutSeconds": 30,"maximumAttempts": 2,"profileId": None,"profileVersion": None},
+        "definition": {"closeId": close_id,"target": target,"action": action,"occurrenceId": occurrence_id,"policyId": policy_id,"policyRevision": policy_revision,
+            "knowledgePolicy": 'current_knowledge_at_execution_v1',"settingsPolicy": 'source_known_exact_action_settings_v1',
+            "inputPolicy": 'source_derived_only_no_cash_corrections_v1',"settings": settings}}
 
 
 def _prepare(query,manifest,execution_permission,extra_permissions):
@@ -27,14 +27,14 @@ def _prepare(query,manifest,execution_permission,extra_permissions):
         from check_pilot_close import prepare
         prepare(query,manifest)
     assert execution_permission in ('AmendTrade','BookTrade')
-    assert set(extra_permissions)<=set(('ReadGasOwnedHoldings','RecordGasOwnedHoldings'))
+    assert set(extra_permissions)<={'ReadGasOwnedHoldings','RecordGasOwnedHoldings'}
     permissions=','.join(repr(p) for p in (execution_permission,*extra_permissions))
     query(f"INSERT INTO security.role_permissions SELECT role_id,p FROM security.role_permissions CROSS JOIN unnest(ARRAY[{permissions}])p WHERE permission='ImportObservations' ON CONFLICT DO NOTHING;")
 
 
 def _checks(dotnet,flag,path):
     return subprocess.run([str(dotnet or os.environ.get('DOTNET','dotnet')),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--',
-        flag,str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        flag,str(path)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
 
 
 def _claim(query):
@@ -42,7 +42,7 @@ def _claim(query):
 
 
 def _cancel(query,call,job):
-    cancel=dict(requestId=str(uuid4()),id=job,expectedVersion=int(query(f"SELECT version FROM automation.jobs WHERE id='{job}';")),action='cancel')
+    cancel={"requestId": str(uuid4()),"id": job,"expectedVersion": int(query(f"SELECT version FROM automation.jobs WHERE id='{job}';")),"action": 'cancel'}
     call(f"SELECT automation.control_job({_lit(cancel)})::text;")
 
 
@@ -84,7 +84,7 @@ def process(query,manifest,call,job,*,mode='automatic',refusal=None,dotnet=None,
     claim=_claim(query)
     assert claim['jobId']==job and claim['operation']=='lifecycle_action_v1',(claim,job)
     host=query('SHOW unix_socket_directories;');path=Path(host)/('scheduled-'+claim['id']+'.json')
-    path.write_text(json.dumps(dict(manifest=manifest,host=host,claim=claim)));path.chmod(0o600)
+    path.write_text(json.dumps({"manifest": manifest,"host": host,"claim": claim}));path.chmod(0o600)
     checked=_checks(dotnet,'--lifecycle-schedule-run',path)
     if refusal is not None:
         assert checked.returncode and refusal in checked.stdout+checked.stderr,checked.stdout[-2000:]+checked.stderr[-2000:]
@@ -121,7 +121,7 @@ def execute(query,manifest,call,*,execution_permission,extra_permissions,expecte
             claim=_claim(query)
             assert claim['jobId']==job['id']
             path=Path(host)/('lifecycle-terminal-'+action.replace('.','-')+'-'+str(early)+'.json')
-            path.write_text(json.dumps(dict(manifest=manifest,host=host,claim=claim,earlySeal=early)));path.chmod(0o600)
+            path.write_text(json.dumps({"manifest": manifest,"host": host,"claim": claim,"earlySeal": early}));path.chmod(0o600)
             checked=_checks(dotnet,'--lifecycle-schedule-no-result',path)
             if checked.returncode:raise RuntimeError(checked.stdout+checked.stderr)
             assert counts()==before,'An unfinished lifecycle task leaked native financial effects'

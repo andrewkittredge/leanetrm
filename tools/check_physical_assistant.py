@@ -1,15 +1,16 @@
 """Native physical operations through an explicitly delegated assistant, owned synthetic fixture only."""
-from copy import deepcopy
-from datetime import date,timedelta
 import json
 import time
+from copy import deepcopy
+from datetime import date, timedelta
 from uuid import uuid4
+
 from assistant_context import Contexts
 from assistant_fixture import Fixture
 from fake_model_provider import recording, stream, tool_use
 from preview_client import PreviewClient, initial_frame
+from preview_fixture import RCAT, RREV
 from synthetic_side_calendars import side_calendar_policy
-from preview_fixture import RCAT,RREV
 
 
 def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root):
@@ -95,7 +96,7 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     proposal,results,_=ask([('read_workspace_page',{'page':'facility_quantities'}),propose])
     check('the next question sees the corrected quantity',results[0]['directory']['data']['facts']['source']['quantity']=='90')
     reference={'turnId':proposal['id'],'step':2}
-    review=owner.call('assistant/actions/review',reference)
+    owner.call('assistant/actions/review',reference)
     check('proposal and review do not change the facility quantity',results[1]['status']=='awaiting_user_approval' and
           writer.call('facilities/quantities/read',{'context':demo['context'],'ledgerId':demo['ledgerId']})['facts']['source']['quantity']=='90')
     accepted=owner.call('assistant/actions/authorize',reference)
@@ -162,12 +163,12 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     def crude_preview(rows):
         certificate=rows[0]['directory']['data']['context']
         return 'read_page_operation',operation('crude-setup.preview_v1',{'snapshotId':frame,'setupId':saved['setupId'],
-            'knowledgeMode':'retained','contextId':certificate['contextId'],'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)})
+            'knowledgeMode':'retained','contextId':certificate['contextId'],'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)})
     _,results,_=ask([('read_workspace_page',{'page':'crude_setup'}),crude_preview],report={'page':'crude_setup','selection':{}},knowledge={**current,'frameId':frame})
     native_value=owner.call('crude-setup/preview',{'snapshotId':frame,'setupId':saved['setupId'],'knowledgeMode':'context',
-        'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)})
+        'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)})
     check('crude delivery preview uses the native exact-context valuation',results[1]['data']['presentValue']==native_value['presentValue'])
-    check('current crude preview refuses a conflicting retained-context identity',owner.call('crude-setup/preview',{'snapshotId':frame,'setupId':saved['setupId'],'knowledgeMode':'current','contextId':str(uuid4()),'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy(dict(revision=dict(catalogId=RCAT,revisionId=RREV),code='test_utc_every_day'),delivery=True,observation=False,payment=False)},expected=422)['code']=='crude_setup_input')
+    check('current crude preview refuses a conflicting retained-context identity',owner.call('crude-setup/preview',{'snapshotId':frame,'setupId':saved['setupId'],'knowledgeMode':'current','contextId':str(uuid4()),'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','quantity':'10','calendarPolicy':side_calendar_policy({'revision': {'catalogId': RCAT,'revisionId': RREV},'code': 'test_utc_every_day'},delivery=True,observation=False,payment=False)},expected=422)['code']=='crude_setup_input')
 
     # Native validators admit a publisher even without the separate draft-writing capability.
     updated=admin.call('admin/update',{'operationId':str(uuid4()),'id':member['id'],'expectedVersion':member['version'],
@@ -206,8 +207,8 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     final_request={**daily_write,'operationId':str(uuid4()),'kind':'allocated','status':'final','quantity':'100',
         'evidence':'Synthetic accepted manual final quantity','expectedPreviousId':allocated['id'] if allocated else None}
     owner.call('gas/quantities/record',final_request)
-    billing_current=dict(context=daily_current,tradeId=demo['trades'][0],expectedRevision=1,cashSlot=1,day=row['day'],
-        selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    billing_current={'context': daily_current,'tradeId': demo['trades'][0],'expectedRevision': 1,'cashSlot': 1,'day': row['day'],
+        'selectionPolicy': 'final_allocated_billing_v1','profile': 'gas_final_daily_fixed_cash_v1','decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     def billing_read(rows):
         certificate=rows[0]['context']
         return 'read_page_operation',operation('gas.billing.preview_v1',{**billing_current,'context':{**daily_current,'knowledgeMode':'retained','contextId':certificate['contextId']}})
@@ -215,16 +216,16 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         report={'page':'gas_setup','selection':{}},knowledge={**current,'frameId':after})
     cash_preview=cash_results[1]['data']
     check('gas billing agent preview retains native final source and signed cash',cash_preview['amount']=='-300' and cash_preview['contribution']=='-300')
-    cash_write=dict(preview=billing_current,operationId=str(uuid4()),previewHash=cash_preview['previewHash'],sourceId=cash_preview['sourceId'],
-        expectedPreviousId=None,correctionDueAt=None,reason=None,evidence='Synthetic approved agent cash review')
+    cash_write={'preview': billing_current,'operationId': str(uuid4()),'previewHash': cash_preview['previewHash'],'sourceId': cash_preview['sourceId'],
+        'expectedPreviousId': None,'correctionDueAt': None,'reason': None,'evidence': 'Synthetic approved agent cash review'}
     cash_turn,_,_=ask([('propose_page_action',operation('gas.billing.determine_v1',cash_write))],report={'page':'gas_setup','selection':{}},knowledge={**current,'frameId':after})
-    check('gas billing proposals leave cash history unchanged',owner.call('gas/billing/read',dict(context=daily_current,tradeId=demo['trades'][0]))['determinations']==[])
+    check('gas billing proposals leave cash history unchanged',owner.call('gas/billing/read',{'context': daily_current,'tradeId': demo['trades'][0]})['determinations']==[])
     cash_reference={'turnId':cash_turn['id'],'step':1}
     cash_receipt=owner.call('assistant/actions/authorize',cash_reference)
     from check_gas_billing_reads import run_checks as check_billing_reads
-    check_billing_reads(query,manifest,owner,login,dict(context=daily_current,tradeId=demo['trades'][0]),dotnet,environment,owned_root)
+    check_billing_reads(query,manifest,owner,login,{'context': daily_current,'tradeId': demo['trades'][0]},dotnet,environment,owned_root)
     check('authorized gas cash uses the native handler and retains its first outcome',owner.call('assistant/actions/authorize',cash_reference)==cash_receipt and
-        owner.call('gas/billing/read',dict(context=daily_current,tradeId=demo['trades'][0]))['determinations'][0]['rounded_total']=='-300')
+        owner.call('gas/billing/read',{'context': daily_current,'tradeId': demo['trades'][0]})['determinations'][0]['rounded_total']=='-300')
 
     # The operational page discovers metadata without running contractual valuation.
     def directory_read(rows):
@@ -241,8 +242,8 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
 
     # Explicit fixture-only capabilities; no installed production role is changed by D339.
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN unnest(ARRAY['ReadGasOperations','ConfigureGasServices','RecordGasOperations'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
-    service_details=dict(obligationId=row['obligationId'],holderRole='legal_entity',externalReference='synthetic-agent-service',expectedPreviousId=None,validFrom='2021-01-01',validTo='2021-02-01',active=True,statementPolicy='final_statement_balance_v1',termsReference='Synthetic reviewed agent service',evidence='Synthetic agent service review')
-    service_preview=dict(context=daily_current,tradeId=demo['trades'][0],expectedRevision=1,day=row['day'],kind='service',details=service_details)
+    service_details={'obligationId': row['obligationId'],'holderRole': 'legal_entity','externalReference': 'synthetic-agent-service','expectedPreviousId': None,'validFrom': '2021-01-01','validTo': '2021-02-01','active': True,'statementPolicy': 'final_statement_balance_v1','termsReference': 'Synthetic reviewed agent service','evidence': 'Synthetic agent service review'}
+    service_preview={'context': daily_current,'tradeId': demo['trades'][0],'expectedRevision': 1,'day': row['day'],'kind': 'service','details': service_details}
     def operations_preview(rows):
         certificate=rows[0]['context']
         return 'read_page_operation',operation('gas.operations.preview_v1',{**service_preview,'context':{**daily_current,'knowledgeMode':'retained','contextId':certificate['contextId']}})
@@ -250,11 +251,11 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     operations_review=operations_results[1]['data']
     native_review=owner.call('gas/operations/preview',service_preview)
     check('manual service preview shares deterministic pins across captured assistant and current UI context',native_review['previewHash']==operations_review['previewHash'])
-    service_write=dict(preview=service_preview,operationId=str(uuid4()),previewHash=operations_review['previewHash'])
+    service_write={'preview': service_preview,'operationId': str(uuid4()),'previewHash': operations_review['previewHash']}
     service_turn,_,_=ask([('propose_page_action',operation('gas.operations.configure_v1',service_write))],report={'page':'physical_operations','selection':{}},knowledge={**current,'frameId':after})
-    check('manual service proposals make no operational writes before approval',owner.call('gas/operations/read',dict(context=daily_current,tradeId=demo['trades'][0],day=row['day']))['state']['accounts']==[])
+    check('manual service proposals make no operational writes before approval',owner.call('gas/operations/read',{'context': daily_current,'tradeId': demo['trades'][0],'day': row['day']})['state']['accounts']==[])
     service_reference={'turnId':service_turn['id'],'step':1};service_receipt=owner.call('assistant/actions/authorize',service_reference)
-    check('approved service setup uses the native handler and retained outcome',owner.call('assistant/actions/authorize',service_reference)==service_receipt and len(owner.call('gas/operations/read',dict(context=daily_current,tradeId=demo['trades'][0],day=row['day']))['state']['accounts'])==1)
+    check('approved service setup uses the native handler and retained outcome',owner.call('assistant/actions/authorize',service_reference)==service_receipt and len(owner.call('gas/operations/read',{'context': daily_current,'tradeId': demo['trades'][0],'day': row['day']})['state']['accounts'])==1)
 
     # The page hands the assistant its selected instrument, gas day, delivery side and stage, and the agent then records a
     # nomination, its acknowledgments and the schedule they confirm, each prepared as a proposal and applied only on approval.
@@ -266,7 +267,7 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
     _,page_view,_=ask([('read_workspace_page',{'page':'physical_operations'})],report=physical_report,knowledge={**current,'frameId':after})
     check('physical operations hands the assistant its selected instrument, gas day, delivery side and stage',page_view[0]['selection']==selection)
     def day_state():
-        return owner.call('gas/operations/read',dict(context=daily_current,tradeId=demo['trades'][0],day=scheduled_day))['state']
+        return owner.call('gas/operations/read',{'context': daily_current,'tradeId': demo['trades'][0],'day': scheduled_day})['state']
     selected_read=page_view[0]['selectedView']
     check('the selected gas day reaches the assistant as its operations read under the pinned frame',
         selected_read['operation']=='gas.operations.read_v1' and selected_read['data']['state']==day_state())
@@ -284,13 +285,13 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         'tradeId':demo['trades'][0],'instrumentType':'physical_gas','revision':position['revision']})],report=physical_report,knowledge={**current,'frameId':after})
     check('the assistant reads a booked physical gas trade',trade_read[0]['result']['instrumentType']=='physical_gas' and trade_read[0]['result']['head']['trade_id']==demo['trades'][0])
     def agent_records(kind,details):
-        preview=dict(context=daily_current,tradeId=demo['trades'][0],expectedRevision=1,day=scheduled_day,kind=kind,details=details)
+        preview={'context': daily_current,'tradeId': demo['trades'][0],'expectedRevision': 1,'day': scheduled_day,'kind': kind,'details': details}
         def reviewed(rows):
             certificate=rows[0]['context']
             return 'read_page_operation',operation('gas.operations.preview_v1',{**preview,'context':{**daily_current,'knowledgeMode':'retained','contextId':certificate['contextId']}})
         _,results,_=ask([('discover_page_operations',{'page':'physical_operations','operation':'gas.operations.preview_v1'}),reviewed],report=physical_report,knowledge={**current,'frameId':after})
         before=day_state()
-        turn,_,_=ask([('propose_page_action',operation('gas.operations.record_v1',dict(preview=preview,operationId=str(uuid4()),previewHash=results[1]['data']['previewHash'])))],
+        turn,_,_=ask([('propose_page_action',operation('gas.operations.record_v1',{'preview': preview,'operationId': str(uuid4()),'previewHash': results[1]['data']['previewHash']}))],
             report=physical_report,knowledge={**current,'frameId':after})
         check(f'a proposed {kind} records nothing before approval',day_state()==before)
         reference={'turnId':turn['id'],'step':1};receipt=owner.call('assistant/actions/authorize',reference)
@@ -298,16 +299,16 @@ def run_checks(url, query, manifest, fake, demo, dotnet, environment, owned_root
         return day_state()
     scheduled=lambda state:[h for h in state['heads'] if h['kind']=='scheduled']
     account=next(a for a in day_state()['accounts'] if a['origin_obligation_id']==row['obligationId']);schedule_before=scheduled(day_state())
-    recorded=agent_records('nomination',dict(accountId=account['id'],serviceVersionId=account['version_id'],externalReference='synthetic-agent-nomination',expectedPreviousId=None,
-        quantity='100',submittedAt=before_day+'T12:00:00Z',channel='portal',reason='Synthetic agent scheduling request',evidence='Synthetic reviewed agent nomination'))
+    recorded=agent_records('nomination',{'accountId': account['id'],'serviceVersionId': account['version_id'],'externalReference': 'synthetic-agent-nomination','expectedPreviousId': None,
+        'quantity': '100','submittedAt': before_day+'T12:00:00Z','channel': 'portal','reason': 'Synthetic agent scheduling request','evidence': 'Synthetic reviewed agent nomination'})
     nomination=next(n for n in recorded['nominations'] if n['external_reference']=='synthetic-agent-nomination')
     for side,quantity in [('counterparty','95'),('pipeline','90')]:
-        recorded=agent_records('response',dict(nominationId=nomination['id'],imbalanceId=None,side=side,decision='approved',quantity=quantity,
-            externalReference='synthetic-agent-'+side,respondedAt=before_day+'T18:00:00Z',expectedPreviousId=None,evidence='Synthetic '+side+' acknowledgment'))
+        recorded=agent_records('response',{'nominationId': nomination['id'],'imbalanceId': None,'side': side,'decision': 'approved','quantity': quantity,
+            'externalReference': 'synthetic-agent-'+side,'respondedAt': before_day+'T18:00:00Z','expectedPreviousId': None,'evidence': 'Synthetic '+side+' acknowledgment'})
     check('recorded acknowledgments leave the schedule to an explicit application',scheduled(recorded)==schedule_before)
     responses={r['side']:r['id'] for r in recorded['responses'] if r['nomination_id']==nomination['id']}
-    recorded=agent_records('nomination_apply',dict(nominationId=nomination['id'],counterpartyResponseId=responses['counterparty'],pipelineResponseId=responses['pipeline'],
-        expectedPreviousId=None,profile='manual_confirmed_ceiling_v1',evidence='Synthetic reviewed agent scheduling adoption'))
+    recorded=agent_records('nomination_apply',{'nominationId': nomination['id'],'counterpartyResponseId': responses['counterparty'],'pipelineResponseId': responses['pipeline'],
+        'expectedPreviousId': None,'profile': 'manual_confirmed_ceiling_v1','evidence': 'Synthetic reviewed agent scheduling adoption'})
     check('the approved application schedules the lower confirmed quantity',scheduled(recorded)!=schedule_before and [h['quantity'] for h in scheduled(recorded) if h not in schedule_before]==['90'])
 
     query("DELETE FROM security.role_permissions WHERE role_id=(SELECT id FROM security.roles WHERE code='trader') AND permission='RecordFacilityQuantities';")

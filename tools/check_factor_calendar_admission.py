@@ -1,7 +1,8 @@
 """Native scheduled publication preserves the managed factor composition rules."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
 from check_booked_side_programs import runtime_query
 from synthetic_schedule_stage import copy_stage
 
@@ -11,7 +12,7 @@ def run_checks(query,manifest,request):
     literal=lambda value:"'"+json.dumps(value).replace("'","''")+"'::jsonb"
     for mutation in (None,'second_quantity','same_commodity'):
         body=deepcopy(request);operation=str(uuid4());body['operationId']=operation
-        shape=[dict(relativeNumerator=str(ratio),relativeDenominator='1',periods=[dict(numerator=str(n),denominator='3',fixingPins=[]) for n in (1,2)]) for ratio in (1,7)]
+        shape=[{'relativeNumerator': str(ratio),'relativeDenominator': '1','periods': [{'numerator': str(n),'denominator': '3','fixingPins': []} for n in (1,2)]} for ratio in (1,7)]
         prefix=copy_stage(catalog,source,operation)
         if mutation=='second_quantity':body['scheduled']['second']['quantity']['code']='factor_gas_bundle'
         if mutation=='same_commodity':

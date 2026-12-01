@@ -7,34 +7,34 @@ a different fee. All measurements use one retained close and one base scenario.
 Stage intervals are client-observed arrival times, including reads, preparation,
 pricing and transport; they are not a CPU profile. No production inputs are used.
 """
-from datetime import datetime, timezone
-from decimal import Decimal
 import json
-from pathlib import Path
-import statistics
 import shutil
+import statistics
 import time
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from benchmark_blotter_stream import SAMPLES, measure, retained, seeded
 from benchmark_interval_series import environment
-from benchmark_ppa_http import api_artifacts, ProcessRssSampler
+from benchmark_ppa_http import ProcessRssSampler, api_artifacts
 from check_blotter_stream import STREAM, grammar, rows
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
 
 def seed_gas(c, frame):
-    context = dict(snapshotId=frame['id'], convention='physical_gas_fixed_quantity_v4', knowledgeMode='current')
+    context = {'snapshotId': frame['id'], 'convention': 'physical_gas_fixed_quantity_v4', 'knowledgeMode': 'current'}
     catalog = c.call('gas/catalog', context)
     reference = next(v['reference'] for v in catalog['sideCalendars'] if v['code'] == 'test_utc_every_day')
 
     def physical(code, point, direction, quantity, link):
         location = next(v for v in catalog['locations'] if v['deliveryPoint'] == point)
-        return dict(code=code, pipeline=location['pipeline'], zone=location['zone'], deliveryPoint=point,
-                    product=location['product'], direction=direction, deliveryFrom='2021-01-01', deliveryTo='2021-02-01',
-                    quantityBasis='period_total_equal_days', quantity=quantity, link=link,
-                    calendarPolicy=side_calendar_policy(reference, delivery=True, observation=False, payment=False))
+        return {'code': code, 'pipeline': location['pipeline'], 'zone': location['zone'], 'deliveryPoint': point,
+                    'product': location['product'], 'direction': direction, 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-02-01',
+                    'quantityBasis': 'period_total_equal_days', 'quantity': quantity, 'link': link,
+                    'calendarPolicy': side_calendar_policy(reference, delivery=True, observation=False, payment=False)}
 
     expected = {}
     for index in range(26):
@@ -44,13 +44,13 @@ def seed_gas(c, frame):
                     discounting=False, profile='fixed_gas_composition_v1',
                     physicalSides=[physical('receipt', 'synthetic_gas_point_a', 'receive', '1000', None),
                                    physical('delivery', 'synthetic_gas_point_b', 'deliver', None,
-                                            dict(source='receipt', formula='gross_less_fraction', fraction='0.02'))],
-                    cashSides=[dict(code='usage', role='fee', share='1', direction='pay', source='delivery', stage='delivery',
-                                    price=str(fee), tariffCode=None, paymentAt='2021-02-02T00:00:00Z',
-                                    calendarPolicy=side_calendar_policy(reference, delivery=True, observation=False, payment=True))])
+                                            {'source': 'receipt', 'formula': 'gross_less_fraction', 'fraction': '0.02'})],
+                    cashSides=[{'code': 'usage', 'role': 'fee', 'share': '1', 'direction': 'pay', 'source': 'delivery', 'stage': 'delivery',
+                                    'price': str(fee), 'tariffCode': None, 'paymentAt': '2021-02-02T00:00:00Z',
+                                    'calendarPolicy': side_calendar_policy(reference, delivery=True, observation=False, payment=True)}])
         booked = c.call('gas/composition/book', body)
         # Independent cash arithmetic from the fixture's 3.2/3.1 gas marks.
-        expected[booked['tradeId']] = Decimal('1000') * Decimal('3.2') - Decimal('980') * (Decimal('3.1') + fee)
+        expected[booked['tradeId']] = Decimal(1000) * Decimal('3.2') - Decimal(980) * (Decimal('3.1') + fee)
     return expected
 
 
@@ -81,8 +81,8 @@ def measured(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, outpu
     frame = next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2020-12-18T16:00:00'))
     expected = seed_gas(c, frame)
     print('BLOTTER_STAGE seeded 63 synthetic positions', flush=True)
-    context = dict(snapshotId=frame['id'], convention='trading_workspace_v1', knowledgeMode='current')
-    view = dict(mode='trades', bookIds=[], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None, priceNumericalPolicy=None)
+    context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    view = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None, 'priceNumericalPolicy': None}
     body = retained(c, context, view)
     result = measure(c, body, api_pid)
     print('BLOTTER_STAGE workspace/stream parity and samples complete: '+json.dumps(result['p50']), flush=True)
@@ -115,12 +115,12 @@ def measured(url, manifest, query, *, dotnet, api_pid, run_id, owned_root, outpu
             catalog_ms.append((time.perf_counter() - started) * 1000)
             assert catalog['kind'] == 'priced_contracts' and catalog['contracts']
             assert catalog['context'] == frames[-1]['catalog']['context']
-    report = dict(measuredAtUtc=datetime.now(timezone.utc).isoformat(), protocol=__doc__.strip(), sampleCount=SAMPLES,
-                  scenarios=1, context='retained 2020-12-18 close', gas=dict(uniqueContracts=26, physicalDaysPerContract=62, fixedPaymentsPerContract=1),
+    report = dict(measuredAtUtc=datetime.now(UTC).isoformat(), protocol=__doc__.strip(), sampleCount=SAMPLES,
+                  scenarios=1, context='retained 2020-12-18 close', gas={'uniqueContracts': 26, 'physicalDaysPerContract': 62, 'fixedPaymentsPerContract': 1},
                   **{k: v for k, v in result.items() if k != 'rows'},
                   stageSamplesMs=stages, stageP50Ms={key: statistics.median(sample.get(key, 0) for sample in stages)
                                                    for key in sorted({key for sample in stages for key in sample})},
-                  futuresCatalog=dict(samplesMs=catalog_ms, p50Ms=statistics.median(catalog_ms)),
+                  futuresCatalog={'samplesMs': catalog_ms, 'p50Ms': statistics.median(catalog_ms)},
                   stageApiRss=memory.report(), environment=environment(query, dotnet), apiArtifacts=api_artifacts(api_pid))
     Path(output).write_text(json.dumps(report, indent=2))
     print('BLOTTER_STAGE_BENCHMARK=' + json.dumps({key: report[key] for key in ('positions', 'uniqueContracts', 'evaluatedWork', 'p50', 'stageP50Ms', 'futuresCatalog', 'apiRss')}), flush=True)

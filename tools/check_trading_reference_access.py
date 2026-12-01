@@ -1,10 +1,11 @@
 """Raw business operations must obey current reference scope after catalog revocation."""
-from synthetic_side_calendars import all_dates_policy
 import json
 from uuid import uuid4
-from preview_fixture import trade_booking, futures_brokers_sql
+
 from preview_client import PreviewClient, initial_frame
+from preview_fixture import futures_brokers_sql, trade_booking
 from swap_fixture import REVISION
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(query,manifest,url,client=None):
@@ -28,7 +29,7 @@ def run_checks(query,manifest,url,client=None):
     c=client or PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
     context={'snapshotId':frame['id'],'convention':'independent_side_financial_swap_v2','knowledgeMode':'current'}
-    def rule(days):return dict(frequency='monthly',rule='days_after_period_end',days=days,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    def rule(days):return {'frequency': 'monthly','rule': 'days_after_period_end','days': days,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     selection={'mode':'curve_target','index':None,'projectionPolicy':None}
     original_swap=c.call('swaps/book',{**context,**trade_booking(),'operationId':swap_op,'bookId':book,'definitionRevisionId':REVISION,
         'commodity':'test_gas','quantity':'100','fixedCoefficient':'-1','discounting':False,

@@ -2,14 +2,15 @@
 from copy import deepcopy
 from fractions import Fraction
 from uuid import uuid4
-from preview_client import PreviewClient,initial_frame
+
+from preview_client import PreviewClient, initial_frame
 
 
 def check_ppa(client,frame,trade,binding,native_rows):
-    position=dict(context=dict(snapshotId=frame,convention='trading_workspace_v1',knowledgeMode='current'),tradeId=trade,bindingId=binding,revision=1,instrumentType='ppa')
-    request=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=7)
+    position={'context': {'snapshotId': frame,'convention': 'trading_workspace_v1','knowledgeMode': 'current'},'tradeId': trade,'bindingId': binding,'revision': 1,'instrumentType': 'ppa'}
+    request={'position': position,'sideSlot': None,'contribution': None,'offset': 0,'limit': 7}
     directory=client.call('trading/side-schedules',request)
-    assert len(directory['sides'])==2 and all(s['windows']==[dict(id='2031-11-01',label='Nov 2031')] for s in directory['sides'])
+    assert len(directory['sides'])==2 and all(s['windows']==[{'id': '2031-11-01','label': 'Nov 2031'}] for s in directory['sides'])
     position['context'].update(knowledgeMode='retained',contextId=directory['contextId'])
     side=directory['sides'][0]
     selected={**request,'sideSlot':side['slot'],'window':'2031-11-01'}
@@ -26,13 +27,13 @@ def check_ppa(client,frame,trade,binding,native_rows):
     client.call('trading/side-schedules',{**selected,'contribution':inspected[0]['key'],'totals':True},expected=422)
     client.call('trading/side-schedules',{**selected,'window':None},expected=422)
     client.call('trading/side-schedules',{**selected,'window':'2031-12-01'},expected=422)
-    client.call('profile',dict(profile='viewer'));client.call('trading/side-schedules',selected,expected=403);client.call('trading/side-schedules/pivot',dict(position=position,sideSlot=side['slot'],pivot=dict(convention='schedule_row_totals_v1',groupBy=['side'],measures=['rowCount'])),expected=403);client.call('profile',dict(profile='trader'))
+    client.call('profile',{'profile': 'viewer'});client.call('trading/side-schedules',selected,expected=403);client.call('trading/side-schedules/pivot',{'position': position,'sideSlot': side['slot'],'pivot': {'convention': 'schedule_row_totals_v1','groupBy': ['side'],'measures': ['rowCount']}},expected=403);client.call('profile',{'profile': 'trader'})
     print('PASS shared PPA inspection: native DST rows, bounded windows, exact retained context, calculation and current authority',flush=True)
 
 
 def check_pivot(client,position,slot,rows):
-    spec=dict(convention='schedule_row_totals_v1',groupBy=['side'],measures=['quantity','amount','presentValue','rowCount'])
-    body=dict(position=position,sideSlot=slot,pivot=spec)
+    spec={'convention': 'schedule_row_totals_v1','groupBy': ['side'],'measures': ['quantity','amount','presentValue','rowCount']}
+    body={'position': position,'sideSlot': slot,'pivot': spec}
     result=client.call('trading/side-schedules/pivot',body)
     pivot=result['pivot'];assert pivot['spec']==spec and pivot['rows']==len(rows)
     for group in pivot['groups']:
@@ -63,11 +64,11 @@ def fraction_text(value):
 
 
 def check_swap(client,frame,saved,instrument_type='financial_swap'):
-    position=dict(context=dict(snapshotId=frame['id'],convention='trading_workspace_v1',knowledgeMode='current'),tradeId=saved['tradeId'],bindingId=saved['bindingId'],revision=saved['revision'],instrumentType=instrument_type)
-    request=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=128)
+    position={'context': {'snapshotId': frame['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'},'tradeId': saved['tradeId'],'bindingId': saved['bindingId'],'revision': saved['revision'],'instrumentType': instrument_type}
+    request={'position': position,'sideSlot': None,'contribution': None,'offset': 0,'limit': 128}
     directory=client.call('trading/side-schedules',request)
     position['context'].update(knowledgeMode='retained',contextId=directory['contextId'])
-    native=client.call('swaps/editor',dict(context={**position['context'],'convention':'independent_side_financial_swap_v2'},tradeId=saved['tradeId'],revision=saved['revision']))['valuation']
+    native=client.call('swaps/editor',{'context': {**position['context'],'convention':'independent_side_financial_swap_v2'},'tradeId': saved['tradeId'],'revision': saved['revision']})['valuation']
     assert len(directory['sides'])==len(native['sides'])==2
     for side,valued in zip(directory['sides'],native['sides']):
         selected={**request,'sideSlot':side['slot']}
@@ -80,13 +81,13 @@ def check_swap(client,frame,saved,instrument_type='financial_swap'):
         detail=client.call('trading/side-schedules',{**selected,'contribution':read['page']['rows'][0]['key']})['page']
         assert detail['valueBasis']=='unit_side_v1' and any(r['operation']=='pv' for r in detail['rows'])
         assert all(r["unit"] and r["quoteMultiplier"] and r["valueUnitLabel"] for r in detail["rows"] if r["kind"]=="price")
-    client.call('profile',dict(profile='viewer'));client.call('trading/side-schedules',request,expected=403);client.call('profile',dict(profile='trader'))
+    client.call('profile',{'profile': 'viewer'});client.call('trading/side-schedules',request,expected=403);client.call('profile',{'profile': 'trader'})
     print('PASS shared '+instrument_type+' inspection: native Side membership, signed holding PV, calculation evidence and current authority',flush=True)
 
 
 def check_swap_head(client,query,manifest,frame,saved,booking):
-    position=dict(context=dict(snapshotId=frame['id'],convention='trading_workspace_v1',knowledgeMode='current'),tradeId=saved['tradeId'],bindingId=saved['bindingId'],revision=saved['revision'],instrumentType='financial_swap')
-    request=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=8)
+    position={'context': {'snapshotId': frame['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'},'tradeId': saved['tradeId'],'bindingId': saved['bindingId'],'revision': saved['revision'],'instrumentType': 'financial_swap'}
+    request={'position': position,'sideSlot': None,'contribution': None,'offset': 0,'limit': 8}
     original=client.call('trading/side-schedules',request)
     pinned=deepcopy(request);pinned['position']['context'].update(knowledgeMode='retained',contextId=original['contextId'])
     change=deepcopy(booking);change.update(snapshotId=frame['id'],operationId=str(uuid4()),tradeId=saved['tradeId'],expectedRevision=1,effectiveAt=frame['at'],reason='Synthetic schedule head visibility')
@@ -103,12 +104,12 @@ def check_swap_head(client,query,manifest,frame,saved,booking):
 
 
 def run_checks(url,query,manifest,saved):
-    c=PreviewClient(url);c.bootstrap();c.call('profile',dict(profile='trader'))
+    c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile': 'trader'})
     frame=initial_frame(c.call('workspace'),'2020-12-18')
-    position=dict(context=dict(snapshotId=frame['id'],convention='trading_workspace_v1',knowledgeMode='current'),
-                  tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=saved['revision'],instrumentType='physical_gas')
-    body=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=4)
-    ticket=c.call('tickets/trade',dict(context={**position['context'],'convention':'physical_gas_fixed_quantity_v4'},tradeId=position['tradeId'],bindingId=position['bindingId'],revision=position['revision']))
+    position={'context': {'snapshotId': frame['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'},
+                  'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': saved['revision'],'instrumentType': 'physical_gas'}
+    body={'position': position,'sideSlot': None,'contribution': None,'offset': 0,'limit': 4}
+    ticket=c.call('tickets/trade',{'context': {**position['context'],'convention':'physical_gas_fixed_quantity_v4'},'tradeId': position['tradeId'],'bindingId': position['bindingId'],'revision': position['revision']})
     assert len(ticket['sideSlots'])==2 and set(ticket['sideSlots'].values())=={0,1},ticket['sideSlots']
     directory=c.call('trading/side-schedules',body)
     assert [s['family'] for s in directory['sides']]==['gas','floating']
@@ -137,13 +138,13 @@ def run_checks(url,query,manifest,saved):
     # An operational publication after the ticket read must not change a retained inline grid.
     quantity_context={**position['context'],'convention':'physical_gas_fixed_quantity_v4','knowledgeMode':'current'}
     quantity_context.pop('contextId',None)
-    quantities=c.call('gas/quantities/read',dict(context=quantity_context,tradeId=saved['tradeId'],selectionPolicy='operational_projection_v1'))
+    quantities=c.call('gas/quantities/read',{'context': quantity_context,'tradeId': saved['tradeId'],'selectionPolicy': 'operational_projection_v1'})
     obligation=next(row for row in quantities['rows'] if row['day']=='2021-01-01')
-    c.call('gas/quantities/record',dict(context=quantity_context,tradeId=saved['tradeId'],expectedRevision=saved['revision'],operationId=str(uuid4()),
-        obligationId=obligation['obligationId'],kind='nominated',status='provisional',day='2021-01-01',quantity='105',evidence='Synthetic inspection context check',expectedPreviousId=None))
+    c.call('gas/quantities/record',{'context': quantity_context,'tradeId': saved['tradeId'],'expectedRevision': saved['revision'],'operationId': str(uuid4()),
+        'obligationId': obligation['obligationId'],'kind': 'nominated','status': 'provisional','day': '2021-01-01','quantity': '105','evidence': 'Synthetic inspection context check','expectedPreviousId': None})
     pinned_context={**quantity_context,'knowledgeMode':'retained','contextId':ticket['context']['contextId']}
-    pinned_ticket=c.call('tickets/trade',dict(context=pinned_context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=saved['revision']))
-    fresh_ticket=c.call('tickets/trade',dict(context=quantity_context,tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=saved['revision']))
+    pinned_ticket=c.call('tickets/trade',{'context': pinned_context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': saved['revision']})
+    fresh_ticket=c.call('tickets/trade',{'context': quantity_context,'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': saved['revision']})
     side=next(side for side in ticket['draft']['sides'] if side['kind']=='physical')['code']
     def day_quantity(read):return next(row for row in read['schedule']['rows'] if row['key']=='2021-01-01')['cells'][side+'.quantity']['value']
     assert day_quantity(ticket)==day_quantity(pinned_ticket)=='100' and day_quantity(fresh_ticket)=='105'
@@ -151,7 +152,7 @@ def run_checks(url,query,manifest,saved):
     pinned_directory=c.call('trading/side-schedules',dict(body,position=pinned_position,sideSlot=None,offset=0))
     assert pinned_directory['contextId']==ticket['context']['contextId'] and ticket['snapshotId']==frame['id']
     later=next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T08:'))
-    in_term=deepcopy(body);in_term.update(sideSlot=0);in_term['position']['context']=dict(snapshotId=later['id'],convention='trading_workspace_v1',knowledgeMode='current')
+    in_term=deepcopy(body);in_term.update(sideSlot=0);in_term['position']['context']={'snapshotId': later['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'}
     # Named daily cash keeps a labelled forecast until an index is published;
     # ended physical days leave value while the payment forecast remains unrealized.
     plan=c.call('trading/side-schedules',in_term)['page']
@@ -163,8 +164,8 @@ def run_checks(url,query,manifest,saved):
     for bad in [{**body,'sideSlot':99},{**body,'limit':129},{**body,'contribution':'0:0'},
                 {**body,'position':{**position,'revision':1}},{**body,'position':{**position,'bindingId':str(uuid4())}}]:
         c.call('trading/side-schedules',bad,expected=422)
-    c.call('profile',dict(profile='viewer'));c.call('trading/side-schedules',body,expected=403)
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'viewer'});c.call('trading/side-schedules',body,expected=403)
+    c.call('profile',{'profile': 'trader'})
     # A current source denial cannot be bypassed by retaining a context or page key.
     c.select_inputs(c.observed_inputs[directory['contextId']])
     query("CREATE POLICY synthetic_inspection_hidden ON trading.gas_instruments AS RESTRICTIVE FOR SELECT TO openetrm_runtime USING(false);")
@@ -176,32 +177,32 @@ def run_checks(url,query,manifest,saved):
 
 def check_due_swap(client,before,later):
     from preview_fixture import trade_booking
-    context=dict(snapshotId=before['id'],convention='independent_side_financial_swap_v2',knowledgeMode='current')
+    context={'snapshotId': before['id'],'convention': 'independent_side_financial_swap_v2','knowledgeMode': 'current'}
     catalog=client.call('swaps/catalog',context);index=next(i for i in catalog['indices'] if i['curve']=='base_forward')
-    def payment(days):return dict(frequency='monthly',rule='days_after_period_end',days=days,dayOfMonth=None,dayBasis='calendar_days',shortMonth=None,adjustment='unadjusted',calendar=None,implementation='monthly_payment_date_rules_v1')
+    def payment(days):return {'frequency': 'monthly','rule': 'days_after_period_end','days': days,'dayOfMonth': None,'dayBasis': 'calendar_days','shortMonth': None,'adjustment': 'unadjusted','calendar': None,'implementation': 'monthly_payment_date_rules_v1'}
     body={**context,**trade_booking(),'operationId':str(uuid4()),'bookId':catalog['books'][0]['id'],'definitionRevisionId':index['definitionRevisionId'],
           'commodity':index['commodity'],'quantity':'10','fixedCoefficient':'-1','discounting':False,
-          'fixed':dict(currency=index['currencyCode'],deliveryFrom='2020-12-01',deliveryTo='2021-01-01',price='3',paymentSchedule=payment(1)),
-          'floating':dict(currency=index['currencyCode'],deliveryFrom='2021-02-01',deliveryTo='2021-03-01',curve=index['curve'],index=index['index'],
-                          resetFrequency='monthly',averagingMethod='none',spread='0',paymentSchedule=payment(18),settlement=dict(mode='curve_target',index=None,projectionPolicy=None))}
+          'fixed':{'currency': index['currencyCode'],'deliveryFrom': '2020-12-01','deliveryTo': '2021-01-01','price': '3','paymentSchedule': payment(1)},
+          'floating':{'currency': index['currencyCode'],'deliveryFrom': '2021-02-01','deliveryTo': '2021-03-01','curve': index['curve'],'index': index['index'],
+                          'resetFrequency': 'monthly','averagingMethod': 'none','spread': '0','paymentSchedule': payment(18),'settlement': {'mode': 'curve_target','index': None,'projectionPolicy': None}}}
     from synthetic_side_calendars import side_calendar_policy
     calendar=next(row['reference'] for row in catalog['sideCalendars'] if row['code']=='test_utc_every_day')
     body['fixed']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=False,payment=True)
     body['floating']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=True,payment=True)
     saved=client.call('swaps/book',body)
-    position=dict(context=dict(snapshotId=later['id'],convention='trading_workspace_v1',knowledgeMode='current'),tradeId=saved['tradeId'],bindingId=saved['bindingId'],revision=1,instrumentType='financial_swap')
-    read=client.call('trading/side-schedules',dict(position=position,sideSlot=0,contribution=None,offset=0,limit=8))['page']
+    position={'context': {'snapshotId': later['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'},'tradeId': saved['tradeId'],'bindingId': saved['bindingId'],'revision': 1,'instrumentType': 'financial_swap'}
+    read=client.call('trading/side-schedules',{'position': position,'sideSlot': 0,'contribution': None,'offset': 0,'limit': 8})['page']
     assert read['rows'] and all(r['lifecycle']['unavailableReason']=='side_payment_due' and r['presentValue'] is None and r['amount'] is None for r in read['rows'])
     assert all(r['lifecycle']['cash']=='NotTracked' for r in read['rows'])
     print('PASS shared swap inspection: due payment without recorded cash exposes its retained plan without inventing value or paid state',flush=True)
 
 
 def check_physical(url,query,manifest,saved,instrument_type,expected):
-    c=PreviewClient(url);c.bootstrap();c.call('profile',dict(profile='trader'))
+    c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile': 'trader'})
     workspace=c.call('workspace');frame=initial_frame(workspace,'2020-12-18')
-    position=dict(context=dict(snapshotId=frame['id'],convention='trading_workspace_v1',knowledgeMode='current'),
-                  tradeId=saved['tradeId'],bindingId=saved['instrumentId'],revision=saved['revision'],instrumentType=instrument_type)
-    request=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=128)
+    position={'context': {'snapshotId': frame['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'},
+                  'tradeId': saved['tradeId'],'bindingId': saved['instrumentId'],'revision': saved['revision'],'instrumentType': instrument_type}
+    request={'position': position,'sideSlot': None,'contribution': None,'offset': 0,'limit': 128}
     directory=c.call('trading/side-schedules',request)
     assert len(directory['sides'])==len(expected)
     position['context'].update(knowledgeMode='retained',contextId=directory['contextId'])
@@ -226,11 +227,11 @@ def check_physical(url,query,manifest,saved,instrument_type,expected):
             assert row['paymentAt'] and row['lifecycle']['cash']=='NotTracked' and row['lifecycle']['due']=='NotDue'
     later=next(frame for frame in workspace['frames'] if frame['at'].startswith('2021-01-15T08:'))
     started=deepcopy(request);started['sideSlot']=0
-    started['position']['context']=dict(snapshotId=later['id'],convention='trading_workspace_v1',knowledgeMode='current')
+    started['position']['context']={'snapshotId': later['id'],'convention': 'trading_workspace_v1','knowledgeMode': 'current'}
     plan=c.call('trading/side-schedules',started)['page']
     reason='crude_lifecycle' if instrument_type=='physical_crude' else 'lng_delivery_lifecycle'
     assert all(row['lifecycle']['unavailableReason']==reason and row['presentValue'] is None and row['amount'] is None for row in plan['rows'])
     assert any(row['lifecycle']['delivery'] in ('Elapsed','InProgress') for row in plan['rows'])
-    c.call('profile',dict(profile='viewer'));c.call('trading/side-schedules',request,expected=403)
-    c.call('profile',dict(profile='trader'))
+    c.call('profile',{'profile': 'viewer'});c.call('trading/side-schedules',request,expected=403)
+    c.call('profile',{'profile': 'trader'})
     print(f'PASS shared {instrument_type} Side inspection: signed values, native intervals and source evidence, exact retained context, started-plan refusal and current authority',flush=True)

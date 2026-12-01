@@ -1,11 +1,11 @@
 """Synthetic dated-contract booking checks with independent daily cash oracles."""
-from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
-from fractions import Fraction
 import json
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta
+from fractions import Fraction
 from uuid import uuid4
 
-from preview_fixture import CAT, R, REV, identity
+from preview_fixture import CAT, REV, R, identity
 
 
 def prepare(market, manifest):
@@ -43,12 +43,12 @@ END $fixture$;
         rows.append(
             f"INSERT INTO market_data.observations VALUES ('{CAT}','{observation}',"
             f"'{REV}','{series}',{R},'fixture','contract_daily_{day}','1',"
-            f"'daily_settlement','final','{at}','{datetime.now(timezone.utc).isoformat()}',"
+            f"'daily_settlement','final','{at}','{datetime.now(UTC).isoformat()}',"
             f"{10 + day},NULL);")
     rows.append(f"INSERT INTO market_data.observations VALUES ('{CAT}','{identity('7', 8700100)}',"
                 f"'{REV}','{identity('9', 101)}',{R},'fixture','contract_final','1',"
                 f"'final_contract_settlement','final','2021-01-28T15:30:00Z',"
-                f"'{datetime.now(timezone.utc).isoformat()}',50,NULL);")
+                f"'{datetime.now(UTC).isoformat()}',50,NULL);")
     from check_contract_observation_sql import prepare as prepare_sql_parity
     market = prepare_sql_parity(market, manifest)
     return market.rsplit('COMMIT;', 1)[0] + '\n' + '\n'.join(rows) + '\nCOMMIT;\n'
@@ -71,13 +71,13 @@ def run(c, context, template, query, run_worker=None,*,manifest):
                                  fixingAt=start.isoformat() + 'T16:00:00Z'))
     floating.update(curve='future', index=None, settlement=None,
                     resetFrequency='daily', averagingMethod='arithmetic',
-                    contractObservations=dict(
-                        implementation='contract_observation_source_v1',
-                        historyPolicy='visible_corrections_at_cutoff_v1',
-                        role='daily_settlement', expiryPolicy='require_live',
-                        selection=dict(mode='prompt_offset', contract=None, promptOffset=0,
-                                       roll='contract_expiry_roll_v1', boundaries=None),
-                        observations=observations))
+                    contractObservations={
+                        'implementation': 'contract_observation_source_v1',
+                        'historyPolicy': 'visible_corrections_at_cutoff_v1',
+                        'role': 'daily_settlement', 'expiryPolicy': 'require_live',
+                        'selection': {'mode': 'prompt_offset', 'contract': None, 'promptOffset': 0,
+                                       'roll': 'contract_expiry_roll_v1', 'boundaries': None},
+                        'observations': observations})
     from check_contract_observation_authoring import run as check_authoring
     check_authoring(c, context, body)
     from check_contract_observation_sql import run as check_sql_parity
@@ -87,12 +87,14 @@ def run(c, context, template, query, run_worker=None,*,manifest):
     saved = c.call('swaps/book', body)
     assert c.call('swaps/book', body) == saved
     if query is not None:
-        from check_sampled_calendar_admission import run_checks as check_sampled_admission
+        from check_sampled_calendar_admission import (
+            run_checks as check_sampled_admission,
+        )
         check_sampled_admission(query,body)
     if query is not None:
         from check_contract_observation_integrity import run as check_integrity
         check_integrity(query)
-    original = c.call('swaps/editor', dict(context=context, tradeId=saved['tradeId'], revision=None))
+    original = c.call('swaps/editor', {'context': context, 'tradeId': saved['tradeId'], 'revision': None})
     assert original['valuation']['presentValue'] == preview['presentValue']
     if query is not None:
         instrument = original['state']['instrumentId']
@@ -118,17 +120,17 @@ def run(c, context, template, query, run_worker=None,*,manifest):
     partial_value = c.call('swaps/preview', partial)['valuation']
     assert Fraction(partial_value['presentValue']) == sum(range(11, 25)) + 13 * Fraction('3.05') + 4 * Fraction('3.10')
     partial_saved = c.call('swaps/book', partial)
-    partial_read = c.call('swaps/editor', dict(context={**context, 'snapshotId': partial_frame['id']},
-                                              tradeId=partial_saved['tradeId'], revision=None))
+    partial_read = c.call('swaps/editor', {'context': {**context, 'snapshotId': partial_frame['id']},
+                                              'tradeId': partial_saved['tradeId'], 'revision': None})
     assert partial_read['valuation']['presentValue'] == partial_value['presentValue']
     assert partial_read['state']['instrumentId'] == original['state']['instrumentId'], 'Market sample evidence must not change reusable economics'
     close = next(f for f in workspace['frames'] if f['at'].startswith('2021-02-01T08:00:00'))
     later_context = {**context, 'snapshotId': close['id']}
-    later = c.call('swaps/editor', dict(context=later_context, tradeId=saved['tradeId'], revision=None))
+    later = c.call('swaps/editor', {'context': later_context, 'tradeId': saved['tradeId'], 'revision': None})
     assert Fraction(later['valuation']['presentValue']) == sum(range(11, 42)), later['valuation']
     # The same booked instrument must replay at its original context after prompt
     # has rolled, rather than mutate its selected contracts on the later read.
-    replay = c.call('swaps/editor', dict(context=context, tradeId=saved['tradeId'], revision=None))
+    replay = c.call('swaps/editor', {'context': context, 'tradeId': saved['tradeId'], 'revision': None})
     assert replay['valuation']['presentValue'] == preview['presentValue']
     missing = deepcopy(body)
     missing['snapshotId'] = close['id']
@@ -137,15 +139,15 @@ def run(c, context, template, query, run_worker=None,*,manifest):
     exact = deepcopy(body)
     exact['operationId'] = str(uuid4())
     exact_source = exact['scheduled']['second']['periods'][0]['floating']
-    exact_source['contractObservations']['selection'] = dict(
-        mode='exact', contract=dict(revision=dict(catalogId=CAT, revisionId=REV), id=identity('5', 6)),
-        promptOffset=None, roll=None, boundaries=None)
+    exact_source['contractObservations']['selection'] = {
+        'mode': 'exact', 'contract': {'revision': {'catalogId': CAT, 'revisionId': REV}, 'id': identity('5', 6)},
+        'promptOffset': None, 'roll': None, 'boundaries': None}
     c.call('swaps/preview', exact, expected=422)
     exact_source['contractObservations']['expiryPolicy'] = 'carry_final_settlement'
     c.call('swaps/preview', exact, expected=422)  # The source curve must also permit final carry.
     exact_source['curve'] = 'future_carry'
     exact_saved = c.call('swaps/book', exact)
-    carried = c.call('swaps/editor', dict(context=later_context, tradeId=exact_saved['tradeId'], revision=None))
+    carried = c.call('swaps/editor', {'context': later_context, 'tradeId': exact_saved['tradeId'], 'revision': None})
     assert Fraction(carried['valuation']['presentValue']) == sum(range(11, 38)) + 4 * 50, carried['valuation']
     if query is not None:
         correction = str(uuid4())
@@ -159,10 +161,10 @@ def run(c, context, template, query, run_worker=None,*,manifest):
             WHERE catalog_id='{CAT}' AND id='{previous}';""")
         from check_contract_observation_sql import reject_stale_actual_pin
         reject_stale_actual_pin(body, query)
-        corrected = c.call('swaps/editor', dict(context=later_context, tradeId=saved['tradeId'], revision=None))
+        corrected = c.call('swaps/editor', {'context': later_context, 'tradeId': saved['tradeId'], 'revision': None})
         assert Fraction(corrected['valuation']['presentValue']) == 816
         retained_context = {**later_context, 'knowledgeMode': 'retained', 'contextId': later['context']['contextId']}
-        old_knowledge = c.call('swaps/editor', dict(context=retained_context, tradeId=saved['tradeId'], revision=None))
+        old_knowledge = c.call('swaps/editor', {'context': retained_context, 'tradeId': saved['tradeId'], 'revision': None})
         assert Fraction(old_knowledge['valuation']['presentValue']) == 806
     from check_contract_observation_settlement import run as check_settlement
     settlement_fixture = check_settlement(c, context, body, query)

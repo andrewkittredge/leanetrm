@@ -1,9 +1,12 @@
 """A qualified, enabled provider, priced and enabled model identities and published agents, made through Settings ›
 AI as an administrator would, for the page-assistant checks; owned synthetic preview only."""
 from uuid import uuid4
+
 from check_agent_administration import RATES
-from check_model_qualification import command as provider_command, terms
-from check_model_versions import capabilities, command as model_command
+from check_model_qualification import command as provider_command
+from check_model_qualification import terms
+from check_model_versions import capabilities
+from check_model_versions import command as model_command
 from check_provider_tests import KEY
 
 AGENTS, MODELS, PROVIDERS = 'settings/ai/agents', 'settings/ai/models', 'settings/ai/providers'

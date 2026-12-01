@@ -3,11 +3,12 @@
 The trade receives 100 a day on 1 and 2 January 2021, pays a fixed 3.00 and receives a fee of 0.10. Expected totals
 are summed by hand from the determinations: see the worked example of the monthly bill design.
 """
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
-from preview_client import PreviewClient
+
 from check_physical_operations import january_delivery_frame
+from preview_client import PreviewClient
 
 POLICY = 'gas_trade_month_gross_v1'
 MONTH = '2021-01-01'
@@ -19,24 +20,24 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     from native_read_transport import select_context_inputs
     body = deepcopy(terms); body['operationId'] = str(uuid4())
     trade = c.call('gas/composition/book', body)['tradeId']
-    valued = c.call('gas/composition/editor', dict(context=before, tradeId=trade))['valuation']['presentValue']
-    obligation = c.call('gas/quantities/read', dict(context=after, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    valued = c.call('gas/composition/editor', {'context': before, 'tradeId': trade})['valuation']['presentValue']
+    obligation = c.call('gas/quantities/read', {'context': after, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
 
     def final(day, value, previous=None):
-        return c.call('gas/quantities/record', dict(context=after, tradeId=trade, expectedRevision=1, operationId=str(uuid4()),
-            obligationId=obligation, day=day, quantity=value, kind='allocated', status='final', expectedPreviousId=previous,
-            evidence='Synthetic final allocation'))
+        return c.call('gas/quantities/record', {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'operationId': str(uuid4()),
+            'obligationId': obligation, 'day': day, 'quantity': value, 'kind': 'allocated', 'status': 'final', 'expectedPreviousId': previous,
+            'evidence': 'Synthetic final allocation'})
 
     def determine(slot, day, reason=None):
-        p = dict(context=after, tradeId=trade, expectedRevision=1, cashSlot=slot, day=day, selectionPolicy='final_allocated_billing_v1',
-                 profile='gas_final_daily_fixed_cash_v1', decimalPlaces=2, roundingPolicy='currency_minor_units_to_even_v1')
+        p = {'context': after, 'tradeId': trade, 'expectedRevision': 1, 'cashSlot': slot, 'day': day, 'selectionPolicy': 'final_allocated_billing_v1',
+                 'profile': 'gas_final_daily_fixed_cash_v1', 'decimalPlaces': 2, 'roundingPolicy': 'currency_minor_units_to_even_v1'}
         value = c.call('gas/billing/preview', p)
-        return c.call('gas/billing/determine', dict(preview=p, operationId=str(uuid4()), previewHash=value['previewHash'], sourceId=value['sourceId'],
-            expectedPreviousId=value['previousId'], correctionDueAt='2021-03-02T00:00:00Z' if reason else None, reason=reason,
-            evidence='Synthetic billing review'))
+        return c.call('gas/billing/determine', {'preview': p, 'operationId': str(uuid4()), 'previewHash': value['previewHash'], 'sourceId': value['sourceId'],
+            'expectedPreviousId': value['previousId'], 'correctionDueAt': '2021-03-02T00:00:00Z' if reason else None, 'reason': reason,
+            'evidence': 'Synthetic billing review'})
 
     def read(view=after):
-        return c.call('gas/bills/read', dict(context=view, tradeId=trade))
+        return c.call('gas/bills/read', {'context': view, 'tradeId': trade})
 
     def month(view=after):
         (only,) = read(view)['months']
@@ -44,11 +45,11 @@ def bill_checks(c, query, manifest, terms, before, after, url):
         return only
 
     def reviewed(view=after):
-        return dict(context=view, tradeId=trade, expectedRevision=1, month=MONTH, scopePolicy=POLICY)
+        return {'context': view, 'tradeId': trade, 'expectedRevision': 1, 'month': MONTH, 'scopePolicy': POLICY}
 
     def accept(value, evidence='Synthetic monthly bill review', **changes):
-        return {**dict(preview=reviewed(), operationId=str(uuid4()), previewHash=value['previewHash'], contentDigest=value['contentDigest'],
-                       expectedPreviousId=value['previousId'], evidence=evidence), **changes}
+        return {'preview': reviewed(), 'operationId': str(uuid4()), 'previewHash': value['previewHash'], 'contentDigest': value['contentDigest'],
+                       'expectedPreviousId': value['previousId'], 'evidence': evidence, **changes}
 
     def lines(document):
         return [(line['cashSlot'], line['day'], line['amount']) for line in document['lines']]
@@ -56,17 +57,17 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     scope = read()
     assert (scope['scopePolicy'], scope['amountPolicy'], scope['canWrite']) == (POLICY, 'sum_of_daily_determinations_v1', True)
     assert [(p['cashSlot'], p['covered'], p['reason']) for p in scope['payments']] == [(PAYMENT, True, None), (FEE, True, None)], scope['payments']
-    every_day = [dict(cashSlot=slot, day=day) for slot in (PAYMENT, FEE) for day in ('2021-01-01', '2021-01-02')]
+    every_day = [{'cashSlot': slot, 'day': day} for slot in (PAYMENT, FEE) for day in ('2021-01-01', '2021-01-02')]
     assert (month()['state'], month()['missing'], month()['documents']) == ('incomplete', every_day, [])
 
     first = final('2021-01-01', '100'); other_day = final('2021-01-02', '100')
     determine(PAYMENT, '2021-01-01'); determine(FEE, '2021-01-01')
     final('2021-01-01', '98', first['revisionId'])
     assert determine(PAYMENT, '2021-01-01', 'quantity_correction')['contribution'] == '6'
-    assert (month()['state'], month()['missing']) == ('incomplete', [dict(cashSlot=PAYMENT, day='2021-01-02'), dict(cashSlot=FEE, day='2021-01-02')])
+    assert (month()['state'], month()['missing']) == ('incomplete', [{'cashSlot': PAYMENT, 'day': '2021-01-02'}, {'cashSlot': FEE, 'day': '2021-01-02'}])
     waiting = c.call('gas/bills/preview', reviewed())
     assert (waiting['state'], waiting['document'], waiting['previewHash'], waiting['contentDigest']) == ('incomplete', None, None, None), waiting
-    forged = dict(preview=reviewed(), operationId=str(uuid4()), previewHash='0' * 64, contentDigest='0' * 64, expectedPreviousId=None, evidence='Synthetic incomplete month')
+    forged = {'preview': reviewed(), 'operationId': str(uuid4()), 'previewHash': '0' * 64, 'contentDigest': '0' * 64, 'expectedPreviousId': None, 'evidence': 'Synthetic incomplete month'}
     assert c.call('gas/bills/issue', forged, expected=422)['code'] == 'gas_bill_incomplete'
 
     determine(PAYMENT, '2021-01-02'); determine(FEE, '2021-01-02')
@@ -82,7 +83,7 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     assert 'total' not in document and 'netTotal' not in document
 
     # The writer assembles the document itself: a forged total, or a review of other lines, records nothing.
-    honest = dict(payTotal='-594', receiveTotal='20')
+    honest = {'payTotal': '-594', 'receiveTotal': '20'}
     for calculation, digest, refusal in [({**honest, 'payTotal': '-593.99'}, value['contentDigest'], 'gas_bill_amount'),
                                          ({**honest, 'receiveTotal': '20.01'}, value['contentDigest'], 'gas_bill_amount'),
                                          (honest, '0' * 64, 'gas_bill_conflict')]:
@@ -104,9 +105,9 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     assert query(facts) == recorded
     assert (bill['ordinal'], bill['previousId'], bill['payTotal'], bill['receiveTotal']) == (1, None, '-594', '20'), bill
     assert c.call('gas/bills/issue', request) == bill
-    assert c.call('gas/bills/status', dict(operationId=request['operationId'])) == bill
+    assert c.call('gas/bills/status', {'operationId': request['operationId']}) == bill
     assert c.call('gas/bills/issue', {**request, 'operationId': str(uuid4())})['billId'] == bill['billId']
-    other = PreviewClient(url); other.bootstrap(); other.call('profile', dict(profile='trader'))
+    other = PreviewClient(url); other.bootstrap(); other.call('profile', {'profile': 'trader'})
     elsewhere = {**reviewed(), 'context': {**after, 'snapshotId': january_delivery_frame(other.call('workspace'))}}
     assert other.call('gas/bills/issue', {**request, 'operationId': str(uuid4()), 'preview': elsewhere})['billId'] == bill['billId']
     c.call('gas/bills/issue', {**request, 'operationId': str(uuid4()), 'evidence': 'A different review'}, expected=409)
@@ -143,7 +144,7 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     current = c.call('gas/bills/preview', reviewed())
     runtime_query(query, manifest, select_context_inputs(manifest['catalogId'], current['context']) + f"""
         DO $probe$ BEGIN BEGIN
-          PERFORM security.issue_gas_bill('{manifest['catalogId']}','{empty}','2021-01-15T08:00:00Z','{current['context']['contextId']}','{json.dumps(dict(payTotal='0', receiveTotal='0'))}');
+          PERFORM security.issue_gas_bill('{manifest['catalogId']}','{empty}','2021-01-15T08:00:00Z','{current['context']['contextId']}','{json.dumps({'payTotal': '0', 'receiveTotal': '0'})}');
           RAISE EXCEPTION 'empty_gas_bill_issued';
         EXCEPTION WHEN raise_exception THEN
           IF SQLERRM<>'gas_bill_empty' THEN RAISE;END IF;
@@ -166,10 +167,10 @@ def bill_checks(c, query, manifest, terms, before, after, url):
       RAISE EXCEPTION 'determination on two documents';EXCEPTION WHEN unique_violation THEN NULL;END$$;RESET ROLE;""")
 
     # A working view whose business time precedes the month's documents cannot issue for it, and says why.
-    behind = c.call('gas/bills/read', dict(context=before, tradeId=trade))['months']
+    behind = c.call('gas/bills/read', {'context': before, 'tradeId': trade})['months']
     assert [(m['month'], m['state'], m['refusal']) for m in behind] == [(MONTH, 'refused', 'gas_bill_later_document')], behind
     assert c.call('gas/bills/preview', {**reviewed(), 'context': before}, expected=422)['code'] == 'gas_bill_later_document'
-    viewer = PreviewClient(url); viewer.bootstrap(); viewer.call('profile', dict(profile='viewer'))
+    viewer = PreviewClient(url); viewer.bootstrap(); viewer.call('profile', {'profile': 'viewer'})
     watching = {**after, 'snapshotId': january_delivery_frame(viewer.call('workspace'))}
     viewer.call('gas/bills/issue', {**accept(change), 'preview': {**reviewed(), 'context': watching}}, expected=403)
 
@@ -179,22 +180,22 @@ def bill_checks(c, query, manifest, terms, before, after, url):
     assert (earlier['state'], earlier['documents']) == ('ready', [])
     assert c.call('gas/bills/preview', reviewed(retained))['document']['payTotal'] == '-594'
     assert c.call('gas/bills/issue', {**accept(change), 'preview': reviewed(retained)}, expected=422)['code'] == 'historical_read_only'
-    assert c.call('gas/composition/editor', dict(context=before, tradeId=trade))['valuation']['presentValue'] == valued
+    assert c.call('gas/composition/editor', {'context': before, 'tradeId': trade})['valuation']['presentValue'] == valued
 
     # A trade whose payments an exercise right governs has no billable payment day, and says why.
     governed = deepcopy(terms)
-    governed.update(operationId=str(uuid4()), exerciseRights=[dict(entries=['receipt', 'payment'], period='delivery_day', holder='us', settlement='physical', leadHours=6)])
+    governed.update(operationId=str(uuid4()), exerciseRights=[{'entries': ['receipt', 'payment'], 'period': 'delivery_day', 'holder': 'us', 'settlement': 'physical', 'leadHours': 6}])
     ruled = c.call('gas/composition/book', governed)['tradeId']
-    unbillable = c.call('gas/bills/read', dict(context=after, tradeId=ruled))
+    unbillable = c.call('gas/bills/read', {'context': after, 'tradeId': ruled})
     assert [(p['covered'], p['reason']) for p in unbillable['payments']] == [(False, 'rights'), (False, 'rights')] and unbillable['months'] == [], unbillable
     assert c.call('gas/bills/preview', {**reviewed(), 'tradeId': ruled}, expected=422)['code'] == 'gas_bill_scope'
     # A second trade is left with a complete, unbilled month for the browser to review and issue.
     ready = deepcopy(terms); ready['operationId'] = str(uuid4())
     trade = c.call('gas/composition/book', ready)['tradeId']
-    obligation = c.call('gas/quantities/read', dict(context=after, tradeId=trade, selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+    obligation = c.call('gas/quantities/read', {'context': after, 'tradeId': trade, 'selectionPolicy': 'operational_projection_v1'})['rows'][0]['obligationId']
     for day in ('2021-01-01', '2021-01-02'):
         final(day, '100'); determine(PAYMENT, day); determine(FEE, day)
     assert month()['state'] == 'ready'
     print('PASS gas monthly bill: incomplete month refused with its missing days, bill over every determination with separate totals, '
           'forged and stale reviews refused, replay and another actor, linked adjustment note, immutable documents and earlier views', flush=True)
-    return dict(tradeId=trade)
+    return {'tradeId': trade}

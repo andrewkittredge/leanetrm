@@ -1,8 +1,8 @@
 """Aligned history qualification in the harness-owned synthetic database only."""
+import json
 from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
-import json
 
 from preview_client import PreviewClient, initial_frame
 

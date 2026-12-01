@@ -4,12 +4,12 @@ Used by the interactive preview and native checks. Migrations still install no s
 """
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import threading
 import time
-from uuid import NAMESPACE_URL,uuid4,uuid5
+from pathlib import Path
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from owned_process import stop_owned_group
 from preview_client import PreviewClient
@@ -78,8 +78,8 @@ def seed_policies(url,example,catalog):
     client=PreviewClient(url,example);client.bootstrap();client.call('profile',{'profile':'trader'})
     for action,mode in DEMO_POLICIES[example]:
         policy=uuid5(NAMESPACE_URL,f'openetrm:preview-demo-policy:{catalog}:{action}')
-        client.call('lifecycle/policies/save',dict(operationId=str(uuid5(policy,'save')),policyId=str(policy),expectedRevision=0,
-            action=action,mode=mode,fromAt=DEMO_WINDOW[0],untilAt=DEMO_WINDOW[1],implementation='explicit_lifecycle_action_policy_v1'))
+        client.call('lifecycle/policies/save',{'operationId': str(uuid5(policy,'save')),'policyId': str(policy),'expectedRevision': 0,
+            'action': action,'mode': mode,'fromAt': DEMO_WINDOW[0],'untilAt': DEMO_WINDOW[1],'implementation': 'explicit_lifecycle_action_policy_v1'})
 
 
 def tail(log,lines=40):
@@ -119,6 +119,6 @@ def native(query,manifest,prefix,*,dotnet):
     manifest_file=Path(socket_directory)/f'{prefix}-manifest.json';manifest_file.write_text(json.dumps(manifest));manifest_file.chmod(0o600)
     worker_env=environment(os.environ,socket_directory,logins,manifest_file,application=prefix.replace('_','-')+'-scheduler')
     def once():
-        result=subprocess.run([str(dotnet),str(WORKER_DLL),'--once'],cwd=ROOT,env=worker_env,capture_output=True,text=True,timeout=90)
+        result=subprocess.run([str(dotnet),str(WORKER_DLL),'--once'],cwd=ROOT,env=worker_env,capture_output=True,text=True,timeout=90, check=False)
         assert result.returncode==0,result.stdout+result.stderr
     return logins[0],once

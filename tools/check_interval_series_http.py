@@ -1,10 +1,10 @@
 """Audited interval series HTTP checks against the launcher's owned synthetic preview."""
-from http.client import HTTPResponse
-from datetime import datetime
 import hashlib
 import json
 import re
 import socket
+from datetime import datetime
+from http.client import HTTPResponse
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor
 from uuid import UUID, uuid4
@@ -114,7 +114,7 @@ def run_checks(url, query, manifest):
     client.call('profile', {'profile': 'editor'})
     catalog = client.call('interval-series')
     def parsed_at(value):
-        return datetime.fromisoformat(re.sub(r'(\.\d{6})\d+', r'\1', value).replace('Z', '+00:00'))
+        return datetime.fromisoformat(re.sub(r'(\.\d{6})\d+', r'\1', value))
 
     # Latest browsing is bounded and honors withdrawals and the caller's exact cutoff.
     context = client.call('date-schedules/context', {'effectiveOn': '2027-01-01', 'knownAt': None,

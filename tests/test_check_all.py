@@ -1,20 +1,20 @@
 """Behavior checks for the local/CI verification entry point."""
-from contextlib import redirect_stderr, redirect_stdout
 import io
 import os
-from pathlib import Path
-import subprocess
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import xml.etree.ElementTree as ET
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from check_all import ALL_GROUPS, GROUPS, run_checks
 import check_all
+from check_all import ALL_GROUPS, GROUPS, run_checks
 
 LIFECYCLE_NATIVE={f'tools/{name}.py' for name in (
     'check_lifecycle_actions','check_lifecycle_swaps','check_cross_trade_netting','check_futures_physical_delivery','check_futures_delivery_settings',
@@ -890,10 +890,9 @@ class CheckAllTests(unittest.TestCase):
         self.assertFalse(any('mixed-gas' in command for command in commands))
 
     def test_disabling_assertions_is_rejected_before_checks_start(self):
-        with patch.dict(os.environ, {'PYTHONOPTIMIZE': '1'}):
-            with self.assertRaisesRegex(ValueError, 'assertions'):
-                run_checks(Path('/postgres/bin'), Path('/sdk/dotnet'), Path('/browser'),
-                           run=lambda *args, **kwargs: self.fail('Started an unchecked run'))
+        with patch.dict(os.environ, {'PYTHONOPTIMIZE': '1'}), self.assertRaisesRegex(ValueError, 'assertions'):
+            run_checks(Path('/postgres/bin'), Path('/sdk/dotnet'), Path('/browser'),
+                       run=lambda *args, **kwargs: self.fail('Started an unchecked run'))
 
     def test_ci_groups_cover_the_full_gate_and_prepare_each_fresh_checkout(self):
         def commands(group):
@@ -1001,7 +1000,7 @@ class CheckAllTests(unittest.TestCase):
         for impact in ('success', 'failure', 'cancelled', 'skipped', ''):
             for verification in ('success', 'failure', 'cancelled', 'skipped', ''):
                 result = subprocess.run(['bash', '-c', command], env={**os.environ,
-                    'IMPACT_RESULT': impact, 'VERIFICATION_RESULT': verification})
+                    'IMPACT_RESULT': impact, 'VERIFICATION_RESULT': verification}, check=False)
                 self.assertEqual(result.returncode == 0, impact == verification == 'success')
         publish = workflow.split('  publish:\n', 1)[1]
         self.assertIn('    needs: [impact, checks]\n', publish)

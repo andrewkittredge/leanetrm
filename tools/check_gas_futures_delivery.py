@@ -3,9 +3,10 @@ import json
 from decimal import Decimal
 from uuid import uuid4
 
-from check_reference_editing import main
-from check_futures_physical_delivery import fixture, checks as physical_checks
+from check_futures_physical_delivery import checks as physical_checks
+from check_futures_physical_delivery import fixture
 from check_lifecycle_actions import upgrade_checks as common_upgrade_checks
+from check_reference_editing import main
 from preview_fixture import futures_brokers_sql
 
 
@@ -57,14 +58,14 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     at='2026-11-06T16:00:00Z'
     def gas(action,body):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',NULL,NULL,false)::text;"))
-    gas('bind_policy',dict(action='gas.futures.delivery',policyId=terms['action_policy_id'],policyRevision=terms['action_policy_revision'],effectiveAt='2026-10-01T00:00:00Z'))
-    payment_policy=dict(operationId=str(uuid4()),policyId=str(uuid4()),expectedRevision=0,action='gas.cash.record_payment',mode='manual',
-        fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1')
+    gas('bind_policy',{'action': 'gas.futures.delivery','policyId': terms['action_policy_id'],'policyRevision': terms['action_policy_revision'],'effectiveAt': '2026-10-01T00:00:00Z'})
+    payment_policy={'operationId': str(uuid4()),'policyId': str(uuid4()),'expectedRevision': 0,'action': 'gas.cash.record_payment','mode': 'manual',
+        'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'}
     call(f"SELECT lifecycle.save_policy('{catalog}',{literal(payment_policy)});")
-    gas('bind_policy',dict(action='gas.cash.record_payment',policyId=payment_policy['policyId'],policyRevision=1,effectiveAt='2026-10-01T00:00:00Z'))
+    gas('bind_policy',{'action': 'gas.cash.record_payment','policyId': payment_policy['policyId'],'policyRevision': 1,'effectiveAt': '2026-10-01T00:00:00Z'})
     def evidence(when):
-        return gas('evidence',dict(sourceKey=str(uuid4()),kind='title_receipt',quantity='0.25',occurredAt=when,
-            evidence='Synthetic observed physical title',expectedRevision=0))['id']
+        return gas('evidence',{'sourceKey': str(uuid4()),'kind': 'title_receipt','quantity': '0.25','occurredAt': when,
+            'evidence': 'Synthetic observed physical title','expectedRevision': 0})['id']
     def final():
         return json.loads(query(f"SELECT to_jsonb(d)||jsonb_build_object('price',o.value,'at',to_char(p.at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')) FROM settlement_data.futures_margin_determinations d "
             "JOIN market_data.observations o ON(o.catalog_id,o.id)=(d.catalog_id,d.source_observation_id) "
@@ -74,11 +75,11 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
         return json.loads(query(f"SELECT coalesce(jsonb_object_agg(performance_id,id),'{{}}') FROM trading.gas_futures_delivery_principal_determinations "
             f"WHERE(catalog_id,position_id,run_revision)=('{catalog}','{holding}',(SELECT max(revision) FROM trading.gas_futures_delivery_principal_runs WHERE(catalog_id,position_id)=('{catalog}','{holding}')));"))
     def step(identity,quantity,exact,total,contribution,adjustment,previous):
-        return dict(performanceId=identity,previousDeterminationId=previous.get(identity),cumulativeQuantity=quantity,exactTotal=exact,
-            roundedTotal=total,contribution=contribution,adjustment=adjustment)
+        return {'performanceId': identity,'previousDeterminationId': previous.get(identity),'cumulativeQuantity': quantity,'exactTotal': exact,
+            'roundedTotal': total,'contribution': contribution,'adjustment': adjustment}
     def continuation(version,steps,observation=None):
-        return dict(implementation='gas_futures_delivery_continuation_v1',positionId=holding,expectedVersion=version,
-            finalOccurrenceId=link['final_occurrence_id'],sourceObservationId=observation or final()['source_observation_id'],steps=steps)
+        return {'implementation': 'gas_futures_delivery_continuation_v1','positionId': holding,'expectedVersion': version,
+            'finalOccurrenceId': link['final_occurrence_id'],'sourceObservationId': observation or final()['source_observation_id'],'steps': steps}
     def record(operation,body,plan,action='performance',context=None):
         policy=terms['action_policy_id'] if action=='performance' else payment_policy['policyId']
         return f"SELECT security.record_gas_futures_delivery('{catalog}','{operation}','{holding}','{action}',{literal(body)},'{at}','{context or capture()}',"+\
@@ -86,8 +87,8 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     first,second,middle=(str(uuid4()) for _ in range(3))
     first_at,second_at,middle_at='2026-11-03T12:00:00Z','2026-11-05T12:00:00Z','2026-11-04T12:00:00Z'
     def body(reference,when,title,version):
-        return dict(positionId=holding,businessReference=reference,expectedVersion=version,quantity='0.25',performedAt=when,
-            titleEvidenceId=title,availableAt=when,supply=[])
+        return {'positionId': holding,'businessReference': reference,'expectedVersion': version,'quantity': '0.25','performedAt': when,
+            'titleEvidenceId': title,'availableAt': when,'supply': []}
     first_body=body('synthetic_delivery_first',first_at,evidence(first_at),0)
     first_plan=continuation(0,[step(first,'0.25','-1.5','-1.5','-1.5','-1.5',{})])
     command=record(first,first_body,first_plan)
@@ -106,11 +107,11 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
             f"source_event_id,(source_revision_id::integer+1)::text,role,publication_state,observed_at,clock_timestamp(),{price},id FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{old['source_observation_id']}');")
         size=Decimal(query(f"SELECT quantity FROM trading.gas_owned_positions WHERE(catalog_id,id)=('{catalog}','{holding}');"))
         due='2026-11-06T12:00:00.000000Z'
-        request=dict(operationId=str(uuid4()),tradeId=link['trade_id'],bindingId=link['binding_id'],expectedRevision=1,expectedMarginRevision=version,
-            contextId=capture(context_day),asOf=old['at'],throughOccurrence=occurrence,implementation='native_futures_margin_journal_v1',
-            correctionDue=[dict(occurrenceId=occurrence,dueAt=due)],previewHash='0'*64)
-        vm=dict(occurrenceId=occurrence,previousDeterminationId=old['id'],sourceObservationId=observation,previousBasis='3',
-            exactVariation=str((Decimal(price)-3)*size),roundedTotal=str((Decimal(price)-3)*size),adjustment=str((Decimal(price)-Decimal(str(old['price'])))*size),adjustmentDue=due,noChange=False)
+        request={'operationId': str(uuid4()),'tradeId': link['trade_id'],'bindingId': link['binding_id'],'expectedRevision': 1,'expectedMarginRevision': version,
+            'contextId': capture(context_day),'asOf': old['at'],'throughOccurrence': occurrence,'implementation': 'native_futures_margin_journal_v1',
+            'correctionDue': [{'occurrenceId': occurrence,'dueAt': due}],'previewHash': '0'*64}
+        vm={'occurrenceId': occurrence,'previousDeterminationId': old['id'],'sourceObservationId': observation,'previousBasis': '3',
+            'exactVariation': str((Decimal(price)-3)*size),'roundedTotal': str((Decimal(price)-3)*size),'adjustment': str((Decimal(price)-Decimal(str(old['price'])))*size),'adjustmentDue': due,'noChange': False}
         prior=ids();plan=continuation(version-1,[step(identity,*values,prior) for identity,values in plan_values],observation)
         sql=f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(request)},{literal([vm])},{literal(plan)})::text;"
         accepted=json.loads(call(sql));assert accepted['currentPrincipalVersion']==version and accepted['changed']==1
@@ -120,7 +121,7 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     # Final correction's effective instant precedes BOTH known performances.
     first_correction=correct('6.01',3,[(first,('0.25','-1.5025','-1.5','-1.5','0')),(second,('0.5','-3.005','-3','-1.5','0'))])
     assert query(f"SELECT count(*) FROM trading.gas_futures_delivery_cash WHERE catalog_id='{catalog}';")=='2', 'Zero cash must still retain the new accepted principal basis'
-    second_correction=correct('6.03',4,[(first,('0.25','-1.5075','-1.51','-1.51','-0.01')),(second,('0.5','-3.015','-3.02','-1.51','-0.01'))])
+    correct('6.03',4,[(first,('0.25','-1.5075','-1.51','-1.51','-0.01')),(second,('0.5','-3.015','-3.02','-1.51','-0.01'))])
     # An older accepted composite fact may be acknowledged after a later
     # price, but every retained principal operand must be truthful.
     import copy
@@ -165,8 +166,8 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     residual=next(p for p in view['positions'] if p['id']==holding)
     assert Decimal(str(residual['remaining_quantity']))==expected and len(view['deliveryCash'])==6
     cash=next(c for c in view['deliveryCash'] if Decimal(str(c['amount']))==Decimal('-1.5'))
-    pay=dict(positionId=holding,cashId=cash['id'],businessReference='synthetic_principal_payment',expectedVersion=0,
-        paidAt='2026-11-02T12:00:00Z',amount='-0.5',evidence='Synthetic recorded cash')
+    pay={'positionId': holding,'cashId': cash['id'],'businessReference': 'synthetic_principal_payment','expectedVersion': 0,
+        'paidAt': '2026-11-02T12:00:00Z','amount': '-0.5','evidence': 'Synthetic recorded cash'}
     refuse(record(str(uuid4()),pay,None,'payment'),'futures_delivery_payment_origin')
     pay['paidAt']='2026-11-06T12:00:00Z'
     paid=json.loads(call(record(str(uuid4()),pay,None,'payment')));assert paid['currentRevision']==1
@@ -174,19 +175,19 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     assert json.loads(call(record(str(uuid4()),revised,None,'payment')))['currentRevision']==2
     ack=json.loads(call(record(str(uuid4()),{**pay,'expectedVersion':2},None,'payment')))
     assert not ack['changed'] and ack['acknowledgedRevision']==1 and ack['currentRevision']==2
-    from pathlib import Path
     import os
     import subprocess
+    from pathlib import Path
     managed_at='2026-11-06T13:00:00Z'
     managed_evidence=evidence(managed_at)
     managed_context=capture()
     host=query('SHOW unix_socket_directories;')
     packet=Path(host)/'gas-delivery-action-check.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,positionId=holding,contextId=managed_context,at=at,
-        performedAt=managed_at,evidenceId=managed_evidence,policyId=terms['action_policy_id'])))
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'positionId': holding,'contextId': managed_context,'at': at,
+        'performedAt': managed_at,'evidenceId': managed_evidence,'policyId': terms['action_policy_id']}))
     packet.chmod(0o600)
     result=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks',
-        '--','--gas-futures-delivery',str(packet)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        '--','--gas-futures-delivery',str(packet)],cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(),flush=True)
     assert query(f"SELECT count(*) FROM trading.gas_owned_lots WHERE catalog_id='{catalog}';")=='4'
@@ -195,38 +196,38 @@ def checks(query, manifest, *, carrying='currency_curve_v1'):
     # owned supply, including two pieces from one account in one publication.
     account_row=json.loads(query(f"SELECT to_jsonb(a) FROM trading.gas_owned_accounts a WHERE(catalog_id,id)=('{catalog}','{account}');"))
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
-    booking=dict(legalEntityId=account_row['legal_entity_id'],legalEntityRevision=account_row['legal_entity_revision'],counterpartyId=party,counterpartyRevision=1)
+    booking={'legalEntityId': account_row['legal_entity_id'],'legalEntityRevision': account_row['legal_entity_revision'],'counterpartyId': party,'counterpartyRevision': 1}
     profile=json.loads(query(f"SELECT to_jsonb(p) FROM settlement_data.futures_delivery_profiles p WHERE(catalog_id,id,revision)=('{catalog}','{link['profile_id']}',{link['profile_revision']});"))
     booked=json.loads(call(f"SELECT security.book_futures_with_brokers('{catalog}','{uuid4()}','{account_row['book_id']}','{manifest['revisionId']}',"
         f"'nymex_ng','{profile['contract_id']}','2026-10-16T14:00:00Z',NULL,-2,3,'contract_lot_execution_pnl_v2',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;"))
-    adoption=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,policyId=link['policy_id'],policyRevision=link['policy_revision'],
-        contextId=capture('2026-10-16'),asOf='2026-10-16T16:00:00.000000Z',adoption='native_execution_inception_v1')
+    adoption={'operationId': str(uuid4()),'tradeId': booked['tradeId'],'bindingId': booked['bindingId'],'expectedRevision': 1,'policyId': link['policy_id'],'policyRevision': link['policy_revision'],
+        'contextId': capture('2026-10-16'),'asOf': '2026-10-16T16:00:00.000000Z','adoption': 'native_execution_inception_v1'}
     call(f"SELECT settlement_data.adopt_futures_margin('{catalog}',{literal(adoption)});")
     source=final();size=-Decimal(query(f"SELECT quantity FROM trading.gas_owned_positions WHERE(catalog_id,id)=('{catalog}','{holding}');"))
     variation=(Decimal(str(source['price']))-3)*size
-    request=dict(operationId=str(uuid4()),tradeId=booked['tradeId'],bindingId=booked['bindingId'],expectedRevision=1,expectedMarginRevision=1,
-        contextId=capture(source['at'][:10]),asOf=source['at'],throughOccurrence=link['final_occurrence_id'],implementation='native_futures_margin_journal_v1',correctionDue=[],previewHash='0'*64)
-    vm=dict(occurrenceId=link['final_occurrence_id'],previousDeterminationId=None,sourceObservationId=source['source_observation_id'],previousBasis='3',
-        exactVariation=str(variation),roundedTotal=str(variation),adjustment=str(variation),adjustmentDue=source['at'],noChange=False)
-    plan=dict(implementation='gas_futures_delivery_continuation_v1',positionId=None,expectedVersion=0,finalOccurrenceId=link['final_occurrence_id'],sourceObservationId=source['source_observation_id'],steps=[])
+    request={'operationId': str(uuid4()),'tradeId': booked['tradeId'],'bindingId': booked['bindingId'],'expectedRevision': 1,'expectedMarginRevision': 1,
+        'contextId': capture(source['at'][:10]),'asOf': source['at'],'throughOccurrence': link['final_occurrence_id'],'implementation': 'native_futures_margin_journal_v1','correctionDue': [],'previewHash': '0'*64}
+    vm={'occurrenceId': link['final_occurrence_id'],'previousDeterminationId': None,'sourceObservationId': source['source_observation_id'],'previousBasis': '3',
+        'exactVariation': str(variation),'roundedTotal': str(variation),'adjustment': str(variation),'adjustmentDue': source['at'],'noChange': False}
+    plan={'implementation': 'gas_futures_delivery_continuation_v1','positionId': None,'expectedVersion': 0,'finalOccurrenceId': link['final_occurrence_id'],'sourceObservationId': source['source_observation_id'],'steps': []}
     accepted=json.loads(call(f"SELECT settlement_data.determine_futures_margin('{catalog}',{literal(request)},{literal([vm])},{literal(plan)})::text;"))
     short=accepted['deliveryPositionId']
     lots=json.loads(query(f"SELECT jsonb_agg(id) FROM(SELECT l.id FROM trading.gas_owned_lots l WHERE(catalog_id,account_id)=('{catalog}','{account}') ORDER BY l.id LIMIT 2)s;"))
     dispatch_at='2026-11-06T14:00:00Z'
     def dispatch_evidence(quantity):
-        return gas('evidence',dict(sourceKey=str(uuid4()),kind='physical_delivery',quantity=quantity,occurredAt=dispatch_at,
-            evidence='Synthetic observed physical dispatch',expectedRevision=0))['id']
+        return gas('evidence',{'sourceKey': str(uuid4()),'kind': 'physical_delivery','quantity': quantity,'occurredAt': dispatch_at,
+            'evidence': 'Synthetic observed physical dispatch','expectedRevision': 0})['id']
     oversized=dispatch_evidence('0.5');pieces=[dispatch_evidence('0.25') for _ in lots]
     def dispatch(supply):
         identity=str(uuid4())
-        body=dict(positionId=short,businessReference='synthetic_identified_short_dispatch',expectedVersion=0,quantity='0.5',performedAt=dispatch_at,
-            titleEvidenceId=None,availableAt=None,supply=supply)
-        plan=dict(implementation='gas_futures_delivery_continuation_v1',positionId=short,expectedVersion=0,finalOccurrenceId=link['final_occurrence_id'],sourceObservationId=source['source_observation_id'],
-            steps=[dict(performanceId=identity,previousDeterminationId=None,cumulativeQuantity='-0.5',exactTotal='3.015',roundedTotal='3.02',contribution='3.02',adjustment='3.02')])
+        body={'positionId': short,'businessReference': 'synthetic_identified_short_dispatch','expectedVersion': 0,'quantity': '0.5','performedAt': dispatch_at,
+            'titleEvidenceId': None,'availableAt': None,'supply': supply}
+        plan={'implementation': 'gas_futures_delivery_continuation_v1','positionId': short,'expectedVersion': 0,'finalOccurrenceId': link['final_occurrence_id'],'sourceObservationId': source['source_observation_id'],
+            'steps': [{'performanceId': identity,'previousDeterminationId': None,'cumulativeQuantity': '-0.5','exactTotal': '3.015','roundedTotal': '3.02','contribution': '3.02','adjustment': '3.02'}]}
         return f"SELECT security.record_gas_futures_delivery('{catalog}','{identity}','{short}','performance',{literal(body)},'{at}','{capture()}',"+\
             f"'{terms['action_policy_id']}',1,false,{literal(plan)})::text;"
-    refuse(dispatch([dict(lotId=lots[0],evidenceId=oversized,reservationId=None,quantity='0.5')]),'gas_stock_capacity')
-    result=json.loads(call(dispatch([dict(lotId=lot,evidenceId=proof,reservationId=None,quantity='0.25') for lot,proof in zip(lots,pieces)])))
+    refuse(dispatch([{'lotId': lots[0],'evidenceId': oversized,'reservationId': None,'quantity': '0.5'}]),'gas_stock_capacity')
+    result=json.loads(call(dispatch([{'lotId': lot,'evidenceId': proof,'reservationId': None,'quantity': '0.25'} for lot,proof in zip(lots,pieces)])))
     assert result['principalVersion']==1 and result['stockId'] is None
     assert query(f"SELECT trim_scale(sum(amount)) FROM trading.gas_futures_delivery_cash WHERE(catalog_id,position_id)=('{catalog}','{short}');")=='3.02'
     assert query(f"SELECT count(*) FROM trading.gas_futures_delivery_splits WHERE(catalog_id,performance_id)=('{catalog}','{result['id']}');")=='2'

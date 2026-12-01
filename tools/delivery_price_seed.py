@@ -1,5 +1,5 @@
 """Seven synthetic days of hourly and quarter-hour delivery prices for the interactive preview."""
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -40,9 +40,9 @@ def seed(query, manifest):
     for key, s in sources.items():
         zone, step = ZoneInfo(s['zone']), timedelta(minutes=s['minutes'])
         for day in DAYS:
-            start = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(timezone.utc)
+            start = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(UTC)
             following = day + timedelta(days=1)
-            end = datetime(following.year, following.month, following.day, tzinfo=zone).astimezone(timezone.utc)
+            end = datetime(following.year, following.month, following.day, tzinfo=zone).astimezone(UTC)
             count = (end - start) // step
             prices = [price(key, day, start + n * step, zone) for n in range(count)]
             collector.publish(key, day.isoformat(), start, count, s['minutes'], prices, 1 if s['provider'] == 'PJM' else None)

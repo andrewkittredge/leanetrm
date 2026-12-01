@@ -1,15 +1,16 @@
 """Launch this tree's Lifecycle UI against its newly owned native fixture."""
 import json
 import os
-from pathlib import Path
 import secrets
 import shutil
 import socket
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
+
 from owned_process import stop_owned_groups
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -53,7 +54,7 @@ def run(query,manifest,dotnet,browser,children,fixture,script,*,worker_enabled=T
     worker_environment={**environment,'OPENETRM_WORKER_CONNECTION_FILE':str(root/'scheduler-connection'),
         'OPENETRM_PILOT_RUNTIME_CONNECTION_FILE':str(root/'runtime-connection'),'OPENETRM_PILOT_MANIFEST_FILE':str(root/'manifest.json'),
         'OPENETRM_WORKER_POLL_SECONDS':'1','OPENETRM_WORKER_LEASE_SECONDS':'30'}
-    target=root/'browser-target.json';target.write_text(json.dumps(dict(suite='business_browser_v1',runId=run_id,url=url,lifecycle=fixture)));target.chmod(0o600)
+    target=root/'browser-target.json';target.write_text(json.dumps({'suite': 'business_browser_v1','runId': run_id,'url': url,'lifecycle': fixture}));target.chmod(0o600)
     try:
         with (root/'api.log').open('w') as api_log,(root/'worker.log').open('w') as worker_log:
             api=subprocess.Popen([str(dotnet),str(root/'api/OpenEtrm.Api.dll'),'--local-preview'],cwd=ROOT,env=environment,stdout=api_log,stderr=subprocess.STDOUT,start_new_session=True);children.append(api)
@@ -70,7 +71,7 @@ def run(query,manifest,dotnet,browser,children,fixture,script,*,worker_enabled=T
                 worker=subprocess.Popen([str(dotnet),str(root/'worker/OpenEtrm.Worker.dll')],cwd=ROOT,env=worker_environment,stdout=worker_log,stderr=subprocess.STDOUT,start_new_session=True);children.append(worker)
             chrome=subprocess.Popen(['node',str(ROOT/script),str(target),str(browser)],cwd=ROOT,env=environment,start_new_session=True);children.append(chrome)
             if chrome.wait(timeout=timeout):
-                diagnostic='\n'.join(line for line in (root/'postgres.log').read_text().splitlines() if 'ERROR:' in line or 'CONTEXT:' in line or line.startswith('\tPL/pgSQL function') or line.startswith('\tSQL statement'))
+                diagnostic='\n'.join(line for line in (root/'postgres.log').read_text().splitlines() if 'ERROR:' in line or 'CONTEXT:' in line or line.startswith(('\tPL/pgSQL function', '\tSQL statement')))
                 raise RuntimeError('The full-app lifecycle browser check failed.\n'+(root/'api.log').read_text()+'\n'+(root/'worker.log').read_text()+'\n'+diagnostic[-16000:])
             for name in artifacts:
                 shutil.copyfile(root/name,Path(tempfile.gettempdir())/name)

@@ -1,6 +1,7 @@
 """Current close choices can retire without changing retained financial facts."""
 import json
 from uuid import uuid4
+
 from close_session_fixture import sql_session
 
 
@@ -22,8 +23,8 @@ def check_listings(query, runtime, reject, literal, manifest, close, close_reque
     assert captured['id'] == close
     reject('close_denied', lambda: listing(str(uuid4()), 1, 'Synthetic hidden close', False, 'viewer'))
     runtime(f"SELECT security.choose_close_session('{catalog}','{code}');")
-    draft = dict(code=code, name='Synthetic '+code, calendarCode='test_utc_every_day', cutoff='16:00',
-                 curves=['future'], effectiveFrom='2020-12-18', effectiveTo='2020-12-19')
+    draft = {'code': code, 'name': 'Synthetic '+code, 'calendarCode': 'test_utc_every_day', 'cutoff': '16:00',
+                 'curves': ['future'], 'effectiveFrom': '2020-12-18', 'effectiveTo': '2020-12-19'}
     save_request = str(uuid4())
     def save(request):
         return json.loads(runtime(f"SELECT security.save_close_session('{catalog}','{revision}','{request}',{literal(draft)})::text;"))

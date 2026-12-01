@@ -1,11 +1,11 @@
 """Original synthetic interval-curve data for --interval-curves-check; no market or exchange claims."""
 from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from preview_fixture import CAT, REV, R, M, TENANT, WORKSPACE, TOU_PRODUCTS, identity
 from demo_date_plan import declare_outside_plan
+from preview_fixture import CAT, REV, TENANT, TOU_PRODUCTS, WORKSPACE, M, R, identity
 
 MARKED = 'test_power_hourly_marked'
 PEAK = 'test_power_peak_monthly'
@@ -34,7 +34,7 @@ def marked_hours():
     """Each hour of OPERATING_DAYS as (start UTC, end UTC, operating date, hour beginning, minute, occurrence)."""
     zone, hours, seen = ZoneInfo('America/New_York'), [], {}
     for span in OPERATING_DAYS:
-        at, end = [datetime(d.year, d.month, d.day, tzinfo=zone).astimezone(timezone.utc) for d in span]
+        at, end = [datetime(d.year, d.month, d.day, tzinfo=zone).astimezone(UTC) for d in span]
         while at < end:
             local = at.astimezone(zone)
             label = (local.date(), local.hour, local.minute)
@@ -85,8 +85,8 @@ def prepare(reference, market, security, manifest):
              f"INSERT INTO ref_data.quote_specifications VALUES({R},'test_capacity_quote','test_power','outright','test_capacity_quantity','usd',1,0.025,0.001,-1000,1000);",
              f"INSERT INTO ref_data.price_index_definitions VALUES({R},'test_capacity_index','test_power','test_hub_a','usd','megawatt',1,'test_business');",
              f"INSERT INTO ref_data.settlement_targets VALUES({R},'test_capacity_target','index','test_capacity_index',NULL);"]
-    anchor_expiry=datetime.now(timezone.utc)-timedelta(days=2)
-    now = datetime.now(timezone.utc).isoformat()
+    anchor_expiry=datetime.now(UTC)-timedelta(days=2)
+    now = datetime.now(UTC).isoformat()
     shape, factor, source = identity('d', 750001), identity('d', 750002), identity('d', 760001)
     identities, security = moved(security)
     # Published TOU products move ahead of the definitions that bind blocks to them.
@@ -94,12 +94,12 @@ def prepare(reference, market, security, manifest):
     market = '\n'.join(line for line in market.split('\n') if line not in tou)
     definitions = [line.replace("'test_business','weekly_mask_explicit_closures_v1'",f"'{HOLIDAYS}','weekly_mask_explicit_closures_v1'") for line in tou] + [
         identities,
-        f"INSERT INTO market_data.interval_series VALUES('{CAT}','{shape}','test_power_hourly_shape','Synthetic hourly shape · offsets','additive_price_shape',"
-        f"{R},'test_power_outright',NULL,NULL,'synthetic_eastern',60,'{EDITOR}','{TENANT}','{WORKSPACE}','{now}');",
-        f"INSERT INTO market_data.interval_series VALUES('{CAT}','{factor}','test_power_hourly_factor','Synthetic hourly shape · factors','multiplicative_price_shape',"
-        f"{R},NULL,'{FACTOR}',NULL,'synthetic_eastern',60,'{EDITOR}','{TENANT}','{WORKSPACE}','{now}');",
-        f"INSERT INTO market_data.curves VALUES({M},'{MARKED}',{R},'test_power','test_hub_a','test_power_outright',"
-        f"'{HOURLY_PROFILE}','test_power_target','direct','fixture','trader_mark','Synthetic hourly power · marked');"]
+        (f"INSERT INTO market_data.interval_series VALUES('{CAT}','{shape}','test_power_hourly_shape','Synthetic hourly shape · offsets','additive_price_shape',"
+        f"{R},'test_power_outright',NULL,NULL,'synthetic_eastern',60,'{EDITOR}','{TENANT}','{WORKSPACE}','{now}');"),
+        (f"INSERT INTO market_data.interval_series VALUES('{CAT}','{factor}','test_power_hourly_factor','Synthetic hourly shape · factors','multiplicative_price_shape',"
+        f"{R},NULL,'{FACTOR}',NULL,'synthetic_eastern',60,'{EDITOR}','{TENANT}','{WORKSPACE}','{now}');"),
+        (f"INSERT INTO market_data.curves VALUES({M},'{MARKED}',{R},'test_power','test_hub_a','test_power_outright',"
+        f"'{HOURLY_PROFILE}','test_power_target','direct','fixture','trader_mark','Synthetic hourly power · marked');")]
     observations, contracts, ids, ends = [], [], [], []
     for ordinal, (start, end, operating, hour, minute, occurrence) in enumerate(marked_hours()):
         cid, sid, oid = identity('d', 710000 + ordinal), identity('d', 720000 + ordinal), identity('d', 730000 + ordinal)
@@ -115,11 +115,11 @@ def prepare(reference, market, security, manifest):
         ends.append(end)
     # The marked curve's collected actuals come from one synthetic day-ahead source, due an hour after each interval ends.
     definitions += [
-        f"INSERT INTO power_data.sources(id,catalog_id,name,provider,dataset,market,point,minutes,reference_catalog_id,reference_revision_id,"
+        (f"INSERT INTO power_data.sources(id,catalog_id,name,provider,dataset,market,point,minutes,reference_catalog_id,reference_revision_id,"
         f"location_code,clock_code,currency_code,quantity_code) SELECT '{source}',c.catalog_id,'Synthetic PJM hourly source','PJM','da_hrl_lmps','DA',"
         f"'synthetic_hourly',60,c.reference_catalog_id,c.reference_revision_id,c.location_code,'synthetic_eastern',q.currency_code,q.quantity_code "
         f"FROM market_data.curves c JOIN ref_data.quote_specifications q ON(q.catalog_id,q.revision_id,q.code)=(c.reference_catalog_id,c.reference_revision_id,c.quote_code) "
-        f"WHERE(c.catalog_id,c.revision_id,c.code)=({M},'{MARKED}');",
+        f"WHERE(c.catalog_id,c.revision_id,c.code)=({M},'{MARKED}');"),
         f"INSERT INTO market_data.curve_physical_price_sources VALUES({M},'{MARKED}',{R},'{source}');",
         f"INSERT INTO market_data.curve_actual_rules VALUES({M},'{MARKED}','interval_end',60,'interval_actual_due_v1');"]
     blocks, block_ids = block_contracts(), []
@@ -127,7 +127,7 @@ def prepare(reference, market, security, manifest):
         definitions.append(f"INSERT INTO market_data.curves VALUES({M},'{code}',{R},'test_power','test_hub_a','test_power_outright',"
                            f"'{HOURLY_PROFILE}','test_power_target','direct','fixture','trader_mark','{name}');")
         for ordinal, (cid, sid, oid, first, value) in enumerate(blocks[code]):
-            expiry = anchor_expiry if first==date(2031,3,1) else datetime(first.year, first.month, first.day, tzinfo=timezone.utc) - timedelta(days=2)
+            expiry = anchor_expiry if first==date(2031,3,1) else datetime(first.year, first.month, first.day, tzinfo=UTC) - timedelta(days=2)
             definitions += [
                 f"INSERT INTO market_data.contracts VALUES({M},'{cid}',{R},'forward','{first}','{next_month(first)}','{expiry.isoformat()}',NULL);",
                 f"INSERT INTO market_data.series VALUES({M},'{sid}','{code}_{first:%Y_%m}',{R},'{cid}','test_power_outright',NULL);",
@@ -161,8 +161,8 @@ def prepare(reference, market, security, manifest):
         balances[membership]={'curve':code,'contractId':cid,'seriesId':sid,'observationId':oid,'mark':value}
     flat = identity('d', 743000)
     definitions += [
-        f"INSERT INTO market_data.curves VALUES({M},'{FLAT}',{R},'test_power','test_hub_a','test_power_outright',"
-        f"'{HOURLY_PROFILE}','test_power_target','direct','fixture','trader_mark','Synthetic power · monthly all hours');",
+        (f"INSERT INTO market_data.curves VALUES({M},'{FLAT}',{R},'test_power','test_hub_a','test_power_outright',"
+        f"'{HOURLY_PROFILE}','test_power_target','direct','fixture','trader_mark','Synthetic power · monthly all hours');"),
         f"INSERT INTO market_data.contracts VALUES({M},'{flat}',{R},'forward','2032-01-01','2032-02-01','2031-12-30T00:00:00+00:00',NULL);",
         f"INSERT INTO market_data.series VALUES({M},'{identity('d', 743001)}','{FLAT}_2032_01',{R},'{flat}','test_power_outright',NULL);",
         f"INSERT INTO market_data.curve_members VALUES({M},'{FLAT}','{flat}',0);",
@@ -201,12 +201,12 @@ def prepare(reference, market, security, manifest):
             daily_members[code].append(cid);daily_ids.append(oid)
     # As a close would, each frame selects and pins only the intervals still live at its instant.
     for frame in manifest['frames']:
-        live = [n for n, end in enumerate(ends) if end > datetime.fromisoformat(frame['at'].replace('Z', '+00:00'))]
+        live = [n for n, end in enumerate(ends) if end > datetime.fromisoformat(frame['at'])]
         frame['observationIds'] = frame['observationIds'] + [ids[n] for n in live] + block_ids + [b['observationId'] for b in balances.values()]
         views = frame.setdefault('curveContracts', {})
         views.update(daily_members);views.update(product_monthly);frame['observationIds']+=daily_ids
         views[MARKED] = [contracts[n] for n in live]
-        capacity_fixed=datetime.fromisoformat(frame['at'].replace('Z','+00:00'))>=datetime(2020,12,16,12,tzinfo=timezone.utc)
+        capacity_fixed=datetime.fromisoformat(frame['at'])>=datetime(2020,12,16,12,tzinfo=UTC)
         frame['observationIds'] += [cap_fixing if capacity_fixed else cap_mark]
         views[capacity]=[] if capacity_fixed else [cap_contract]
         for balance in balances.values():
@@ -214,13 +214,13 @@ def prepare(reference, market, security, manifest):
         for code in (PEAK, OFF):
             views[code] = [cid for cid, *_ in blocks[code]]
     missing_capacity=deepcopy(next(f for f in manifest['frames'] if cap_fixing in f['observationIds']))
-    missing_capacity['at']=(datetime.fromisoformat(missing_capacity['at'].replace('Z','+00:00'))+timedelta(seconds=1)).isoformat()
+    missing_capacity['at']=(datetime.fromisoformat(missing_capacity['at'])+timedelta(seconds=1)).isoformat()
     missing_capacity['observationIds'].remove(cap_fixing)
     manifest['frames'].append(missing_capacity)
     # Synthetic pre-delivery contract finals, explicitly separate from a completed delivery-month index.
     # HTTP checks publish these after the initial shape cutoff to qualify knowledge exclusion too.
     frozen_frame=deepcopy(manifest['frames'][0])
-    frozen_frame['at']=(datetime.now(timezone.utc)+timedelta(minutes=2)).isoformat()
+    frozen_frame['at']=(datetime.now(UTC)+timedelta(minutes=2)).isoformat()
     # Frozen anchors must already be certified at valuation. Declare catalogue
     # applicability for that contemporary valuation, as well as the 2020 frames.
     effective_to=max(date(2022,1,1),datetime.fromisoformat(frozen_frame['at']).date()+timedelta(days=1))

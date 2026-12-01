@@ -1,9 +1,9 @@
 """Synthetic parity check for prompt-prefix admission at the SQL write boundary."""
+import json
 from copy import deepcopy
 from datetime import date, timedelta
-import json
 
-from preview_fixture import CAT, REV, RCAT, RREV, R, TENANT, WORKSPACE, identity
+from preview_fixture import CAT, RCAT, REV, RREV, TENANT, WORKSPACE, R, identity
 
 PREFIX_CONTRACT = identity('5', 879001)
 PREFIX_SERIES = identity('9', 879001)
@@ -62,16 +62,16 @@ def run(c, context, template, query):
         pin = query(f"SELECT id FROM market_data.observations WHERE catalog_id='{CAT}' AND definition_revision_id='{REV}' AND series_id='{series}' AND role='daily_settlement' AND publication_state='final' AND observed_at<='{valuation}' ORDER BY observed_at DESC LIMIT 1;").strip()
         assert pin, (day, series)
         pins.append(pin)
-        compiled.append(dict(observationId=pin, ordinal=ordinal, observationFrom=day.isoformat(),
-                             observationTo=(day + timedelta(days=1)).isoformat(),
-                             fixingAt=day.isoformat()+'T16:00:00Z', selectionAt=day.isoformat()+'T16:00:00Z',
-                             contractId=identity('5',month*5+1),seriesId=series,sourceCode='fixture'))
+        compiled.append({'observationId': pin, 'ordinal': ordinal, 'observationFrom': day.isoformat(),
+                             'observationTo': (day + timedelta(days=1)).isoformat(),
+                             'fixingAt': day.isoformat()+'T16:00:00Z', 'selectionAt': day.isoformat()+'T16:00:00Z',
+                             'contractId': identity('5',month*5+1),'seriesId': series,'sourceCode': 'fixture'})
     def sql_json(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
     # The exception subtransaction also rolls back any payment-rule interning
     # if the unpatched preparer mistakenly admits this source.
     from check_booked_side_programs import runtime_query
-    runtime_query(query,dict(tenantId=TENANT,workspaceId=WORKSPACE),f"""DO $check$ BEGIN
+    runtime_query(query,{'tenantId': TENANT,'workspaceId': WORKSPACE},f"""DO $check$ BEGIN
  BEGIN
   PERFORM security.prepare_contract_observation_period('{CAT}','{REV}','{RCAT}','{RREV}','test_gas',
    {sql_json(floating)},'{valuation}',1,'2020-01-01T00:00:00Z',{sql_json(compiled)},
@@ -94,10 +94,10 @@ def reject_stale_actual_pin(template, query):
     for ordinal in range(31):
         day = date(2021, 1, 1) + timedelta(days=ordinal)
         month = 1 if day.day < 28 else 2
-        compiled.append(dict(observationId=identity('7', 8700001+ordinal), ordinal=ordinal,
-                             observationFrom=day.isoformat(), observationTo=(day+timedelta(days=1)).isoformat(),
-                             fixingAt=day.isoformat()+'T16:00:00Z', selectionAt=day.isoformat()+'T16:00:00Z',
-                             contractId=identity('5',month*5+1), seriesId=identity('9',month*100+1), sourceCode='fixture'))
+        compiled.append({'observationId': identity('7', 8700001+ordinal), 'ordinal': ordinal,
+                             'observationFrom': day.isoformat(), 'observationTo': (day+timedelta(days=1)).isoformat(),
+                             'fixingAt': day.isoformat()+'T16:00:00Z', 'selectionAt': day.isoformat()+'T16:00:00Z',
+                             'contractId': identity('5',month*5+1), 'seriesId': identity('9',month*100+1), 'sourceCode': 'fixture'})
     def sql_json(value):
         return "'" + json.dumps(value).replace("'", "''") + "'::jsonb"
     pins = ','.join(repr(row['observationId']) for row in compiled)

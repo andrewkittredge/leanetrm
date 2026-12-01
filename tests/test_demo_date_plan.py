@@ -1,18 +1,18 @@
 """Behavior checks for the demo contract-date guard and the panels it leaves out."""
 import json
-from pathlib import Path
 import re
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from custom_curve_fixture import prepare
-from demo_date_plan import verify_instrument_dates
-from ppa_fixture import prepare as prepare_ppa
 import interval_curve_fixture
 import ppa_fixture
 import preview_fixture
+from custom_curve_fixture import prepare
+from demo_date_plan import verify_instrument_dates
+from ppa_fixture import prepare as prepare_ppa
 
 PILLARS = ['2021-01-18', '2021-06-18']
 PLAN = {

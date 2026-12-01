@@ -1,11 +1,14 @@
 """Independent cross-trade payment ledger checks on isolated stock PostgreSQL."""
 import json
-from fractions import Fraction as F
-from datetime import datetime
-from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from fractions import Fraction as F
+from uuid import uuid4
+
+from check_lifecycle_swaps import checks as swaps
+from check_lifecycle_swaps import fixture
 from check_reference_editing import main
-from check_lifecycle_swaps import fixture, checks as swaps
+
 
 def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calendar):
     catalog=manifest['catalogId']
@@ -14,12 +17,12 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
     def book_pair():
         trades=[];ids=[]
         for selected in (0,1):
-            trade=managed(dict(snapshotId=snapshot,booking={**booking,'operationId':str(uuid4())}))['LIFECYCLE_SWAP_BOOKED']['tradeId'];trades.append(trade)
+            trade=managed({'snapshotId': snapshot,'booking': {**booking,'operationId':str(uuid4())}})['LIFECYCLE_SWAP_BOOKED']['tradeId'];trades.append(trade)
             binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{trade}',1);")
             p={**occurrence,'operationId':str(uuid4()),'profileId':str(uuid4()),'tradeId':trade,'membershipOrdinal':selected}
             call(f"SELECT lifecycle.save_swap_profile('{catalog}',{lit(p)});")
             source=call(f"SELECT security.resolve_operation_context('{catalog}','2021-01-15',NULL);")
-            managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',context=dict(contextId=source,asOf='2021-01-15T08:00:00Z',businessDate='2021-01-15',snapshotId=snapshot),target=dict(handler='financial_swap',scopeId=trade,bindingId=binding),membershipOrdinal=selected))
+            managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','context': {'contextId': source,'asOf': '2021-01-15T08:00:00Z','businessDate': '2021-01-15','snapshotId': snapshot},'target': {'handler': 'financial_swap','scopeId': trade,'bindingId': binding},'membershipOrdinal': selected})
             ids.append(query(f"SELECT id FROM settlement_data.swap_determinations WHERE trade_id='{trade}';"))
         return trades,ids
     trades,ids=book_pair()
@@ -28,20 +31,20 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
     def native(fn,body,profile='trader',delay=0,deadline=30):
         return json.loads(call(f"WITH s AS MATERIALIZED(SELECT security.resolve_operation_context('{catalog}','2021-03-20',NULL) id),a AS MATERIALIZED(SELECT id,security.admit_trading_business_source('{catalog}',id,'{at}','2021-03-20') FROM s) SELECT settlement_data.{fn}('{catalog}',{lit(body)},'{at}',id,clock_timestamp()+interval '{deadline} seconds')::text FROM a;"+(f"SELECT pg_sleep({delay});" if delay else ''),profile).splitlines()[-1])
     agreement=str(uuid4());source=str(uuid4())
-    terms=dict(agreementId=agreement,expectedRevision=0,name='Synthetic bilateral agreement',evidence='Synthetic explicit eligibility record',fromAt='2021-01-15T08:00:00Z',untilAt='2022-01-01T00:00:00Z',active=True,policy='explicit_cross_trade_swap_net_v1',sourceId=source,sourceCode='synthetic_cash_feed',sourceName='Synthetic cash feed',members=[dict(tradeId=t,revision=1) for t in trades])
-    def command(kind,details):return dict(operationId=str(uuid4()),previewHash='a'*64,preview=dict(kind=kind,details=details,context=dict(convention='independent_side_financial_swap_v2',knowledgeMode='current',contextId=None,snapshotId=snapshot)))
+    terms={'agreementId': agreement,'expectedRevision': 0,'name': 'Synthetic bilateral agreement','evidence': 'Synthetic explicit eligibility record','fromAt': '2021-01-15T08:00:00Z','untilAt': '2022-01-01T00:00:00Z','active': True,'policy': 'explicit_cross_trade_swap_net_v1','sourceId': source,'sourceCode': 'synthetic_cash_feed','sourceName': 'Synthetic cash feed','members': [{'tradeId': t,'revision': 1} for t in trades]}
+    def command(kind,details):return {'operationId': str(uuid4()),'previewHash': 'a'*64,'preview': {'kind': kind,'details': details,'context': {'convention': 'independent_side_financial_swap_v2','knowledgeMode': 'current','contextId': None,'snapshotId': snapshot}}}
     saved=command('agreement',terms)
-    assert managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=saved['preview'])))['LIFECYCLE_SWAP_OUTCOME']['revision']==1
+    assert managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': saved['preview']}})['LIFECYCLE_SWAP_OUTCOME']['revision']==1
     assert native('save_netting_agreement',saved)['revision']==1
     assert native('save_netting_agreement',saved)['revision']==1
-    currency=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='usd')
-    def versions():return [dict(tradeId=t,revision=int(query(f"SELECT max(revision) FROM trading.swap_trade_revisions WHERE trade_id='{t}';")),version=int(query(f"SELECT max(sequence) FROM settlement_data.swap_commands WHERE trade_id='{t}';"))) for t in trades]
+    currency={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'usd'}
+    def versions():return [{'tradeId': t,'revision': int(query(f"SELECT max(revision) FROM trading.swap_trade_revisions WHERE trade_id='{t}';")),'version': int(query(f"SELECT max(sequence) FROM settlement_data.swap_commands WHERE trade_id='{t}';"))} for t in trades]
     def balances():return [F(query(f"SELECT contribution-coalesce((SELECT sum(amount) FROM settlement_data.swap_payment_allocations WHERE determination_id='{i}'),0) FROM settlement_data.swap_determinations WHERE id='{i}';")) for i in ids]
-    def detail(values,amount='50',reference='Synthetic receipt',**extra):return dict(agreementId=agreement,agreementRevision=1,paymentId=None,expectedPaymentRevision=0,policy=terms['policy'],currency=currency,amount=amount,effectiveAt=at,reference=reference,evidence='Synthetic settlement evidence',versions=versions(),allocations=[dict(tradeId=t,determinationId=i,amount=v) for t,i,v in zip(trades,ids,values)],**extra)
+    def detail(values,amount='50',reference='Synthetic receipt',**extra):return dict(agreementId=agreement,agreementRevision=1,paymentId=None,expectedPaymentRevision=0,policy=terms['policy'],currency=currency,amount=amount,effectiveAt=at,reference=reference,evidence='Synthetic settlement evidence',versions=versions(),allocations=[{'tradeId': t,'determinationId': i,'amount': v} for t,i,v in zip(trades,ids,values)],**extra)
     assert balances()==[-300,350]
     before_payment=datetime.fromisoformat(query('SELECT clock_timestamp();')).isoformat().replace('+00:00','Z')
     first=command('record',detail(['-300','350']))
-    outcome=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=first['preview'])))['LIFECYCLE_SWAP_OUTCOME'];root=outcome['paymentId']
+    outcome=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': first['preview']}})['LIFECYCLE_SWAP_OUTCOME'];root=outcome['paymentId']
     first['operationId']=outcome['operationId']
     # Native request replay is tested independently with the acknowledged original source key.
     first['operationId']=str(uuid4());outcome=native('record_cross_net',first)
@@ -64,9 +67,9 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
         try:native('record_cross_net',body)
         except RuntimeError as e:assert code in str(e),str(e)
         else:raise AssertionError('Expected '+code)
-    view=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=first['preview'],read=True)))['LIFECYCLE_SWAP_OUTCOME']
+    view=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': first['preview'],'read': True}})['LIFECYCLE_SWAP_OUTCOME']
     assert len(view['payments'])==3 and sorted(F(l['outstanding']) for l in view['obligations'])==[0,30]
-    historical=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=first['preview'],read=True,knownAt=before_payment)))['LIFECYCLE_SWAP_OUTCOME']
+    historical=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': first['preview'],'read': True,'knownAt': before_payment}})['LIFECYCLE_SWAP_OUTCOME']
     assert historical['payments']==[] and sorted(F(l['outstanding']) for l in historical['obligations'])==[-300,350]
     # Every retry has its own original authority deadline, enforced at COMMIT.
     before_count=query(f"SELECT count(*) FROM settlement_data.netting_commands WHERE catalog_id='{catalog}';")
@@ -92,8 +95,8 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
     binding=query(f"SELECT binding_id FROM trading.swap_trade_revisions WHERE(catalog_id,trade_id,revision)=('{catalog}','{trades[0]}',1);")
     def legacy(amount,ref,reverses=None):
         context=call(f"SELECT security.resolve_operation_context('{catalog}','2021-03-20',NULL);")
-        return managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',context=dict(contextId=context,asOf=at,businessDate='2021-03-20',snapshotId=snapshot),target=dict(handler='financial_swap',scopeId=trades[0],bindingId=binding),action='swap.payment',
-            payment=dict(expectedRevision=1,expectedVersion=version,determinationId=ids[0],amount=amount,currency=currency,effectiveAt=at,reference=ref,reversesId=reverses)))
+        return managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','context': {'contextId': context,'asOf': at,'businessDate': '2021-03-20','snapshotId': snapshot},'target': {'handler': 'financial_swap','scopeId': trades[0],'bindingId': binding},'action': 'swap.payment',
+            'payment': {'expectedRevision': 1,'expectedVersion': version,'determinationId': ids[0],'amount': amount,'currency': currency,'effectiveAt': at,'reference': ref,'reversesId': reverses}})
     child=query(f"SELECT child_id FROM settlement_data.netting_attributions WHERE payment_id='{root}' AND revision=1 AND trade_id='{trades[0]}';")
     try:legacy('300','Synthetic refused child reversal',child)
     except RuntimeError as e:assert 'netting_group_reversal_required' in str(e),str(e)
@@ -112,26 +115,26 @@ def cross(query,manifest,call,managed,booking,occurrence,policy,snapshot,calenda
     native('save_netting_agreement',command('agreement',withdrawn))
     remaining=balances()
     reverse_partial=detail([],'20','Synthetic partial');reverse_partial.update(paymentId=partial['paymentId'],expectedPaymentRevision=1)
-    result=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=command('reverse',reverse_partial)['preview'])))['LIFECYCLE_SWAP_OUTCOME']
+    result=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': command('reverse',reverse_partial)['preview']}})['LIFECYCLE_SWAP_OUTCOME']
     assert result['amount']=='-20' and balances()==[remaining[0]-100,remaining[1]+120]
-    old_fact=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=command('agreement',terms)['preview'])))['LIFECYCLE_SWAP_OUTCOME']
+    old_fact=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': command('agreement',terms)['preview']}})['LIFECYCLE_SWAP_OUTCOME']
     assert old_fact['acknowledged'] and old_fact['revision']==1 and old_fact['currentRevision']==2
     # References are scoped to the explicit cash source, including after an
     # agreement revision changes source. Equal reference/time never merges sources.
     trades,ids=book_pair()
     agreement=str(uuid4())
     terms={**terms,'agreementId':agreement,'sourceId':str(uuid4()),'sourceCode':'synthetic_source_a','sourceName':'Synthetic source A',
-        'members':[dict(tradeId=t,revision=1) for t in trades]}
+        'members':[{'tradeId': t,'revision': 1} for t in trades]}
     native('save_netting_agreement',command('agreement',terms))
-    first_source=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',
-        request=command('record',detail(['-100','120'],'20','Synthetic shared reference'))['preview'])))['LIFECYCLE_SWAP_OUTCOME']
+    first_source=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20',
+        'request': command('record',detail(['-100','120'],'20','Synthetic shared reference'))['preview']}})['LIFECYCLE_SWAP_OUTCOME']
     successor={**terms,'expectedRevision':1,'fromAt':at,'sourceId':str(uuid4()),'sourceCode':'synthetic_source_b','sourceName':'Synthetic source B'}
     native('save_netting_agreement',command('agreement',successor))
     second=detail(['-100','120'],'20','Synthetic shared reference');second['agreementRevision']=2
     second_request=command('record',second)['preview']
-    second_source=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=second_request)))['LIFECYCLE_SWAP_OUTCOME']
+    second_source=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': second_request}})['LIFECYCLE_SWAP_OUTCOME']
     assert first_source['paymentId']!=second_source['paymentId'] and balances()==[-100,110]
-    acknowledged=managed(dict(snapshotId=snapshot,frameAt='2021-01-15T08:00:00Z',crossNet=dict(asOf=at,businessDate='2021-03-20',request=second_request)))['LIFECYCLE_SWAP_OUTCOME']
+    acknowledged=managed({'snapshotId': snapshot,'frameAt': '2021-01-15T08:00:00Z','crossNet': {'asOf': at,'businessDate': '2021-03-20','request': second_request}})['LIFECYCLE_SWAP_OUTCOME']
     assert acknowledged['acknowledged'] and acknowledged['paymentId']==second_source['paymentId'] and balances()==[-100,110]
     assert query(f"SELECT count(*) FROM settlement_data.netting_payments WHERE agreement_id='{agreement}';")=='2'
     print('PASS cash-source identity: equal references and times under separate sources retain distinct payments and retry outcomes',flush=True)

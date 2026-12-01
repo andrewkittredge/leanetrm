@@ -3,12 +3,12 @@
 import gzip
 import hashlib
 import json
-from pathlib import Path
 import re
 import shlex
 import subprocess
 import sys
 import tarfile
+from pathlib import Path
 from urllib.parse import unquote
 
 
@@ -47,25 +47,24 @@ def main(version):
         source = re.fullmatch(r'([a-z0-9.+-]+)(?: \(([^)]+)\))?', fields[3] or fields[0])
         if not source:
             raise ValueError('Invalid source package identity')
-        packages.append(dict(file=path.name, url=url, size=size, sha256=digest(path),
-                             package=fields[0], version=fields[1], architecture=fields[2],
-                             source=source[1], source_version=source[2] or fields[1]))
+        packages.append({'file': path.name, 'url': url, 'size': size, 'sha256': digest(path),
+                             'package': fields[0], 'version': fields[1], 'architecture': fields[2],
+                             'source': source[1], 'source_version': source[2] or fields[1]})
     if len(packages) != len(sources):
         raise ValueError('Incomplete package acquisition')
     output = Path('/out')
     output.mkdir()
     filename = 'postgresql-' + version.split('-')[0] + '-ubuntu-24.04-amd64.tar.gz'
     bundle = output / filename
-    with bundle.open('wb') as target, gzip.GzipFile(filename='', mode='wb', fileobj=target, mtime=0) as compressed:
-        with tarfile.open(fileobj=compressed, mode='w') as archive:
-            for package in packages:
-                path = Path('/build/archives') / package['file']
-                info = tarfile.TarInfo(path.name)
-                info.size, info.mode, info.mtime = path.stat().st_size, 0o644, 0
-                with path.open('rb') as source:
-                    archive.addfile(info, source)
-    lock = dict(format=1, platform='ubuntu-24.04-amd64', postgres_version=version.split('-')[0],
-                bundle=dict(file=filename, size=bundle.stat().st_size, sha256=digest(bundle)), packages=packages)
+    with bundle.open('wb') as target, gzip.GzipFile(filename='', mode='wb', fileobj=target, mtime=0) as compressed, tarfile.open(fileobj=compressed, mode='w') as archive:
+        for package in packages:
+            path = Path('/build/archives') / package['file']
+            info = tarfile.TarInfo(path.name)
+            info.size, info.mode, info.mtime = path.stat().st_size, 0o644, 0
+            with path.open('rb') as source:
+                archive.addfile(info, source)
+    lock = {'format': 1, 'platform': 'ubuntu-24.04-amd64', 'postgres_version': version.split('-')[0],
+                'bundle': {'file': filename, 'size': bundle.stat().st_size, 'sha256': digest(bundle)}, 'packages': packages}
     # Mirror matching source packages together with the unmodified binary packages.
     # Apt authenticates source-file hashes through the same signed archive indexes.
     source_dir = Path('/build/sources')
@@ -74,17 +73,16 @@ def main(version):
     subprocess.run([*apt, '--download-only', '--only-source', 'source', *identities], cwd=source_dir, check=True)
     source_bundle = output / filename.replace('.tar.gz', '-sources.tar.gz')
     source_files = []
-    with source_bundle.open('wb') as target, gzip.GzipFile(filename='', mode='wb', fileobj=target, mtime=0) as compressed:
-        with tarfile.open(fileobj=compressed, mode='w') as archive:
-            for path in sorted(source_dir.iterdir()):
-                if not path.is_file():
-                    continue
-                source_files.append(dict(file=path.name, size=path.stat().st_size, sha256=digest(path)))
-                info = tarfile.TarInfo(path.name)
-                info.size, info.mode, info.mtime = path.stat().st_size, 0o644, 0
-                with path.open('rb') as source:
-                    archive.addfile(info, source)
-    lock['source_bundle'] = dict(file=source_bundle.name, size=source_bundle.stat().st_size, sha256=digest(source_bundle))
+    with source_bundle.open('wb') as target, gzip.GzipFile(filename='', mode='wb', fileobj=target, mtime=0) as compressed, tarfile.open(fileobj=compressed, mode='w') as archive:
+        for path in sorted(source_dir.iterdir()):
+            if not path.is_file():
+                continue
+            source_files.append({'file': path.name, 'size': path.stat().st_size, 'sha256': digest(path)})
+            info = tarfile.TarInfo(path.name)
+            info.size, info.mode, info.mtime = path.stat().st_size, 0o644, 0
+            with path.open('rb') as source:
+                archive.addfile(info, source)
+    lock['source_bundle'] = {'file': source_bundle.name, 'size': source_bundle.stat().st_size, 'sha256': digest(source_bundle)}
     (output / 'source-files.json').write_text(json.dumps(source_files, indent=2) + '\n')
     (output / 'postgresql.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
     # Retain the signed repository receipts alongside the distributed unmodified debs.

@@ -6,17 +6,17 @@ This is a physical-layout experiment, not a production migration or context reso
 """
 import argparse
 import csv
-from datetime import datetime
 import io
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'tests/OpenEtrm.MarketData.Checks'
@@ -143,9 +143,9 @@ def write_sql(document):
         sql += [f'CREATE TEMP TABLE incoming_{table} (LIKE block_experiment.{table} INCLUDING ALL) ON COMMIT DROP;',
                 f'INSERT INTO incoming_{table} {select};',
                 f'INSERT INTO block_experiment.{table} SELECT * FROM incoming_{table} ON CONFLICT DO NOTHING;',
-                f"DO $$BEGIN IF EXISTS(SELECT 1 FROM incoming_{table} i JOIN block_experiment.{table} a "
+                (f"DO $$BEGIN IF EXISTS(SELECT 1 FROM incoming_{table} i JOIN block_experiment.{table} a "
                 f"USING({KEYS[table]}) WHERE to_jsonb(i) IS DISTINCT FROM to_jsonb(a)) THEN "
-                "RAISE EXCEPTION 'block_experiment_conflict'; END IF; END$$;"]
+                "RAISE EXCEPTION 'block_experiment_conflict'; END IF; END$$;")]
     return '\n'.join(sql + ['COMMIT;'])
 
 
@@ -154,7 +154,7 @@ def verify_roundtrip(original, loaded):
     def normalized(item, dates):
         result = dict(item)
         for field in dates:
-            result[field] = datetime.fromisoformat(result[field].replace('Z', '+00:00'))
+            result[field] = datetime.fromisoformat(result[field])
         return result
 
     if normalized(original['context'], ('valuationAt', 'knownAt')) != normalized(
@@ -195,7 +195,7 @@ def main():
 
     def run(command, **kwargs):
         return subprocess.run([str(v) for v in command], cwd=ROOT, env=env, text=True,
-                              capture_output=True, timeout=180, **kwargs)
+                              capture_output=True, timeout=180, **kwargs, check=False)
 
     def required(command, **kwargs):
         result = run(command, **kwargs)

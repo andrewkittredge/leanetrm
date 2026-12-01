@@ -1,6 +1,7 @@
 """Independently check weekday demo holdings in the owner's synthetic preview."""
 from datetime import datetime
 from decimal import Decimal
+
 from preview_client import PreviewClient, initial_frame
 from seed_preview_positions import BOOKS, seed_positions
 

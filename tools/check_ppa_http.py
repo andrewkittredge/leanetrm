@@ -1,13 +1,14 @@
 """Independent exact-Fraction acceptance checks for synthetic PPA quantity reads."""
 from fractions import Fraction
 from uuid import uuid4
+
 from exact_values import fraction, instant
 from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url, query, manifest):
     fixture=manifest['ppa']; passed=0
-    def calendar_ref(code):return dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code=code)
+    def calendar_ref(code):return {'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': code}
     def check(name,condition):
         nonlocal passed
         assert condition,name

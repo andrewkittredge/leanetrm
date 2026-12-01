@@ -6,7 +6,6 @@ or an issued target, refusals continue the turn, and the step limit, a revocatio
 flight, so do Stop, the deadline, the read's bound, the session's end and a lost generation. It runs after the turn
 checks, in the administrator and trader sessions they hand over, opening none of its own; owned synthetic preview
 only."""
-from synthetic_side_calendars import all_dates_policy
 import json
 import os
 import re
@@ -15,12 +14,14 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
+
 from assistant_context import Contexts, holding
 from assistant_fixture import Fixture
 from check_provider_tests import HOLDERS, KEY, Worker, released
 from fake_model_provider import recording, stream, tool_use
 from preview_client import initial_frame
-from preview_fixture import REV, trade_booking, futures_brokers
+from preview_fixture import REV, futures_brokers, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 ASK, STOP, GRANTS = 'assistant/turns/ask', 'assistant/turns/stop', 'assistant/grants'
 INPUTS = 'SELECT count(*) FROM assistant.turns WHERE input_known_at IS NOT NULL;'
@@ -892,7 +893,7 @@ def check_curve_drafts(check, query, fake, admin, trader, agent, grant, ask, set
                      stream(recording(model_name, text='The draft requires separate authorization.')))
         builder = {'page': 'custom_curves', 'selection': {'curve': None, 'unsaved': False}}
         working = {'mode': 'current', 'contextId': None, 'frameId': initial_frame(admin.call('workspace/navigation'), '2020-12-18')['id']}
-        saved, events = settled(ask(admin, drafter, builder, working)['turn'], admin)
+        saved, _events = settled(ask(admin, drafter, builder, working)['turn'], admin)
         recorded = steps(saved)
         result = answers(requests(since)[-1])['toolu_draft_2']
         check('a legacy curve-save tool refuses approval_required and creates no assistant-owned generation',

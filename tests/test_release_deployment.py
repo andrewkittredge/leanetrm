@@ -2,15 +2,16 @@
 import hashlib
 import io
 import json
-from pathlib import Path
 import sys
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-import release_bundle as bundle
 import deploy_release as deploy
+import release_bundle as bundle
 
 COMMIT = 'a' * 40
 REPOSITORY = 'sample/pilot'
@@ -225,7 +226,7 @@ class AdmissionChecks(unittest.TestCase):
 
 
 class ApiResourceChecks(unittest.TestCase):
-    complete = {'mem_limit': '2684354560', 'cpus': 2, 'pids_limit': 128}
+    complete: ClassVar[dict] = {'mem_limit': '2684354560', 'cpus': 2, 'pids_limit': 128}
 
     @staticmethod
     def resources(**api):
@@ -256,9 +257,9 @@ class ApiResourceChecks(unittest.TestCase):
 
 
 # Exercise the real orchestration with synthetic API/daemon responses. No live services.
-from unittest.mock import patch
 import shutil
 import urllib.error
+from unittest.mock import patch
 
 
 class PowerLoss(BaseException):
@@ -268,7 +269,7 @@ class PowerLoss(BaseException):
 class EgressFenceChecks(unittest.TestCase):
     """The page assistant's egress fence (docs/hosted-pilot.md): its persisted file, its live rules and the bridge they name."""
     HOOK = 'type filter hook forward priority -200; policy accept;'
-    RULES = ['iifname "br-0123456789ab" oifname != "br-0123456789ab" ct state established,related counter accept',
+    RULES: ClassVar[list] = ['iifname "br-0123456789ab" oifname != "br-0123456789ab" ct state established,related counter accept',
              'iifname "br-0123456789ab" oifname != "br-0123456789ab" tcp dport 443 counter accept',
              'iifname "br-0123456789ab" oifname != "br-0123456789ab" counter drop']
 
@@ -640,9 +641,8 @@ class StateMachineChecks(unittest.TestCase):
                         value['Config']['User'] = '0:0'
                     return value
 
-                with patch.object(deploy, 'inspect_container', drifted):
-                    with self.assertRaises(deploy.ReleaseError):
-                        deploy.Deployment(self.settings).recover()
+                with patch.object(deploy, 'inspect_container', drifted), self.assertRaises(deploy.ReleaseError):
+                    deploy.Deployment(self.settings).recover()
                 self.assertEqual(self.state(), state)
                 self.assertEqual(deploy.environment(self.env), {**self.values, 'API_IMAGE': self.new_image})
 
@@ -687,9 +687,8 @@ class RetentionChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             deploy.atomic_json(Path(temporary) / 'state.json', {'phase': 'idle', 'ownedImages': [{'commit': COMMIT, 'image': 'sha256:' + 'b' * 64}]})
             settings = {'stateDirectory': temporary, 'environmentFile': '/unused', 'composeFile': '/unused', 'repository': REPOSITORY}
-            with patch.object(deploy, 'command', return_value=json.dumps([{'Id': 'sha256:' + 'b' * 64, 'Config': {'Labels': {}}}]).encode()) as invoke:
-                with self.assertRaisesRegex(deploy.ReleaseError, 'ownership'):
-                    deploy.Deployment(settings).prune_images()
+            with patch.object(deploy, 'command', return_value=json.dumps([{'Id': 'sha256:' + 'b' * 64, 'Config': {'Labels': {}}}]).encode()) as invoke, self.assertRaisesRegex(deploy.ReleaseError, 'ownership'):
+                deploy.Deployment(settings).prune_images()
             self.assertEqual(invoke.call_count, 1)
 
 

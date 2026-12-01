@@ -4,7 +4,8 @@ from copy import deepcopy
 from uuid import uuid4
 
 from check_reference_editing import main
-from gas_transport_financial_fixture import FinancialTransportFixture, fixture
+from gas_park_loan_fixture import fixture
+from gas_transport_financial_fixture import FinancialTransportFixture
 
 
 def rejected(work, code):
@@ -23,6 +24,7 @@ def checks(query, manifest):
     future_at = '2198-12-19T16:00:00Z'
     future_context = f.capture(day=future_at[:10])
     from datetime import datetime
+
     from native_read_transport import captured_input
     assert datetime.fromisoformat(captured_input(query,future_context)['known_at']) < datetime.fromisoformat(future_at)
     def future_scope(trades='NULL'):
@@ -40,7 +42,7 @@ def checks(query, manifest):
         f"SELECT jsonb_build_object('operational',security.reference_version_visible('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}'),"
         f"'valuation',security.reference_version_visible('{f.reference}','{f.valuation_reference}'),"
         f"'mark',security.market_fact_visible('{f.catalog}','{f.definition_revision}','{f.observation}'));"))
-    assert proof == dict(operational=True, valuation=True, mark=True), proof
+    assert proof == {'operational': True, 'valuation': True, 'mark': True}, proof
     assert query(f"SELECT reference_revision_id FROM trading.gas_transport_capacity_entitlements "
         f"WHERE(catalog_id,id)=('{f.catalog}','{f.entitlement}');") == manifest['referenceRevisionId']
     print('PASS genuine final whole-package mark uses a later exact valuation reference; retained entitlement keeps its original gas basis.', flush=True)
@@ -111,8 +113,8 @@ def checks(query, manifest):
     revised['agreement'][0]['maximumPerHour'] = '90'
     revised_version = f.record(revised)['versionId']
     before_adoption = f.capture()
-    amendment = dict(kind='adopt_capacity_version', tradeId=outcome['tradeId'], expectedFinancialStateId=booking['operationId'],
-        capacityVersionId=revised_version, evidence='Synthetic explicit financial capacity adoption')
+    amendment = {'kind': 'adopt_capacity_version', 'tradeId': outcome['tradeId'], 'expectedFinancialStateId': booking['operationId'],
+        'capacityVersionId': revised_version, 'evidence': 'Synthetic explicit financial capacity adoption'}
     amended = f.record_financial(amendment)
     initial_amended = amended
     current = f.read_financial(outcome['tradeId'])
@@ -130,9 +132,13 @@ def checks(query, manifest):
 
     from gas_transport_financial_seals import source_and_seals
     source_and_seals(f, booking, outcome, rejected)
-    from gas_transport_financial_time import future_capacity, accept_future_capacity
+    from gas_transport_financial_time import accept_future_capacity, future_capacity
     future_adoption = future_capacity(f, outcome['tradeId'], amended['financialStateId'], rejected)
-    from gas_transport_financial_authority import authority, entry_authority, worker_validation
+    from gas_transport_financial_authority import (
+        authority,
+        entry_authority,
+        worker_validation,
+    )
     worker_validation(f, rejected)
     authority(f, outcome['tradeId'], rejected)
     entry_authority(f)
@@ -144,8 +150,8 @@ def checks(query, manifest):
     expiry_context = f.capture()
     pending = f.read_financial(outcome['tradeId'], context=expiry_context, at=expiry_at)
     assert pending['financialState']['status'] == 'live' and pending['unpricedReason'] == 'expiry_transition_required'
-    close = dict(kind='expire', tradeId=outcome['tradeId'], expectedFinancialStateId=amended['financialStateId'],
-        policyId=policy, policyRevision=1, evidence='Synthetic explicit accepted contractual expiry')
+    close = {'kind': 'expire', 'tradeId': outcome['tradeId'], 'expectedFinancialStateId': amended['financialStateId'],
+        'policyId': policy, 'policyRevision': 1, 'evidence': 'Synthetic explicit accepted contractual expiry'}
     rejected(lambda: f.record_financial(close, effective='2020-12-20T23:59:59Z', at=expiry_at), 'gas_transport_financial_expiry')
     closed = lifecycle_checkpoint(f, outcome['tradeId'], amended['financialStateId'], policy,
         context=expiry_context, at=expiry_at)

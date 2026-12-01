@@ -2,6 +2,7 @@
 from fractions import Fraction
 from pathlib import Path
 from uuid import uuid4
+
 from preview_client import PreviewClient
 from seed_demo_instruments import seed_heat_rates, seed_ppas
 from seed_preview_positions import BOOKS
@@ -16,9 +17,9 @@ def run_checks(url, manifest, query, *, run_worker, owned_root, run_id, psql, en
     ppas = seed_ppas(c, manifest)
     assert len(ppas) == 5 and seed_ppas(c, manifest) == ppas
     frame = next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2020-12-18T16:00:00'))
-    context = dict(snapshotId=frame['id'], convention='trading_workspace_v1', knowledgeMode='current')
-    view = dict(mode='trades', bookIds=[BOOKS[1]], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None, priceNumericalPolicy=None)
-    only = c.call('trading/workspace', dict(context=context, view=view, bookingCatalog='directory', summaries=[]))
+    context = {'snapshotId': frame['id'], 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
+    view = {'mode': 'trades', 'bookIds': [BOOKS[1]], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None, 'priceNumericalPolicy': None}
+    only = c.call('trading/workspace', {'context': context, 'view': view, 'bookingCatalog': 'directory', 'summaries': []})
     assert len(only['blotter']['holdings']) == 5 and all(r['instrumentType'] == 'ppa' for r in only['blotter']['holdings'])
     print('PASS PPA-only directory cannot take the empty futures/swap shortcut', flush=True)
     original_context = {**context, 'knowledgeMode': 'retained', 'contextId': only['catalog']['context']['contextId']}
@@ -28,7 +29,7 @@ def run_checks(url, manifest, query, *, run_worker, owned_root, run_id, psql, en
     seed_swaps(url, run_id, owned_root)
     heat = seed_heat_rates(c)
     assert len(heat) == 8 and seed_heat_rates(c) == heat
-    workspace = c.call('trading/workspace', dict(context=context, view=view, bookingCatalog='directory', summaries=[]))
+    workspace = c.call('trading/workspace', {'context': context, 'view': view, 'bookingCatalog': 'directory', 'summaries': []})
     rows = workspace['blotter']['holdings']
     assert len(rows) == 33 and {r['instrumentType'] for r in rows} == {'future', 'financial_swap', 'heat_rate', 'ppa'}
     print('PASS all eight heat-rate and five PPA bindings appear in the shared blotter', flush=True)
@@ -46,13 +47,13 @@ def run_checks(url, manifest, query, *, run_worker, owned_root, run_id, psql, en
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(only['catalog']['context'])
     c.select_inputs(workspace['catalog']['context'])
-    earlier = c.call('portfolio/risk/catalog', dict(context=original_context, bookIds=[BOOKS[1]], portfolioIds=[]))
+    earlier = c.call('portfolio/risk/catalog', {'context': original_context, 'bookIds': [BOOKS[1]], 'portfolioIds': []})
     assert {m['measure'] for m in earlier['measures']} == {'ppa_value_excluding_overdue'}
     print('PASS retained PPA-only context excludes later futures, swaps and heat-rate bookings', flush=True)
-    catalog = c.call('portfolio/risk/catalog', dict(context=context, bookIds=[BOOKS[1]], portfolioIds=[]))
+    catalog = c.call('portfolio/risk/catalog', {'context': context, 'bookIds': [BOOKS[1]], 'portfolioIds': []})
     factor = next(f for f in catalog['factors'] if 'future' in f['curves'] and f['deliveryFrom'] == '2021-01-01')
-    request = dict(context=context, bookIds=[BOOKS[1]], portfolioIds=[], bumps=[dict(factor=factor['factor'], size='0.1', convention=catalog['bumpConvention'])],
-                   convention=catalog['convention'], numericalPolicy=catalog['numericalPolicy'], pricingPolicy=catalog['pricingPolicy'], stress=[])
+    request = {'context': context, 'bookIds': [BOOKS[1]], 'portfolioIds': [], 'bumps': [{'factor': factor['factor'], 'size': '0.1', 'convention': catalog['bumpConvention']}],
+                   'convention': catalog['convention'], 'numericalPolicy': catalog['numericalPolicy'], 'pricingPolicy': catalog['pricingPolicy'], 'stress': []}
     report = c.call('portfolio/risk', request)
     positions = report['factors'][0]['positions']
     assert len(positions) == 33 and not report['excludedPositions']
@@ -69,7 +70,7 @@ def run_checks(url, manifest, query, *, run_worker, owned_root, run_id, psql, en
     from check_trade_risk import selected_scope
     selected_scope(c,request,ppas[0]['tradeId'],report,run_worker=run_worker)
     selected_scope(c,request,heat[0]['tradeId'],report,run_worker=run_worker)
-    job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request))
+    job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request})
     run_worker()
     completed = c.call('portfolio/risk/jobs/' + job['id'])
     assert completed['state'] == 'completed', completed

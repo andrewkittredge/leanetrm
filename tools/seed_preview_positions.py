@@ -1,10 +1,17 @@
 """Book original weekday examples only into a verified owned standard preview."""
-from preview_fixture import trade_booking, futures_brokers
 import json
 from pathlib import Path
 from uuid import UUID, uuid5
+
 from preview_client import PreviewClient
-from preview_fixture import CAT, REV, WORKSPACE, identity
+from preview_fixture import (
+    CAT,
+    REV,
+    WORKSPACE,
+    futures_brokers,
+    identity,
+    trade_booking,
+)
 
 # Explicit synthetic executions, not prices inferred from a live feed or calendar.
 EXECUTIONS = (
@@ -57,7 +64,7 @@ def seed_positions(url, run_id, owned_root, client=None):
     for day, a_lots, a_price, b_lots, b_price in EXECUTIONS:
         frame = next(f for f in frames if f['at'][:10] == day)
         for book, lots, price in zip(BOOKS, (a_lots,b_lots), (a_price,b_price), strict=True):
-            operation = uuid5(NAMESPACE, ':'.join(('weekday_demo_v1',CAT,REV,day,book)))
+            operation = uuid5(NAMESPACE, f'weekday_demo_v1:{CAT}:{REV}:{day}:{book}')
             results.append(client.call('futures/book', {'operationId':str(operation),'snapshotId':frame['id'],'convention':CONVENTION,
                 'knowledgeMode':'current',**trade_booking(),**futures_brokers(trade_booking()),'bookId':book,'curve':'future','contractId':contract,'definitionRevisionId':definitions[frame['id']],'lots':lots,'executionPrice':price}))
     return results

@@ -29,7 +29,7 @@ def hosted_write(query, sql, catalog, reference_catalog, identity):
         body = body[6:].strip()
     if body.endswith('COMMIT;'):
         body = body[:-7].strip()
-    if re.search(r'\b(BEGIN|COMMIT|ROLLBACK)\s*;', body, re.I):
+    if re.search(r'\b(BEGIN|COMMIT|ROLLBACK)\s*;', body, re.IGNORECASE):
         raise ValueError('A hosted source phase must be one atomic transaction')
     permissions = ('ReadMarketData','WriteMarketDefinitions','SealMarketDefinitions','ImportObservations','ManageAccess','BookTrade')
     check = ' '.join(f"IF security.market_access({literal(catalog)},{literal(permission)}) IS NOT TRUE THEN RAISE EXCEPTION 'regional_seed_denied' USING ERRCODE='42501';END IF;" for permission in permissions)

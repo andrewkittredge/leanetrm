@@ -1,10 +1,10 @@
 """Synthetic exact-boundary checks for explicitly selected settlement indices."""
 from copy import deepcopy
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
 
-from preview_fixture import CAT, R, REV, identity
+from preview_fixture import CAT, REV, R, identity
 
 INDEX = 'synthetic_override_index'
 UNQUALIFIED = 'synthetic_unqualified_index'
@@ -41,7 +41,7 @@ def prepare_primary(market, manifest):
         f"INSERT INTO market_data.index_fixing_observations VALUES('{CAT}','{REV}','{INDEX}','2021-01-01','2021-02-01',{R},'test_gas_outright','{MONTHLY_SERIES}','fixture','{FIXING}','published_index_observations_v1');"]
     base = next(frame for frame in manifest['frames'] if frame['at'] == '2020-12-18T16:00:00Z')
     manifest['frames'].extend({**base, 'at': at, 'observationIds': list(base['observationIds'])} for at in (FIXING, MISSING))
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     observations = [f"INSERT INTO market_data.observations VALUES('{CAT}','{MONTHLY_ACTUAL}','{REV}','{MONTHLY_SERIES}',{R},'fixture','synthetic_override_monthly_final','1','index_fixing','final','{FIXING}','{now}',5.25,NULL);"]
     for ordinal, frame in enumerate(manifest['frames']):
         forward = identity('7', 8910000+ordinal)
@@ -57,7 +57,7 @@ def prepare_daily(market, manifest):
     revision = manifest['revisionId']
     definitions = []
     actuals = []
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     observations = []
     for day in range(1, 32):
         start = date(2021, 1, day); end = start+timedelta(days=1)
@@ -77,8 +77,8 @@ def prepare_daily(market, manifest):
 
 
 def run_checks(client, query, manifest, frames):
-    from check_index_fixings import booking, draft, swap_index
     from check_blotter_valuation_status import risk_request
+    from check_index_fixings import booking, draft, swap_index
 
     before = frames['2020-12-18T16:00:00']
     at_fixing = frames[FIXING[:19]]

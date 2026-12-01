@@ -67,8 +67,8 @@ def boundaries(f, first, rejected):
         old_context = f.market_context()
         preliminary = str(uuid4())
         event = 'synthetic_preliminary_' + preliminary
-        raw_observation(f, first['observationId'], dict(id=preliminary, source_event_id=event, source_revision_id='legacy_preliminary',
-            publication_state='preliminary', observed_at=f.valuation_at, value=20, corrects_id=None))
+        raw_observation(f, first['observationId'], {"id": preliminary, "source_event_id": event, "source_revision_id": 'legacy_preliminary',
+            "publication_state": 'preliminary', "observed_at": f.valuation_at, "value": 20, "corrects_id": None})
         rejected(lambda: f.publish(f.command('20'), context=old_context), 'point_trader_mark_stale')
         rejected(lambda: f.publish(f.command('20', target=f.point_target(previous=preliminary, event=event))), 'point_trader_mark_source')
 
@@ -76,14 +76,14 @@ def boundaries(f, first, rejected):
         candidates = []
         for value in [1, 2]:
             observation = str(uuid4());event = 'synthetic_competing_' + observation
-            raw_observation(f, first['observationId'], dict(id=observation, source_event_id=event, source_revision_id='legacy_revision',
-                observed_at=f.valuation_at, value=value, corrects_id=None))
+            raw_observation(f, first['observationId'], {"id": observation, "source_event_id": event, "source_revision_id": 'legacy_revision',
+                "observed_at": f.valuation_at, "value": value, "corrects_id": None})
             candidates.append((observation, event))
         rejected(lambda: f.publish(f.command('3', target=f.point_target(previous=candidates[0][0], event=candidates[0][1]))), 'point_trader_mark_stale')
 
         f.valuation_at = '2020-12-19T16:00:00.000014Z'
         a = f.publish(f.command('1'));old_context = f.market_context();imported = str(uuid4())
-        raw_observation(f, a['observationId'], dict(id=imported, source_revision_id='synthetic_late_import', value=2, corrects_id=a['observationId']))
+        raw_observation(f, a['observationId'], {"id": imported, "source_revision_id": 'synthetic_late_import', "value": 2, "corrects_id": a['observationId']})
         rejected(lambda: f.publish(f.command('3', target=f.point_target(previous=a['observationId'], event=a['sourceEventId'])), context=old_context), 'point_trader_mark_stale')
         refreshed = f.publish(f.command('3', target=f.point_target(previous=imported, event=a['sourceEventId'])))
         assert refreshed['changed'] is True and refreshed['previousObservationId'] == imported

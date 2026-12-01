@@ -1,5 +1,6 @@
 """The bounded fact-anchor upgrade refuses changed definer boundaries."""
 import json
+
 from assistant_context import check_guard, migration_body
 
 

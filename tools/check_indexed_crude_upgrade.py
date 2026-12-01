@@ -2,10 +2,11 @@
 import json
 from datetime import datetime
 from uuid import uuid4
+
+from check_booked_side_programs import capture_context, runtime_query
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
-from check_booked_side_programs import runtime_query, capture_context
 
 
 def check_lifecycle_guard(query, migration):
@@ -34,14 +35,14 @@ def run_checks(url, query, manifest, migrations):
     assert migrations and query("SELECT to_regclass('trading.crude_assessment_sides') IS NULL") == 't'
     c = PreviewClient(url); c.bootstrap(); c.call('profile', {'profile': 'trader'})
     frame = initial_frame(c.call('workspace'), '2020-12-18')
-    context = dict(snapshotId=frame['id'], convention='physical_crude_fixed_volume_v1', knowledgeMode='current')
+    context = {'snapshotId': frame['id'], 'convention': 'physical_crude_fixed_volume_v1', 'knowledgeMode': 'current'}
     catalog = c.call('crude/catalog', context)
     book = str(uuid4())
     query(f"""INSERT INTO trading.books SELECT (jsonb_populate_record(NULL::trading.books,to_jsonb(b)||
       jsonb_build_object('id','{book}','code','z_synthetic_upgrade_book','name','Z synthetic upgrade book'))).* FROM trading.books b
       WHERE(b.catalog_id,b.id)=('{manifest['catalogId']}','{catalog['books'][0]['id']}');""")
     assignment = catalog['assignments'][0]
-    calendar = dict(revision=dict(catalogId=manifest['referenceCatalogId'], revisionId=manifest['referenceRevisionId']), code='test_utc_every_day')
+    calendar = {'revision': {'catalogId': manifest['referenceCatalogId'], 'revisionId': manifest['referenceRevisionId']}, 'code': 'test_utc_every_day'}
     body = dict(**context, **trade_booking(), operationId=str(uuid4()), bookId=book,
                 definitionRevisionId=assignment['definitionRevisionId'], assignmentCode=assignment['code'],
                 profile='physical_crude_standard_volume_v1', quantityBasis='standard_volume_total', tolerance='0', discounting=False,
@@ -100,12 +101,12 @@ def run_checks(url, query, manifest, migrations):
     # The new API reads the original certified context and the original cash result.
     from native_read_transport import captured_context
     retained = captured_context(query, cut)
-    selected = c.call('date-schedules/context', dict(effectiveOn=retained['effectiveOn'], knownAt=retained['knownAt'], mode='at'))['context']
+    selected = c.call('date-schedules/context', {'effectiveOn': retained['effectiveOn'], 'knownAt': retained['knownAt'], 'mode': 'at'})['context']
     assert selected['contextId'] == retained['contextId'] and selected['knownThrough'] == retained['knownThrough']
     assert datetime.fromisoformat(selected['knownAt']) == datetime.fromisoformat(retained['knownAt'])
     retained = selected
     frame_after = next(f for f in c.call('workspace')['frames'] if f['at'].startswith('2021-01-15T'))
-    old = c.call('crude/operations/read', dict(context=dict(snapshotId=frame_after['id'], convention=context['convention'], knowledgeMode='retained', contextId=retained['contextId']), tradeId=trade))
+    old = c.call('crude/operations/read', {'context': {'snapshotId': frame_after['id'], 'convention': context['convention'], 'knowledgeMode': 'retained', 'contextId': retained['contextId']}, 'tradeId': trade})
     assert old['balances']['cash'][0]['paid'] == '-60000' and old['balances']['cash'][0]['outstanding'] == '-10000', old['balances']
     print('PASS indexed crude populated upgrade: predecessor receipt/invoice/payment, exact programs, historical cash and command replay preserved', flush=True)
 
@@ -117,16 +118,16 @@ def indexed_predecessor(c, query, manifest, context, fixed):
         row = next(s for s in catalog['assessment']['sources'] if s['curve'] == name)
         return {k: row[k] for k in ('curve', 'contractId', 'seriesId')}
     clock = next(s['reference'] for s in catalog['assessment']['clocks'] if s['reference']['code'] == 'test_utc')
-    calendar = dict(revision=clock['revision'], code='test_utc_every_day')
+    calendar = {'revision': clock['revision'], 'code': 'test_utc_every_day'}
     terms = {**fixed, 'operationId': str(uuid4()), 'profile': 'physical_crude_monthly_assessment_v1', 'fixedPrice': None,
              'paymentAt': '2021-02-05T00:00:00Z', 'considerationCalendarPolicy': side_calendar_policy(calendar, delivery=True, observation=True, payment=True),
-             'assessment': dict(pricingMonth='2021-01-01', publicationClock=clock, publicationTime='12:00',
-                                assessment=source('synthetic_crude_assessment'), forecasts=[dict(day=f'2021-01-{d:02d}', source=source('synthetic_crude_forecast')) for d in range(1,32)],
-                                differential='2', provisionalPrice='75', provisionalDueAt='2021-02-02T00:00:00Z')}
+             'assessment': {'pricingMonth': '2021-01-01', 'publicationClock': clock, 'publicationTime': '12:00',
+                                'assessment': source('synthetic_crude_assessment'), 'forecasts': [{'day': f'2021-01-{d:02d}', 'source': source('synthetic_crude_forecast')} for d in range(1,32)],
+                                'differential': '2', 'provisionalPrice': '75', 'provisionalDueAt': '2021-02-02T00:00:00Z'}}
     trade = c.call('crude/book', terms)['tradeId']; cat = manifest['catalogId']; version = 0
     def record(kind, **fields):
         nonlocal version
-        request = dict(context=dict(convention='facility_business_date_end_utc_v1', effectiveOn='2021-01-15', knowledgeMode='current', retained=None),
+        request = dict(context={'convention': 'facility_business_date_end_utc_v1', 'effectiveOn': '2021-01-15', 'knowledgeMode': 'current', 'retained': None},
                        tradeId=trade.upper(), expectedRevision=1, expectedVersion=version, operationId=str(uuid4()).upper(), businessKey='synthetic_upgrade_'+kind,
                        profile='crude_indexed_receipt_cash_v1', effectiveAt='2021-01-15T12:00:00Z', evidence='Synthetic predecessor wire form', **fields)
         cut = capture_context(query, manifest, '2021-01-15')

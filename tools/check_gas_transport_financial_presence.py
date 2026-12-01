@@ -1,14 +1,13 @@
 """Scoped absence does not impose Transport pricing law on unrelated positions."""
-import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 from check_fact_anchor_upgrade import run_checks as guard_checks
 from check_reference_editing import main
-from gas_transport_capacity_fixture import TransportCapacityFixture, fixture
+from gas_park_loan_fixture import fixture
+from gas_transport_capacity_fixture import TransportCapacityFixture
 from gas_transport_financial_fixture import FinancialTransportFixture
-
 
 SIGNATURES = (
     'security.require_gas_transport_financial_presence(uuid,uuid,timestamp with time zone,uuid[],uuid[],timestamp with time zone)',
@@ -59,7 +58,8 @@ def absence_commit(f, context, at, books, trades=None, *, marker=None):
 def checks(query, manifest):
     f = TransportCapacityFixture(query, manifest)
     seed = f.capture()
-    from datetime import datetime,timedelta
+    from datetime import datetime, timedelta
+
     from native_read_transport import captured_input
     at = (datetime.fromisoformat(captured_input(query,seed)['known_at'])+timedelta(days=1)).isoformat()
     context = f.capture(day=at[:10])
@@ -88,8 +88,8 @@ def checks(query, manifest):
     rejected(lambda: f.call(bind(f, known, at) + f"SELECT security.require_gas_transport_financial_presence('{f.catalog}','{known}','{at}',{array([other_book])},NULL,NULL);"), 'futures_margin_denied')
     print('PASS absent scopes still require complete selectors, a genuine exact source/day and the original finite authority bound.', flush=True)
     policy = f.expiry_policy()
-    f.record_financial(dict(kind='expire', tradeId=saved['tradeId'], expectedFinancialStateId=booking['operationId'],
-        policyId=policy, policyRevision=1, evidence='Synthetic retained unpaid cash after explicit expiry'),
+    f.record_financial({'kind': 'expire', 'tradeId': saved['tradeId'], 'expectedFinancialStateId': booking['operationId'],
+        'policyId': policy, 'policyRevision': 1, 'evidence': 'Synthetic retained unpaid cash after explicit expiry'},
         effective='2020-12-21T00:00:00Z', at='2020-12-21T00:00:00Z', context=f.capture(day='2020-12-21'))
     closed = f.read_financial(saved['tradeId'], at='2020-12-21T00:00:00Z', context=f.capture(day='2020-12-21'))
     assert closed['financialState']['status'] == 'closed' and closed['cash']['amount'] == '-12.5'

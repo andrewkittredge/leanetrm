@@ -1,11 +1,11 @@
 """Retained cash margin outcomes stay readable without a delivery receipt."""
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
-from check_reference_editing import main
 from check_futures_margin_journal import checks as cash_checks
+from check_reference_editing import main
 
 
 def checks(query,manifest):
@@ -14,7 +14,7 @@ def checks(query,manifest):
     # code window exists only in this disposable upgrade-compatibility fixture.
     root=Path(__file__).resolve().parents[1]
     old_source=(root/'db/migrations/0273_futures_delivery_obligations.sql').read_text()
-    old=re.search(r'CREATE OR REPLACE FUNCTION settlement_data.determine_futures_margin\(catalog uuid,body jsonb,steps jsonb\).*?END\$\$;',old_source,re.S).group(0)
+    old=re.search(r'CREATE OR REPLACE FUNCTION settlement_data.determine_futures_margin\(catalog uuid,body jsonb,steps jsonb\).*?END\$\$;',old_source,re.DOTALL).group(0)
     body=old.split('AS $$',1)[1].rsplit('$$;',1)[0]
     assert hashlib.md5(body.encode()).hexdigest()=='308b7182904cf08f1d5a19a69567052e'
     current=query("SELECT pg_get_functiondef('settlement_data.determine_futures_margin(uuid,jsonb,jsonb)'::regprocedure);")

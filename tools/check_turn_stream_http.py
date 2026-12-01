@@ -10,6 +10,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor
 from uuid import uuid4
+
 from assistant_context import Contexts, holding, waiting
 from assistant_fixture import Fixture
 from check_agent_turn_http import closing, delta, opening
@@ -108,7 +109,7 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
     contexts = Contexts(query, manifest)
     passed = 0
     stalled = []
-    held = {client: dict((c.name, c.value) for c in jar(client)) for client in (admin, trader)}
+    held = {client: {c.name: c.value for c in jar(client)} for client in (admin, trader)}
 
     def check(name, condition=True, observed=None):
         nonlocal passed
@@ -325,7 +326,7 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
     frames = shaping.rest()
     check('an answer holding CR, LF, CRLF, event:, data: and id: lines and a blank line arrives only inside text events, byte for byte the stored '
           'answer, and every line of the stream is one of its own',
-          [f['event'] for f in events(frames)][0] == 'accepted' and {f['event'] for f in events(frames)} <= set(STORED) - {'navigation'}
+          next(f['event'] for f in events(frames)) == 'accepted' and {f['event'] for f in events(frames)} <= set(STORED) - {'navigation'}
           and '999' not in {f.get('id') for f in frames} and stored_as_streamed(shaped, frames)
           and ''.join(f['data']['payload']['text'] for f in events(frames) if f['event'] == 'text') == read(shaped)[0]['answer'] == injected
           and all(line == '' or line.startswith((':', 'id: ', 'event: ', 'data: {')) for line in shaping.lines), shaping.lines)
@@ -494,7 +495,7 @@ def run_checks(url, query, psql, manifest, environment, fake, trap, admin, trade
     for release in stalled:
         release.set()
     check('the stream checks opened no session, as the cookies of the sessions they were handed show, left no response scripted and sent '
-          'no request through a proxy', {client: dict((c.name, c.value) for c in jar(client)) for client in (admin, trader)} == held
+          'no request through a proxy', {client: {c.name: c.value for c in jar(client)} for client in (admin, trader)} == held
           and not fake.script and trap.connections == 0)
     print(f'{passed} HTTP stream checks passed.', flush=True)
     return admin, trader

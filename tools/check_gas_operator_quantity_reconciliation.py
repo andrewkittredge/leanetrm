@@ -1,14 +1,14 @@
 """Recorded operator entitlement and settlement counterparts on owned PostgreSQL."""
 import argparse
 import json
-from decimal import Decimal
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_gas_owned_holdings import checks as owned_checks
+from check_reference_editing import main
 
 
 def checks(query,manifest,after_writer=None,*,after_counterparts=None):
@@ -55,18 +55,18 @@ def checks(query,manifest,after_writer=None,*,after_counterparts=None):
             f"FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action,revision)=('{catalog}','{target}','{policy_action}',1);"))
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{target}',{literal(body)},"
             f"'2020-12-22T16:00:00Z','{selected}',"+(f"'{policy['id']}',{policy['revision']}" if policy else 'NULL,NULL')+",false)::text;"))
-    def evidence(key,kind,quantity,when,target=account['id']):return record('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,
-        evidence='Synthetic independently accepted operator source',expectedRevision=0),target=target)['id']
+    def evidence(key,kind,quantity,when,target=account['id']):return record('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,
+        'evidence': 'Synthetic independently accepted operator source','expectedRevision': 0},target=target)['id']
     statement=evidence('synthetic_operator_known_future_statement','operator_statement','3','2020-12-19T12:00:00Z')
     terms=json.loads(query(f"SELECT to_jsonb(t) FROM trading.gas_owned_cashout_terms t WHERE(catalog_id,position_id)=('{catalog}','{claim['id']}');"))
-    future_claim=record('operator_claim',dict(evidenceId=statement,quantity='3',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-        observedAt='2020-12-19T15:00:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')
+    future_claim=record('operator_claim',{'evidenceId': statement,'quantity': '3','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+        'observedAt': '2020-12-19T15:00:00Z','cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')
     future_settlements=[]
     for suffix,quantity,when in [('current','1','2020-12-20T13:00:00Z'),('future','2','2020-12-21T13:00:00Z')]:
         document=evidence('synthetic_operator_known_'+suffix,'cashout_determination',quantity,when)
-        accepted=record('operator_settle',dict(positionId=future_claim['id'],quantity=quantity,ownedAccountId=None,lotId=None,reservationId=None,
-            evidenceId=document,effectiveAt=when,availableAt=None,sourceObservationId=original[0]['source_observation_id']),'gas.operator.settle')
+        accepted=record('operator_settle',{'positionId': future_claim['id'],'quantity': quantity,'ownedAccountId': None,'lotId': None,'reservationId': None,
+            'evidenceId': document,'effectiveAt': when,'availableAt': None,'sourceObservationId': original[0]['source_observation_id']},'gas.operator.settle')
         future_settlements.append(accepted['id'])
     known=read(future_claim['id'],capture())
     assert known['claim']['remainingQuantity']=='2'
@@ -99,14 +99,14 @@ def checks(query,manifest,after_writer=None,*,after_counterparts=None):
     owned=json.loads(query("SELECT to_jsonb(a) FROM trading.gas_owned_accounts a "
         f"WHERE(a.catalog_id,a.code)=('{catalog}','synthetic_owned_inventory_1');"))
     receipt_document=evidence('synthetic_operator_debt_stock','title_receipt','3','2020-12-19T12:00:00Z',owned['id'])
-    stock=record('receive_title',dict(evidenceId=receipt_document,quantity='3',titleAt='2020-12-19T12:00:00Z',availableAt='2020-12-19T12:00:00Z',
-        originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'),'gas.owned.receive_title',owned['id'])
+    stock=record('receive_title',{'evidenceId': receipt_document,'quantity': '3','titleAt': '2020-12-19T12:00:00Z','availableAt': '2020-12-19T12:00:00Z',
+        'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'},'gas.owned.receive_title',owned['id'])
     debt_document=evidence('synthetic_operator_debt_statement','operator_statement','-3','2020-12-19T12:00:00Z')
-    debt=record('operator_claim',dict(evidenceId=debt_document,quantity='-3',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='nominal_mark_v1',settlementMode='return_quantity_v1',cashout=None),'gas.operator.record')
+    debt=record('operator_claim',{'evidenceId': debt_document,'quantity': '-3','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'nominal_mark_v1','settlementMode': 'return_quantity_v1','cashout': None},'gas.operator.record')
     delivery_document=evidence('synthetic_operator_debt_delivery','physical_delivery','-2','2020-12-20T13:00:00Z',owned['id'])
-    delivered=record('operator_settle',dict(positionId=debt['id'],quantity='2',ownedAccountId=owned['id'],lotId=stock['id'],reservationId=None,
-        evidenceId=delivery_document,effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=None),'gas.operator.settle')
+    delivered=record('operator_settle',{'positionId': debt['id'],'quantity': '2','ownedAccountId': owned['id'],'lotId': stock['id'],'reservationId': None,
+        'evidenceId': delivery_document,'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': None},'gas.operator.settle')
     debt_source=read(debt['id'],capture())
     assert debt_source['claim']['remainingQuantity']=='-1' and len(debt_source['settlements'])==1
     selected=debt_source['settlements'][0]
@@ -136,35 +136,35 @@ def checks(query,manifest,after_writer=None,*,after_counterparts=None):
     assert allocated=={row['id'] for row in original},'The correction source omitted cashout allocations of its raw determination evidence.'
     assert all(row['allocation_kind']!='cashout_settlement' for row in title['allocations'])
     other_statement=evidence('synthetic_operator_shared_statement','operator_statement','1','2020-12-19T12:00:00Z')
-    other_claim=record('operator_claim',dict(evidenceId=other_statement,quantity='1',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-        observedAt='2020-12-19T15:00:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')
+    other_claim=record('operator_claim',{'evidenceId': other_statement,'quantity': '1','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+        'observedAt': '2020-12-19T15:00:00Z','cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')
     assert original[0]['evidence_id']==original[1]['evidence_id']
-    other_settlement=record('operator_settle',dict(positionId=other_claim['id'],quantity='1',ownedAccountId=None,lotId=None,reservationId=None,
-        evidenceId=original[0]['evidence_id'],effectiveAt='2020-12-20T13:00:00Z',availableAt=None,
-        sourceObservationId=original[0]['source_observation_id']),'gas.operator.settle')
+    other_settlement=record('operator_settle',{'positionId': other_claim['id'],'quantity': '1','ownedAccountId': None,'lotId': None,'reservationId': None,
+        'evidenceId': original[0]['evidence_id'],'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,
+        'sourceObservationId': original[0]['source_observation_id']},'gas.operator.settle')
     shared=read(claim['id'],capture())
     assert {row['id'] for row in shared['allocations'] if row['allocation_kind']=='cashout_settlement'}==allocated|{other_settlement['id']}
     assert [row['id'] for row in shared['settlements']]==[row['id'] for row in original] and len(shared['cash'])==2
     print('PASS operator raw-source allocation scope: all shared cashout settlements disclosed; title/consumption counterpart counted once and unrelated cash excluded',flush=True)
     policy=str(uuid4())
-    call(f"SELECT lifecycle.save_policy('{catalog}',"+literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,
-        action='gas.operator.reconcile_quantity',mode='manual',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',
-        implementation='explicit_lifecycle_action_policy_v1'))+");")
-    record('bind_policy',dict(action='gas.operator.reconcile_quantity',policyId=policy,policyRevision=1,effectiveAt='2020-12-20T15:59:00Z'))
+    call(f"SELECT lifecycle.save_policy('{catalog}',"+literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,
+        'action': 'gas.operator.reconcile_quantity','mode': 'manual','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z',
+        'implementation': 'explicit_lifecycle_action_policy_v1'})+");")
+    record('bind_policy',{'action': 'gas.operator.reconcile_quantity','policyId': policy,'policyRevision': 1,'effectiveAt': '2020-12-20T15:59:00Z'})
     preserve='preserve_unallocated_source_quantity_v1'
-    def member(row,quantity):return dict(settlementId=row['id'],expectedRevision=1,quantity=quantity,evidenceId=row['evidence_id'],
-        sourceObservationId=row['source_observation_id'],expectedReceiptRevision=None,expectedConsumptionRevision=None,
-        lotId=None,reservationId=None,sourceAllocation=preserve)
-    body=dict(implementation='gas_operator_quantity_reconciliation_v1',rootClaimId=claim['id'],claims=[
-        dict(claimId=claim['id'],expectedRevision=1,quantity='3',evidenceId=claim['evidence_id'],sourceAllocation=preserve,
-            settlements=[member(original[0],'0.75'),member(original[1],'2.25')]),
-        dict(claimId=other_claim['id'],expectedRevision=1,quantity='1',evidenceId=other_statement,sourceAllocation=preserve,
-            settlements=[dict(settlementId=other_settlement['id'],expectedRevision=1,quantity='1',evidenceId=original[0]['evidence_id'],
-                sourceObservationId=original[0]['source_observation_id'],expectedReceiptRevision=None,expectedConsumptionRevision=None,
-                lotId=None,reservationId=None,sourceAllocation=preserve)])],consumptions=[],
-        cashout=dict(ordering='replay_original_settlement_publication_prefix_v1',adjustmentDueAt='2020-12-25T12:00:00Z'),
-        evidence='Synthetic explicit shared operator allocation and retained original publication order')
+    def member(row,quantity):return {'settlementId': row['id'],'expectedRevision': 1,'quantity': quantity,'evidenceId': row['evidence_id'],
+        'sourceObservationId': row['source_observation_id'],'expectedReceiptRevision': None,'expectedConsumptionRevision': None,
+        'lotId': None,'reservationId': None,'sourceAllocation': preserve}
+    body={'implementation': 'gas_operator_quantity_reconciliation_v1','rootClaimId': claim['id'],'claims': [
+        {'claimId': claim['id'],'expectedRevision': 1,'quantity': '3','evidenceId': claim['evidence_id'],'sourceAllocation': preserve,
+            'settlements': [member(original[0],'0.75'),member(original[1],'2.25')]},
+        {'claimId': other_claim['id'],'expectedRevision': 1,'quantity': '1','evidenceId': other_statement,'sourceAllocation': preserve,
+            'settlements': [{'settlementId': other_settlement['id'],'expectedRevision': 1,'quantity': '1','evidenceId': original[0]['evidence_id'],
+                'sourceObservationId': original[0]['source_observation_id'],'expectedReceiptRevision': None,'expectedConsumptionRevision': None,
+                'lotId': None,'reservationId': None,'sourceAllocation': preserve}]}],'consumptions': [],
+        'cashout': {'ordering': 'replay_original_settlement_publication_prefix_v1','adjustmentDueAt': '2020-12-25T12:00:00Z'},
+        'evidence': 'Synthetic explicit shared operator allocation and retained original publication order'}
     current=capture()
     original_cash=query("SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM trading.gas_owned_fees f "
         f"WHERE f.catalog_id='{catalog}' AND f.position_id IN('{claim['id']}','{other_claim['id']}');")
@@ -186,7 +186,7 @@ def checks(query,manifest,after_writer=None,*,after_counterparts=None):
     assert versions[original[0]['id']]['revision']==versions[original[1]['id']]['revision']==2
     assert Decimal(str(versions[original[0]['id']]['quantity']))==Decimal('.75') and Decimal(str(versions[original[0]['id']]['cash_amount']))==Decimal('.75')
     assert Decimal(str(versions[original[1]['id']]['quantity']))==Decimal('2.25') and Decimal(str(versions[original[1]['id']]['cash_amount']))==Decimal('2.27')
-    assert versions[other_settlement['id']]['revision']==1 and Decimal(str(versions[other_settlement['id']]['cash_amount']))==Decimal('1')
+    assert versions[other_settlement['id']]['revision']==1 and Decimal(str(versions[other_settlement['id']]['cash_amount']))==Decimal(1)
     adjustments=json.loads(query(f"SELECT jsonb_agg(to_jsonb(f)) FROM trading.gas_owned_fees f WHERE(f.catalog_id,f.publication_order)=('{catalog}',{publication+1});"))
     assert len(adjustments)==2 and sorted(Decimal(str(row['amount'])) for row in adjustments)==[Decimal('-.25'),Decimal('.25')]
     assert all(row['position_id']==claim['id'] and row['loan_id'] is None and row['due_at'].startswith('2020-12-25T12:00:00') and
@@ -199,17 +199,17 @@ def checks(query,manifest,after_writer=None,*,after_counterparts=None):
         f"WHERE s.catalog_id='{catalog}' AND s.position_id IN('{claim['id']}','{other_claim['id']}');")==original_members
     assert int(query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';"))==publication+1
     print('PASS operator cashout correction: explicit .75/2.25 original-publication prefix gives .75/2.27, signed dated -.25/+.25 only; unchanged peer, original cash, bank and native settlement identities',flush=True)
-    packet=dict(accountId=account['id'],policyId=policy,policyRevision=1,at=at,rootClaimId=claim['id'],otherClaimId=other_claim['id'],
-        body=body,operationId=operation,contextId=current,outcome=outcome,originalObservationId=original[0]['source_observation_id'],cashoutTerms=terms,
-        counterpartCases=[dict(claimId=positive['id']),dict(claimId=debt['id'])])
+    packet={'accountId': account['id'],'policyId': policy,'policyRevision': 1,'at': at,'rootClaimId': claim['id'],'otherClaimId': other_claim['id'],
+        'body': body,'operationId': operation,'contextId': current,'outcome': outcome,'originalObservationId': original[0]['source_observation_id'],'cashoutTerms': terms,
+        'counterpartCases': [{'claimId': positive['id']},{'claimId': debt['id']}]}
     from gas_operator_cashout_cases import checks as cashout_checks
     packet['cashoutCases']=cashout_checks(query,manifest,call,capture,read,record,amend,packet)
     # An acknowledged cash fact cannot silently discard an unsupported stock
     # instruction. This is a real COMMIT attempt against an existing cash fact.
     unsupported=json.loads(json.dumps(body))
     use=title['consumptions'][0]
-    unsupported['consumptions']=[dict(consumptionId=use['id'],expectedRevision=use['expectedRevision'],lotId=use['lotId'],quantity=use['quantity'],
-        retracted=False,evidenceId=use['evidenceId'],reservationId=use['reservation_id'],sourceAllocation=preserve)]
+    unsupported['consumptions']=[{'consumptionId': use['id'],'expectedRevision': use['expectedRevision'],'lotId': use['lotId'],'quantity': use['quantity'],
+        'retracted': False,'evidenceId': use['evidenceId'],'reservationId': use['reservation_id'],'sourceAllocation': preserve}]
     for selection in [unsupported,{**unsupported,'consumptions':[{**unsupported['consumptions'][0],'consumptionId':str(uuid4())}]}]:
         try:amend(selection,str(uuid4()),capture())
         except RuntimeError as error:assert 'gas_operator_quantity_closure' in str(error),str(error)

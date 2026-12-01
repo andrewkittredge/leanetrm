@@ -1,13 +1,14 @@
 """Saved operating-right trades through the owned public application routes."""
-from copy import deepcopy
+import time
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from datetime import datetime
 from fractions import Fraction
-import time
 from uuid import uuid4
+
 from exact_values import fraction
 from preview_client import initial_frame
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
 
 
 def original_physical_authority(client, query, manifest, selected):
@@ -82,10 +83,10 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     catalog=client.call(route+'catalog',{'snapshotId':frame})
     assert catalog['canBook'] and catalog['knownAt']
     assert 'test_utc' in catalog['operating']['operatingBookingClockCodes']
-    request=dict(operationId=str(uuid4()),tradeId=None,expectedRevision=0,bookId=catalog['books'][0]['id'],
-        legalEntityId=catalog['legalEntities'][0]['id'],legalEntityRevision=catalog['legalEntities'][0]['revision'],
-        counterpartyId=catalog['counterparties'][0]['id'],counterpartyRevision=catalog['counterparties'][0]['revision'],
-        reason='Synthetic supplied operating-right contract',convention=catalog['convention'],plan=deepcopy(plan))
+    request={"operationId": str(uuid4()),"tradeId": None,"expectedRevision": 0,"bookId": catalog['books'][0]['id'],
+        "legalEntityId": catalog['legalEntities'][0]['id'],"legalEntityRevision": catalog['legalEntities'][0]['revision'],
+        "counterpartyId": catalog['counterparties'][0]['id'],"counterpartyRevision": catalog['counterparties'][0]['revision'],
+        "reason": 'Synthetic supplied operating-right contract',"convention": catalog['convention'],"plan": deepcopy(plan)}
     request['plan']['snapshotId']=frame
     assert fraction(client.call(route+'preview',request)['valuation']['value'])==610
     before=query('SELECT count(*) FROM trading.trades;')
@@ -100,25 +101,25 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     unchanged=client.call(route+'book',duplicate,timeout=60)
     assert not unchanged['changed'] and unchanged['tradeId']==saved['tradeId']
     assert int(query('SELECT count(*) FROM trading.trades;'))==int(before)+1
-    selected=dict(snapshotId=frame,tradeId=saved['tradeId'])
+    selected={"snapshotId": frame,"tradeId": saved['tradeId']}
     reopened=client.call(route+'get',selected)
     assert reopened['instrumentId']==saved['instrumentId'] and len(reopened['sides'])==2
     assert len({s['sideId'] for s in reopened['sides']})==2
     assert len({s['scheduleId'] for s in reopened['sides']})==2
     assert reopened['terms']==request, 'Reopening preserves the original reviewed command.'
-    before_booking=dict(snapshotId=frame,convention='trading_workspace_v1',knowledgeMode='retained',contextId=catalog['contextId'])
-    retained_target=dict(bindingId=saved['bindingId'],revision=saved['revision'])
+    before_booking={"snapshotId": frame,"convention": 'trading_workspace_v1',"knowledgeMode": 'retained',"contextId": catalog['contextId']}
+    retained_target={"bindingId": saved['bindingId'],"revision": saved['revision']}
     assert client.call(route+'get',{**selected,**retained_target,'context':before_booking},expected=422)['code']=='position_unavailable', \
         'An explicit pre-booking cut must not recapture current knowledge to reveal a later operating right.'
     client.call(route+'valuation',{**selected,**retained_target,'context':before_booking},expected=422)
-    directory=client.call(route+'directory',dict(snapshotId=frame,bookIds=[request['bookId']],offset=0,limit=50))
+    directory=client.call(route+'directory',{"snapshotId": frame,"bookIds": [request['bookId']],"offset": 0,"limit": 50})
     assert any(t['tradeId']==saved['tradeId'] for t in directory['trades'])
     value=client.call(route+'valuation',selected)
     assert fraction(value['valuation']['value'])==610
     assert [s['coefficient'] for s in value['valuation']['sides']]==['1','-1']
     assert all(row['evidenceId'] is None for side in value['valuation']['sides'] for row in side['rows'])
-    context=dict(snapshotId=frame,convention='trading_workspace_v1',knowledgeMode='current')
-    facts=client.call('trading/positions',dict(context=context,bookIds=[request['bookId']],portfolioIds=[],offset=0,limit=64))
+    context={"snapshotId": frame,"convention": 'trading_workspace_v1',"knowledgeMode": 'current'}
+    facts=client.call('trading/positions',{"context": context,"bookIds": [request['bookId']],"portfolioIds": [],"offset": 0,"limit": 64})
     fact=next(p for p in facts['positions'] if p['tradeId']==saved['tradeId'])
     assert fact['instrumentType']=='operating_right' and fact['bookedQuantity']=='1'
     retained_selection=dict(context,knowledgeMode='retained',contextId=facts['context']['contextId'])
@@ -142,9 +143,9 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     finally:
         query("DROP POLICY side_test_hidden_operating_book ON trading.books;")
     original_physical_authority(client,query,manifest,retained_get)
-    holding=client.call('trading/position',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['bindingId'],revision=1,instrumentType='operating_right'))['holding']
+    holding=client.call('trading/position',{"context": context,"tradeId": saved['tradeId'],"bindingId": saved['bindingId'],"revision": 1,"instrumentType": 'operating_right'})['holding']
     assert Fraction(holding['presentValue'])==610 and holding['sideSchedules']
-    upgrade_positions=[dict(kind='battery',request=request,saved=saved,value=610)]
+    upgrade_positions=[{"kind": 'battery',"request": request,"saved": saved,"value": 610}]
     for kind,physical_plan,expected_value,expected_gross in other_plans:
         other=deepcopy(request)
         other.update(operationId=str(uuid4()),reason='Synthetic '+kind+' operating-right contract',plan=deepcopy(physical_plan))
@@ -153,7 +154,7 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
         receipt=client.call(route+'book',other,timeout=60)
         assert receipt['changed'] and receipt['revision']==1
         assert client.call(route+'book',other)==receipt
-        exact=dict(snapshotId=frame,tradeId=receipt['tradeId'])
+        exact={"snapshotId": frame,"tradeId": receipt['tradeId']}
         trade=client.call(route+'get',exact)
         assert trade['resourceKind']==kind and trade['facilityId']==physical_plan['facilityId']
         assert trade['terms']==other and len(trade['sides'])==len(expected_gross)
@@ -162,31 +163,31 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
         assert fraction(priced['valuation']['value'])==expected_value
         assert {side['name']:fraction(side['grossValue']) for side in priced['valuation']['sides']}==expected_gross
         assert all(row['evidenceId'] is None for side in priced['valuation']['sides'] for row in side['rows'])
-        ordinary=client.call('trading/position',dict(context=context,tradeId=receipt['tradeId'],bindingId=receipt['bindingId'],revision=1,instrumentType='operating_right'))['holding']
+        ordinary=client.call('trading/position',{"context": context,"tradeId": receipt['tradeId'],"bindingId": receipt['bindingId'],"revision": 1,"instrumentType": 'operating_right'})['holding']
         assert Fraction(ordinary['presentValue'])==expected_value and ordinary['sideSchedules'] is True
         print('PASS '+kind+' operating trade HTTP: native booking, exact replay/reopening, independent retained gross Sides and ordinary position PV',flush=True)
-        upgrade_positions.append(dict(kind=kind,request=other,saved=receipt,value=expected_value))
+        upgrade_positions.append({"kind": kind,"request": other,"saved": receipt,"value": expected_value})
     from check_operating_populated_upgrade import run_checks as check_populated_upgrade
     check_populated_upgrade(query,manifest,upgrade_positions,operating_predecessors)
     for position in upgrade_positions:
-        receipt=position['saved'];exact=dict(snapshotId=frame,tradeId=receipt['tradeId'])
+        receipt=position['saved'];exact={"snapshotId": frame,"tradeId": receipt['tradeId']}
         assert client.call(route+'get',exact)['terms']==position['request']
         assert fraction(client.call(route+'valuation',exact)['valuation']['value'])==position['value']
         assert client.call(route+'book',position['request'])==receipt
     print('PASS post-upgrade operating HTTP: original commands reopen, value and replay with current helpers and preserved native programs',flush=True)
-    risk=client.call('portfolio/risk/catalog',dict(context=context,bookIds=[request['bookId']],portfolioIds=[],tradeIds=[saved['tradeId']]))
+    risk=client.call('portfolio/risk/catalog',{"context": context,"bookIds": [request['bookId']],"portfolioIds": [],"tradeIds": [saved['tradeId']]})
     assert any(m['measure']=='operating_contractual_present_value' for m in risk['measures'])
-    future_context=dict(snapshotId=frame,convention='contract_lot_execution_pnl_v2',knowledgeMode='current')
+    future_context={"snapshotId": frame,"convention": 'contract_lot_execution_pnl_v2',"knowledgeMode": 'current'}
     future_contract=client.call('futures/catalog',future_context)['contracts'][0]
     hedge=client.call('futures/book',dict(future_context,**trade_booking(),**futures_brokers(trade_booking()),operationId=str(uuid4()),bookId=request['bookId'],
         curve=future_contract['curve'],contractId=future_contract['id'],definitionRevisionId=future_contract['definitionRevisionId'],lots='1',executionPrice='2.9'))
-    held_hedge=client.call('trading/position',dict(context=context,tradeId=hedge['tradeId'],bindingId=hedge['bindingId'],revision=1,instrumentType='future'))['holding']
-    hedge_catalog=client.call('portfolio/risk/catalog',dict(context=context,bookIds=[request['bookId']],portfolioIds=[],tradeIds=[saved['tradeId'],hedge['tradeId']]))
+    held_hedge=client.call('trading/position',{"context": context,"tradeId": hedge['tradeId'],"bindingId": hedge['bindingId'],"revision": 1,"instrumentType": 'future'})['holding']
+    hedge_catalog=client.call('portfolio/risk/catalog',{"context": context,"bookIds": [request['bookId']],"portfolioIds": [],"tradeIds": [saved['tradeId'],hedge['tradeId']]})
     factor=next(t for t in hedge_catalog['scenarioTargets'] if t['kind']!='delivery_bucket' and t['factor']['target']['curve']['code']==future_contract['curve'])
     hedge_context=dict(context,knowledgeMode='retained',contextId=hedge_catalog['context']['contextId'])
-    hedge_request=dict(context=hedge_context,bookIds=[request['bookId']],operatingTradeId=saved['tradeId'],hedgeTradeIds=[hedge['tradeId']],
-        bumps=[dict(factor=factor['factor'],size='1',convention=hedge_catalog['bumpConvention'])],convention='operating_right_price_hedge_v1',
-        numericalPolicy=hedge_catalog['numericalPolicy'],pricingPolicy=hedge_catalog['pricingPolicy'],aggregationPolicy='shared_price_changes_v1')
+    hedge_request={"context": hedge_context,"bookIds": [request['bookId']],"operatingTradeId": saved['tradeId'],"hedgeTradeIds": [hedge['tradeId']],
+        "bumps": [{"factor": factor['factor'],"size": '1',"convention": hedge_catalog['bumpConvention']}],"convention": 'operating_right_price_hedge_v1',
+        "numericalPolicy": hedge_catalog['numericalPolicy'],"pricingPolicy": hedge_catalog['pricingPolicy'],"aggregationPolicy": 'shared_price_changes_v1'}
     hedged=client.call(route+'hedges',hedge_request)
     assert hedged['valuation']['context']['contextId']==hedge_context['contextId']
     assert len(hedged['valuation']['positions'])==2
@@ -208,9 +209,9 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     check_composition(client,query,manifest,request,route,frame,context)
     # Exact retained reopening cannot substitute a new facility revision or a new
     # plan, and a historical view cannot admit another contractual right.
-    client.call('market/context',dict(effectiveOn='2020-12-15',knownAt=value['knownAt'],mode='at',selection='latest_correction'))
+    client.call('market/context',{"effectiveOn": '2020-12-15',"knownAt": value['knownAt'],"mode": 'at',"selection": 'latest_correction'})
     historical=initial_frame(client.call('workspace'),'2020-12-15')['id']
-    retained=dict(snapshotId=historical,tradeId=saved['tradeId'])
+    retained={"snapshotId": historical,"tradeId": saved['tradeId']}
     a=client.call(route+'valuation',retained)
     assert a==client.call(route+'valuation',retained)
     assert fraction(a['valuation']['value'])==610
@@ -219,35 +220,35 @@ def run_checks(client, query, manifest, plan, *, operating_predecessors, other_p
     client.call('profile',{'profile':'editor'})
     assert client.call(route+'status',{'operationId':request['operationId']},expected=403)['code']=='access_denied'
     print('PASS operating trades HTTP: durable booking, first outcomes, semantic no-op, exclusive rights, retained Side PV, ordinary positions and certified reopening',flush=True)
-    return dict(tradeId=saved['tradeId'],tradeReference=reopened['tradeReference'],facilityId=reopened['facilityId'],
-        facilityVersion=reopened['facilityVersion'],bookId=request['bookId'],snapshotId=frame,
-        hedge=dict(tradeId=hedge['tradeId'],tradeReference=held_hedge['tradeReference'],bookId=request['bookId'],curveCode=future_contract['curve']))
+    return {"tradeId": saved['tradeId'],"tradeReference": reopened['tradeReference'],"facilityId": reopened['facilityId'],
+        "facilityVersion": reopened['facilityVersion'],"bookId": request['bookId'],"snapshotId": frame,
+        "hedge": {"tradeId": hedge['tradeId'],"tradeReference": held_hedge['tradeReference'],"bookId": request['bookId'],"curveCode": future_contract['curve']}}
 
 
 def check_composition(client,query,manifest,legacy,route,frame,context):
-    from datetime import date,timedelta
+    from datetime import date, timedelta
     request=deepcopy(legacy);request['operationId']=str(uuid4())
     request['reason']='Synthetic independent operating Side assembly'
     plan=request['plan'];financial=plan['valuation']
     day=(date.fromisoformat(plan['grid']['operatingDate'])+timedelta(days=10)).isoformat()
     plan['grid']['operatingDate']=day;plan['batteryState']['at']=day+'T00:00:00Z'
     def side(key,name,source,price,coefficient,days,kind='payment'):
-        return dict(key=key,name=name,quantitySource=source,coefficient=coefficient,kind=kind,price=deepcopy(price),
-            paymentRule=dict(financial['paymentRule'],days=days) if kind=='payment' else None)
+        return {"key": key,"name": name,"quantitySource": source,"coefficient": coefficient,"kind": kind,"price": deepcopy(price),
+            "paymentRule": dict(financial['paymentRule'],days=days) if kind=='payment' else None}
     plan['valuation']=None
-    plan['composition']=dict(implementation='operating_side_composition_v2',perspective=financial['perspective'],measure=financial['measure'],
-        currencyCode=financial['currencyCode'],rightQuantityCode=financial['rightQuantityCode'],discounting=False,sides=[
+    plan['composition']={"implementation": 'operating_side_composition_v2',"perspective": financial['perspective'],"measure": financial['measure'],
+        "currencyCode": financial['currencyCode'],"rightQuantityCode": financial['rightQuantityCode'],"discounting": False,"sides": [
         side('output','Synthetic output','discharging_energy',financial['energyPrice'],'1',18,'delivery'),
         side('charging','Synthetic charging','charging_energy',financial['chargingPrice'],'-1',18),
         side('fee_a','Synthetic fee','grid_throughput',dict(financial['energyPrice'],fixedPrice='1'),'-1',7),
         side('fee_b','Synthetic fee','grid_throughput',dict(financial['energyPrice'],fixedPrice='2'),'-1',25),
-        side('access','Synthetic access','horizon_right',dict(financial['energyPrice'],quoteCode='test_resource_right_quote',fixedPrice='5'),'-1',10)])
+        side('access','Synthetic access','horizon_right',dict(financial['energyPrice'],quoteCode='test_resource_right_quote',fixedPrice='5'),'-1',10)]}
     expected=Fraction(5507,10)
     preview=client.call(route+'preview',request)
     assert fraction(preview['valuation']['value'])==expected
     saved=client.call(route+'book',request,timeout=60)
     assert saved['changed'] and client.call(route+'book',request)==saved
-    exact=dict(snapshotId=frame,tradeId=saved['tradeId'])
+    exact={"snapshotId": frame,"tradeId": saved['tradeId']}
     reopened=client.call(route+'get',exact)
     assert reopened['terms']==request and len(reopened['sides'])==5
     assert len({s['sideId'] for s in reopened['sides']})==5
@@ -256,7 +257,7 @@ def check_composition(client,query,manifest,legacy,route,frame,context):
     assert [s['coefficient'] for s in value['sides']]==['1','-1','-1','-1','-1']
     assert value['sides'][2]['rows'][0]['paymentAt']!=value['sides'][3]['rows'][0]['paymentAt']
     assert value['sides'][0]['rows'][0]['paymentAt']==value['sides'][0]['rows'][0]['interval']['end']
-    ordinary=client.call('trading/position',dict(context=context,tradeId=saved['tradeId'],bindingId=saved['bindingId'],revision=1,instrumentType='operating_right'))['holding']
+    ordinary=client.call('trading/position',{"context": context,"tradeId": saved['tradeId'],"bindingId": saved['bindingId'],"revision": 1,"instrumentType": 'operating_right'})['holding']
     assert Fraction(ordinary['presentValue'])==expected and ordinary['sideSchedules'] is True
     duplicate=deepcopy(request);duplicate['operationId']=str(uuid4())
     assert client.call(route+'book',duplicate,timeout=60)['tradeId']==saved['tradeId']
@@ -269,14 +270,14 @@ def check_composition(client,query,manifest,legacy,route,frame,context):
     same=deepcopy(reused['plan']['composition']['sides'][2]);same['key']='fee_reused'
     reused['plan']['composition']['sides'].append(same)
     repeated=client.call(route+'book',reused,timeout=60)
-    repeated_read=client.call(route+'get',dict(snapshotId=frame,tradeId=repeated['tradeId']))
+    repeated_read=client.call(route+'get',{"snapshotId": frame,"tradeId": repeated['tradeId']})
     assert repeated_read['sides'][2]['sideId']==repeated_read['sides'][5]['sideId']
-    repeated_value=client.call(route+'valuation',dict(snapshotId=frame,tradeId=repeated['tradeId']))['valuation']
+    repeated_value=client.call(route+'valuation',{"snapshotId": frame,"tradeId": repeated['tradeId']})['valuation']
     assert fraction(repeated_value['value'])==Fraction(5326,10) and len(repeated_value['sides'])==6
-    repeated_holding=client.call('trading/position',dict(context=context,tradeId=repeated['tradeId'],bindingId=repeated['bindingId'],revision=1,instrumentType='operating_right'))['holding']
+    repeated_holding=client.call('trading/position',{"context": context,"tradeId": repeated['tradeId'],"bindingId": repeated['bindingId'],"revision": 1,"instrumentType": 'operating_right'})['holding']
     assert Fraction(repeated_holding['presentValue'])==Fraction(5326,10)
-    position=dict(context=dict(context),tradeId=repeated['tradeId'],bindingId=repeated['bindingId'],revision=1,instrumentType='operating_right')
-    inspection=dict(position=position,sideSlot=None,contribution=None,offset=0,limit=32)
+    position={"context": dict(context),"tradeId": repeated['tradeId'],"bindingId": repeated['bindingId'],"revision": 1,"instrumentType": 'operating_right'}
+    inspection={"position": position,"sideSlot": None,"contribution": None,"offset": 0,"limit": 32}
     directory=client.call('trading/side-schedules',inspection)
     assert len(directory['sides'])==6
     position['context'].update(knowledgeMode='retained',contextId=directory['contextId'])

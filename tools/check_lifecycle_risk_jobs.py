@@ -4,6 +4,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from uuid import uuid4
+
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
 from close_session_fixture import sql_session
@@ -78,34 +79,34 @@ def checks(query, manifest, read_policy_checks=None):
         return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
     context = user(f"SELECT security.resolve_operation_context('{catalog}','2020-12-18',NULL);")
     seed=next(f for f in manifest['frames'] if f['at']=='2020-12-18T16:00:00Z')
-    frame=dict(id=str(uuid4()), name='Synthetic economic risk inputs', at=seed['at'], businessDate='2020-12-18',contextId=context,
-        observationIds=seed['observationIds'], frozenObservationIds=[],curveContracts=seed['curveContracts'],sourceInputs=None,
-        resolvesLatestCorrection=False,source=dict(definitionRevisionId=manifest['revisionId'],referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId']),
-        supplementalMarkets={},swapMarketSelections={},excludedPositions=[],optionCalibrations=[],ppaReadContexts=[],scenarioAxes=[],
-        connectedMarkets=[dict(revisionId=manifest['revisionId'],manifestId='b'*64,sourceExecutionConvention='contract_lot_execution_pnl_v2',recipes=[],samples=[])])
+    frame={'id': str(uuid4()), 'name': 'Synthetic economic risk inputs', 'at': seed['at'], 'businessDate': '2020-12-18','contextId': context,
+        'observationIds': seed['observationIds'], 'frozenObservationIds': [],'curveContracts': seed['curveContracts'],'sourceInputs': None,
+        'resolvesLatestCorrection': False,'source': {'definitionRevisionId': manifest['revisionId'],'referenceCatalogId': manifest['referenceCatalogId'],'referenceRevisionId': manifest['referenceRevisionId']},
+        'supplementalMarkets': {},'swapMarketSelections': {},'excludedPositions': [],'optionCalibrations': [],'ppaReadContexts': [],'scenarioAxes': [],
+        'connectedMarkets': [{'revisionId': manifest['revisionId'],'manifestId': 'b'*64,'sourceExecutionConvention': 'contract_lot_execution_pnl_v2','recipes': [],'samples': []}]}
     books=json.loads(user(f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{seed['at']}','2020-12-18'::date);"
         f"SELECT jsonb_agg(id ORDER BY id)::text FROM trading.books WHERE catalog_id='{catalog}';"))
-    request=dict(context=dict(snapshotId=frame['id'],contextId=context,knowledgeMode='retained',convention='trading_workspace_v1'),bookIds=books,portfolioIds=[],
-        bumps=[],stress=[],detail='holdings',engineVersion='synthetic_economic_engine_v1',convention='portfolio_instrument_repricing_v1',numericalPolicy='exact_rational_portfolio_repricing_v1',
-        pricingPolicy=dict(curveNumericalPolicy='exact_18_fractional_abs_lt_1e24_v1',riskNumericalPolicy='exact_rational_portfolio_repricing_v1',
-            futuresConvention='native_margin_remaining_value_v1',swapConvention='independent_side_financial_swap_v2',rateNumericalPolicy='rate_curve_lattice30_to_even_18_v1',
-            discountInterpolationPolicy='log_discount_geometric_root_to_even_18_v1',bumpConvention='absolute_quote_v1',bumpBasis='trading_tick',bumpTicks=1,
-            nativeFutures=dict(cashDiscounting='captured_currency_default_v1',timingPolicy='linear_utc_day_discount_ratio_v1')),
-        economic=dict(projection=dict(implementation='native_portfolio_economic_lifecycle_v1',session='synthetic_lifecycle_risk',sessionVersion=1,
-            horizonPolicy='source_known_effective_session_schedule_v1',rateTimingPolicy='linear_utc_day_discount_ratio_v1',eventMarketPolicy='selected_contract_projection_curves_v1',gasOwned=[],
-            policy=dict(implementation='economic_lifecycle_projection_v1',pricePath='shock_then_hold_native_quotes_v1',cashDisposition='retain_scheduled_cash_outstanding_v1',
-                cashAccumulation='nominal_currency_cash_v1',numericalPolicy='exact_residual_plus_horizon_cash_less_opening_v1',nonPriceInputs='captured_rates_and_volatility_held_v1',inputExpiry='declared_curve_expiry_policy_v1',physicalDelivery='retain_generated_delivery_until_observed_performance_v1')),
-            policy=dict(implementation='economic_lifecycle_no_variable_factors_v1',confidence='0.95',quantilePolicy='empirical_inverse_cdf_v1',tailPolicy='signed_upper_loss_fractional_mass_uniform_ties_v1'),
-            history=None,simulation=None,factors=[]))
+    request={'context': {'snapshotId': frame['id'],'contextId': context,'knowledgeMode': 'retained','convention': 'trading_workspace_v1'},'bookIds': books,'portfolioIds': [],
+        'bumps': [],'stress': [],'detail': 'holdings','engineVersion': 'synthetic_economic_engine_v1','convention': 'portfolio_instrument_repricing_v1','numericalPolicy': 'exact_rational_portfolio_repricing_v1',
+        'pricingPolicy': {'curveNumericalPolicy': 'exact_18_fractional_abs_lt_1e24_v1','riskNumericalPolicy': 'exact_rational_portfolio_repricing_v1',
+            'futuresConvention': 'native_margin_remaining_value_v1','swapConvention': 'independent_side_financial_swap_v2','rateNumericalPolicy': 'rate_curve_lattice30_to_even_18_v1',
+            'discountInterpolationPolicy': 'log_discount_geometric_root_to_even_18_v1','bumpConvention': 'absolute_quote_v1','bumpBasis': 'trading_tick','bumpTicks': 1,
+            'nativeFutures': {'cashDiscounting': 'captured_currency_default_v1','timingPolicy': 'linear_utc_day_discount_ratio_v1'}},
+        'economic': {'projection': {'implementation': 'native_portfolio_economic_lifecycle_v1','session': 'synthetic_lifecycle_risk','sessionVersion': 1,
+            'horizonPolicy': 'source_known_effective_session_schedule_v1','rateTimingPolicy': 'linear_utc_day_discount_ratio_v1','eventMarketPolicy': 'selected_contract_projection_curves_v1','gasOwned': [],
+            'policy': {'implementation': 'economic_lifecycle_projection_v1','pricePath': 'shock_then_hold_native_quotes_v1','cashDisposition': 'retain_scheduled_cash_outstanding_v1',
+                'cashAccumulation': 'nominal_currency_cash_v1','numericalPolicy': 'exact_residual_plus_horizon_cash_less_opening_v1','nonPriceInputs': 'captured_rates_and_volatility_held_v1','inputExpiry': 'declared_curve_expiry_policy_v1','physicalDelivery': 'retain_generated_delivery_until_observed_performance_v1'}},
+            'policy': {'implementation': 'economic_lifecycle_no_variable_factors_v1','confidence': '0.95','quantilePolicy': 'empirical_inverse_cdf_v1','tailPolicy': 'signed_upper_loss_fractional_mass_uniform_ties_v1'},
+            'history': None,'simulation': None,'factors': []}}
     # The numerical worker replays these graphs before executing any result. This
     # synthetic empty-scope packet qualifies native custody, not product pricing.
     commands=json.loads(query(f"SELECT risk.axis_commands({literal(request)})::text;"))
-    assert commands == dict(bumps=[],stress=[],factors=[]), commands
+    assert commands == {'bumps': [],'stress': [],'factors': []}, commands
     print('PASS economic deterministic custody selects explicit empty axes without inventing a calibration history', flush=True)
     def scope():
         return f"SELECT security.use_market_context('{catalog}','{context}');SELECT security.use_trading_context('{catalog}','{seed['at']}','2020-12-18'::date);"
     horizon=json.loads(user(scope()+f"SELECT(security.read_lifecycle_projection_horizon('{catalog}','synthetic_lifecycle_risk',1,'{context}','{seed['at']}','2020-12-18')-'authorityUntil')::text;"))
-    frame['economicLifecycle']=dict(horizon=horizon,products=[],optionCalibrations=[],inputFinals=[])
+    frame['economicLifecycle']={'horizon': horizon,'products': [],'optionCalibrations': [],'inputFinals': []}
     def submit(payload=None, retained=None, operation=None):
         return json.loads(user(scope()+f"SELECT risk.submit('{catalog}','{operation or uuid4()}','{context}','{manifest['revisionId']}','{seed['at']}',{literal(payload or request)},{literal(retained or frame)})::text;"))
     def reject(action, expected):
@@ -135,7 +136,7 @@ def checks(query, manifest, read_policy_checks=None):
     reject(lambda:submit(retained=bad),'risk_economic_input')
     bad=deepcopy(frame);bad['economicLifecycle']['horizon']['openingAt']='2020-12-18T15:00:00+00:00'
     reject(lambda:submit(retained=bad),'risk_economic_horizon')
-    bad=deepcopy(frame);bad['run']=dict(id=str(uuid4()),part=1,parts=2)
+    bad=deepcopy(frame);bad['run']={'id': str(uuid4()),'part': 1,'parts': 2}
     reject(lambda:submit(retained=bad),'risk_job_run')
     bad=deepcopy(request);bad.pop('economic')
     reject(lambda:submit(bad),'risk_economic_input')
@@ -165,28 +166,28 @@ def checks(query, manifest, read_policy_checks=None):
     assert len(candidates)==2
     factors=[];axes=[]
     for i,candidate in enumerate(candidates):
-        curve=dict(revision=dict(catalogId=catalog,revisionId=manifest['revisionId']),code=candidate['curve_code'])
-        factor=dict(coordinate='market_quote',target=dict(kind='contract',curve=curve,contract=dict(revision=curve['revision'],id=candidate['contract_id'])))
-        factors.append(factor);axes.append(dict(id=str(2-i)*64,marketRevisionId=manifest['revisionId'],factor=factor,points=[dict(curve=curve,pointId=candidate['contract_id'])]))
-    calendar_ref=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_business')
+        curve={'revision': {'catalogId': catalog,'revisionId': manifest['revisionId']},'code': candidate['curve_code']}
+        factor={'coordinate': 'market_quote','target': {'kind': 'contract','curve': curve,'contract': {'revision': curve['revision'],'id': candidate['contract_id']}}}
+        factors.append(factor);axes.append({'id': str(2-i)*64,'marketRevisionId': manifest['revisionId'],'factor': factor,'points': [{'curve': curve,'pointId': candidate['contract_id']}]})
+    calendar_ref={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_business'}
     clock_code=query(f"SELECT clock_code FROM ref_data.calendars WHERE(catalog_id,revision_id,code)=('{manifest['referenceCatalogId']}','{manifest['referenceRevisionId']}','test_business');")
-    calendar=dict(reference=calendar_ref,from_='2020-12-16',to='2020-12-18',businessDates=['2020-12-16','2020-12-17'])
+    calendar={'reference': calendar_ref,'from_': '2020-12-16','to': '2020-12-18','businessDates': ['2020-12-16','2020-12-17']}
     calendar['from']=calendar.pop('from_')
-    clock=dict(reference=dict(revision=calendar_ref['revision'],code=clock_code),resolution='captured_calendar_session_closes_v1',closeTime='16:00',ambiguousTime='reject',invalidTime='reject',
-        resolvedCloses=[dict(date=day,instant=day+'T16:00:00Z',offsetSeconds=0)for day in calendar['businessDates']])
-    from native_read_transport import captured_input
+    clock={'reference': {'revision': calendar_ref['revision'],'code': clock_code},'resolution': 'captured_calendar_session_closes_v1','closeTime': '16:00','ambiguousTime': 'reject','invalidTime': 'reject',
+        'resolvedCloses': [{'date': day,'instant': day+'T16:00:00Z','offsetSeconds': 0}for day in calendar['businessDates']]}
     from check_workspace_clock import capture_fixture_clock
+    from native_read_transport import captured_input
     inputs=captured_input(query,context)
     capture=capture_fixture_clock(query,manifest,inputs,seed['at'],calendar,clock)
-    forecast=dict(catalogId=catalog,contextId=context,valuationAt=seed['at'],marketCutoff=seed['at'],
-        knownAt=inputs['known_at'],marketKnownThrough=inputs['market_prefix'])
-    history=dict(scope=dict(context=request['context'],bookIds=books,portfolioIds=[]),pricingPolicy=request['pricingPolicy'],calendar=calendar_ref,
-        from_='2020-12-16',to='2020-12-18',closeTime='16:00',expectedManifestId='c'*64,policy=dict(alignment='exact_session_close_v1'))
+    forecast={'catalogId': catalog,'contextId': context,'valuationAt': seed['at'],'marketCutoff': seed['at'],
+        'knownAt': inputs['known_at'],'marketKnownThrough': inputs['market_prefix']}
+    history={'scope': {'context': request['context'],'bookIds': books,'portfolioIds': []},'pricingPolicy': request['pricingPolicy'],'calendar': calendar_ref,
+        'from_': '2020-12-16','to': '2020-12-18','closeTime': '16:00','expectedManifestId': 'c'*64,'policy': {'alignment': 'exact_session_close_v1'}}
     history['from']=history.pop('from_')
     sampled=deepcopy(request);sampled['engineVersion']='synthetic_economic_sampled_v1';sampled['economic'].update(history=history,factors=factors)
     sampled['economic']['policy']['implementation']='economic_lifecycle_historical_full_revaluation_v1'
     sample_frame=deepcopy(frame);sample_frame['scenarioAxes']=list(reversed(axes))
-    sample_frame['factorHistory']=dict(clockCaptureId=capture,expectedManifestId=history['expectedManifestId'],forecast=forecast,policy=history['policy'],calendar=calendar,clock=clock,observations=frame['observationIds'])
+    sample_frame['factorHistory']={'clockCaptureId': capture,'expectedManifestId': history['expectedManifestId'],'forecast': forecast,'policy': history['policy'],'calendar': calendar,'clock': clock,'observations': frame['observationIds']}
     retained=submit(sampled,sample_frame)
     assert retained['kind']=='economic_lifecycle'
     assert query(f"SELECT count(*) FROM risk.job_scenario_axes WHERE job_id='{retained['jobId']}';")=='2'
@@ -197,12 +198,12 @@ def checks(query, manifest, read_policy_checks=None):
     reject(lambda:submit(duplicated,sample_frame),'risk_economic_input')
     print('PASS economic sampled custody keeps calibrated factor order distinct from canonical retained-axis order, with complete closure',flush=True)
     simulated=deepcopy(sampled);simulated['economic']['policy']['implementation']='economic_lifecycle_monte_carlo_full_revaluation_v1'
-    simulated['economic']['simulation']=dict(convention='economic_lifecycle_monte_carlo_v1',numericalPolicy='exact_ldl_binary64_polar_v1',
-        estimator='equal_weight_sample_n_minus_one_v1',centering='sample_mean_centered_v1',drift='zero_drift_v1',
-        horizon='frozen_portfolio_one_adjacent_session_v1',quantilePolicy='empirical_inverse_cdf_v1',tailPolicy='signed_upper_loss_fractional_mass_uniform_ties_v1',
-        valuationPolicy='economic_lifecycle_residual_and_horizon_cash_v1',confidence='0.95',distribution='joint_additive_gaussian_v1',
-        randomGenerator='sha256_counter_polar_log_series_v1',shockPolicy='binary64_exact_to_native_18_places_to_even_v1',seed='17',paths=16,
-        samplingUncertainty='binomial_order_statistic_binary64_95_v1')
+    simulated['economic']['simulation']={'convention': 'economic_lifecycle_monte_carlo_v1','numericalPolicy': 'exact_ldl_binary64_polar_v1',
+        'estimator': 'equal_weight_sample_n_minus_one_v1','centering': 'sample_mean_centered_v1','drift': 'zero_drift_v1',
+        'horizon': 'frozen_portfolio_one_adjacent_session_v1','quantilePolicy': 'empirical_inverse_cdf_v1','tailPolicy': 'signed_upper_loss_fractional_mass_uniform_ties_v1',
+        'valuationPolicy': 'economic_lifecycle_residual_and_horizon_cash_v1','confidence': '0.95','distribution': 'joint_additive_gaussian_v1',
+        'randomGenerator': 'sha256_counter_polar_log_series_v1','shockPolicy': 'binary64_exact_to_native_18_places_to_even_v1','seed': '17','paths': 16,
+        'samplingUncertainty': 'binomial_order_statistic_binary64_95_v1'}
     assert submit(simulated,sample_frame)['kind']=='economic_lifecycle'
     invalid_simulation=deepcopy(simulated);invalid_simulation['economic']['simulation']['randomGenerator']='unqualified'
     reject(lambda:submit(invalid_simulation,sample_frame),'risk_economic_input')

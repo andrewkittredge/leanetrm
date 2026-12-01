@@ -1,18 +1,23 @@
 """Run the real economic application and worker in an owned native fixture."""
 import json
 import os
-from pathlib import Path
 import secrets
 import shutil
 import socket
 import subprocess
 import time
+from pathlib import Path
 from urllib.request import urlopen
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_gas_owned_holdings import checks as gas_checks
-from check_lifecycle_economic_worker import ROOT,worker_checks,upgrade_checks,children
+from check_lifecycle_economic_worker import (
+    ROOT,
+    children,
+    upgrade_checks,
+    worker_checks,
+)
+from check_reference_editing import main
 from owned_process import stop_owned_groups
 
 
@@ -24,7 +29,7 @@ def browser_checks(query,manifest,fixture):
     frozen=directory/'economic-worker-binaries';web=directory/'economic-web';shutil.copytree(ROOT/'web/dist',web)
     selected=json.loads(json.dumps(manifest))
     selected['frames']=[frame for frame in selected['frames'] if not frame['at'].startswith(f['at'][:10])]
-    selected['frames'].append(dict(at=f['at'],observationIds=[f['markId'],*f['rateIds']],curveContracts={'future':[f['contractId']]}))
+    selected['frames'].append({'at': f['at'],'observationIds': [f['markId'],*f['rateIds']],'curveContracts': {'future':[f['contractId']]}})
     (directory/'manifest.json').write_text(json.dumps(selected));(directory/'manifest.json').chmod(0o600)
     run_id=str(uuid4());(directory/'.openetrm-preview').write_text(run_id)
     shutil.copyfile(ROOT/'deploy/process-limits.example.json',directory/'process-limits.json')
@@ -37,7 +42,7 @@ def browser_checks(query,manifest,fixture):
     environment.update(OPENETRM_PREVIEW_ROOT=str(directory),OPENETRM_PREVIEW_PORT=str(port),OPENETRM_PREVIEW_WEB=str(web),
         OPENETRM_PREVIEW_RUNTIME=f'Host={directory};Port=55439;Database=postgres;Username=preview_runtime;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=8',
         OPENETRM_PREVIEW_AUTHENTICATOR=f'Host={directory};Port=55439;Database=postgres;Username=preview_authenticator;SSL Mode=Disable;Timeout=5;Command Timeout=5;Maximum Pool Size=8')
-    target=directory/'economic-browser-target.json';target.write_text(json.dumps(dict(suite='business_browser_v1',runId=run_id,url=url,economic=f)));target.chmod(0o600)
+    target=directory/'economic-browser-target.json';target.write_text(json.dumps({'suite': 'business_browser_v1','runId': run_id,'url': url,'economic': f}));target.chmod(0o600)
     worker_env={**environment,'OPENETRM_RISK_WORKER_CONFIG':str(directory/'synthetic_economic_worker.json')}
     with (directory/'economic-app.log').open('w') as app_log,(directory/'economic-live-worker.log').open('w') as worker_log:
         try:

@@ -2,10 +2,11 @@
 import json
 from decimal import Decimal
 from uuid import uuid4
-from preview_client import PreviewClient, initial_frame
+
+from check_booked_side_programs import runtime_query
 from check_lng_cargo_schema import physical_selection
 from lng_fixture import REVISION
-from check_booked_side_programs import runtime_query
+from preview_client import PreviewClient, initial_frame
 
 
 def run_checks(url,query,manifest,receipt):
@@ -20,10 +21,10 @@ def run_checks(url,query,manifest,receipt):
     guarded=scope.replace('\nBEGIN\n',"\nBEGIN\n IF trades IS NULL THEN RAISE EXCEPTION 'Synthetic unrelated reference namespace is inaccessible' USING ERRCODE='42501';END IF;\n",1)
     try:
         query(guarded)
-        selection=dict(context={**context,'convention':'trading_workspace_v1'},tradeId=receipt['tradeId'],bindingId=receipt['instrumentId'],revision=1,instrumentType='physical_lng')
+        selection={'context': {**context,'convention':'trading_workspace_v1'},'tradeId': receipt['tradeId'],'bindingId': receipt['instrumentId'],'revision': 1,'instrumentType': 'physical_lng'}
         c.call('trading/lng',selection)
         assert Decimal(c.call('trading/position',selection)['holding']['presentValue'])==49000
-        c.call('trading/positions',dict(context=selection['context'],bookIds=[],portfolioIds=[],offset=0,limit=64),expected=403)
+        c.call('trading/positions',{'context': selection['context'],'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 64},expected=403)
     finally:
         query(scope)
     definitions=json.loads(query("SELECT jsonb_agg(pg_get_functiondef(p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='security' AND p.proname=ANY(ARRAY['read_side_schedule_rows','read_side_schedule_edges','read_side_schedule_bindings','read_side_schedule_grids','read_side_schedule_roots','read_side_schedule_ports']);"))
@@ -33,10 +34,10 @@ def run_checks(url,query,manifest,receipt):
             assert 'AS $function$' in source
             blocked=source.split('AS $function$',1)[0].replace('LANGUAGE sql','LANGUAGE plpgsql')+"AS $function$ BEGIN RAISE EXCEPTION 'lng_normalized_replay_forbidden'; END $function$;"
             query(blocked)
-        value=c.call('lng/editor',dict(context=context,tradeId=receipt['tradeId']))
+        value=c.call('lng/editor',{'context': context,'tradeId': receipt['tradeId']})
         assert Decimal(value['valuation']['presentValue'])==49000
-        view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
-        rows=c.call('trading/blotter',dict(context={**context,'convention':'trading_workspace_v1'},view=view))['holdings']
+        view={'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}
+        rows=c.call('trading/blotter',{'context': {**context,'convention':'trading_workspace_v1'},'view': view})['holdings']
         assert Decimal(next(p for p in rows if p['tradeId']==receipt['tradeId'])['presentValue'])==49000
     finally:
         for source in definitions:query(source)
@@ -57,6 +58,6 @@ def run_checks(url,query,manifest,receipt):
     encoded=json.dumps(original).replace("'","''")
     replay=json.loads(runtime_query(query,manifest,f"SELECT security.book_physical_lng('{catalog}','{encoded}'::jsonb,'2020-12-18T16:00:00Z');"))
     assert replay==receipt
-    loaded=c.call('lng/editor',dict(context=context,tradeId=receipt['tradeId']))
+    loaded=c.call('lng/editor',{'context': context,'tradeId': receipt['tradeId']})
     assert loaded['terms']['incoterms']==original['incoterms'] and Decimal(loaded['valuation']['presentValue'])==49000
     print('PASS LNG retained execution: editor and Blotter use stored programmes without normalized readers; later ambiguous mapping blocks new entry while original retry and pins remain exact',flush=True)

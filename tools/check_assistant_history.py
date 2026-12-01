@@ -7,10 +7,10 @@ def run_checks(ask, check, owner, trader, agent, query, stamp):
     def search_preference(enabled):
         saved = owner.call('settings/preferences')
         current = saved['current']
-        preferences = current['preferences'] if current else dict(
-            version=1, timeZone='UTC', browseBy='commodity', market=None, marketType='all', tab='prices',
-            sidebarCollapsed=False, libraryCollapsed=False, assistantHidden=False, assistantMinimized=False,
-            collapsedMenus=[], collapsedCurveGroups=[])
+        preferences = current['preferences'] if current else {
+            'version': 1, 'timeZone': 'UTC', 'browseBy': 'commodity', 'market': None, 'marketType': 'all', 'tab': 'prices',
+            'sidebarCollapsed': False, 'libraryCollapsed': False, 'assistantHidden': False, 'assistantMinimized': False,
+            'collapsedMenus': [], 'collapsedCurveGroups': []}
         command = {'operationId': str(uuid4()), 'ownerId': saved['ownerId'],
                    'expectedVersion': current['version'] if current else 0,
                    'preferences': {**preferences, 'assistantSearchHistory': enabled}}

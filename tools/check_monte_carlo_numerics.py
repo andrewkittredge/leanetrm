@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Independent high-precision polar/LDL and binomial-rank oracles, without financial dependencies."""
 import argparse
-from decimal import Decimal,localcontext
-from fractions import Fraction
 import hashlib
 import json
 import math
-from pathlib import Path
 import struct
 import subprocess
 import tempfile
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -47,7 +47,7 @@ def run_checks(dotnet):
                     scale=(-2*radius.ln()/radius).sqrt()
                     return x*scale,y*scale,attempt,digest.hex()
             raise AssertionError('Independent polar generator exhausted attempts')
-        x,y,attempt,digest=normal(0,0)
+        _x,_y,attempt,digest=normal(0,0)
         assert digest=='5cdac114041a56ba77b1905019c91f560525ee5d9eb46209608b588bd936f4ab' and attempt==0
         assert normal(19,0)[2:]==(1,'055fefa081c00b884284a19dfc0af5375e18eb2c6eceea1f3e5791a863b35d5a')
         assert data['lower']==[['1','0'],['1.25','1']] and data['diagonal']==['4','6.75']

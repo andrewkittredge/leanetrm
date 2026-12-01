@@ -1,32 +1,33 @@
 """Qualify exact facility pricing, separate ratchets, and typed activity on an isolated database."""
-from check_reference_editing import main
-from check_booked_side_programs import runtime_query
-from storage_facility_fixture import StorageFacilityFixture
-from uuid import uuid4
 import json
+from uuid import uuid4
+
+from check_booked_side_programs import runtime_query
+from check_reference_editing import main
+from storage_facility_fixture import StorageFacilityFixture
 
 
 def checks(query, manifest):
     f=StorageFacilityFixture(query,manifest)
     cat,point=f.catalog,f.point
     facility,inp,outp=[str(uuid4()) for _ in range(3)]
-    ports=[dict(portId=id,pipeline=point['pipeline_code'],zone=point['zone_code'],point=point['point_code'],product=point['product_code'],
-                direction=direction,contractDirection=sign) for id,direction,sign in [(inp,'inject',1),(outp,'withdraw',-1)]]
+    ports=[{'portId': id,'pipeline': point['pipeline_code'],'zone': point['zone_code'],'point': point['point_code'],'product': point['product_code'],
+                'direction': direction,'contractDirection': sign} for id,direction,sign in [(inp,'inject',1),(outp,'withdraw',-1)]]
     alternate=str(uuid4())
     other=json.loads(query("SELECT to_jsonb(p) FROM ref_data.gas_delivery_conventions p WHERE point_code='synthetic_gas_point_c' LIMIT 1;"))
-    ports.append(dict(portId=alternate,pipeline=other['pipeline_code'],zone=other['zone_code'],point=other['point_code'],
-                      product=other['product_code'],direction='withdraw',contractDirection=-1))
-    version=f.record(dict(kind='define',facilityId=facility,expectedStateVersion=0,expectedPreviousId=None,
-        referenceCatalogId=point['catalog_id'],referenceRevisionId=point['revision_id'],facilityCode=point['point_code'],
-        commodity=point['product_code'],quantity=point['quantity'],clock=point['clock_code'],minimum='0',maximum='1000',
-        implementation='storage_total_physical_step_ratchets_v1',inventoryBasis='total_physical_inventory_v1',
-        rateBasis='native_quantity_per_elapsed_hour_v1',simultaneousFlow='separate_injection_withdrawal_v1',lossTreatment='no_loss_v1',
-        ports=ports,ratchets=[dict(lower='0',upper='1000',injectionPerHour='10',withdrawalPerHour='9')],evidence='Synthetic facility register'),
+    ports.append({'portId': alternate,'pipeline': other['pipeline_code'],'zone': other['zone_code'],'point': other['point_code'],
+                      'product': other['product_code'],'direction': 'withdraw','contractDirection': -1})
+    f.record({'kind': 'define','facilityId': facility,'expectedStateVersion': 0,'expectedPreviousId': None,
+        'referenceCatalogId': point['catalog_id'],'referenceRevisionId': point['revision_id'],'facilityCode': point['point_code'],
+        'commodity': point['product_code'],'quantity': point['quantity'],'clock': point['clock_code'],'minimum': '0','maximum': '1000',
+        'implementation': 'storage_total_physical_step_ratchets_v1','inventoryBasis': 'total_physical_inventory_v1',
+        'rateBasis': 'native_quantity_per_elapsed_hour_v1','simultaneousFlow': 'separate_injection_withdrawal_v1','lossTreatment': 'no_loss_v1',
+        'ports': ports,'ratchets': [{'lower': '0','upper': '1000','injectionPerHour': '10','withdrawalPerHour': '9'}],'evidence': 'Synthetic facility register'},
         effective='2020-12-01T00:00:00Z')
     version_id=query(f"SELECT id FROM trading.storage_facility_versions WHERE facility_id='{facility}';")
-    body=dict(kind='storage',name='River storage',code='river_storage',expectedRevision=0,definitionRevisionId=manifest['revisionId'],
-        storageVersionId=version_id,injectionPortId=inp,withdrawalPortId=outp,effectiveAt='2020-12-01T00:00:00Z',
-        ratchets=[dict(lower='0',upper='1000',maximumDailyInjection='150',maximumDailyWithdrawal='130')])
+    body={'kind': 'storage','name': 'River storage','code': 'river_storage','expectedRevision': 0,'definitionRevisionId': manifest['revisionId'],
+        'storageVersionId': version_id,'injectionPortId': inp,'withdrawalPortId': outp,'effectiveAt': '2020-12-01T00:00:00Z',
+        'ratchets': [{'lower': '0','upper': '1000','maximumDailyInjection': '150','maximumDailyWithdrawal': '130'}]}
     def write(b,op):
         return json.loads(runtime_query(query,manifest,f"SELECT desk.save_profile('{cat}','{op}','{json.dumps(b)}');"))
     op=str(uuid4())

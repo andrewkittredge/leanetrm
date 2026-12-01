@@ -1,6 +1,7 @@
 """Native HTTP fixed-volume crude qualification in a newly owned synthetic database."""
 from decimal import Decimal
 from uuid import uuid4
+
 from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 
@@ -18,7 +19,7 @@ def run_checks(url, query, manifest):
           'deliveryFrom':'2021-01-01T00:00:00Z','deliveryTo':'2021-02-01T00:00:00Z','paymentAt':'2021-02-01T00:00:00Z',
           'quantity':'1000','direction':'receive','considerationDirection':'pay','fixedPrice':'70','handlingFee':'0.1','handlingFeeDirection':'receive'}
     from synthetic_side_calendars import side_calendar_policy
-    reference=dict(revision=dict(catalogId=manifest['referenceCatalogId'],revisionId=manifest['referenceRevisionId']),code='test_utc_every_day')
+    reference={'revision': {'catalogId': manifest['referenceCatalogId'],'revisionId': manifest['referenceRevisionId']},'code': 'test_utc_every_day'}
     body.update(deliveryCalendarPolicy=side_calendar_policy(reference,delivery=True,observation=False,payment=False),
                 considerationCalendarPolicy=side_calendar_policy(reference,delivery=True,observation=False,payment=True),
                 feeCalendarPolicy=side_calendar_policy(reference,delivery=True,observation=False,payment=True),handlingFeePaymentAt='2021-02-05T00:00:00Z')
@@ -124,6 +125,7 @@ def run_checks(url, query, manifest):
 def run_shape_checks(query, manifest, receipt):
     """Attack final admission in rolled-back owned rows, separately from byte seals."""
     import json
+
     from check_booked_side_programs import runtime_query
     catalog=manifest['catalogId']; instrument=receipt['instrumentId']; trade=receipt['tradeId']
     operation=query(f"SELECT operation_id FROM trading.crude_trade_revisions WHERE(catalog_id,trade_id)=('{catalog}','{trade}');")

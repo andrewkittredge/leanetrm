@@ -9,17 +9,29 @@ future on the custom monthly NG curve, observed at every close, is booked here t
 Curve shapes state per contract what a curve at that close cannot price, where reading the curve fails.
 A scheduled swap (D214) on the standard monthly curve is booked last, so the counts above stay the seeded example's.
 """
-from synthetic_side_calendars import all_dates_policy
+import json
 from collections import defaultdict
 from fractions import Fraction
-import json
 from uuid import UUID, uuid4, uuid5
-from check_blotter_desk_fields import DESK_SUMMARIES, MIXED_SUMMARIES, SEEDED_DIRECTION, SWAP_CONVENTION, check_held_targets, check_money_totals, exact, money_view, total, unvalued
+
+from check_blotter_desk_fields import (
+    DESK_SUMMARIES,
+    MIXED_SUMMARIES,
+    SEEDED_DIRECTION,
+    SWAP_CONVENTION,
+    check_held_targets,
+    check_money_totals,
+    exact,
+    money_view,
+    total,
+    unvalued,
+)
 from check_blotter_stream import run_valuation_status_checks as run_stream_checks
 from check_portfolio_risk import financial, reconcile
 from preview_client import PreviewClient, initial_frame
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
 from seed_preview_positions import BOOKS
+from synthetic_side_calendars import all_dates_policy
 
 REASONS = ('source_expired', 'missing_observation', 'index_fixing_missing')
 TRADES = {'mode': 'trades', 'bookIds': [], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}

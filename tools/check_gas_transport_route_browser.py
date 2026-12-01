@@ -1,12 +1,13 @@
 """Qualify retained chosen routes through this tree's owned operations UI."""
 import argparse
-from decimal import Decimal
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from check_reference_editing import main as native_main
 from gas_transport_route_fixture import RouteFixture, fixture
-from owned_lifecycle_browser import build_assets, run as run_browser
+from owned_lifecycle_browser import build_assets
+from owned_lifecycle_browser import run as run_browser
 
 
 def main():
@@ -47,8 +48,8 @@ def main():
 
         before = counts()
         definition = state.route_definition('synthetic_browser_route_a')
-        packet = dict(profile='trader', definition=definition, day='2020-12-19', catchupDay='2020-12-20',
-                      effectiveAt='2020-12-19T16:00:00Z', futureEffectiveAt='2020-12-20T00:00:00Z')
+        packet = {'profile': 'trader', 'definition': definition, 'day': '2020-12-19', 'catchupDay': '2020-12-20',
+                      'effectiveAt': '2020-12-19T16:00:00Z', 'futureEffectiveAt': '2020-12-20T00:00:00Z'}
         run_browser(query, manifest, args.dotnet.resolve(), args.browser.resolve(), children, packet,
                     'tests/browser/transport-routes.mjs', worker_enabled=False, timeout=900, api_bin=args.api_bin,
                     artifacts=['transport-route-definition.png', 'transport-route-graph.png', 'transport-route-review.png',

@@ -2,9 +2,9 @@
 """Select conservative CI groups from the complete local Git diff."""
 import json
 import os
-from pathlib import Path, PurePosixPath
 import re
 import subprocess
+from pathlib import Path, PurePosixPath
 
 from check_all import ALL_GROUPS, GROUPS
 

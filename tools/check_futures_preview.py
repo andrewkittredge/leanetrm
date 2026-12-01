@@ -1,8 +1,9 @@
 """Futures booking/holdings checks in the owned synthetic preview only."""
-from preview_fixture import trade_booking, futures_brokers
 from concurrent.futures import ThreadPoolExecutor
-from uuid import uuid4
 from datetime import datetime
+from uuid import uuid4
+
+from preview_fixture import futures_brokers, trade_booking
 
 
 def run_checks(Client, check):
@@ -37,8 +38,8 @@ def run_checks(Client, check):
     check('booking retry returns the retained original result', trader.call('futures/book', request) == first)
     trader.call('futures/book', {**request, 'lots': '3'}, expected=409)
     check('changed economics cannot reuse an operation identity')
-    second = trader.call('futures/book', {**request, 'operationId': str(uuid4()), 'lots': '1', 'executionPrice': '2.95'})
-    third = trader.call('futures/book', {**request, 'operationId': str(uuid4()), 'bookId': catalog['books'][1]['id'], 'lots': '-1', 'executionPrice': '3.1'})
+    trader.call('futures/book', {**request, 'operationId': str(uuid4()), 'lots': '1', 'executionPrice': '2.95'})
+    trader.call('futures/book', {**request, 'operationId': str(uuid4()), 'bookId': catalog['books'][1]['id'], 'lots': '-1', 'executionPrice': '3.1'})
     rows = trader.call('futures/holdings', view)
     check('multiple books share one exact contract and pricing binding', len(rows['holdings']) == 3 and len({r['instrumentId'] for r in rows['holdings']}) == 1 and len({r['pricingBindingId'] for r in rows['holdings']}) == 1 and len({r['contractId'] for r in rows['holdings']}) == 1)
     check('trade prices and quantities stay independent with one evaluated market contract', sorted(r['executionPnl'] for r in rows['holdings']) == ['2', '4', '8'] and rows['evaluatedContracts'] == 1)

@@ -5,16 +5,16 @@ One unique five-side instrument, one durable binding, one book, base only. The
 is a reported qualification miss, never a successful timing or an invitation to
 change financial input policy.
 """
-from copy import deepcopy
-from datetime import datetime, timedelta, timezone
-from fractions import Fraction
 import hashlib
 import json
-from pathlib import Path
 import shlex
 import subprocess
 import threading
 import time
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
+from fractions import Fraction
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -40,7 +40,7 @@ class ProcessRssSampler:
     def _sample(self):
         try:
             self.samples.append((time.perf_counter(), self.read(self.pid)))
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
             self.errors.append(f'{type(error).__name__}: {error}')
 
     def _run(self):
@@ -91,16 +91,16 @@ def api_artifacts(pid):
     for name in ('OpenEtrm.Api.dll','OpenEtrm.MarketData.dll'):
         path = api.parent/name
         result[name] = {'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
-                        'lastModifiedUtc':datetime.fromtimestamp(path.stat().st_mtime,timezone.utc).isoformat()}
+                        'lastModifiedUtc':datetime.fromtimestamp(path.stat().st_mtime,UTC).isoformat()}
     return result
 
 
 def instant(value):
-    return value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+    return value.astimezone(UTC).isoformat().replace('+00:00', 'Z')
 
 
 def midnight(day, zone):
-    return datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(zone)).astimezone(timezone.utc)
+    return datetime.fromisoformat(day).replace(tzinfo=ZoneInfo(zone)).astimezone(UTC)
 
 
 def expected_value(first, last, zone, minutes=60, peak_start=7, contract_mw=80):
@@ -167,7 +167,6 @@ class HttpFixture:
 
     def preview(self, selected_terms, first=None, last=None, quantity='80', scope='draft', ids=None,
                 known=None, frame=None, detail=None, expected=200, **changes):
-        m=self.manifest
         body={'snapshotId':frame or self.frame,'definitionRevisionId':selected_terms['definitionRevisionId'],
               'referenceCatalogId':selected_terms['referenceCatalogId'],'referenceRevisionId':selected_terms['referenceRevisionId'],
               'scope':scope,'selectedIds':ids or [],'explicitSubset':scope=='trades',
@@ -223,7 +222,7 @@ def check_http_reuse(fixture):
         assert result['work']['uniqueSideCalculations']==5 and result['work']['rowEvaluations']==5*cells
         report.update(status='passed',work=result['work'],
                       expectedValue={'numerator':str(oracle.numerator),'denominator':str(oracle.denominator)})
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
         report.update(status='qualification_miss',error=f'{type(error).__name__}: {error}')
     print('PPA_HTTP_REUSE='+json.dumps(report,sort_keys=True),flush=True)
     return report
@@ -253,7 +252,7 @@ def run_benchmark(fixture, query, api_pid, dotnet):
     metadata=environment(query,dotnet)
     metadata['apiArtifacts']=api_artifacts(api_pid)
     report={'schema':'ppa_full_http_base_v2','environment':metadata,
-            'measuredAtUtc':datetime.now(timezone.utc).isoformat(),
+            'measuredAtUtc':datetime.now(UTC).isoformat(),
             'requestTimeoutSeconds':20,'protocol':'One measured full HTTP book preview per workload after the short qualification suite, audited input upload and durable booking. The service/JIT is therefore warm; each preview has fresh request-owned economic preparation. Includes current authorization, exact context admission, database reads, preparation, valuation, serialization, transfer and JSON parsing. No cross-request economic reuse.',
             'memory':'Server allocation delta is process-wide. A client daemon samples the owned API RSS every 100 ms during the preview, including boundary samples; its maximum is a sampled peak, not an OS high-water mark. The report includes target frequency, sample count and maximum observed gap. Completion RSS is a sample. A positive .NET peak working set is a process-lifetime high-water mark; zero is reported as unavailable.',
             'comparability':'Hourly uses the managed Eastern weekday 07-23 baseline. Quarter-hour uses explicitly pinned Central weekday 06-22 and an ERCOT 15-minute source, required by unchanged collected-source compatibility. Both are independently counted with their declared native clocks; no provider actuals are present in these future workloads.',
@@ -276,7 +275,7 @@ def run_benchmark(fixture, query, api_pid, dotnet):
             before_storage=retained_storage(query)
             booking_started=time.perf_counter()
             try:
-                booked,body=fixture.book(selected,start,end,book=f'd1000000-0000-0000-0000-{3 if minutes == 60 else 4:012}')
+                _booked,body=fixture.book(selected,start,end,book=f'd1000000-0000-0000-0000-{3 if minutes == 60 else 4:012}')
             finally:
                 result['durableBookingSeconds']=time.perf_counter()-booking_started
             after_storage=retained_storage(query)
@@ -309,7 +308,7 @@ def run_benchmark(fixture, query, api_pid, dotnet):
             measurement['dotnetPeakWorkingSetStatus']='available' if dotnet_peak>0 else 'unavailable'
             result.update(status='passed',stage='complete',work=value['work'],
                           measurement=measurement,receiptSnapshot=value['receipt']['snapshot'])
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - the harness records any failure and reports it
             result.update(status='qualification_miss',error=f'{type(error).__name__}: {error}')
         report['results'].append(result)
         print('PPA_HTTP_WORKLOAD='+json.dumps(result,sort_keys=True),flush=True)

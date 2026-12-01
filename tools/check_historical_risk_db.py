@@ -1,7 +1,8 @@
 """Negative migration/admission checks in a harness-owned stock database."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 from uuid import uuid4
+
 from native_read_transport import select_owned_inputs
 
 

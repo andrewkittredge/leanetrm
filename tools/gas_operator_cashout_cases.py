@@ -1,8 +1,7 @@
 """Independent cashout fixing, prefix rounding and immutable-bank examples."""
-from decimal import Decimal
 import json
+from decimal import Decimal
 from uuid import uuid4
-
 
 PRESERVE='preserve_unallocated_source_quantity_v1'
 
@@ -16,19 +15,19 @@ def checks(query,manifest,call,capture,read,record,amend,packet):
     assert query("SELECT count(*) FROM trading.gas_owned_action_bindings "
         f"WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.cash.record_payment');")=='0'
     payment_policy=str(uuid4())
-    call(f"SELECT lifecycle.save_policy('{catalog}',"+_literal(dict(operationId=str(uuid4()),policyId=payment_policy,expectedRevision=0,
-        action='gas.cash.record_payment',mode='manual',fromAt='2020-01-01T00:00:00Z',untilAt='2022-01-01T00:00:00Z',
-        implementation='explicit_lifecycle_action_policy_v1'))+");")
-    record('bind_policy',dict(action='gas.cash.record_payment',policyId=payment_policy,policyRevision=1,effectiveAt='2020-12-18T00:00:00Z'))
+    call(f"SELECT lifecycle.save_policy('{catalog}',"+_literal({'operationId': str(uuid4()),'policyId': payment_policy,'expectedRevision': 0,
+        'action': 'gas.cash.record_payment','mode': 'manual','fromAt': '2020-01-01T00:00:00Z','untilAt': '2022-01-01T00:00:00Z',
+        'implementation': 'explicit_lifecycle_action_policy_v1'})+");")
+    record('bind_policy',{'action': 'gas.cash.record_payment','policyId': payment_policy,'policyRevision': 1,'effectiveAt': '2020-12-18T00:00:00Z'})
     results=[]
-    for case in [dict(tag='credit',quantity='3',observed='2020-12-19T15:01:00Z',paid='0.5',
-        initial=['1','2.02'],prices=[('1.015',['1.02','2.02'],['1.02','3.04'],['0.02']),
+    for case in [{'tag': 'credit','quantity': '3','observed': '2020-12-19T15:01:00Z','paid': '0.5',
+        'initial': ['1','2.02'],'prices': [('1.015',['1.02','2.02'],['1.02','3.04'],['0.02']),
             ('1.025',['1.02','2.06'],['1.02','3.08'],['0.04']),('0',['0','0'],['0','0'],['-1.02','-2.06']),
-            ('-1.005',['-1','-2.02'],['-1','-3.02'],['-1','-2.02'])]),
-        dict(tag='debt',quantity='-3',observed='2020-12-19T15:02:00Z',paid='-0.5',
-        initial=['-1','-2.02'],prices=[('1.015',['-1.02','-2.02'],['-1.02','-3.04'],['-0.02']),
+            ('-1.005',['-1','-2.02'],['-1','-3.02'],['-1','-2.02'])]},
+        {'tag': 'debt','quantity': '-3','observed': '2020-12-19T15:02:00Z','paid': '-0.5',
+        'initial': ['-1','-2.02'],'prices': [('1.015',['-1.02','-2.02'],['-1.02','-3.04'],['-0.02']),
             ('1.025',['-1.02','-2.06'],['-1.02','-3.08'],['-0.04']),('0',['0','0'],['0','0'],['1.02','2.06']),
-            ('-1.005',['1','2.02'],['1','3.02'],['1','2.02'])])]:
+            ('-1.005',['1','2.02'],['1','3.02'],['1','2.02'])]}]:
         results.append(_cohort(query,capture,read,record,amend,catalog,account,terms,packet,case))
     reverse_order(query,capture,read,record,amend,catalog,account,terms,packet)
     return results
@@ -39,19 +38,19 @@ def _cohort(query,capture,read,record,amend,catalog,account,terms,packet,case):
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{point}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         f"source_code,'{tag}','1',role,'final','{case['observed']}',clock_timestamp(),1.005,NULL "
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
-    def evidence(suffix,kind,quantity,at):return record('evidence',dict(sourceKey=tag+'_'+suffix,kind=kind,quantity=quantity,occurredAt=at,
-        expectedRevision=0,evidence='Synthetic independent signed cashout source'))['id']
+    def evidence(suffix,kind,quantity,at):return record('evidence',{'sourceKey': tag+'_'+suffix,'kind': kind,'quantity': quantity,'occurredAt': at,
+        'expectedRevision': 0,'evidence': 'Synthetic independent signed cashout source'})['id']
     statement=evidence('statement','operator_statement',case['quantity'],'2020-12-19T12:00:00Z')
-    claim=record('operator_claim',dict(evidenceId=statement,quantity=case['quantity'],effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-            observedAt=case['observed'],cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')
+    claim=record('operator_claim',{'evidenceId': statement,'quantity': case['quantity'],'effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+            'observedAt': case['observed'],'cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')
     document=evidence('determination','cashout_determination',case['quantity'],'2020-12-20T13:00:00Z')
-    native=[record('operator_settle',dict(positionId=claim['id'],quantity=quantity,ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,
-        effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point),'gas.operator.settle') for quantity in ['1','2']]
+    native=[record('operator_settle',{'positionId': claim['id'],'quantity': quantity,'ownedAccountId': None,'lotId': None,'reservationId': None,'evidenceId': document,
+        'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point},'gas.operator.settle') for quantity in ['1','2']]
     ids=[row['id'] for row in native];cash_ids=[row['cashId'] for row in native]
     assert all(cash_ids) and len(set(ids))==2 and len(set(cash_ids))==2
-    record('fee_payment',dict(feeId=cash_ids[0],businessKey=tag+'_bank',expectedRevision=0,amount=case['paid'],
-        paidAt='2020-12-20T14:00:00Z',evidence='Synthetic original signed bank payment'),'gas.cash.record_payment')
+    record('fee_payment',{'feeId': cash_ids[0],'businessKey': tag+'_bank','expectedRevision': 0,'amount': case['paid'],
+        'paidAt': '2020-12-20T14:00:00Z','evidence': 'Synthetic original signed bank payment'},'gas.cash.record_payment')
     original_context=capture();source=read(claim['id'],original_context)
     assert source['accountId']==account and source['claim']['id']==claim['id'] and source['claim']['quantity']==case['quantity']
     assert source['cashoutTerms']['source_code']==terms['source_code'] and source['cashoutTerms']['role']==terms['role']
@@ -100,18 +99,18 @@ def _cohort(query,capture,read,record,amend,catalog,account,terms,packet,case):
     assert query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")==retained_publication
     assert query(original_cash_sql)==original_cash and query(bank_sql)==bank
     print('PASS signed operator cashout '+case['tag']+': exact1+2 prefix, fixing-only corrections, versioned zero deltas, zero/negative prices, original signed bank and cash, historical source and first/old-fact outcomes without rewind',flush=True)
-    return dict(claimId=claim['id'],settlementIds=ids,cashIds=cash_ids,originalContextId=original_context,originalObservationId=point,
-        currentObservationId=head,source=current)
+    return {'claimId': claim['id'],'settlementIds': ids,'cashIds': cash_ids,'originalContextId': original_context,'originalObservationId': point,
+        'currentObservationId': head,'source': current}
 
 
 def _body(source,observation):
     claim=source['claim']
-    return dict(implementation='gas_operator_quantity_reconciliation_v1',rootClaimId=claim['id'],claims=[dict(claimId=claim['id'],
-        expectedRevision=claim['expectedRevision'],quantity=claim['quantity'],evidenceId=claim['evidenceId'],sourceAllocation=PRESERVE,
-        settlements=[dict(settlementId=row['id'],expectedRevision=row['expectedRevision'],quantity=row['quantity'],evidenceId=row['evidenceId'],
-            sourceObservationId=observation,expectedReceiptRevision=None,expectedConsumptionRevision=None,lotId=None,reservationId=None,sourceAllocation=PRESERVE)
-            for row in source['settlements']])],consumptions=[],cashout=dict(ordering='replay_original_settlement_publication_prefix_v1',
-            adjustmentDueAt='2020-12-25T12:00:00Z'),evidence='Synthetic independently reviewed fixing-only cashout correction')
+    return {'implementation': 'gas_operator_quantity_reconciliation_v1','rootClaimId': claim['id'],'claims': [{'claimId': claim['id'],
+        'expectedRevision': claim['expectedRevision'],'quantity': claim['quantity'],'evidenceId': claim['evidenceId'],'sourceAllocation': PRESERVE,
+        'settlements': [{'settlementId': row['id'],'expectedRevision': row['expectedRevision'],'quantity': row['quantity'],'evidenceId': row['evidenceId'],
+            'sourceObservationId': observation,'expectedReceiptRevision': None,'expectedConsumptionRevision': None,'lotId': None,'reservationId': None,'sourceAllocation': PRESERVE}
+            for row in source['settlements']]}],'consumptions': [],'cashout': {'ordering': 'replay_original_settlement_publication_prefix_v1',
+            'adjustmentDueAt': '2020-12-25T12:00:00Z'},'evidence': 'Synthetic independently reviewed fixing-only cashout correction'}
 
 
 def _heads(source,ids,amounts,totals,observation,revision):
@@ -129,15 +128,15 @@ def reverse_order(query,capture,read,record,amend,catalog,account,terms,packet):
     query("INSERT INTO market_data.observations SELECT catalog_id,"+f"'{point}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,"
         f"source_code,'{tag}','1',role,'final','2020-12-19T15:04:00Z',clock_timestamp(),1.005,NULL "
         f"FROM market_data.observations WHERE(catalog_id,id)=('{catalog}','{packet['originalObservationId']}');")
-    def evidence(suffix,kind):return record('evidence',dict(sourceKey=tag+'_'+suffix,kind=kind,quantity='3',occurredAt='2020-12-19T12:00:00Z' if suffix=='statement' else '2020-12-20T13:00:00Z',
-        expectedRevision=0,evidence='Synthetic original-publication prefix order'))['id']
+    def evidence(suffix,kind):return record('evidence',{'sourceKey': tag+'_'+suffix,'kind': kind,'quantity': '3','occurredAt': '2020-12-19T12:00:00Z' if suffix=='statement' else '2020-12-20T13:00:00Z',
+        'expectedRevision': 0,'evidence': 'Synthetic original-publication prefix order'})['id']
     statement=evidence('statement','operator_statement')
-    claim=record('operator_claim',dict(evidenceId=statement,quantity='3',effectiveAt='2020-12-19T12:00:00Z',dueAt='2020-12-24T12:00:00Z',
-        carrying='currency_curve_v1',settlementMode='cashout_final_price_v1',cashout=dict(source=terms['source_code'],role=terms['role'],
-            observedAt='2020-12-19T15:04:00Z',cashDueAt='2020-12-24T12:00:00Z',rounding=terms['rounding'])),'gas.operator.record')
+    claim=record('operator_claim',{'evidenceId': statement,'quantity': '3','effectiveAt': '2020-12-19T12:00:00Z','dueAt': '2020-12-24T12:00:00Z',
+        'carrying': 'currency_curve_v1','settlementMode': 'cashout_final_price_v1','cashout': {'source': terms['source_code'],'role': terms['role'],
+            'observedAt': '2020-12-19T15:04:00Z','cashDueAt': '2020-12-24T12:00:00Z','rounding': terms['rounding']}},'gas.operator.record')
     document=evidence('determination','cashout_determination')
-    original=[record('operator_settle',dict(positionId=claim['id'],quantity=quantity,ownedAccountId=None,lotId=None,reservationId=None,evidenceId=document,
-        effectiveAt='2020-12-20T13:00:00Z',availableAt=None,sourceObservationId=point),'gas.operator.settle') for quantity in ['1','2']]
+    original=[record('operator_settle',{'positionId': claim['id'],'quantity': quantity,'ownedAccountId': None,'lotId': None,'reservationId': None,'evidenceId': document,
+        'effectiveAt': '2020-12-20T13:00:00Z','availableAt': None,'sourceObservationId': point},'gas.operator.settle') for quantity in ['1','2']]
     ids=[row['id'] for row in original];context=capture();source=read(claim['id'],context);body=_body(source,point)
     for step,quantity in zip(body['claims'][0]['settlements'],['0.75','2.25']):step['quantity']=quantity
     body['claims'][0]['settlements'].reverse()

@@ -7,13 +7,13 @@ def january(base):
     body = deepcopy(base)
     body.update(operationId=str(uuid4()))
     body['physicalSides'][0].update(deliveryFrom='2021-01-01', deliveryTo='2021-02-01')
-    body['swingRights'] = [dict(side='gas', entries=['gas','strike'], holder='us',
-        dailyMinimum='900', dailyMaximum='1100', planningStep='100', limitPeriod='delivery_month',
-        totalMaximum='1005', totalBasis='per_day_v1', changeCount=2, countRule='differs_from_base_v1',
-        planRule='best_plan_on_forwards_v1', deadlineRule='lead_before_first_gas_day_v1', leadHours=6,
-        quantityPolicy='swing_elected_quantity_v1', pricing=dict(model='gas_swing_one_factor_lognormal_v1',
-            dayCount='act_365_fixed_instant_v1', numericalPolicy='swing_trinomial_6h_unit_reference_v2',
-            marksConvention='curve_marks_log_return_held_v1'))]
+    body['swingRights'] = [{'side': 'gas', 'entries': ['gas','strike'], 'holder': 'us',
+        'dailyMinimum': '900', 'dailyMaximum': '1100', 'planningStep': '100', 'limitPeriod': 'delivery_month',
+        'totalMaximum': '1005', 'totalBasis': 'per_day_v1', 'changeCount': 2, 'countRule': 'differs_from_base_v1',
+        'planRule': 'best_plan_on_forwards_v1', 'deadlineRule': 'lead_before_first_gas_day_v1', 'leadHours': 6,
+        'quantityPolicy': 'swing_elected_quantity_v1', 'pricing': {'model': 'gas_swing_one_factor_lognormal_v1',
+            'dayCount': 'act_365_fixed_instant_v1', 'numericalPolicy': 'swing_trinomial_6h_unit_reference_v2',
+            'marksConvention': 'curve_marks_log_return_held_v1'}}]
     return body
 
 
@@ -33,14 +33,14 @@ def booking_fields(client,query,manifest,base):
     print('PASS native named-frame clock mismatch leaves trade count unchanged and a matching command publishes',flush=True)
     session_frames(client,query,manifest,body,booked)
     context={k:body[k] for k in ('snapshotId','convention','knowledgeMode')}
-    draft=client.call('tickets/trade',dict(context=context,tradeId=booked['tradeId'],bindingId=booked['instrumentId'],revision=1))['draft']
+    draft=client.call('tickets/trade',{'context': context,'tradeId': booked['tradeId'],'bindingId': booked['instrumentId'],'revision': 1})['draft']
     for field in ('swing_limit_period','swing_plan_rule','swing_deadline_rule','quantity_policy','swing_model','swing_numerical_policy'):
         invalid=deepcopy(draft)
         if field=='quantity_policy':
             next(side for side in invalid['sides'] if side['code']=='gas')['values'][field]='unsupported'
         else:
             invalid['swingRights'][0][field]='unsupported'
-        refusal=client.call('tickets/preview',dict(context=context,draft=invalid),expected=422)
+        refusal=client.call('tickets/preview',{'context': context,'draft': invalid},expected=422)
         assert (refusal.get('code'),refusal.get('field'))==('swing_model_scope' if field in ('swing_model','swing_numerical_policy') else 'swing_right',field),refusal
         if field=='quantity_policy':
             assert refusal['side']=='gas' and refusal.get('termRow') is None,refusal
@@ -48,18 +48,18 @@ def booking_fields(client,query,manifest,base):
             assert (refusal['termSection'],refusal['termRow'])==('swingRights',0),refusal
     right=body['swingRights'][0]
     for edits,code,field in [
-        (dict(limitPeriod='unsupported'),'swing_right','limitPeriod'),(dict(planRule='unsupported'),'swing_right','planRule'),
-        (dict(deadlineRule='unsupported'),'swing_right','deadlineRule'),
-        (dict(quantityPolicy='swing_elected_delivery_quantity_v1'),'swing_right','quantityPolicy'),
-        (dict(planningStep='0'),'swing_right','planningStep'),(dict(dailyMaximum='950'),'swing_right','dailyMaximum'),
-        (dict(totalMinimum='985'),'swing_right','totalMaximum'),(dict(totalBasis=None),'swing_right','totalBasis'),
-        (dict(changeCount=-1),'swing_right','changeCount'),(dict(countRule=None),'swing_right','countRule'),
-        (dict(totalMaximum='800'),'swing_feasibility','totalMaximum'),
-        (dict(planningStep='0.000000000000000001'),'swing_numerical_scope','numericalPolicy')]:
+        ({'limitPeriod': 'unsupported'},'swing_right','limitPeriod'),({'planRule': 'unsupported'},'swing_right','planRule'),
+        ({'deadlineRule': 'unsupported'},'swing_right','deadlineRule'),
+        ({'quantityPolicy': 'swing_elected_delivery_quantity_v1'},'swing_right','quantityPolicy'),
+        ({'planningStep': '0'},'swing_right','planningStep'),({'dailyMaximum': '950'},'swing_right','dailyMaximum'),
+        ({'totalMinimum': '985'},'swing_right','totalMaximum'),({'totalBasis': None},'swing_right','totalBasis'),
+        ({'changeCount': -1},'swing_right','changeCount'),({'countRule': None},'swing_right','countRule'),
+        ({'totalMaximum': '800'},'swing_feasibility','totalMaximum'),
+        ({'planningStep': '0.000000000000000001'},'swing_numerical_scope','numericalPolicy')]:
         invalid=dict(body,operationId=str(uuid4()),swingRights=[dict(right,**edits)])
         refusal=client.call('gas/composition/book',invalid,expected=422)
         assert (refusal.get('code'),refusal.get('field'))==(code,field),(edits,refusal)
-        fields=dict(field=field)
+        fields={'field': field}
         if code=='swing_numerical_scope':
             fields.update(dimension='candidate visits',limit=100_000_000)
         staged_booking(query,manifest,body,invalid,code,fields=fields)
@@ -128,16 +128,17 @@ def finalized_frame_booking(query,manifest,instrument,native,at,attest,before):
 
 def session_frames(client,query,manifest,body,booked):
     import json
+
     from check_booked_side_programs import runtime_query
     from check_gas_exercise import stage_gas_composition
     cat=manifest['catalogId']
-    from preview_client import PreviewClient,initial_frame
+    from preview_client import PreviewClient, initial_frame
     workspace=client.call('workspace')
     frame=next(f for f in workspace['frames'] if f['id']==body['snapshotId'])
     observation=next(o for o in workspace['observations'] if o['id'] in frame['observationIds'] and o['role']=='daily_settlement')
-    editor=PreviewClient(client.url);editor.bootstrap();editor.call('profile',dict(profile='editor'))
-    corrected=editor.call('corrections',dict(snapshotId=frame['id'],observationId=observation['id'],value=observation['value']))
-    working=client.call('select-observation',dict(snapshotId=frame['id'],observationId=corrected['observationId']))['frame']
+    editor=PreviewClient(client.url);editor.bootstrap();editor.call('profile',{'profile': 'editor'})
+    corrected=editor.call('corrections',{'snapshotId': frame['id'],'observationId': observation['id'],'value': observation['value']})
+    working=client.call('select-observation',{'snapshotId': frame['id'],'observationId': corrected['observationId']})['frame']
     assert working['at']==frame['at'] and working['id']!=frame['id']
     command=dict(body,snapshotId=working['id'],operationId=str(uuid4()))
     assert client.call('gas/composition/book',command)['tradeId']
@@ -174,7 +175,7 @@ def session_frames(client,query,manifest,body,booked):
     assert json.loads(replay.splitlines()[-1])==receipt
     stage_gas_composition(query,manifest,booked['instrumentId'],dict(native,operationId=str(uuid4())),working['at'],refusal='swing_booking_frame')
     assert int(query('SELECT count(*) FROM trading.trades'))==int(before)+1
-    client.call('market/context',dict(effectiveOn='2020-12-18',mode='current',selection='latest_correction'))
+    client.call('market/context',{'effectiveOn': '2020-12-18','mode': 'current','selection': 'latest_correction'})
     try:
         historical=initial_frame(client.call('workspace'),'2020-12-18')
         assert historical['id']!=frame['id']
@@ -182,7 +183,7 @@ def session_frames(client,query,manifest,body,booked):
         assert refused['code']=='historical_read_only'
     finally:
         client.call('market/current',{})
-    live=client.call('market/live',dict(snapshotId=frame['id'],policy='selected_facts_latest_committed_corrections_v1'))
+    live=client.call('market/live',{'snapshotId': frame['id'],'policy': 'selected_facts_latest_committed_corrections_v1'})
     try:
         refused=client.call('gas/composition/book',dict(command,operationId=str(uuid4()),snapshotId=live['frame']['id']),expected=422)
         assert refused['code']=='historical_read_only'
@@ -193,6 +194,7 @@ def session_frames(client,query,manifest,body,booked):
 
 def signed_parcel(client,query,manifest,context,base):
     import json
+
     from check_booked_side_programs import runtime_query
     from check_gas_exercise import stage_gas_composition
     body=january(base)
@@ -206,14 +208,14 @@ def signed_parcel(client,query,manifest,context,base):
     for trade in (receipt,native):
         ids={k:trade[k] for k in ('tradeId','instrumentId')}
         day='2021-01-15'
-        command=dict(**ids,operationId=str(uuid4()),expectedRevision=1,right=0,expectedHeads=[dict(day=day,revisionId=None)],
-            elections=[dict(day=day,quantity='2.5',exercisingParty='us',submittedAt='2020-12-18T16:00:00Z',
-                effectiveAt='2020-12-18T16:00:00Z',evidence='Synthetic five-sixths parcel')])
+        command=dict(**ids,operationId=str(uuid4()),expectedRevision=1,right=0,expectedHeads=[{'day': day,'revisionId': None}],
+            elections=[{'day': day,'quantity': '2.5','exercisingParty': 'us','submittedAt': '2020-12-18T16:00:00Z',
+                'effectiveAt': '2020-12-18T16:00:00Z','evidence': 'Synthetic five-sixths parcel'}])
         if trade is native:
             stored=runtime_query(query,manifest,f"SELECT security.record_gas_swing_elections('{manifest['catalogId']}','{json.dumps(command)}'::jsonb,'2020-12-18T16:00:00Z');")
             assert json.loads(stored.splitlines()[-1])['elections'][0]['quantity']=='2.5'
         else:client.call('gas/swing/record',dict(context=context,**command))
-        value=client.call('gas/composition/editor',dict(context=context,tradeId=ids['tradeId']))['valuation']
+        value=client.call('gas/composition/editor',{'context': context,'tradeId': ids['tradeId']})['valuation']
         assert [member['presentValue'] for member in value['sides']]==['7.75','-10'] and value['presentValue']=='-2.25',value
     print('PASS HTTP and native election of 5/6 of B3: exact 7.75 physical, -10 fixed, signed held PV -2.25',flush=True)
 
@@ -224,10 +226,10 @@ def january_http(client, context, base):
     ids = {key:binding[key] for key in ('tradeId','instrumentId')}
     read = lambda: client.call('gas/swing/read', dict(context=context,**ids))
     def heads():
-        return [dict(day=h['day'], revisionId=h['revisionId']) for h in read()['heads']]
+        return [{'day': h['day'], 'revisionId': h['revisionId']} for h in read()['heads']]
     def election(day, quantity):
-        return dict(day=day, quantity=quantity, exercisingParty='us', evidence='Synthetic January acceptance',
-                    submittedAt='2020-12-17T16:00:00Z', effectiveAt='2020-12-17T16:00:00Z')
+        return {'day': day, 'quantity': quantity, 'exercisingParty': 'us', 'evidence': 'Synthetic January acceptance',
+                    'submittedAt': '2020-12-17T16:00:00Z', 'effectiveAt': '2020-12-17T16:00:00Z'}
     def command(rows):
         return dict(context=context, **ids, expectedRevision=1, operationId=str(uuid4()), right=0,
                     expectedHeads=heads(), elections=rows)
@@ -236,8 +238,8 @@ def january_http(client, context, base):
     assert client.call('gas/swing/record',first)==receipt
     assert [e['quantity'] for e in read()['elections']]==['1050']
     before = heads()
-    for edits,field in [(dict(quantity='1100.001'),'quantity'),(dict(exercisingParty='counterparty'),'exercisingParty'),
-                        (dict(evidence='  '),'evidence'),(dict(submittedAt='2020-12-18T00:00:00Z'),'effectiveAt')]:
+    for edits,field in [({'quantity': '1100.001'},'quantity'),({'exercisingParty': 'counterparty'},'exercisingParty'),
+                        ({'evidence': '  '},'evidence'),({'submittedAt': '2020-12-18T00:00:00Z'},'effectiveAt')]:
         invalid=command([dict(election('2021-01-04','1000'),**edits)])
         failed=client.call('gas/swing/record',invalid,expected=422)
         assert (failed['code'],failed['field'],failed['termRow'])==('swing_election',field,3),failed
@@ -246,7 +248,7 @@ def january_http(client, context, base):
     stale = dict(excess,operationId=str(uuid4()),expectedHeads=first['expectedHeads'],elections=[election('2021-01-04','1000')])
     assert client.call('gas/swing/record',stale,expected=409)['code']=='swing_election_conflict'
     assert heads()==before
-    ticket = client.call('tickets/trade',dict(context=context,tradeId=ids['tradeId'],bindingId=ids['instrumentId'],revision=1))
+    ticket = client.call('tickets/trade',{'context': context,'tradeId': ids['tradeId'],'bindingId': ids['instrumentId'],'revision': 1})
     period, = ticket['actions']['recordSwing']['periods']
     assert (period['appliedUpper'],period['remainingUpper'],period['remainingMaximum'])==('31155','30105','30100')
     remaining = command([election(h['day'],'1000') for h in before[1:]])
@@ -257,6 +259,7 @@ def january_http(client, context, base):
 
 def january_native(client, query, manifest, context, base):
     import json
+
     from check_booked_side_programs import runtime_query
     from check_gas_exercise import stage_gas_composition
     body = january(base)
@@ -272,10 +275,10 @@ def january_native(client, query, manifest, context, base):
         SELECT security.use_trading_context('{cat}','{at}');SELECT security.read_gas_swing_elections('{cat}','{ids['tradeId']}','{ids['instrumentId']}')"""
         return json.loads(runtime_query(query,manifest,sql+';').splitlines()[-1])
     def command(elections):
-        heads = [dict(day=h['day'], revisionId=h['revisionId']) for h in read()['heads']]
+        heads = [{'day': h['day'], 'revisionId': h['revisionId']} for h in read()['heads']]
         return dict(**ids,expectedRevision=1,operationId=str(uuid4()),right=0,expectedHeads=heads,
-                    elections=[dict(day=d,quantity=q,exercisingParty='us',submittedAt='2020-12-17T16:00:00Z',
-                    effectiveAt='2020-12-17T16:00:00Z',evidence='Synthetic native acceptance') for d,q in elections])
+                    elections=[{'day': d,'quantity': q,'exercisingParty': 'us','submittedAt': '2020-12-17T16:00:00Z',
+                    'effectiveAt': '2020-12-17T16:00:00Z','evidence': 'Synthetic native acceptance'} for d,q in elections])
     def record(command):
         wire=json.dumps(command).replace("'","''")
         return json.loads(runtime_query(query,manifest,f"SELECT security.record_gas_swing_elections('{cat}','{wire}'::jsonb,'{at}');").splitlines()[-1])
@@ -283,7 +286,7 @@ def january_native(client, query, manifest, context, base):
     assert record(first)==record(first)
     before=read()
     assert [e['quantity'] for e in before['elections']]==['1050']
-    ticket=client.call('tickets/trade',dict(context=context,tradeId=ids['tradeId'],bindingId=ids['instrumentId'],revision=1))
+    ticket=client.call('tickets/trade',{'context': context,'tradeId': ids['tradeId'],'bindingId': ids['instrumentId'],'revision': 1})
     period,=ticket['actions']['recordSwing']['periods']
     assert (period['appliedUpper'],period['remainingUpper'],period['remainingMaximum'])==('31155','30105','30100')
     for test,error in [(command([('2021-01-02','1100'),('2021-01-03','1100')]),'swing_feasibility'),
@@ -300,6 +303,7 @@ def january_native(client, query, manifest, context, base):
 
 def earned_cash_and_amendment(client, query, manifest, context, base):
     import json
+
     from check_booked_side_programs import runtime_query
     from preview_fixture import CURRENCY
     trade=client.call('gas/composition/book',january(base))
@@ -308,9 +312,9 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     at='2021-01-05T12:00:00Z'
     paid='2021-01-04T12:00:00Z'
     def payment(amount='-1',when=paid):
-        return dict(operationId=str(uuid4()),tradeId=ids['tradeId'],expectedRevision=1,slot=1,
-                    businessKey='synthetic-january-cash',paidAt=when,currency=CURRENCY,amount=amount,
-                    allocations=[dict(occurrence=0,amount=amount)])
+        return {'operationId': str(uuid4()),'tradeId': ids['tradeId'],'expectedRevision': 1,'slot': 1,
+                    'businessKey': 'synthetic-january-cash','paidAt': when,'currency': CURRENCY,'amount': amount,
+                    'allocations': [{'occurrence': 0,'amount': amount}]}
     def submit(p):
         from check_booked_side_programs import capture_context
         capture_context(query,manifest,'2021-01-05')
@@ -326,9 +330,9 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
     def elect(q):
         heads=client.call('gas/swing/read',dict(context=context,**ids))['heads']
         client.call('gas/swing/record',dict(context=context,**ids,expectedRevision=1,operationId=str(uuid4()),right=0,
-            expectedHeads=[dict(day=h['day'],revisionId=h['revisionId']) for h in heads],
-            elections=[dict(day='2021-01-02',quantity=q,exercisingParty='us',evidence='Synthetic earned cash',
-                submittedAt='2020-12-18T16:00:00Z',effectiveAt='2020-12-18T16:00:00Z')]))
+            expectedHeads=[{'day': h['day'],'revisionId': h['revisionId']} for h in heads],
+            elections=[{'day': '2021-01-02','quantity': q,'exercisingParty': 'us','evidence': 'Synthetic earned cash',
+                'submittedAt': '2020-12-18T16:00:00Z','effectiveAt': '2020-12-18T16:00:00Z'}]))
     elect('1000')
     refused(payment(when='2021-01-02T12:00:00Z'))
     accepted=submit(draft)
@@ -352,8 +356,8 @@ def earned_cash_and_amendment(client, query, manifest, context, base):
 
 
 def long_transport(client, context, base, book_native):
-    from datetime import date,timedelta
     import json
+    from datetime import date, timedelta
     for days in (365,1200):
         body=january(base)
         source=body['physicalSides'][0]
@@ -384,10 +388,10 @@ def long_transport(client, context, base, book_native):
         evidence='測'*499+'🌱'
         def command(rows,view):
             return dict(context=context,**ids,right=0,expectedRevision=1,operationId=str(uuid4()),
-                expectedHeads=[dict(day=h['day'],revisionId=h['revisionId']) for h in view['heads']],elections=rows)
+                expectedHeads=[{'day': h['day'],'revisionId': h['revisionId']} for h in view['heads']],elections=rows)
         def row(index,proof):
-            return dict(day=dates[index],exercisingParty='us',submittedAt='2020-12-17T16:00:00Z',
-                effectiveAt='2020-12-17T16:00:00Z',evidence=proof,quantity=f'1000.{index+1:04d}' if days==365 else '1000')
+            return {'day': dates[index],'exercisingParty': 'us','submittedAt': '2020-12-17T16:00:00Z',
+                'effectiveAt': '2020-12-17T16:00:00Z','evidence': proof,'quantity': f'1000.{index+1:04d}' if days==365 else '1000'}
         def send(draft):
             raw=json.dumps(draft,ensure_ascii=False,separators=(',',':')).encode('utf8')
             return client.call('gas/swing/record',raw),len(raw)

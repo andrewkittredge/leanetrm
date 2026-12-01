@@ -1,11 +1,11 @@
 """Product selection over captured prices, using real 2020 PJM dates and masks."""
 
-from price_publication_fixture import index_binding
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from exact_values import fraction, instant
+from price_publication_fixture import index_binding
 
 
 def run_checks(client, query, manifest, capture, collector):
@@ -19,14 +19,14 @@ def run_checks(client, query, manifest, capture, collector):
     definition['name'] = 'PJM 2020 captured product check'
     definition['calendar'] = next(c['reference'] for c in catalog['calendars'] if c['reference']['code'] == 'pjm_2020_nerc')
     definition['indices'] = [index_binding(index, symbol='CAPTURED_2020', statistic='hourly_total_lmp')]
-    client.call('price-publications/save', dict(requestId=str(uuid4()), snapshotId=capture['snapshotId'], expectedVersion=0, definition=definition))
-    publish('pjm', '2020-12-18', datetime(2020, 12, 18, 5, tzinfo=timezone.utc), 24, 60, ['20'] * 24, 1)
-    publish('pjm', '2020-12-19', datetime(2020, 12, 19, 5, tzinfo=timezone.utc), 24, 60, ['40'] * 24, 1)
-    christmas = publish('pjm', '2020-12-25', datetime(2020, 12, 25, 5, tzinfo=timezone.utc), 24, 60, ['-5'] * 24, 1)
-    scoped = capture | dict(publication=definition['key'], indexCode=index['key']['code'], fromDate='2020-12-18', throughDate='2020-12-19', knownAt=christmas['knownAt'])
+    client.call('price-publications/save', {'requestId': str(uuid4()), 'snapshotId': capture['snapshotId'], 'expectedVersion': 0, 'definition': definition})
+    publish('pjm', '2020-12-18', datetime(2020, 12, 18, 5, tzinfo=UTC), 24, 60, ['20'] * 24, 1)
+    publish('pjm', '2020-12-19', datetime(2020, 12, 19, 5, tzinfo=UTC), 24, 60, ['40'] * 24, 1)
+    christmas = publish('pjm', '2020-12-25', datetime(2020, 12, 25, 5, tzinfo=UTC), 24, 60, ['-5'] * 24, 1)
+    scoped = capture | {'publication': definition['key'], 'indexCode': index['key']['code'], 'fromDate': '2020-12-18', 'throughDate': '2020-12-19', 'knownAt': christmas['knownAt']}
     products = client.call('price-publications/power/products?snapshotId=' + capture['snapshotId'])
     pjm = next(p for p in products['products'] if p['code'] == 'pjm')
-    request = dict(capture=scoped, product=pjm['code'], productVersion=pjm['version'], block='off', averaging='duration_weighted_price_mean_v1')
+    request = {'capture': scoped, 'product': pjm['code'], 'productVersion': pjm['version'], 'block': 'off', 'averaging': 'duration_weighted_price_mean_v1'}
     before = query('SELECT (SELECT count(*) FROM power_data.prices),(SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM market_data.price_publication_releases);')
     client.call('profile', {'profile': 'viewer'})
     response = client.call('price-publications/power/product-preview', request)
@@ -35,8 +35,8 @@ def run_checks(client, query, manifest, capture, collector):
     assert response['capture']['contractuallyFinal'] is False and response['calendar']['code'] == 'pjm_2020_nerc'
     assert response['calendar']['holidays'] == []
     assert response['product']['code'] == 'pjm' and response['product']['version'] == pjm['version']
-    expected = [datetime(2020, 12, 18, 5, tzinfo=timezone.utc) + timedelta(hours=n) for n in range(7)]
-    expected += [datetime(2020, 12, 19, 4, tzinfo=timezone.utc) + timedelta(hours=n) for n in range(25)]
+    expected = [datetime(2020, 12, 18, 5, tzinfo=UTC) + timedelta(hours=n) for n in range(7)]
+    expected += [datetime(2020, 12, 19, 4, tzinfo=UTC) + timedelta(hours=n) for n in range(25)]
     assert [instant(at) for at in response['selectedStarts']] == expected
     christmas_request = deepcopy(request)
     christmas_request['capture'].update(fromDate='2020-12-25', throughDate='2020-12-25')
@@ -47,10 +47,10 @@ def run_checks(client, query, manifest, capture, collector):
     assert no_peak['expectedIntervals'] == 0 and no_peak['average'] is None and no_peak['state'] == 'outside_product'
     incomplete = client.call('price-publications/power/product-preview', request | {'capture': scoped | {'throughDate': '2020-12-20'}})
     assert incomplete['missingIntervals'] == 24 and incomplete['average'] is None and not incomplete['complete']
-    changed = publish('pjm', '2020-12-18', datetime(2020, 12, 18, 5, tzinfo=timezone.utc), 24, 60, ['24'] * 24, 2)
+    changed = publish('pjm', '2020-12-18', datetime(2020, 12, 18, 5, tzinfo=UTC), 24, 60, ['24'] * 24, 2)
     assert fraction(client.call('price-publications/power/product-preview', request)['average']) == 35
     assert fraction(client.call('price-publications/power/product-preview', request | {'capture': scoped | {'knownAt': changed['knownAt']}})['average']) == 36
-    for change in [dict(averaging='invented'), dict(block='invented'), dict(product='missing')]:
+    for change in [{'averaging': 'invented'}, {'block': 'invented'}, {'product': 'missing'}]:
         client.call('price-publications/power/product-preview', request | change, expected=422)
     client.call('price-publications/power/product-preview', request | {'productVersion': 999}, expected=409)
     client.call('price-publications/power/product-preview', request | {'capture': scoped | {'fromDate': '2021-01-01', 'throughDate': '2021-01-01'}}, expected=422)
@@ -62,7 +62,7 @@ def run_checks(client, query, manifest, capture, collector):
     # but its eight excluded hours are absent. This is selected-product coverage,
     # not the separate delivery-cash consumer's full-native-day admission.
     batch = str(uuid4())
-    start = datetime(2020, 12, 21, 12, tzinfo=timezone.utc)
+    start = datetime(2020, 12, 21, 12, tzinfo=UTC)
     values = ','.join(f"('{batch}','{scoped['sourceId']}','{(start + timedelta(hours=n)).isoformat()}',"
                       f"'{(start + timedelta(hours=n + 1)).isoformat()}',0,1,'{manifest['catalogId']}')" for n in range(16))
     query(f"""BEGIN;

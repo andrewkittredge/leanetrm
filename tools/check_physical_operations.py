@@ -1,12 +1,12 @@
 """Metadata-only physical selection must not erase an authorized held instrument."""
 def directory_checks(client, context, query, expected_trade, manifest):
-    request=dict(context={**context,'convention':'trading_workspace_v1'},bookIds=[],portfolioIds=[],offset=0,limit=64)
+    request={'context': {**context,'convention':'trading_workspace_v1'},'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 64}
     directory=client.call('physical/operations/directory',request)
     assert any(p['tradeId']==expected_trade for p in directory['positions'])
     assert all(p['instrumentType'] in ('physical_gas','physical_crude','physical_lng') for p in directory['positions'])
     assert all(not any(k in p for k in ('presentValue','mark','executionPnl')) for p in directory['positions'])
     selected=next(p for p in directory['positions'] if p['tradeId']==expected_trade)
-    details=client.call('trading/gas',dict(context=request['context'],tradeId=selected['tradeId'],bindingId=selected['bindingId'],revision=selected['revision'],instrumentType='physical_gas'))
+    details=client.call('trading/gas',{'context': request['context'],'tradeId': selected['tradeId'],'bindingId': selected['bindingId'],'revision': selected['revision'],'instrumentType': 'physical_gas'})
     # Native decimal terms cross the presentation boundary as exact text, including
     # quantities whose significant digits exceed the browser number format.
     for name in ('quantity','fixed_price','usage_fee'):
@@ -14,7 +14,7 @@ def directory_checks(client, context, query, expected_trade, manifest):
     for term in details['components']:
         for name in ('independent_quantity','fraction','price'):
             assert term[name] is None or isinstance(term[name],str),name
-    quantities=client.call('gas/quantities/read',dict(context={**context,'convention':'physical_gas_fixed_quantity_v4'},tradeId=selected['tradeId'],selectionPolicy='operational_projection_v1',includeHistory=False))
+    quantities=client.call('gas/quantities/read',{'context': {**context,'convention':'physical_gas_fixed_quantity_v4'},'tradeId': selected['tradeId'],'selectionPolicy': 'operational_projection_v1','includeHistory': False})
     delivery=quantities['delivery']
     assert delivery['tradeId']==selected['tradeId'] and delivery['bindingId']==selected['bindingId'] and delivery['revision']==selected['revision']
     assert len(delivery['rows'])==len(quantities['rows'])
@@ -28,7 +28,7 @@ def directory_checks(client, context, query, expected_trade, manifest):
     retained={**request,'context':{**request['context'],'knowledgeMode':'retained','contextId':directory['context']['contextId']}}
     assert client.call('physical/operations/directory',retained)['positions']==directory['positions']
     from check_physical_delivery_authority import check
-    check(client,'gas/quantities/read',dict(context={**context,'convention':'physical_gas_fixed_quantity_v4'},tradeId=selected['tradeId'],selectionPolicy='operational_projection_v1',includeHistory=False),query,manifest)
+    check(client,'gas/quantities/read',{'context': {**context,'convention':'physical_gas_fixed_quantity_v4'},'tradeId': selected['tradeId'],'selectionPolicy': 'operational_projection_v1','includeHistory': False},query,manifest)
     # Reproduce a source join disappearing while ordinary trade/source permissions
     # remain: an inventory check must refuse instead of returning an empty directory.
     query('CREATE POLICY physical_ops_hide_gas_metadata ON trading.gas_instruments AS RESTRICTIVE FOR SELECT TO openetrm_runtime USING(false);')
@@ -63,7 +63,7 @@ def contract_delivery_checks(client, path, request, quantity, start, end, capabi
     row=view['rows'][0]
     assert row['contractual']==quantity and row['selected']==quantity
     assert row['selectedTrack']=='contractual' and row['sourceStatus']=='contractual' and row['heads']==[]
-    instant=lambda value:datetime.fromisoformat(value.replace('Z','+00:00'))
+    instant=lambda value:datetime.fromisoformat(value)
     assert instant(row['start'])==instant(start) and instant(row['end'])==instant(end)
     assert row['origin']['slot']==0 and row['origin']['cell']==0 and row['origin']['obligationId'] is None
     assert all(row['origin'][key] for key in ('sideId','scheduleId','programDigest','root'))
@@ -89,16 +89,16 @@ def mixed_directory_checks(client, query):
     """A mixed book keeps every holding, but this delivery page lists only its native consumers."""
     from preview_client import initial_frame
     from preview_fixture import gas_purchase
-    context = dict(snapshotId=initial_frame(client.call('workspace'), '2020-12-18')['id'],
-                   convention='physical_gas_fixed_quantity_v4', knowledgeMode='current')
+    context = {'snapshotId': initial_frame(client.call('workspace'), '2020-12-18')['id'],
+                   'convention': 'physical_gas_fixed_quantity_v4', 'knowledgeMode': 'current'}
     catalog = client.call('gas/catalog', context)
     booked = []
     for quantity in ('1234', '2345'):
         command = gas_purchase(context, catalog)
         command['physicalSides'][0]['quantity'] = quantity
         booked.append(client.call('gas/composition/book', command))
-    request = dict(context={**context, 'convention':'trading_workspace_v1'},
-                   bookIds=[], portfolioIds=[], offset=0, limit=64)
+    request = {'context': {**context, 'convention':'trading_workspace_v1'},
+                   'bookIds': [], 'portfolioIds': [], 'offset': 0, 'limit': 64}
     all_facts = client.call('trading/positions', request)
     assert all_facts['nextOffset'] is None
     assert {'operating_right', 'rec_forward', 'heat_rate_call', 'gas_storage'} <= {

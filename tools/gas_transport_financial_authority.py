@@ -4,9 +4,9 @@ import os
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from authority_wait import lock_holder
 from uuid import uuid4
 
+from authority_wait import lock_holder
 from gas_transport_financial_fixture import literal
 
 
@@ -33,8 +33,8 @@ def entry_authority(f):
     for missing in (False, True):
         context = f.capture(day=f.valuation_at[:10])
         temporary, first, successor = (str(uuid4()) for _ in range(3))
-        packet = dict(host=str(directory), manifest=f.manifest, mode='entry-authority', profile='trader', contextId=context,
-            at=f.valuation_at, businessDate=f.valuation_at[:10], entitlementId=f.entitlement, holdSeconds=6)
+        packet = {'host': str(directory), 'manifest': f.manifest, 'mode': 'entry-authority', 'profile': 'trader', 'contextId': context,
+            'at': f.valuation_at, 'businessDate': f.valuation_at[:10], 'entitlementId': f.entitlement, 'holdSeconds': 6}
         path = directory / ('financial-entry-missing.json' if missing else 'financial-entry-expired.json')
         path.write_text(json.dumps(packet))
         path.chmod(0o600)
@@ -46,7 +46,7 @@ def entry_authority(f):
         epoch, publications = f.query('SELECT generation FROM security.epoch;'), _publication_heads(f)
         try:
             result = subprocess.run([os.environ['DOTNET'], str(f._financial_checks / 'OpenEtrm.Api.Checks.dll'),
-                '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=30)
+                '--gas-transport-financial-native', str(path)], cwd=root, capture_output=True, text=True, timeout=30, check=False)
             detail = result.stdout + result.stderr
             assert result.returncode != 0 and 'FINANCIAL_ENTRY_READ_SUCCEEDED' not in detail, 'Financial source resolution promoted a successor GasOps grant.\n' + detail
             if missing:
@@ -131,7 +131,7 @@ def authority(f, trade, rejected):
             # The lock is kept until the operation has waited for it, under its first grant if it has one, and the
             # successor is active. A write or capacity choice without entry authority is refused before the scope, by
             # the product's entry check: its lock is timed and must still be held when the refusal returns.
-            temporary, first, successor = ids = [str(uuid4()) for _ in range(3)]
+            _temporary, first, successor = ids = [str(uuid4()) for _ in range(3)]
             scope = f'LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE'
             waits = mode not in ('record_missing', 'capacity_missing')
             blocker = pool.submit(q, lock_holder('synthetic_financial_scope_wait', scope,

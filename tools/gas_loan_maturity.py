@@ -19,9 +19,9 @@ def checks(query,manifest,state):
     policy=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.loan.repay') ORDER BY revision DESC LIMIT 1;")
     assert policy
     def repay(loan,lot,key,quantity):
-        evidence=record('evidence',dict(sourceKey=key,kind='loan_return',quantity=quantity,occurredAt=at,
-            evidence='Synthetic explicit full performance of surviving loan principal',expectedRevision=0))['id']
-        return record('repay',dict(loanId=loan,lotId=lot,evidenceId=evidence,quantity=quantity,reservationId=None,effectiveAt=at),policy)
+        evidence=record('evidence',{'sourceKey': key,'kind': 'loan_return','quantity': quantity,'occurredAt': at,
+            'evidence': 'Synthetic explicit full performance of surviving loan principal','expectedRevision': 0})['id']
+        return record('repay',{'loanId': loan,'lotId': lot,'evidenceId': evidence,'quantity': quantity,'reservationId': None,'effectiveAt': at},policy)
     # .375 gross minus the existing .25 external-stock repayment leaves exactly
     # .125 debt and .125 received stock after the separate .25 dispatch.
     repayment=repay(state['loan']['id'],state['loan']['stockId'],'synthetic_matured_loan_return','0.125')
@@ -44,5 +44,5 @@ def checks(query,manifest,state):
     assert not held['positions'] and len(held['fees'])==1 and not held['deliveryCash']
     assert Decimal(held['fees'][0]['amount'])==Decimal('-.10')
     print('PASS fully performed positive-gross loans leave no quantity, while exact original fixed fee and bank rows survive',flush=True)
-    return dict(contextId=context,at=at,loanId=state['loan']['id'],stockId=state['loan']['stockId'],returnId=state['loan']['returnId'],
-        bookId=state['book'],repaymentId=repayment['id'],expectedPv='-0.05',economicSession='synthetic_gas_economic')
+    return {'contextId': context,'at': at,'loanId': state['loan']['id'],'stockId': state['loan']['stockId'],'returnId': state['loan']['returnId'],
+        'bookId': state['book'],'repaymentId': repayment['id'],'expectedPv': '-0.05','economicSession': 'synthetic_gas_economic'}

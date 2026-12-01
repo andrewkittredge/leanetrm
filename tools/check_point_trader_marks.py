@@ -4,7 +4,8 @@ import os
 from uuid import uuid4
 
 from check_reference_editing import main
-from point_trader_mark_fixture import PointTraderMarkFixture, fixture, literal
+from gas_park_loan_fixture import fixture
+from point_trader_mark_fixture import PointTraderMarkFixture, literal
 
 
 def rejected(work, code):

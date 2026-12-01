@@ -5,9 +5,18 @@ turns the check writes as the database owner at chosen past instants, since a ca
 synthetic preview only."""
 import json
 from concurrent.futures import ThreadPoolExecutor
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from uuid import uuid4
-from assistant_context import ISSUER, Contexts, check_guard, expect, holding, state, waiting
+
+from assistant_context import (
+    ISSUER,
+    Contexts,
+    check_guard,
+    expect,
+    holding,
+    state,
+    waiting,
+)
 from assistant_fixture import AGENTS, MODELS, PROVIDERS, Fixture
 from check_model_versions import command as model_command
 from check_provider_tests import usage

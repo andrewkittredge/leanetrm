@@ -1,11 +1,12 @@
 """Owned full-reference comparisons, consent custody and complete measured work."""
-from copy import deepcopy
-from uuid import uuid4
 import json
 import os
 import platform
 import statistics
 import time
+from copy import deepcopy
+from uuid import uuid4
+
 from native_read_transport import select_owned_inputs
 from preview_fixture import futures_brokers
 
@@ -125,8 +126,8 @@ def run_checks(c,profile,request,reference,query,manifest,run_worker):
 
 def option_checks(url,manifest,run_worker):
     """Exact zero-error policy on a nonlinear option must refuse unless opted in."""
-    from preview_client import PreviewClient
     from check_futures_option_lifecycle import side_lots
+    from preview_client import PreviewClient
     base=PreviewClient(url);base.bootstrap()
     c=PreviewClient(url,'exchange');c.opener=base.opener;c.bootstrap();c.call('profile',{'profile':'trader'})
     frames=c.call('workspace')['frames']

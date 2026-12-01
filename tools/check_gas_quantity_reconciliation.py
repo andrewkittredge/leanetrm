@@ -1,12 +1,17 @@
 """Explicit same-instant physical quantity amendments on disposable PostgreSQL."""
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
-from datetime import datetime, timezone
 
+from check_gas_physical_known import checks as known_checks
+from check_gas_physical_known import fixture
+from check_gas_physical_known import upgrade_checks as known_upgrade_checks
+from check_gas_quantity_reconciliation_cases import checks as allocation_checks
+from check_gas_quantity_reconciliation_cases import (
+    upgrade_checks as quantity_upgrade_checks,
+)
 from check_reference_editing import main
-from check_gas_physical_known import checks as known_checks, upgrade_checks as known_upgrade_checks, fixture
-from check_gas_quantity_reconciliation_cases import checks as allocation_checks, upgrade_checks as quantity_upgrade_checks
 
 
 def upgrade_checks(query, migration):
@@ -37,13 +42,13 @@ def checks(query, manifest):
         f"SELECT security.read_gas_futures_reconciliation('{catalog}','{source['position_id']}','{source['id']}','{context}','2026-11-06T16:00:00Z')::text;"))
     assert current['performance']['revision']==1 and current['performance']['id']==source['id']
     policy=str(uuid4())
-    call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policy,expectedRevision=0,action='gas.futures.reconcile_quantity',mode='manual',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
+    call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policy,'expectedRevision': 0,'action': 'gas.futures.reconcile_quantity','mode': 'manual','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
     at='2026-11-06T16:00:00Z'
     call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','bind_policy','{source['account_id']}',"
-        f"{literal(dict(action='gas.futures.reconcile_quantity',policyId=policy,policyRevision=1,effectiveAt='2026-10-01T00:00:00Z'))},'{at}','{capture()}',NULL,NULL,false);")
-    occurred=datetime.fromisoformat(source['performed_at']).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+        f"{literal({'action': 'gas.futures.reconcile_quantity','policyId': policy,'policyRevision': 1,'effectiveAt': '2026-10-01T00:00:00Z'})},'{at}','{capture()}',NULL,NULL,false);")
+    occurred=datetime.fromisoformat(source['performed_at']).astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
     amended=json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{source['account_id']}',"
-        f"{literal(dict(sourceKey=source['source_key'],kind='title_receipt',quantity='0',occurredAt=occurred,evidence='Synthetic retracted title evidence',expectedRevision=source['evidence_revision']))},'{at}','{capture()}',NULL,NULL,false)::text;"))
+        f"{literal({'sourceKey': source['source_key'],'kind': 'title_receipt','quantity': '0','occurredAt': occurred,'evidence': 'Synthetic retracted title evidence','expectedRevision': source['evidence_revision']})},'{at}','{capture()}',NULL,NULL,false)::text;"))
     performances=json.loads(query(f"SELECT jsonb_agg(to_jsonb(p) ORDER BY p.performed_at,convert_to(p.business_reference,'UTF8')) FROM trading.gas_futures_delivery_performances p WHERE(catalog_id,position_id)=('{catalog}','{source['position_id']}');"))
     run=json.loads(query(f"SELECT to_jsonb(r) FROM trading.gas_futures_delivery_principal_runs r WHERE(catalog_id,position_id)=('{catalog}','{source['position_id']}') ORDER BY revision DESC LIMIT 1;"))
     previous=json.loads(query(f"SELECT jsonb_object_agg(performance_id,to_jsonb(d)) FROM trading.gas_futures_delivery_principal_determinations d WHERE(catalog_id,position_id,run_revision)=('{catalog}','{source['position_id']}',{run['revision']});"))
@@ -55,12 +60,12 @@ def checks(query, manifest):
     for performance in performances:
         retained+=performance['id']!=source['id']
         total=Decimal(rounded[retained]);contribution=total-prior_total;prior=previous[performance['id']]
-        steps.append(dict(performanceId=performance['id'],previousDeterminationId=prior['id'],cumulativeQuantity=str(Decimal('.25')*retained),
-            exactTotal=exact[retained],roundedTotal=str(total),contribution=str(contribution),adjustment=str(contribution-Decimal(str(prior['contribution'])))))
+        steps.append({'performanceId': performance['id'],'previousDeterminationId': prior['id'],'cumulativeQuantity': str(Decimal('.25')*retained),
+            'exactTotal': exact[retained],'roundedTotal': str(total),'contribution': str(contribution),'adjustment': str(contribution-Decimal(str(prior['contribution'])))})
         prior_total=total
     assert retained==3 and sum(Decimal(s['adjustment']) for s in steps)==Decimal('1.51')
-    continuation=dict(implementation='gas_futures_delivery_continuation_v1',positionId=source['position_id'],expectedVersion=run['revision'],finalOccurrenceId=link['final_occurrence_id'],sourceObservationId=link['source'],steps=steps)
-    selection=dict(positionId=source['position_id'],performanceId=source['id'],expectedRevision=1,expectedPrincipalVersion=run['revision'],quantity='0',retracted=True,titleEvidenceId=amended['id'],supply=[],sourceAllocation='preserve_unallocated_source_quantity_v1',evidence='Synthetic observed title retraction')
+    continuation={'implementation': 'gas_futures_delivery_continuation_v1','positionId': source['position_id'],'expectedVersion': run['revision'],'finalOccurrenceId': link['final_occurrence_id'],'sourceObservationId': link['source'],'steps': steps}
+    selection={'positionId': source['position_id'],'performanceId': source['id'],'expectedRevision': 1,'expectedPrincipalVersion': run['revision'],'quantity': '0','retracted': True,'titleEvidenceId': amended['id'],'supply': [],'sourceAllocation': 'preserve_unallocated_source_quantity_v1','evidence': 'Synthetic observed title retraction'}
     request=str(uuid4());selected_context=capture()
     payment_hash=query(f"SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY id),'[]')::text) FROM trading.gas_futures_delivery_payments p WHERE catalog_id='{catalog}';")
     command=f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{request}','{source['position_id']}',{literal(selection)},'{at}','{selected_context}','{policy}',1,false,{literal(continuation)})::text;"
@@ -87,7 +92,7 @@ def checks(query, manifest):
     # A new source document is an explicit reinstatement. Reusing the old
     # positive document above acknowledged history without rewinding state.
     restored_evidence=json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{source['account_id']}',"
-        f"{literal(dict(sourceKey=source['source_key'],kind='title_receipt',quantity='0.25',occurredAt=occurred,evidence='Synthetic source revision explicitly reinstating title',expectedRevision=2))},'{at}','{capture()}',NULL,NULL,false)::text;"))
+        f"{literal({'sourceKey': source['source_key'],'kind': 'title_receipt','quantity': '0.25','occurredAt': occurred,'evidence': 'Synthetic source revision explicitly reinstating title','expectedRevision': 2})},'{at}','{capture()}',NULL,NULL,false)::text;"))
     def plan_for(quantities):
         latest=json.loads(query(f"SELECT to_jsonb(r) FROM trading.gas_futures_delivery_principal_runs r WHERE(catalog_id,position_id)=('{catalog}','{source['position_id']}') ORDER BY revision DESC LIMIT 1;"))
         prior=json.loads(query(f"SELECT jsonb_object_agg(performance_id,to_jsonb(d)) FROM trading.gas_futures_delivery_principal_determinations d WHERE(catalog_id,position_id,run_revision)=('{catalog}','{source['position_id']}',{latest['revision']});"))
@@ -96,8 +101,8 @@ def checks(query, manifest):
         for performance in performances:
             count+=quantities[performance['id']]
             total=Decimal(totals[count]);contribution=total-previous_total;previous=prior[performance['id']]
-            values.append(dict(performanceId=performance['id'],previousDeterminationId=previous['id'],cumulativeQuantity=str(Decimal('.25')*count),exactTotal=exact_totals[count],
-                roundedTotal=str(total),contribution=str(contribution),adjustment=str(contribution-Decimal(str(previous['contribution'])))))
+            values.append({'performanceId': performance['id'],'previousDeterminationId': previous['id'],'cumulativeQuantity': str(Decimal('.25')*count),'exactTotal': exact_totals[count],
+                'roundedTotal': str(total),'contribution': str(contribution),'adjustment': str(contribution-Decimal(str(previous['contribution'])))})
             previous_total=total
         return {**continuation,'expectedVersion':latest['revision'],'steps':values}
     restored={**selection,'expectedRevision':2,'expectedPrincipalVersion':accepted['principalVersion'],'quantity':'0.25','retracted':False,'titleEvidenceId':restored_evidence['id']}
@@ -115,16 +120,16 @@ def checks(query, manifest):
     assert query(f"SELECT trim_scale(quantity) FROM trading.gas_owned_positions_current WHERE(catalog_id,id)=('{catalog}','{source['receipt_lot_id']}');")=='0.25'
     assert query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")==before_ack
     managed_evidence=json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{source['account_id']}',"
-        f"{literal(dict(sourceKey=source['source_key'],kind='title_receipt',quantity='0.125',occurredAt=occurred,evidence='Synthetic source revision for reviewed partial title',expectedRevision=3))},'{at}','{capture()}',NULL,NULL,false)::text;"))
-    from pathlib import Path
+        f"{literal({'sourceKey': source['source_key'],'kind': 'title_receipt','quantity': '0.125','occurredAt': occurred,'evidence': 'Synthetic source revision for reviewed partial title','expectedRevision': 3})},'{at}','{capture()}',NULL,NULL,false)::text;"))
     import os
     import subprocess
+    from pathlib import Path
     host=query('SHOW unix_socket_directories;');packet=Path(host)/'quantity-reconciliation-check.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,contextId=capture(),at=at,positionId=source['position_id'],performanceId=source['id'],
-        revision=3,principalVersion=restored_result['principalVersion'],evidenceId=managed_evidence['id'],policyId=policy)))
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'contextId': capture(),'at': at,'positionId': source['position_id'],'performanceId': source['id'],
+        'revision': 3,'principalVersion': restored_result['principalVersion'],'evidenceId': managed_evidence['id'],'policyId': policy}))
     packet.chmod(0o600)
     managed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--gas-quantity-reconciliation',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60)
+        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=60, check=False)
     if managed.returncode:raise RuntimeError(managed.stdout+managed.stderr)
     print(managed.stdout.strip(),flush=True)
     assert query(f"SELECT trim_scale(quantity) FROM trading.gas_owned_positions_current WHERE(catalog_id,id)=('{catalog}','{source['receipt_lot_id']}');")=='0.125'

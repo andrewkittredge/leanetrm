@@ -23,7 +23,7 @@ def run_checks(client, query, context, draft, weighted, booking):
     assert len(left['applications']) == len(right['applications']) == 31
     previous = Counter([0, 0, 0, 4, 5, 6, 7, 8, 8, 8, 11, 12, 13, 14, 15, 15, 15,
                         18, 19, 20, 21, 22, 22, 22, 25, 26, 27, 28, 29, 29, 29])
-    _risk(client, terms, price, expected, previous, range(0, 32))
+    _risk(client, terms, price, expected, previous, range(32))
     command = {**booking, 'operationId': str(uuid4()), 'fixed': None, 'fixedCoefficient': None,
                'swapType': terms['swapType'], 'firstCoefficient': '1', 'firstFloating': first, 'floating': second}
     saved = client.call('swaps/book', command)

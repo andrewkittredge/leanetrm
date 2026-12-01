@@ -18,9 +18,9 @@ def run_checks(query, manifest):
        VALUES('{manifest['catalogId']}','{product}',1,1,'draft','Synthetic uncaptured clock','{reference}','{draft}','synthetic_uncaptured',7,23,false,'{reference}','{manifest['referenceRevisionId']}','test_utc_every_day','weekly_mask_explicit_closures_v1');
        RAISE EXCEPTION 'TOU without published clock capture accepted';
        EXCEPTION WHEN foreign_key_violation THEN NULL;END;END$$;ROLLBACK;""")
-    payload=json.dumps(dict(Implementation='captured_power_grid_clock_v1',Id='synthetic_plus_one',
-        From='2026-12-31T23:00:00+00:00',To='2027-01-31T23:00:00+00:00',
-        Runs=[dict(From='2026-12-31T23:00:00+00:00',Minutes=60)]),separators=(',',':'))
+    payload=json.dumps({"Implementation": 'captured_power_grid_clock_v1',"Id": 'synthetic_plus_one',
+        "From": '2026-12-31T23:00:00+00:00',"To": '2027-01-31T23:00:00+00:00',
+        "Runs": [{"From": '2026-12-31T23:00:00+00:00',"Minutes": 60}]},separators=(',',':'))
     digest=hashlib.sha256(payload.encode()).hexdigest()
     # Preserve wire bytes: jsonb normalization must not admit syntax that the
     # managed published-clock reader cannot execute.

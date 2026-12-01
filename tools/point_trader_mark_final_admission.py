@@ -16,9 +16,9 @@ def final_admission(f, rejected):
 
         def command_and_import(operation, *, unrelated=False, acknowledge=False):
             selected = f.command('1') if acknowledge else body
-            extra = dict(id=str(uuid4()), source_revision_id='synthetic_late_ordinary_import', value=3,
-                source_event_id='synthetic_independent_point' if unrelated else first['sourceEventId'],
-                observed_at='2020-12-19T16:00:00.000031Z' if unrelated else f.valuation_at)
+            extra = {'id': str(uuid4()), 'source_revision_id': 'synthetic_late_ordinary_import', 'value': 3,
+                'source_event_id': 'synthetic_independent_point' if unrelated else first['sourceEventId'],
+                'observed_at': '2020-12-19T16:00:00.000031Z' if unrelated else f.valuation_at}
             predecessor = 'NULL::uuid' if unrelated else f"'{accepted['observationId']}'::uuid" if acknowledge else "(accepted.outcome->>'observationId')::uuid"
             return f.call(f"WITH accepted AS MATERIALIZED(SELECT security.record_point_trader_mark('{f.catalog}','{operation}',{literal(selected)},'{context}','{f.valuation_at}') outcome) "
                 "INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
@@ -37,9 +37,9 @@ def final_admission(f, rejected):
         # Old authentic acknowledgement remains a read of its accepted fact,
         # even if a later ordinary source correction arrives in the same write.
         command_and_import(str(uuid4()), acknowledge=True)
-        orphan = dict(id=str(uuid4()), source_event_id='synthetic_orphan_manual_point',
-            source_revision_id='manual_point_revision_v1:' + '0' * 64, corrects_id=None,
-            observed_at='2020-12-19T16:00:00.000032Z')
+        orphan = {'id': str(uuid4()), 'source_event_id': 'synthetic_orphan_manual_point',
+            'source_revision_id': 'manual_point_revision_v1:' + '0' * 64, 'corrects_id': None,
+            'observed_at': '2020-12-19T16:00:00.000032Z'}
         rejected(lambda: f.call("INSERT INTO market_data.observations SELECT(jsonb_populate_record(NULL::market_data.observations,"
             f"to_jsonb(o)||{literal(orphan)}||jsonb_build_object('received_at',clock_timestamp()))).* "
             f"FROM market_data.observations o WHERE(o.catalog_id,o.id)=('{f.catalog}','{first['observationId']}');", profile='editor'), 'point_trader_mark_receipt')

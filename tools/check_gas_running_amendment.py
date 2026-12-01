@@ -1,11 +1,12 @@
 """A running physical gas trade takes new terms from an effective gas day forward (D470)."""
-from copy import deepcopy
-from datetime import datetime,timedelta,timezone
 import json
+from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from uuid import uuid4
+
 from check_physical_operations import january_delivery_frame
-from preview_client import PreviewClient,initial_frame
+from preview_client import PreviewClient, initial_frame
 from preview_fixture import trade_booking
 from synthetic_side_calendars import side_calendar_policy
 
@@ -15,7 +16,7 @@ RUNNING='running_gas_composition_forward_v1'
 def run_checks(url,query,manifest,dotnet=None):
     c=PreviewClient(url);c.bootstrap();c.call('profile',{'profile':'trader'})
     workspace=c.call('workspace')
-    before=dict(snapshotId=initial_frame(workspace,'2020-12-18')['id'],convention='physical_gas_fixed_quantity_v4',knowledgeMode='current')
+    before={'snapshotId': initial_frame(workspace,'2020-12-18')['id'],'convention': 'physical_gas_fixed_quantity_v4','knowledgeMode': 'current'}
     # Mid-January: the first fourteen gas days have been delivered.
     running={**before,'snapshotId':january_delivery_frame(workspace)}
     catalog=c.call('gas/catalog',before)
@@ -25,23 +26,23 @@ def run_checks(url,query,manifest,dotnet=None):
     # 100 a day is received through January and February and paid for at 3 on 2 March.
     terms={**before,**trade_booking(),'bookId':catalog['books'][0]['id'],'definitionRevisionId':path['definitionRevisionId'],
         'gasSetupId':catalog['gasSetupId'],'discounting':False,'profile':'fixed_gas_composition_v1',
-        'physicalSides':[dict(code='gas',pipeline=path['pipeline'],zone=path['zone'],deliveryPoint=path['deliveryPoint'],product=path['product'],direction='receive',
-            deliveryFrom='2021-01-01',deliveryTo='2021-03-01',quantityBasis='per_operating_day',quantity='100',link=None,calendarPolicy=policy(False))],
-        'cashSides':[dict(code='payment',role='consideration',share='1',direction='pay',source='gas',stage='delivery',price='3',tariffCode=None,
-            paymentAt='2021-03-02T00:00:00Z',calendarPolicy=policy(True))]}
+        'physicalSides':[{'code': 'gas','pipeline': path['pipeline'],'zone': path['zone'],'deliveryPoint': path['deliveryPoint'],'product': path['product'],'direction': 'receive',
+            'deliveryFrom': '2021-01-01','deliveryTo': '2021-03-01','quantityBasis': 'per_operating_day','quantity': '100','link': None,'calendarPolicy': policy(False)}],
+        'cashSides':[{'code': 'payment','role': 'consideration','share': '1','direction': 'pay','source': 'gas','stage': 'delivery','price': '3','tariffCode': None,
+            'paymentAt': '2021-03-02T00:00:00Z','calendarPolicy': policy(True)}]}
     def book(first='2021-01-01',last='2021-03-01',context=before):
         sides=[{**terms['physicalSides'][0],'deliveryFrom':first,'deliveryTo':last}]
         return c.call('gas/composition/book',{**terms,**context,'physicalSides':sides,'operationId':str(uuid4())})
     def rows(trade,context=running,binding=None):
         return c.call('gas/quantities/read',dict(context=context,tradeId=trade,selectionPolicy='operational_projection_v1',**({'bindingId':binding} if binding else {})))
     def record(trade,revision,obligation,day,quantity,expected=200,kind='scheduled',status='provisional',previous=None):
-        return c.call('gas/quantities/record',dict(context=running,tradeId=trade,expectedRevision=revision,operationId=str(uuid4()),obligationId=obligation,
-            kind=kind,status=status,day=day,quantity=quantity,evidence='Synthetic schedule',expectedPreviousId=previous),expected=expected)
+        return c.call('gas/quantities/record',{'context': running,'tradeId': trade,'expectedRevision': revision,'operationId': str(uuid4()),'obligationId': obligation,
+            'kind': kind,'status': status,'day': day,'quantity': quantity,'evidence': 'Synthetic schedule','expectedPreviousId': previous},expected=expected)
     def billing(trade,revision,day):
-        return dict(context=running,tradeId=trade,expectedRevision=revision,cashSlot=1,day=day,selectionPolicy='final_allocated_billing_v1',
-            profile='gas_final_daily_fixed_cash_v1',decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+        return {'context': running,'tradeId': trade,'expectedRevision': revision,'cashSlot': 1,'day': day,'selectionPolicy': 'final_allocated_billing_v1',
+            'profile': 'gas_final_daily_fixed_cash_v1','decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
     def positions(trade,context=running):
-        listed=c.call('physical/operations/directory',dict(context={**context,'convention':'trading_workspace_v1'},bookIds=[],portfolioIds=[],offset=0,limit=64))['positions']
+        listed=c.call('physical/operations/directory',{'context': {**context,'convention':'trading_workspace_v1'},'bookIds': [],'portfolioIds': [],'offset': 0,'limit': 64})['positions']
         return sorted(((p['bindingId'],p['revision'],p['deliveryFrom'],p['deliveryTo']) for p in listed if p['tradeId']==trade),key=lambda p:p[2])
     def amendment(saved,draft,effective,reason='Synthetic change from a gas day forward',revision=1,binding=None,rule=RUNNING):
         return dict(context=running,draft=draft,tradeId=saved['tradeId'],bindingId=binding or saved['instrumentId'],expectedRevision=revision,
@@ -55,8 +56,8 @@ def run_checks(url,query,manifest,dotnet=None):
     def amend(request):return c.call('tickets/amend',{**request,'operationId':str(uuid4())})
     def determine(trade,revision,day,reason=None):
         claim=billing(trade,revision,day);reviewed=c.call('gas/billing/preview',claim)
-        c.call('gas/billing/determine',dict(preview=claim,operationId=str(uuid4()),previewHash=reviewed['previewHash'],sourceId=reviewed['sourceId'],
-            expectedPreviousId=reviewed['previousId'],correctionDueAt='2021-03-02T00:00:00Z' if reason else None,reason=reason,evidence='Synthetic billing review'))
+        c.call('gas/billing/determine',{'preview': claim,'operationId': str(uuid4()),'previewHash': reviewed['previewHash'],'sourceId': reviewed['sourceId'],
+            'expectedPreviousId': reviewed['previousId'],'correctionDueAt': '2021-03-02T00:00:00Z' if reason else None,'reason': reason,'evidence': 'Synthetic billing review'})
         return reviewed
     def refused(request,code,status=422):
         got=c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=status)
@@ -67,8 +68,8 @@ def run_checks(url,query,manifest,dotnet=None):
     saved=book();trade=saved['tradeId'];old=saved['instrumentId']
     # The amend action the ticket and the blotter offer for one binding.
     def offered(binding,revision,context=running):
-        return c.call('trading/gas',dict(context={**context,'convention':'trading_workspace_v1'},tradeId=trade,bindingId=binding,revision=revision,instrumentType='physical_gas'))['amend']
-    booked=c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=old,revision=1));booked_draft=booked['draft']
+        return c.call('trading/gas',{'context': {**context,'convention':'trading_workspace_v1'},'tradeId': trade,'bindingId': binding,'revision': revision,'instrumentType': 'physical_gas'})['amend']
+    booked=c.call('tickets/trade',{'context': before,'tradeId': trade,'bindingId': old,'revision': 1});booked_draft=booked['draft']
     assert booked['bindings']==[{'instrumentId':old,'coverageFrom':None,'coverageTo':None}],booked['bindings']
     # Before delivery the whole term is replaced; once it runs, the ticket amends it from a stated gas day.
     assert booked['actions']['amend']=={'allowed':True,'reason':None,'policy':'future_gas_composition_replace_v1'},booked['actions']['amend']
@@ -100,7 +101,7 @@ def run_checks(url,query,manifest,dotnet=None):
     billed_final=record(billed['tradeId'],1,billed_obligation,'2021-01-01','100',kind='allocated',status='final')
     determine(billed['tradeId'],1,'2021-01-01')
     assert amend(amendment(billed,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))['revision']==2
-    assert [(d['cash_slot'],d['day'],d['trade_revision']) for d in c.call('gas/billing/read',dict(context=running,tradeId=billed['tradeId']))['determinations']]==[(1,'2021-01-01',1)]
+    assert [(d['cash_slot'],d['day'],d['trade_revision']) for d in c.call('gas/billing/read',{'context': running,'tradeId': billed['tradeId']})['determinations']]==[(1,'2021-01-01',1)]
     # A late correction of the billed day, under the amended revision, continues its chain under the instrument it was billed under.
     record(billed['tradeId'],2,billed_obligation,'2021-01-01','98',kind='allocated',status='final',previous=billed_final['revisionId'])
     determine(billed['tradeId'],2,'2021-01-01','quantity_correction')
@@ -111,7 +112,7 @@ def run_checks(url,query,manifest,dotnet=None):
     refused(amendment(saved,moved,'2021-02-01'),'gas_amendment_party')
     # A trade whose every gas day, and the day after its last, has started offers no amendment.
     ended=book(last='2021-01-06')
-    got=c.call('trading/gas',dict(context={**running,'convention':'trading_workspace_v1'},tradeId=ended['tradeId'],bindingId=ended['instrumentId'],revision=1,instrumentType='physical_gas'))['amend']
+    got=c.call('trading/gas',{'context': {**running,'convention':'trading_workspace_v1'},'tradeId': ended['tradeId'],'bindingId': ended['instrumentId'],'revision': 1,'instrumentType': 'physical_gas'})['amend']
     assert not got['allowed'] and got['reason'].startswith('Every gas day this trade could take new terms from has started'),got
     # An impossible day is refused by name.
     refused(amendment(saved,stated('2021-02-01','2021-03-01','3.1'),'2021-02-30'),'gas_amendment_effective')
@@ -123,7 +124,7 @@ def run_checks(url,query,manifest,dotnet=None):
     amended=c.call('tickets/amend',command)
     new=amended['instrumentId']
     assert amended['tradeId']==trade and amended['revision']==2 and new!=old and not amended.get('unchanged'),amended
-    assert c.call('tickets/amend',command)==amended and c.call('tickets/status',dict(operationId=command['operationId']))==amended
+    assert c.call('tickets/amend',command)==amended and c.call('tickets/status',{'operationId': command['operationId']})==amended
     assert c.call('tickets/amend',{**command,'reason':'Altered retry'},expected=409)['code']=='gas_conflict'
     assert bindings(trade,2)==[[1,old,None,'2021-02-01'],[2,new,'2021-02-01',None]]
     assert query(f"SELECT effective_day::text FROM trading.gas_trade_revisions WHERE trade_id='{trade}' AND revision=2;")=='2021-02-01'
@@ -137,15 +138,15 @@ def run_checks(url,query,manifest,dotnet=None):
     # A whole replacement would drop the retained days: a trade with retained terms is amended forward only.
     refused(amendment(saved,stated('2021-03-01','2021-04-01','3.2','2021-04-02T00:00:00Z'),None,revision=2,binding=new,rule='future_gas_composition_replace_v1'),'gas_amendment_retained')
     # Reads that name the trade alone refuse by name rather than show part of it.
-    assert c.call('gas/composition/editor',dict(context=running,tradeId=trade),expected=422)['code']=='gas_binding_required'
-    assert c.call('gas/quantities/read',dict(context=running,tradeId=trade,selectionPolicy='operational_projection_v1'),expected=422)['code']=='gas_quantity_binding'
+    assert c.call('gas/composition/editor',{'context': running,'tradeId': trade},expected=422)['code']=='gas_binding_required'
+    assert c.call('gas/quantities/read',{'context': running,'tradeId': trade,'selectionPolicy': 'operational_projection_v1'},expected=422)['code']=='gas_quantity_binding'
     # Billing reads every binding: each payment names its instrument and the gas days it covers.
-    assert [(p['cashSlot'],p['instrumentId'],p['coverageFrom'],p['coverageTo']) for p in c.call('gas/bills/read',dict(context=running,tradeId=trade))['payments']]==[
+    assert [(p['cashSlot'],p['instrumentId'],p['coverageFrom'],p['coverageTo']) for p in c.call('gas/bills/read',{'context': running,'tradeId': trade})['payments']]==[
         (1,old,None,'2021-02-01'),(1,new,'2021-02-01',None)]
-    claims=c.call('gas/billing/read',dict(context=running,tradeId=trade))['claims']
+    claims=c.call('gas/billing/read',{'context': running,'tradeId': trade})['claims']
     assert {(c_['instrumentId'],c_['day'][:7],Fraction(c_['price'])) for c_ in claims}=={(old,'2021-01',3),(new,'2021-02',Fraction('3.1'))},claims[:2]
     assert len(claims)==59 and len({(c_['cashSlot'],c_['day']) for c_ in claims})==59
-    operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
+    operating={'convention': 'gas_processing_instant_utc_v1','businessDate': '2021-01-15','evaluationAt': '2021-01-15T08:00:00Z','knowledgeMode': 'current','retained': None}
     work=c.call('gas/billing/worklist',dict(context=operating,bookIds=[terms['bookId']],**{'from':'2021-01-01','to':'2021-01-03'},
         selectionPolicy='final_allocated_billing_v1',profile='gas_final_daily_fixed_cash_v1',after=None,limit=8))
     # Discovery reads every binding (D477): an amended trade is no longer left out.
@@ -166,7 +167,7 @@ def run_checks(url,query,manifest,dotnet=None):
     assert record(trade,2,obligation,'2021-02-03','95',expected=(409,422))['code']=='gas_quantity_obligation'
     record(trade,2,successor_obligation,'2021-02-03','95')
     assert record(trade,2,successor_obligation,'2021-01-20','94',expected=(409,422))['code'] in('gas_quantity_obligation','gas_quantity_interval')
-    assert c.call('gas/quantities/read',dict(context=running,tradeId=trade,selectionPolicy='operational_projection_v1',bindingId=str(uuid4())),expected=(409,422))['code']=='gas_quantity_binding'
+    assert c.call('gas/quantities/read',{'context': running,'tradeId': trade,'selectionPolicy': 'operational_projection_v1','bindingId': str(uuid4())},expected=(409,422))['code']=='gas_quantity_binding'
     print('PASS running gas amendment quantities: retained facts stay, and a day is recorded only under the binding that governs it',flush=True)
 
     # A second amendment extends the trade from the day its last terms end: March at 3.2.
@@ -199,7 +200,7 @@ def run_checks(url,query,manifest,dotnet=None):
     carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running)
     gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,running,before)
     charge_checks(c,terms,policy,amendment,amend,refused,before)
-    return dict(tradeId=trade,bindings=[old,new,newest])
+    return {'tradeId': trade,'bindings': [old,new,newest]}
 
 
 def charge_checks(c,terms,policy,amendment,amend,refused,before):
@@ -215,7 +216,7 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
             **({'physicalSides':physical} if physical else {})})
     # Valued at booking, before delivery starts: the stated terms take effect from a day that has not started.
     def ticket(trade,binding,revision):
-        return c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=binding,revision=revision))
+        return c.call('tickets/trade',{'context': before,'tradeId': trade,'bindingId': binding,'revision': revision})
     def change(saved,draft,day,revision=1):return {**amendment(saved,draft,day,revision=revision),'context':before}
     # The stated terms from a day: delivery, its payment and the capacity charge start on it; the lump sum's day is before it.
     def stated(draft,day,**changes):
@@ -231,16 +232,16 @@ def charge_checks(c,terms,policy,amendment,amend,refused,before):
             expected[x['dueAt'][:10]]=expected.get(x['dueAt'][:10],0)+Fraction(x['amount'])
         return expected
     def occurrences(trade,binding):
-        read=c.call('gas/payments/read',dict(context=before,tradeId=trade,bindingId=binding))
+        read=c.call('gas/payments/read',{'context': before,'tradeId': trade,'bindingId': binding})
         return [(o['code'],o['deliveryFrom'],o['deliveryTo']) for o in read['occurrences'] if o['code']!='payment']
     saved=book();trade,old=saved['tradeId'],saved['instrumentId']
     # A payment split across January's and February's capacity rows follows the 31 and 28 gas days the binding holds, in
     # whole cents, the remainder on the last (D489).
-    months=[o for o in c.call('gas/payments/read',dict(context=before,tradeId=trade,bindingId=old))['occurrences'] if o['code']=='capacity']
+    months=[o for o in c.call('gas/payments/read',{'context': before,'tradeId': trade,'bindingId': old})['occurrences'] if o['code']=='capacity']
     assert [(o['deliveryFrom'],o['heldDays']) for o in months]==[('2021-01-01',31),('2021-02-01',28)],months
-    suggested=c.call('gas/payments/split',dict(context=before,tradeId=trade,bindingId=old,expectedRevision=1,slot=months[0]['slot'],amount='-90',
-        occurrences=[o['occurrence'] for o in months]))['allocations']
-    assert suggested==[dict(occurrence=months[0]['occurrence'],amount='-47.28'),dict(occurrence=months[1]['occurrence'],amount='-42.72')],suggested
+    suggested=c.call('gas/payments/split',{'context': before,'tradeId': trade,'bindingId': old,'expectedRevision': 1,'slot': months[0]['slot'],'amount': '-90',
+        'occurrences': [o['occurrence'] for o in months]})['allocations']
+    assert suggested==[{'occurrence': months[0]['occurrence'],'amount': '-47.28'},{'occurrence': months[1]['occurrence'],'amount': '-42.72'}],suggested
     draft=ticket(trade,old,1)['draft']
     whole=cash(trade,old,1)
     assert whole['2021-02-05']==-155 and whole['2021-03-05']==-140 and whole['2021-02-01']==-40,whole
@@ -293,12 +294,12 @@ def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
     def obligation(binding):return rows(trade,binding=binding)['rows'][0]['obligationId']
     def request(kind,details,day,binding=None):
         return dict(context=running,tradeId=trade,expectedRevision=4,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
-    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def command(p):return {'preview': p,'operationId': str(uuid4()),'previewHash': c.call('gas/operations/preview',p)['previewHash']}
     def write(p):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p))
     def service(anchor,ref,valid_from,valid_to,day,binding):
-        return request('service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=None,validFrom=valid_from,validTo=valid_to,active=True,
-            statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
-    def read(day,binding):return c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,bindingId=binding))
+        return request('service',{'obligationId': anchor,'holderRole': 'legal_entity','externalReference': ref,'expectedPreviousId': None,'validFrom': valid_from,'validTo': valid_to,'active': True,
+            'statementPolicy': 'final_statement_balance_v1','termsReference': 'Synthetic manual service agreement','evidence': 'Synthetic reviewed service scope'},day,binding)
+    def read(day,binding):return c.call('gas/operations/read',{'context': running,'tradeId': trade,'day': day,'bindingId': binding})
     def account(day,binding,ref):return next(a for a in read(day,binding)['state']['accounts'] if a['external_reference']==ref)
     early,late=obligation(kept),obligation(latest)
     # Each binding's obligation opens its own service account over the days the binding governs.
@@ -307,11 +308,11 @@ def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
     kept_account,late_account=account('2021-01-10',kept,'synthetic-kept-service'),account('2021-02-20',latest,'synthetic-latest-service')
     # Service terms beyond the binding, or a day the binding does not govern, are another binding's.
     too_long=service(early,'synthetic-too-long','2021-01-01','2021-03-01','2021-01-10',kept)
-    assert c.call('gas/operations/configure',dict(preview=too_long,operationId=str(uuid4()),previewHash='0'*64),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/configure',{'preview': too_long,'operationId': str(uuid4()),'previewHash': '0'*64},expected=422)['code']=='gas_operations_binding'
     assert c.call('gas/operations/preview',service(early,'synthetic-other-day','2021-01-01','2021-02-01','2021-02-20',None),expected=422)['code']=='gas_operations_binding'
     def nomination(held,day,ref,binding):
-        return request('nomination',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference=ref,expectedPreviousId=None,quantity='100',
-            submittedAt='2021-01-09T12:00:00Z',channel='portal',reason='Synthetic scheduling request',evidence='Synthetic manual submission evidence'),day,binding)
+        return request('nomination',{'accountId': held['id'],'serviceVersionId': held['version_id'],'externalReference': ref,'expectedPreviousId': None,'quantity': '100',
+            'submittedAt': '2021-01-09T12:00:00Z','channel': 'portal','reason': 'Synthetic scheduling request','evidence': 'Synthetic manual submission evidence'},day,binding)
     # A nomination per binding, each for a day its binding governs; the nominated quantity lands on that binding's obligation.
     write(nomination(kept_account,'2021-01-12','synthetic-kept-nomination',kept))
     write(nomination(late_account,'2021-02-20','synthetic-latest-nomination',latest))
@@ -322,16 +323,16 @@ def operation_checks(c,query,manifest,trade,kept,latest,running,rows,point):
     assert {b['accountId'] for b in read('2021-01-10',kept)['balances']}=={kept_account['id']}
     assert {b['accountId'] for b in read('2021-02-20',latest)['balances']}=={late_account['id']}
     # A read names one of this trade's bindings; an amended trade read without one is refused, never every binding at once.
-    assert c.call('gas/operations/read',dict(context=running,tradeId=trade,day='2021-01-10',bindingId=str(uuid4())),expected=422)['code']=='gas_operations_binding'
-    assert c.call('gas/operations/read',dict(context=running,tradeId=trade,day='2021-01-10'),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/read',{'context': running,'tradeId': trade,'day': '2021-01-10','bindingId': str(uuid4())},expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/read',{'context': running,'tradeId': trade,'day': '2021-01-10'},expected=422)['code']=='gas_operations_binding'
     # The review refuses service terms beyond the binding before a hash is offered, as recording does.
     assert c.call('gas/operations/preview',too_long,expected=422)['code']=='gas_operations_binding'
     # A retried fact that names another binding than its own is refused, not answered with the first outcome.
     misnamed=nomination(kept_account,'2021-01-12','synthetic-kept-nomination',latest)
-    assert c.call('gas/operations/record',dict(preview=misnamed,operationId=str(uuid4()),previewHash='0'*64),expected=422)['code']=='gas_operations_binding'
+    assert c.call('gas/operations/record',{'preview': misnamed,'operationId': str(uuid4()),'previewHash': '0'*64},expected=422)['code']=='gas_operations_binding'
     # Malformed input to the shared ingress check is an input refusal, not an internal error.
     try:query("SELECT security.validate_gas_operations('{\"preview\":5,\"operationId\":null,\"previewHash\":null}'::jsonb);")
-    except Exception as error:assert 'gas_operations_input' in str(error),str(error)
+    except Exception as error:assert 'gas_operations_input' in str(error),str(error)  # noqa: BLE001 - the harness records any failure and reports it
     else:raise AssertionError('Expected gas_operations_input')
     facility_checks(c,query,manifest,trade,kept,early,late,point)
     print('PASS gas delivery operations across bindings: a service account and a nomination per binding, terms and days outside a binding refused by name, '
@@ -343,27 +344,27 @@ def facility_checks(c,query,manifest,trade,kept,early,late,point):
     query("INSERT INTO security.role_permissions SELECT id,p FROM security.roles CROSS JOIN "
           "unnest(ARRAY['ReadFacilityQuantities','RecordFacilityQuantities','ConfigureFacilityLimits'])p WHERE code='trader' ON CONFLICT DO NOTHING;")
     c.bootstrap();c.call('profile',{'profile':'trader'})
-    context=dict(effectiveOn='2021-01-31',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
+    context={'effectiveOn': '2021-01-31','knowledgeMode': 'current','retained': None,'convention': 'facility_business_date_end_utc_v1'}
     # The catalog's choices, with a kept binding among them, are offered rather than failing as a whole.
-    directory=c.call('facilities/quantities/directory',dict(context=context))
+    directory=c.call('facilities/quantities/directory',{'context': context})
     offered={(r['obligationId'],r['day']):r for r in directory['choices'] if r['tradeId']==trade}
     assert offered[(early,'2021-01-12')]['tradeRevision']==4,offered.get((early,'2021-01-12'))
     assert not any(o==early and d>='2021-02-01' or o==late and d<'2021-02-15' for o,d in offered),sorted(offered)
     def save(body,at):
-        return c.call('facilities/quantities/record',dict(context=context,command=body,effectiveAt=at,ownerId=directory['ownerId'],operationId=str(uuid4())))['outcome']
-    ledger=save(dict(kind='create',obligationId=early,day='2021-01-12',facility=point),'2021-01-31T16:00:00Z')['ledgerId']
-    source=save(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'),'2021-01-31T16:01:00Z')['revisionId']
-    save(dict(kind='limit',ledgerId=ledger,expectedPreviousId=None,quantity='90',evidence='Synthetic native-period maximum'),'2021-01-31T16:02:00Z')
-    choices=c.call('facilities/quantities/read',dict(context=context,ledgerId=ledger))['choices']
+        return c.call('facilities/quantities/record',{'context': context,'command': body,'effectiveAt': at,'ownerId': directory['ownerId'],'operationId': str(uuid4())})['outcome']
+    ledger=save({'kind': 'create','obligationId': early,'day': '2021-01-12','facility': point},'2021-01-31T16:00:00Z')['ledgerId']
+    source=save({'kind': 'source','ledgerId': ledger,'expectedPreviousId': None,'quantity': '100','evidence': 'Synthetic facility statement'},'2021-01-31T16:01:00Z')['revisionId']
+    save({'kind': 'limit','ledgerId': ledger,'expectedPreviousId': None,'quantity': '90','evidence': 'Synthetic native-period maximum'},'2021-01-31T16:02:00Z')
+    choices=c.call('facilities/quantities/read',{'context': context,'ledgerId': ledger})['choices']
     assert [(r['obligationId'],r['tradeRevision']) for r in choices if r['tradeId']==trade]==[(early,4)],choices
-    plan=dict(kind='allocate',ledgerId=ledger,expectedPreviousId=None,sourceRevisionId=source,evidence='Synthetic allocation statement',
-        allocations=[dict(obligationId=early,tradeRevision=4,quantity='95')])
-    previewed=c.call('facilities/quantities/preview',dict(ownerId=directory['ownerId'],context=context,ledgerId=ledger,sourceRevisionId=source,
-        expectedPreviousId=None,allocations=plan['allocations']))
+    plan={'kind': 'allocate','ledgerId': ledger,'expectedPreviousId': None,'sourceRevisionId': source,'evidence': 'Synthetic allocation statement',
+        'allocations': [{'obligationId': early,'tradeRevision': 4,'quantity': '95'}]}
+    previewed=c.call('facilities/quantities/preview',{'ownerId': directory['ownerId'],'context': context,'ledgerId': ledger,'sourceRevisionId': source,
+        'expectedPreviousId': None,'allocations': plan['allocations']})
     assert (previewed['balance']['allocated'],previewed['balance']['constraint'])==('95','breached'),previewed['balance']
     save(plan,'2021-01-31T16:03:00Z')
     # The saved line on the kept binding counts in the facility balance; it is not dropped from the ledger.
-    view=c.call('facilities/quantities/read',dict(context=context,ledgerId=ledger))
+    view=c.call('facilities/quantities/read',{'context': context,'ledgerId': ledger})
     assert [(a['obligationId'],a['instrumentId'],a['tradeRevision']) for a in view['facts']['allocations']]==[(early,kept,4)],view['facts']['allocations']
     assert (view['balance']['allocated'],view['balance']['available'],view['balance']['constraint'])==('95','5','breached'),view['balance']
     # The trade's facility allocations include the kept binding's line.
@@ -381,8 +382,9 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
     """Lifecycle billing reads the binding that governs each gas day (D477)."""
     import hashlib
     from uuid import UUID
+
     from check_booked_side_programs import runtime_query
-    from lifecycle_schedule_fixture import admit,process
+    from lifecycle_schedule_fixture import admit, process
     catalog_id=manifest['catalogId']
     def call(sql):return runtime_query(query,manifest,sql)
     # Each trade is the only one in a book of its own, so its billing pages depend on nothing else.
@@ -405,18 +407,18 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
     def bound(trade,binding,day):return occurrence(f'gas_daily_billing_v2/{catalog_id}/{trade}/{binding}/1/{day}')
     def policy(mode):
         selected=str(uuid4())
-        c.call('lifecycle/policies/save',dict(operationId=str(uuid4()),policyId=selected,expectedRevision=0,action='gas.bill_daily',mode=mode,
-            fromAt='2020-01-01T00:00:00Z',untilAt='2030-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))
+        c.call('lifecycle/policies/save',{'operationId': str(uuid4()),'policyId': selected,'expectedRevision': 0,'action': 'gas.bill_daily','mode': mode,
+            'fromAt': '2020-01-01T00:00:00Z','untilAt': '2030-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})
         return selected
     automatic,reviewing=policy('automatic'),policy('review')
-    operating=dict(convention='gas_processing_instant_utc_v1',businessDate='2021-01-15',evaluationAt='2021-01-15T08:00:00Z',knowledgeMode='current',retained=None)
+    operating={'convention': 'gas_processing_instant_utc_v1','businessDate': '2021-01-15','evaluationAt': '2021-01-15T08:00:00Z','knowledgeMode': 'current','retained': None}
     def job(trade,day,binding,revision,key,selected=automatic,refusal=None,evaluated=operating):
-        source=dict(cashSlot=1,day=day,processingConvention=evaluated['convention'],businessDate=evaluated['businessDate'],evaluationAt=evaluated['evaluationAt'],
-            selectionPolicy='final_allocated_billing_v1',billingProfile='gas_final_daily_entry_cash_v1',decimalPlaces=2,
-            roundingPolicy='currency_minor_units_to_even_v1',scheduledPolicy='manual_scheduled_quantity_v1')
-        saved=admit(query,manifest,call,close_id=None,target=dict(handler='gas_billing',scopeId=trade,bindingId=binding),
+        source={'cashSlot': 1,'day': day,'processingConvention': evaluated['convention'],'businessDate': evaluated['businessDate'],'evaluationAt': evaluated['evaluationAt'],
+            'selectionPolicy': 'final_allocated_billing_v1','billingProfile': 'gas_final_daily_entry_cash_v1','decimalPlaces': 2,
+            'roundingPolicy': 'currency_minor_units_to_even_v1','scheduledPolicy': 'manual_scheduled_quantity_v1'}
+        saved=admit(query,manifest,call,close_id=None,target={'handler': 'gas_billing','scopeId': trade,'bindingId': binding},
             action='gas.bill_daily',occurrence_id=key,policy_id=selected,policy_revision=1,
-            settings=dict(tradeRevision=revision,optionProfileRevision=None,swapProfileId=None,swapProfileRevision=None,marginPolicyId=None,marginPolicyRevision=None,gasSource=source),
+            settings={'tradeRevision': revision,'optionProfileRevision': None,'swapProfileId': None,'swapProfileRevision': None,'marginPolicyId': None,'marginPolicyRevision': None,'gasSource': source},
             execution_permission='AmendTrade',extra_permissions=[],expected_admission_error=refusal)
         return saved and saved['id']
     def run(job_id,mode='automatic',refusal=None):return process(query,manifest,call,job_id,mode=mode,refusal=refusal,dotnet=dotnet)
@@ -472,18 +474,18 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
     saved=booked(book_l,'2021-03-01');trade=saved['tradeId'];old=saved['instrumentId']
     final(trade,1,rows(trade)['rows'][0]['obligationId'],'2021-01-02')
     earlier=dict(operating,businessDate='2021-01-14',evaluationAt='2021-01-14T08:00:00Z')
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     source=dict(bookIds=[book_l],**{'from':'2021-01-02','to':'2021-01-03'},discoveryPolicy='gas_billing_scope_reassessment_v1',
         selectionPolicy='final_allocated_billing_v1',billingProfile='gas_final_daily_entry_cash_v1',roundingPolicy='currency_minor_units_to_even_v1',
         scheduledPolicy='manual_scheduled_quantity_v1',processingConvention='gas_processing_instant_utc_v1',knowledgePolicy='current_knowledge_at_execution_v1',
         policyId=automatic,policyRevision=1,mode='automatic',readinessDelaySeconds=0,pageLimit=2,dispatchLimit=2,childTimeoutSeconds=30,childMaximumAttempts=2)
-    scan=c.call('gas/billing/enroll',dict(enrollmentId=str(uuid4()),expectedRevision=0,jobId=None,expectedJobVersion=None,source=source,
-        schedule=dict(requestId=str(uuid4()),name='Synthetic amended billing scan',operation='lifecycle_action_v1',dueAt=(now-timedelta(seconds=1)).isoformat(),
-            expiresAt=(now+timedelta(hours=1)).isoformat(),intervalSeconds=None,timeZone='UTC',misfire='run_once',overlap='forbid',timeoutSeconds=30,
-            maximumAttempts=2,profileId=None,profileVersion=None)))['job']['id']
+    scan=c.call('gas/billing/enroll',{'enrollmentId': str(uuid4()),'expectedRevision': 0,'jobId': None,'expectedJobVersion': None,'source': source,
+        'schedule': {'requestId': str(uuid4()),'name': 'Synthetic amended billing scan','operation': 'lifecycle_action_v1','dueAt': (now-timedelta(seconds=1)).isoformat(),
+            'expiresAt': (now+timedelta(hours=1)).isoformat(),'intervalSeconds': None,'timeZone': 'UTC','misfire': 'run_once','overlap': 'forbid','timeoutSeconds': 30,
+            'maximumAttempts': 2,'profileId': None,'profileVersion': None}})['job']['id']
     children=f"SELECT coalesce(jsonb_agg(jsonb_build_array(child.trade_revision,profile.binding_id) ORDER BY child.trade_revision),'[]')::text FROM automation.gas_billing_children child JOIN automation.jobs task ON task.id=child.job_id JOIN automation.lifecycle_profiles profile ON profile.id=task.lifecycle_profile_id WHERE child.profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{scan}');"
     def rescan():
-        c.call('jobs/control',dict(requestId=str(uuid4()),id=scan,action='run_again',expectedVersion=int(query(f"SELECT version FROM automation.jobs WHERE id='{scan}';"))))
+        c.call('jobs/control',{'requestId': str(uuid4()),'id': scan,'action': 'run_again','expectedVersion': int(query(f"SELECT version FROM automation.jobs WHERE id='{scan}';"))})
         run(scan,mode='discovery')
     run(scan,mode='discovery')
     first=query(f"SELECT child.job_id FROM automation.gas_billing_children child WHERE child.profile_id=(SELECT lifecycle_profile_id FROM automation.jobs WHERE id='{scan}');")
@@ -508,21 +510,21 @@ def lifecycle_checks(c,query,manifest,dotnet,terms,rows,record,amendment,amend,s
 def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,running):
     """Delivery operations carry across a running amendment (D481): only operations and current plans dated on or after the
     effective day refuse it, and a service account continues on the successor binding from the effective day."""
-    from check_booked_side_programs import runtime_query,capture_context
+    from check_booked_side_programs import capture_context, runtime_query
     catalog_id=manifest['catalogId']
     def request(trade,revision,kind,details,day,binding=None):
         return dict(context=running,tradeId=trade,expectedRevision=revision,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
-    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def command(p):return {'preview': p,'operationId': str(uuid4()),'previewHash': c.call('gas/operations/preview',p)['previewHash']}
     def write(p,expected=200):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p),expected=expected)
     def service(trade,revision,anchor,ref,day,binding=None,previous=None,valid=('2021-01-01','2021-04-01')):
-        return request(trade,revision,'service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=previous,validFrom=valid[0],validTo=valid[1],
-            active=True,statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+        return request(trade,revision,'service',{'obligationId': anchor,'holderRole': 'legal_entity','externalReference': ref,'expectedPreviousId': previous,'validFrom': valid[0],'validTo': valid[1],
+            'active': True,'statementPolicy': 'final_statement_balance_v1','termsReference': 'Synthetic manual service agreement','evidence': 'Synthetic reviewed service scope'},day,binding)
     def account(trade,day,ref,binding=None):
         state=c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,**({'bindingId':binding} if binding else {})))['state']
         return next(a for a in state['accounts'] if a['external_reference']==ref)
     def nomination(trade,revision,held,day,ref,binding=None):
-        return request(trade,revision,'nomination',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference=ref,expectedPreviousId=None,quantity='90',
-            submittedAt='2021-01-09T12:00:00Z',channel='portal',reason='Synthetic scheduling request',evidence='Synthetic manual submission evidence'),day,binding)
+        return request(trade,revision,'nomination',{'accountId': held['id'],'serviceVersionId': held['version_id'],'externalReference': ref,'expectedPreviousId': None,'quantity': '90',
+            'submittedAt': '2021-01-09T12:00:00Z','channel': 'portal','reason': 'Synthetic scheduling request','evidence': 'Synthetic manual submission evidence'},day,binding)
     def kind(trade,binding,day):return next(r for r in rows(trade,binding=binding)['rows'] if r['day']==day)['kind']
 
     # A service account whose terms run past the effective day, with a request before it and one after it.
@@ -648,24 +650,24 @@ def carry_checks(c,query,manifest,book,rows,amendment,amend,stated,refused,runni
         payload=json.dumps(body).replace("'","''")
         return json.loads(runtime_query(query,manifest,f"SELECT security.record_facility_quantity_command('{catalog}','{uuid4()}','{payload}'::jsonb,'{at}')::text;"))
     planned=book();planned_trade=planned['tradeId'];planned_first=rows(planned_trade)['rows'][0]['obligationId']
-    ledger=facility(dict(kind='create',obligationId=planned_first,day='2021-02-10',facility='synthetic_gas_point_a'))['ledgerId']
-    source=facility(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'))['revisionId']
+    ledger=facility({'kind': 'create','obligationId': planned_first,'day': '2021-02-10','facility': 'synthetic_gas_point_a'})['ledgerId']
+    source=facility({'kind': 'source','ledgerId': ledger,'expectedPreviousId': None,'quantity': '100','evidence': 'Synthetic facility statement'})['revisionId']
     def plan(allocations,previous):
-        return facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=previous,sourceRevisionId=source,evidence='Synthetic allocation statement',allocations=allocations))['revisionId']
-    allocated=plan([dict(obligationId=planned_first,tradeRevision=1,quantity='100')],None)
+        return facility({'kind': 'allocate','ledgerId': ledger,'expectedPreviousId': previous,'sourceRevisionId': source,'evidence': 'Synthetic allocation statement','allocations': allocations})['revisionId']
+    allocated=plan([{'obligationId': planned_first,'tradeRevision': 1,'quantity': '100'}],None)
     refused(amendment(planned,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_planned')
     # Withdrawn, the day no longer holds the trade, and the amendment is made; the day is then planned on the successor.
     withdrawn=plan([],allocated)
     replanned=amend(amendment(planned,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))
     planned_successor=rows(planned_trade,binding=replanned['instrumentId'])['rows'][0]['obligationId']
-    plan([dict(obligationId=planned_successor,tradeRevision=2,quantity='100')],withdrawn)
+    plan([{'obligationId': planned_successor,'tradeRevision': 2,'quantity': '100'}],withdrawn)
     print('PASS facility plans across an amendment: a current plan on or after the effective day refuses it by name, a withdrawn one does not, '
         'and the day is planned again on the successor binding',flush=True)
 
 
 def payment_api_checks(c,url,trade,kept,middle,latest,running):
     """Recording a payment through the API names its binding and receives its first outcome when retried (D476)."""
-    def read(binding,context=running):return c.call('gas/payments/read',dict(context=context,tradeId=trade,bindingId=binding))
+    def read(binding,context=running):return c.call('gas/payments/read',{'context': context,'tradeId': trade,'bindingId': binding})
     shown=read(kept)
     # The kept binding governs January; its one payment occurrence runs from 1 January to 1 March, paid on 2 March.
     assert (shown['expectedRevision'],shown['bindings'],shown['coverageFrom'],shown['coverageTo'],shown['canWrite'])==(4,3,None,'2021-02-01',True),shown
@@ -686,7 +688,7 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     assert crossing(read(middle)['occurrences'][0])==[kept_entry,(latest,'2021-02-15',None,1,0,'2021-02-15','2021-04-01',('2021-02-15','2021-04-01',45),'usd',2,None)]
     assert crossing(read(latest)['occurrences'][0])==[kept_entry,(middle,'2021-02-01','2021-02-15',1,0,'2021-02-01','2021-03-01',('2021-02-01','2021-02-15',14),'usd',2,None)]
     def split(amount,occurrences,revision=4):
-        return c.call('gas/payments/split',dict(context=running,tradeId=trade,bindingId=kept,expectedRevision=revision,slot=1,amount=amount,occurrences=occurrences),expected=(200,409,422))
+        return c.call('gas/payments/split',{'context': running,'tradeId': trade,'bindingId': kept,'expectedRevision': revision,'slot': 1,'amount': amount,'occurrences': occurrences},expected=(200,409,422))
     assert split('-1000',[0])['allocations']==[{'occurrence':0,'amount':'-1000'}]
     # A suggestion the backend cannot divide exactly or for no occurrence, for an occurrence this binding does not hold, or
     # read under another head revision is refused by name.
@@ -694,23 +696,23 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     assert split('-1000\n',[0])['code']=='gas_payment_split' and split('-1000',[7])['code']=='gas_payment_occurrence'
     assert split('-1000',[0],revision=3)['code']=='gas_payment_conflict'
     def review(amount,allocations,revision=4):
-        return c.call('gas/payments/review',dict(context=running,tradeId=trade,bindingId=kept,expectedRevision=revision,slot=1,amount=amount,allocations=allocations),expected=(200,409,422))
+        return c.call('gas/payments/review',{'context': running,'tradeId': trade,'bindingId': kept,'expectedRevision': revision,'slot': 1,'amount': amount,'allocations': allocations},expected=(200,409,422))
     total=lambda r:(r['currency'],r['amount'],r['allocated'],r['balanced'])
-    assert total(review('-1000',[dict(occurrence=0,amount='-900')]))==('usd','-1000','-900',False)
-    assert total(review('-1000',[dict(occurrence=0,amount='-1000')]))==('usd','-1000','-1000',True)
-    assert review('-1000',[dict(occurrence=0,amount='-999.995')])['code']=='gas_payment_amount'
-    assert review('-1000',[])['code']=='gas_payment_input' and review('-1000',[dict(occurrence=7,amount='-1000')])['code']=='gas_payment_occurrence'
-    assert review('-1000',[dict(occurrence=0,amount='-1000')],revision=3)['code']=='gas_payment_conflict'
-    command=dict(context=running,operationId=str(uuid4()),tradeId=trade,bindingId=kept,expectedRevision=4,slot=1,businessKey='synthetic-api-remittance',
-        paidAt='2021-01-14T12:00:00Z',currency='usd',amount='-1000',allocations=[dict(occurrence=0,amount='-1000')])
+    assert total(review('-1000',[{'occurrence': 0,'amount': '-900'}]))==('usd','-1000','-900',False)
+    assert total(review('-1000',[{'occurrence': 0,'amount': '-1000'}]))==('usd','-1000','-1000',True)
+    assert review('-1000',[{'occurrence': 0,'amount': '-999.995'}])['code']=='gas_payment_amount'
+    assert review('-1000',[])['code']=='gas_payment_input' and review('-1000',[{'occurrence': 7,'amount': '-1000'}])['code']=='gas_payment_occurrence'
+    assert review('-1000',[{'occurrence': 0,'amount': '-1000'}],revision=3)['code']=='gas_payment_conflict'
+    command={'context': running,'operationId': str(uuid4()),'tradeId': trade,'bindingId': kept,'expectedRevision': 4,'slot': 1,'businessKey': 'synthetic-api-remittance',
+        'paidAt': '2021-01-14T12:00:00Z','currency': 'usd','amount': '-1000','allocations': [{'occurrence': 0,'amount': '-1000'}]}
     receipt=c.call('gas/payments/record',command)
     assert (receipt['tradeId'],receipt['bindingId'],receipt['revision'],receipt['previousId'])==(trade,kept,1,None),receipt
     # A retry receives its first outcome; another payment under the same operation conflicts.
-    assert c.call('gas/payments/record',command)==receipt and c.call('gas/payments/status',dict(operationId=command['operationId']))==receipt
-    assert c.call('gas/payments/record',{**command,'amount':'-900','allocations':[dict(occurrence=0,amount='-900')]},expected=409)['code']=='gas_payment_conflict'
-    assert c.call('gas/payments/status',dict(operationId=str(uuid4())))=={'found':False}
+    assert c.call('gas/payments/record',command)==receipt and c.call('gas/payments/status',{'operationId': command['operationId']})==receipt
+    assert c.call('gas/payments/record',{**command,'amount':'-900','allocations':[{'occurrence': 0,'amount': '-900'}]},expected=409)['code']=='gas_payment_conflict'
+    assert c.call('gas/payments/status',{'operationId': str(uuid4())})=={'found':False}
     # A later revision of the same payment is a new operation; the first operation still receives its first outcome.
-    revised=c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'amount':'-1100','allocations':[dict(occurrence=0,amount='-1100')]})
+    revised=c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'amount':'-1100','allocations':[{'occurrence': 0,'amount': '-1100'}]})
     assert (revised['revision'],revised['previousId'])==(2,receipt['paymentId']) and c.call('gas/payments/record',command)==receipt,revised
     # A payment cannot be recorded at a working As of before its paid instant.
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'paidAt':'2021-01-16T00:00:00Z'},expected=422)['code']=='gas_payment_later'
@@ -726,13 +728,13 @@ def payment_api_checks(c,url,trade,kept,middle,latest,running):
     assert later['coverageFrom']=='2021-02-15' and later['payments']==[],later
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'bindingId':latest},expected=422)['code']=='gas_payment_occurrence'
     # A binding that is not one of the trade's current bindings is refused by name.
-    assert c.call('gas/payments/read',dict(context=running,tradeId=trade,bindingId=str(uuid4())),expected=422)['code']=='gas_payment_binding'
-    assert c.call('gas/payments/read',dict(context=running,tradeId=str(uuid4()),bindingId=kept),expected=422)['code']=='gas_payment_trade'
+    assert c.call('gas/payments/read',{'context': running,'tradeId': trade,'bindingId': str(uuid4())},expected=422)['code']=='gas_payment_binding'
+    assert c.call('gas/payments/read',{'context': running,'tradeId': str(uuid4()),'bindingId': kept},expected=422)['code']=='gas_payment_trade'
     # A retained view reads, and cannot write; a reader without Amend Trade cannot record.
     retained={**running,'knowledgeMode':'retained','contextId':shown['context']['contextId']}
     assert read(kept,retained)['canWrite'] is False
     assert c.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':retained},expected=422)['code']=='historical_read_only'
-    viewer=PreviewClient(url);viewer.bootstrap();viewer.call('profile',dict(profile='viewer'))
+    viewer=PreviewClient(url);viewer.bootstrap();viewer.call('profile',{'profile': 'viewer'})
     watching={**running,'snapshotId':january_delivery_frame(viewer.call('workspace'))}
     assert viewer.call('gas/payments/record',{**command,'operationId':str(uuid4()),'context':watching},expected=403)['code']=='access_denied'
     print('PASS gas payments API: a binding\'s occurrences and recorded payments, a payment recorded against its binding, an exact retry and status, '
@@ -747,16 +749,16 @@ def crossing_payment_checks(c,book,amendment,amend,before,running):
     saved=book();trade,kept=saved['tradeId'],saved['instrumentId']
     # Amended before delivery from 10 January: the kept binding holds 1 to 10 January of its occurrence over 1 January to
     # 1 March, and the successor holds its own occurrence over 10 January to 1 March.
-    draft=deepcopy(c.call('tickets/trade',dict(context=before,tradeId=trade,bindingId=kept,revision=1))['draft'])
+    draft=deepcopy(c.call('tickets/trade',{'context': before,'tradeId': trade,'bindingId': kept,'revision': 1})['draft'])
     next(s for s in draft['sides'] if s['code']=='gas')['values'].update(delivery_from='2021-01-10')
     next(s for s in draft['sides'] if s['code']=='payment')['values'].update(cash_start='2021-01-10')
     later=amend({**amendment(saved,draft,'2021-01-10'),'context':before})['instrumentId']
-    def view(binding):return c.call('gas/payments/read',dict(context=running,tradeId=trade,bindingId=binding))
+    def view(binding):return c.call('gas/payments/read',{'context': running,'tradeId': trade,'bindingId': binding})
     # A working read certifies the amended revision's knowledge before a payment is recorded against it.
     view(kept)
     def pay(binding,amount):
-        c.call('gas/payments/record',dict(context=running,operationId=str(uuid4()),tradeId=trade,bindingId=binding,expectedRevision=2,slot=1,
-            businessKey='synthetic-crossing-'+amount,paidAt='2021-01-14T12:00:00Z',currency='usd',amount=amount,allocations=[dict(occurrence=0,amount=amount)]))
+        c.call('gas/payments/record',{'context': running,'operationId': str(uuid4()),'tradeId': trade,'bindingId': binding,'expectedRevision': 2,'slot': 1,
+            'businessKey': 'synthetic-crossing-'+amount,'paidAt': '2021-01-14T12:00:00Z','currency': 'usd','amount': amount,'allocations': [{'occurrence': 0,'amount': amount}]})
     pay(kept,'-100');pay(later,'-200')
     def listed(binding):
         o=view(binding)['occurrences'][0]
@@ -791,15 +793,15 @@ def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,dete
     # A day after the last terms end is no claim of any binding.
     assert c.call('gas/billing/preview',billing_claim(running,trade,'2021-01-12'),expected=422)['code']=='gas_billing_interval'
     # One January bill holds the determinations of both bindings.
-    read=c.call('gas/bills/read',dict(context=running,tradeId=trade))
+    read=c.call('gas/bills/read',{'context': running,'tradeId': trade})
     (month,)=read['months']
     assert (month['month'],month['state'],month['missing'])==('2021-01-01','ready',[]),month
-    reviewed=dict(context=running,tradeId=trade,expectedRevision=2,month='2021-01-01',scopePolicy='gas_trade_month_gross_v1')
+    reviewed={'context': running,'tradeId': trade,'expectedRevision': 2,'month': '2021-01-01','scopePolicy': 'gas_trade_month_gross_v1'}
     value=c.call('gas/bills/preview',reviewed)
     assert [(l['cashSlot'],l['day'],Fraction(l['amount'])) for l in value['document']['lines']]==[(1,d,amounts[d]) for d in days],value['document']
     assert Fraction(value['document']['payTotal'])==-3360,value['document']
-    bill=c.call('gas/bills/issue',dict(preview=reviewed,operationId=str(uuid4()),previewHash=value['previewHash'],contentDigest=value['contentDigest'],
-        expectedPreviousId=None,evidence='Synthetic bill across two bindings'))
+    bill=c.call('gas/bills/issue',{'preview': reviewed,'operationId': str(uuid4()),'previewHash': value['previewHash'],'contentDigest': value['contentDigest'],
+        'expectedPreviousId': None,'evidence': 'Synthetic bill across two bindings'})
     assert (bill['ordinal'],Fraction(bill['payTotal']))==(1,-3360),bill
     # A determination of a day on or after an effective day would leave that day's chain with another binding: the
     # amendment names it, ahead of the quantity it was made from.
@@ -813,8 +815,8 @@ def billing_checks(c,query,manifest,book,rows,record,amendment,amend,stated,dete
 
 
 def billing_claim(context,trade,day):
-    return dict(context=context,tradeId=trade,expectedRevision=2,cashSlot=1,day=day,selectionPolicy='final_allocated_billing_v1',
-        profile='gas_final_daily_fixed_cash_v1',decimalPlaces=2,roundingPolicy='currency_minor_units_to_even_v1')
+    return {'context': context,'tradeId': trade,'expectedRevision': 2,'cashSlot': 1,'day': day,'selectionPolicy': 'final_allocated_billing_v1',
+        'profile': 'gas_final_daily_fixed_cash_v1','decimalPlaces': 2,'roundingPolicy': 'currency_minor_units_to_even_v1'}
 
 
 def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
@@ -824,7 +826,7 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     At the close September, October and 1 to 5 November have ended: 8,700 + 9,300 + 1,555 = 19,555 is owed.
     6 to 19 November is 318 + 3*322 + 10*324 = 4,524, and 20 to 30 November is 10*324 + 329 = 3,569.
     """
-    working=dict(snapshotId=frame['id'],convention=context['convention'],knowledgeMode='current')
+    working={'snapshotId': frame['id'],'convention': context['convention'],'knowledgeMode': 'current'}
     # A recorded payment, through the native operation, at a business instant.
     from check_booked_side_programs import runtime_query
     def pay(body,refusal=None,at='2026-11-06T21:00:00Z'):
@@ -833,7 +835,7 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
         try:runtime_query(query,manifest,statement);raise AssertionError('Expected '+refusal)
         except RuntimeError as error:assert refusal in str(error),error
     # Each day of the in-term trade is paid as its own occurrence of slot 1, counted from 1 September: 25 November is 85.
-    late=dict(slot=1,businessKey='synthetic-late-remittance',paidAt='2026-11-27T00:00:00Z',currency='usd',amount='-290',allocations=[dict(occurrence=85,amount='-290')])
+    late={'slot': 1,'businessKey': 'synthetic-late-remittance','paidAt': '2026-11-27T00:00:00Z','currency': 'usd','amount': '-290','allocations': [{'occurrence': 85,'amount': '-290'}]}
     def restate(draft,day):
         draft=deepcopy(draft)
         for side in draft['sides']:
@@ -843,12 +845,12 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId']
     refresh()
     def held():
-        view=dict(mode='trades',bookIds=[],portfolioIds=[],groupBy=[],measures=[],pivotConvention=None)
-        found=[h for h in c.call('trading/blotter',dict(context={**working,'convention':'trading_workspace_v1'},view=view))['holdings'] if h['tradeId']==trade]
+        view={'mode': 'trades','bookIds': [],'portfolioIds': [],'groupBy': [],'measures': [],'pivotConvention': None}
+        found=[h for h in c.call('trading/blotter',{'context': {**working,'convention':'trading_workspace_v1'},'view': view})['holdings'] if h['tradeId']==trade]
         assert all(h['measure']=='gas_lifecycle_value_v1' and h['unavailableReason'] is None for h in found),found
         return {h['bindingId']:tuple(Fraction(h[name]) for name in('presentValue','unrealized','realizedUnsettled')) for h in found}
     def cash(binding,revision):
-        read=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=binding,revision=revision))
+        read=c.call('tickets/trade',{'context': working,'tradeId': trade,'bindingId': binding,'revision': revision})
         assert tuple(Fraction(read['measures'][name]) for name in('total','unrealized','realizedUnsettled'))==held()[binding],read['measures']
         return {x['dueAt'][:10]:Fraction(x['amount']) for x in read['measures']['expectedCash']},read['draft']
     assert held()=={old:(-19555,0,-19555)},held()
@@ -859,8 +861,8 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     for side in restated['sides']:
         for name in('delivery_from','cash_start','floating_start'):
             if name in side['values']:side['values'][name]='2026-11-20'
-    request=dict(context=working,draft=restated,tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
-        reason='Synthetic restatement from 20 November',policy=RUNNING,effectiveDay='2026-11-20',operationId=str(uuid4()))
+    request={'context': working,'draft': restated,'tradeId': trade,'bindingId': old,'expectedRevision': 1,'definitionRevisionId': body['definitionRevisionId'],
+        'reason': 'Synthetic restatement from 20 November','policy': RUNNING,'effectiveDay': '2026-11-20','operationId': str(uuid4())}
     amended=c.call('tickets/amend',request);new=amended['instrumentId']
     assert amended['revision']==2 and new!=old,amended
     refresh()
@@ -869,10 +871,10 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert cash(old,2)[0]=={'2026-10-10':-8700,'2026-11-10':-9300,'2026-12-10':-1555-4524},cash(old,2)[0]
     assert cash(new,2)[0]=={'2026-12-10':-3569,'2027-01-10':-10912},cash(new,2)[0]
     # The trade named alone is not read as one of its bindings.
-    assert c.call('gas/composition/editor',dict(context=working,tradeId=trade),expected=422)['code']=='gas_binding_required'
+    assert c.call('gas/composition/editor',{'context': working,'tradeId': trade},expected=422)['code']=='gas_binding_required'
     # Each day is paid at its own index, so each binding's schedule shows its own days, delivered ones included.
     def days(binding,revision=2):
-        read=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=binding,revision=revision))
+        read=c.call('tickets/trade',{'context': working,'tradeId': trade,'bindingId': binding,'revision': revision})
         assert read['scheduleRefusal'] is None,read['scheduleRefusal']
         return read,[r['key'] for r in read['schedule']['rows'] if r['level']=='day']
     retained,kept=days(old)
@@ -893,8 +895,8 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     calendar=body['physicalSides'][0]['calendarPolicy']['delivery']['calendar']
     single=deepcopy(body);single.update(profile='fixed_gas_composition_v1',operationId=str(uuid4()))
     single['physicalSides'][0].update(deliveryFrom='2026-11-02',deliveryTo='2026-11-12')
-    single['cashSides']=[dict(code='payment',role='consideration',share='1',direction='pay',source='gas',stage='delivery',price='3.1',tariffCode=None,
-        paymentAt='2026-12-10T00:00:00Z',calendarPolicy=side_calendar_policy(calendar,delivery=True,observation=False,payment=True))]
+    single['cashSides']=[{'code': 'payment','role': 'consideration','share': '1','direction': 'pay','source': 'gas','stage': 'delivery','price': '3.1','tariffCode': None,
+        'paymentAt': '2026-12-10T00:00:00Z','calendarPolicy': side_calendar_policy(calendar,delivery=True,observation=False,payment=True)}]
     loaded=load(single);trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
     whole=held()[old];expected,draft=cash(old,1)
     assert whole[2]==-1240 and expected=={'2026-12-10':-3100},(whole,expected)
@@ -902,18 +904,18 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     for side in restated['sides']:
         for name in('delivery_from','cash_start'):
             if name in side['values']:side['values'][name]='2026-11-09'
-    split=c.call('tickets/amend',dict(context=working,draft=restated,tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
-        reason='Synthetic restatement from 9 November',policy=RUNNING,effectiveDay='2026-11-09',operationId=str(uuid4())))
+    split=c.call('tickets/amend',{'context': working,'draft': restated,'tradeId': trade,'bindingId': old,'expectedRevision': 1,'definitionRevisionId': body['definitionRevisionId'],
+        'reason': 'Synthetic restatement from 9 November','policy': RUNNING,'effectiveDay': '2026-11-09','operationId': str(uuid4())})
     refresh();parts=held();new=split['instrumentId']
     assert parts[old][2]==-1240 and parts[new][2]==0 and tuple(a+b for a,b in zip(parts[old],parts[new]))==whole,(whole,parts)
     assert cash(old,2)[0]=={'2026-12-10':-2170} and cash(new,2)[0]=={'2026-12-10':-930},(cash(old,2)[0],cash(new,2)[0])
     # The one payment runs from 2 to 11 November, across the cut: its schedule is refused rather than split.
-    across=c.call('tickets/trade',dict(context=working,tradeId=trade,bindingId=old,revision=2))['scheduleRefusal']
+    across=c.call('tickets/trade',{'context': working,'tradeId': trade,'bindingId': old,'revision': 2})['scheduleRefusal']
     assert across['code']=='schedule_view' and 'crosses' in across['message'],across
     # A payment names the binding whose schedule it settles (D475). The successor's occurrence starts on 9 November, so
     # nothing of it has been delivered to pay for; the retained occurrence's 1,240 is owed.
-    remittance=dict(tradeId=trade,expectedRevision=2,slot=1,businessKey='synthetic-running-remittance',paidAt='2026-11-06T00:00:00Z',
-        currency='usd',amount='-1240',allocations=[dict(occurrence=0,amount='-1240')])
+    remittance={'tradeId': trade,'expectedRevision': 2,'slot': 1,'businessKey': 'synthetic-running-remittance','paidAt': '2026-11-06T00:00:00Z',
+        'currency': 'usd','amount': '-1240','allocations': [{'occurrence': 0,'amount': '-1240'}]}
     pay(remittance,'gas_payment_binding')
     pay({**remittance,'bindingId':new},'gas_payment_occurrence')
     recorded=pay({**remittance,'bindingId':old})
@@ -926,10 +928,10 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     # amend behind settlement (D442). The payment then stays with the days its terms keep: the retained binding is
     # overpaid by 930, the successor still owes its 930, and together the trade is worth what it was.
     loaded=load({**single,'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
-    paid=pay(dict(remittance,tradeId=trade,expectedRevision=1,businessKey='synthetic-paid-period',amount='-3100',allocations=[dict(occurrence=0,amount='-3100')]))
+    paid=pay(dict(remittance,tradeId=trade,expectedRevision=1,businessKey='synthetic-paid-period',amount='-3100',allocations=[{'occurrence': 0,'amount': '-3100'}]))
     whole=held()[old]
-    request=dict(context=working,draft=restate(cash(old,1)[1],'2026-11-09'),tradeId=trade,bindingId=old,expectedRevision=1,definitionRevisionId=body['definitionRevisionId'],
-        reason='Synthetic restatement over a paid period',policy=RUNNING,effectiveDay='2026-11-09')
+    request={'context': working,'draft': restate(cash(old,1)[1],'2026-11-09'),'tradeId': trade,'bindingId': old,'expectedRevision': 1,'definitionRevisionId': body['definitionRevisionId'],
+        'reason': 'Synthetic restatement over a paid period','policy': RUNNING,'effectiveDay': '2026-11-09'}
     grant="INSERT INTO security.role_permissions SELECT id,'AmendBehindSettlement' FROM security.roles WHERE code='trader' ON CONFLICT DO NOTHING;"
     revoke="DELETE FROM security.role_permissions WHERE permission='AmendBehindSettlement' AND role_id=(SELECT id FROM security.roles WHERE code='trader');"
     assert c.call('tickets/amend',{**request,'operationId':str(uuid4())},expected=422)['code']=='gas_amendment_payment_period'
@@ -941,7 +943,7 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     assert cash(new,2)[0]=={'2026-12-10':-930},cash(new,2)[0]
     assert query(f"SELECT trade_revision||':'||instrument_id FROM trading.gas_cash_payments WHERE id='{paid['paymentId']}';")==f'1:{old}'
     # Recorded again under the amended revision, the same payment is the same fact.
-    again=pay(dict(remittance,tradeId=trade,expectedRevision=2,bindingId=old,businessKey='synthetic-paid-period',amount='-3100',allocations=[dict(occurrence=0,amount='-3100')]))
+    again=pay(dict(remittance,tradeId=trade,expectedRevision=2,bindingId=old,businessKey='synthetic-paid-period',amount='-3100',allocations=[{'occurrence': 0,'amount': '-3100'}]))
     assert (again['paymentId'],again['revision'])==(paid['paymentId'],1),again
 
     # A payment that settles only days on or after the effective day would settle nothing the trade still holds: the
@@ -949,8 +951,8 @@ def valuation_checks(c,query,manifest,frame,context,body,load,refresh):
     loaded=load({**deepcopy(body),'operationId':str(uuid4())});trade=loaded['tradeId'];old=loaded['instrumentId'];refresh()
     pay({**late,'tradeId':trade,'expectedRevision':1},at='2026-11-27T00:00:00Z')
     query(grant)
-    try:refused=c.call('tickets/amend',dict(context=working,draft=restate(cash(old,1)[1],'2026-11-20'),tradeId=trade,bindingId=old,expectedRevision=1,
-        definitionRevisionId=body['definitionRevisionId'],reason='Synthetic restatement before a paid day',policy=RUNNING,effectiveDay='2026-11-20',operationId=str(uuid4())),expected=422)
+    try:refused=c.call('tickets/amend',{'context': working,'draft': restate(cash(old,1)[1],'2026-11-20'),'tradeId': trade,'bindingId': old,'expectedRevision': 1,
+        'definitionRevisionId': body['definitionRevisionId'],'reason': 'Synthetic restatement before a paid day','policy': RUNNING,'effectiveDay': '2026-11-20','operationId': str(uuid4())},expected=422)
     finally:query(revoke)
     assert refused['code']=='gas_amendment_paid',refused
     print('PASS running gas amendment over a recorded payment: a paid period refuses by name unless behind settlement, the payment stays with its days '
@@ -970,11 +972,11 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
               f"FROM security.roles r WHERE r.code='{role}' AND NOT EXISTS(SELECT 1 FROM security.role_grants g WHERE(g.principal_id,g.role_id)=('{principal}',r.id) AND NOT g.revoked AND g.granted_to>clock_timestamp()+interval '30 minutes');")
     def request(trade,revision,kind,details,day,binding=None):
         return dict(context=running,tradeId=trade,expectedRevision=revision,day=day,kind=kind,details=details,**({'bindingId':binding} if binding else {}))
-    def command(p):return dict(preview=p,operationId=str(uuid4()),previewHash=c.call('gas/operations/preview',p)['previewHash'])
+    def command(p):return {'preview': p,'operationId': str(uuid4()),'previewHash': c.call('gas/operations/preview',p)['previewHash']}
     def write(p):return c.call('gas/operations/configure' if p['kind']=='service' else 'gas/operations/record',command(p))
     def service(trade,revision,anchor,ref,day,binding=None,valid=('2021-01-01','2021-04-01')):
-        return request(trade,revision,'service',dict(obligationId=anchor,holderRole='legal_entity',externalReference=ref,expectedPreviousId=None,validFrom=valid[0],validTo=valid[1],
-            active=True,statementPolicy='final_statement_balance_v1',termsReference='Synthetic manual service agreement',evidence='Synthetic reviewed service scope'),day,binding)
+        return request(trade,revision,'service',{'obligationId': anchor,'holderRole': 'legal_entity','externalReference': ref,'expectedPreviousId': None,'validFrom': valid[0],'validTo': valid[1],
+            'active': True,'statementPolicy': 'final_statement_balance_v1','termsReference': 'Synthetic manual service agreement','evidence': 'Synthetic reviewed service scope'},day,binding)
     def account(trade,day,ref,binding=None):
         state=c.call('gas/operations/read',dict(context=running,tradeId=trade,day=day,**({'bindingId':binding} if binding else {})))['state']
         return next(a for a in state['accounts'] if a['external_reference']==ref)
@@ -985,8 +987,8 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     saved=book();trade=saved['tradeId'];old=saved['instrumentId'];first=rows(trade)['rows'][0]['obligationId']
     write(service(trade,1,first,'synthetic-gap-statement','2021-01-10'))
     held=account(trade,'2021-01-10','synthetic-gap-statement')
-    write(request(trade,1,'statement',dict(accountId=held['id'],serviceVersionId=held['version_id'],externalReference='synthetic-gap-statement-day',expectedPreviousId=None,
-        balance='-20',status='final',reportedAt='2021-01-12T00:00:00Z',includedMovementId=None,evidence='Synthetic signed operator statement'),'2021-01-10'))
+    write(request(trade,1,'statement',{'accountId': held['id'],'serviceVersionId': held['version_id'],'externalReference': 'synthetic-gap-statement-day','expectedPreviousId': None,
+        'balance': '-20','status': 'final','reportedAt': '2021-01-12T00:00:00Z','includedMovementId': None,'evidence': 'Synthetic signed operator statement'},'2021-01-10'))
     def backdated(effective):return {**amendment(saved,stated(effective,'2021-03-01','3.1'),effective),'context':before}
     refused(backdated('2021-01-10'),'gas_amendment_operations')
     # A statement before the effective day stays with the binding that keeps its day.
@@ -1005,17 +1007,17 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
         return json.loads(runtime_query(query,manifest,f"SELECT security.resolve_operation_context('{catalog_id}','{at[:10]}',NULL);"
             f"SELECT security.record_facility_quantity_command('{catalog_id}','{uuid4()}','{payload}'::jsonb,'{at}')::text;").splitlines()[-1])
     def adopted_plan(trade,obligation,day):
-        ledger=facility(dict(kind='create',obligationId=obligation,day=day,facility='synthetic_gas_point_a'))['ledgerId']
-        source=facility(dict(kind='source',ledgerId=ledger,expectedPreviousId=None,quantity='100',evidence='Synthetic facility statement'))['revisionId']
-        plan=facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=None,sourceRevisionId=source,evidence='Synthetic allocation statement',
-            allocations=[dict(obligationId=obligation,tradeRevision=1,quantity='100')]))['revisionId']
-        adoption=facility(dict(kind='adopt',ledgerId=ledger,expectedPreviousId=None,planRevisionId=plan,sourceRevisionId=source,evidence='Synthetic accepted final allocation'))['adoptionId']
+        ledger=facility({'kind': 'create','obligationId': obligation,'day': day,'facility': 'synthetic_gas_point_a'})['ledgerId']
+        source=facility({'kind': 'source','ledgerId': ledger,'expectedPreviousId': None,'quantity': '100','evidence': 'Synthetic facility statement'})['revisionId']
+        plan=facility({'kind': 'allocate','ledgerId': ledger,'expectedPreviousId': None,'sourceRevisionId': source,'evidence': 'Synthetic allocation statement',
+            'allocations': [{'obligationId': obligation,'tradeRevision': 1,'quantity': '100'}]})['revisionId']
+        adoption=facility({'kind': 'adopt','ledgerId': ledger,'expectedPreviousId': None,'planRevisionId': plan,'sourceRevisionId': source,'evidence': 'Synthetic accepted final allocation'})['adoptionId']
         return ledger,source,plan,adoption
     adopting=book();adopting_trade=adopting['tradeId'];adopting_first=rows(adopting_trade)['rows'][0]['obligationId']
     ledger,source,plan,adoption=adopted_plan(adopting_trade,adopting_first,'2021-02-08')
-    later_plan=facility(dict(kind='allocate',ledgerId=ledger,expectedPreviousId=plan,sourceRevisionId=source,evidence='Synthetic withdrawn allocation statement',allocations=[]))['revisionId']
+    facility({'kind': 'allocate','ledgerId': ledger,'expectedPreviousId': plan,'sourceRevisionId': source,'evidence': 'Synthetic withdrawn allocation statement','allocations': []})['revisionId']
     refused(amendment(adopting,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'),'gas_amendment_planned')
-    facility(dict(kind='retract_adoption',ledgerId=ledger,expectedPreviousId=adoption,planRevisionId=plan,sourceRevisionId=source,evidence='Synthetic retracted final allocation'))
+    facility({'kind': 'retract_adoption','ledgerId': ledger,'expectedPreviousId': adoption,'planRevisionId': plan,'sourceRevisionId': source,'evidence': 'Synthetic retracted final allocation'})
     assert amend(amendment(adopting,stated('2021-02-01','2021-03-01','3.1'),'2021-02-01'))['revision']==2
     earlier=book();earlier_trade=earlier['tradeId'];earlier_first=rows(earlier_trade)['rows'][0]['obligationId']
     adopted_plan(earlier_trade,earlier_first,'2021-02-07')
@@ -1025,7 +1027,7 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
 
     # Route allocations: a whole-day native route over synthetic capacity for each day used, as the delivery workbench checks
     # build it, and the workbench API to allocate a trade's obligation-day to its receipt node.
-    from gas_transport_route_fixture import RouteFixture,identity
+    from gas_transport_route_fixture import RouteFixture, identity
     f=RouteFixture.__new__(RouteFixture)
     f.query,f.manifest,f.catalog,f.book=query,manifest,catalog_id,terms['bookId']
     f.context_operation='security.resolve_operation_context'
@@ -1037,38 +1039,38 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
         path=next(p for p in definition['paths'] if p['receiptPoint']=='synthetic_gas_point_a')
         path['limits']=[dict(limit)]
         definition.update(**{'from':start},through=end,agreement=[dict(limit)],paths=[path],
-            receipts=[dict(point='synthetic_gas_point_a',limits=[dict(limit)])],deliveries=[dict(point='synthetic_gas_point_b',limits=[dict(limit)])])
+            receipts=[{'point': 'synthetic_gas_point_a','limits': [dict(limit)]}],deliveries=[{'point': 'synthetic_gas_point_b','limits': [dict(limit)]}])
         f.record(definition)
         facts=f.read(definition['entitlementId']);operation=str(uuid4())
-        claim=dict(claimId=identity('gas_transport_claim_v1',operation),pathId=path['pathId'],receiptFrom=start,receiptTo=end,receiptQuantity='100',
-            deliveryFrom=start,deliveryTo=end,deliveryQuantity='100')
-        f.record(dict(kind='plan',entitlementId=definition['entitlementId'],expectedStateVersion=facts['stateVersion'],expectedPreviousId=None,
-            businessKey='synthetic_complete_daily_source',versionId=facts['version']['id'],admissionPolicy='complete_feasible_replacement_v1',
-            evidence='Synthetic daily native capacity claim',claims=[claim]),f.capacity_witness(facts,[claim]),operation=operation)
+        claim={'claimId': identity('gas_transport_claim_v1',operation),'pathId': path['pathId'],'receiptFrom': start,'receiptTo': end,'receiptQuantity': '100',
+            'deliveryFrom': start,'deliveryTo': end,'deliveryQuantity': '100'}
+        f.record({'kind': 'plan','entitlementId': definition['entitlementId'],'expectedStateVersion': facts['stateVersion'],'expectedPreviousId': None,
+            'businessKey': 'synthetic_complete_daily_source','versionId': facts['version']['id'],'admissionPolicy': 'complete_feasible_replacement_v1',
+            'evidence': 'Synthetic daily native capacity claim','claims': [claim]},f.capacity_witness(facts,[claim]),operation=operation)
         route=identity('gas_transport_route_v1:synthetic_gap_route_'+day,f.book)
-        nodes=[dict(nodeKey=key,nodeId=identity('gas_transport_route_node_v1:'+key,route),role=role,pipeline='test_pipeline_a',zone='synthetic_gas_zone_'+key,point='synthetic_gas_point_'+key)
+        nodes=[{'nodeKey': key,'nodeId': identity('gas_transport_route_node_v1:'+key,route),'role': role,'pipeline': 'test_pipeline_a','zone': 'synthetic_gas_zone_'+key,'point': 'synthetic_gas_point_'+key}
                for key,role in [('a','external_receipt_v1'),('b','external_delivery_v1')]]
         f.route_record(dict(kind='define',routeId=route,expectedStateVersion=0,expectedPreviousId=None,businessKey='synthetic_gap_route_'+day,bookId=f.book,
             **{k:v for k,v in trade_booking().items() if k.startswith('legalEntity')},referenceCatalogId=manifest['referenceCatalogId'],referenceRevisionId=manifest['referenceRevisionId'],
             product='test_gas',quantity='test_gas_quantity',implementation='gas_transport_chosen_uniform_route_v1',fractionBasis='fuel_and_loss_each_fraction_of_gross_receipt_v1',
             flowShape='one_explicit_uniform_receipt_and_delivery_per_segment_v1',transitLaw='fixed_nonnegative_elapsed_microseconds_v1',
             nodeBalanceLaw='simultaneous_inflow_equals_outflow_no_storage_v1',junctionPolicy='same_exact_pipeline_point_handoff_v1',membershipPolicy='whole_capacity_plan_stream_exclusive_v1',
-            nodes=sorted(nodes,key=lambda n:n['nodeId']),segments=[dict(segmentKey='ab',segmentId=identity('gas_transport_route_segment_v1:ab',route),
-                entitlementId=definition['entitlementId'],pathId=path['pathId'],fromNodeKey='a',toNodeKey='b',fromNodeId=nodes[0]['nodeId'],toNodeId=nodes[1]['nodeId'],
-                fuelFraction=dict(n='0',d='1'),lossFraction=dict(n='0',d='1'),transitMicroseconds='0')],evidence='Synthetic direct daily route'))
+            nodes=sorted(nodes,key=lambda n:n['nodeId']),segments=[{'segmentKey': 'ab','segmentId': identity('gas_transport_route_segment_v1:ab',route),
+                'entitlementId': definition['entitlementId'],'pathId': path['pathId'],'fromNodeKey': 'a','toNodeKey': 'b','fromNodeId': nodes[0]['nodeId'],'toNodeId': nodes[1]['nodeId'],
+                'fuelFraction': {'n': '0','d': '1'},'lossFraction': {'n': '0','d': '1'},'transitMicroseconds': '0'}],evidence='Synthetic direct daily route'))
         facts=f.route_read(route);selection=f.route_plan(facts);operation=str(uuid4())
         f.route_record(selection,f.route_witness(facts,selection,operation),operation=operation)
         facts=f.route_read(route)
-        return dict(routeId=route,routePlanId=facts['plans'][0]['id'],routeStateVersion=facts['stateVersion'],receiptNode=nodes[0]['nodeId'],allocationPlanId=None)
+        return {'routeId': route,'routePlanId': facts['plans'][0]['id'],'routeStateVersion': facts['stateVersion'],'receiptNode': nodes[0]['nodeId'],'allocationPlanId': None}
     gas='delivery/workbench/gas-transport'
-    business=dict(effectiveOn='2021-01-15',knowledgeMode='current',retained=None,convention='facility_business_date_end_utc_v1')
+    business={'effectiveOn': '2021-01-15','knowledgeMode': 'current','retained': None,'convention': 'facility_business_date_end_utc_v1'}
     def allocate(route,targets,kind='allocate',expected=200,on='2021-01-15'):
         context={**business,'effectiveOn':on}
-        owner=c.call(gas+'/read',dict(context=context,scopeId=route['routeId']))['ownerId']
-        body=dict(context=context,ownerId=owner,operationId=str(uuid4()),effectiveAt=on+'T08:00:00Z',command=dict(kind=kind,scopeId=route['routeId'],
-            routePlanId=route['routePlanId'],expectedPreviousId=route['allocationPlanId'],expectedRouteStateVersion=route['routeStateVersion'],policy='exact_terminal_native_interval_v1',
-            allocations=[] if kind=='release' else [dict(nodeId=route['receiptNode'],obligationId=o,tradeRevision=r,day=d,quantity='100') for o,r,d in targets],
-            evidence='Synthetic exact whole-day terminal allocation'))
+        owner=c.call(gas+'/read',{'context': context,'scopeId': route['routeId']})['ownerId']
+        body={'context': context,'ownerId': owner,'operationId': str(uuid4()),'effectiveAt': on+'T08:00:00Z','command': {'kind': kind,'scopeId': route['routeId'],
+            'routePlanId': route['routePlanId'],'expectedPreviousId': route['allocationPlanId'],'expectedRouteStateVersion': route['routeStateVersion'],'policy': 'exact_terminal_native_interval_v1',
+            'allocations': [] if kind=='release' else [{'nodeId': route['receiptNode'],'obligationId': o,'tradeRevision': r,'day': d,'quantity': '100'} for o,r,d in targets],
+            'evidence': 'Synthetic exact whole-day terminal allocation'}}
         if expected!=200:
             # A refused review is refused alike when it is recorded.
             reviewed=c.call(gas+'/preview',body,expected=expected)
@@ -1098,7 +1100,7 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     assert misplaced['code']=='delivery_workbench_target',misplaced
     allocate(february,[(routed_successor,2,'2021-02-05')])
     def offered(route):
-        return c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['nominationBatch']
+        return c.call(gas+'/read',{'context': business,'scopeId': route['routeId']})['nominationBatch']
     held=account(routed_trade,'2021-01-20','synthetic-gap-route-service',routed_old)
     for route,obligation,day in [(january,routed_first,'2021-01-20'),(february,routed_successor,'2021-02-05')]:
         entries=offered(route)['entries']
@@ -1112,11 +1114,11 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     write(service(routed_trade,2,routed_first,'synthetic-gap-route-kept','2021-01-20',routed_old,valid=('2021-01-01','2021-02-01')))
     kept_only=account(routed_trade,'2021-01-20','synthetic-gap-route-kept',routed_old)
     def batch(route,obligation,day,chosen,ref,expected=200):
-        owner=c.call(gas+'/read',dict(context=business,scopeId=route['routeId']))['ownerId']
-        body=dict(operationId=str(uuid4()),ownerId=owner,input=dict(context=running,allocationPlanId=route['allocationPlanId'],profile='complete_allocation_nomination_batch_v1',
-            entries=[dict(obligationId=obligation,tradeId=routed_trade,expectedRevision=2,day=day,details=dict(accountId=chosen['id'],serviceVersionId=chosen['version_id'],
-                externalReference=ref,expectedPreviousId=None,quantity='100',submittedAt='2020-12-31T12:00:00Z',channel='portal',reason='Synthetic manually submitted request',
-                evidence='Synthetic reviewed operator submission'))]))
+        owner=c.call(gas+'/read',{'context': business,'scopeId': route['routeId']})['ownerId']
+        body={'operationId': str(uuid4()),'ownerId': owner,'input': {'context': running,'allocationPlanId': route['allocationPlanId'],'profile': 'complete_allocation_nomination_batch_v1',
+            'entries': [{'obligationId': obligation,'tradeId': routed_trade,'expectedRevision': 2,'day': day,'details': {'accountId': chosen['id'],'serviceVersionId': chosen['version_id'],
+                'externalReference': ref,'expectedPreviousId': None,'quantity': '100','submittedAt': '2020-12-31T12:00:00Z','channel': 'portal','reason': 'Synthetic manually submitted request',
+                'evidence': 'Synthetic reviewed operator submission'}}]}}
         reviewed=c.call(gas+'/nominations/preview',body,expected=expected)
         if expected!=200:return reviewed
         return c.call(gas+'/nominations/record',{**body,'previewHash':reviewed['previewHash']})
@@ -1133,9 +1135,9 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     batch(february,routed_successor,'2021-02-05',held,'synthetic-gap-batch-successor')
     def kind(binding,day):return next(r for r in rows(routed_trade,binding=binding)['rows'] if r['day']==day)['kind']
     assert kind(routed_old,'2021-01-20')=='nominated' and kind(routed_new,'2021-02-05')=='nominated'
-    requested=json.loads(query(f"SELECT jsonb_agg(jsonb_build_array(n.external_reference,m.obligation_id::text,n.account_id::text) ORDER BY n.external_reference)::text "
-        f"FROM trading.delivery_nomination_batch_members m JOIN trading.gas_nomination_requests n ON(n.catalog_id,n.id)=(m.catalog_id,m.nomination_id) "
-        f"WHERE n.external_reference LIKE 'synthetic-gap-batch-%';"))
+    requested=json.loads(query("SELECT jsonb_agg(jsonb_build_array(n.external_reference,m.obligation_id::text,n.account_id::text) ORDER BY n.external_reference)::text "
+        "FROM trading.delivery_nomination_batch_members m JOIN trading.gas_nomination_requests n ON(n.catalog_id,n.id)=(m.catalog_id,m.nomination_id) "
+        "WHERE n.external_reference LIKE 'synthetic-gap-batch-%';"))
     assert requested==[['synthetic-gap-batch-kept',routed_first,held['id']],['synthetic-gap-batch-successor',routed_successor,held['id']]],requested
     print('PASS a nomination batch for a carried account: the same account nominates the kept obligation before the effective day and the successor from it, '
         'and an account with no terms for the day, or acting on another trade, refuses by name',flush=True)
@@ -1164,7 +1166,7 @@ def gap_checks(c,query,manifest,terms,book,rows,amendment,amend,stated,refused,r
     # inputs are known before any trade on it, and the route's own source is refused on a day the bundle does not cover.
     late_route=route_on('2021-02-10')
     def obligation(trade):return next(r['obligationId'] for r in rows(trade)['rows'] if r['day']=='2021-02-10')
-    def shown(on):return json.dumps(c.call(gas+'/read',dict(context={**business,'effectiveOn':on},scopeId=late_route['routeId'])))
+    def shown(on):return json.dumps(c.call(gas+'/read',{'context': {**business,'effectiveOn':on},'scopeId': late_route['routeId']}))
     seen=book('2021-02-09','2021-02-12')['tradeId'];seen_obligation=obligation(seen)
     offered=choices(knowing('2021-01-01'),late_route)
     assert [r['obligationId'] for r in offered if r['tradeId']==seen]==[seen_obligation],offered

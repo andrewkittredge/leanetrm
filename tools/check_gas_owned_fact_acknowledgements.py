@@ -1,9 +1,10 @@
 """Original gas commands resolve the same accepted native financial fact."""
-from pathlib import Path
 import sys
+from pathlib import Path
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from check_reference_editing import main
-from gas_loan_quantity_fixture import fixture,configure
+from gas_loan_quantity_fixture import configure, fixture
 from gas_loan_reconciliation_upgrade import checks as upgrade_checks
 from gas_owned_fact_acknowledgements import checks as fact_checks
 from gas_owned_fact_upgrade import checks as fact_upgrade

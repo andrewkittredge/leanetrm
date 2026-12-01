@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Independent unit-reference swing checks using 80-place marginal distributions."""
 import argparse
-from datetime import date, timedelta
-from decimal import Decimal as D, localcontext
+import itertools
 import json
-from pathlib import Path
 import subprocess
 import tempfile
+from datetime import date, timedelta
+from decimal import Decimal as D
+from decimal import localcontext
+from pathlib import Path
 
 from gas_swing_reference import ROOT, TOLERANCE, analytic, distribution
 
@@ -17,7 +19,7 @@ def value(case, spacing):
     days = case['Days']
     stops = [row['Seconds'] for row in days]
     ticks = sorted({0, *stops, *range(stops[0] % spacing, stops[-1] + 1, spacing)})
-    durations = [b - a for a, b in zip(ticks, ticks[1:])]
+    durations = [b - a for a, b in itertools.pairwise(ticks)]
     h = (D(3 * spacing) / (365 * 86400)).sqrt()
     transitions, payoffs, periods = [], [], []
     elected, changed = {}, {}
@@ -68,22 +70,22 @@ def value(case, spacing):
 
 def run(dotnet):
     def row(seconds, physical, fixed, sigma):
-        return dict(Seconds=seconds, Physical=physical, Fixed=fixed, Sigma=sigma)
+        return {'Seconds': seconds, 'Physical': physical, 'Fixed': fixed, 'Sigma': sigma}
     pairs = [(3.2, 3.0), (3.2, 3.5), (3.0, 3.0)]
-    cases = [dict(Days=[row(30*86400,str(f),str(-k),'0.5')], Choices=[0,1], Count=1,
-                  Upper=1, Held='10000') for f,k in pairs]
+    cases = [{'Days': [row(30*86400,str(f),str(-k),'0.5')], 'Choices': [0,1], 'Count': 1,
+                  'Upper': 1, 'Held': '10000'} for f,k in pairs]
     for sign in (1, -1):
-        cases.append(dict(Days=[row(7200,str(sign*3),str(-sign*3),'0.33'),
+        cases.append({'Days': [row(7200,str(sign*3),str(-sign*3),'0.33'),
                                 row(90000,str(sign*4),str(-sign*4),'0.71')],
-                          Choices=[0,1,2], Count=1, Upper=3, Held='1000'))
+                          'Choices': [0,1,2], 'Count': 1, 'Upper': 3, 'Held': '1000'})
     for reset in (False, True):
-        cases.append(dict(Days=[dict(row(3600,'0','0','0'), Election='1.5'),
+        cases.append({'Days': [dict(row(3600,'0','0','0'), Election='1.5'),
                                 row(7200,'2.5','-2.49','0.33'), row(90000,'3.5','-3.52','0.71')],
-                          FirstDay=30, Reset=reset, Choices=[0,1,2], Count=2, Upper=4, Held='1000'))
-    cases.append(dict(Days=[row(7200,'1.0000000000000000015','-1','0.5')],
-                      Choices=[0,1,2], Count=1, Upper=2, Held='1', Exact=True))
-    cases.append(dict(Days=[row(21600,'0.00000000000000000001','0.0000000000000000005','0.2')],
-                      Choices=[0,1,2], Count=1, Upper=2, Held='1', Exact=True))
+                          'FirstDay': 30, 'Reset': reset, 'Choices': [0,1,2], 'Count': 2, 'Upper': 4, 'Held': '1000'})
+    cases.append({'Days': [row(7200,'1.0000000000000000015','-1','0.5')],
+                      'Choices': [0,1,2], 'Count': 1, 'Upper': 2, 'Held': '1', 'Exact': True})
+    cases.append({'Days': [row(21600,'0.00000000000000000001','0.0000000000000000005','0.2')],
+                      'Choices': [0,1,2], 'Count': 1, 'Upper': 2, 'Held': '1', 'Exact': True})
     dll = ROOT / 'tests/OpenEtrm.MarketData.Checks/bin/Debug/net10.0/OpenEtrm.MarketData.Checks.dll'
     with tempfile.TemporaryDirectory(prefix='openetrm-swing-unit-') as tmp:
         inputs, outputs = (Path(tmp) / name for name in ('inputs.json','outputs.json'))

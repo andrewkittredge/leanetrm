@@ -12,8 +12,9 @@ from decimal import ROUND_CEILING, ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 from math import exp, sqrt
 from uuid import uuid4
-from preview_client import PreviewClient
+
 from check_futures_option_lifecycle import side_lots
+from preview_client import PreviewClient
 from preview_fixture import futures_brokers
 
 OPTION = 'futures_option_premium_v1'
@@ -105,8 +106,8 @@ def run_checks(url, query, manifest, *, run_worker):
           len(named) == 1 and named[0].startswith('TR-'), (exercised, linked))
 
     def blotter(context):
-        view = dict(mode='trades', bookIds=[book], portfolioIds=[], groupBy=[], measures=[], pivotConvention=None)
-        return c.call('trading/blotter', dict(context={**context, 'convention': TRADING}, view=view), timeout=TIMEOUT)
+        view = {'mode': 'trades', 'bookIds': [book], 'portfolioIds': [], 'groupBy': [], 'measures': [], 'pivotConvention': None}
+        return c.call('trading/blotter', {'context': {**context, 'convention': TRADING}, 'view': view}, timeout=TIMEOUT)
     started = time.monotonic()
     read = blotter(current)
     blotter_seconds = time.monotonic() - started
@@ -128,7 +129,7 @@ def run_checks(url, query, manifest, *, run_worker):
                                     'nymex_lo':('test_crude_quantity','USD/bbl (42 US gal)')}[option['product']]
         check(f'the {key} option price unit is independent of its lot multiplier; premium cash has no price denomination',
               row['priceUnitReference']['currency']==row['currencyReference']
-              and row['priceUnitReference']['quantity']==dict(revision=row['currencyReference']['revision'],code=quote_quantity)
+              and row['priceUnitReference']['quantity']=={'revision': row['currencyReference']['revision'],'code': quote_quantity}
               and row['priceUnitReference']['quantity']!=row['quantitySpecification']
               and row['priceUnitReference']['multiplier']==row['quoteMultiplier']=='1'
               and row['priceUnitLabel']==quote_label
@@ -170,8 +171,8 @@ def run_checks(url, query, manifest, *, run_worker):
               == ('pending', quantity, 'USD', PAYMENT_DATE, None)
               and abs(Fraction(premium['presentValue']) - quantity * factor) <= abs(quantity) * Fraction(1, 10**15),
               (premium['presentValue'], float(quantity * factor)))
-    pivot = c.call('trading/blotter', dict(context={**current, 'convention': TRADING}, view=dict(mode='pivot', bookIds=[book], portfolioIds=[],
-                   groupBy=['instrumentType'], measures=['quantity'], pivotConvention='trading_blotter_totals_v1')), timeout=TIMEOUT)['groups']
+    pivot = c.call('trading/blotter', {'context': {**current, 'convention': TRADING}, 'view': {'mode': 'pivot', 'bookIds': [book], 'portfolioIds': [],
+                   'groupBy': ['instrumentType'], 'measures': ['quantity'], 'pivotConvention': 'trading_blotter_totals_v1'}}, timeout=TIMEOUT)['groups']
     option_groups = [g for g in pivot if g['instrumentType'] == 'futures_option']
     check('option lots and premium cash total by their own units, so no futures-option quantity is blank',
           option_groups and all(g['quantity'] is not None for g in option_groups) and any(g['unit'] == 'USD' for g in option_groups), option_groups)
@@ -182,7 +183,7 @@ def run_checks(url, query, manifest, *, run_worker):
           and (option_row('lo')['openLots'], option_row('lo')['linkedFuturesTradeIds']) == ('-1', [assigned['futuresTradeId']])
           and any(r['tradeId'] == assigned['futuresTradeId'] and r['lots'] == '1' for r in read['holdings']),
           (linked['openLots'], linked['lifecycleState'], linked['linkedFuturesTradeIds']))
-    positions = c.call('trading/positions', dict(context={**current, 'convention': TRADING}, bookIds=[book], portfolioIds=[], offset=0, limit=64))
+    positions = c.call('trading/positions', {'context': {**current, 'convention': TRADING}, 'bookIds': [book], 'portfolioIds': [], 'offset': 0, 'limit': 64})
     check('the position facts list each option and premium binding of the book, which no longer refuses option trades',
           {(held[k][0]['tradeId'], held[k][0][f]) for k in held for f in ('optionInstrumentId', 'premiumInstrumentId')} <=
           {(p['tradeId'], p['bindingId']) for p in positions['positions'] if p['instrumentType'] == 'futures_option'}, positions['total'])
@@ -191,7 +192,7 @@ def run_checks(url, query, manifest, *, run_worker):
     retained = {**current, 'convention': TRADING, 'knowledgeMode': 'retained', 'contextId': read['context']['contextId']}
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(read['context'])
-    risk_catalog = c.call('portfolio/risk/catalog', dict(context=retained, bookIds=[book], portfolioIds=[]), timeout=TIMEOUT)
+    risk_catalog = c.call('portfolio/risk/catalog', {'context': retained, 'bookIds': [book], 'portfolioIds': []}, timeout=TIMEOUT)
 
     def underlying(option):
         series = option['underlyingSeries']
@@ -204,10 +205,10 @@ def run_checks(url, query, manifest, *, run_worker):
 
     def request_with(sizes, policy=REBUILT):
         pricing = {**risk_catalog['pricingPolicy'], 'futuresOptions': {**risk_catalog['pricingPolicy']['futuresOptions'], 'numericalPolicy': policy}}
-        return dict(context=retained, bookIds=[book], portfolioIds=[],
-                    bumps=[dict(factor=f['factor'], size=plain(sizes.get(f['id'], tick(f))), convention=risk_catalog['bumpConvention'])
+        return {'context': retained, 'bookIds': [book], 'portfolioIds': [],
+                    'bumps': [{'factor': f['factor'], 'size': plain(sizes.get(f['id'], tick(f))), 'convention': risk_catalog['bumpConvention']}
                            for f in {f['id']: f for f in factors.values()}.values()],
-                    convention=risk_catalog['convention'], numericalPolicy=risk_catalog['numericalPolicy'], pricingPolicy=pricing, stress=[])
+                    'convention': risk_catalog['convention'], 'numericalPolicy': risk_catalog['numericalPolicy'], 'pricingPolicy': pricing, 'stress': []}
     check('the risk catalog states the tree rebuilt around the futures price as its option numerical policy',
           risk_catalog['pricingPolicy']['futuresOptions']['numericalPolicy'] == REBUILT, risk_catalog['pricingPolicy'])
     # A solved option's value bends once per price step of its 400-step lattice, so one up and one down move state its delta and
@@ -227,13 +228,13 @@ def run_checks(url, query, manifest, *, run_worker):
     # A whole-curve shock moves every contract on the curve, the long call's underlying among them.
     gas_curve = next(t for t in risk_catalog['scenarioTargets'] if t['kind'] == 'parallel' and t['coordinate'] == 'market_quote'
                      and t['factor']['target']['curve']['code'] == 'nymex_ng')
-    whole_curve = c.call('portfolio/risk', {**request_with({}), 'bumps': [dict(factor=gas_curve['factor'], size='0.001', convention=risk_catalog['bumpConvention'])]},
+    whole_curve = c.call('portfolio/risk', {**request_with({}), 'bumps': [{'factor': gas_curve['factor'], 'size': '0.001', 'convention': risk_catalog['bumpConvention']}]},
                          expected=422, timeout=TIMEOUT)
     check('a whole-curve shock under two price steps of an option priced on that curve is refused, naming the curve and the contract whose option declares the step',
           whole_curve['code'] == 'risk_bump' and too_small(gas_curve['label'], Decimal('0.001'), spanning[factors['on']['id']], factors['on']['label']) in whole_curve['message'], whole_curve)
     # A nested stress moves the price the step was declared at. The rebuilt tree's step is a fixed share of the futures price, so
     # two steps are wider at a price lifted by 1.00 and the shock that was enough is refused.
-    lifted = [dict(factor=factors['on']['factor'], size='1', convention=risk_catalog['stressConvention'])]
+    lifted = [{'factor': factors['on']['factor'], 'size': '1', 'convention': risk_catalog['stressConvention']}]
     lifted_spanning = two_steps(rebuilt_price_step(Decimal(factors['on']['value']) + 1, Decimal(option_row('on')['impliedVolatility']), years(frame, held['on'][1])), tick(factors['on']))
     under_stress = c.call('portfolio/risk', {**request_with(spanning), 'stress': lifted}, expected=422, timeout=TIMEOUT)
     check('under a nested stress the shock must span two price steps at the stressed price',
@@ -286,7 +287,7 @@ def run_checks(url, query, manifest, *, run_worker):
           {r['series']['code']: r['mode'] for r in report['optionCalibrations']}.get(FALLBACK_SERIES) == FALLBACK_MODE and
           {r['series']['code'] for r in report['optionCalibrations']} >= {on['series'], lo['series'], FALLBACK_SERIES}, report.get('optionCalibrations'))
 
-    job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request), timeout=TIMEOUT)
+    job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request}, timeout=TIMEOUT)
     started = time.monotonic()
     worker_peak = run_worker(measure=True)
     worker_seconds = time.monotonic() - started
@@ -343,7 +344,7 @@ def run_checks(url, query, manifest, *, run_worker):
         measured = greeks_off(centred, key)
         check(f'at two of its price steps the {key} option\'s delta on the strike-centred tree is within 0.3 points of the independent tree, and its gamma within 1.5%',
               abs(measured[0]) <= 0.003 and abs(measured[1]) <= 0.015, measured)
-    centred_job = c.call('portfolio/risk/jobs', dict(requestId=str(uuid4()), request=request_with(centred_spanning, CENTRED)), timeout=TIMEOUT)
+    centred_job = c.call('portfolio/risk/jobs', {'requestId': str(uuid4()), 'request': request_with(centred_spanning, CENTRED)}, timeout=TIMEOUT)
     run_worker()
     centred_replay = c.call('portfolio/risk/jobs/' + centred_job['id'])
     check('a queued job that names the strike-centred policy replays to the immediate report under it',
@@ -371,7 +372,7 @@ def run_checks(url, query, manifest, *, run_worker):
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(later['context'])
     later_context = {**retained, 'snapshotId': missing_frame['id'], 'contextId': later['context']['contextId']}
-    excluded = c.call('portfolio/risk/catalog', dict(context=later_context, bookIds=[book], portfolioIds=[]), timeout=TIMEOUT)['excludedPositions']
+    excluded = c.call('portfolio/risk/catalog', {'context': later_context, 'bookIds': [book], 'portfolioIds': []}, timeout=TIMEOUT)['excludedPositions']
     mine = {(e['tradeId'], e['bindingId'], e['reason']) for e in excluded if e['tradeId'] in {h[0]['tradeId'] for h in held.values()}}
     check('portfolio risk leaves out only those options, with their structured codes, and still values their premiums and the rest of the book',
           mine == {(held['on'][0]['tradeId'], held['on'][0]['optionInstrumentId'], 'option_settlement_missing'),
@@ -385,8 +386,8 @@ def run_checks(url, query, manifest, *, run_worker):
 
     # Premium cash on and after its payment date is settled: shown with its amount and date, worth nothing further, never left out.
     c.call('profile', {'profile': 'trader'})
-    other = c.call('trading/blotter', dict(context={**current, 'convention': TRADING}, view=dict(mode='trades', bookIds=[other_book], portfolioIds=[],
-                   groupBy=[], measures=[], pivotConvention=None)), timeout=TIMEOUT)
+    other = c.call('trading/blotter', {'context': {**current, 'convention': TRADING}, 'view': {'mode': 'trades', 'bookIds': [other_book], 'portfolioIds': [],
+                   'groupBy': [], 'measures': [], 'pivotConvention': None}}, timeout=TIMEOUT)
     settled = next(r for r in other['holdings'] if r['tradeId'] == paid['tradeId'] and r['bindingId'] == paid['premiumInstrumentId'])
     paid_cash = -Fraction(booked_premium(query, manifest, paid['tradeId'])) * Fraction(lapsing['multiplier'])
     check('premium cash paid before the close is settled: its amount and payment date, a zero value under the measure that excludes settled cash',
@@ -395,12 +396,12 @@ def run_checks(url, query, manifest, *, run_worker):
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(other['context'])
     other_context = {**retained, 'contextId': other['context']['contextId']}
-    other_catalog = c.call('portfolio/risk/catalog', dict(context=other_context, bookIds=[other_book], portfolioIds=[]), timeout=TIMEOUT)
+    other_catalog = c.call('portfolio/risk/catalog', {'context': other_context, 'bookIds': [other_book], 'portfolioIds': []}, timeout=TIMEOUT)
     lapsing_factor = next(f for f in other_catalog['factors'] if f['curves'] == ['nymex_cl'] and f['deliveryFrom'] == '2027-02-01')
     lapsing_row = next(r for r in other['holdings'] if r['tradeId'] == paid['tradeId'] and r['bindingId'] == paid['optionInstrumentId'])
     other_report = c.call('portfolio/risk', dict(request, context=other_context, bookIds=[other_book], pricingPolicy=other_catalog['pricingPolicy'],
-                          bumps=[dict(factor=lapsing_factor['factor'], convention=other_catalog['bumpConvention'], size=plain(two_steps(rebuilt_price_step(
-                              Decimal(lapsing_factor['value']), Decimal(lapsing_row['impliedVolatility']), years(frame, lapsing)), Decimal('0.01'))))]), timeout=TIMEOUT)
+                          bumps=[{'factor': lapsing_factor['factor'], 'convention': other_catalog['bumpConvention'], 'size': plain(two_steps(rebuilt_price_step(
+                              Decimal(lapsing_factor['value']), Decimal(lapsing_row['impliedVolatility']), years(frame, lapsing)), Decimal('0.01')))}]), timeout=TIMEOUT)
     settled_risk = next(p for p in other_report['factors'][0]['positions'] if p['tradeId'] == paid['tradeId'] and p['bindingId'] == paid['premiumInstrumentId'])
     check('portfolio risk holds the settled premium at zero under that measure and does not list it as excluded',
           Fraction(settled_risk['values']['base']) == 0 and settled_risk['measureLabel'] == 'Option value excluding settled premium cash'
@@ -409,8 +410,8 @@ def run_checks(url, query, manifest, *, run_worker):
     # At the first close that premium is still pending and its payment date lies before the curve's first pillar (Oct 19 at 4%
     # simple ACT/365F). D359 anchors the curve at t_0 with factor 1, so the day's factor is the sixth root of the pillar's.
     c.call('profile', {'profile': 'trader'})
-    early = c.call('trading/blotter', dict(context={**booking, 'convention': TRADING}, view=dict(mode='trades', bookIds=[other_book], portfolioIds=[],
-                   groupBy=[], measures=[], pivotConvention=None)), timeout=TIMEOUT)
+    early = c.call('trading/blotter', {'context': {**booking, 'convention': TRADING}, 'view': {'mode': 'trades', 'bookIds': [other_book], 'portfolioIds': [],
+                   'groupBy': [], 'measures': [], 'pivotConvention': None}}, timeout=TIMEOUT)
     early_rows = {r['bindingId']: r for r in early['holdings'] if r['tradeId'] == paid['tradeId']}
     pending, covered_option = early_rows[paid['premiumInstrumentId']], early_rows[paid['optionInstrumentId']]
     with localcontext() as exact_context:
@@ -422,8 +423,8 @@ def run_checks(url, query, manifest, *, run_worker):
           and covered_option['unavailableReason'] is None and covered_option['presentValue'] is not None, early_rows)
     c.call('profile', {'profile': 'risk'})
     c.select_inputs(early['context'])
-    early_excluded = c.call('portfolio/risk/catalog', dict(context={**retained, 'snapshotId': first['id'], 'contextId': early['context']['contextId']}, bookIds=[other_book],
-                            portfolioIds=[]), timeout=TIMEOUT)['excludedPositions']
+    early_excluded = c.call('portfolio/risk/catalog', {'context': {**retained, 'snapshotId': first['id'], 'contextId': early['context']['contextId']}, 'bookIds': [other_book],
+                            'portfolioIds': []}, timeout=TIMEOUT)['excludedPositions']
     check('portfolio risk leaves out none of that trade',
           not any(e['tradeId'] == paid['tradeId'] for e in early_excluded), early_excluded)
 
@@ -435,8 +436,8 @@ def run_checks(url, query, manifest, *, run_worker):
     query(f"ALTER TABLE trading.currency_discount_defaults DISABLE TRIGGER USER;DELETE FROM trading.currency_discount_defaults WHERE catalog_id='{manifest['catalogId']}';"
           "ALTER TABLE trading.currency_discount_defaults ENABLE TRIGGER USER;")
     try:
-        undiscounted = c.call('trading/blotter', dict(context={**current, 'convention': TRADING}, view=dict(mode='trades', bookIds=[book], portfolioIds=[],
-                              groupBy=[], measures=[], pivotConvention=None)), expected=422, timeout=TIMEOUT)
+        undiscounted = c.call('trading/blotter', {'context': {**current, 'convention': TRADING}, 'view': {'mode': 'trades', 'bookIds': [book], 'portfolioIds': [],
+                              'groupBy': [], 'measures': [], 'pivotConvention': None}}, expected=422, timeout=TIMEOUT)
     finally:
         query("ALTER TABLE trading.currency_discount_defaults DISABLE TRIGGER USER;INSERT INTO trading.currency_discount_defaults "
               "SELECT * FROM json_populate_recordset(NULL::trading.currency_discount_defaults,'" + defaults.replace("'", "''") + "'::json);"

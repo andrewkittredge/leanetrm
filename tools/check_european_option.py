@@ -1,14 +1,14 @@
 """A European listed futures option on an owned synthetic source (D449): the stored exercise style, booking,
 value beside an American series on the same future, refused early exercise and expiry by the product's rule."""
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
-from check_reference_editing import main
 from check_cash_option_value import fixture as american_fixture
+from check_reference_editing import main
 from preview_fixture import catalogue_fixture, futures_brokers_sql
 
 PRODUCT='synthetic_european_option'
@@ -98,7 +98,7 @@ def checks(query,manifest):
     book=query(f"SELECT id FROM trading.books WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     entity=query(f"SELECT id FROM trading.legal_entities WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
     party=query(f"SELECT id FROM trading.counterparties WHERE catalog_id='{catalog}' ORDER BY id LIMIT 1;")
-    booking=dict(legalEntityId=entity,legalEntityRevision=1,counterpartyId=party,counterpartyRevision=1)
+    booking={'legalEntityId': entity,'legalEntityRevision': 1,'counterpartyId': party,'counterpartyRevision': 1}
     def book_option(series,lots,profile='trader'):
         return json.loads(call(f"SELECT security.book_futures_option_with_brokers('{catalog}','{uuid4()}','{book}','{definition}','{series}',{lots},0.1,'2026-10-30',"
             f"'premium_paid_up_front','2026-10-16T14:00:00Z',NULL,'futures_option_premium_v1',NULL,NULL,NULL,{literal(booking)},'{futures_brokers_sql(booking)}'::jsonb)::text;",profile))
@@ -121,31 +121,31 @@ def checks(query,manifest):
         f"WHERE(s.catalog_id,s.revision_id,s.code)=({refs},'synthetic_european_call');").split('|')
     assert multiplier=='2500',multiplier
     directory=Path(query('SHOW unix_socket_directories;'));packet=directory/'european-option-read.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=str(directory),contextId=capture(),at=FRAME,bookId=book,pins=pins,futureContracts=[contract],
-        americanContracts=[manifest['cashOptionContract']],europeanContracts=list(manifest['europeanOptionContracts'].values()),
-        european=dict(product=PRODUCT,series='synthetic_european_call',tradeId=long_call['tradeId'],bindingId=long_call['optionInstrumentId'],settlement=settlement,multiplier=multiplier,lots='3',
-            clearingIncrement=increment),american=dict(series=AMERICAN,tradeId=american['tradeId'],bindingId=american['optionInstrumentId']))));packet.chmod(0o600)
+    packet.write_text(json.dumps({'manifest': manifest,'host': str(directory),'contextId': capture(),'at': FRAME,'bookId': book,'pins': pins,'futureContracts': [contract],
+        'americanContracts': [manifest['cashOptionContract']],'europeanContracts': list(manifest['europeanOptionContracts'].values()),
+        'european': {'product': PRODUCT,'series': 'synthetic_european_call','tradeId': long_call['tradeId'],'bindingId': long_call['optionInstrumentId'],'settlement': settlement,'multiplier': multiplier,'lots': '3',
+            'clearingIncrement': increment},'american': {'series': AMERICAN,'tradeId': american['tradeId'],'bindingId': american['optionInstrumentId']}}));packet.chmod(0o600)
     read=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--european-option-read',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120)
+        cwd=Path(__file__).resolve().parents[1],capture_output=True,text=True,timeout=120, check=False)
     if read.returncode:raise RuntimeError(read.stdout+read.stderr)
     print(read.stdout.strip(),flush=True)
 
     # Nothing is recorded without configuration: a margin policy on the future, an action policy and the trade's profile.
-    margin=dict(id=str(uuid4()),definitionRevisionId=definition,contractId=contract,settlementCurve='ice_cfb',referenceCatalogId=manifest['referenceCatalogId'],
-        referenceRevisionId=manifest['referenceRevisionId'],currency='usd',fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',opening='include_opening_instant',
-        increment='0.01',tie='to_even',stage='payment_total',roundingScope='held_binding_difference_payment_total_v1',implementation='dated_futures_margin_policy_v1',
-        occurrences=[dict(id=str(uuid4()),at='2026-10-16T16:45:00Z',dueAt='2026-10-20T12:00:00Z',phase='daily'),dict(id=str(uuid4()),at=final,dueAt='2026-11-02T12:00:00Z',phase='final')])
-    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal(dict(operationId=str(uuid4()),expectedRevision=0,contextId=capture(),asOf=FRAME,policy=margin))});",'editor')
+    margin={'id': str(uuid4()),'definitionRevisionId': definition,'contractId': contract,'settlementCurve': 'ice_cfb','referenceCatalogId': manifest['referenceCatalogId'],
+        'referenceRevisionId': manifest['referenceRevisionId'],'currency': 'usd','fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','opening': 'include_opening_instant',
+        'increment': '0.01','tie': 'to_even','stage': 'payment_total','roundingScope': 'held_binding_difference_payment_total_v1','implementation': 'dated_futures_margin_policy_v1',
+        'occurrences': [{'id': str(uuid4()),'at': '2026-10-16T16:45:00Z','dueAt': '2026-10-20T12:00:00Z','phase': 'daily'},{'id': str(uuid4()),'at': final,'dueAt': '2026-11-02T12:00:00Z','phase': 'final'}]}
+    call(f"SELECT settlement_data.save_futures_margin_policy('{catalog}',{literal({'operationId': str(uuid4()),'expectedRevision': 0,'contextId': capture(),'asOf': FRAME,'policy': margin})});",'editor')
     policies={}
     for action,mode in (('option.exercise','manual'),('option.assignment','manual'),('option.expiry','review')):
         policies[action]=str(uuid4())
-        call(f"SELECT lifecycle.save_policy('{catalog}',{literal(dict(operationId=str(uuid4()),policyId=policies[action],expectedRevision=0,action=action,mode=mode,fromAt='2026-10-01T00:00:00Z',untilAt='2027-01-01T00:00:00Z',implementation='explicit_lifecycle_action_policy_v1'))});")
+        call(f"SELECT lifecycle.save_policy('{catalog}',{literal({'operationId': str(uuid4()),'policyId': policies[action],'expectedRevision': 0,'action': action,'mode': mode,'fromAt': '2026-10-01T00:00:00Z','untilAt': '2027-01-01T00:00:00Z','implementation': 'explicit_lifecycle_action_policy_v1'})});")
     def configure(trade,action,profile='trader'):
-        call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal(dict(operationId=str(uuid4()),tradeId=trade['tradeId'],action=action,expectedRevision=0,policyId=policies[action],policyRevision=1,marginPolicyId=margin['id'],marginPolicyRevision=1,futureMarkCurve='ice_cfb',expiryCurve='ice_cfb' if action=='option.expiry' else None))});",profile)
+        call(f"SELECT lifecycle.save_option_profile('{catalog}',{literal({'operationId': str(uuid4()),'tradeId': trade['tradeId'],'action': action,'expectedRevision': 0,'policyId': policies[action],'policyRevision': 1,'marginPolicyId': margin['id'],'marginPolicyRevision': 1,'futureMarkCurve': 'ice_cfb','expiryCurve': 'ice_cfb' if action=='option.expiry' else None})});",profile)
     def request(trade,action,*,at='2026-10-16T16:30:00Z',lots=None,evidence=None):
-        return dict(operationId=str(uuid4()),context=dict(contextId=capture(at[:10]),asOf=at,businessDate=at[:10]),
-            target=dict(handler='listed_option',scopeId=trade['tradeId'],bindingId=trade['optionInstrumentId']),action=action,policyId=policies[action],policyRevision=1,
-            automatic=False,previewHash='0'*64,selection=dict(evidenceId=evidence or str(uuid4()),lots=lots,expectedEventVersion=0,profileRevision=1))
+        return {'operationId': str(uuid4()),'context': {'contextId': capture(at[:10]),'asOf': at,'businessDate': at[:10]},
+            'target': {'handler': 'listed_option','scopeId': trade['tradeId'],'bindingId': trade['optionInstrumentId']},'action': action,'policyId': policies[action],'policyRevision': 1,
+            'automatic': False,'previewHash': '0'*64,'selection': {'evidenceId': evidence or str(uuid4()),'lots': lots,'expectedEventVersion': 0,'profileRevision': 1}}
     def propose(body,profile='trader'):return json.loads(call(f"SELECT lifecycle.option_proposal('{catalog}',{literal(body)})::text;",profile))
 
     # The same request is proposed for the American holding and refused for the European ones by their style alone.
@@ -208,6 +208,6 @@ def checks(query,manifest):
 
 if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]
-    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore','-m:1','-nodeReuse:false'],cwd=root,capture_output=True,text=True,timeout=180)
+    build=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks','--no-restore','-m:1','-nodeReuse:false'],cwd=root,capture_output=True,text=True,timeout=180, check=False)
     if build.returncode:raise RuntimeError(build.stdout+build.stderr)
     main(checks=checks,fixture_factory=fixture)

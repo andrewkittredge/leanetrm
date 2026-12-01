@@ -29,16 +29,16 @@ def checks(query, manifest):
                 for action in actions:
                     f.bind(account, action)
         f.at = '2020-12-19T16:00:00Z'; f.day = '2020-12-19'
-        body = dict(operationId=str(uuid4()), profile='physical_gas_park_loan_v1',
-            convention='physical_gas_fixed_quantity_v4', knowledgeMode='current', contextId=f.capture(), snapshotId=str(uuid4()),
-            bookId=book, definitionRevisionId=manifest['revisionId'], legalEntityId=f.entity, legalEntityRevision=1,
-            counterpartyId=f.party, counterpartyRevision=1, ownedAccountId=owned, claimAccountId=claim,
-            serviceKind=kind, perspective=perspective, quantity='720', advanceAt='2020-12-20T10:00:00Z',
-            returnAt='2020-12-21T12:00:00Z', fixedFeeAmount='-12.5' if perspective == 'customer' else '12.5',
-            feeDirection='pay' if perspective == 'customer' else 'receive',
-            feeDueAt='2020-12-22T12:00:00Z', titlePolicy='fungible_gas_title_transfer_return_v1',
-            returnPolicy='same_quantity_partial_returns_v1', returnTiming='accepted_advance_then_returns_v1',
-            carrying='nominal_mark_v1')
+        body = {"operationId": str(uuid4()), "profile": 'physical_gas_park_loan_v1',
+            "convention": 'physical_gas_fixed_quantity_v4', "knowledgeMode": 'current', "contextId": f.capture(), "snapshotId": str(uuid4()),
+            "bookId": book, "definitionRevisionId": manifest['revisionId'], "legalEntityId": f.entity, "legalEntityRevision": 1,
+            "counterpartyId": f.party, "counterpartyRevision": 1, "ownedAccountId": owned, "claimAccountId": claim,
+            "serviceKind": kind, "perspective": perspective, "quantity": '720', "advanceAt": '2020-12-20T10:00:00Z',
+            "returnAt": '2020-12-21T12:00:00Z', "fixedFeeAmount": '-12.5' if perspective == 'customer' else '12.5',
+            "feeDirection": 'pay' if perspective == 'customer' else 'receive',
+            "feeDueAt": '2020-12-22T12:00:00Z', "titlePolicy": 'fungible_gas_title_transfer_return_v1',
+            "returnPolicy": 'same_quantity_partial_returns_v1', "returnTiming": 'accepted_advance_then_returns_v1',
+            "carrying": 'nominal_mark_v1'}
         book_sql = f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(body)},'{f.at}')::text;"
         publication = f.publication()
         rejected(lambda: f.call(f"SELECT security.book_gas_park_loan('{f.catalog}',{literal({**body, 'operationId': str(uuid4()), 'feeDueAt': '2020-12-20T09:59:59Z'})},'{f.at}');"), 'gas_park_loan_fee')
@@ -89,12 +89,12 @@ def checks(query, manifest):
             supply = f.evidence(owned, label + '_funding', 'title_receipt', '720', '2020-12-19T08:00:00Z')
             policy = query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)="
                 f"('{f.catalog}','{owned}','gas.owned.receive_title') ORDER BY revision DESC LIMIT 1;")
-            lot = f.native(owned, 'receive_title', dict(evidenceId=supply, quantity='720', titleAt='2020-12-19T08:00:00Z',
-                availableAt='2020-12-19T08:00:00Z', originPolicy='opening_owned_stock_v1', carrying='nominal_mark_v1'), policy=policy)['id']
+            lot = f.native(owned, 'receive_title', {"evidenceId": supply, "quantity": '720', "titleAt": '2020-12-19T08:00:00Z',
+                "availableAt": '2020-12-19T08:00:00Z', "originPolicy": 'opening_owned_stock_v1', "carrying": 'nominal_mark_v1'}, policy=policy)['id']
         exposure = Decimal(0 if direction > 0 else 720)
         checkpoint(f, booked, book, exposure, Decimal(body['fixedFeeAmount']), 3, label + ' immediately before native handoff')
-        advance = dict(expectedVersion=read()['stateVersion'], agreementEvidenceId=agreement, evidenceId=title,
-            claimEvidenceId=claim_evidence, lotId=lot, reservationId=None, effectiveAt=at)
+        advance = {"expectedVersion": read()['stateVersion'], "agreementEvidenceId": agreement, "evidenceId": title,
+            "claimEvidenceId": claim_evidence, "lotId": lot, "reservationId": None, "effectiveAt": at}
         publication = f.publication()
         reviewed_context = f.capture()
         reviewed = command('advance', advance, context=reviewed_context, preview=True)
@@ -123,9 +123,9 @@ def checks(query, manifest):
         checkpoint(f, booked, book, exposure, Decimal(body['fixedFeeAmount']), 0, label + ' immediately after native handoff')
         owned_return = f.evidence(owned, label + '_return', 'loan_return' if direction > 0 else 'title_receipt',
             '270', '2020-12-20T12:00:00Z')
-        returned = dict(expectedVersion=read()['stateVersion'], businessKey=label + '_partial',
-            evidenceId=owned_return, lotId=accepted['stockId'] if direction > 0 else None,
-            reservationId=None, quantity='270', effectiveAt='2020-12-20T12:00:00Z')
+        returned = {"expectedVersion": read()['stateVersion'], "businessKey": label + '_partial',
+            "evidenceId": owned_return, "lotId": accepted['stockId'] if direction > 0 else None,
+            "reservationId": None, "quantity": '270', "effectiveAt": '2020-12-20T12:00:00Z'}
         command('return', returned)
         stray = f.evidence(owned, label + '_unlinked_return', 'loan_return' if direction > 0 else 'title_receipt',
             '1', '2020-12-20T13:00:00Z')
@@ -134,18 +134,18 @@ def checks(query, manifest):
         native_owner = owned if direction > 0 else claim
         policy = query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)="
             f"('{f.catalog}','{native_owner}','{policy_action}') ORDER BY revision DESC LIMIT 1;")
-        unlinked = (dict(loanId=accepted['loanId'], lotId=accepted['stockId'], evidenceId=stray, quantity='1', reservationId=None,
-                        effectiveAt='2020-12-20T13:00:00Z') if direction > 0 else
-                    dict(positionId=accepted['claimId'], quantity='1', ownedAccountId=owned, lotId=None, reservationId=None,
-                         evidenceId=stray, effectiveAt='2020-12-20T13:00:00Z', availableAt='2020-12-20T13:00:00Z', sourceObservationId=None))
+        unlinked = ({"loanId": accepted['loanId'], "lotId": accepted['stockId'], "evidenceId": stray, "quantity": '1', "reservationId": None,
+                        "effectiveAt": '2020-12-20T13:00:00Z'} if direction > 0 else
+                    {"positionId": accepted['claimId'], "quantity": '1', "ownedAccountId": owned, "lotId": None, "reservationId": None,
+                         "evidenceId": stray, "effectiveAt": '2020-12-20T13:00:00Z', "availableAt": '2020-12-20T13:00:00Z', "sourceObservationId": None})
         rejected(lambda: f.native(native_owner, action, unlinked, policy=policy), 'gas_park_loan_counterpart')
         from native_read_transport import captured_input
         before_final = captured_input(query,f.capture())['known_at']
         assert read()['balances'] == {'acceptedPrincipal': '720', 'acceptedReturn': '270', 'outstandingPrincipal': '450'}
         fee = read()['advance']['feeId']
-        payment = dict(expectedVersion=read()['stateVersion'], feeId=fee, businessKey=label + '_payment',
-            expectedRevision=0, paidAt='2020-12-20T14:00:00Z', amount='-5' if perspective == 'customer' else '5',
-            evidence='Synthetic independently recorded payment')
+        payment = {"expectedVersion": read()['stateVersion'], "feeId": fee, "businessKey": label + '_payment',
+            "expectedRevision": 0, "paidAt": '2020-12-20T14:00:00Z', "amount": '-5' if perspective == 'customer' else '5',
+            "evidence": 'Synthetic independently recorded payment'}
         command('fee_payment', payment)
         publication = f.publication()
         assert command('fee_payment', {**payment, 'expectedRevision': 1})['changed'] is False
@@ -157,9 +157,9 @@ def checks(query, manifest):
         assert read()['balances']['outstandingPrincipal'] == '450', 'A due date manufactured principal performance.'
         final_evidence = f.evidence(owned, label + '_final', 'loan_return' if direction > 0 else 'title_receipt',
             '450', '2020-12-23T10:00:00Z')
-        command('return', dict(expectedVersion=read()['stateVersion'], businessKey=label + '_final',
-            evidenceId=final_evidence, lotId=accepted['stockId'] if direction > 0 else None,
-            reservationId=None, quantity='450', effectiveAt='2020-12-23T10:00:00Z'))
+        command('return', {"expectedVersion": read()['stateVersion'], "businessKey": label + '_final',
+            "evidenceId": final_evidence, "lotId": accepted['stockId'] if direction > 0 else None,
+            "reservationId": None, "quantity": '450', "effectiveAt": '2020-12-23T10:00:00Z'})
         assert read()['balances']['outstandingPrincipal'] == '0'
         assert read(f.capture(cutoff=before_final))['balances']['outstandingPrincipal'] == '450'
         held = f.holdings(book)

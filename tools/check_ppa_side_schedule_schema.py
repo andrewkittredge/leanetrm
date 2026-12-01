@@ -1,6 +1,6 @@
 """Side-owned PPA geometry contracts on the launcher's disposable database."""
-from copy import deepcopy
 import json
+from copy import deepcopy
 
 
 def encoded(value):
@@ -81,8 +81,9 @@ def run_checks(query):
 
 
 def run_storage_checks(query, request, save, catalog, instrument):
-    from interval_curve_fixture import tou_product
     from uuid import uuid4
+
+    from interval_curve_fixture import tou_product
     rows = json.loads(query("SELECT jsonb_agg(jsonb_build_object('role',m.role,'side',s.id,'schedule',s.schedule_id)) "
                       f"FROM trading.ppa_memberships m JOIN trading.ppa_sides s ON(s.catalog_id,s.id)=(m.catalog_id,m.side_id) WHERE(m.catalog_id,m.instrument_id)=('{catalog}','{instrument}');"))
     assert len({r['schedule'] for r in rows}) == 1, 'A linked payment must own the same concrete geometry as its delivery'

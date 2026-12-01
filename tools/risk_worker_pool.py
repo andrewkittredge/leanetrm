@@ -2,8 +2,8 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 from uuid import UUID
 
 PROTOCOL = 'bounded_native_risk_pool_v1'

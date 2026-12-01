@@ -1,6 +1,6 @@
 """Independent resource and source-capacity cases for ordinary gas corrections."""
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -10,17 +10,17 @@ def checks(query, call, capture, catalog, account, selected, policy):
     preserve='preserve_unallocated_source_quantity_v1'
     withdraw='withdraw_all_source_allocations_v1'
     def literal(value):return "'"+json.dumps(value).replace("'","''")+"'::jsonb"
-    def instant(value):return datetime.fromisoformat(value).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+    def instant(value):return datetime.fromisoformat(value).astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
     def record(action,body):
         saved=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.owned.{action}') ORDER BY revision DESC LIMIT 1;") if action!='evidence' else None
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','{action}','{account}',{literal(body)},'{at}','{capture()}',"
             +(f"'{saved}',1" if saved else 'NULL,NULL')+",false)::text;"))
     def evidence(key,kind,quantity,when,revision=0):
-        return record('evidence',dict(sourceKey=key,kind=kind,quantity=quantity,occurredAt=when,expectedRevision=revision,evidence='Synthetic corrected observed quantity'))['id']
-    def body(rows):return dict(positions=[],consumptions=rows,evidence='Synthetic explicit complete observed resource correction')
+        return record('evidence',{'sourceKey': key,'kind': kind,'quantity': quantity,'occurredAt': when,'expectedRevision': revision,'evidence': 'Synthetic corrected observed quantity'})['id']
+    def body(rows):return {'positions': [],'consumptions': rows,'evidence': 'Synthetic explicit complete observed resource correction'}
     def use(identity,version,lot,quantity,document,allocation=preserve):
-        return dict(consumptionId=identity,expectedRevision=version,lotId=lot,quantity=quantity,retracted=Decimal(quantity)==0,
-            evidenceId=document,reservationId=None,sourceAllocation=allocation)
+        return {'consumptionId': identity,'expectedRevision': version,'lotId': lot,'quantity': quantity,'retracted': Decimal(quantity)==0,
+            'evidenceId': document,'reservationId': None,'sourceAllocation': allocation}
     def command(selection,context=None,identity=None):return f"SELECT security.reconcile_gas_owned_quantities('{catalog}','{identity or uuid4()}','{account}',{literal(selection)},'{at}','{context or capture()}','{policy}',1,false)::text;"
     def write(selection,context=None):return json.loads(call(command(selection,context)))
     def refused(statement,codes):
@@ -50,7 +50,7 @@ def checks(query, call, capture, catalog, account, selected, policy):
 
     loss_at='2020-12-20T13:00:00Z';loss_key=str(uuid4())
     loss_document=evidence(loss_key,'physical_loss','0.125',loss_at)
-    loss=record('loss',dict(lotId=selected['stock'],evidenceId=loss_document,quantity='0.125',reservationId=None,effectiveAt=loss_at))['id']
+    loss=record('loss',{'lotId': selected['stock'],'evidenceId': loss_document,'quantity': '0.125','reservationId': None,'effectiveAt': loss_at})['id']
     smaller_loss=evidence(loss_key,'physical_loss','0.0625',loss_at,1)
     write(body([use(loss,1,selected['stock'],'0.0625',smaller_loss)]))
     assert quantity(selected['stock'])==Decimal('0.4375')
@@ -58,10 +58,10 @@ def checks(query, call, capture, catalog, account, selected, policy):
     # One bounded source funds two different exact native uses. Its unused
     # quarter remains unused; correcting only one use cannot close the source.
     title_at='2020-12-19T09:00:00Z';second_title=evidence(str(uuid4()),'title_receipt','0.5',title_at)
-    second=record('receive_title',dict(evidenceId=second_title,quantity='0.5',titleAt=title_at,availableAt=title_at,
-        originPolicy='opening_owned_stock_v1',carrying='nominal_mark_v1'))['id']
+    second=record('receive_title',{'evidenceId': second_title,'quantity': '0.5','titleAt': title_at,'availableAt': title_at,
+        'originPolicy': 'opening_owned_stock_v1','carrying': 'nominal_mark_v1'})['id']
     shared_key=str(uuid4());shared_at='2020-12-20T14:00:00Z';shared=evidence(shared_key,'physical_delivery','0.5',shared_at)
-    uses=[record('dispatch',dict(lotId=lot,evidenceId=shared,quantity='0.125',reservationId=None,effectiveAt=shared_at))['id'] for lot in (selected['stock'],second)]
+    uses=[record('dispatch',{'lotId': lot,'evidenceId': shared,'quantity': '0.125','reservationId': None,'effectiveAt': shared_at})['id'] for lot in (selected['stock'],second)]
     smaller=evidence(shared_key,'physical_delivery','0.375',shared_at,1)
     complete=body([use(identity,1,lot,'0.0625',smaller) for identity,lot in zip(uses,(selected['stock'],second))])
     current=publication()
@@ -84,7 +84,7 @@ def checks(query, call, capture, catalog, account, selected, policy):
     # source document instead of silently introducing a positive-sign rule.
     signed_key=str(uuid4());signed_at='2020-12-20T15:00:00Z'
     signed=evidence(signed_key,'physical_delivery','-0.125',signed_at)
-    signed_use=record('dispatch',dict(lotId=second,evidenceId=signed,quantity='0.125',reservationId=None,effectiveAt=signed_at))['id']
+    signed_use=record('dispatch',{'lotId': second,'evidenceId': signed,'quantity': '0.125','reservationId': None,'effectiveAt': signed_at})['id']
     signed_correction=evidence(signed_key,'physical_delivery','-0.0625',signed_at,1)
     write(body([use(signed_use,1,second,'0.0625',signed_correction)]))
     assert quantity(second)==Decimal('0.4375')

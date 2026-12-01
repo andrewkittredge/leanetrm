@@ -2,13 +2,14 @@
 import json
 import os
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
+from check_gas_quantity_reconciliation import checks as quantity_checks
+from check_gas_quantity_reconciliation import fixture, upgrade_checks
 from check_reference_editing import main
-from check_gas_quantity_reconciliation import checks as quantity_checks, upgrade_checks, fixture
 from gas_quantity_fixture import principal_plan
 
 
@@ -27,7 +28,7 @@ def checks(query,manifest):
         f"SELECT security.read_gas_futures_reconciliations('{catalog}','{context}','{at}')::text;"))
     assert listed['corrections'],'Global discovery must retain the accepted observed performances.'
     earliest=query(f"SELECT min(performed_at) FROM trading.gas_futures_delivery_performances WHERE catalog_id='{catalog}';")
-    empty_at=datetime.fromisoformat(earliest).astimezone(timezone.utc)-timedelta(microseconds=1)
+    empty_at=datetime.fromisoformat(earliest).astimezone(UTC)-timedelta(microseconds=1)
     empty_instant=empty_at.strftime('%Y-%m-%dT%H:%M:%S.%fZ')
     empty_context=call(f"SELECT security.resolve_operation_context('{catalog}','{empty_at.date().isoformat()}',NULL);")
     empty=json.loads(call(f"SELECT security.use_market_context('{catalog}','{empty_context}');SELECT security.use_trading_context('{catalog}','{empty_instant}');"
@@ -52,17 +53,17 @@ def checks(query,manifest):
     policy=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings WHERE(catalog_id,account_id,action)=('{catalog}','{account}','gas.futures.reconcile_quantity') ORDER BY revision DESC LIMIT 1;")
     def evidence(key,quantity,when,revision,description):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{account}',"
-            f"{literal(dict(sourceKey=key,kind='title_receipt',quantity=quantity,occurredAt=when,expectedRevision=revision,evidence=description))},'{at}','{capture()}',NULL,NULL,false)::text;"))['id']
+            f"{literal({'sourceKey': key,'kind': 'title_receipt','quantity': quantity,'occurredAt': when,'expectedRevision': revision,'evidence': description})},'{at}','{capture()}',NULL,NULL,false)::text;"))['id']
     # Replacement stock is actually and explicitly received before dispatch.
     # The correction never invents procurement to cover a withdrawn receipt.
     replacement_id=str(uuid4());replacement_at='2026-11-06T13:45:00Z'
     source=evidence(str(uuid4()),'0.25',replacement_at,0,'Synthetic independently observed replacement title')
-    proposed=principal_plan(query,catalog,long,added=dict(id=replacement_id,business_reference='synthetic_batch_replacement_receipt',performed_at=replacement_at,quantity='0.25'))
-    performance=dict(positionId=long,businessReference='synthetic_batch_replacement_receipt',expectedVersion=proposed['expectedVersion'],quantity='0.25',performedAt=replacement_at,
-        titleEvidenceId=source,availableAt=replacement_at,supply=[])
+    proposed=principal_plan(query,catalog,long,added={'id': replacement_id,'business_reference': 'synthetic_batch_replacement_receipt','performed_at': replacement_at,'quantity': '0.25'})
+    performance={'positionId': long,'businessReference': 'synthetic_batch_replacement_receipt','expectedVersion': proposed['expectedVersion'],'quantity': '0.25','performedAt': replacement_at,
+        'titleEvidenceId': source,'availableAt': replacement_at,'supply': []}
     replacement=json.loads(call(f"SELECT security.record_gas_futures_delivery('{catalog}','{replacement_id}','{long}','performance',{literal(performance)},'{at}','{capture()}',"
         f"'{terms['action_policy_id']}',{terms['action_policy_revision']},false,{literal(proposed)})::text;"))
-    occurred=datetime.fromisoformat(receipt['performed_at']).astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+    occurred=datetime.fromisoformat(receipt['performed_at']).astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
     withdrawn=evidence(receipt['source_key'],'0',occurred,receipt['source_revision'],'Synthetic explicit withdrawal of an already used receipt')
     revision=int(query(f"SELECT max(revision) FROM trading.gas_futures_performance_quantities WHERE(catalog_id,performance_id)=('{catalog}','{receipt['id']}');"))
     short_revision=int(query(f"SELECT max(revision) FROM trading.gas_futures_performance_quantities WHERE(catalog_id,performance_id)=('{catalog}','{dispatch['id']}');"))
@@ -73,14 +74,14 @@ def checks(query,manifest):
         f"WHERE(s.catalog_id,s.performance_id,s.performance_revision)=('{catalog}','{dispatch['id']}',{short_revision});"))
     moved=sum(Decimal(str(c['quantity'])) for c in uses if c['lot_id']==receipt['receipt_lot_id'])
     assert moved==Decimal('.25')
-    corrections=[dict(positionId=long,performanceId=receipt['id'],expectedRevision=revision,expectedPrincipalVersion=long_plan['expectedVersion'],quantity='0',retracted=True,
-        titleEvidenceId=withdrawn,supply=[],sourceAllocation='withdraw_all_source_allocations_v1',evidence='Synthetic complete withdrawal of accepted title'),
-        dict(positionId=short,performanceId=dispatch['id'],expectedRevision=short_revision,expectedPrincipalVersion=short_plan['expectedVersion'],quantity=str(dispatch['quantity']),retracted=False,titleEvidenceId=None,
-            supply=[dict(consumptionId=c['consumption_id'],expectedRevision=c['revision'],lotId=replacement['stockId'] if c['lot_id']==receipt['receipt_lot_id'] and Decimal(str(c['quantity']))>0 else c['lot_id'],
-                evidenceId=c['evidence_id'],reservationId=c['reservation_id'],quantity=str(c['quantity']),retracted=c['retracted']) for c in uses],
-            sourceAllocation='preserve_unallocated_source_quantity_v1',evidence='Synthetic explicit complete dispatch funding replacement')]
-    body=dict(corrections=corrections)
-    continuation=dict(implementation='gas_futures_quantity_batch_continuation_v1',positions=[long_plan,short_plan])
+    corrections=[{'positionId': long,'performanceId': receipt['id'],'expectedRevision': revision,'expectedPrincipalVersion': long_plan['expectedVersion'],'quantity': '0','retracted': True,
+        'titleEvidenceId': withdrawn,'supply': [],'sourceAllocation': 'withdraw_all_source_allocations_v1','evidence': 'Synthetic complete withdrawal of accepted title'},
+        {'positionId': short,'performanceId': dispatch['id'],'expectedRevision': short_revision,'expectedPrincipalVersion': short_plan['expectedVersion'],'quantity': str(dispatch['quantity']),'retracted': False,'titleEvidenceId': None,
+            'supply': [{'consumptionId': c['consumption_id'],'expectedRevision': c['revision'],'lotId': replacement['stockId'] if c['lot_id']==receipt['receipt_lot_id'] and Decimal(str(c['quantity']))>0 else c['lot_id'],
+                'evidenceId': c['evidence_id'],'reservationId': c['reservation_id'],'quantity': str(c['quantity']),'retracted': c['retracted']} for c in uses],
+            'sourceAllocation': 'preserve_unallocated_source_quantity_v1','evidence': 'Synthetic explicit complete dispatch funding replacement'}]
+    body={'corrections': corrections}
+    continuation={'implementation': 'gas_futures_quantity_batch_continuation_v1','positions': [long_plan,short_plan]}
     operation=str(uuid4());context=capture()
     before_payments=query(f"SELECT md5(coalesce(jsonb_agg(to_jsonb(p) ORDER BY id),'[]')::text) FROM trading.gas_futures_delivery_payments p WHERE catalog_id='{catalog}';")
     before_cash=Decimal(query(f"SELECT sum(amount) FROM trading.gas_futures_delivery_cash WHERE(catalog_id,position_id)=('{catalog}','{long}');"))
@@ -112,10 +113,10 @@ def checks(query,manifest):
     assert not missing,'The native batch seal accepted malformed command facts: '+', '.join(missing)
     host=query('SHOW unix_socket_directories;')
     packet=Path(host)/'synthetic-linked-quantity-batch.json'
-    packet.write_text(json.dumps(dict(manifest=manifest,host=host,contextId=context,at=at,accountId=account,policyId=policy,operationId=operation,selection=body)))
+    packet.write_text(json.dumps({'manifest': manifest,'host': host,'contextId': context,'at': at,'accountId': account,'policyId': policy,'operationId': operation,'selection': body}))
     packet.chmod(0o600)
     managed=subprocess.run([os.environ.get('DOTNET','dotnet'),'run','--no-build','--no-restore','--project','tests/OpenEtrm.Api.Checks','--','--gas-quantity-batch',str(packet)],
-        cwd=Path(__file__).resolve().parents[1],text=True,capture_output=True,timeout=60)
+        cwd=Path(__file__).resolve().parents[1],text=True,capture_output=True,timeout=60, check=False)
     assert managed.returncode==0,managed.stdout+managed.stderr
     print(managed.stdout.strip(),flush=True)
     retained=json.loads(query(f"SELECT request->'continuation' FROM trading.gas_owned_commands WHERE(catalog_id,request_id)=('{catalog}','{operation}');"))

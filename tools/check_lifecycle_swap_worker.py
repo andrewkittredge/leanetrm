@@ -5,8 +5,9 @@ import shutil
 import subprocess
 from uuid import uuid4
 
-from check_lifecycle_swaps import checks as swap_checks,fixture,upgrade_checks
 from check_lifecycle_economic_worker import ROOT
+from check_lifecycle_swaps import checks as swap_checks
+from check_lifecycle_swaps import fixture, upgrade_checks
 from check_reference_editing import main
 from check_risk_jobs_db import provision_worker
 
@@ -22,7 +23,7 @@ def workers(query,manifest,path,managed,packet):
     frozen=directory/'swap-worker-binaries';shutil.copytree(ROOT/'tests/OpenEtrm.Api.Checks/bin/Debug/net10.0',frozen)
     stamps={p.name:p.read_bytes() for p in frozen.glob('OpenEtrm.*.dll')}
     connection=directory/'swap-worker-connection';connection.write_text(f'Host={directory};Port=55439;Database=postgres;Username={login};SSL Mode=Disable;Timeout=5;Command Timeout=10;Maximum Pool Size=2');connection.chmod(0o600)
-    config=directory/'swap-worker.json';config.write_text(json.dumps(dict(connectionFile=str(connection),leaseSeconds=30,pollSeconds=1,timeoutSeconds=60)));config.chmod(0o600)
+    config=directory/'swap-worker.json';config.write_text(json.dumps({'connectionFile': str(connection),'leaseSeconds': 30,'pollSeconds': 1,'timeoutSeconds': 60}));config.chmod(0o600)
     env={**os.environ,'OPENETRM_RISK_WORKER_CONFIG':str(config)};dotnet=os.environ.get('DOTNET','dotnet')
     def context(day):
         token=query(f"SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context('https://preview.invalid','trader','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);")
@@ -50,7 +51,7 @@ def workers(query,manifest,path,managed,packet):
         source_counts=query("SELECT jsonb_build_array((SELECT count(*) FROM trading.publications),(SELECT count(*) FROM market_data.observations),(SELECT count(*) FROM settlement_data.swap_determinations),(SELECT count(*) FROM settlement_data.swap_cash_payments))::text;")
         for saved in receipts['jobs']:
             assert query(f"SELECT NOT risk.needs_gas(j) FROM risk.jobs j WHERE id='{saved['id']}';")=='t'
-            result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=ROOT,env=env,capture_output=True,text=True,timeout=90)
+            result=subprocess.run([dotnet,str(frozen/'OpenEtrm.Api.dll'),'--risk-worker','once'],cwd=ROOT,env=env,capture_output=True,text=True,timeout=90, check=False)
             if result.returncode:raise RuntimeError(result.stdout+result.stderr)
             actual=json.loads(query(f"SELECT jsonb_build_object('state',state,'error',error_code,'result',result)::text FROM risk.jobs WHERE id='{saved['id']}';"))
             assert actual['state']=='completed' and actual['result']==saved['report'],actual|{'workerDiagnostics':result.stdout+result.stderr}
@@ -63,6 +64,6 @@ def checks(query,manifest):swap_checks(query,manifest,economic_worker=workers)
 
 
 if __name__=='__main__':
-    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=ROOT,capture_output=True,text=True,timeout=120)
+    result=subprocess.run([os.environ.get('DOTNET','dotnet'),'build','tests/OpenEtrm.Api.Checks'],cwd=ROOT,capture_output=True,text=True,timeout=120, check=False)
     if result.returncode:raise RuntimeError(result.stdout+result.stderr)
     main(checks=checks,fixture_factory=fixture,before_migration=upgrade_checks)

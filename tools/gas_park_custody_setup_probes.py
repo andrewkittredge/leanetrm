@@ -40,9 +40,9 @@ def qualify_setup_authority(f, binaries, dotnet, customer, provider):
         elif owned_initial or label == 'customer_late_owned':
             from_at = 'clock_timestamp()' if owned_initial else f"'{boundary}'::timestamptz"
             query(f"INSERT INTO security.role_grants VALUES(gen_random_uuid(),'{actor}','{owned}','{tenant}','{workspace}',{from_at},'9999-12-31',false);")
-        packet = dict(host=str(directory), manifest=f.manifest, contextId=context, at=f.at, businessDate=f.day,
-            tradeId=booked['tradeId'], instrumentId=booked['instrumentId'], setupAuthorityProbe=True,
-            expectedInitialOwned=owned_initial, expectedDenial=denial, checkpoint=label)
+        packet = {'host': str(directory), 'manifest': f.manifest, 'contextId': context, 'at': f.at, 'businessDate': f.day,
+            'tradeId': booked['tradeId'], 'instrumentId': booked['instrumentId'], 'setupAuthorityProbe': True,
+            'expectedInitialOwned': owned_initial, 'expectedDenial': denial, 'checkpoint': label}
         if label == 'customer_expired_original_ops':
             packet['expectedOpsUntil'] = boundary
         if label == 'customer_expired_original_owned':

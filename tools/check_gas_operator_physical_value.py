@@ -1,10 +1,10 @@
 """Corrected native operator stock/debt through ordinary PV and real workers."""
 import argparse
-from decimal import Decimal
 import json
 import os
-from pathlib import Path
 import subprocess
+from decimal import Decimal
+from pathlib import Path
 
 from check_gas_operator_quantity_reconciliation import checks as native_checks
 from check_lifecycle_economic_worker import children, worker_checks
@@ -46,11 +46,11 @@ def market_inputs(query, manifest, context, *, loss_units):
         "FROM eligible o WHERE o.publication_state='final' AND NOT EXISTS(SELECT 1 FROM eligible next WHERE next.corrects_id=o.id);"))
     assert history['count']==3,history
     assert {day:Decimal(value) for day,value in history['values'].items()} == {
-        '2020-12-15':point-Decimal('.1'),'2020-12-16':point+Decimal('.1'),'2020-12-17':point-Decimal('.01')},dict(point=str(point),history=history)
+        '2020-12-15':point-Decimal('.1'),'2020-12-16':point+Decimal('.1'),'2020-12-17':point-Decimal('.01')},{'point': str(point),'history': history}
     # The exact remaining seven units lose .77 under the half-open history window.
-    return dict(markId=mark, contractId='50000000-0000-0000-0000-000000000001', rateIds=rates,
-        unitValue=str(point * multiplier), expectedHistoricalVar=str((loss_units * point + Decimal('.77')) * multiplier),
-        lossAt='2020-12-22T12:00:00Z', horizon='2020-12-23T16:00:00Z')
+    return {'markId': mark, 'contractId': '50000000-0000-0000-0000-000000000001', 'rateIds': rates,
+        'unitValue': str(point * multiplier), 'expectedHistoricalVar': str((loss_units * point + Decimal('.77')) * multiplier),
+        'lossAt': '2020-12-22T12:00:00Z', 'horizon': '2020-12-23T16:00:00Z'}
 
 
 def checks(query, manifest, call, capture, read, record, amend, packet):

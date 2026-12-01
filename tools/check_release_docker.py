@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Qualify an attested release using owned disposable Docker/stock PostgreSQL resources."""
 import argparse
-import hashlib
 import http.client
 import http.server
 import json
 import os
-from pathlib import Path
 import secrets
 import shutil
 import socket
@@ -15,6 +13,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from pathlib import Path
 from uuid import uuid4
 
 import deploy_release as deploy
@@ -47,7 +46,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='openetrm-release-check-') as temporary:
         root = Path(temporary)
         extracted = root / 'release'
-        manifest = unpack(args.bundle, extracted, args.repository, args.commit, None, None)
+        unpack(args.bundle, extracted, args.repository, args.commit, None, None)
         project = 'openetrm-check-' + uuid4().hex[:12]
         private, state, operator = root / 'private', root / 'state', root / 'operator'
         for path in [private, state, operator]: path.mkdir(mode=0o700)

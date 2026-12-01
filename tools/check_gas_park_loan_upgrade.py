@@ -29,8 +29,8 @@ def run():
             "STABLE", "STRICT", "LEAKPROOF", "PARALLEL SAFE", "SECURITY INVOKER", "SET work_mem='64kB'",
             "OWNER TO openetrm_runtime"]]
         changes += [f"GRANT EXECUTE ON FUNCTION {signature} TO openetrm_runtime;",
-            f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
-            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;"]
+            (f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN "
+            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;")]
         for change in changes:
             rejected(lambda: query('BEGIN;' + change + migration_body(migration.read_text()) + 'ROLLBACK;'),
                 'gas_park_loan_upgrade: unexpected gas worker classifier')
@@ -38,8 +38,8 @@ def run():
         prompt_changes = [f"ALTER FUNCTION {prompt} {setting};" for setting in [
             "STABLE", "STRICT", "LEAKPROOF", "PARALLEL SAFE", "SECURITY DEFINER", "SET work_mem='64kB'", "OWNER TO openetrm_runtime"]]
         prompt_changes += [f"GRANT EXECUTE ON FUNCTION {prompt} TO openetrm_runtime;",
-            f"DO $$DECLARE d text=pg_get_functiondef('{prompt}'::regprocedure);BEGIN "
-            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;"]
+            (f"DO $$DECLARE d text=pg_get_functiondef('{prompt}'::regprocedure);BEGIN "
+            "EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;")]
         for change in prompt_changes:
             rejected(lambda: query('BEGIN;' + change + migration_body(migration.read_text()) + 'ROLLBACK;'),
                 'gas_park_loan_prompt_predecessor')
@@ -57,17 +57,17 @@ def run():
         at = '2020-12-20T10:00:00Z'
         title = f.evidence(owned, 'synthetic_predecessor_title', 'title_receipt', '720', at)
         agreement = f.evidence(owned, 'synthetic_predecessor_agreement', 'loan_agreement', '720', at)
-        body = dict(agreementId=agreement, evidenceId=title, quantity='720', titleAt=at, availableAt=at,
-            returnAt='2020-12-21T12:00:00Z', returnMarkCurve='future', returnMarkContractId=f.contract,
-            carrying='nominal_mark_v1', feeAmount='-12.5', feeDueAt='2020-12-22T12:00:00Z', lenderId=f.party, lenderRevision=1)
+        body = {'agreementId': agreement, 'evidenceId': title, 'quantity': '720', 'titleAt': at, 'availableAt': at,
+            'returnAt': '2020-12-21T12:00:00Z', 'returnMarkCurve': 'future', 'returnMarkContractId': f.contract,
+            'carrying': 'nominal_mark_v1', 'feeAmount': '-12.5', 'feeDueAt': '2020-12-22T12:00:00Z', 'lenderId': f.party, 'lenderRevision': 1}
         operation, context = str(uuid4()), f.capture()
         loan = f.native(owned, 'borrow', body, policy=policies['gas.loan.borrow'], operation=operation, context=context)
         evidence = f.evidence(owned, 'synthetic_predecessor_partial', 'loan_return', '270', '2020-12-20T12:00:00Z')
-        f.native(owned, 'repay', dict(loanId=loan['id'], lotId=loan['stockId'], evidenceId=evidence, quantity='270',
-            reservationId=None, effectiveAt='2020-12-20T12:00:00Z'), policy=policies['gas.loan.repay'])
+        f.native(owned, 'repay', {'loanId': loan['id'], 'lotId': loan['stockId'], 'evidenceId': evidence, 'quantity': '270',
+            'reservationId': None, 'effectiveAt': '2020-12-20T12:00:00Z'}, policy=policies['gas.loan.repay'])
         fee = query(f"SELECT id FROM trading.gas_owned_fees WHERE(catalog_id,loan_id)=('{f.catalog}','{loan['id']}');")
-        f.native(owned, 'fee_payment', dict(feeId=fee, businessKey='synthetic_predecessor_bank', expectedRevision=0,
-            paidAt='2020-12-20T14:00:00Z', amount='-5', evidence='Synthetic retained bank allocation'), policy=policies['gas.cash.record_payment'])
+        f.native(owned, 'fee_payment', {'feeId': fee, 'businessKey': 'synthetic_predecessor_bank', 'expectedRevision': 0,
+            'paidAt': '2020-12-20T14:00:00Z', 'amount': '-5', 'evidence': 'Synthetic retained bank allocation'}, policy=policies['gas.cash.record_payment'])
         prepared.update(f=f, manifest=manifest, owned=owned, book=book, policies=policies, loan=loan, body=body,
             operation=operation, context=context, digest=state(query, f.catalog))
 
@@ -91,8 +91,8 @@ def run():
         assert held['fees'][0]['amount'] == '-12.5' and held['payments'][0]['amount'] == '-5'
         # New service correction guards do not claim or disable legacy loans.
         final = f.evidence(prepared['owned'], 'synthetic_predecessor_final', 'loan_return', '450', '2020-12-20T15:00:00Z')
-        f.native(prepared['owned'], 'repay', dict(loanId=prepared['loan']['id'], lotId=prepared['loan']['stockId'], evidenceId=final,
-            quantity='450', reservationId=None, effectiveAt='2020-12-20T15:00:00Z'), policy=prepared['policies']['gas.loan.repay'])
+        f.native(prepared['owned'], 'repay', {'loanId': prepared['loan']['id'], 'lotId': prepared['loan']['stockId'], 'evidenceId': final,
+            'quantity': '450', 'reservationId': None, 'effectiveAt': '2020-12-20T15:00:00Z'}, policy=prepared['policies']['gas.loan.repay'])
         assert not f.holdings(prepared['book'])['positions']
         print('PASS additive Park and Loan upgrade: retained stock/debt/fees/bank/receipts unchanged, no legacy conversion and ordinary native final return remains executable', flush=True)
 

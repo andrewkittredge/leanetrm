@@ -1,11 +1,11 @@
 """Exact values for HTTP checks: UTC instants, exact fractions and half-even rounding."""
 from datetime import datetime
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from fractions import Fraction
 
 
 def instant(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+    return datetime.fromisoformat(value)
 
 
 def fraction(value):

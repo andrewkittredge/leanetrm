@@ -1,18 +1,19 @@
 """Future membership blocks adoption while an independent own release remains usable."""
 from uuid import uuid4
+
 from gas_transport_route_managed import checkpoint
 
 
 def future_memberships(f,refuses,route,other):
     def release(facts,key,evidence):
         previous=next(p for p in facts['plans'] if p['business_key']==key)
-        return dict(kind='release',routeId=route,definitionId=facts['definition']['id'],expectedStateVersion=facts['stateVersion'],expectedPreviousId=previous['id'],businessKey=key,
-            admissionPolicy='explicit_route_membership_release_v1',evidence=evidence)
+        return {'kind': 'release','routeId': route,'definitionId': facts['definition']['id'],'expectedStateVersion': facts['stateVersion'],'expectedPreviousId': previous['id'],'businessKey': key,
+            'admissionPolicy': 'explicit_route_membership_release_v1','evidence': evidence}
     # Release the other route, then create a genuinely distinct logical native
     # source stream. Both streams independently consume the shared200 limits.
     other_facts=f.route_read(other);old=other_facts['plans'][0]
-    f.route_record(dict(kind='release',routeId=other,definitionId=other_facts['definition']['id'],expectedStateVersion=other_facts['stateVersion'],expectedPreviousId=old['id'],businessKey=old['business_key'],
-        admissionPolicy='explicit_route_membership_release_v1',evidence='Synthetic release before independent streams'))
+    f.route_record({'kind': 'release','routeId': other,'definitionId': other_facts['definition']['id'],'expectedStateVersion': other_facts['stateVersion'],'expectedPreviousId': old['id'],'businessKey': old['business_key'],
+        'admissionPolicy': 'explicit_route_membership_release_v1','evidence': 'Synthetic release before independent streams'})
     for source in f.route_read(route)['sourceCapacities']:f.add_capacity_stream(source,'synthetic_second_capacity_stream')
     facts=f.route_read(route);current=f.route_plan(facts,'synthetic_current_route_b',source_key='synthetic_second_capacity_stream');op=str(uuid4())
     current_result=f.route_record(current,f.route_witness(facts,current,op),operation=op)

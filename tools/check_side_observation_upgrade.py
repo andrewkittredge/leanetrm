@@ -15,7 +15,7 @@ def run_checks(query, psql, environment):
     target[target.index('-d') + 1] = name
 
     def sql(text):
-        result = subprocess.run(target, input=text, text=True, capture_output=True, env=environment, cwd=root, timeout=40)
+        result = subprocess.run(target, input=text, text=True, capture_output=True, env=environment, cwd=root, timeout=40, check=False)
         if result.returncode:
             raise AssertionError(result.stderr)
         return result.stdout.strip()

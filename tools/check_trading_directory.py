@@ -19,13 +19,13 @@ def check_unusable_marks(c, check, query, manifest, workspace, frame, context, v
            source_code,source_event_id,source_revision_id,role,publication_state,observed_at,received_at,value,corrects_id)
           SELECT catalog_id,'{identifier}',definition_revision_id,series_id,reference_catalog_id,reference_revision_id,
            source_code,source_event_id,'{identifier}',role,'{state}',observed_at,clock_timestamp(),value,id
-          FROM market_data.observations WHERE catalog_id='{catalog}' AND id='{str(UUID(predecessor))}'
+          FROM market_data.observations WHERE catalog_id='{catalog}' AND id='{UUID(predecessor)!s}'
           RETURNING id;""")
         if result != identifier:
             raise AssertionError('Owned synthetic source revision was not appended')
         return identifier
 
-    for contract, is_held in [(unheld, False), (sorted(held)[0], True)]:
+    for contract, is_held in [(unheld, False), (min(held), True)]:
         series = next(row['id'] for row in workspace['definitions']['series'] if row.get('contract_id') == contract)
         original = next(by_id[identifier] for identifier in frame['observationIds']
                         if by_id[identifier]['series_id'] == series)

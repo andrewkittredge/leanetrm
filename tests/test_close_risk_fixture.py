@@ -1,10 +1,10 @@
 """Composed close-risk inputs cover their selected UTC business day."""
-from contextlib import ExitStack
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 import re
 import sys
 import unittest
+from contextlib import ExitStack
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,9 +38,9 @@ class CloseRiskFixtureTests(unittest.TestCase):
             r",'([0-9-]+)','([0-9-]+)'\);", market)]
 
     def test_composed_source_covers_close_after_utc_midnight_month_and_year_rollover(self):
-        for clock in (datetime(2026, 11, 16, 23, 55, 30, tzinfo=timezone.utc),
-                      datetime(2026, 11, 30, 23, 55, 30, tzinfo=timezone.utc),
-                      datetime(2026, 12, 31, 23, 55, 30, tzinfo=timezone.utc)):
+        for clock in (datetime(2026, 11, 16, 23, 55, 30, tzinfo=UTC),
+                      datetime(2026, 11, 30, 23, 55, 30, tzinfo=UTC),
+                      datetime(2026, 12, 31, 23, 55, 30, tzinfo=UTC)):
             with self.subTest(clock=clock):
                 inputs = self.inputs(clock)
                 _, market, _, manifest = close_risk_fixture.prepare(*inputs)
@@ -56,7 +56,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
                 self.assertGreater(last, date(2020, 12, 18))
 
     def test_longer_and_unrelated_source_periods_are_preserved(self):
-        reference, market, security, manifest = self.inputs(datetime(2026, 11, 16, 12, tzinfo=timezone.utc))
+        reference, market, security, manifest = self.inputs(datetime(2026, 11, 16, 12, tzinfo=UTC))
         first, last = self.periods(market)[0]
         row = f"INSERT INTO market_data.revision_periods VALUES ({preview_fixture.M},'{first}','{last}');"
         market = market.replace(row, row.replace(str(last), '2035-01-01'))
@@ -67,7 +67,7 @@ class CloseRiskFixtureTests(unittest.TestCase):
         self.assertIn(unrelated, market)
 
     def test_missing_or_ambiguous_owned_source_period_refuses(self):
-        reference, market, security, manifest = self.inputs(datetime(2026, 11, 16, 12, tzinfo=timezone.utc))
+        reference, market, security, manifest = self.inputs(datetime(2026, 11, 16, 12, tzinfo=UTC))
         first, last = self.periods(market)[0]
         row = f"INSERT INTO market_data.revision_periods VALUES ({preview_fixture.M},'{first}','{last}');"
         for changed in (market.replace(row, ''), market.replace(row, row + '\n' + row)):

@@ -3,9 +3,9 @@
 PL/pgSQL ends the condition of `IF ... THEN` at the first THEN outside parentheses, so a CASE expression
 spliced into one has to be parenthesized: its own WHEN ... THEN would otherwise end the condition early and
 the patched function would not compile."""
-from pathlib import Path
 import re
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,7 +30,7 @@ def condition_of(statement):
                 position += 2 if statement[position] == "'" else 1
         elif character in '()':
             depth += 1 if character == '(' else -1
-        elif depth == 0 and re.match(r'THEN\b', statement[position:], re.I) and not statement[position - 1].isalnum():
+        elif depth == 0 and re.match(r'THEN\b', statement[position:], re.IGNORECASE) and not statement[position - 1].isalnum():
             return statement[3:position].strip()
         position += 1
     raise AssertionError('No THEN ends the condition: ' + statement)
@@ -46,7 +46,7 @@ class SplicedConditionChecks(unittest.TestCase):
 
     def test_the_surface_solver_policy_of_a_product_is_one_whole_condition(self):
         migration = (ROOT / 'db/migrations/0398_european_option_surfaces.sql').read_text()
-        style_policy = sql_text(re.search(r'style_policy text=(.*?);\nBEGIN', migration, re.S).group(1))
+        style_policy = sql_text(re.search(r'style_policy text=(.*?);\nBEGIN', migration, re.DOTALL).group(1))
         self.assertIn("WHEN 'american' THEN 'american_futures_option_crr_v1'", style_policy)
         self.assertIn("WHEN 'european' THEN 'european_futures_option_black76_v1'", style_policy)
         self.assertNotIn('ELSE', style_policy)

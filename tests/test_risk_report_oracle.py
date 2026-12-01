@@ -1,8 +1,8 @@
 """The integration oracle must reject incomplete financial evidence."""
-from copy import deepcopy
-from pathlib import Path
 import sys
 import unittest
+from copy import deepcopy
+from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 from check_risk_report import verify_samples

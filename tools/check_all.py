@@ -2,9 +2,9 @@
 """Run the synthetic verification suites with explicitly supplied local tools."""
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK_PROJECTS = (

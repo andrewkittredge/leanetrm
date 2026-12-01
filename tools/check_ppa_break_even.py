@@ -3,9 +3,10 @@ from copy import deepcopy
 from datetime import date
 from fractions import Fraction as F
 from uuid import uuid4
+
+from check_ppa_bookings_http import profile_terms
 from exact_values import fraction, rounded
 from preview_client import PreviewClient, initial_frame
-from check_ppa_bookings_http import profile_terms
 from synthetic_side_calendars import side_calendar_policy
 
 
@@ -16,10 +17,10 @@ def run_checks(url, query, manifest):
     editor=PreviewClient(url);editor.bootstrap();editor.call('profile',{'profile':'editor'});editor.bootstrap()
     series=manifest['intervalCurves']['shapeSeries']['additive']
     revision=int(query(f"SELECT coalesce(max(revision),0) FROM market_data.interval_series_revisions WHERE series_id='{series}';"))
-    editor.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=series,expectedRevision=revision,reason='Synthetic break-even shape',segments=[dict(start='2031-11-01T04:00:00Z',values=['0']*721)]))
+    editor.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': series,'expectedRevision': revision,'reason': 'Synthetic break-even shape','segments': [{'start': '2031-11-01T04:00:00Z','values': ['0']*721}]})
     known=client.call('interval-series')['knownAt']
-    body=dict(snapshotId=frame,terms=terms,quantity='80',coverageFrom='2031-11-02T04:00:00Z',coverageTo='2031-11-03T05:00:00Z',
-        knownAt=known,pendingActuals='require_actuals_v1',selectedSide=dict(role='strike_payment',ordinal=0),measure='CompletePv',quoteDecimalPlaces=2,quoteRounding='half_even_v1')
+    body={'snapshotId': frame,'terms': terms,'quantity': '80','coverageFrom': '2031-11-02T04:00:00Z','coverageTo': '2031-11-03T05:00:00Z',
+        'knownAt': known,'pendingActuals': 'require_actuals_v1','selectedSide': {'role': 'strike_payment','ordinal': 0},'measure': 'CompletePv','quoteDecimalPlaces': 2,'quoteRounding': 'half_even_v1'}
     before=query("SELECT count(*) FROM trading.ppa_trade_revisions;")
     value=client.call('ppa/break-even',body)
     assert fraction(value['price'])==F(165,4) and fraction(value['sensitivity'])==-2000
@@ -41,7 +42,7 @@ def run_checks(url, query, manifest):
     check('catalog advertises existing operation deadline',client.call('ppa/catalog',{'snapshotId':frame})['breakEven']['limits']['deadlineSeconds']==20)
     virtual=deepcopy(terms);profile=deepcopy(virtual['memberships'][0]['side']['quantity'])
     virtual['memberships'][0].update(role='indexed_payment')
-    virtual['memberships'][0]['side'].update(kind='indexed',location=None,indexPrice=dict(curve=manifest['intervalCurves']['shaped'],quantity='test_power_quantity',multiplier='1',indexMultiplier='1',settlement=None,adder='1'))
+    virtual['memberships'][0]['side'].update(kind='indexed',location=None,indexPrice={'curve': manifest['intervalCurves']['shaped'],'quantity': 'test_power_quantity','multiplier': '1','indexMultiplier': '1','settlement': None,'adder': '1'})
     virtual['memberships'][1]['side']['quantity']=profile
     calendar=terms['memberships'][0]['side']['calendarPolicy']['delivery']['calendar']
     virtual['memberships'][0]['side']['calendarPolicy']=side_calendar_policy(calendar,delivery=True,observation=True,payment=True)
@@ -75,7 +76,7 @@ def run_checks(url, query, manifest):
     fractional=deepcopy(virtual);fractional['memberships'][1]['side']['fixedPrice']['multiplier']='3'
     fv=solve(terms=fractional);check('fractional root, quote and independently calculated residual',fraction(fv['price'])==F(41,3) and fv['quote']=='13.67' and fraction(fv['quoteResidual'])==-20 and not fv['exactPriceEnterable'] and not fv['quoteIsExact'])
     quoted=deepcopy(fractional);quoted['memberships'][1]['side']['fixedPrice']['price']=fv['quote']
-    preview=dict(snapshotId=frame,definitionRevisionId=terms['definitionRevisionId'],referenceCatalogId=terms['referenceCatalogId'],referenceRevisionId=terms['referenceRevisionId'],scope='draft',selectedIds=[],explicitSubset=False,terms=quoted,quantity='80',coverageFrom=body['coverageFrom'],coverageTo=body['coverageTo'],knownAt=known,pendingActuals='require_actuals_v1',detailMonths=[])
+    preview={'snapshotId': frame,'definitionRevisionId': terms['definitionRevisionId'],'referenceCatalogId': terms['referenceCatalogId'],'referenceRevisionId': terms['referenceRevisionId'],'scope': 'draft','selectedIds': [],'explicitSubset': False,'terms': quoted,'quantity': '80','coverageFrom': body['coverageFrom'],'coverageTo': body['coverageTo'],'knownAt': known,'pendingActuals': 'require_actuals_v1','detailMonths': []}
     check('rounded quote residual agrees with ordinary valuation engine',fraction(client.call('ppa/preview',preview)['valueExcludingOverdue'])==-20)
     check('explicit different quantity scales slope only',fraction(solve(quantity='40')['sensitivity'])==-1000 and fraction(solve(quantity='40')['price'])==F(165,4))
     for name in ('quantity','coverageFrom','coverageTo','knownAt','measure','selectedSide','quoteDecimalPlaces','quoteRounding'):
@@ -84,7 +85,7 @@ def run_checks(url, query, manifest):
     check('discount choice cannot be omitted',client.call('ppa/break-even',omitted,expected=400)['code']=='request_format')
     check('a trade identity is not accepted by draft pricing',solve(expected=400,tradeId=str(uuid4()))['code']=='request_format')
     check('unknown selected measure refuses',solve(expected=422,measure='all_cash')['code']=='ppa_break_even_measure')
-    check('unknown selected side refuses',solve(expected=422,selectedSide=dict(role='strike_payment',ordinal=1))['code']=='ppa_break_even_side')
+    check('unknown selected side refuses',solve(expected=422,selectedSide={'role': 'strike_payment','ordinal': 1})['code']=='ppa_break_even_side')
     stepped=deepcopy(terms);stepped['memberships'][1]['side']['fixedPrice'].update(kind='stepped',price=None,steps=[])
     stepped['memberships'][1]['side']['fixedPrice']['steps']=[{'from':'2031-11-01','price':'40'}]
     check('selected stepped strike refuses',solve(expected=422,terms=stepped)['code']=='ppa_break_even_side')
@@ -96,10 +97,10 @@ def run_checks(url, query, manifest):
     check('missing required discount inputs refuse',solve(expected=422,terms=discount).get('code') is not None)
     # A later source correction is separate from the unchanged draft terms.
     revision+=1
-    editor.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=series,expectedRevision=revision,reason='Synthetic shape correction',segments=[dict(start='2031-11-02T05:00:00Z',values=['3'])]))
+    editor.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': series,'expectedRevision': revision,'reason': 'Synthetic shape correction','segments': [{'start': '2031-11-02T05:00:00Z','values': ['3']}]})
     newer=client.call('interval-series')['knownAt'];corrected=solve(knownAt=newer)
     check('later-known shape correction changes only the later context',fraction(corrected['price'])!=fraction(value['price']) and fraction(solve(knownAt=known)['price'])==F(165,4) and corrected['receipt']['inputs']['knownAt']!=value['receipt']['inputs']['knownAt'])
-    editor.call('interval-series/revise',dict(requestId=str(uuid4()),seriesId=series,expectedRevision=revision+1,reason='Synthetic missing shape',segments=[dict(start='2031-11-02T05:00:00Z',values=[None])]))
+    editor.call('interval-series/revise',{'requestId': str(uuid4()),'seriesId': series,'expectedRevision': revision+1,'reason': 'Synthetic missing shape','segments': [{'start': '2031-11-02T05:00:00Z','values': [None]}]})
     missing=client.call('interval-series')['knownAt']
     check('missing price coverage refuses rather than solving a subset',solve(expected=422,knownAt=missing).get('code') is not None)
     query("DELETE FROM security.role_permissions WHERE permission='ReadTrades' AND role_id=(SELECT id FROM security.roles WHERE code='trader');")

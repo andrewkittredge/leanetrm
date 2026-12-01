@@ -1,9 +1,9 @@
 """Certified futures settlement evidence and managed margin planning in owned PostgreSQL."""
 import json
 import os
+import subprocess
 from decimal import Decimal
 from pathlib import Path
-import subprocess
 from uuid import uuid4
 
 from check_reference_editing import main
@@ -52,15 +52,15 @@ def checks(query, manifest):
                          f"WHERE p.catalog_id='{manifest['referenceCatalogId']}' AND p.revision_id='{manifest['referenceRevisionId']}' "
                          "AND p.code='test_gas_future';"))
     value = Decimal(query(f"SELECT value FROM market_data.observations WHERE catalog_id='{catalog}' AND id='{original}';"))
-    samples = [dict(contextId=before, expected=original, knownAt=receipts[original], adjustment=str((value-3)*size*2)),
-               dict(contextId=after, expected=correction, knownAt=receipts[correction], adjustment=str(Decimal('0.1')*size*2)),
-               dict(contextId=before, expected=original, knownAt=receipts[original], adjustment='0')]
+    samples = [{'contextId': before, 'expected': original, 'knownAt': receipts[original], 'adjustment': str((value-3)*size*2)},
+               {'contextId': after, 'expected': correction, 'knownAt': receipts[correction], 'adjustment': str(Decimal('0.1')*size*2)},
+               {'contextId': before, 'expected': original, 'knownAt': receipts[original], 'adjustment': '0'}]
     for sample in samples:
         sample['token'] = issue()
-    final_samples = [dict(contextId=missing_final, expected=None, at=final_at, token=issue()),
-                     dict(contextId=with_final, expected=final_id, at=final_at, knownAt=receipts[final_id], token=issue())]
-    packet = dict(manifest=manifest, host=host, original=original, contract=contract,
-                  at='2020-12-18T16:00:00Z', samples=samples, finalSamples=final_samples)
+    final_samples = [{'contextId': missing_final, 'expected': None, 'at': final_at, 'token': issue()},
+                     {'contextId': with_final, 'expected': final_id, 'at': final_at, 'knownAt': receipts[final_id], 'token': issue()}]
+    packet = {'manifest': manifest, 'host': host, 'original': original, 'contract': contract,
+                  'at': '2020-12-18T16:00:00Z', 'samples': samples, 'finalSamples': final_samples}
     packet.update({key: str(uuid4()) for key in ('marketBinding', 'occurrence', 'policy', 'terminal', 'trade', 'book', 'binding', 'determination')})
     path = Path(host)/'margin-source-check.json'
     path.write_text(json.dumps(packet))
@@ -68,7 +68,7 @@ def checks(query, manifest):
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run([os.environ.get('DOTNET', 'dotnet'), 'run', '--no-build', '--no-restore', '--project',
                              'tests/OpenEtrm.Api.Checks', '--', '--native-futures-margin-sources', str(path)],
-                            cwd=root, capture_output=True, text=True, timeout=60)
+                            cwd=root, capture_output=True, text=True, timeout=60, check=False)
     if result.returncode:
         raise RuntimeError(result.stdout+result.stderr)
     print(result.stdout.strip(), flush=True)

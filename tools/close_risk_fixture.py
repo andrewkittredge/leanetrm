@@ -1,22 +1,22 @@
 """Synthetic retained-close inputs; no clock or retained definitions are rewritten."""
-from copy import deepcopy
-from datetime import date,datetime,timedelta,timezone
 import re
+from copy import deepcopy
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from preview_fixture import CAT,REV,R,M,identity
 from interval_curve_fixture import next_month
+from preview_fixture import CAT, REV, M, R, identity
 
 
 def prepare(reference,market,security,manifest):
     manifest=deepcopy(manifest);config=manifest['ppaBookings']['workloads']['60']
-    now=datetime.now(timezone.utc);current=now.date().replace(day=1)
+    now=datetime.now(UTC);current=now.date().replace(day=1)
     close_at=(now+timedelta(minutes=6)).replace(second=0,microsecond=0)
     prior=(current-timedelta(days=1)).replace(day=1)
     first=(prior-timedelta(days=1)).replace(day=1);last=next_month(first)
     zone=ZoneInfo('America/New_York')
-    start=datetime.combine(first,datetime.min.time(),zone).astimezone(timezone.utc).isoformat()
-    end=datetime.combine(last,datetime.min.time(),zone).astimezone(timezone.utc).isoformat()
+    start=datetime.combine(first,datetime.min.time(),zone).astimezone(UTC).isoformat()
+    end=datetime.combine(last,datetime.min.time(),zone).astimezone(UTC).isoformat()
     certificate=manifest['ppaBookings']['certificate'];energy='test_existing_close_energy';shaped='test_existing_close_shaped'
     definitions=[];observations=[];contracts={};pins=[]
     for ordinal,(code,quote,target,price) in enumerate(((energy,'test_power_outright','test_power_target','40'),(certificate,'test_rec_quote','test_rec_target','5'))):

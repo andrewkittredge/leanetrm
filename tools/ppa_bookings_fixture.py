@@ -6,10 +6,10 @@ The long workloads match the managed baseline's November 2031 start and have no
 holidays; their 60/40 blocks and 0.5 forecast admit an independent H + 10P oracle.
 """
 from copy import deepcopy
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
-from preview_fixture import CAT, REV, R, M, TENANT, WORKSPACE, identity
-from interval_curve_fixture import EDITOR, MARKED, tou_product, next_month
+from interval_curve_fixture import EDITOR, MARKED, next_month, tou_product
+from preview_fixture import CAT, REV, TENANT, WORKSPACE, M, R, identity
 
 CALENDAR = 'test_ppa_long_calendar'
 CERTIFICATE = 'test_ppa_long_certificates'
@@ -25,7 +25,7 @@ def trading(catalog):
 
 def prepare(reference, market, security, manifest):
     manifest = deepcopy(manifest)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     refs = [f"INSERT INTO ref_data.calendars VALUES({R},'{CALENDAR}','synthetic_eastern',96,'2020-01-01','2052-01-01');",
             f"INSERT INTO ref_data.calendars VALUES({R},'{CALENDAR}_central','synthetic_central',96,'2020-01-01','2052-01-01');",
             f"INSERT INTO ref_data.units VALUES({R},'megawatt_day','MW-day','energy');",
@@ -117,7 +117,7 @@ def prepare(reference, market, security, manifest):
             f"INSERT INTO market_data.location_valuation_assignments VALUES({M},'{asset}_capacity',{R},'{location}','capacity','2031-11-01T04:00:00Z','2031-12-01T05:00:00Z','{CAPACITY}',NULL,0);"])
         if minutes == 60:
             definitions.append(f"INSERT INTO market_data.location_valuation_assignments VALUES({M},'{asset}_past_energy',{R},'{location}','energy','2020-01-01T05:00:00Z','2021-01-01T05:00:00Z','{MARKED}',NULL,0);")
-        workloads[str(minutes)] = dict(asset=asset, location=location, shape=shape, forecast=forecast, meter=meter, source=source, shaped=shaped, clock=clock, calendar=calendar, zone='America/New_York' if minutes == 60 else 'America/Chicago', peakStart=7 if minutes == 60 else 6)
+        workloads[str(minutes)] = {'asset': asset, 'location': location, 'shape': shape, 'forecast': forecast, 'meter': meter, 'source': source, 'shaped': shaped, 'clock': clock, 'calendar': calendar, 'zone': 'America/New_York' if minutes == 60 else 'America/Chicago', 'peakStart': 7 if minutes == 60 else 6}
     market = market.replace('UPDATE ref_data.revisions SET', '\n'.join(refs) + '\nUPDATE ref_data.revisions SET', 1)
     market = market.replace('UPDATE market_data.revisions SET', '\n'.join(definitions) + '\nUPDATE market_data.revisions SET', 1)
     market = market.rsplit('COMMIT;', 1)[0] + '\n' + '\n'.join(observations) + '\nCOMMIT;\n'
@@ -126,6 +126,6 @@ def prepare(reference, market, security, manifest):
     due = deepcopy(manifest['frames'][0]);due['at'] = '2021-01-10T00:00:00Z'
     overdue = deepcopy(due);overdue['at'] = '2021-01-11T00:00:00Z'
     manifest['frames'].extend([due,overdue])
-    manifest['ppaBookings'] = dict(workloads=workloads, calendar=CALENDAR, certificate=CERTIFICATE,
-                                   capacity=CAPACITY, overdueAt=overdue['at'], first=str(FIRST), last=str(LAST))
+    manifest['ppaBookings'] = {'workloads': workloads, 'calendar': CALENDAR, 'certificate': CERTIFICATE,
+                                   'capacity': CAPACITY, 'overdueAt': overdue['at'], 'first': str(FIRST), 'last': str(LAST)}
     return reference, market, security, manifest

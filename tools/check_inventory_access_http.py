@@ -4,12 +4,13 @@ The owned gas account, its action rules and the park and loan agreement are made
 by the demo operator and the demo Trader. Each role is then run as one person against the routes."""
 import json
 from uuid import uuid4
+
 from gas_park_loan_fixture import ParkLoanFixture, literal, rejected
 from preview_client import PreviewClient, initial_frame
 
 # The preview's built-in people hold one role each; every other role gets a person created for it.
-BUILT_IN = dict(viewer='viewer', market_data_editor='editor', market_data_approver='approver', trader='trader',
-                risk_analyst='risk')
+BUILT_IN = {'viewer': 'viewer', 'market_data_editor': 'editor', 'market_data_approver': 'approver', 'trader': 'trader',
+                'risk_analyst': 'risk'}
 READERS = ('trader', 'risk_analyst', 'facility_operator', 'facility_limits_admin', 'gas_operator', 'gas_service_admin',
            'contracts_officer', 'credit_officer', 'trade_confirmations', 'trade_supervisor')
 PARTY_READERS = {'trader', 'risk_analyst', 'contracts_officer', 'credit_officer', 'trade_confirmations', 'trade_supervisor'}
@@ -42,8 +43,8 @@ def run_checks(url, query, manifest):
     def become(role):
         if role not in BUILT_IN and role not in created:
             client.call('profile', {'profile': 'admin'})
-            client.call('admin/create', dict(operationId=str(uuid4()), login='inventory_access_' + role,
-                                             name='Synthetic inventory access check', kind='human', roles=[role]))
+            client.call('admin/create', {'operationId': str(uuid4()), 'login': 'inventory_access_' + role,
+                                             'name': 'Synthetic inventory access check', 'kind': 'human', 'roles': [role]})
             created.add(role)
         client.call('profile', {'profile': BUILT_IN.get(role, 'inventory_access_' + role)})
         return initial_frame(client.call('workspace'), '2020-12-18')['id']
@@ -58,13 +59,13 @@ def run_checks(url, query, manifest):
     owned, book = f.account('access_loan')
     for action in ('gas.owned.receive_title', 'gas.owned.dispatch', 'gas.loan.borrow', 'gas.loan.repay'):
         f.bind(owned, action)
-    booking = dict(operationId=str(uuid4()), profile='physical_gas_park_loan_v1', convention='physical_gas_fixed_quantity_v4',
-        knowledgeMode='current', contextId=f.capture(profile='trader'), snapshotId=str(uuid4()), bookId=book,
-        definitionRevisionId=manifest['revisionId'], legalEntityId=f.entity, legalEntityRevision=1, counterpartyId=f.party,
-        counterpartyRevision=1, ownedAccountId=owned, claimAccountId=None, serviceKind='loan', perspective='customer',
-        quantity='720', advanceAt='2020-12-20T10:00:00Z', returnAt='2020-12-21T12:00:00Z', fixedFeeAmount='-12.5',
-        feeDirection='pay', feeDueAt='2020-12-22T12:00:00Z', titlePolicy='fungible_gas_title_transfer_return_v1',
-        returnPolicy='same_quantity_partial_returns_v1', returnTiming='accepted_advance_then_returns_v1', carrying='nominal_mark_v1')
+    booking = {'operationId': str(uuid4()), 'profile': 'physical_gas_park_loan_v1', 'convention': 'physical_gas_fixed_quantity_v4',
+        'knowledgeMode': 'current', 'contextId': f.capture(profile='trader'), 'snapshotId': str(uuid4()), 'bookId': book,
+        'definitionRevisionId': manifest['revisionId'], 'legalEntityId': f.entity, 'legalEntityRevision': 1, 'counterpartyId': f.party,
+        'counterpartyRevision': 1, 'ownedAccountId': owned, 'claimAccountId': None, 'serviceKind': 'loan', 'perspective': 'customer',
+        'quantity': '720', 'advanceAt': '2020-12-20T10:00:00Z', 'returnAt': '2020-12-21T12:00:00Z', 'fixedFeeAmount': '-12.5',
+        'feeDirection': 'pay', 'feeDueAt': '2020-12-22T12:00:00Z', 'titlePolicy': 'fungible_gas_title_transfer_return_v1',
+        'returnPolicy': 'same_quantity_partial_returns_v1', 'returnTiming': 'accepted_advance_then_returns_v1', 'carrying': 'nominal_mark_v1'}
     book_sql = lambda body: f"SELECT security.book_gas_park_loan('{f.catalog}',{literal(body)},'{f.at}')::text;"
     agreement = json.loads(f.call(book_sql(booking), profile='trader'))
     # Booking needs BookTrade and the owned gas read: a reader of both who does not book is refused as a booker, and a
@@ -72,20 +73,20 @@ def run_checks(url, query, manifest):
     for profile, code in (('risk', 'gas_park_loan_denied'), ('viewer', 'gas_owned_denied')):
         rejected(lambda: f.call(book_sql({**booking, 'operationId': str(uuid4())}), profile=profile), code)
 
-    dates = dict(effectiveOn='2020-12-15', knowledgeMode='current', retained=None, convention='rec_business_date_end_utc_v1')
+    dates = {'effectiveOn': '2020-12-15', 'knowledgeMode': 'current', 'retained': None, 'convention': 'rec_business_date_end_utc_v1'}
     certificate = {}    # the account and destination Contracts administration saves; the others are refused the same requests
     lifecycle = {}      # the last lifecycle context a trade reader read, reused by a role that reads none
 
     def positions(frame):
-        return dict(context=dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current'),
-                    bookIds=[book], portfolioIds=[], offset=0, limit=64)
+        return {'context': {'snapshotId': frame, 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'},
+                    'bookIds': [book], 'portfolioIds': [], 'offset': 0, 'limit': 64}
 
     def receipt(owner):
-        return dict(context=dates, requestId=str(uuid4()), ownerId=owner, accountId=certificate['account']['accountId'],
-            businessId=str(uuid4()), expectedGeneration=0, effectiveAt='2020-12-15T13:00:00Z',
-            action=dict(kind='receipt', lotId=str(uuid4()), productCode='synthetic_rec', registryLotReference='SYNTHETIC-ACCESS-LOT',
+        return {'context': dates, 'requestId': str(uuid4()), 'ownerId': owner, 'accountId': certificate['account']['accountId'],
+            'businessId': str(uuid4()), 'expectedGeneration': 0, 'effectiveAt': '2020-12-15T13:00:00Z',
+            'action': dict(kind='receipt', lotId=str(uuid4()), productCode='synthetic_rec', registryLotReference='SYNTHETIC-ACCESS-LOT',
                 vintageFrom='2019-01-01', vintageTo='2020-01-01', **{'from': '0', 'to': '10'}, receiptKind='issuance',
-                evidenceSource='fixture', evidenceReference='SYNTHETIC-ACCESS-ISSUANCE'))
+                evidenceSource='fixture', evidenceReference='SYNTHETIC-ACCESS-ISSUANCE')}
 
     def certificates(role, frame, may):
         directory = None
@@ -101,8 +102,8 @@ def run_checks(url, query, manifest):
         owner = directory['ownerId'] if directory else str(uuid4())
         if 'certificate_setup' in may:
             entity, party, product = directory['legalEntities'][0], directory['counterparties'][0], directory['products'][0]
-            pins = dict(referenceCatalogId=product['referenceCatalogId'], referenceRevisionId=product['referenceRevisionId'],
-                        registryCode='fixture', effectiveAt='2020-12-15T12:00:00Z')
+            pins = {'referenceCatalogId': product['referenceCatalogId'], 'referenceRevisionId': product['referenceRevisionId'],
+                        'registryCode': 'fixture', 'effectiveAt': '2020-12-15T12:00:00Z'}
             account = dict(context=dates, requestId=str(uuid4()), ownerId=owner, accountId=str(uuid4()),
                 bookId=directory['books'][0]['id'], legalEntityId=entity['id'], legalEntityRevision=entity['revision'],
                 registryAccountReference='SYNTHETIC-ACCESS-OWNED', **pins)
@@ -125,8 +126,8 @@ def run_checks(url, query, manifest):
             check(role + ' recovers its own REC evidence', client.call('rec/record', issue) == issued)
         else:
             check(role + ' cannot record REC evidence', refused('rec/record', receipt(owner)))
-        read = dict(context=dates, accountId=certificate['account']['accountId'])
-        status = dict(requestId=str(uuid4()), ownerId=owner)
+        read = {'context': dates, 'accountId': certificate['account']['accountId']}
+        status = {'requestId': str(uuid4()), 'ownerId': owner}
         if 'certificates' in may:
             check(role + ' reads the certificate account', client.call('rec/read', read)['account']['id'] == read['accountId'])
             check(role + ' asks for the outcome of a REC command', client.call('rec/status', status) == {'found': False})
@@ -134,11 +135,11 @@ def run_checks(url, query, manifest):
             check(role + ' reads no certificate account or command outcome', refused('rec/read', read) and refused('rec/status', status))
 
     def gas(role, frame, may):
-        view = dict(snapshotId=frame, convention='trading_workspace_v1', knowledgeMode='current')
+        view = {'snapshotId': frame, 'convention': 'trading_workspace_v1', 'knowledgeMode': 'current'}
         if 'gas' in may:
             lifecycle['context'] = client.call('lifecycle/view', view)['context']
         context = lifecycle['context']
-        read, setup = dict(context=context, accountId=owned), dict(context=context, target=None)
+        read, setup = {'context': context, 'accountId': owned}, {'context': context, 'target': None}
         if 'gas' in may:
             check(role + ' reads the owned gas account', client.call('lifecycle/gas/read', read)['contextId'] == context['contextId'])
             check(role + ' is offered the owned gas account', owned in {a['id'] for a in client.call('lifecycle/gas/setup', setup)['accounts']})
@@ -148,36 +149,36 @@ def run_checks(url, query, manifest):
         else:
             check(role + ' reads no owned gas', refused('lifecycle/gas/read', read) and refused('lifecycle/gas/setup', setup)
                   and refused('trading/positions', positions(frame)))
-        evidence = dict(operationId=str(uuid4()), context=context, accountId=owned, action='evidence',
-            selection=dict(sourceKey='access_' + role, kind='title_receipt', quantity='1', occurredAt='2020-12-18T08:00:00Z',
-                           evidence='Synthetic access check observation', expectedRevision=0))
+        evidence = {'operationId': str(uuid4()), 'context': context, 'accountId': owned, 'action': 'evidence',
+            'selection': {'sourceKey': 'access_' + role, 'kind': 'title_receipt', 'quantity': '1', 'occurredAt': '2020-12-18T08:00:00Z',
+                           'evidence': 'Synthetic access check observation', 'expectedRevision': 0}}
         if 'gas_record' in may:
             check(role + ' records owned gas evidence', bool(client.call('lifecycle/gas/configure', evidence)['id']))
         else:
             check(role + ' cannot record owned gas evidence', refused('lifecycle/gas/configure', evidence, 'gas_owned_denied'))
-        account = dict(operationId=str(uuid4()), context=context, accountId=str(uuid4()), action='account',
-            selection=dict(code='synthetic_access_' + role, kind='owned_inventory', bookId=book, legalEntityId=f.entity,
+        account = {'operationId': str(uuid4()), 'context': context, 'accountId': str(uuid4()), 'action': 'account',
+            'selection': dict(code='synthetic_access_' + role, kind='owned_inventory', bookId=book, legalEntityId=f.entity,
                 legalEntityRevision=1, counterpartyId=None, counterpartyRevision=None,
                 referenceCatalogId=manifest['referenceCatalogId'], referenceRevisionId=manifest['referenceRevisionId'],
                 definitionRevisionId=manifest['revisionId'], markCurve='future', markContractId=f.contract,
                 titlePolicy='explicit_accepted_title_v1', lossPolicy='separate_evidenced_loss_v1',
-                effectiveAt='2020-12-18T00:00:00Z', **f.terms))
+                effectiveAt='2020-12-18T00:00:00Z', **f.terms)}
         if 'gas_setup' in may:
             client.call('lifecycle/gas/configure', account)
             # The account is known from its save onward, so it is read and given its rule under a context read after it.
             context = lifecycle['context'] = client.call('lifecycle/view', view)['context']
             check(role + ' sets up an owned gas account', account['accountId'] in {
-                a['id'] for a in client.call('lifecycle/gas/setup', dict(context=context, target=None))['accounts']})
+                a['id'] for a in client.call('lifecycle/gas/setup', {'context': context, 'target': None})['accounts']})
             policy = str(uuid4())
-            client.call('lifecycle/policies/save', dict(operationId=str(uuid4()), policyId=policy, expectedRevision=0,
-                action='gas.owned.receive_title', mode='manual', fromAt='2020-01-01T00:00:00Z', untilAt='2022-01-01T00:00:00Z',
-                implementation='explicit_lifecycle_action_policy_v1'))
-            client.call('lifecycle/gas/configure', dict(operationId=str(uuid4()), context=context, accountId=account['accountId'],
-                action='bind_policy', selection=dict(action='gas.owned.receive_title', policyId=policy, policyRevision=1,
-                                                     effectiveAt='2020-12-18T00:00:00Z')))
+            client.call('lifecycle/policies/save', {'operationId': str(uuid4()), 'policyId': policy, 'expectedRevision': 0,
+                'action': 'gas.owned.receive_title', 'mode': 'manual', 'fromAt': '2020-01-01T00:00:00Z', 'untilAt': '2022-01-01T00:00:00Z',
+                'implementation': 'explicit_lifecycle_action_policy_v1'})
+            client.call('lifecycle/gas/configure', {'operationId': str(uuid4()), 'context': context, 'accountId': account['accountId'],
+                'action': 'bind_policy', 'selection': {'action': 'gas.owned.receive_title', 'policyId': policy, 'policyRevision': 1,
+                                                     'effectiveAt': '2020-12-18T00:00:00Z'}})
         else:
             check(role + ' cannot set up owned gas', refused('lifecycle/gas/configure', account, 'gas_owned_denied'))
-        pricing = dict(context=positions(frame)['context'], bookIds=[book], portfolioIds=[])
+        pricing = {'context': positions(frame)['context'], 'bookIds': [book], 'portfolioIds': []}
         if 'gas_pricing' in may:
             check(role + ' is offered the pricing policy that includes independent gas holdings',
                   {c['id'] for c in client.call('portfolio/risk/setup', pricing)['pricingPolicies']} == {'base', 'native-gas-v1'})

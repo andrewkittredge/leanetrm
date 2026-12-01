@@ -1,10 +1,16 @@
 """Persist the exported managed synthetic case into a newly owned preview only."""
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
-from datetime import datetime, timezone
-from preview_fixture import TENANT, WORKSPACE, commodity, security_fixture, fixture_clock_publications
-from rate_curve_fixture import dated_curve
 
+from preview_fixture import (
+    TENANT,
+    WORKSPACE,
+    commodity,
+    fixture_clock_publications,
+    security_fixture,
+)
+from rate_curve_fixture import dated_curve
 
 # Synthetic display names; every exported curve must have exactly one.
 CURVE_NAMES = {
@@ -58,7 +64,7 @@ def fixture(export_path):
     r('interest_rate_definitions',('basic_rate','usd','synthetic_calendar','actual_365_fixed','simple','openetrm_rates_v1'),
       columns='catalog_id,revision_id,code,currency_code,calendar_code,day_count,compounding,implementation')
     r('value_specifications',('zero_rate','dimensionless',None,None,'-0.1',1))
-    ref.append(fixture_clock_publications(dict(referenceCatalogId=rcat,referenceRevisionId=rrev,clocks=[dict(code='utc',kind='fixed_offset',fixedOffsetSeconds=0,ianaZone=None,tzdbVersion=None)],**{'from':'2020-01-01','to':'2100-01-01'})))
+    ref.append(fixture_clock_publications(dict(referenceCatalogId=rcat,referenceRevisionId=rrev,clocks=[{'code': 'utc','kind': 'fixed_offset','fixedOffsetSeconds': 0,'ianaZone': None,'tzdbVersion': None}],**{'from':'2020-01-01','to':'2100-01-01'})))
     ref.extend([f"UPDATE ref_data.revisions SET state='sealed' WHERE catalog_id={value(rcat)} AND id={value(rrev)};",'COMMIT;'])
     market.extend(['BEGIN;',insert('market_data.catalogs',[(cat,'mixed_gas')]),
                    insert('market_data.revisions',[(cat,rev,rcat,rrev,'draft',0)])])
@@ -84,7 +90,7 @@ def fixture(export_path):
                               source='synthetic_marks',interest_rate='basic_rate',specification='zero_rate'))
     m('revision_periods',('2026-01-01','2028-01-01'))
     market.append(f"UPDATE market_data.revisions SET state='sealed' WHERE catalog_id={value(cat)} AND id={value(rev)};")
-    now=datetime.now(timezone.utc).isoformat()
+    now=datetime.now(UTC).isoformat()
     frames=[]
     for index,frame in enumerate(data['frames']):
         pins=[]

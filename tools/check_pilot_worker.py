@@ -1,16 +1,17 @@
 """Run the actual worker only against the caller's new owned synthetic cluster."""
-from synthetic_side_calendars import all_dates_policy
-from datetime import datetime,timedelta,timezone
-from fractions import Fraction
-from decimal import Decimal,localcontext
-from hashlib import sha256
 import json
-from pathlib import Path
 import subprocess
 import time
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal, localcontext
+from fractions import Fraction
+from hashlib import sha256
+from pathlib import Path
 from uuid import uuid4
+
 from preview_client import PreviewClient
-from preview_fixture import trade_booking, futures_brokers
+from preview_fixture import futures_brokers, trade_booking
+from synthetic_side_calendars import all_dates_policy
 
 
 def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
@@ -23,7 +24,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     # the occurrence's unchanged 120-second deadline or its replacement lease.
     # Output belongs to this owned cluster and its existing fenced cleanup.
     published=root/'pilot-worker'
-    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_environment,timeout=90,capture_output=True,text=True)
+    built=subprocess.run([str(dotnet),'publish','src/OpenEtrm.Worker','--no-restore','-o',str(published)],cwd=repository,env=worker_environment,timeout=90,capture_output=True,text=True, check=False)
     if built.returncode:
         raise RuntimeError('Owned pilot worker publish failed:\n'+built.stdout[-6000:]+'\n'+built.stderr[-2000:])
     trader=PreviewClient(url);trader.bootstrap();trader.call('profile',{'profile':'trader'})
@@ -53,7 +54,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     owner=PreviewClient(url);owner.bootstrap();owner.call('profile',{'profile':'approver'})
     listed=owner.call('workspace');selected=next(f for f in listed['frames'] if f['at']==frame['at'])
     # Generated closes carry only the profile's root curve, so they are recorded for a session of that curve (D334).
-    from close_session_fixture import draft,grant,publish
+    from close_session_fixture import draft, grant, publish
     editor=PreviewClient(url);editor.bootstrap();editor.call('profile',{'profile':'editor'})
     admin=PreviewClient(url);admin.bootstrap();admin.call('profile',{'profile':'admin'})
     publish(editor,owner,draft('test_pilot_local_power','test_utc_every_day','16:00',['local_power']))
@@ -64,7 +65,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     source=next(s['code'] for s in choices['sources'] if s['code']=='fixture')
     policies={key:values[0]['value'] for key,values in choices['policies'].items()}
     policy=choices['valuationPolicyChoices'][0]['policy']
-    now=datetime.now(timezone.utc)
+    now=datetime.now(UTC)
     body={'schedule':{'requestId':str(uuid4()),'name':'Synthetic mixed-book pilot close','operation':choices['operation'],
         'dueAt':(now+timedelta(minutes=10)).isoformat(),'expiresAt':(now+timedelta(hours=1)).isoformat(),'intervalSeconds':None,
         **choices['schedulePolicy'],'timeoutSeconds':120,'maximumAttempts':3,'profileId':None,'profileVersion':None},
@@ -88,7 +89,9 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     RAISE EXCEPTION 'A financial occurrence completed without a report';EXCEPTION WHEN SQLSTATE '42501' THEN NULL;END$$;""")
     assert query(f"SELECT state FROM automation.runs WHERE id='{claim['id']}';")=='running'
     old_token=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{claim['fence']},'{claim['workerId']}');")
-    from check_pilot_definition_expiry import run_context_checks as check_run_definition_expiry
+    from check_pilot_definition_expiry import (
+        run_context_checks as check_run_definition_expiry,
+    )
     check_run_definition_expiry(query,manifest,psql,environment,claim,old_token)
     actor=query(f"SELECT q.actor_id=w.principal_id AND q.actor_id<>j.owner_id FROM security.request_contexts q JOIN automation.pilot_run_contexts p ON p.context_id=q.id JOIN automation.runs r ON r.id=p.run_id JOIN automation.jobs j ON j.id=r.job_id JOIN automation.workers w ON w.login=p.worker_login WHERE q.id='{old_token}';")
     assert actor=='t','The run context impersonated the human job owner'
@@ -163,10 +166,12 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     query(f"UPDATE automation.runs SET lease_until=clock_timestamp()-interval '1 second' WHERE id='{claim['id']}';")
     denied=query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{old_token}');SELECT NOT security.has_permission('ReadMarketData');ROLLBACK;")
     assert denied.splitlines()[-1]=='t','The run context survived expiry of its actual lease'
-    from check_pilot_worker_configuration import run_checks as check_worker_configuration
+    from check_pilot_worker_configuration import (
+        run_checks as check_worker_configuration,
+    )
     check_worker_configuration(query,manifest,claim,[str(dotnet),str(published/'OpenEtrm.Worker.dll'),'--once'],worker_environment,root,repository)
     def once(extra=None):
-        result=subprocess.run([str(dotnet),str(published/'OpenEtrm.Worker.dll'),'--once'],cwd=repository,env={**worker_environment,**(extra or {})},capture_output=True,text=True,timeout=90)
+        result=subprocess.run([str(dotnet),str(published/'OpenEtrm.Worker.dll'),'--once'],cwd=repository,env={**worker_environment,**(extra or {})},capture_output=True,text=True,timeout=90, check=False)
         assert result.returncode==0,result.stderr+'\n'+result.stdout
         assert 'Now listening on' not in result.stdout+result.stderr,'The standalone worker started an HTTP host'
     # Kill an actual worker while its second transaction waits at report
@@ -209,7 +214,7 @@ def run_checks(url,query,manifest,dotnet,owned_root,environment,psql):
     report_token=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{current_claim['fence']},'{current_claim['workerId']}');")
     later_context=query(f"SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{report_token}');SELECT security.resolve_operation_context('{manifest['catalogId']}','2020-12-19',NULL);COMMIT;")
     report_token=query(f"SET SESSION AUTHORIZATION pilot_fixture_scheduler;SELECT automation.issue_pilot_context('{claim['id']}',{current_claim['fence']},'{current_claim['workerId']}');")
-    wrong_report=dict(snapshotId=claim['id'],contextId=later_context,policy=policy,models=[{}],positions=[{}],totals=[{}],factors=[],risk=[],discounts=[])
+    wrong_report={'snapshotId': claim['id'],'contextId': later_context,'policy': policy,'models': [{}],'positions': [{}],'totals': [{}],'factors': [],'risk': [],'discounts': []}
     report_json=json.dumps(wrong_report).replace("'","''")
     query(f"""SET SESSION AUTHORIZATION pilot_fixture_runtime;BEGIN;SELECT security.use_context('{report_token}');
         SELECT security.use_market_context('{manifest['catalogId']}','{later_context}');SELECT security.use_trading_context('{manifest['catalogId']}','{due}');

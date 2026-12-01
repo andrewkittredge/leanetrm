@@ -1,8 +1,8 @@
 """Qualify delivery-source metadata through authenticated HTTP in the owned fixture."""
-from uuid import uuid4
-from datetime import datetime, timedelta, timezone
-import json
 import hashlib
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 
 def run_checks(client, query, manifest):
@@ -38,8 +38,8 @@ def run_checks(client, query, manifest):
             values.append(f"'{alternate_catalog}'::uuid" if column=='catalog_id' else f"'{shadow}'::uuid" if column=='revision_id' else f"CASE WHEN code='{change[0]}' THEN {change[1]} ELSE {column} END" if change else column)
         selected=','.join(values)
         query(f"INSERT INTO ref_data.{table}({columns}) SELECT {selected} FROM ref_data.{table} WHERE(catalog_id,revision_id)=('{r}','{rr}');")
-    capture=json.dumps(dict(Implementation='captured_power_grid_clock_v1',Id='synthetic_eastern',
-        From='2026-11-01T05:00:00Z',To='2026-11-04T05:00:00Z',Runs=[dict(From='2026-11-01T05:00:00Z',Minutes=-300)]),separators=(',',':'))
+    capture=json.dumps({'Implementation': 'captured_power_grid_clock_v1','Id': 'synthetic_eastern',
+        'From': '2026-11-01T05:00:00Z','To': '2026-11-04T05:00:00Z','Runs': [{'From': '2026-11-01T05:00:00Z','Minutes': -300}]},separators=(',',':'))
     query(f"""SELECT ref_data.publish_clock_capture('{alternate_catalog}','{shadow}','synthetic_eastern','2026-11-01','2026-11-04','{capture}',decode('{hashlib.sha256(capture.encode()).hexdigest()}','hex'),NULL);
     UPDATE ref_data.revisions SET state='sealed' WHERE(catalog_id,id)=('{alternate_catalog}','{shadow}');
     INSERT INTO power_data.sources SELECT '{alternate}',catalog_id,'Synthetic alternate metadata source',provider,dataset,market,'synthetic-alternate-point',minutes,'{alternate_catalog}','{shadow}',location_code,clock_code,currency_code,quantity_code FROM power_data.sources WHERE id='{source['id']}';""")
@@ -68,11 +68,11 @@ def run_checks(client, query, manifest):
     # Before the day's first publication each of its intervals is a chart point without a price; at the cutoff that recorded it, each
     # has the price recorded then. Earlier revisions are stepped through by their own knowledge instants.
     day = {'sourceId':source['id'],'fromDate':'2026-11-02','throughDate':'2026-11-02'}
-    first_known = min(datetime.fromisoformat(row['knownAt'].replace('Z','+00:00')) for row in result['rows'])
+    first_known = min(datetime.fromisoformat(row['knownAt']) for row in result['rows'])
     for _ in range(5):
         before, _ = client.call('/api/power-imports/period', {**day,'knownAt':(first_known-timedelta(microseconds=1)).isoformat()})
         if not before['rows']:break
-        first_known = min(datetime.fromisoformat(row['knownAt'].replace('Z','+00:00')) for row in before['rows'])
+        first_known = min(datetime.fromisoformat(row['knownAt']) for row in before['rows'])
     else:
         raise AssertionError('The delivery day has no cutoff before its first publication')
     assert before['summary']['missingIntervals'] == 24, before['summary']
@@ -82,7 +82,7 @@ def run_checks(client, query, manifest):
     # A normal collector correction retains all observed decimal places. History
     # display must not silently apply an unrelated four-place rounding policy.
     precise = '-17.125456789012345678'
-    start = datetime(2026,11,2,5,tzinfo=timezone.utc)
+    start = datetime(2026,11,2,5,tzinfo=UTC)
     payload = json.dumps([{'sourceId':source['id'],'rows':[
         {'start':(start+timedelta(hours=h)).isoformat(),'end':(start+timedelta(hours=h+1)).isoformat(),'price':precise,'revision':2}
         for h in range(24)]}])
@@ -137,7 +137,7 @@ def run_checks(client, query, manifest):
     points = two_days['chart']['points']
     assert len(two_days['rows']) == 24 and two_days['summary']['expectedIntervals'] == 48 and len(points) == 48, two_days['summary']
     assert points[:24] == exact['chart']['points'] and all(p['value'] is None and p['unavailableReason'] == 'not_published_at_cutoff' for p in points[24:]), points[24:]
-    assert [datetime.fromisoformat(p['at'].replace('Z','+00:00')) for p in points[24:]] == [start+timedelta(hours=24+h) for h in range(24)]
+    assert [datetime.fromisoformat(p['at']) for p in points[24:]] == [start+timedelta(hours=24+h) for h in range(24)]
     refusal, _ = client.call('/api/power-imports/period', {**period,'knownAt':repeated['knownAt'],'overlays':[{'code':'simple_moving_average_v1','parameters':{}}]}, expected=422)
     assert refusal['code'] == 'overlay_parameter'
     scope_mode=query(f"SELECT access_mode FROM security.reference_catalog_scopes WHERE(catalog_id,tenant_id,workspace_id)=('{r}','{manifest['tenantId']}','{manifest['workspaceId']}');")

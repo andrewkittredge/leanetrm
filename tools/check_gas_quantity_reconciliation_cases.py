@@ -1,8 +1,9 @@
 """Additional native allocation boundaries; imported by the owned gas fixture."""
 import json
-from decimal import Decimal
 from datetime import datetime
+from decimal import Decimal
 from uuid import uuid4
+
 from gas_quantity_fixture import principal_plan
 
 
@@ -47,18 +48,18 @@ def checks(query, manifest):
     correction_policy=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings b WHERE(b.catalog_id,b.account_id,b.action)=('{catalog}','{long['account_id']}','gas.futures.reconcile_quantity') ORDER BY revision DESC LIMIT 1;")
     def evidence(kind,amount,when,key=None,revision=0,description='Synthetic bounded source document'):
         return json.loads(call(f"SELECT security.record_gas_owned('{catalog}','{uuid4()}','evidence','{long['account_id']}',"
-            f"{literal(dict(sourceKey=key or str(uuid4()),kind=kind,quantity=amount,occurredAt=when,evidence=description,expectedRevision=revision))},'{at}','{capture()}',NULL,NULL,false)::text;"))['id']
+            f"{literal({'sourceKey': key or str(uuid4()),'kind': kind,'quantity': amount,'occurredAt': when,'evidence': description,'expectedRevision': revision})},'{at}','{capture()}',NULL,NULL,false)::text;"))['id']
     def plan(holding,updates=None,added=None):return principal_plan(query,catalog,holding,updates,added)
     def physical(reference,when,doc):
-        identity=str(uuid4());proposal=plan(long['id'],added=dict(id=identity,business_reference=reference,performed_at=when,quantity='0.25'))
-        body=dict(positionId=long['id'],businessReference=reference,expectedVersion=proposal['expectedVersion'],quantity='0.25',performedAt=when,titleEvidenceId=doc,availableAt=when,supply=[])
+        identity=str(uuid4());proposal=plan(long['id'],added={'id': identity,'business_reference': reference,'performed_at': when,'quantity': '0.25'})
+        body={'positionId': long['id'],'businessReference': reference,'expectedVersion': proposal['expectedVersion'],'quantity': '0.25','performedAt': when,'titleEvidenceId': doc,'availableAt': when,'supply': []}
         accepted=json.loads(call(f"SELECT security.record_gas_futures_delivery('{catalog}','{identity}','{long['id']}','performance',{literal(body)},'{at}','{capture()}',"
             f"'{terms['action_policy_id']}',{terms['action_policy_revision']},false,{literal(proposal)})::text;"))
         return identity,accepted
     def amendment(performance,doc,allocation):
         proposal=plan(long['id'],updates={performance:'0'})
-        body=dict(positionId=long['id'],performanceId=performance,expectedRevision=1,expectedPrincipalVersion=proposal['expectedVersion'],quantity='0',retracted=True,
-            titleEvidenceId=doc,supply=[],sourceAllocation=allocation,evidence='Synthetic complete source-allocation amendment')
+        body={'positionId': long['id'],'performanceId': performance,'expectedRevision': 1,'expectedPrincipalVersion': proposal['expectedVersion'],'quantity': '0','retracted': True,
+            'titleEvidenceId': doc,'supply': [],'sourceAllocation': allocation,'evidence': 'Synthetic complete source-allocation amendment'}
         sql=f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{uuid4()}','{long['id']}',{literal(body)},'{at}','{capture()}','{correction_policy}',1,false,{literal(proposal)})::text;"
         return sql
     when='2026-11-06T15:00:00Z';key=str(uuid4())
@@ -96,17 +97,17 @@ def checks(query, manifest):
         "ORDER BY p.id LIMIT 1;")
     assert free,'The short reallocation needs an explicitly owned quarter available at the original dispatch instant.'
     original_source=json.loads(query(f"SELECT to_jsonb(e) FROM trading.gas_owned_evidence e WHERE(catalog_id,id)=('{catalog}','{replaced['evidence_id']}');"))
-    occurred=datetime.fromisoformat(performance['performed_at'].replace('Z','+00:00')).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+    occurred=datetime.fromisoformat(performance['performed_at']).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
     revised=evidence('physical_delivery','0.25',occurred,original_source['source_key'],original_source['revision'],'Synthetic explicit source-lot reallocation')
     short_policy=query(f"SELECT policy_id FROM trading.gas_owned_action_bindings b WHERE(b.catalog_id,b.account_id,b.action)=('{catalog}','{short['account_id']}','gas.futures.reconcile_quantity') ORDER BY revision DESC LIMIT 1;")
     assert short_policy==correction_policy
     principal=plan(short['id'])
     before_short_context=capture()
-    selection=dict(positionId=short['id'],performanceId=performance['id'],expectedRevision=1,expectedPrincipalVersion=principal['expectedVersion'],quantity='0.5',retracted=False,titleEvidenceId=None,
-        supply=[dict(consumptionId=replaced['consumption_id'],expectedRevision=1,lotId=replaced['lot_id'],evidenceId=revised,reservationId=replaced['reservation_id'],quantity='0',retracted=True),
-            dict(consumptionId=unchanged['consumption_id'],expectedRevision=1,lotId=unchanged['lot_id'],evidenceId=unchanged['evidence_id'],reservationId=unchanged['reservation_id'],quantity='0.25',retracted=False),
-            dict(consumptionId=None,expectedRevision=0,lotId=free,evidenceId=revised,reservationId=None,quantity='0.25',retracted=False)],
-        sourceAllocation='preserve_unallocated_source_quantity_v1',evidence='Synthetic reviewed exact stock replacement')
+    selection={'positionId': short['id'],'performanceId': performance['id'],'expectedRevision': 1,'expectedPrincipalVersion': principal['expectedVersion'],'quantity': '0.5','retracted': False,'titleEvidenceId': None,
+        'supply': [{'consumptionId': replaced['consumption_id'],'expectedRevision': 1,'lotId': replaced['lot_id'],'evidenceId': revised,'reservationId': replaced['reservation_id'],'quantity': '0','retracted': True},
+            {'consumptionId': unchanged['consumption_id'],'expectedRevision': 1,'lotId': unchanged['lot_id'],'evidenceId': unchanged['evidence_id'],'reservationId': unchanged['reservation_id'],'quantity': '0.25','retracted': False},
+            {'consumptionId': None,'expectedRevision': 0,'lotId': free,'evidenceId': revised,'reservationId': None,'quantity': '0.25','retracted': False}],
+        'sourceAllocation': 'preserve_unallocated_source_quantity_v1','evidence': 'Synthetic reviewed exact stock replacement'}
     def reconcile(body):
         return f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{uuid4()}','{short['id']}',{literal(body)},'{at}','{capture()}','{short_policy}',1,false,{literal(principal)})::text;"
     financial=query(f"SELECT max(publication_order) FROM trading.publications WHERE catalog_id='{catalog}';")
@@ -155,25 +156,25 @@ def checks(query, manifest):
         "AND p.quantity-coalesce((SELECT sum(c.quantity) FROM trading.gas_owned_consumptions_current c WHERE(c.catalog_id,c.lot_id)=(p.catalog_id,p.id)),0)>=0.125 "
         "ORDER BY p.id LIMIT 1;")
     assert second_lot,'The identical-term test requires a second explicitly available original source lot.'
-    twin_plan=plan(short['id'],added=dict(id=twin_id,business_reference='synthetic_identical_source_pieces',performed_at=twin_at,quantity='0.25'))
-    twin_body=dict(positionId=short['id'],businessReference='synthetic_identical_source_pieces',expectedVersion=twin_plan['expectedVersion'],quantity='0.25',performedAt=twin_at,
-        titleEvidenceId=None,availableAt=None,supply=[dict(lotId=lot,evidenceId=twin_doc,reservationId=None,quantity='0.125') for lot in (replaced['lot_id'],second_lot)])
+    twin_plan=plan(short['id'],added={'id': twin_id,'business_reference': 'synthetic_identical_source_pieces','performed_at': twin_at,'quantity': '0.25'})
+    twin_body={'positionId': short['id'],'businessReference': 'synthetic_identical_source_pieces','expectedVersion': twin_plan['expectedVersion'],'quantity': '0.25','performedAt': twin_at,
+        'titleEvidenceId': None,'availableAt': None,'supply': [{'lotId': lot,'evidenceId': twin_doc,'reservationId': None,'quantity': '0.125'} for lot in (replaced['lot_id'],second_lot)]}
     twin=json.loads(call(f"SELECT security.record_gas_futures_delivery('{catalog}','{twin_id}','{short['id']}','performance',{literal(twin_body)},'{at}','{capture()}',"
         f"'{terms['action_policy_id']}',{terms['action_policy_revision']},false,{literal(twin_plan)})::text;"))
     original_pieces=json.loads(query(f"SELECT jsonb_agg(to_jsonb(q) ORDER BY s.ordinal) FROM trading.gas_futures_performance_quantity_supplies s "
         "JOIN trading.gas_owned_consumption_quantities q ON(q.catalog_id,q.consumption_id,q.revision)=(s.catalog_id,s.consumption_id,s.consumption_revision) "
         f"WHERE(s.catalog_id,s.performance_id,s.performance_revision)=('{catalog}','{twin_id}',1);"))
-    combined=dict(positionId=short['id'],performanceId=twin_id,expectedRevision=1,expectedPrincipalVersion=twin['principalVersion'],quantity='0.25',retracted=False,titleEvidenceId=None,
-        supply=[dict(consumptionId=p['consumption_id'],expectedRevision=1,lotId=replaced['lot_id'],evidenceId=twin_doc,reservationId=p['reservation_id'],quantity='0.125',retracted=False) for p in original_pieces],
-        sourceAllocation='preserve_unallocated_source_quantity_v1',evidence='Synthetic reviewed allocation from two original lots onto one retained lot')
+    combined={'positionId': short['id'],'performanceId': twin_id,'expectedRevision': 1,'expectedPrincipalVersion': twin['principalVersion'],'quantity': '0.25','retracted': False,'titleEvidenceId': None,
+        'supply': [{'consumptionId': p['consumption_id'],'expectedRevision': 1,'lotId': replaced['lot_id'],'evidenceId': twin_doc,'reservationId': p['reservation_id'],'quantity': '0.125','retracted': False} for p in original_pieces],
+        'sourceAllocation': 'preserve_unallocated_source_quantity_v1','evidence': 'Synthetic reviewed allocation from two original lots onto one retained lot'}
     combined_plan=plan(short['id'])
     combined_result=json.loads(call(f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{uuid4()}','{short['id']}',{literal(combined)},'{at}','{capture()}',"
         f"'{short_policy}',1,false,{literal(combined_plan)})::text;"))
     assert combined_result['currentRevision']==2
     unmatched=evidence('physical_delivery','0.125',twin_at)
-    wildcard=dict(consumptionId=None,expectedRevision=0,lotId=replaced['lot_id'],evidenceId=twin_doc,reservationId=None,quantity='0.125',retracted=False)
-    false_ack=dict(positionId=short['id'],performanceId=twin_id,expectedRevision=2,expectedPrincipalVersion=combined_result['principalVersion'],quantity='0.25',retracted=False,titleEvidenceId=None,
-        supply=[wildcard,{**wildcard,'evidenceId':unmatched}],sourceAllocation='preserve_unallocated_source_quantity_v1',evidence='Synthetic unmatched wildcard acknowledgement refusal')
+    wildcard={'consumptionId': None,'expectedRevision': 0,'lotId': replaced['lot_id'],'evidenceId': twin_doc,'reservationId': None,'quantity': '0.125','retracted': False}
+    false_ack={'positionId': short['id'],'performanceId': twin_id,'expectedRevision': 2,'expectedPrincipalVersion': combined_result['principalVersion'],'quantity': '0.25','retracted': False,'titleEvidenceId': None,
+        'supply': [wildcard,{**wildcard,'evidenceId':unmatched}],'sourceAllocation': 'preserve_unallocated_source_quantity_v1','evidence': 'Synthetic unmatched wildcard acknowledgement refusal'}
     false_ack_plan=plan(short['id'])
     try:call(f"SELECT security.reconcile_gas_futures_delivery('{catalog}','{uuid4()}','{short['id']}',{literal(false_ack)},'{at}','{capture()}','{short_policy}',1,false,{literal(false_ack_plan)});")
     except RuntimeError as error:assert 'gas_quantity_supply' in str(error),str(error)

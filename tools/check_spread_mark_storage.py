@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Independent native spread-option mark publication, revision and knowledge-read checks."""
-from copy import deepcopy
-from datetime import datetime,timezone
-from uuid import uuid4
 import json
 import time
+from copy import deepcopy
+from datetime import UTC, datetime
+from uuid import uuid4
+
 from check_reference_editing import main
 from check_workspace_as_of import read_trading_workspace
-from preview_fixture import fixture,trading_fixture
+from preview_fixture import fixture, trading_fixture
 
 EARLY,LATE='2020-12-15T16:00:00Z','2020-12-16T16:00:00Z'
 
@@ -26,9 +27,9 @@ def run_checks(query,manifest):
     literal=lambda value:json.dumps(value).replace("'","''")
     record=lambda body,at=EARLY:f"SELECT security.record_spread_marks('{catalog}','{literal(body)}'::jsonb,'{at}');"
     stored=lambda:query('SELECT(SELECT count(*) FROM trading.spread_marks)||\'/\'||(SELECT count(*) FROM trading.spread_mark_requests);')
-    mark=lambda month,expected,power='0.6',fuel='0.45',rho='0.8':dict(month=month,expectedRevision=expected,longVolatility=power,shortVolatility=fuel,correlation=rho)
-    body=dict(operationId=str(uuid4()),convention='spread_marks_log_return_held_v1',definitionRevisionId=definition,longCurve='local_power',shortCurve='local_gas',
-        reason='Synthetic desk marks',marks=[mark('2021-02',0),mark('2021-03',0,'0.55','0.4','0.75')])
+    mark=lambda month,expected,power='0.6',fuel='0.45',rho='0.8':{'month': month,'expectedRevision': expected,'longVolatility': power,'shortVolatility': fuel,'correlation': rho}
+    body={'operationId': str(uuid4()),'convention': 'spread_marks_log_return_held_v1','definitionRevisionId': definition,'longCurve': 'local_power','shortCurve': 'local_gas',
+        'reason': 'Synthetic desk marks','marks': [mark('2021-02',0),mark('2021-03',0,'0.55','0.4','0.75')]}
     query(trading_fixture(catalog))
 
     reject(record(body),'42501','viewer')
@@ -51,7 +52,7 @@ def run_checks(query,manifest):
     refuse('spread_mark_curves',lambda b:b.update(shortCurve='gas_basis'))
     refuse('spread_mark_curves',lambda b:b.update(shortCurve='hub_power'))
     refuse('42501',lambda b:b.update(longCurve='absent_curve'))
-    future=datetime.now(timezone.utc).replace(year=datetime.now(timezone.utc).year+1).strftime('%Y-%m-%dT%H:%M:%SZ')
+    future=datetime.now(UTC).replace(year=datetime.now(UTC).year+1).strftime('%Y-%m-%dT%H:%M:%SZ')
     reject(record(body,future),'spread_mark_input')
     assert stored()=='0/0'
     print('PASS spread mark storage: publishing needs marking authority and closed, bounded, explicit values on two outright curves',flush=True)

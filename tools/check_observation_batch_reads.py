@@ -1,6 +1,7 @@
 """Selected observation history for a populated, recorded synthetic close."""
 import json
 from uuid import uuid4
+
 from check_reference_editing import main
 
 KNOWLEDGE_WORK="SELECT 'WORK|'||coalesce(sum(seq_tup_read+idx_tup_fetch),0) FROM pg_stat_xact_user_tables WHERE schemaname='market_data' AND relname IN('knowledge_events','market_knowledge_receipts');"

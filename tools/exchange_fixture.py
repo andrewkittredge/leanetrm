@@ -3,17 +3,23 @@
 Public contract facts and a bounded set of published lot totals are transcribed
 as factual inputs with source links. No exchange price/history feed is bundled.
 """
-from datetime import date, datetime, timezone
-from decimal import Decimal
-from pathlib import Path
+import importlib.util
 import json
 import re
+from datetime import UTC, date, datetime, time
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from uuid import UUID, uuid5
-from datetime import time
-from decimal import ROUND_HALF_EVEN, localcontext
-import importlib.util
 from zoneinfo import ZoneInfo
-from preview_fixture import commodity, fixture as baseline, trading_fixture as baseline_trading, installed_tzdb, tou_products, clock_capture_request, fixture_clock_publications
+
+from preview_fixture import (
+    clock_capture_request,
+    commodity,
+    fixture_clock_publications,
+    installed_tzdb,
+    tou_products,
+)
+from preview_fixture import fixture as baseline
+from preview_fixture import trading_fixture as baseline_trading
 from rate_curve_fixture import dated_curve, discount_default
 
 NAMESPACE=UUID('5a935d8a-8e48-43d6-83fd-4b7b7d4f991d')
@@ -153,7 +159,7 @@ def close_time(R,milestone,product,setting):
 def local_instant(day,setting):
     """The same configured derivation as ref_data.close_instant, for the generated prices' years to expiry only."""
     local,clock,_=setting
-    return datetime.combine(date.fromisoformat(day),time.fromisoformat(local),ZoneInfo(CLOCKS[clock])).astimezone(timezone.utc)
+    return datetime.combine(date.fromisoformat(day),time.fromisoformat(local),ZoneInfo(CLOCKS[clock])).astimezone(UTC)
 
 def black76(root):
     spec=importlib.util.spec_from_file_location('futures_option_oracle',root/'tests/fixtures/futures_option_oracle.py')
@@ -167,8 +173,8 @@ def crude_reference(R):
       commodity(R,'test_crude','Synthetic crude oil','volume','drop'),
       f"INSERT INTO ref_data.commodity_units VALUES({R},'test_crude','petroleum_barrel','volume');",
       f"INSERT INTO ref_data.measurement_bases VALUES({R},'test_crude_volume','test_crude','volume'),({R},'test_gas_contracts','test_gas','certificate'),({R},'test_crude_contracts','test_crude','certificate');",
-      f"INSERT INTO ref_data.quantity_specifications VALUES({R},'test_crude_quantity','test_crude','test_crude_volume','petroleum_barrel','volume'),"
-      f"({R},'nymex_on_contract','test_gas','test_gas_contracts','option_contract','certificate'),({R},'nymex_lo_contract','test_crude','test_crude_contracts','option_contract','certificate');"]
+      (f"INSERT INTO ref_data.quantity_specifications VALUES({R},'test_crude_quantity','test_crude','test_crude_volume','petroleum_barrel','volume'),"
+      f"({R},'nymex_on_contract','test_gas','test_gas_contracts','option_contract','certificate'),({R},'nymex_lo_contract','test_crude','test_crude_contracts','option_contract','certificate');")]
 
 def option_reference(R):
     """Option rules, products and series; each series expires at its product's configured time on its confirmed date."""
@@ -251,15 +257,15 @@ def fixture(root, *, rate_inputs=tuple(USD_RATES)):
     locations={'henry_hub':('Henry Hub','test_gas','cpt'),'chicago':('Chicago Citygate','test_gas','cpt'),'houston_ship_channel':('Houston Ship Channel','test_gas','cpt'),
                'waha':('Waha','test_gas','cpt'),'cushing':('Cushing, Oklahoma','test_crude','cpt'),'pjm_western_hub':('PJM Western Hub','test_power','ept'),
                'ercot_north':('ERCOT North 345KV Hub','test_power','cpt'),'caiso_sp15':('CAISO SP-15','test_power','ppt'),'caiso_np15':('CAISO NP-15','test_power','ppt')}
-    for code,(name,commodity,location_clock) in locations.items():
+    for code,(name,commodity_code,location_clock) in locations.items():
         refs.append(f"INSERT INTO ref_data.locations(catalog_id,revision_id,code,name,type_code,clock_code) VALUES({R},'{code}','{name}','test_hub','{location_clock}');")
-        refs.append(f"INSERT INTO ref_data.commodity_locations VALUES({R},'{commodity}','{code}');")
+        refs.append(f"INSERT INTO ref_data.commodity_locations VALUES({R},'{commodity_code}','{code}');")
     defs.append(f"INSERT INTO market_data.catalogs VALUES('{catalog}','exchange_futures');")
     defs.append(f"INSERT INTO market_data.revisions VALUES({M},{R},'draft',0);")
     defs.append(f"INSERT INTO market_data.revision_periods VALUES({M},'2026-10-01','2028-01-01');")
     contracts={};series_rows=[];indices=set();delivery={};profiles={}
     for p in PRODUCTS:
-        code,name,location,commodity,symbol,size,basis,settlement,tick,source,mark,frequency=p
+        code,name,location,commodity,_symbol,size,basis,settlement,tick,source,mark,frequency=p
         q,quote_unit=QUOTE_UNITS[commodity];lot_unit='megawatt' if basis=='per_delivery_hour' else quote_unit
         nymex=code.startswith('nymex_');retrieved='2026-11-01' if code=='nymex_cl' else '2026-10-18'
         exchange,clearing=('nymex','cme_clearing') if nymex else ('ice_futures_us','ice_clear_europe')
@@ -276,11 +282,10 @@ def fixture(root, *, rate_inputs=tuple(USD_RATES)):
         index_code=(location+('_da_peak' if code in ('ice_pjc','ice_pda','ice_spm','ice_sdp','ice_npm','ice_dpn') else '_rt_peak')) if commodity=='power' else location+('_daily' if frequency=='daily' else '_bidweek')
         clock='ppt' if location.startswith('caiso') else 'cpt' if location=='ercot_north' else 'ept'
         profile_calendar=clock+'_published_peak' if commodity=='power' else 'source_business_days'
-        if settlement=='cash':
-            if index_code not in indices:
-                # Power indexes settle on the NERC-holiday calendar of their market clock.
-                refs.append(f"INSERT INTO ref_data.price_index_definitions VALUES({R},'{index_code}','test_{commodity}','{location}','usd','{quote_unit}',1,'{profile_calendar}');")
-                indices.add(index_code)
+        if settlement=='cash' and index_code not in indices:
+            # Power indexes settle on the NERC-holiday calendar of their market clock.
+            refs.append(f"INSERT INTO ref_data.price_index_definitions VALUES({R},'{index_code}','test_{commodity}','{location}','usd','{quote_unit}',1,'{profile_calendar}');")
+            indices.add(index_code)
         refs.append(f"INSERT INTO ref_data.delivery_profiles VALUES({R},'{code}_profile','exchange_published','{clock}','{profile_calendar}','{basis}',60);")
         refs.append(f"INSERT INTO ref_data.futures_products(catalog_id,revision_id,code,name,definition_state,exchange_code,clearing_house_code,commodity_code,location_code,quote_currency_code,lot_unit_code,quote_unit_code,lot_basis,contract_size,quote_multiplier,outright_tick_size,settlement_method,market_clock_code,trading_calendar_code,delivery_calendar_code,settlement_calendar_code) VALUES({R},'{code}','{name}','candidate','{exchange}','{clearing}','test_{commodity}','{location}','usd','{lot_unit}','{quote_unit}','{basis}',{size},1,{tick},'{settlement}','{clock}','source_business_days','{profile_calendar}','source_business_days');")
         refs.append(f"INSERT INTO ref_data.futures_product_terms VALUES({R},'{code}','{code}_profile',"+(f"'{index_code}'" if settlement=='cash' and quote_kind!='basis' else 'NULL')+");")
@@ -346,7 +351,7 @@ def fixture(root, *, rate_inputs=tuple(USD_RATES)):
     if any(row[1] in SMILE_OFFSETS and (row[1]==MISSING_SETTLEMENT[1] or row[3]==MISSING_SETTLEMENT[2]) for row in option_rows):
         raise ValueError('Smile offsets must stay away from the missing-settlement series and the missing underlying.')
     price=black76(root)
-    frames=[];now=datetime.now(timezone.utc).isoformat()
+    frames=[];now=datetime.now(UTC).isoformat()
     for n in range(4):
         at=f'2026-10-{13+n:02d}T16:00:00Z';pins=[];settled={}
         def observe(sid,value,role):
@@ -377,7 +382,7 @@ def fixture(root, *, rate_inputs=tuple(USD_RATES)):
     if not omitted<=set(frames[0]['observationIds']):raise ValueError('The missing-settlement series and underlying must be settled at the first close.')
     frames.insert(1,{'at':missing_at,'observationIds':[o for o in frames[0]['observationIds'] if o not in omitted],'curveContracts':contracts})
     captures=clock_capture_request(manifest)
-    captures['clocks'].extend(dict(code=code,kind='iana',fixedOffsetSeconds=None,ianaZone=zone,tzdbVersion=tzdb) for code,zone in CLOCKS.items())
+    captures['clocks'].extend({'code': code,'kind': 'iana','fixedOffsetSeconds': None,'ianaZone': zone,'tzdbVersion': tzdb} for code,zone in CLOCKS.items())
     refs.append(fixture_clock_publications(captures))
     sql='BEGIN;\n'+'\n'.join(ref_statements+refs+[seal]+defs+[f"UPDATE market_data.revisions SET state='sealed' WHERE catalog_id='{catalog}' AND id='{revision}';"]+observations
         +tou_products(catalog,R,{'eastern':'ept','central':'cpt','pacific':'ppt','fixed_est':'synthetic_fixed_est'},now,lambda n:key(f'tou_product_{n}'),{'eastern':'ept_published_peak','central':'cpt_published_peak','pacific':'ppt_published_peak','fixed_est':'ept_published_peak'}))+'\nCOMMIT;'

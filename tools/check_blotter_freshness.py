@@ -28,8 +28,8 @@ def run_checks(c,check,query,manifest):
 
 
 def run_update_checks(c,check,query):
-    from concurrent.futures import ThreadPoolExecutor
     import time
+    from concurrent.futures import ThreadPoolExecutor
     c.call('profile',{'profile':'trader'})
     frame=c.call('workspace/navigation')['frames'][0]
     request={'snapshotId':frame['id'],'convention':'trading_workspace_v1','knowledgeMode':'current'}
