@@ -37,7 +37,6 @@ owners/grants and existing parsed view dependencies, deny direct access to the
 private implementation copies and check that a preexisting parsed summary caller
 sees artifact availability while preserving inline behavior.
 
-
 After reconciliation with the published migration prefix, the complete chain
 through 0449 passed again with 0441–0447 unchanged. A fresh managed build had no
 warnings or errors; encoder and typed-read checks, all 55 runner checks and the
@@ -47,7 +46,9 @@ browser check reproduced the 36,430,126-byte report, all five charts and exact
 1,024-path simulations, the complete-book delta ladder, authority checks and all
 36 Jobs browser checks. Both disposable databases and browser sessions were
 removed. Independent integration review found only two stale documentation
-anchors, which were corrected; production release qualification remains separate.
+anchors, which were corrected. After incorporating the final predecessor CI
+grouping, all 56 combined runner checks passed; application, migration and
+workflow bytes were unchanged. Production release qualification remains separate.
 
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 
@@ -318,6 +319,43 @@ unassessed. Every owned API/database fixture was removed. At that earlier integr
 remained unchanged and its new migrations were 0441–0445. Independent merge and
 public-diff review found no remaining blocker. Final current-master required CI
 is still a separate merge gate; these results do not establish hosted activation.
+
+## Published-prefix financial reconciliation
+
+The source preserves all migrations 0001–0444 byte-for-byte from their published
+master prefix. Gas cash-out bindings and undelivered-day reads use 0445–0446;
+0447 repairs the commission contract forward. Stock PostgreSQL 19.0 checks
+passed all four independent commission regression cases: populated legacy replay,
+explicit due parameters, durable no-fee outcomes under current authority and
+exact currency references. The populated upgrade was repeated after renumbering
+the repair to 0447. It preserves financial facts, sequences, table authority,
+original writer OIDs under private names and existing helper OIDs/metadata;
+unexpected helper bodies, owners, grants, settings, constraints and invalid
+retained due parameters refuse the upgrade.
+
+A native missing-day check reproduced 0446 returning an unassessed result for
+NULL input. The corrected guard delegates that input to the existing
+`gas_operations_scope` refusal. A genuine undelivered day still returns no source,
+and a before-effective source still refuses. The complete isolated gas
+imbalance workflow then passed its native checks and all five browser checks
+with installed Chrome 158.0.8127.89. This includes the mixed-account opening-month
+rule, repeated amendments, pinned historical quantities and selection of the
+newly booked row through the real Blotter search. Financial assertions and
+browser deadlines were retained. Owned browser/database resources were removed.
+Repository checks also passed with the pinned Node 24.22.0 toolchain.
+
+The preceding protected [timezone CI run](https://github.com/zerodrift/leanetrm/actions/runs/46532681583)
+passed all twenty groups. Its gas group took 87 minutes 3 seconds of the existing
+90-minute limit, while gas-browser took 22 minutes 57 seconds. The expanded
+cash-out native/browser workflow now runs unchanged in that existing gas-browser
+group. All twenty required groups, command arguments, assertions and deadlines
+are retained. A runner regression first failed the old placement; all 55 runner
+checks then passed, including full-gate exactly-once coverage. The destination's
+wall time remains for final CI to establish.
+
+These are local source results. Final updated-base required CI, exact master
+publication, artifact qualification and coordinated hosted deployment remain
+separate gates.
 
 ## Imbalance cash-out across a running amendment (D497)
 

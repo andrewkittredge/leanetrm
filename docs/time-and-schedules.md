@@ -1,6 +1,6 @@
 # Time, delivery calendars and TOU
 
-## Profile-timezone instant controls
+## Profile-timezone presentation
 
 Profile-timezone presentation covers publication, trade/physical, facility,
 exercise and payment instant controls and readable evidence. Managed resolution
