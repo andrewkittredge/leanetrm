@@ -394,9 +394,67 @@ admission. A differently versioned worker leaves that job queued. Drain or retai
 compatible workers when changing the implementation; submitting a run does not
 guarantee that a compatible worker is installed.
 
-The worker rejects reports larger than 30 MB of UTF-8 JSON; the database also
-checks its 32 MB retained JSON representation. An oversized result becomes an
-explicit failed job, so lease recovery cannot repeatedly compute it forever.
+Retained workers encode reports up to 256 MiB of UTF-8 JSON.
+Reports up to 8 MiB retain the inline result contract; larger reports use the
+private chunk contract below. Direct calculations retain their existing limits.
+An oversized result becomes an explicit failed job, so lease recovery cannot
+repeatedly compute it forever. This storage ceiling is not a peak-memory or
+browser-capacity guarantee.
+
+### Large retained reports (D499)
+
+Migration 0449 stores `risk_report_utf8_chunks_v1` as ordered byte chunks of at
+most 1 MiB, with at most 256 chunks. Stock PostgreSQL TOAST handles compression;
+there is no external object store, filesystem spool or lossy financial summary.
+The worker serializes the complete report once without another full JSON string
+copy. Each staged write requires the same current worker, attempt, live lease
+and authority. Repeating identical bytes is a no-op; different bytes at the same
+index refuse. Cancelled, failed and replaced attempts discard staging.
+
+Completion verifies the contiguous sequence, exact lengths, per-chunk hashes
+and an ordered manifest hash before atomically publishing the completed state.
+Heartbeats continue through serialization, upload and final publication. A
+private publication receipt permits an exact retry after a lost acknowledgement,
+including a retry overlapping the first commit. It binds job, attempt, worker,
+lease hash and manifest digest; current service, owner and job-specific gas
+authority still apply. No expired lease can publish a new result. Deterministic
+publication refusals become terminal failed jobs.
+
+The manifest digest is SHA-256 over UTF-8 `protocol + "\n"`, followed in index
+order by `index + ":" + bytes + ":" + sha256 + "\n"`, using lowercase hex and
+decimal integers. A large job receipt has `result: null` and `resultArtifact`;
+status and archives read a bounded policy/availability summary, not partial PVs.
+`GET /portfolio/risk/jobs/{id}/result/{digest}/{index}` returns one bounded base64
+chunk. Every read resolves the retained source coordinates and rechecks current
+exact-owner authority before delivery. Unpublished staging cannot be read.
+
+The main workbench and Blotter popout verify job, attempt, manifest, ordering,
+lengths and hashes while reconstructing UTF-8, then install the complete report
+for existing graphics and export. Abort or identity/context changes discard the
+pending result. The generic async transport remains capped at 16 MiB per response;
+it carries individual chunk reads, never the reassembled report.
+
+### Deployment of the retained-report format
+
+Apply migrations 0448 and 0449 after the complete predecessor chain through
+0447. Existing inline reports retain their rows and representation; these
+migrations add private chunk storage and wrap the guarded existing helpers.
+Public helper identities, owners and grants stay fixed so existing parsed
+callers reach the new behavior. Private copies retain the guarded implementation
+and cannot be executed directly by application or risk-worker roles.
+Qualify the upgrade on an isolated restored backup, compare the retained row
+sets and canonical schema, then use the coordinated schema window described in
+[hosted operations](hosted-pilot.md#retained-gas-risk-schema-release).
+
+Drain admitted work before replacing its pinned engine. Fence admissions and
+stop the API and background writers for the final verified backup and schema
+upgrade. Promote the migration inventory and schema fingerprint with the exact
+qualified image across the API, standalone and managed risk workers, scheduler
+and pool controller. The managed pool's approved image specification must match
+its service. Recheck task heartbeats and owner-authorized reads before reopening
+admissions. Once chunk reports have been published, an older application cannot
+be treated as a compatible rollback reader; recovery requires a separately
+qualified coordinated procedure.
 
 ## Scope and verification
 

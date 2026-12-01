@@ -407,12 +407,16 @@ statement reconciliation and financial-accounting work for each.
   and [mark boundaries](docs/curve-marks-editor.md).
 - **Risk jobs and Docker Swarm mini-grid:** queue mixed-book runs, apply nested
   stresses, inspect retained results or cancel work. A registered pool runs one or
-  two workers on eligible Swarm nodes, with heartbeats, diagnostics, drain controls
-  and worker replacement/retry. Workers process independent complete runs; one
-  calculation is not split across the grid. Multi-node behavior has bounded
-  synthetic qualification. Further refinement and performance work are in progress;
-  large-portfolio throughput and target-host capacity remain qualification gates.
-  See [risk execution](docs/risk-engine.md) and [the mini-grid](docs/managed-risk-pool.md).
+  two workers on eligible nodes, with heartbeats, diagnostics, drain controls and
+  replacement/retry. Node details explain unavailable controls; a searchable
+  console shows authorized worker events and scheduled jobs offer run history.
+  Node cards show owners their active risk method and admitted books, with a link
+  to the retained job. Workers process complete runs; one calculation is not split
+  across the grid. Queued reports above the former 30 MB limit use verified chunks
+  and reconstruct complete results for inspection/export. Specific multi-minute,
+  two-node synthetic workloads are qualified; general capacity remains unqualified.
+  See [risk execution](docs/risk-engine.md), [measured grid workloads](docs/managed-risk-pool.md#target-grid-workload-evidence-2026-11-30)
+  and [adding a worker node](docs/managed-risk-pool.md#adding-a-worker-node).
 
 ### Workbench, history and access
 

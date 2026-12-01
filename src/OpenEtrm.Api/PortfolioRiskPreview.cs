@@ -49,6 +49,7 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
         ImmutableArray<(PreviewData Data,InputFrame Frame)> SupplementalMarkets)
     {internal PortfolioJointRisk.Resolved? Joint{get;init;} internal AlignedFactorHistory? History{get;init;}
         internal MonteCarloGeneration? Simulation{get;init;}
+        internal bool RetainedReport{get;init;}
         internal PreparedLifecyclePortfolio? Economic{get;init;}
         internal ImmutableArray<PortfolioRiskAxis> HistoricalAxes{get;init;}=[];
         internal ImmutableArray<PortfolioCurveBump> HistoricalComparisonBumps{get;init;}=[];}
@@ -129,7 +130,7 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
 
     internal async Task<Prepared> Prepare(NpgsqlConnection connection,PreviewData data,InputFrame frame,PortfolioRiskRequest body,CancellationToken ct,
         ImmutableArray<(PreviewData Data,InputFrame Frame)> supplemental=default,RetainedRun? retained=null,
-        RetainedFactorHistory? historyPlan=null,ImmutableArray<RiskHistoryObservation> historyEvidence=default)
+        RetainedFactorHistory? historyPlan=null,ImmutableArray<RiskHistoryObservation> historyEvidence=default,bool retainedReport=false)
     {
         if(body.Economic is {} economic)
             return await PrepareEconomic(connection,data,frame,body,economic,ct,supplemental,retained,historyPlan,historyEvidence);
@@ -212,8 +213,7 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
                 throw new MarketDataException("risk_monte_carlo_scope","Monte Carlo must retain every captured factor exactly once in calibration-column order.");
             body=body with{MonteCarlo=completeSimulation with{Factors=factors}};
             generation=MonteCarloRisk.Generate(history!,completeSimulation.Policy,cancellation:ct);
-            if(JsonSerializer.SerializeToUtf8Bytes(new{history,generation},RiskJobs.Json).Length>30_000_000)
-                throw new MarketDataException("risk_result_limit","Reduce the history window, factor scope or simulation count: source and generation receipts alone exceed 30 MB.");
+            RiskReportEncoding.RequireSize(new{history,generation},retainedReport?RiskReportEncoding.MaximumBytes:30_000_000,ct);
         }
         var joint=generation is not null?ResolveMonteCarlo(generation,historicalAxes,ct):body.Historical is not null?ResolveHistorical(portfolio,history!,historicalAxes,ct):body.Joint is null?null:PortfolioJointRisk.Resolve(portfolio,body.Joint,ct);
         var comparisonBumps=ImmutableArray<PortfolioCurveBump>.Empty;
@@ -235,7 +235,7 @@ public sealed partial class PortfolioRiskPreview(PreviewDatabase database)
             Stress=stress.Select(s=>new CurveShiftRequest(s.Axis.Request,s.Size.ToString(),CurveShift.ParentAdditive)).ToImmutableArray(),Joint=body.Historical is null&&body.MonteCarlo is null?joint?.Request:null};
         return new(canonical,detail,bookIds,books,portfolio,bumps,stress,
             portfolio.Markets.Where(m=>m.Data.DefinitionRevision!=data.DefinitionRevision).Select(m=>(m.Data,m.Frame)).ToImmutableArray())
-            {Joint=joint,History=history,Simulation=generation,HistoricalAxes=historicalAxes,HistoricalComparisonBumps=comparisonBumps};
+            {Joint=joint,History=history,Simulation=generation,HistoricalAxes=historicalAxes,HistoricalComparisonBumps=comparisonBumps,RetainedReport=retainedReport};
     }
 
     internal static object Calculate(Prepared prepared,CancellationToken ct)

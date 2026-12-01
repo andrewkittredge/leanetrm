@@ -1,4 +1,5 @@
 import {refreshUserTimes} from './user-time-display.js';
+import {hydrateRiskReport} from './risk-report-artifact.js';
 import {selectBookingAgreement,submitWithBookingAgreements} from './bilateral-desk.js';
 import {workspaceView,workspaceDocument,releaseView,viewEvents,rememberWorkspaceView,onWorkspaceLeave,reattachHeaders,workspaceRegistered} from './workspace-view.js';
 import {setupRecInventory} from './rec-inventory-view.js';
@@ -272,6 +273,8 @@ async function transport<T>(path:string,body?:unknown,root=apiRoot,signal?:Abort
   const value=attachReadReferences(await response.json() as T,response.headers.get('X-OpenETRM-Read-References'));signal?.throwIfAborted();return value;
 }
 async function api<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
+ const reportIdentity=()=>JSON.stringify([apiRoot,administrationScope,exampleId,currentProfile,navigation?.context,sessionEnded]);
+ const capturedReportIdentity=reportIdentity();
  const selectsContext=['profile','market/current','market/context'].includes(path)||/^assistant\/turns\/[^/]+\/view$/.test(path);
  if(selectsContext||['market/live','market/live/pause'].includes(path)){pageRead?.controller.abort();pageRead=undefined;readClient.reset();}
  const operation=asyncReadsEnabled?asyncReadRequest(path,body):undefined;
@@ -298,6 +301,9 @@ async function api<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
   throw error;
  }
  selectedSignal?.throwIfAborted();
+ payload=await hydrateRiskReport(payload,chunk=>api(chunk,undefined,selectedSignal),()=>{
+  selectedSignal?.throwIfAborted();if(asyncIdentityLost||capturedReportIdentity!==reportIdentity())throw Error('The account or market context changed. Reload the report.');
+ });
  if(selectsContext)stopLive();
  const displayed=shownAmounts(path,payload);
  if(displayed!==undefined)await prepareAmountDisplay(displayed,request=>transport<string[]>('amounts/display',request,apiRoot,selectedSignal),path==='history'?decimalTick():undefined);

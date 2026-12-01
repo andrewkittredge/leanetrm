@@ -55,6 +55,20 @@ def gas_helpers(group, helpers):
 
 
 class CheckAllTests(unittest.TestCase):
+    def test_retained_risk_artifacts_and_workload_authority_are_required_in_ci(self):
+        for group in ('all','managed','risk','database'):
+            commands=[]
+            with redirect_stdout(io.StringIO()):
+                run_checks(Path('/pg'),Path('/sdk'),Path('/browser'),group=group,
+                           run=lambda command,**options:commands.append(command))
+            for flag,suite in (('--risk-report-encoding','managed'),('--risk-report-check','risk'),('--risk-pool-workload-check','risk')):
+                with self.subTest(group=group,flag=flag):
+                    self.assertEqual(sum(flag in command for command in commands),int(group in ('all',suite)))
+            for command in commands:
+                if '--risk-report-check' in command:
+                    self.assertIn('--browser-check',command)
+                    self.assertEqual(command[command.index('--browser')+1],'/browser')
+
     def test_index_name_authorization_and_populated_upgrade_run_in_database_group(self):
         helpers = ('tools/check_index_display.py', 'tools/check_index_display_upgrade.py')
         for group in ('all', 'database', 'reference'):
@@ -795,7 +809,7 @@ class CheckAllTests(unittest.TestCase):
         self.assertEqual(executed, expected)
         schedule_commands = [c for c in commands if '--project' in c and 'Api.Checks' in c[c.index('--project') + 1]]
         self.assertEqual([c[-2:] for c in schedule_commands],
-                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--position-adjustment', '--execution-broker-compatibility', '--close-risk', '--automation',
+                         [['--', flag] for flag in ('--context-resolution', '--read-references', '--schedules', '--schedule-pivots', '--power-hedge', '--async-reads', '--assistant-prompts', '--published-clock', '--calendar-authoring', '--gas-ticket', '--gas-payment-split', '--crude-indexed-commands', '--lng-certified-commands', '--curve-mark-editor', '--historical-risk', '--monte-carlo-risk', '--risk-report-encoding', '--position-adjustment', '--execution-broker-compatibility', '--close-risk', '--automation',
                            '--live-calculation', '--reference-intake', '--issue-tracker', '--preview-data', '--side-observation-compatibility',
                        '--gas-park-custody','--gas-park-custody-ticket','--gas-park-custody-evidence',
                        '--gas-park-custody-actions','--gas-park-custody-effects','--gas-park-custody-handler',
