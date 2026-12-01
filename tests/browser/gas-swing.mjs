@@ -201,30 +201,20 @@ export async function run(actions){
  await reveal(detail+' [aria-label="Retained election days"]');await shot('swing-unpriced-coverage');
  await open();await check('the election form retains the same three day assessments',matches(form),assessed(form));
  await splitAmendment(actions,fixture.splitTrade);
+ await sharedAmendment(actions,fixture.sharedTrade);
 }
 
 // D503: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
 // asks how the period is held, with neither way chosen (D504); once statements are chosen it shows the period the backend
 // describes, fills the backend's pro rata totals for review and sends the split as entered.
 async function splitAmendment(actions,trade){
- const {evaluate,wait,set,click,check,idle}=actions;
+ const {evaluate,set,click,check,wait,idle}=actions;
  const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
  const share=(part,field)=>section+' [data-role="swing-split-'+part+'"] [data-field="'+field+'"] input';
  // The details were left maximized; restore the Blotter beside them.
  await click('#blotter-dock [data-maximize=details]');
  await blotterAt(actions,await decemberClose(evaluate));
- await set('#blotter-filters .table-search',trade.tradeReference);
- const row='#desk-positions [data-row-key="'+trade.tradeId+':'+trade.instrumentId+'"] .desk-reference';
- await wait('!!'+at(row)+'&&'+idle,30000);await click(row);
- await wait("document.querySelector('#side-panel-amend')?.textContent==='Amend'&&!document.querySelector('#side-panel-amend').hidden",30000);
- await evaluate(`{const send=window.fetch;window.splitAmends=[];window.fetch=async(input,init)=>{const response=await send(input,init);
-  if(String(input)==='/api/tickets/amend')window.splitAmends.push({body:JSON.parse(init.body),receipt:await response.clone().json()});return response;};}`);
- await click('#side-panel-amend');
- await wait(at(ticket+'[data-mode=amend]')+'&&'+at('#gas-ticket [data-role=effective-day]')+'?.checkVisibility()',30000);
- await set('#gas-ticket [data-role=amendment-reason]','Synthetic browser split');
- await set('#gas-ticket [data-role=effective-day]','2021-01-16');
- await set(helpers.control('gas','delivery_from'),'2021-01-16');await set(helpers.control('strike','cash_start'),'2021-01-16');
- await helpers.until(at(section)+'?.checkVisibility()&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("15 of 31")');
+ await openCutJanuary(actions,trade,'Synthetic browser split');
  const budget=section+' [data-role=swing-split-budget] input';
  await check('the ticket asks how the cut January is held, with neither way chosen and no limits to enter yet',
   all(budget)+'.map(i=>i.value+":"+i.checked).join()==="stated:false,shared:false"&&'+all(section+' input:not([type=radio])')+'.length===0');
@@ -246,4 +236,40 @@ async function splitAmendment(actions,trade){
  await check('the amendment records the reviewed split as entered',
   'JSON.stringify(window.splitAmends[0].body.swingSplit)==='+q(JSON.stringify({periodFrom:'2021-01-01',
    kept:{...suggested.kept,changeCount:'3'},successor:{...suggested.successor,changeCount:'7'}})),'window.splitAmends');
+}
+
+// D504: another coupled January is amended from 16 January as one budget shared by both bindings. The ticket previews the
+// successor in that budget, so the amendment can be made from the shared choice alone, with no limits entered.
+async function sharedAmendment(actions,trade){
+ const {click,check,wait,idle}=actions;
+ const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
+ await openCutJanuary(actions,trade,'Synthetic browser shared budget');
+ await click(section+' [data-role=swing-split-budget] input[value=shared]');
+ await helpers.until(at(section+' [data-role=swing-split-shared]')+'?.checkVisibility()');
+ await check('a shared budget asks for no limits and says the period is valued once and attributed by gas days',
+  all(section+' input:not([type=radio])')+'.length===0&&'+at(section+' [data-role=swing-split-shared]')+'.textContent.includes("valued once")');
+ await helpers.until(helpers.current());
+ await click(ticket+' .ticket-book',60000);
+ await wait('window.splitAmends.length===2&&window.splitAmends[1].receipt.revision===2&&'+idle,60000);
+ await check('the amendment records the shared budget of the cut January',
+  'JSON.stringify(window.splitAmends[1].body.swingSplit)==='+q(JSON.stringify({periodFrom:'2021-01-01',shared:true})),'window.splitAmends');
+}
+
+// Opens the amendment of a booked coupled January from 16 January, its gas and strike restated from that day unchanged, and
+// waits for the cut January the backend describes.
+async function openCutJanuary(actions,trade,reason){
+ const {evaluate,wait,set,click,idle}=actions;
+ const ticket='#gas-ticket .deal-ticket',helpers=gasTicket(actions,ticket),section='#gas-ticket [data-role=swing-split]';
+ await set('#blotter-filters .table-search',trade.tradeReference);
+ const row='#desk-positions [data-row-key="'+trade.tradeId+':'+trade.instrumentId+'"] .desk-reference';
+ await wait('!!'+at(row)+'&&'+idle,30000);await click(row);
+ await wait("document.querySelector('#side-panel-amend')?.textContent==='Amend'&&!document.querySelector('#side-panel-amend').hidden",30000);
+ await evaluate(`{if(!window.splitAmends){const send=window.fetch;window.splitAmends=[];window.fetch=async(input,init)=>{const response=await send(input,init);
+  if(String(input)==='/api/tickets/amend')window.splitAmends.push({body:JSON.parse(init.body),receipt:await response.clone().json()});return response;};}}`);
+ await click('#side-panel-amend');
+ await wait(at(ticket+'[data-mode=amend]')+'&&'+at('#gas-ticket [data-role=effective-day]')+'?.checkVisibility()',30000);
+ await set('#gas-ticket [data-role=amendment-reason]',reason);
+ await set('#gas-ticket [data-role=effective-day]','2021-01-16');
+ await set(helpers.control('gas','delivery_from'),'2021-01-16');await set(helpers.control('strike','cash_start'),'2021-01-16');
+ await helpers.until(at(section)+'?.checkVisibility()&&'+at(section+' [data-role=swing-split-period]')+'.textContent.includes("15 of 31")');
 }

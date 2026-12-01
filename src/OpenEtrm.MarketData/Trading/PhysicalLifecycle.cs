@@ -31,7 +31,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
     // The swing periods whose right's own limits this binding shares with other bindings of the trade (D504), and those
     // bindings' retained instruments and held facts, each without peers of its own.
-    public ImmutableArray<SharedSwingPeriod> SharedSwing { get; }
+    public ImmutableArray<SharedSwingPeriod> SharedSwing { get; private set; }
     public ImmutableArray<SwingPeer> SwingPeers { get; private set; } = [];
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.
@@ -62,11 +62,13 @@ public sealed class PhysicalCashState:IBindingValuationState
         Balances = balances.IsDefault ? [] : balances;
         Coverage = coverage;
         SwingPeriods = swingPeriods.IsDefault ? [] : swingPeriods;
-        SharedSwing = sharedSwing.IsDefault ? [] : sharedSwing;
-        if (SharedSwing.Any(s => s is null || s.Through < s.From || s.Days < 2 || s.Bindings.IsDefault || !s.Bindings.Contains(bindingId) ||
-                s.Bindings.Length < 2 || s.Bindings.Distinct().Count() != s.Bindings.Length))
-            throw new MarketDataException("swing_election", "A shared swing period names its days and every binding that governs them, this one included.");
+        SharedSwing = RequireShared(sharedSwing.IsDefault ? [] : sharedSwing, bindingId);
     }
+    private static ImmutableArray<SharedSwingPeriod> RequireShared(ImmutableArray<SharedSwingPeriod> shared, Guid binding) =>
+        shared.Any(s => s is null || s.Through < s.From || s.Days < 2 || s.Bindings.IsDefault || !s.Bindings.Contains(binding) ||
+            s.Bindings.Length < 2 || s.Bindings.Distinct().Count() != s.Bindings.Length)
+            ? throw new MarketDataException("swing_election", "A shared swing period names its days and every binding that governs them, this one included.")
+            : shared;
 
     // The binding's facts with the other bindings of its shared swing periods (D504). Every one of them is supplied once, of
     // this trade, with no shared periods' peers of its own.
@@ -78,6 +80,14 @@ public sealed class PhysicalCashState:IBindingValuationState
             throw new MarketDataException("swing_election", "Supply every other binding of each shared swing period exactly once, from this trade.");
         var copy = (PhysicalCashState)MemberwiseClone();
         copy.SwingPeers = peers;
+        return copy;
+    }
+
+    // The same facts in the shared swing periods a running amendment proposes, as its preview values them (D504).
+    public PhysicalCashState WithSharedSwing(ImmutableArray<SharedSwingPeriod> shared)
+    {
+        var copy = (PhysicalCashState)MemberwiseClone();
+        copy.SharedSwing = RequireShared(shared.IsDefault ? [] : shared, BindingId);
         return copy;
     }
 
@@ -169,7 +179,9 @@ public sealed record ExpectedCashFlow(DateTimeOffset DueAt,ExactMoney Amount)
 }
 public sealed record PhysicalLifecycleValue(ExactMoney Unrealized,ExactMoney RealizedUnsettled,ExactMoney Total,ImmutableArray<PhysicalLifecycleRow> Rows)
 {
-    public int UnassessedDays => Unassessed(Rows).Count();
+    // The binding's days of a shared swing period that another binding's missed deadline leaves unassessed (D504).
+    public int SharedSwingUnassessedDays { get; init; }
+    public int UnassessedDays => Unassessed(Rows).Count() + SharedSwingUnassessedDays;
     public bool Incomplete => UnassessedDays != 0;
     internal ImmutableArray<MissingDayAssessment> MissingAssessments => [..Rows.SelectMany(row => row.MissingDays).Distinct()];
     internal static IEnumerable<(int SourceSlot, DateOnly Day)> Unassessed(IEnumerable<PhysicalLifecycleRow> rows) =>
@@ -292,7 +304,8 @@ public static class PhysicalLifecycle
             new SignedRatio(side.QuantityRatio.Numerator, side.QuantityRatio.Denominator))).ToArray();
         var choice = value.UndecidedUnitValue.Scale(quantity);
         return new(parts.Aggregate(choice, (sum, p) => sum.Add(p.Unrealized)), parts.Aggregate(zero, (sum, p) => sum.Add(p.RealizedUnsettled)),
-            parts.Aggregate(choice, (sum, p) => sum.Add(p.Total)), [..parts.SelectMany(p => p.Rows)]);
+            parts.Aggregate(choice, (sum, p) => sum.Add(p.Total)), [..parts.SelectMany(p => p.Rows)])
+            { SharedSwingUnassessedDays = value.QuantitySwing?.Shared.Sum(s => s.UnassessedDays) ?? 0 };
     }
     // A binding that governs part of its instrument has a state only for those gas days. Every physical day keeps its
     // quantity and end, which a payment over several days needs to state the governed days' share of it.

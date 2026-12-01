@@ -89,10 +89,34 @@ BEGIN
  RETURN split;
 END$$;
 
+-- The shared period an amendment would hold the cut period in, as its preview values it: its first and last days, and the
+-- bindings that keep its days before the effective day with how many they keep. A period shared before keeps its members'
+-- days; otherwise the binding cut now keeps its own.
+CREATE FUNCTION trading.gas_swing_shared_proposal(catalog uuid,trade uuid,head integer,effective date) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
+ WITH cut AS(SELECT trading.gas_swing_cut(catalog,trade,head,effective) AS c),
+ named AS(SELECT (c->>'bindingId')::uuid AS instrument_id,(c->>'right')::integer AS ordinal,(c->>'periodFrom')::date AS period_from,
+   (c->>'periodStart')::date AS period_start,(c->>'periodEnd')::date AS period_end FROM cut WHERE c IS NOT NULL),
+ shares AS MATERIALIZED(SELECT * FROM trading.gas_swing_shared_days(catalog,trade,head)),
+ budget AS(SELECT DISTINCT s.root,s.root_ordinal,s.period_from FROM shares s JOIN named n
+   ON(s.instrument_id,s.ordinal,s.day)=(n.instrument_id,n.ordinal,n.period_from)),
+ kept AS(
+  SELECT s.instrument_id,s.day FROM shares s JOIN budget USING(root,root_ordinal,period_from) WHERE s.day<effective
+  UNION ALL
+  SELECT n.instrument_id,d.day FROM named n JOIN trading.gas_swing_days d ON(d.catalog_id,d.instrument_id,d.ordinal)=(catalog,n.instrument_id,n.ordinal)
+   JOIN trading.gas_bindings(catalog,trade,head) b ON b.instrument_id=n.instrument_id
+   WHERE NOT EXISTS(SELECT FROM budget) AND d.day BETWEEN n.period_start AND n.period_end AND d.day<effective
+    AND(b.coverage_from IS NULL OR b.coverage_from<=d.day) AND(b.coverage_to IS NULL OR d.day<b.coverage_to))
+ SELECT jsonb_build_object('from',min(k.day),'through',(SELECT period_end FROM named),'keptDays',count(*),
+  'bindings',jsonb_agg(DISTINCT k.instrument_id)) FROM kept k HAVING count(*)>0
+$$;
+
 -- Records the shared budget of the period the effective day cuts with the amendment's revision. The successor joins it only
--- by restating the cut right unchanged, under the same pricing contract, at the same location and held daily quantity, on
--- every remaining day of the period and on no other day of its month, and neither binding holds an exercise right: the
--- budget is the right's own and one valuation covers all its days.
+-- by restating the cut right unchanged, on the same physical terms (direction, ratio, location, valuation assignment and
+-- definition, quantity basis, policy and held daily quantity) under the same gas setup and trade quantity, on every remaining
+-- day of the period and on no other day of its month, and neither binding holds an exercise right: one budget of the right's
+-- own limits and one valuation then cover all its days. Its cash terms, such as a fixed price, may differ: each day is priced
+-- by its own binding's Sides.
 CREATE FUNCTION trading.save_gas_swing_shared(catalog uuid,trade uuid,head integer,successor uuid,effective date,shared jsonb) RETURNS void
 LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE cut jsonb;r trading.gas_swing_rights;s trading.gas_swing_rights;root record;period_end date;
@@ -112,8 +136,13 @@ BEGIN
    WHERE(p.catalog_id,p.instrument_id,p.ordinal)=(catalog,r.instrument_id,r.ordinal)
     AND(p.model,p.day_count,p.numerical_policy,p.marks_convention) IS DISTINCT FROM (q.model,q.day_count,q.numerical_policy,q.marks_convention))
   OR NOT EXISTS(SELECT 1 FROM trading.gas_component_terms a JOIN trading.gas_component_terms b ON(b.catalog_id,b.instrument_id,b.slot)=(catalog,s.instrument_id,s.physical_slot)
+   JOIN trading.gas_instruments ia ON(ia.catalog_id,ia.instrument_id)=(catalog,a.instrument_id)
+   JOIN trading.gas_instruments ib ON(ib.catalog_id,ib.instrument_id)=(catalog,b.instrument_id)
    WHERE(a.catalog_id,a.instrument_id,a.slot)=(catalog,r.instrument_id,r.physical_slot)
-    AND(a.pipeline_code,a.zone_code,a.point_code,a.product_code,a.independent_quantity)=(b.pipeline_code,b.zone_code,b.point_code,b.product_code,b.independent_quantity))
+    AND(a.direction,a.ratio_n,a.ratio_d,a.receipt_n,a.receipt_d,a.assignment_code,a.definition_revision_id,a.pipeline_code,a.zone_code,a.point_code,
+     a.product_code,a.quantity_basis,a.quantity_policy,a.independent_quantity,ia.gas_setup_id)
+    IS NOT DISTINCT FROM(b.direction,b.ratio_n,b.ratio_d,b.receipt_n,b.receipt_d,b.assignment_code,b.definition_revision_id,b.pipeline_code,b.zone_code,
+     b.point_code,b.product_code,b.quantity_basis,b.quantity_policy,b.independent_quantity,ib.gas_setup_id))
   OR EXISTS(SELECT 1 FROM trading.gas_exercise_rights x WHERE x.catalog_id=catalog AND x.instrument_id IN(r.instrument_id,s.instrument_id))
   OR (SELECT quantity FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id,instrument_id)=(catalog,trade,r.instrument_id))
    IS DISTINCT FROM (SELECT quantity FROM trading.gas_trade_revisions WHERE(catalog_id,trade_id,instrument_id)=(catalog,trade,successor))
@@ -130,7 +159,8 @@ BEGIN
   coalesce(root.period_from,(cut->>'periodStart')::date));
 END$$;
 
--- The split read also names the budgets the amendment may choose and refuses as the amendment would.
+-- The split read also names the budgets the amendment may choose, refuses as the amendment would and, where the period may
+-- be shared, gives the shared period the preview values.
 DROP FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb);
 CREATE FUNCTION security.gas_swing_split(catalog uuid,trade uuid,expected integer,binding uuid,valuation timestamptz,effective date,
  successor jsonb,source jsonb,kept jsonb,shared jsonb)
@@ -142,7 +172,8 @@ BEGIN
  IF refusal IS NOT NULL THEN RAISE EXCEPTION '%',refusal;END IF;
  cut=trading.gas_swing_cut(catalog,trade,expected,effective);
  RETURN jsonb_build_object('cut',cut,'fields',trading.gas_swing_split_fields(cut,successor,source),'budgets',to_jsonb(trading.gas_swing_budgets(cut)),
-  'refusal',trading.gas_swing_budget_refusal(cut,kept,successor,source,shared));
+  'refusal',trading.gas_swing_budget_refusal(cut,kept,successor,source,shared),
+  'proposal',CASE WHEN 'shared'=ANY(trading.gas_swing_budgets(cut)) THEN trading.gas_swing_shared_proposal(catalog,trade,expected,effective) END);
 END$$;
 
 DO $access$BEGIN
@@ -150,9 +181,11 @@ DO $access$BEGIN
  ALTER FUNCTION trading.gas_swing_budgets(jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_budget_refusal(jsonb,jsonb,jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.save_gas_swing_shared(uuid,uuid,integer,uuid,date,jsonb) OWNER TO openetrm_security_owner;
+ ALTER FUNCTION trading.gas_swing_shared_proposal(uuid,uuid,integer,date) OWNER TO openetrm_security_owner;
  ALTER FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
  REVOKE ALL ON FUNCTION trading.gas_swing_shared_days(uuid,uuid,integer),trading.gas_swing_budgets(jsonb),
   trading.gas_swing_budget_refusal(jsonb,jsonb,jsonb,jsonb,jsonb),trading.save_gas_swing_shared(uuid,uuid,integer,uuid,date,jsonb),
+  trading.gas_swing_shared_proposal(uuid,uuid,integer,date),
   security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC;
  GRANT EXECUTE ON FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb,jsonb) TO openetrm_runtime;
 END$access$;

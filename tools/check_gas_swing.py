@@ -322,8 +322,9 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
             tradeId=outside_saved['tradeId'],bindingId=outside_saved['instrumentId'],revision=1,instrumentType='physical_gas')
         cashout_reference = client.call('trading/position',position)['holding']['tradeReference']
         from check_gas_rights_amendment import split_trade
-        split=split_trade(client.url,context,base)
-        try:browse(dict(optionalTrade=optional,coverageTrade=coverage,cashoutTrade={**outside_saved,'tradeReference':cashout_reference},splitTrade=split))
+        split,shared=split_trade(client.url,context,base),split_trade(client.url,context,base)
+        try:browse(dict(optionalTrade=optional,coverageTrade=coverage,cashoutTrade={**outside_saved,'tradeReference':cashout_reference},
+            splitTrade=split,sharedTrade=shared))
         except Exception as error:browser_failure=error
     writer.call('volatility-marks/record',dict(context=context,definitionRevisionId=body['definitionRevisionId'],
         operationId=str(uuid4()),reason='Synthetic February coverage check',curve='synthetic_swing_long_location',

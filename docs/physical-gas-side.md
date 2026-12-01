@@ -548,11 +548,15 @@ first day of it; neither, or both, refuses with `gas_amendment_swing_budget`.
 period already shared stays shared when it is cut again, across three or more
 bindings, and a statement of it refuses; a period an earlier amendment divided
 by statements cannot be shared later (`gas_amendment_swing_shared`). The
-successor shares the budget only by restating the cut right unchanged, with the
-same pricing, location and held daily quantity, on every remaining day of the
-period and no later day of its month, and neither binding may hold an exercise
-right; otherwise the amendment refuses with `gas_amendment_swing_shared`. Its
-first period then has no limits of its own. An election on any of the bindings
+successor shares the budget only by restating the cut right unchanged, on the
+same physical terms of its swing source and held daily quantity, on every
+remaining day of the period and no later day of its month, and neither binding
+may hold an exercise right; otherwise the amendment refuses with
+`gas_amendment_swing_shared`. These limits fail closed until the owner selects
+a policy for them. Its cash terms may differ: each day is priced by its own
+binding's Sides. Its first period then has no limits of its own, and the
+amendment's preview values it in the budget with the earlier bindings cut at
+the effective day. An election on any of the bindings
 draws on the one budget and refuses when no completion remains across all their
 open days. Each binding values the period once over all its days, its own open
 days with its own Sides and the others' with theirs in the same scenario, and
@@ -562,7 +566,9 @@ base, up and down values alike, with no rounding and no remainder. Elected days
 stay in their own binding's Side amounts. With the January terms restated
 unchanged, the two shares add up to an uncut twin's swing value, and the two
 bindings to its whole value. The swing report states the period's whole value
-and the binding's share.
+and the binding's share. Once a deadline in the period passes without an
+election on any binding, the period is unassessed on all of them: no value or
+share is counted, and each binding's days of it count as unassessed.
 
 Daily billing and monthly bills read every binding (D471). A claim is named by
 payment slot and gas day, and the binding whose coverage holds the day resolves

@@ -750,8 +750,10 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   the statement fields and the suggestion appear only once statements are
   chosen. A shared budget sends `swingSplit: {periodFrom, shared: true}`, and
   the section says the period is valued once and attributed to each binding by
-  its gas days. An amendment that states shares and shares the budget, or
-  neither, refuses with `gas_amendment_swing_budget`.
+  its gas days. The preview of a shared budget values the successor in it with
+  the earlier bindings' days and elections (the split read's `proposal`), so the
+  amendment can be made from that choice alone. An amendment that states shares
+  and shares the budget, or neither, refuses with `gas_amendment_swing_budget`.
 - There is one gas ticket. A single-point trade opens as the composition of one
   physical side it is: `physical-1` with its retained path, term, direction,
   quantity and basis; `cash-1`, paid by the side that receives the gas; and,

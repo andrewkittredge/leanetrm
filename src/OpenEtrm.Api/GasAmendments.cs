@@ -54,7 +54,7 @@ internal static class GasAmendments
   "gas_amendment_rights"=>"An exercise period holds gas days on both sides of the effective day. Choose an effective day that starts such a period.",
   "gas_amendment_swing_split"=>"The effective day cuts a daily quantity period limited by a per-period total or a changed-day count. State each binding's own limits for its days of that period, exactly the totals and count the right limits it with.",
   "gas_amendment_swing_budget"=>"The effective day cuts a daily quantity period limited by a per-period total or a changed-day count. Choose exactly one way to hold it: each binding's own stated limits for its days, or one budget of the right's own limits shared by the bindings. A period already shared stays shared.",
-  "gas_amendment_swing_shared"=>"One budget is shared only by a period the right's own limits still govern, and only when the new terms restate the cut swing right unchanged, under the same pricing, location and held daily quantity, on every remaining gas day of that period and no other day of its month. Otherwise state each binding's limits.",
+  "gas_amendment_swing_shared"=>"One budget is shared only by a period the right's own limits still govern, and only when the new terms restate the cut swing right unchanged, on the same physical terms of its swing source and held daily quantity, on every remaining gas day of that period and no other day of its month, with no exercise right on either binding. Otherwise state each binding's limits.",
   "gas_amendment_swing_extension"=>Extension(null),
   "gas_amendment_swing_feasibility"=>"The elections recorded for the gas days these terms keep leave no feasible completion within the limits stated for those days.",
   "gas_amendment_elected"=>"An election is recorded for a gas day or exercise period on or after the effective day. Withdraw it with the withdrawal in force by the amendment's time, or choose a later effective day.",
@@ -122,7 +122,8 @@ internal static class GasAmendments
   if(body.KeptSwingPeriod is not null||body.SharedSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
    throw new MarketDataException("gas_amendment_swing_split",Message("gas_amendment_swing_split")!);
  }
- internal static async Task Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
+ // Returns the shared period the amendment would hold a cut swing period in, when it chooses one (D504), for its preview.
+ internal static async Task<JsonElement?> Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
   if(body.AmendmentPolicy is not(Policy or RunningPolicy)||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
    string.IsNullOrWhiteSpace(body.Reason)||body.Reason.Trim().Length is <1 or >500||(body.AmendmentPolicy==RunningPolicy)!=(body.EffectiveDay is not null))
@@ -135,11 +136,12 @@ internal static class GasAmendments
    effective=day;
   }
   if(await Refusal(c,catalog,trade,binding,revision,at,ct,effective) is {} code)throw new MarketDataException(code,Message(code)??"The gas amendment is unavailable.");
-  if(effective is not {} cut){RequireNoSwingStatement(body);return;}
+  if(effective is not {} cut){RequireNoSwingStatement(body);return null;}
   if(body.SwingRights is {Length:>1})throw new MarketDataException("swing_right","Select at most one physical swing right.");
   var split=await SwingSplit(c,catalog,trade,binding,revision,at,cut,body,ct);
   if(split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refusal)
    throw new TicketFieldException(refusal.Text("code"),SplitRefusal(refusal),null,refusal.Text("field"));
+  return body.SharedSwingPeriod is null?null:split.GetProperty("proposal");
  }
  // The swing period the effective day cuts, the statements each binding owes for it, the budgets the amendment may choose for
  // it and the first refusal of that choice.
