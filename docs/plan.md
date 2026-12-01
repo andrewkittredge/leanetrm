@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D504, pending merge, lets a running amendment keep a cut swing period as one
+D506, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,
 and each binding values the period once over all its days and is attributed
@@ -234,7 +234,7 @@ position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
 imbalance cash-out, D500 carries rights whose periods the effective day does
 not cut, D503 divides a cut swing period by the limits each binding states and
-D504 may keep it as one budget the bindings share. Remaining: dividing an
+D506 may keep it as one budget the bindings share. Remaining: dividing an
 exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).

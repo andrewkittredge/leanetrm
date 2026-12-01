@@ -210,7 +210,7 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     saved = t.book(coupled('2021-01-01', '2021-02-01'))
     elect(ids(saved), 1, ('2021-01-02', '1100'), ('2021-01-03', '1100'))
     request = t.amendment(saved, '2021-01-16', '3.05')
-    # The amendment chooses stated shares or one shared budget for the cut January (D504); it names neither here.
+    # The amendment chooses stated shares or one shared budget for the cut January (D506); it names neither here.
     refused(request, 'gas_amendment_swing_budget', 'swingBudget')
     # The backend describes the cut January and suggests each binding's share of its totals by gas days; it records nothing.
     split = c.call('tickets/amend-split', request)
@@ -281,12 +281,12 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
 
 
 def shared(request, period='2021-01-01', **statements):
-    """The amendment keeps the cut period's own limits as one budget across the bindings (D504)."""
+    """The amendment keeps the cut period's own limits as one budget across the bindings (D506)."""
     return {**request, 'swingSplit': dict(periodFrom=period, shared=True, **statements)}
 
 
 def shared_checks(c, t, base, command, elect, ids, context, run_worker):
-    """D504: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
+    """D506: a January coupled by per-period totals and a changed-day count is cut at 16 January and kept as one budget
     across both bindings. The shared right is valued once over every January day, as an uncut twin is, and each binding is
     attributed the share of that value its gas days bear to January's 31, in base, up and down risk alike. Elections on
     either binding draw on the one budget."""
@@ -370,7 +370,7 @@ def shared_checks(c, t, base, command, elect, ids, context, run_worker):
     assert periods(saved, kept)[0][5] == periods(saved, successor)[0][5] == 10
     blocked_checks(c, t, base, elect, ids)
     shared_review_checks(c, t, base)
-    print(f'PASS shared swing budget (D504): a cut January refuses without a choice and with both; kept as one budget it is valued '
+    print(f'PASS shared swing budget (D506): a cut January refuses without a choice and with both; kept as one budget it is valued '
           f'once over 31 days as its uncut twin ({whole}), each binding attributed exactly its 15 or 16 of 31 days in base, up and '
           f'down risk; elections on either binding draw on the one count; a read pinned before the amendment has no shared budget',
           flush=True)
@@ -398,7 +398,7 @@ def blocked_checks(c, t, base, elect, ids):
 
 
 def shared_review_checks(c, t, base):
-    """D504 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
+    """D506 edges: a shared January cut again stays shared across three bindings; a period divided by statements is not
     shared later; a successor sharing the budget restates the right over the rest of the period; a new booking and a term
     extension refuse as for a split."""
     def refused(request, code, field=None):

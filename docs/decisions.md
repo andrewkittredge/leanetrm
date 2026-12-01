@@ -9927,7 +9927,7 @@ double central steps are a run's numerical policy, not a curve's.
 ## D503 — A running amendment divides a cut swing period by the limits each binding states
 
 Extends D457 and D500. Policy selected by the owner on 2026-11-30, with the
-successor's shape and a term's extension decided on 2026-12-01. D504 adds one
+successor's shape and a term's extension decided on 2026-12-01. D506 adds one
 budget shared by the bindings as the alternative an amendment may choose. A swing
 period coupled by a per-period total or a changed-day count that the effective
 day cuts, the delivery month or the whole term, no longer refuses a running
@@ -10028,8 +10028,79 @@ statement, and suggesting a changed-day count: the owner selected explicit
 statements. A separate override of a successor's term limits: a term right's
 own limits already apply to all its days and to nothing else. Requiring the
 successor to keep the cut right's shape: the owner allowed another shape.
+## D504 — An exportable access log
 
-## D504 — A running amendment may keep a cut swing period as one budget shared by its bindings
+Before, the Users & access page showed the latest 100 administrative account
+changes, and sign-in events were stored but not readable in the application.
+
+An access administrator (`ManageIdentities` and `ManageAccess`) can now read the
+workspace's access log for an explicit period of at most 366 days: from the
+start of a first day to the start of the day after a last day in a named time
+zone (`security.access_audit`, `GET /api/admin/audit`). Days start as the usage
+report's do, at the first occurrence of a repeated midnight, and the same
+POSIX, leap-second and local aliases are refused. It joins, in one order by
+instant, source and entry, the sign-in events of the hosted accounts that belong
+to the workspace (invitation claims, password resets, password sign-ins,
+sign-outs and suspensions, accepted or refused), the administrative account
+changes and the log's own reads: reading a period from its start is recorded
+(`security.access_log_reads`, immutable) with the reader and the period, as the
+architecture requires of audit exports. Each page holds at most 500 entries and
+names the keyset that the next page follows, so pages neither repeat nor skip.
+The page's Access log card shows the entries in the shared table, and Export CSV
+reads every page of the period and saves it with the period, its exact UTC
+bounds and each entry's exact UTC instant.
+
+Entries name people by their current names. A suspension's sign-in event names
+no one under "By": the account change that ended its sessions names the
+administrator. A sign-in attempt that names no member (an unknown login) belongs
+to no workspace and is not in any workspace's log; the operator reads it in the
+database.
+
+A read is an event, not a fact recorded twice (D238): each request for a
+period's first page is one read, so a resent request is recorded as the second
+read it was, and it changes no other record.
+
+Rejected. Offset paging: entries recorded during a read would shift later pages,
+so pages could repeat or skip; the keyset cannot. An export assembled on the
+server as a file: the shared table and its paging already read the period, and
+one read path keeps what is shown and what is saved the same. Recording every
+page read: reading on from a cursor continues one recorded read.
+
+## D505 — Access reviews
+
+Before, an administrator could see who held which role, but there was no record
+that anyone had checked it. Auditors of regulated operators ask for periodic
+access reviews: who confirmed which accounts, access and roles, and when.
+
+An access administrator (`ManageIdentities` and `ManageAccess`) can now confirm
+the workspace's current access (`security.record_access_review`,
+`POST /api/admin/reviews/record`). The request carries the members exactly as the
+administration directory listed them, an optional one-line note of at most 500
+characters and a request identity. It is recorded only if those members are the
+workspace's current members exactly, in the same order, with the same workspace
+access, roles and versions; otherwise it is refused as stale and the reviewer
+reads access again. The review (`security.access_reviews`, immutable) keeps that
+list, the reviewer, the instant and the note. The same request identity returns
+its first review (D238); the same identity with another request is a conflict.
+The review runs under the exclusive administration admission, so no account
+change interleaves with it. Users & access lists the latest 100 reviews, shows
+the accounts a selected review confirmed and exports it as CSV with its exact
+UTC instant, logins and role codes.
+
+A review names its reviewer by current name and login. It covers workspace
+accounts, their access and roles; agent grants are listed and revoked on their
+own card and are not part of a review. A review records a confirmation, not a
+decision about any account: changes are
+still made, and audited, as account changes, and the access log (D504) shows
+both.
+
+Rejected. A review the server snapshots without the reviewer's list: it could
+confirm access the reviewer never saw. Per-account approve or revoke steps in
+the review: the account editor already changes access with its own audit, and a
+second path would duplicate it. Scheduled review reminders: an operator's review
+cadence is policy, not product behavior, until a consumer needs one.
+
+## D506 — A running amendment may keep a cut swing period as one budget shared by its bindings
 
 Extends D457, D470, D500 and D503. Policy selected by the owner on 2026-12-01:
 each cut coupled period's budget is chosen by the amendment, with no default;

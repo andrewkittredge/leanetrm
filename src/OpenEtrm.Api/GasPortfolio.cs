@@ -13,7 +13,7 @@ internal sealed record GasPortfolioInput(PreviewData Data,InputFrame Frame,Marke
  ValuationPortfolio Portfolio,ImmutableArray<PortfolioPositionEvidence> Evidence,string Measure)
 {
  internal ImmutableArray<(RetainedGasInstrument Instrument,PhysicalCashState State)> ExerciseHoldings{get;init;}=[];
- // The other bindings of shared swing periods, whose Sides a held binding prices its peers' days with (D504).
+ // The other bindings of shared swing periods, whose Sides a held binding prices its peers' days with (D506).
  internal ImmutableArray<RetainedGasInstrument> SwingPeers{get;init;}=[];
 
  // Base PV qualifies the held group's price scope, publication and compatibility with recorded payments.

@@ -205,7 +205,7 @@ export async function run(actions){
 }
 
 // D503: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
-// asks how the period is held, with neither way chosen (D504); once statements are chosen it shows the period the backend
+// asks how the period is held, with neither way chosen (D506); once statements are chosen it shows the period the backend
 // describes, fills the backend's pro rata totals for review and sends the split as entered.
 async function splitAmendment(actions,trade){
  const {evaluate,set,click,check,wait,idle}=actions;
@@ -238,7 +238,7 @@ async function splitAmendment(actions,trade){
    kept:{...suggested.kept,changeCount:'3'},successor:{...suggested.successor,changeCount:'7'}})),'window.splitAmends');
 }
 
-// D504: another coupled January is amended from 16 January as one budget shared by both bindings. The ticket previews the
+// D506: another coupled January is amended from 16 January as one budget shared by both bindings. The ticket previews the
 // successor in that budget, so the amendment can be made from the shared choice alone, with no limits entered.
 async function sharedAmendment(actions,trade){
  const {command,evaluate,persona,url,click,check,wait,idle}=actions;

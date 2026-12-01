@@ -18,7 +18,7 @@ internal sealed record RetainedProgramContext(ScheduleMarketSources Sources, Cur
     internal ImmutableArray<ImmutableArray<ReportedDayQuantity>> ReportedDays { get; init; }
     internal bool CashAutomatic { get; init; }
     internal QuantityPart? EntryPart { get; init; }
-    // The prepared Side contexts of the other bindings of a shared swing period, in this market and scenario (D504).
+    // The prepared Side contexts of the other bindings of a shared swing period, in this market and scenario (D506).
     internal ImmutableArray<(SwingPeer Peer, SideValuationContext Context)> SwingPeers { get; init; } = [];
 }
 internal sealed record RetainedProgramOwner(Guid InstrumentId, DefinitionIdentity Definition, string ScheduleIdentity);

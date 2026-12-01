@@ -1,10 +1,12 @@
 # Local verification and continuous integration
 
-## Shared swing budgets across a running amendment (D504)
+## Shared swing budgets across a running amendment (D506)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
-swing split (0454, D503) and this change as migration 0455. All data is
+swing split (0454, D503), on which this change was built as migration 0455
+and D504; after master took those numbers for the access log and access reviews
+(0455, 0456, D504, D505) it was renumbered to 0457 and D506. All data is
 synthetic. These are local results, not production activation.
 
 The gas swing check books the coupled January of D503 (1 000 a day, 900 to
@@ -295,6 +297,34 @@ monthly successor whose swing source starts on the 1st of a month inside a
 term in question; the ticket's split section for a chain amendment in the
 browser; and the booking work of a stated first period near its numerical
 limits.
+## Access reviews (D505, local)
+
+Verified on 1 December 2026 in the same container as the access log below, on
+master `1e1546c` with the access log as migration 0455 and access reviews as 0456,
+with synthetic accounts only. The hosted run includes the access log's checks.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --hosted-check` | Passed, 138 printed checks with migration 0456, including a review recording exactly the confirmed accounts, access and roles once per request identity, a conflicting reuse of the identity, listing and reading reviews, refusals of a stale or altered member list, a renamed account, malformed notes and requests (control characters, over 500 characters, NUL, a lone surrogate, an out-of-range number, extra or missing fields) and 403 for a member without access administration |
+| Frontend checks (`web/tests/access-review.test.mjs`, `web/tests/admin-view-browser.test.mjs`, `web/tests/access-log.test.mjs`) | 16 passed, including the browser check that a confirmation sends exactly the members read |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | Passed on the rebased branch |
+
+Not run here: the full frontend suite after the final change, the hosted browser
+suite and the full CI groups.
+
+## Access log (D504, local)
+
+Verified on 1 December 2026 in a Linux x86-64 container with .NET SDK 10.0.115
+(the container's available SDK; the repository pins 10.0.402), Node 22 and stock
+PostgreSQL 19.0, with synthetic accounts only.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --hosted-check` | Passed, 136 printed checks, run on the earlier master `9c56549` where this migration was numbered 0454, including the access log's refused and accepted password sign-ins and sign-outs in order, 403 for a member without access administration, paging 620 added entries whole across 500-entry pages, recorded period reads, refusals of unknown, POSIX and NUL zones, reversed, overlong and malformed ranges and partial or malformed cursors, a repeated local midnight (America/Havana, 1 November 2026) starting the day at its first occurrence, and a principal's sign-ins kept to its hosted account's workspace |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed |
+| Frontend build and checks (`npm test --prefix web`) | 2,693 passed, 11 failed. Ten are the deal-ticket day-quantity browser checks that fail the same way on unmodified master in this container; one could not overwrite a screenshot an earlier run left in `/tmp` under another account |
+
+Not run here: the hosted browser suite and the full CI groups.
 
 ## Curve shock defaults (D502, local)
 

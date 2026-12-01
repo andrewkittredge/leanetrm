@@ -16,7 +16,7 @@ public sealed record TicketAmendRequest([property:JsonRequired]FuturesReadReques
 
 // The limits each binding states for its own days of the swing period an effective day cuts (D503), as the person entered
 // them: the kept binding's from the period's first day, and the successor's for its first period. Shared chooses instead to
-// keep the right's own limits for that period as one budget across the bindings (D504).
+// keep the right's own limits for that period as one budget across the bindings (D506).
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TicketSwingSplit([property:JsonRequired]string PeriodFrom,TicketSwingShare? Kept,TicketSwingShare? Successor,bool? Shared=null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -115,14 +115,14 @@ internal static class GasAmendments
    "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
   return await q.ExecuteScalarAsync(ct) is true;
  }
- // A swing period's stated limits (D503) and a shared budget (D504) belong to a running amendment that cuts it: a new
+ // A swing period's stated limits (D503) and a shared budget (D506) belong to a running amendment that cuts it: a new
  // trade's booking or preview and a whole replacement refuse them.
  internal static void RequireNoSwingStatement(GasCompositionRequest body)
  {
   if(body.KeptSwingPeriod is not null||body.SharedSwingPeriod is not null||body.SwingRights?.Any(r=>r.FirstPeriod is not null)==true)
    throw new MarketDataException("gas_amendment_swing_split",Message("gas_amendment_swing_split")!);
  }
- // Returns the shared period the amendment would hold a cut swing period in, when it chooses one (D504), for its preview.
+ // Returns the shared period the amendment would hold a cut swing period in, when it chooses one (D506), for its preview.
  internal static async Task<JsonElement?> Require(NpgsqlConnection c,Guid catalog,GasCompositionRequest body,DateTimeOffset at,CancellationToken ct)
  {
   if(body.AmendmentPolicy is not(Policy or RunningPolicy)||body.TradeId is not {} trade||body.BindingId is not {} binding||body.ExpectedRevision is not {} revision||
@@ -174,7 +174,7 @@ internal static class GasAmendments
   // A refused extension of a cut term belongs to the split itself; a statement still missing is what the fields ask for.
   var refusal=split.GetProperty("refusal") is {ValueKind:JsonValueKind.Object} refused&&refused.Text("code")=="gas_amendment_swing_extension"
    ?new{code=refused.Text("code"),message=SplitRefusal(refused)}:null;
-  // The budgets the amendment may choose for the cut period (D504): it chooses one, and none is selected for it.
+  // The budgets the amendment may choose for the cut period (D506): it chooses one, and none is selected for it.
   var budgets=split.GetProperty("budgets").EnumerateArray().Select(b=>b.GetString()!).ToArray();
   if(cut.ValueKind!=JsonValueKind.Object)return new{cut=(object?)null,kept=Array.Empty<string>(),successor=Array.Empty<string>(),budgets,suggestion=(object?)null,withheld=(string?)null,refusal};
   var fields=split.GetProperty("fields");

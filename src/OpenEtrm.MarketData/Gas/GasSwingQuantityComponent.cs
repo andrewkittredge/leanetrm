@@ -9,7 +9,7 @@ public sealed record GasSwingQuantityComponent(string Side, ImmutableArray<strin
     ExactDecimal DailyMinimum, ExactDecimal DailyMaximum, ExactDecimal Step, string Period, ExactDecimal? Lower,
     ExactDecimal? Upper, string? TotalBasis, int? ChangeCount, string? CountRule, string PlanRule, string DeadlineRule, int LeadHours)
 {
-    // A successor's own limits for its first period (D503), or that period held in a budget shared with earlier bindings (D504).
+    // A successor's own limits for its first period (D503), or that period held in a budget shared with earlier bindings (D506).
     public (ExactDecimal? Lower, ExactDecimal? Upper, int? ChangeCount)? FirstPeriod { get; init; }
     public bool FirstShared { get; init; }
 

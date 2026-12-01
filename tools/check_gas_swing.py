@@ -141,7 +141,7 @@ def run_checks(url, query, manifest, period_prior, run_worker, browse=None, *, c
         error = client.call('gas/composition/book',invalid,expected=422)
         assert (error.get('code'),error.get('side'),error.get('field'))==('gas_composition_input',source['code'],'delivery_point'),error
         staged_booking(query,manifest,body,invalid,'gas_composition_input',fields=dict(side=source['code'],field='delivery_point'))
-    # D503 and D504: a cut swing period's statement or shared budget belongs to a running amendment; the native writer refuses
+    # D503 and D506: a cut swing period's statement or shared budget belongs to a running amendment; the native writer refuses
     # either on a new booking.
     for key,stated,field in (('swingRights',[{**right,'firstPeriod':dict(totalMinimum='2900',totalMaximum='3100')}],'firstPeriod'),
                              ('keptSwingPeriod',dict(periodFrom='2021-01-31',totalMinimum='1'),'keptSwingPeriod'),

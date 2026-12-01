@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D504, pending merge, lets a running gas amendment keep a cut swing period as one
+D506, pending merge, lets a running gas amendment keep a cut swing period as one
 budget shared by the trade's bindings. Each binding is still a position, but a
 binding that shares a period values it once over every binding's days, each day
 priced by its own binding's Sides in the same scenario, and is attributed the
@@ -2953,7 +2953,8 @@ default administrator passwords or production authentication fallbacks. Identity
 federation/MFA and credential recovery require a separately tested integration.
 
 Audit access is itself authorized. Protect audit integrity from ordinary users;
-record exports and administrative changes. Retain public action explanations and
+record exports and administrative changes (the access log records each period
+read, D504). Retain public action explanations and
 tool evidence as appropriate, not secrets or private model reasoning. Define
 retention and redaction policies for prompts, tool payloads and provider logs.
 
