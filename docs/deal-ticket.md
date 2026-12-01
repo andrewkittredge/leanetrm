@@ -719,6 +719,16 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   amendments. The main-window Blotter opens this mode through Amend and follows
   the saved revision; pending requests retain Check/Retry even when metadata
   cannot load. Other trade windows inspect gas read-only.
+- Under `running_gas_composition_forward_v1` the same operations take an
+  `effectiveDay` and state the terms from it ([running amendments](physical-gas-side.md#running-amendments-d470)).
+  When that day cuts a swing period coupled by a per-period total or a
+  changed-day count, they also take `swingSplit`: the period's first day and the
+  kept binding's and the successor's own totals and changed-day count, as typed
+  (D500). `amend-split` takes the same request and returns the cut period (its
+  held days, the days kept and the limits in force), the statements each
+  binding owes and, for per-period totals, a pro rata suggestion by gas days for
+  review; it records nothing. The amendment section shows the period, a field
+  for each statement and a button that fills the suggested totals.
 - There is one gas ticket. A single-point trade opens as the composition of one
   physical side it is: `physical-1` with its retained path, term, direction,
   quantity and basis; `cash-1`, paid by the side that receives the gas; and,

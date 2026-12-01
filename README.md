@@ -502,8 +502,9 @@ inventory but are not yet claims about master or the hosted release.
 - **Gas rights across running amendments:** daily exercise and daily-only swing
   rights carry; each binding keeps and values its own groups and swing days with
   their elections. An election from the effective day onward refuses until its
-  withdrawal is in force, and an exercise group or coupled swing period the
-  effective day would cut still refuses. Stacked on #420. See
+  withdrawal is in force, and an exercise group the effective day would cut
+  still refuses; a cut coupled swing period is divided as in the next entry.
+  Stacked on #420. See
   [gas contracts](docs/physical-gas-side.md) and
   [#425](https://github.com/zerodrift/leanetrm/pull/425).
 - **Swing periods cut by running amendments:** a swing month or term coupled by
