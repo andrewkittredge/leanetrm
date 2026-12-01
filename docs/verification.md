@@ -51,7 +51,22 @@ With 15 500 to 16 200 and 6 changes it is made as revision 3: the kept binding
 keeps 14 000 to 16 500 and 3 changes for 1 to 15 January, and the new successor
 has its own limits for 16 to 31 January. From 20 January the read cuts that
 successor's January from 16 January, 4 of its 16 days kept, under its stated
-15 500 to 16 200 and 6 changes. For a January of 31 000 to 31 100 the read
+15 500 to 16 200 and 6 changes.
+
+Across a chain of amendments the statements follow the period. When the first
+successor drops the right, or carries it on a source starting 25 January with
+its own first period stated, an amendment from 20 January asks only for the new
+successor's first period, withholds any suggestion as `period_already_cut`,
+refuses without it on `firstPeriod`, and with 11 500 to 12 500 and 5 changes is
+booked as revision 3 beside the kept 14 000 to 16 500. From 10 January, before
+the first cut, the kept binding is cut again: the read counts 9 of January's
+31 days kept from 1 January, withholds the suggestion as `stated_share`, refuses
+without the successor's statement, and books 8 800 to 9 300 and 3 changes for 1
+to 9 January and 21 500 to 22 500 and 7 for 10 to 31 January. From 20 January
+inside the first successor, its 16 to 19 January share of 3 800 to 4 200 and 2
+changes and the new successor's 11 500 to 12 500 and 5 are booked. A whole
+replacement's preview carrying a statement refuses with
+`gas_amendment_swing_split`. For a January of 31 000 to 31 100 the read
 withholds both pro rata pairs and names them in `belowStep`. Previews of a new
 trade carrying a first-period or kept statement refuse with
 `gas_amendment_swing_split`, and the native booking writer refuses either on a
@@ -86,6 +101,11 @@ evaluated its swing occurrences without its coverage ("Every cash day requires
 its retained physical gas day"); and the booking work's old signature was gone
 under the upgrade check's callers. After the second review the API check failed
 where an amendment from the same day as an earlier cut found no cut period.
+After the third review each new check was run on its own against the previous
+commit: the dropped-right and late-source chains found no cut period, the
+earlier-day and inside-successor reads lacked the period and reason fields, and
+the replacement preview was priced. Against the commit before the second
+review, a new trade's preview with a first-period statement was priced.
 
 | Check | Result |
 | --- | --- |
@@ -96,17 +116,21 @@ where an amendment from the same day as an earlier cut found no cut period.
 | `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
 | `tools/check_all.py --group frontend` | 2,672 of 2,682 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-These ran on `b9b746e0`; master's merge after it changed only this file. Before
-the second review, on `c72e8038`, the exercise (110), imbalance (109), billing
-(150) and deal-ticket (100) checks passed, and `--gas-swing-workload-check`
-passed its 94 checks, including the booking work's structural fixtures, before
-its 365-day point job stopped at the 60-second worker limit (`risk_timeout`,
-60.386 s); the rights tree without this change stopped the same way (60.556 s).
-The documented 50-second measurement was taken on a 14-processor machine.
+The swing checks ran on `aa38fb0e`; the other checks on `ccd91495`, which differs
+only in that check's period day. Before the second review, on `c72e8038`, the
+exercise (110), imbalance (109), billing (150) and deal-ticket (100) checks
+passed, and `--gas-swing-workload-check` passed its 94 checks, including the
+booking work's structural fixtures, before its 365-day point job stopped at the
+60-second worker limit (`risk_timeout`, 60.386 s); the rights tree without this
+change stopped the same way (60.556 s). The documented 50-second measurement
+was taken on a 14-processor machine.
 
-Not exercised: a second amendment that cuts an already stated period again, a read at a knowledge cutoff before
-the amendment (which resolves the earlier head and so no statement), and the
-booking work of a stated first period near its numerical limits.
+Not exercised: elections recorded on a binding whose stated share a later
+amendment cuts again (the chains above book without elections there); a read at
+a knowledge cutoff before an amendment (which resolves the earlier head and so
+no statement); a term right cut a second time; the ticket's split section for a
+chain amendment in the browser; and the booking work of a stated first period
+near its numerical limits.
 
 ## Rights across a running amendment (D500)
 
