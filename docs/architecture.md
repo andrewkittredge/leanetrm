@@ -19,6 +19,12 @@ owned booked schedules and the existing accounting-policy boundary remain in for
 
 ## Decision and contract record
 
+D499 adds [bounded retained risk reports](risk-engine.md#large-retained-reports-d499).
+Queued calculations publish immutable, owner-authorized chunks under the same
+attempt and lease, with exact hashes and atomic completion. Clients reconstruct
+the complete report before displaying financial results. Direct-result and
+numerical work limits remain unchanged.
+
 D495 separates futures ticket choices from portfolio valuation and permits at
 most two prepared gas or swap calculations within one admitted Blotter stage.
 Database reads and publication remain sequential. Gas Blotter uses the same

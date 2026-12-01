@@ -144,8 +144,7 @@ public sealed partial class PortfolioRiskPreview
             matrix=MonteCarloMatrix(values)},RiskJobs.Json);
         if(hybrid is not null)report["monteCarlo"]!.AsObject()["hybrid"]=hybrid.Report;
         if(analysis is not null)report["monteCarlo"]!.AsObject()["analysis"]=analysis.Report;
-        if(System.Text.Encoding.UTF8.GetByteCount(report.ToJsonString(RiskJobs.Json))>30_000_000)
-            throw new MarketDataException("risk_result_limit","Reduce the simulation count or scope: the complete report exceeds 30 MB.");
+        if(!prepared.RetainedReport)RiskReportEncoding.RequireSize(report,30_000_000,ct);
         ct.ThrowIfCancellationRequested();return report;
     }
 }
