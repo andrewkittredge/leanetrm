@@ -34,6 +34,22 @@ public sealed record SwingQuantityRight(
     internal bool HasTotal => Lower.HasValue || Upper.HasValue;
 
     internal SignedRatio IndexOf(SignedRatio aboveMinimum) => aboveMinimum * new SignedRatio(Step.Denominator, Step.Numerator);
+    internal int PeriodOf(DateOnly day) => Period == Term ? 0 : day.Year * 12 + day.Month;
+
+    // Daily limits leave each day separate. A total or a changed-day count couples a period's days, so a coverage that
+    // holds part of such a period cuts the right.
+    internal bool Cuts(DeliveryDayCoverage coverage) => (HasTotal || ChangeCount.HasValue) && Days.GroupBy(day => PeriodOf(day.Day))
+        .Any(period => coverage.Cuts(period.First().Day, period.Last().Day.AddDays(1)));
+
+    // The days a binding governs (D500): those its coverage holds, or none of the right when it holds none of its days. A
+    // cut coupled period refuses.
+    public SwingQuantityRight? Governed(DeliveryDayCoverage? coverage)
+    {
+        if (coverage is null) return this;
+        if (Cuts(coverage)) throw DeliveryDayCoverage.CutRight();
+        ImmutableArray<SwingDay> governed = [..Days.Where(day => coverage.Contains(day.Day))];
+        return governed.IsEmpty ? null : this with { Days = governed };
+    }
 }
 
 public sealed record SwingQuantityDay(SwingDay Day, SwingElection? CommercialRevision, SignedRatio? QuantityRatio)
@@ -82,7 +98,7 @@ public static partial class SwingFeasibility
                 throw InvalidElection("The swing election lies outside the retained daily range.");
             return ratio;
         });
-        var periods = right.Days.GroupBy(d => right.Period == SwingQuantityRight.Term ? 0 : d.Day.Year * 12 + d.Day.Month);
+        var periods = right.Days.GroupBy(d => right.PeriodOf(d.Day));
         return [..periods.Select(period => ResolvePeriod(right, [..period.Select(day => facts.TryGetValue(day.Day, out var fact)
             ? new SwingQuantityDay(day, fact.Revision, fact.Quantity) : new(day, null, null))], assessmentAt, new(reference.NumeratorValue, reference.DenominatorValue)))];
     }

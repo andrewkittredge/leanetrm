@@ -1,5 +1,90 @@
 # Local verification and continuous integration
 
+## Rights across a running amendment (D500)
+
+Run on 30 November 2026 in a Linux container limited to four processors, with
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445, 0446
+and 0450. All data is synthetic. These are local results, not
+production activation.
+
+The gas swing check books a January trade of 1 000 a day with a daily-only
+right between 900 and 1 100 and a payment at 3, elects 1 050 for 2 and
+20 January, and amends it at the 18 December frame from 16 January at 3.05.
+The ticket offers the amendment from a gas day despite the election. The
+20 January election refuses with `gas_amendment_elected`; once its withdrawal
+is in force the amendment is made, the withdrawal staying with the kept
+binding. On other trades an election, or its withdrawal, recorded to take
+effect only after the amendment's instant still refuses. The kept binding then accepts an election
+for 3 January and refuses one for 20 January on `day`; the successor accepts
+one for 21 January. Each binding is worth exactly a separately booked twin with
+the same terms and elections over only its days: 1 645 for 1 to 15 January and
+870 for 16 to 31 January. A risk job values each binding at its twin's base,
+up and down values. The kept binding's ticket lists only 1 to 15 January and
+their one period; preparing an election for 20 January refuses on `firstDay`,
+and one for 4 January is recorded. After a second amendment from 10 January
+drops the successor, its recorded 21 January command, retried, returns its
+first outcome. A trade whose right has a monthly total refuses the first
+amendment's day with `gas_amendment_rights`. A trade whose swing right is on a
+second physical side starting 16 January is amended from that day: its kept
+binding governs none of the right's days, has no swing action and is worth its
+plain twin, 1 500, in base, up and down risk.
+
+The gas exercise check books a daily physical right over 13 to 15 January.
+An exercised 15 January instruction refuses an amendment from 14 January until
+its withdrawal is in force; one recorded to take effect later refuses too. Afterwards the kept binding instructs 13 January and refuses
+14 January, the successor instructs 14 and 15 January, the ticket lists only
+the kept binding's group, and each binding is worth its twin: 2 000 and 1 000.
+A delivery-month group over 13 to 15 January refuses an amendment from
+14 January with `gas_amendment_rights`; a trade with monthly groups on each
+side of 1 February is amended from that day. An instruction left on the
+instrument a whole replacement retired does not refuse a later running
+amendment.
+
+Managed checks value complementary coverages of one instrument: for daily-only
+and monthly changed-day-count swing rights cut between their periods, and for
+daily exercise groups with exercised, abandoned and undecided days, the parts
+add up exactly to the uncut value, measure by measure. At volatilities of 0.4
+and 0.3, twenty days before the first deadline, a kept binding equals its
+separately built twin exactly, and the parts of the cut right are within the
+documented rounding of the whole (1.5e-15; here equal). A coverage that cuts a
+monthly group, a monthly count or a term total refuses with
+`physical_lifecycle_coverage`; one holding none of a swing right's days values
+none of it. Narrowing the valuation refusal alone, without restricting the
+rights to the binding's days, double counts the swing right and fails to find
+the exercise payment rows outside the coverage.
+
+Without the change, the new checks fail where the amendment refuses every trade
+with a right (`gas_amendment_rights`). Before the review fixes, the swing check
+failed where a withdrawal not yet in force lifted the refusal, the exercise
+check where an instruction on a retired instrument refused, and the managed
+check where a binding governing no swing day refused valuation. After those
+fixes an election recorded to take effect after the amendment's instant still
+passed the refusal; the swing and exercise checks failed there until the
+refusal required the latest revision to be a withdrawal in force. A retry after
+its binding was dropped returns its first outcome with the replay path
+unchanged: the native writer checks a replayed receipt under the knowledge
+cutoff it was recorded at, where its binding is the head's.
+
+| Check | Result |
+| --- | --- |
+| `tools/run_preview.py --check --gas-swing-check` | Passed, 183 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 109 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 114 printed checks |
+| `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
+| `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
+| `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
+
+The repository, amendments, swing, exercise and managed checks ran again on master `d85eb06f` (which added migrations 0448 and 0449 and decision D499) with this change as migration 0450 and decision D500. The other rows ran on master `f9ccdc32` with the same migration and decision numbers.
+
+Not exercised: an undecided exercise group on an amended trade through the API
+(the managed check values one); an exercise occurrence missing its lifecycle row
+inside a binding's coverage, which refuses and cannot be produced through the
+booking operations; and the ticket's swing and exercise screens in a browser.
+
 ## Large retained risk reports and infrastructure views (D499)
 
 Checked on 30 November 2026 using isolated test installations. These checks
@@ -263,7 +348,7 @@ passed all twenty registered verification groups on PostgreSQL 19.0 for
 `ecac5a38fd48c01bb938a12a22a060e366400a0e`, including the exchange and lifecycle
 browser suites. This does not add missing test cases or qualify every financial
 workflow. The [hosted baseline](hosted-pilot.md#verified-release-baseline) records
-deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497 and D498 checks below qualify committed capability
+deployment evidence; the newer D470–D472, D475 to D477, D480, D481, D483, D486, D490, D497, D498 and D500 checks below qualify committed capability
 that was not yet deployed there.
 
 ## Commission reporting integration (D494 and D496)

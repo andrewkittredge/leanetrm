@@ -496,6 +496,19 @@ statement reconciliation and financial-accounting work for each.
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
+## Pending merge
+
+Open PR scope checked on **2026-12-01**. These features are not yet claims about
+master or the hosted release.
+
+- **Gas rights across running amendments:** daily exercise and daily-only swing
+  rights carry; each binding keeps and values its own groups and swing days with
+  their elections. An election from the effective day onward refuses until its
+  withdrawal is in force, and an exercise group or coupled swing period the
+  effective day would cut still refuses. See
+  [gas contracts](docs/physical-gas-side.md) and
+  [#425](https://github.com/zerodrift/leanetrm/pull/425).
+
 ## In progress
 
 Development status as of **2026-11-30**; these workstreams are separate from the

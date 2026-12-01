@@ -173,7 +173,7 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                         throw PhysicalDeliveryQuantities.Invalid("Each reported quantity entry requires exactly its source's days and compatible delivery states.");
                 }
             }
-            var rights = retained.Rights;
+            ImmutableArray<ExerciseRight> rights = [..retained.Rights.Select(right => right.Governed(state.Coverage))];
             var decisions = rights.IsEmpty && state.Elections.IsEmpty ? null :
                 ExerciseDecisions.Resolve(rights, retained.Members, state, context.Snapshot, context.UnitEvaluation.CalculationAt);
             var cashAutomaticSlots = rights.Where(r => r.Settlement == ExerciseSettlement.CashAutomatic)
@@ -193,7 +193,7 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
                 var exercises = new List<RetainedExerciseValuation>(rights.Length);
                 foreach (var right in rights)
                 {
-                    var exercise = new RetainedExerciseValuation(right, decisions);
+                    var exercise = new RetainedExerciseValuation(right, decisions, state.Coverage);
                     var allExercised = right.Groups.All(group => decisions.Outcome(right, group) == ExerciseElection.Exercised);
                     var parent = allExercised ? context : context.ExercisedOccurrences();
                     foreach (var slot in right.Slots)
@@ -210,9 +210,9 @@ internal class RetainedInstrumentSchedule<TMember> : InstrumentSchedule where TM
             var entryDays = hasQuantityTerms || !rights.IsEmpty || retained.HasSwing ? EntryQuantities.ForMembers(retained.Members, state,
                 decisions is null ? null : decisions.Counted, rights) : default;
             SwingQuantityRightValue? quantitySwing = null;
-            if (retained.QuantityRight is {} terms)
+            if (retained.QuantityRight is {} terms &&
+                RetainedSwingQuantityValuation.Governing(terms, state, context.UnitEvaluation.CalculationAt) is {} swing)
             {
-                var swing = new RetainedSwingQuantityValuation(terms, state, context.UnitEvaluation.CalculationAt);
                 var parcels = swing.Entries(entryDays, counterfactual: true);
                 var curve = retained.Sides[terms.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
                 quantitySwing = swing.Evaluate(context, retained.Currency, retained.SwingPricingBindings.Single(), retained.Marks, curve,

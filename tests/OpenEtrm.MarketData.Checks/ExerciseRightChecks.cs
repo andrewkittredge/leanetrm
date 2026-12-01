@@ -39,6 +39,7 @@ internal static class ExerciseRightChecks
         Check("a published payment survives contract expiry and negative effective prices refuse", PublishedPaymentScope);
         Check("ordinary entries and exercise groups partition exact risk and survive unit reuse", GroupPartition);
         Check("recorded elections select each day's ordinary or contingent obligation", RecordedElections);
+        Check("a binding values the exercise groups it governs and complementary bindings add up to the whole", GovernedGroups);
         Check("exercised days use selected quantity and exact payment share", ElectedQuantities);
         Check("a whole-term payment accrues and pays only the exercised day", ElectedAccrual);
         Check("election effective time bounds the undecided value and the frozen clock", ElectionTiming);
@@ -215,10 +216,10 @@ internal static class ExerciseRightChecks
         Reject("physical_lifecycle_quantity", () => f.Direct(unbound));
         Reject("physical_lifecycle_quantity", () => f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
             f.State.BindingId, f.State.Quantity, f.State.BookId, [], PhysicalCashState.Policy)));
-        // A right's periods cross a cut: a binding cannot govern part of an instrument that has one.
-        Reject("physical_lifecycle_coverage", () => f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
+        // A coverage that holds every group whole leaves the right as booked (D500); one that cuts a group refuses (GovernedGroups).
+        f.Instrument.ValidateValuationState(new PhysicalCashState(f.State.TradeId,
             f.State.BindingId, f.State.Quantity, f.State.BookId, f.State.Payments, PhysicalCashState.Policy, f.State.OwnerDays, f.State.Elections,
-            coverage: new(new(2000, 1, 1), new(2100, 1, 1)))));
+            coverage: new(new(2000, 1, 1), new(2100, 1, 1))));
         var spread = new GroupFixture(index: true);
         Reject("exercise_marks", () => spread.Direct(spread.WithMarks(spread.Marks with { Correlations = [] })));
         Reject("exercise_determination", () => TradeValue(f.Prepare(at: f.ExerciseAt).Risk));
@@ -399,6 +400,43 @@ internal static class ExerciseRightChecks
             position.ExerciseGroups.Single().Value != groups[2].Counted ||
             position.Entries.Select(e => e.Value.Ratio).SequenceEqual([R("31000"), R("-30000")]) is false)
             throw new Exception("Only the undecided model value is added to the two exercised Side entry contributions.");
+    }
+
+    // D500: a binding values the exercise groups its coverage holds, with the elections of those groups. A coverage that
+    // cuts a group refuses: one decision covers all its days.
+    private static void GovernedGroups()
+    {
+        PhysicalCashState Held(GroupFixture f, ImmutableArray<ExerciseElection> elections, DeliveryDayCoverage? coverage) =>
+            new(f.State.TradeId, f.State.BindingId, f.State.Quantity, f.State.BookId, [], PhysicalCashState.Policy,
+                f.State.OwnerDays, elections, coverage: coverage);
+        (ExactMoney Trade, ExactMoney Lifecycle, ImmutableArray<ExerciseGroupValue> Groups) Value(GroupFixture f,
+            ImmutableArray<ExerciseElection> elections, DeliveryDayCoverage? coverage, DateTimeOffset at)
+        {
+            var (risk, context, value) = EvaluateElections(f, Held(f, elections, coverage), at);
+            return (TradeValue(risk), f.Instrument.EvaluateLifecycle(context).Total, value.Groups);
+        }
+        var daily = new GroupFixture(3, dailyPoint: true);
+        var at = daily.ExerciseAt.AddDays(-28);
+        var groups = daily.Instrument.Rights.Single().Groups;
+        // The first day is exercised, the second abandoned and the third undecided; the cut falls after the first day.
+        ImmutableArray<ExerciseElection> elections = [Election(daily, 0, "exercised", at), Election(daily, 1, "abandoned", at)];
+        var whole = Value(daily, elections, null, at);
+        var kept = Value(daily, elections, new(groups[0].From, groups[1].From), at);
+        var successor = Value(daily, elections, new(groups[1].From, groups[2].To), at);
+        if (kept.Trade.Add(successor.Trade) != whole.Trade || kept.Lifecycle.Add(successor.Lifecycle) != whole.Lifecycle ||
+            !kept.Groups.Select(g => (g.From, g.State)).SequenceEqual([(groups[0].From, "exercised")]) ||
+            !successor.Groups.Select(g => (g.From, g.State)).SequenceEqual([(groups[1].From, "abandoned"), (groups[2].From, "undecided")]) ||
+            !kept.Groups.Concat(successor.Groups).SequenceEqual(whole.Groups))
+            throw new Exception("Each binding values its own groups once; together they are worth the uncut right.");
+        var monthly = new GroupFixture(30, monthly: true);
+        var month = monthly.Instrument.Rights.Single().Groups.Single();
+        ExactMoney Monthly(DeliveryDayCoverage? coverage) =>
+            TradeValue(monthly.Market.Prepare(monthly.Instrument, Held(monthly, [], coverage), monthly.ExerciseAt.AddDays(-30), "3.20").Prepared);
+        if (Monthly(new(month.From, month.To)) != Monthly(null))
+            throw new Exception("A coverage that holds the whole group values it as the uncut right.");
+        try { Monthly(new(month.From, month.From.AddDays(10))); }
+        catch (MarketDataException e) when (e.Code == "physical_lifecycle_coverage") { return; }
+        throw new Exception("Expected physical_lifecycle_coverage for a cut monthly group.");
     }
 
     private static void ElectedQuantities()

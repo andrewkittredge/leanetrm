@@ -21,18 +21,26 @@ internal sealed class RetainedSwingQuantityValuation
     internal DateTimeOffset? NextDeadline => days.Where(d => d.Election is null && d.Day.ExerciseAt > periods[0].AssessmentAt)
         .Select(d => (DateTimeOffset?)d.Day.ExerciseAt).FirstOrDefault();
 
-    internal RetainedSwingQuantityValuation(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at)
+    // A binding values the days its coverage holds, with their elections, and holds nothing of a right whose days it does not
+    // govern (D500). Its entries still state every other source day's contract quantity, which fixes the share of a payment
+    // over days on both sides of the coverage.
+    internal static RetainedSwingQuantityValuation? Governing(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at) =>
+        right.Governed(held.Coverage) is {} governed ? new(governed, held, at) : null;
+
+    private RetainedSwingQuantityValuation(SwingQuantityRight right, PhysicalCashState held, DateTimeOffset at)
     {
+        var coverage = held.Coverage;
         this.right = right;
         if (held.NextSwingElectionEffectiveAt <= at)
             throw new MarketDataException("valuation_time_coverage", "Refresh swing election facts at the selected valuation instant.");
-        var owner = held.OwnerDays.Where(d => d.Slot == right.PhysicalSlot).ToDictionary(d => d.Day);
+        var sourceDays = held.OwnerDays.Where(d => d.Slot == right.PhysicalSlot).ToArray();
+        var owner = sourceDays.Where(d => coverage?.Contains(d.Day) != false).ToDictionary(d => d.Day);
         if (owner.Count != right.Days.Length || right.Days.Any(day => !owner.ContainsKey(day.Day)))
             throw PhysicalDeliveryQuantities.Invalid("Swing requires its complete physical source calendar.");
         reference = owner[right.Days[0].Day].Contract;
         if (owner.Values.Any(day => day.Contract != reference))
             throw PhysicalDeliveryQuantities.Invalid("Swing requires a constant retained reference-day quantity.");
-        periods = SwingFeasibility.Resolve(right, reference, held.SwingElections, at);
+        periods = SwingFeasibility.Resolve(right, reference, [..held.SwingElections.Where(e => coverage?.Contains(e.Day) != false)], at);
         var open = ImmutableArray.CreateBuilder<SwingDay>();
         var marked = ImmutableHashSet.CreateBuilder<SwingDay>();
         var display = ImmutableArray.CreateBuilder<SwingQuantityDayValue>();
@@ -65,9 +73,17 @@ internal sealed class RetainedSwingQuantityValuation
                 parcels.Add(new(day.Day, period.Reference, parcel, parcel, "swing_reference", []));
             }
         }
+        foreach (var day in sourceDays.Where(d => !owner.ContainsKey(d.Day)))
+        {
+            // Another binding's day: its contract quantity only, nothing taken.
+            var outside = new EntryDayQuantity(day.Day, new(day.Contract.NumeratorValue, day.Contract.DenominatorValue), SignedRatio.Zero,
+                SignedRatio.Zero, PhysicalLifecycle.ContractQuantity, []);
+            counted.Add(outside);
+            parcels.Add(outside);
+        }
         days = display.ToImmutable();
-        ordinary = counted.ToImmutable();
-        hypothetical = parcels.ToImmutable();
+        ordinary = [..counted.OrderBy(d => d.Day)];
+        hypothetical = [..parcels.OrderBy(d => d.Day)];
         Pending = open.ToImmutable();
         MarkedDays = marked.ToImmutable();
     }

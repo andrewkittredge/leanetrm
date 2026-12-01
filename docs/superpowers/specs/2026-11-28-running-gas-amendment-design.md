@@ -3,7 +3,8 @@
 Status: the first increment is built under D470, the second under D471, the
 third under D472, recorded payments across bindings under D475 and D476, and
 lifecycle billing across bindings under D477, delivery operations on an
-amended trade under D480, and amending a trade with operations under D481. It
+amended trade under D480, amending a trade with operations under D481, and
+amending a trade with exercise or daily quantity rights under D500. It
 specifies Slice 4 of
 [amending a running trade](2026-11-20-running-trade-amendment-design.md). The
 owner selected the two policies under [Selected policies](#selected-policies);
@@ -122,7 +123,8 @@ Each is a structured refusal that changes nothing.
 | `gas_amendment_recorded` | A quantity is recorded for a gas day on or after the effective day |
 | `gas_amendment_billed` | A cash determination exists for a gas day on or after the effective day (D471; the first increment refused any determination or bill) |
 | `gas_amendment_operational` | The trade has service accounts, delivery operations, facility links or transport allocations |
-| `gas_amendment_rights` | A retained instrument has an exercise or a daily quantity right |
+| `gas_amendment_rights` | An exercise group, or a swing period coupled by a total or a changed-day count, holds days on both sides of the effective day (D500; the first increment refused any right) |
+| `gas_amendment_elected` | An election is recorded on an instrument the trade still holds for a swing day on or after the effective day, or for an exercise group holding one, and no withdrawal of it is in force at the amendment's instant (D500) |
 | `gas_amendment_cashout_basis` | The stated terms carry a cash-out on a side still running at the effective day with another statement basis (D497) |
 | `gas_amendment_charge` | The effective day falls inside a row of a retained charge (D491; the first increment refused a day inside the charge's whole period) |
 | `gas_amendment_charge_clock` | A retained charge the effective day cuts is clocked on a physical side that has ended by that day (D491) |
@@ -319,8 +321,9 @@ pool still refuses with `gas_operations_pool_continuity`.
 
 ## Not included
 
-- Amending a trade that already has rights. It is a named refusal and a later
-  increment. A cash-out carries across an amendment (D497).
+- Dividing an exercise group, or a swing total or changed-day count, at the
+  effective day. Rights whose periods the effective day does not cut carry
+  across an amendment (D500), as a cash-out does (D497).
 - Restating a started day, a termination, and a change of book alone without
   a new instrument.
 - A profit and loss column for the impact of amendments.

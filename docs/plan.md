@@ -1,5 +1,13 @@
 # Delivery plan and acceptance criteria
 
+D500 carries exercise and daily quantity rights across a running amendment.
+Each binding keeps the exercise groups and swing days it governs, with their
+elections, and is valued over them. An exercise group or a swing period coupled
+by a total or a changed-day count that the effective day would cut still
+refuses, as does an election that has not been withdrawn from the days the new
+terms take over. Remaining: dividing a coupled swing period at the effective
+day, with each part stated explicitly.
+
 ## Front-to-back coverage work
 
 The intended product is an open source, multi-currency ETRM across power, gas,
@@ -110,8 +118,8 @@ D491 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
 again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
-refuses them by name. D497 carries the imbalance cash-out across the amendment. Remaining: exercise
-and swing rights.
+refuses them by name. D497 carries the imbalance cash-out across the amendment and D500
+carries rights whose periods the effective day does not cut.
 
 D493 implements the close-triggered lifecycle sweep: an enrolled close session's
 recorded closes dispatch due futures margin, option expiry and swap determination
@@ -203,8 +211,9 @@ D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
-rows, D489 shows a payment across a binding's edge and D497 carries an
-imbalance cash-out. Remaining: carrying rights across an amendment.
+rows, D489 shows a payment across a binding's edge, D497 carries an
+imbalance cash-out and D500 carries rights whose periods the effective day does
+not cut. Remaining: dividing a coupled swing period at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require

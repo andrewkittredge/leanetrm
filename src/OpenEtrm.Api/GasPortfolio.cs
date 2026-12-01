@@ -42,7 +42,8 @@ internal static class GasPortfolio
        [..group.Select(p => p.Reference)], supplied, requirePinnedSources, ct);
    var snapshot=MarketSnapshotBinding.Bind(source.Data.Snapshot(source.Frame),contextId,SchedulePreview.ParseAt(context.KnownAt));
    var held=new List<(string Measure,Trade Trade,PortfolioPositionEvidence Evidence)>();
-   var exercises=new Dictionary<Guid,(RetainedGasInstrument Instrument,PhysicalCashState State)>();
+   // Each binding of a trade holds its own rights over the days it governs (D500).
+   var exercises=new Dictionary<MeasureBinding,(RetainedGasInstrument Instrument,PhysicalCashState State)>();
    var states=ImmutableDictionary.CreateBuilder<MeasureBinding,IBindingValuationState>();
    var accounting=ImmutableDictionary.CreateBuilder<MeasureBinding,BindingAccountingFacts>();
    foreach(var position in group)
@@ -67,7 +68,7 @@ internal static class GasPortfolio
      if(!execution.Rights.IsEmpty||!execution.SwingRights.IsEmpty)
      {
       instrument=await new CurveMarkStore(database.Manifest.CatalogId).Bind(connection,instrument,snapshot,state,ct);
-      exercises.Add(position.Trade,(instrument,state));
+      exercises.Add(new(position.Trade,position.Binding),(instrument,state));
      }
     }
     var measure=execution.Started?GasPositions.LifecycleMeasure:GasPositions.Measure;
@@ -85,7 +86,7 @@ internal static class GasPortfolio
       BindingStates=states.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary(),
       AccountingFacts=accounting.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary()});
     result.Add(new(source.Data,source.Frame,snapshot,portfolio,[..measured.Select(h=>h.Evidence)],measured.Key)
-     {ExerciseHoldings=[..measured.Select(h=>h.Trade.Id).Distinct().Where(exercises.ContainsKey).Select(id=>exercises[id])]});
+     {ExerciseHoldings=[..exercises.Where(e=>measured.Any(h=>h.Trade.Id==e.Key.TradeId)).Select(e=>e.Value)]});
    }
   }
   return result.ToImmutable();
