@@ -103,7 +103,14 @@ setup hold `RecordGasOwnedHoldings`, and Gas service setup holds
 role. Migration 0414 adds the two [issue report](issue-reports.md) capabilities (D467):
 the six human role templates of migration 0003 hold `SubmitIssueReports`, Access
 administrator holds `ManageIssueReporting`, and no agent role holds either.
-Users & access serves role names/permissions from the stored catalog.
+Users & access serves role names/permissions from the stored catalog. The native
+directory returns a null permission aggregate for a role with no permission rows.
+Accounts displays that role with no granted permissions, just as it does an empty
+list; its name and the server's assignable flag still determine where it appears.
+This presentation does not grant permissions or alter an account's selected roles.
+A missing permission list or a list containing non-text values is inconsistent,
+not an empty grant: Accounts refuses it with a readable error and leaves no cached
+directory or editable account form visible.
 
 The initial role-grant trigger kept the agent reader role to agent principals and
 agent principals to it, even for the database owner, while any grant can still be revoked;

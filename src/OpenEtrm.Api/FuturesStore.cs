@@ -334,13 +334,14 @@ public sealed partial class FuturesStore(PreviewDatabase database)
         if(execution.ExecutedAt>frame.At || frame.At>=side.Contract.Expiry || frame.At<side.EligibleFrom)
             throw Error("futures_execution","Execution and selected market date must be in the retained trading interval, with execution no later than the market date.");
         TradeAnnotations.ValidateShape(body.TraderId,body.TraderRevision,body.Memo);
-        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect).Json();
-        await using var command=ScheduleStore.Command(connection,"SELECT security.book_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb,$16::jsonb)::text",
+        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect);
+        await using var command=brokers.Command(connection,"SELECT security.book_futures_with_parties($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb)::text",
+            "SELECT security.book_futures_with_brokers($1,$2,$3,$4,$5,$6,$7,$8,$9::numeric,$10::numeric,$11,$12,$13,$14,$15::jsonb,$16::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.BookId,data.DefinitionRevision.RevisionId,body.Curve!,body.ContractId,frame.At,DBNull.Value,
-            execution.Lots(position.Quantity).ToString(),execution.ExecutionPrice.Value.ToString(),body.Convention!,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
+            execution.Lots(position.Quantity).ToString(),execution.ExecutionPrice.Value.ToString(),body.Convention!,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
         var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
         // The booking determines its commissions in the same transaction; a retry returns what the first one recorded.
-        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        if(!brokers.IsAbsent)await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
         return outcome;
     }
     public async Task<JsonElement> Status(NpgsqlConnection connection,Guid operation,CancellationToken ct)

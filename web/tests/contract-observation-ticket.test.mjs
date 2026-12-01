@@ -34,6 +34,9 @@ test('the mounted source editor discards stale responses and invalidates changed
   get options(){return this.children;}
   get firstElementChild(){return this.children[0];}
   setAttribute(){}
+  addEventListener(){}
+  before(...children){this.parentElement?.append(...children);}
+  after(...children){this.parentElement?.append(...children);}
   set value(value){this._value=this.tag==='select'&&!this.children.some(c=>c.value===value)?'':value;}
   get value(){return this._value;}
  }

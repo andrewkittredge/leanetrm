@@ -1,9 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SideCalendarPolicySelection,calendarKey} from '../dist/side-calendar.js';
+import {calendarChoiceLabels} from '../dist/side-calendar.js';
 const ref=(version)=>({revision:{catalogId:'synthetic-catalog',revisionId:version},code:'synthetic'});
 const a=ref('one'),b=ref('two'),choices=[{reference:a,value:calendarKey(a),label:'one'},{reference:b,value:calendarKey(b),label:'two'}];
 const purposes={delivery:true,observation:true,payment:true};
+test('calendar publication times distinguish duplicate choices in the profile zone without moving coverage dates',()=>{
+ const rows=choices.map((row,i)=>({...row,label:'Synthetic calendar',coverageFrom:'2026-01-01',coverageTo:'2027-01-01',publication:{knownFrom:i?'2026-11-01T07:30:00Z':'2026-11-01T06:30:00Z'}}));
+ const labels=[...calendarChoiceLabels(rows,'America/Chicago').values()];
+ assert.match(labels[0],/Published Nov 1, 2026, 1:30 AM CDT/);
+ assert.match(labels[1],/Published Nov 1, 2026, 1:30 AM CST/);
+ assert.ok(labels.every(label=>label.includes('Jan 1, 2026 to Jan 1, 2027')));
+});
 test('each applicable purpose requires explicit selection, even for a sole calendar',()=>{
  const value=new SideCalendarPolicySelection();
  assert.throws(()=>value.read(purposes,choices.slice(0,1)),/Choose/);

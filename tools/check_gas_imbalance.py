@@ -1,5 +1,6 @@
 """Independent synthetic cash-out booking, historical statements and authority checks."""
 from copy import deepcopy
+from fractions import Fraction
 import json
 from uuid import uuid4
 
@@ -375,6 +376,76 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             raise AssertionError('A settlement without its binding was accepted after the amendment')
         print('PASS cash-out across a running amendment: each binding values its own days, a month-to-date successor continues from the day before, '
               'each binding settles its own days of the month, and settled cash on or after the effective day refuses', flush=True)
+    def repeated_amendment_checks():
+        """Three bindings share one month-to-date account; a later correction never changes an earlier knowledge view."""
+        from check_gas_running_amendment import RUNNING
+        second = {**before, 'snapshotId': initial_frame(c.call('workspace'), '2021-01-02')['id']}
+        terms = deepcopy(body)
+        terms['operationId'] = str(uuid4())
+        terms['imbalanceCashouts'][0]['statementBasis'] = 'month_to_date_balance_v1'
+        held = c.call('gas/composition/book', terms)
+        trade_id, first = held['tradeId'], held['instrumentId']
+        obligation = c.call('gas/quantities/read', dict(context=second, tradeId=trade_id,
+            selectionPolicy='operational_projection_v1'))['rows'][0]['obligationId']
+
+        def operation(context, revision, kind, details, day):
+            proposal = dict(context=context, tradeId=trade_id, expectedRevision=revision, day=day, kind=kind, details=details)
+            preview = c.call('gas/operations/preview', proposal)
+            path = 'gas/operations/configure' if kind == 'service' else 'gas/operations/record'
+            return c.call(path, dict(preview=proposal, operationId=str(uuid4()), previewHash=preview['previewHash']))
+
+        owner = operation(second, 1, 'service', dict(obligationId=obligation, holderRole='legal_entity',
+            externalReference='synthetic-repeated-cashout-account', expectedPreviousId=None, validFrom='2021-01-01',
+            validTo='2021-01-05', active=True, statementPolicy=pair['statementPolicy'],
+            termsReference='Synthetic continuing service terms', evidence='Synthetic service evidence'), '2021-01-01')['accountId']
+        version = next(a['version_id'] for a in c.call('gas/operations/read', dict(context=second, tradeId=trade_id,
+            day='2021-01-01'))['state']['accounts'] if a['id'] == owner)
+
+        def amend(binding, revision, day):
+            draft = deepcopy(c.call('tickets/trade', dict(context=second, tradeId=trade_id,
+                bindingId=binding, revision=revision))['draft'])
+            next(side for side in draft['sides'] if side['code'] == 'gas')['values']['delivery_from'] = day
+            return c.call('tickets/amend', dict(context=second, draft=draft, tradeId=trade_id, bindingId=binding,
+                expectedRevision=revision, definitionRevisionId=terms['definitionRevisionId'],
+                reason='Synthetic repeated forward amendment', policy=RUNNING, effectiveDay=day, operationId=str(uuid4())))
+
+        middle = amend(first, 1, '2021-01-03')['instrumentId']
+        latest = amend(middle, 2, '2021-01-04')['instrumentId']
+        assert len({first, middle, latest}) == 3
+
+        def statement(day, balance, previous=None):
+            return operation(after, 3, 'statement', dict(accountId=owner, serviceVersionId=version,
+                externalReference='synthetic-repeated-cashout-' + day, expectedPreviousId=previous, balance=balance,
+                status='final', reportedAt='2021-01-05T00:00:00Z', includedMovementId=None,
+                evidence='Synthetic repeated-amendment statement'), day)
+
+        receipts = {day: statement(day, balance) for day, balance in [
+            ('2021-01-01', '300'), ('2021-01-02', '500'), ('2021-01-03', '200'), ('2021-01-04', '600')]}
+
+        def quantities(binding, context=after):
+            rows = c.call('tickets/trade', dict(context=context, tradeId=trade_id, bindingId=binding, revision=3))['imbalanceRows']
+            return {(row['day'], row['balanceSide']): row['quantity'] for row in rows if row['quantity'] not in (None, '0')}
+
+        # Independent differences of the four reported balances: 300, 200, -300, 400. Neither amendment restarts the pool.
+        expected = [{('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'},
+                    {('2021-01-03', 'owed_by_us'): '300'}, {('2021-01-04', 'owed_to_us'): '400'}]
+        assert [quantities(binding) for binding in [first, middle, latest]] == expected
+        frozen = c.call('gas/quantities/read', dict(context=after, tradeId=trade_id, bindingId=latest,
+            selectionPolicy='operational_projection_v1'))['context']
+        statement('2021-01-03', '250', receipts['2021-01-03']['id'])
+        # Correcting the middle binding's closing balance changes both adjacent differences: -250 and 350, conserving 600.
+        assert quantities(first) == expected[0]
+        assert quantities(middle) == {('2021-01-03', 'owed_by_us'): '250'}
+        assert quantities(latest) == {('2021-01-04', 'owed_to_us'): '350'}
+        try:
+            c.select_inputs(frozen)
+            pinned = {**after, 'knowledgeMode': 'retained', 'contextId': frozen['contextId']}
+            assert [quantities(binding, pinned) for binding in [first, middle, latest]] == expected
+        finally:
+            c.call('date-schedules/context', dict(effectiveOn='2021-01-05', mode='current'))
+        print('PASS repeated cash-out amendments: three bindings retain 300, 200, -300 and 400 of one month-to-date pool; '
+              'a correction changes adjacent differences to -250 and 350 while the pinned knowledge view keeps the original figures', flush=True)
+
     def amendment_edges():
         from check_gas_running_amendment import RUNNING
         second = {**before, 'snapshotId': initial_frame(c.call('workspace'), '2021-01-02')['id']}
@@ -383,8 +454,10 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             preview = c.call('gas/operations/preview', proposal)
             path = 'gas/operations/configure' if kind == 'service' else 'gas/operations/record'
             return c.call(path, dict(preview=proposal, operationId=str(uuid4()), previewHash=preview['previewHash']))
-        def booked(basis, sides=None):
+        def booked(basis, sides=None, book_id=None):
             terms = deepcopy(body)
+            if book_id is not None:
+                terms['bookId'] = book_id
             terms['operationId'] = str(uuid4())
             terms['imbalanceCashouts'][0]['statementBasis'] = basis
             if sides is not None:
@@ -483,6 +556,35 @@ def run_checks(url, query, manifest, run_worker, admin_load):
             assert quantities(trade_id, amended['instrumentId']) == {}, ticket(trade_id, amended['instrumentId'])['imbalanceRows']
             assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
         edge('a successor without a carried account leaves its opening month unassessed', not_carried)
+        def mixed_opening_accounts():
+            # This oracle values exactly the two started bindings, not the unrelated
+            # transfer/refusal and amendment fixtures accumulated in the other books.
+            book = str(uuid4())
+            query(f"INSERT INTO trading.books SELECT catalog_id,'{book}',portfolio_id,'Synthetic mixed opening accounts',publication_order,effective_at "
+                  f"FROM trading.books WHERE(catalog_id,id)=('{cat}','{body['bookId']}');")
+            terms, held = booked('month_to_date_balance_v1', book_id=book)
+            trade_id = held['tradeId']
+            carried = account(second, trade_id, 1, 'legal_entity', 'synthetic-mixed-carried', '2021-01-01', '2021-01-05')
+            amended = c.call('tickets/amend', amendment(terms, held, '2021-01-03'))
+            fresh = account(after, trade_id, 2, 'legal_entity', 'synthetic-mixed-new', '2021-01-03', '2021-01-05', amended['instrumentId'])
+            for day, balance in [('2021-01-01', '300'), ('2021-01-02', '500'), ('2021-01-03', '200'), ('2021-01-04', '600')]:
+                statement(after, trade_id, 2, carried, day, balance)
+            for day, balance in [('2021-01-03', '100'), ('2021-01-04', '150')]:
+                statement(after, trade_id, 2, fresh, day, balance)
+            rows = ticket(trade_id, amended['instrumentId'])['imbalanceRows']
+            assert {row['day'] for row in rows} == {'2021-01-03', '2021-01-04'}, rows
+            assert all(row['quantity'] is None for row in rows), rows
+            assert quantities(trade_id, held['instrumentId']) == {('2021-01-01', 'owed_to_us'): '300', ('2021-01-02', 'owed_to_us'): '200'}
+            # The Blotter must preserve the same policy when preparing multiple started bindings together.
+            # Kept cash is 300 x 3 + 200 x 3.10 = 1520; neither successor day has an assessed cash amount.
+            holdings = c.call('trading/blotter', dict(context={**after, 'convention': 'trading_workspace_v1'},
+                view={**VIEW, 'bookIds': [book]}))['holdings']
+            assert len(holdings) == 2 and all(row['tradeId'] == trade_id for row in holdings), (len(holdings), sorted({row['tradeId'] for row in holdings}))
+            assert held['instrumentId'] != amended['instrumentId'], holdings
+            assert all(row['unavailableReason'] is None and row['measure'] == 'gas_lifecycle_value_v1' for row in holdings), holdings
+            assert {row['bindingId']: (Fraction(row['presentValue']), row['unassessedDays'], row['incomplete']) for row in holdings} == {
+                held['instrumentId']: (1520, 0, False), amended['instrumentId']: (0, 2, True)}, holdings
+        edge('a carried account plus a new account leaves every opening-month day unassessed', mixed_opening_accounts)
         # A side or cash-out that starts on the effective day starts the month there, whatever account is carried onto it.
         def started_cashout():
             early = {**body['physicalSides'][0], 'code': 'early', 'deliveryFrom': '2021-01-01', 'deliveryTo': '2021-01-03'}
@@ -515,8 +617,15 @@ def run_checks(url, query, manifest, run_worker, admin_load):
                     balance='100', status='final', reportedAt='2021-01-02T00:00:00Z', includedMovementId=None, evidence='Synthetic statement')), expected=422)
             assert refused['code'] == 'gas_operations_scope', refused
             obligation = next(a['obligation_id'] for a in read['state']['accounts'] if a['id'] == own[0])
-            def day_source(as_of):
-                return runtime_query(query, manifest, f"SELECT(security.gas_service_day_source('{cat}','{obligation}','2021-01-01','{as_of}') IS NULL)::text;", commit=False).splitlines()[-1]
+            def day_source(as_of, flow_day="'2021-01-01'"):
+                return runtime_query(query, manifest, f"SELECT(security.gas_service_day_source('{cat}','{obligation}',{flow_day},'{as_of}') IS NULL)::text;", commit=False).splitlines()[-1]
+            # A missing native day is invalid, not evidence of no delivery.
+            try:
+                day_source('2021-01-05T08:00:00Z', 'NULL')
+            except RuntimeError as error:
+                assert 'gas_operations_scope' in str(error), str(error)
+            else:
+                raise AssertionError('A missing native flow day was answered as unassessed')
             answered = day_source('2021-01-05T08:00:00Z')
             assert answered == 'true', answered
             # Before the trade's head is in effect the obligation has no source for any reason D498 names: it refuses as before.
@@ -532,6 +641,10 @@ def run_checks(url, query, manifest, run_worker, admin_load):
         amendment_checks()
     except (AssertionError, RuntimeError, KeyError) as error:
         failures.append('cash-out across a running amendment: ' + str(error))
+    try:
+        repeated_amendment_checks()
+    except (AssertionError, RuntimeError, KeyError) as error:
+        failures.append('repeated cash-out amendments: ' + str(error))
     try:
         amendment_edges()
     except (AssertionError, RuntimeError, KeyError) as error:

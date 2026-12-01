@@ -466,7 +466,11 @@ its own gas days from the statements of its obligation's service accounts,
 including an account the amendment carried onto it (D481). A successor
 continues a month-to-date balance from a carried account's statement for the
 day before its first day; without a carried account its opening month is
-unassessed, as for a mid-month term. A transfer on any day of a month-to-date
+unassessed, as for a mid-month term. If a mid-month successor has a new account without its eligible opening
+balance alongside a carried account, the successor's whole opening month stays
+unassessed even after consecutive balances become available. A missing preceding
+statement on an eligible carried account remains a first-day gap; the following
+month still uses its ordinary month-to-date reset. A transfer on any day of a month-to-date
 month refuses that month on every binding, and a cash-out stated again on a
 running side keeps its statement basis (`gas_amendment_cashout_basis`). A
 month the effective day cuts is settled once by each binding, for its own days:

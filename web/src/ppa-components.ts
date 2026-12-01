@@ -22,7 +22,7 @@ export function readSettlementChoice(curveKind:string,mode:string,index:string):
 export function selectChoices(node:HTMLSelectElement,rows:{value:string;label:string}[],value=''){
  node.replaceChildren(new Option('Choose…',''),...rows.map(r=>new Option(r.label,r.value)));node.value=value;
 }
-export function componentEditor(host:HTMLElement,catalog:Catalog,template:Template['members'][number],index:number,changed:()=>void,initial?:Member,composition?:{delivery:()=>{clock:string;cadence:string};links:()=>Slot[]}){
+export function componentEditor(host:HTMLElement,catalog:Catalog,template:Template['members'][number],index:number,changed:()=>void,zone:()=>string,initial?:Member,composition?:{delivery:()=>{clock:string;cadence:string};links:()=>Slot[]}){
  const prefix=`ppa-component-${index}`;
  host.className='card ppa-component';host.dataset.role=template.role;
  // Only static labels and generated numeric IDs enter markup; reference values use text/Option nodes.
@@ -75,7 +75,7 @@ export function componentEditor(host:HTMLElement,catalog:Catalog,template:Templa
  const pay=catalog.paymentOptions;
  for(const [name,rows] of [['frequency',pay.frequencies],['payment-rule',pay.rules],['day-basis',pay.dayBases],['short-month',pay.shortMonths],['adjustment',pay.adjustments]] as const)pick(name,rows);
  const sideQuantity=composition?ppaQuantityEditor(host,catalog,template,prefix,composition.delivery,composition.links,initial?.side.quantity):undefined;
- const calendar=sideCalendar({id:prefix+'-holiday-calendar',choices:()=>referenceCalendarChoices(catalog.sideCalendars),
+ const calendar=sideCalendar({zone:zone,id:prefix+'-holiday-calendar',choices:()=>referenceCalendarChoices(catalog.sideCalendars),
   purposes:()=>({delivery:(sideQuantity?.kind()??(template.linkedSlots.length?'slots':initial?.side.quantity.kind))!=='slots',observation:field('side-kind').value==='indexed',payment:true}),
   locked:()=>{const product=sideQuantity?.product();return product?.calendar?{delivery:product.calendar} as unknown as CalendarLocks:{};},changed});
  calendar.restore(initial?.side.calendarPolicy);

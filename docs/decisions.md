@@ -9609,7 +9609,9 @@ amount enters it.
   it reverses. A paid fee that is reversed leaves a receivable, as D494 states.
 - A line is incomplete while any applicable commission of the trade's head
   revision is unassessed or not yet determined. It says which and why, and never
-  shows them as zero.
+  shows them as zero. A known fee or reversal with an unreadable required cash
+  membership or definition refuses the read; it cannot disappear into a complete
+  zero line.
 - The Blotter adds trades' lines per currency, never across currencies, and
   counts the trades whose line is incomplete. Futures and futures-option trades
   both contribute; an option's line is on its option row, and its premium row
@@ -9661,6 +9663,13 @@ Further policy selected by the owner on 2026-11-30:
   cash-out, or a side, that starts on the effective day starts there, as a term
   that starts mid-month does, and a counterparty's carried account does not
   continue our balance.
+  If a mid-month successor combines carried and new accounts, any account in its
+  opening month without that eligible preceding-day account scope leaves the
+  whole opening month unassessed (`partial_first_month`), even when later
+  consecutive balances are available. This policy was selected by the owner
+  on 2026-11-30. A qualified carried account whose preceding statement is missing
+  instead retains the first-day `preceding_day_unavailable` gap described above.
+  The following month's ordinary month-to-date reset is unchanged.
 - An accepted transfer on an account on any day of a month-to-date month refuses
   that month's assessment on every binding the account reports for
   (`gas_imbalance_transfer`), as D454 does for a month that is not cut. Each
@@ -9715,7 +9724,8 @@ no source only when the obligation's binding of the visible head governs the
 day, the head and the side's schedule are published, known and in effect at the
 read's instant, and that schedule states no quantity for the day. Any other
 missing source, such as a head or schedule not yet in effect, still refuses the
-read as `security.gas_service_source` refuses it. Every operation still asks
+read as `security.gas_service_source` refuses it. A missing native day also
+refuses; it is not evidence of an undelivered day. Every operation still asks
 `security.gas_service_source` and refuses an undelivered day.
 
 The pipeline outlook reads balances the same way, for the accounts with a

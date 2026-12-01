@@ -115,17 +115,22 @@ export function swingContractDetails(contract:SwingContract,unit:string,instant:
 }
 
 export function swingRangeFields(selected:SwingAction,unit:string,field:<T extends HTMLInputElement|HTMLSelectElement>(name:string,label:string,control:T)=>T,
- options:(control:HTMLSelectElement,choices:TicketChoice[])=>void){
- const days=selected.days.map(d=>({value:d.day,label:`${d.day} · deadline ${d.exerciseAt}`}));
- options(field('firstDay','First gas day',el('select')),days);
- options(field('lastDay','Last gas day',el('select')),days);
+ options:(control:HTMLSelectElement,choices:TicketChoice[])=>void,instant:(at:string)=>string){
+ const first=field('firstDay','First gas day',el('select')),last=field('lastDay','Last gas day',el('select'));
+ const retained=el('div');retained.dataset.userTimeEvidence='';
+ const refresh=()=>{
+  const days=selected.days.map(d=>({value:d.day,label:`${d.day} · deadline ${instant(d.exerciseAt)}`}));
+  for(const control of [first,last]){const value=control.value;options(control,days);control.value=value;}
+  retained.replaceChildren(...retainedElections(selected,unit,instant));
+ };
+ retained.addEventListener('user-time-change',refresh);refresh();
  const decision=field('decision','Instruction',el('select'));options(decision,selected.decisions);
  const quantity=field('quantity',`Quantity (${unit})`,el('input'));quantity.inputMode='decimal';
  const update=()=>{quantity.disabled=decision.value!=='elect';quantity.required=!quantity.disabled;};
  decision.onchange=update;update();
  options(field('exercisingParty','Exercising party',el('select')),selected.parties);
- field('submittedAt','Submitted instant · UTC',el('input')).placeholder='YYYY-MM-DDTHH:mm:ssZ';
- return retainedElections(selected,unit,at=>at);
+ field('submittedAt','Submitted instant',el('input'));
+ return [retained];
 }
 
 function retainedElections(selected:SwingAction,unit:string,instant:(at:string)=>string){

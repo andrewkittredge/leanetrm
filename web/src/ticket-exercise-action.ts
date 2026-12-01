@@ -1,3 +1,5 @@
+import {zonedField} from './user-time.js';
+import {displayExactInstant} from './market-view.js';
 import {swingRangeFields,type SwingAction} from './ticket-swing.js';
 import {actorTransport} from './pending-command.js';
 import {carryReadReferences} from './read-references.js';
@@ -38,7 +40,7 @@ const definite=(error:unknown)=>{
  return status===403||status===422||code==='historical_read_only'||code==='request_token';
 };
 
-export function setupExerciseAction(o:{api:Api;context:()=>WorkingContext;current:()=>boolean;signal:AbortSignal;owner:string;tradeId:string;bindingId:string;revision:number;writable:boolean;reread:()=>Promise<void>;kind?:'exercise'|'swing'}){
+export function setupExerciseAction(o:{api:Api;zone:()=>string;context:()=>WorkingContext;current:()=>boolean;signal:AbortSignal;owner:string;tradeId:string;bindingId:string;revision:number;writable:boolean;reread:()=>Promise<void>;kind?:'exercise'|'swing'}){
  const node=element('section');node.className='ticket-exercise-controls';
  const kind=o.kind??'exercise',name=kind==='exercise'?'Exercise':'Swing election';
  const identity=JSON.stringify([o.owner,o.tradeId,o.bindingId,o.revision,o.context()]);
@@ -128,38 +130,47 @@ export function setupExerciseAction(o:{api:Api;context:()=>WorkingContext;curren
  }
  function formFor(selected:ExerciseAction|SwingAction){
   const editor=element('form'),fields=element('div');editor.className=`ticket-record ticket-${kind}-action`;fields.className='ticket-record-fields';
-  editor.append(fields);
+  editor.append(fields);const times=new Map<string,ReturnType<typeof zonedField>>();let revision=0,preparing=false;
+  editor.addEventListener('input',()=>revision++);editor.addEventListener('change',()=>revision++);
   function field<T extends HTMLInputElement|HTMLSelectElement>(name:string,label:string,control:T){
    const row=element('label');row.className='ticket-field';
    const title=element('span',label);title.className='ticket-label';
    const clearError=()=>control.removeAttribute('aria-invalid');
    control.addEventListener('input',clearError);control.addEventListener('change',clearError);
-   control.name=name;control.className='ticket-control';control.required=true;row.append(title,control);fields.append(row);return control;
+   control.name=name;control.className='ticket-control';control.required=true;row.append(title,control);fields.append(row);if(name==='effectiveAt'||name==='submittedAt')times.set(name,zonedField(control as HTMLInputElement,o.zone,o.api));return control;
   }
   function options(control:HTMLSelectElement,choices:TicketChoice[]){
    control.replaceChildren(new Option('Choose…',''),...choices.map(({label,value})=>new Option(label,value)));
   }
-  if('days' in selected)editor.prepend(...swingRangeFields(selected,unit,field,options));
+  if('days' in selected)editor.prepend(...swingRangeFields(selected,unit,field,options,at=>displayExactInstant(at,o.zone())));
   else{
    const right=field('right','Exercise right',element('select'));
    options(right,[...new Set(selected.periods.map(p=>p.right))].map(value=>({value:String(value),label:`Exercise right ${value+1}`})));
    const first=field('firstPeriod','First group start',element('select')),last=field('lastPeriod','Last group start',element('select'));
-   const periods=()=>{
+   const periods=(preserve=false)=>{
     const choices=selected.periods.filter(p=>String(p.right)===right.value).map(p=>{
      const outcome=p.previousOutcome===null?'withdrawal':selected.outcomes.find(o=>o.value===p.previousOutcome)?.label??p.previousOutcome;
-     const head=p.previousId?` · known ${outcome} effective ${p.previousEffectiveAt}`:'';
-     return {value:p.from,label:`${p.from} · deadline ${p.exerciseAt}${head}`};
+     const head=p.previousId?` · known ${outcome} effective ${displayExactInstant(p.previousEffectiveAt!,o.zone())}`:'';
+     return {value:p.from,label:`${p.from} · deadline ${displayExactInstant(p.exerciseAt,o.zone())}${head}`};
     });
-    for(const control of [first,last]){options(control,choices);control.disabled=!right.value;}
+    for(const control of [first,last]){const value=control.value;options(control,choices);if(preserve)control.value=value;control.disabled=!right.value;}
    }
-   right.onchange=periods;periods();
+   right.onchange=()=>periods();periods();
+   editor.dataset.userTimeEvidence='';editor.addEventListener('user-time-change',()=>periods(true));
    options(field('outcome','Outcome',element('select')),selected.outcomes);
   }
-  const effective=field('effectiveAt','Effective instant · UTC',element('input'));effective.placeholder='YYYY-MM-DDTHH:mm:ssZ';
+  field('effectiveAt','Effective instant',element('input'));
   field('evidence','Evidence',element('input'));
   const submit=element('button',selected.label);submit.type='submit';submit.className=`ticket-submit-${kind}`;
   editor.append(submit,button('Cancel','secondary',()=>{form=undefined;open=false;said='';draw();}));
-  editor.onsubmit=event=>{event.preventDefault();void prepare(new FormData(editor));};
+  editor.onsubmit=event=>{event.preventDefault();if(preparing)return;preparing=true;submit.disabled=true;
+   const values=new FormData(editor),at=revision,zone=o.zone();
+   void(async()=>{try{
+    const resolved=await Promise.all([...times].map(async([name,time])=>[name,await time.instant()] as const));
+    if(at!==revision||zone!==o.zone()||!editor.isConnected||!current())throw Error('The election or context changed while resolving its times. Review the current fields.');
+    for(const [name,instant]of resolved)values.set(name,instant);await prepare(values);
+   }catch(error){if(o.current()){said=reasonOf(error);draw();}}finally{preparing=false;submit.disabled=false;}})();
+  };
   return editor;
  }
  function draw(){

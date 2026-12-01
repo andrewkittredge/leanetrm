@@ -40,7 +40,7 @@ test('product calendar locks survive the shared page busy reset',{skip:!browserA
   await evaluate(`(async()=>{
    const {sideCalendar,calendarKey}=await import('/side-calendar.js');
    const reference={revision:{catalogId:'synthetic-catalog',revisionId:'synthetic-version'},code:'synthetic-calendar'};
-   const calendar=sideCalendar({id:'locked',choices:()=>[{reference,value:calendarKey(reference),label:'Synthetic',coverageFrom:'2020-01-01',coverageTo:'2030-01-01',weekendMask:96,exceptions:[]}],purposes:()=>({delivery:true,observation:false,payment:true}),locked:()=>({delivery:reference}),changed:()=>{}});
+   const calendar=sideCalendar({zone:()=> 'UTC',id:'locked',choices:()=>[{reference,value:calendarKey(reference),label:'Synthetic',coverageFrom:'2020-01-01',coverageTo:'2030-01-01',weekendMask:96,exceptions:[]}],purposes:()=>({delivery:true,observation:false,payment:true}),locked:()=>({delivery:reference}),changed:()=>{}});
    document.querySelector('#host').append(calendar.element);calendar.sync();
    for(const control of document.querySelectorAll('button,input,select,textarea'))if(!control.closest('[data-own-controls]'))control.disabled=false;
   })()`);

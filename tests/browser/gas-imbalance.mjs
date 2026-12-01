@@ -1,6 +1,6 @@
 import {chooseCalendars} from './side-calendars.mjs';
 import {newTrade} from './new-trade.mjs';
-import {blotterAt,bookedTicket,closeOn,decemberClose,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
+import {blotterAt,bookedTicket,closeOn,decemberClose,gasTicket,openBookedPosition,openBookedSchedules,q} from './gas-ticket.mjs';
 
 export async function run(actions){
  const {command,evaluate,wait,set,click,check,persona,idle,url}=actions;
@@ -26,15 +26,29 @@ export async function run(actions){
  await click(ticket+' .ticket-book');await wait('!!window.cashoutBooking?.receipt?.tradeId',60000);
  const saved=await evaluate('window.cashoutBooking');
  await check('the ticket books a complete cash-out pair','window.cashoutBooking.receipt.revision===1');
- const position=`#desk-positions [data-row-key="${saved.receipt.tradeId}:${saved.receipt.instrumentId}"] .desk-reference`;
- // The booked trade opens in the Details pane. Its reference finds its row however many trades the Blotter holds: the grid draws only the rows in view.
- const referenceControl='#position-details-head .side-panel-reference';
- await wait(`document.querySelector(${q(referenceControl)})?.checkVisibility()&&`+idle,60000);
- const reference=await evaluate(`document.querySelector(${q(referenceControl)}).textContent`);
+ const key=`${saved.receipt.tradeId}:${saved.receipt.instrumentId}`;
  async function open(){
   await command('Page.navigate',{url});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);
-  await blotterAt(actions,ended);await set('#blotter-filters .table-search',reference);
-  await wait(`document.querySelector(${q(position)})?.checkVisibility()&&`+idle,30000);await click(position);await openBookedSchedules(actions);
+  await blotterAt(actions,ended);
+  // The full native fixture has more bindings than the grid mounts. Use the
+  // trade's authorized public reference to find its row through the real search.
+  const reference=await evaluate(`(async()=>{const token=(await(await window.workspaceFetch('/api/bootstrap?includeFrames=false')).json()).csrfToken;
+   const response=await window.workspaceFetch('/api/trading/position',{method:'POST',headers:{'Content-Type':'application/json','X-Preview-CSRF':token},
+    body:JSON.stringify({context:{convention:'trading_workspace_v1',snapshotId:${q(ended.id)},knowledgeMode:'current'},
+     tradeId:${q(saved.receipt.tradeId)},bindingId:${q(saved.receipt.instrumentId)},revision:1,instrumentType:'physical_gas'})});
+   const value=await response.json();if(!response.ok)throw Error('Cash-out position read: '+response.status+' '+JSON.stringify(value));
+   const holding=value.holding;if(holding?.tradeId!==${q(saved.receipt.tradeId)}||holding?.bindingId!==${q(saved.receipt.instrumentId)}||typeof holding.tradeReference!=='string'||!holding.tradeReference)
+    throw Error('Cash-out position read did not identify the exact booked binding.');
+   return holding.tradeReference;
+  })()`);
+  await set('#blotter-filters .table-search',reference);
+  await openBookedPosition(actions,key,30000).catch(async error=>{
+   const state=await evaluate(`(()=>{const host=document.querySelector('#desk-positions'),holder=host.querySelector('.tabulator-tableholder');return {
+    mounted:[...host.querySelectorAll('[data-row-key]')].map(row=>row.dataset.rowKey),height:holder?.clientHeight,scrollHeight:holder?.scrollHeight,
+    query:document.querySelector('#blotter-filters .table-search')?.value,summary:document.querySelector('#futures-summary').textContent};})()`);
+   throw Error(error.message+' · booked '+JSON.stringify(saved.receipt)+' · grid '+JSON.stringify(state));
+  });
+  await openBookedSchedules(actions);
   await wait(`document.querySelector(${q(bookedTicket+' [data-tab="imbalance"]')})?.checkVisibility()`,30000);
   await click(bookedTicket+' [data-tab="imbalance"]');
  }

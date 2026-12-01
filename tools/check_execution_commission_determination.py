@@ -154,6 +154,34 @@ WHERE(catalog_id,trade_id)=('{manifest['catalogId']}','{first['tradeId']}');""")
     check('Determine commissions then determines it and reverses the earlier revision\'s fees, so one set of fees is live',
           healed == {'clearing_commission': '-1.66', 'execution_commission': '-4.4'} and live == '-6.06')
 
+    # Equal currency codes on different exact reference revisions are not a denomination mapping.
+    c.call('profile', {'profile': 'editor'})
+    reference_broker = counterparty('determination_reference_broker')
+    c.call('profile', {'profile': 'trader'})
+    reference_trade = c.call('futures/book', {**body, 'operationId': str(uuid4()),
+        'clearingBrokerId': reference_broker['id'], 'clearingBrokerRevision': reference_broker['revision'],
+        'executingBrokerId': None, 'executingBrokerRevision': None})['tradeId']
+    check('the exact-reference case starts with an uncovered execution', fees(reference_trade)['clearing_commission']['reason'] == 'no_schedule_row')
+    def native(profile, sql):
+        token = query("SET SESSION AUTHORIZATION preview_authenticator;SELECT security.issue_context("
+            f"'https://preview.invalid','{profile}','human_interactive','{manifest['tenantId']}','{manifest['workspaceId']}',NULL,'preview_runtime',60);")
+        return query(f"SET SESSION AUTHORIZATION preview_runtime;BEGIN;SELECT security.use_context('{token}');{sql}COMMIT;")
+    rcat, rrev, successor = manifest['referenceCatalogId'], manifest['referenceRevisionId'], str(uuid4())
+    native('editor', f"SELECT security.save_reference_display_edit('{rcat}','{rrev}','{rrev}','{successor}','currencies','{currency}',"
+        "'{\"name\":\"Synthetic successor currency\"}'::jsonb);")
+    native('approver', f"SELECT security.apply_reference_display('{rcat}','{rrev}','{successor}','{uuid4()}',0);")
+    terms = dict(rowId=None, expectedRevision=0, kind='clearing_commission', brokerId=reference_broker['id'], brokerRevision=reference_broker['revision'],
+        product='futures', referenceCatalogId=rcat, referenceRevisionId=successor, productCode=product, validFrom='2020-01-01', validTo=None,
+        status='active', basis='per_notional_v1', rate='0.0001', currencyCode=currency, decimalPlaces=2, rounding='currency_minor_units_to_even_v1',
+        dueRule='trade_date_utc_v1', dueParameter=None)
+    encoded = json.dumps(terms).replace("'", "''")
+    native('editor', f"SELECT security.save_execution_commission_row('{manifest['catalogId']}','{uuid4()}','{encoded}'::jsonb);")
+    observed = c.call('futures/commissions/determine', {'context': context, 'tradeId': reference_trade, 'operationId': str(uuid4())})['commissions']
+    check('managed and native determination preserve the execution currency revision instead of borrowing the schedule revision',
+        [(f['status'], f['reason'], f['amount'], f['cash']) for f in observed] == [('unassessed', 'notional_unavailable', None, None)])
+    check('the execution retains its original reference version after the successor is published',
+        query(f"SELECT reference_revision_id FROM trading.futures_revision_markets WHERE(catalog_id,trade_id,revision)=('{manifest['catalogId']}','{reference_trade}',1);") == rrev)
+
     check('the runtime cannot write determinations directly',
           query("SELECT has_table_privilege('preview_runtime','settlement_data.execution_commission_determinations','INSERT');") == 'f')
     check('determinations are immutable',

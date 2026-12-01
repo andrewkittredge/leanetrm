@@ -3,7 +3,9 @@
 ## Futures entry, bounded Blotter pricing and PPA responses (D495)
 
 On 30 November 2026, the synthetic mixed-product benchmark compared master
-`7bfd16db` with this change. Both API builds used .NET SDK 10.0.402 Release and
+`7bfd16db` with the performance/PPA changes retained at `01375df5`. This is a
+performance/PPA checkpoint; the later commission/gas integration has separate
+correctness results below. Both API builds used .NET SDK 10.0.402 Release and
 runtime 10.0.13 on Linux 7.0.14 aarch64, with PostgreSQL 19.0 in a separate owned
 container. The API had two CPUs, a 3 GiB memory limit and no swap. Five measured
 workspace/stream pairs followed warm-up; separate stage observations also used
@@ -217,8 +219,8 @@ that was not yet deployed there.
 ## Rights across a running amendment (D499)
 
 Run on 30 November 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445
-to 0447. All data is synthetic. These are local results, not
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations 0445, 0446
+and 0448. All data is synthetic. These are local results, not
 production activation.
 
 The gas swing check books a January trade of 1 000 a day with a daily-only
@@ -292,12 +294,103 @@ cutoff it was recorded at, where its binding is the head's.
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These ran on the tree with migrations 0440 to 0447 and master at `c47bbd36`.
+These ran on the tree with migrations 0440 to 0447 under their earlier numbers (this change as 0447, before master took 0447) and master at `c47bbd36`.
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row
 inside a binding's coverage, which refuses and cannot be produced through the
 booking operations; and the ticket's swing and exercise screens in a browser.
+
+## Commission reporting integration (D494 and D496)
+
+This source retains broker commissions in migrations 0441–0443 and
+adds the reader-only `0444_commission_cash_ledger.sql` before gas migration 0445.
+Isolated checks used stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3
+on macOS. They establish source qualification, not deployment:
+
+- The managed commission and trading P&L checks passed, including hand-computed
+  unpaid/paid amounts, reversals, exact currency groups, payment corrections and
+  separation from economic cash and P&L.
+- The native broker/schedule/determination suite passed its original 67 checks
+  and 18 futures reporting checks. A payment correction changes unpaid/paid
+  amounts to 1.71/-4.74 while the earlier pinned cutoff retains 0.27/-3.30.
+  Gross execution P&L remains unchanged.
+- A new restrictive-policy regression first reproduced a known nonzero fee
+  incorrectly reported as complete zero. After the fix, the visible determination
+  stays unchanged and the dependent read refuses with `commission_line`; no
+  privilege or RLS scope was expanded.
+- All 2,650 frontend checks passed with no failures or skips using installed
+  Chrome 158.0.8127.89. All 230 repository checks passed. Independent numerical,
+  authorization and public-diff review found no remaining blocker in this slice.
+
+The real paid-option fixture passed seven reporting checks, including a charged
+option and an otherwise identical uncharged trade with equal economic P&L and
+period cash. The rollback-only 0444 upgrade proof passed over its paid fee and
+ordinary premium: exact old ledger rows, helper identity/security, financial
+facts and sequences were preserved; commission flags distinguished the two
+bindings, and predecessor body/configuration/ACL drift refused. The native probe
+uses the exchange fixture's own risk identity, matching its HTTP principal with
+no additional grants. These checks run in the existing required exchange gate;
+the full combined required CI remains a separate merge gate.
+
+### Combined Blotter and financial integration
+
+The local combination of D495 with D494/D496/D497 passed API/check/worker builds
+with no warnings, 232 repository checks, standalone dependency checks and all
+2,653 frontend checks with no failures or skips. A subsequent party-view fixture
+update separately passed both readable-empty commission and denied-access cases,
+retaining exact duplicate-name party selection. Managed checks passed bounded
+pricing overlap, ordered failures, joined cancellation, exact gas context,
+market reuse, PPA response limits, broker compatibility and commission/P&L
+arithmetic.
+
+The combined native API passed the original 67 broker/schedule/determination
+checks plus 18 futures reporting checks. Its paid-option fixture again passed
+seven reporting checks and the populated rollback-only ledger upgrade proof.
+All 108 native gas checks passed, including the independently calculated mixed
+carried/new-account case through the parallel Blotter: each binding appears
+once, retained assessed cash is 1520, and the successor's two days stay
+unassessed. Every owned API/database fixture was removed. At that earlier integration checkpoint, migrations 0001–0440
+remained unchanged and its new migrations were 0441–0445. Independent merge and
+public-diff review found no remaining blocker. Final current-master required CI
+is still a separate merge gate; these results do not establish hosted activation.
+
+## Published-prefix financial reconciliation
+
+The source preserves all migrations 0001–0444 byte-for-byte from their published
+master prefix. Gas cash-out bindings and undelivered-day reads use 0445–0446;
+0447 repairs the commission contract forward. Stock PostgreSQL 19.0 checks
+passed all four independent commission regression cases: populated legacy replay,
+explicit due parameters, durable no-fee outcomes under current authority and
+exact currency references. The populated upgrade was repeated after renumbering
+the repair to 0447. It preserves financial facts, sequences, table authority,
+original writer OIDs under private names and existing helper OIDs/metadata;
+unexpected helper bodies, owners, grants, settings, constraints and invalid
+retained due parameters refuse the upgrade.
+
+A native missing-day check reproduced 0446 returning an unassessed result for
+NULL input. The corrected guard delegates that input to the existing
+`gas_operations_scope` refusal. A genuine undelivered day still returns no source,
+and a before-effective source still refuses. The complete isolated gas
+imbalance workflow then passed its native checks and all five browser checks
+with installed Chrome 158.0.8127.89. This includes the mixed-account opening-month
+rule, repeated amendments, pinned historical quantities and selection of the
+newly booked row through the real Blotter search. Financial assertions and
+browser deadlines were retained. Owned browser/database resources were removed.
+Repository checks also passed with the pinned Node 24.22.0 toolchain.
+
+The preceding protected [timezone CI run](https://github.com/zerodrift/leanetrm/actions/runs/46532681583)
+passed all twenty groups. Its gas group took 87 minutes 3 seconds of the existing
+90-minute limit, while gas-browser took 22 minutes 57 seconds. The expanded
+cash-out native/browser workflow now runs unchanged in that existing gas-browser
+group. All twenty required groups, command arguments, assertions and deadlines
+are retained. A runner regression first failed the old placement; all 55 runner
+checks then passed, including full-gate exactly-once coverage. The destination's
+wall time remains for final CI to establish.
+
+These are local source results. Final updated-base required CI, exact master
+publication, artifact qualification and coordinated hosted deployment remain
+separate gates.
 
 ## Imbalance cash-out across a running amendment (D497)
 
@@ -445,11 +538,51 @@ These runs used this branch merged with master at `d91d9427`:
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 
-Not exercised: a statement withdrawn for the day before a successor's first
+At that source-branch checkpoint, not exercised: a statement withdrawn for the day before a successor's first
 day, which leaves that first day unassessed (covered by the managed check); a
 carried account alongside a new one opened on the successor; a second amendment
 of the successor from a later day of the same month; and settlement through an
 API or screen, which records through `security.record_gas_cash_settlement` only.
+
+### Combined integration qualification
+
+The integrated source uses D497 and `0445_gas_cashout_bindings.sql`. On macOS
+with stock PostgreSQL 19.0, .NET SDK 10.0.402 and Node 24.22.3:
+
+- The full managed runner passed, including 814 managed core checks and its
+  separate temporal, instrument, risk and numerical suites.
+- The native gas-imbalance suite passed with 108 printed checks. An independent
+  two-amendment case retains three bindings: balances 300, 500, 200 and 600 give
+  quantities 300, 200, -300 and 400 on their own days. Correcting the third
+  balance to 250 gives -250 and 350 on the last two days; the pinned earlier
+  knowledge view retains -300 and 400.
+- `tools/check_gas_cashout_upgrade.py` passed over a populated 0443 baseline.
+  A pre-upgrade settlement records 300 received and 100 paid, net 200. Upgrade
+  0444 preserves every existing trading/settlement fact in that catalog, its
+  original request receipt, sequence state, function identities and execution
+  metadata, and table ownership/privileges/RLS. The new binding foreign key
+  validates that existing settlement; its exact old-shape retry returns its
+  original outcome. Predecessor function/FK drift refuses, and a different
+  caller search path preserves the upgrade contract. Owned API/database
+  resources were removed.
+- The CI runner requires that populated-upgrade proof once in `gas-native`,
+  with its selected PostgreSQL and SDK. The missing-gate regression failed
+  before wiring; all 53 runner checks then passed.
+
+The owner selected the mixed-account rule on 2026-11-30: a mid-month successor's
+whole opening month remains unassessed when any new account lacks its eligible
+opening balance. A meaningful managed and API regression first exposed an
+incorrect later-day quantity of 450 (accrued cash 1485). Both pass after the fix,
+with the predecessor's 300/200 quantities unchanged. The native Blotter also
+returns each binding exactly once: retained cash is 300 × 3 + 200 × 3.10 = 1520,
+while the successor has zero assessed value and two unassessed days. Managed probes cover both
+netting policies, accounts added later in the opening month, following-month
+reset to 18, and preservation of a qualified carried account's first-day
+statement gap and later recovery. The populated upgrade check passed again on
+the rebuilt API. Native withdrawal of the preceding statement and screen/API
+settlement remain unexercised; the managed missing-preceding-balance refusal
+remains covered. These are isolated synthetic
+checks, not production activation or deployment evidence.
 
 ## Operating facilities directory and saved-parameter overview (D412)
 
