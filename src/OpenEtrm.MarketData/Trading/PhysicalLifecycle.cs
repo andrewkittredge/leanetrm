@@ -27,7 +27,7 @@ public sealed class PhysicalCashState:IBindingValuationState
     public ImmutableArray<SlotBalances> Balances { get; }
     // Null when the binding governs every gas day of its instrument.
     public DeliveryDayCoverage? Coverage { get; }
-    // The binding's stated limits for swing periods its coverage cuts (D501).
+    // The binding's stated limits for swing periods its coverage cuts (D502).
     public ImmutableArray<SwingPeriodLimits> SwingPeriods { get; }
 
     // Earliest known correction or withdrawal after the business instant used to select Elections.

@@ -457,7 +457,7 @@ binding is a position, valued over its own days.
 
 Current refusals include quantities or cash determinations for days on or after
 the effective day, exercise groups the effective day would cut, a cut coupled
-swing period without each binding's stated limits (D501), and cuts inside
+swing period without each binding's stated limits (D502), and cuts inside
 retained charge rows. Payments and operational links are not blanket refusals:
 D475 and D480–D481 below define their paid-period, future-operation, current-plan
 and service-pool constraints.
@@ -492,7 +492,7 @@ nothing of it.
 
 A swing month or term coupled by a total or a changed-day count that the
 effective day cuts is divided by the limits each binding states for its own
-days of it (D501). The amendment states the kept binding's share
+days of it (D502). The amendment states the kept binding's share
 (`keptSwingPeriod`, from the period's first day) and, in the restated right,
 the successor's first period (`firstPeriod`) when it limits delivery months and
 its swing source starts after the 1st inside any period in question; a successor

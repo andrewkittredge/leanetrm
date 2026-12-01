@@ -203,7 +203,7 @@ export async function run(actions){
  await splitAmendment(actions,fixture.splitTrade);
 }
 
-// D501: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
+// D502: a running amendment from 16 January cuts a January coupled by per-period totals and a changed-day count. The ticket
 // shows the period the backend describes, fills the backend's pro rata totals for review and sends the split as entered.
 async function splitAmendment(actions,trade){
  const {evaluate,wait,set,click,check,idle}=actions;

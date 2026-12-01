@@ -512,7 +512,7 @@ master or the hosted release.
   suggestion of the totals for review. A per-day total needs no statement; a
   budget shared across bindings and a term extended past its end remain future
   work. See
-  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D501 in
+  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D502 in
   [decisions](docs/decisions.md).
 
 ## In progress

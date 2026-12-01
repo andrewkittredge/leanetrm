@@ -86,7 +86,7 @@ export function setupTicket(host:HTMLElement,o:TicketOptions):TicketHandle{
  const forwardTerms=document.createElement('section'),effectiveLabel=document.createElement('label'),effectiveField=document.createElement('input'),kept=document.createElement('ul');
  forwardTerms.hidden=true;effectiveLabel.className='trade-editor-actions';effectiveField.type='date';effectiveField.required=true;effectiveField.dataset.role='effective-day';effectiveField.value=effectiveDay;
  effectiveLabel.append('Effective gas day',effectiveField);kept.dataset.role='retained-days';kept.setAttribute('aria-label','Gas days kept as booked');
- // A swing period the effective day cuts is divided by the limits the person states for each binding (D501).
+ // A swing period the effective day cuts is divided by the limits the person states for each binding (D502).
  const splitHost=document.createElement('section');splitHost.dataset.role='swing-split';splitHost.hidden=true;forwardTerms.append(effectiveLabel,kept,splitHost);
  const priorSplit=prior?.swingSplit as {kept?:SwingSplitEntry['kept'];successor?:SwingSplitEntry['successor']}|undefined;
  let split:SwingSplitRead|null=null,splitEntry:SwingSplitEntry={kept:{...priorSplit?.kept},successor:{...priorSplit?.successor}};

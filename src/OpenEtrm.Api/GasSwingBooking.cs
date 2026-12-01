@@ -16,15 +16,15 @@ public sealed record GasSwingRightRequest(string Side,ImmutableArray<string> Ent
  string DailyMaximum,string LimitPeriod,string? TotalMinimum,string? TotalMaximum,string? TotalBasis,int? ChangeCount,string? CountRule,
  string PlanRule,string DeadlineRule,[property:JsonRequired]int LeadHours,string? QuantityPolicy,GasSwingPricingRequest Pricing)
 {
- // A successor's own limits for its first period, stated by a running amendment that cuts a coupled period (D501).
+ // A successor's own limits for its first period, stated by a running amendment that cuts a coupled period (D502).
  public GasSwingPeriodRequest? FirstPeriod{get;init;}
 }
-// The per-period totals, as exact native quantities, and the changed-day count stated for one swing period (D501).
+// The per-period totals, as exact native quantities, and the changed-day count stated for one swing period (D502).
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasSwingPeriodRequest([property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
 // The limits the binding a running amendment keeps states for its days of the period the effective day cuts, from that
-// period's first day (D501).
+// period's first day (D502).
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasSwingKeptPeriodRequest(string PeriodFrom,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
@@ -78,7 +78,7 @@ internal static class GasSwingBooking
                 term.Text("plan_rule"),term.Text("time_rule"),term.GetProperty("lead_hours").GetInt32(),
                 [..term.GetProperty("days").EnumerateArray().Select(day => new SwingDay(DateWorkspace.Date(day.Text("day")),
                     SchedulePreview.ParseAt(day.Text("exercise_at"))))]));
-            // A successor's own first period (D501).
+            // A successor's own first period (D502).
             if (term.GetProperty("first_total_minimum").ValueKind != JsonValueKind.Null || term.GetProperty("first_total_maximum").ValueKind != JsonValueKind.Null ||
                 term.GetProperty("first_change_count").ValueKind != JsonValueKind.Null)
                 rights[^1] = rights[^1] with { Stated = [new(rights[^1].Days[0].Day, Optional("first_total_minimum"), Optional("first_total_maximum"),

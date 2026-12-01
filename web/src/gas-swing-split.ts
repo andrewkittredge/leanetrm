@@ -1,4 +1,4 @@
-// The split of a swing period a running amendment's effective day cuts (D501). The backend describes the period, names the
+// The split of a swing period a running amendment's effective day cuts (D502). The backend describes the period, names the
 // limits each binding states for it and suggests pro rata totals for review; the ticket shows those figures and sends what
 // the person enters. It computes none of them.
 // periodFrom/periodThrough are the binding's held days of the period, periodStart/periodEnd the period's own; keptCut says

@@ -71,7 +71,7 @@ def coupled_january(base, first='2021-01-01', last='2021-02-01', price='3', mini
 
 
 def split_trade(url, context, base):
-    """A coupled January with one recorded election, which the ticket offers to amend from a gas day (D501)."""
+    """A coupled January with one recorded election, which the ticket offers to amend from a gas day (D502)."""
     c = PreviewClient(url); c.bootstrap(); c.call('profile', dict(profile='trader'))
     saved = Trades(c, context).book(coupled_january(base))
     ids = dict(tradeId=saved['tradeId'], instrumentId=saved['instrumentId'])
@@ -102,7 +102,7 @@ def swing_checks(url, context, base, run_worker):
     def ids(saved, binding=None):
         return dict(tradeId=saved['tradeId'], instrumentId=binding or saved['instrumentId'])
 
-    # A monthly total couples every January day: the month is cut only by the limits each binding states for it (D501).
+    # A monthly total couples every January day: the month is cut only by the limits each binding states for it (D502).
     monthly = t.book(body('2021-01-01', '2021-02-01', daily=False))
     t.refused(t.amendment(monthly, '2021-01-16'), 'gas_amendment_swing_split')
     split_checks(c, t, base, body, elect, ids, context, run_worker)
@@ -192,7 +192,7 @@ def half_even(value):
 
 
 def split_checks(c, t, base, body, elect, ids, context, run_worker):
-    """D501: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
+    """D502: a January coupled by per-period totals and a changed-day count is cut at 16 January. The amendment states each
     binding's own limits for it; each binding then elects and is valued under them, as its twin booked with those limits."""
     def coupled(first, last, price='3', **limits):
         return coupled_january(base, first, last, price, **limits)
@@ -265,13 +265,13 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     assert c.call('tickets/amend-split', request)['kept'] == [], request
     t.amend(request)
     split_review_checks(c, t, base)
-    print(f'PASS split of a cut swing period (D501): a coupled January refuses without each binding\'s statement and with an incomplete, '
+    print(f'PASS split of a cut swing period (D502): a coupled January refuses without each binding\'s statement and with an incomplete, '
           f'unspaced or infeasible one; the suggestion is {split_text(expected)}; each binding elects and is valued under its own limits '
           f'as its twin ({values[kept]}, {values[successor]}) in base, up and down risk; a per-day total needs no statement', flush=True)
 
 
 def split_review_checks(c, t, base):
-    """D501 edges: re-amendments, the chain of periods in question, a share no completion can meet and statements on a
+    """D502 edges: re-amendments, the chain of periods in question, a share no completion can meet and statements on a
     new booking."""
     def refused(request, code, field=None):
         got = t.amend(request, expected=422)
@@ -335,7 +335,7 @@ def reamendment_checks(t, base, split, first_share):
 
 
 class Chain:
-    """D501 across a chain of amendments: wherever the right already governs days of a coupled January before the effective
+    """D502 across a chain of amendments: wherever the right already governs days of a coupled January before the effective
     day, on any binding of the head revision, a successor whose swing source starts inside January states its own first
     period; only a binding cut now states a share, and no pro rata total is suggested from a share already stated."""
     kept_share = dict(totalMinimum='14000', totalMaximum='16500', changeCount='3')

@@ -14,7 +14,7 @@ public sealed record TicketAmendRequest([property:JsonRequired]FuturesReadReques
  [property:JsonRequired]Guid TradeId,[property:JsonRequired]Guid BindingId,[property:JsonRequired]int ExpectedRevision,[property:JsonRequired]Guid DefinitionRevisionId,
  [property:JsonRequired]string Reason,[property:JsonRequired]string Policy,Guid? OperationId=null,string? EffectiveDay=null,TicketSwingSplit? SwingSplit=null);
 
-// The limits each binding states for its own days of the swing period an effective day cuts (D501), as the person entered
+// The limits each binding states for its own days of the swing period an effective day cuts (D502), as the person entered
 // them: the kept binding's from the period's first day, and the successor's for its first period.
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TicketSwingSplit([property:JsonRequired]string PeriodFrom,TicketSwingShare? Kept,TicketSwingShare? Successor);
@@ -112,7 +112,7 @@ internal static class GasAmendments
    "AND h.revision=(SELECT max(r.revision) FROM trading.gas_trade_revisions r WHERE(r.catalog_id,r.trade_id)=($1,$2)))",catalog,trade,revision,binding);
   return await q.ExecuteScalarAsync(ct) is true;
  }
- // A swing period's stated limits belong to a running amendment that cuts it (D501): a new trade's booking or preview and a
+ // A swing period's stated limits belong to a running amendment that cuts it (D502): a new trade's booking or preview and a
  // whole replacement refuse them.
  internal static void RequireNoSwingStatement(GasCompositionRequest body)
  {

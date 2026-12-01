@@ -44,7 +44,7 @@ def resource_cases(query):
     import json
     from pathlib import Path
     fixture = json.loads((Path(__file__).resolve().parents[1]/'tests/fixtures/gas-swing-unit-resource-v2.json').read_text())
-    # From D501 the booking work also takes a stated first period; the upgrade chain checks the published signature first.
+    # From D502 the booking work also takes a stated first period; the upgrade chain checks the published signature first.
     stated = query("""SELECT to_regprocedure('trading.gas_swing_booking_work(date[],timestamptz[],timestamptz,numeric,numeric,
       numeric,numeric,text,numeric,numeric,text,integer,boolean,numeric,numeric,integer)') IS NOT NULL""").strip() in ('t','true')
     none = ',false,NULL,NULL,NULL' if stated else ''
@@ -88,7 +88,7 @@ def resource_cases(query):
         except RuntimeError as error:
             if 'swing_numerical_scope' not in str(error):raise
         else:raise AssertionError('Admitted a thirty-year first deadline')
-    # A stated first period bounds its own work (D501): a term stated whole costs what the same term limit does.
+    # A stated first period bounds its own work (D502): a term stated whole costs what the same term limit does.
     if stated:
      work=json.loads(query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
       array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',

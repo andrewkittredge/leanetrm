@@ -9776,7 +9776,7 @@ and [dated workload evidence](managed-risk-pool.md#local-workload-evidence-2026-
 ## D500 — Exercise and daily quantity rights carry across a running amendment
 
 Extends D448, D457, D470 and D497. Policy selected by the owner on 2026-11-30.
-D501 replaces the refusal of a cut swing period with a stated split of it.
+D502 replaces the refusal of a cut swing period with a stated split of it.
 A running amendment no longer refuses a trade because it has an exercise right,
 a daily quantity right or a recorded election.
 
@@ -9832,7 +9832,7 @@ exercise instruction, which stays on the instrument it retires; such an
 instruction no longer refuses a running amendment, but it is left with no
 binding.
 
-## D501 — A running amendment divides a cut swing period by the limits each binding states
+## D502 — A running amendment divides a cut swing period by the limits each binding states
 
 Extends D457 and D500. Policy selected by the owner on 2026-11-30, with the
 successor's shape and a term's extension decided on 2026-12-01. A swing
