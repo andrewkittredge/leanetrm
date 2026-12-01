@@ -144,14 +144,15 @@ public sealed partial class FuturesOptionStore(PreviewDatabase database)
         if(!DateOnly.TryParseExact(body.PremiumPaymentDate,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var paymentDate))
             throw Input("Supply the premium payment date explicitly as a date.");
         TradeAnnotations.ValidateShape(null,null,body.Memo);
-        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect).Json();
-        await using var command=ScheduleStore.Command(connection,
+        var brokers=new ExecutionBrokerSubmission(body.ClearingBrokerId,body.ClearingBrokerRevision,body.ExecutingBrokerId,body.ExecutingBrokerRevision,body.PositionEffect);
+        await using var command=brokers.Command(connection,
+            "SELECT security.book_futures_option($1,$2,$3,$4,$5,$6::numeric,$7::numeric,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb)::text",
             "SELECT security.book_futures_option_with_brokers($1,$2,$3,$4,$5,$6::numeric,$7::numeric,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb)::text",
             manifest.CatalogId,body.OperationId,body.BookId,(await MarketInputSelection.ReadTerms(database,connection,body.DefinitionRevisionId,ct)).DefinitionRevision.RevisionId,body.Series,lots.ToString(),ExactDecimal.Parse(body.Premium).ToString(),
             paymentDate,body.PremiumStyle,frame.At,DBNull.Value,Convention,DBNull.Value,DBNull.Value,body.Memo is {} memo?memo:DBNull.Value,
-            TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision),brokers);
+            TradeParties.Submitted(body.LegalEntityId,body.LegalEntityRevision,body.CounterpartyId,body.CounterpartyRevision));
         var outcome=JsonSerializer.Deserialize<JsonElement>((string)(await command.ExecuteScalarAsync(ct))!);
-        await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
+        if(!brokers.IsAbsent)await CommissionDeterminations.Determine(connection,manifest.CatalogId,body.OperationId,outcome.Id("tradeId"),CommissionDeterminations.Booking,ct);
         return outcome;
     }
 

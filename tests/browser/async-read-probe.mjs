@@ -28,6 +28,7 @@ function installAsyncReadProbe(){
   let route=routes[request.operation],method='POST';
   if(request.operation==='portfolio.risk.jobs.list.v1'){route='portfolio/risk/jobs';method='GET';}
   if(request.operation==='portfolio.risk.jobs.read.v1'){route='portfolio/risk/jobs/'+encodeURIComponent(request.body.id);method='GET';}
+  if(request.operation==='portfolio.risk.jobs.chunk.v1'){route='portfolio/risk/jobs/'+encodeURIComponent(request.body.id)+'/result/'+encodeURIComponent(request.body.digest)+'/'+request.body.index;method='GET';}
   if(request.operation==='portfolio.risk.archive.v1'){
    const query=new URLSearchParams({limit:String(request.body.limit)});
    for(const field of ['before','id'])if(request.body[field]!==null)query.set(field,request.body[field]);

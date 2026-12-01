@@ -217,7 +217,7 @@ export async function readOptionView(api:Api,context:Record<string,unknown>&{sna
    option?{title:'Valuation details',rows:[['Settlement price',h.settlement??'None'],['Value per contract',h.unitPresentValue?`${h.unitPresentValue} ${h.currency}`:'None'],
     ['Implied volatility',h.impliedVolatility??'None'],['Calibration mode',friendly(h.calibrationMode??'None')],['Pricing method',friendly(h.numericalPolicy??'None')],['Value measure','Option value excluding settled premium cash']]}
     :{title:'Premium paid up front',rows:[['Premium',h.premium??''],['Premium cash',`${h.premiumAmount} ${h.currency}`],['Payment date',h.premiumPaymentDate??''],['Cash state',isCashStatus(h.cashState)?cashStatusLabels[h.cashState]:h.cashState??'']]},
-   {title:'Commissions',rows:commissionRows(held.commissions)}];
+    {title:'Commissions',rows:commissionRows(held.commissions)}];
   const history:TermSection[]=[{title:`Revision ${h.revision}`,rows:[['Booked',displayInstant(h.executedAt,zone)],['Booker',h.trader??''],['Trade date',h.booking.tradeDate??'Unavailable']]},
    ...held.events.map(e=>({title:eventNames[e.kind]??friendly(e.kind),rows:[['Recorded for',displayInstant(e.businessAt,zone)],['Lots',e.lots??'Open lots at expiry'],['Open lots after',e.remainingLots],
     ['Linked future',e.futuresTradeReference??'None'],...(e.outcome?[['Outcome',friendly(e.outcome)] as const]:[])] as const}))];

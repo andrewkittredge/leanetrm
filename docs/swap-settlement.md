@@ -66,7 +66,7 @@ of outstanding; realized/unrealized transfers do not add economic profit. New
 trades and contractual changes require separate bridge contributions. Forecast
 transitions, discount carry, corrections and rounding stay visible.
 
-The S1–S6 and D216 contracts below are single-trade settlement. D497 separately
+The S1–S6 and D216 contracts below are single-trade settlement. D501 separately
 adds [cross-trade swap payment netting](cross-trade-swap-netting.md) with explicit
 agreement membership, group review/recording, allocation repairs and reversal.
 Invoices, bank dispatch, accounting integration, FX settlement, overdue interest,
@@ -138,7 +138,7 @@ Inspection alone creates no obligation or silent enrollment.
 
 Single-contribution cash entry remains available. Multiple-target settlement on
 one trade uses D216 below; allocations across trades use the separate
-[D497 agreement and workflow](cross-trade-swap-netting.md). Effective-dated writes
+[D501 agreement and workflow](cross-trade-swap-netting.md). Effective-dated writes
 cannot precede a later recorded settlement command or their determination.
 Cross-trade attributions must be repaired or reversed as a group in that workspace.
 Amendments preserve unchanged determined contributions; explicit source-changing
@@ -196,7 +196,7 @@ by these checks.
 gross determination/adjustment contributions, one trade, identical exact legal
 parties, currency revision, adopted precision, lifecycle policy versions and due
 instant. This policy uses exact due-instant equality and stays single-trade;
-[D497](cross-trade-swap-netting.md) supplies the separate cross-trade policy.
+[D501](cross-trade-swap-netting.md) supplies the separate cross-trade policy.
 Broader date compatibility and cross-currency netting remain unsupported.
 Allocation amounts retain their outstanding direction, cannot exceed a gross
 balance and sum exactly to the entered signed cash amount. There is no inferred allocation priority.

@@ -8,9 +8,9 @@ preserves exact UTC instants and requires an explicit offset for a repeated loca
 hour. Resolved instants reformat when the profile zone changes while other draft
 terms remain; unresolved local entries require re-entry, and stale resolutions
 cannot submit edited requests. Contractual dates, market clocks and literal
-interchange/authorization evidence retain their own semantics. These controls
-and labels are implemented in this source tree. Hosted activation is a separate
-release step.
+interchange/authorization evidence retain their own semantics. Qualification is
+recorded in [verification](verification.md); implemented source capability does
+not establish hosted activation.
 
 Status: baseline approved for implementation and publication on 2026-10-16.
 These are baseline contracts, not a claim that every combination is implemented.

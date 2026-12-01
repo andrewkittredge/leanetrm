@@ -462,9 +462,11 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
                 throw PhysicalDeliveryQuantities.Invalid("An instrument with quantity terms requires its complete held owner-day inputs.");
             base.ValidateValuationState(state); return;
         }
-        // A right's periods and totals, and a balance's days, cross a cut. Governing part of such an instrument needs its own contract.
-        if (cash.Coverage is not null && (!Rights.IsEmpty || HasSwing || Members.Any(m => m.Balance is not null)))
-            throw new MarketDataException("physical_lifecycle_coverage", "A binding cannot govern part of an instrument with a quantity right, an exercise right or a balance cash-out.");
+        // A binding values the exercise groups and swing days its coverage holds, and refuses one that cuts a group or a
+        // coupled swing period (D500). A balance cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
+        // before it (D497).
+        if (cash.Coverage is {} coverage && (Rights.Any(right => right.Cuts(coverage)) || QuantityRight?.Cuts(coverage) == true))
+            throw DeliveryDayCoverage.CutRight();
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);
         if (cash.Quantity.Specification != UnitQuantity.Specification || cash.Payments.Any(p => p.Slot >= Members.Length ||
                 Members[p.Slot].Program.Document.Family == "gas" || p.Amount.Currency != Currency ||

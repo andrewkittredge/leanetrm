@@ -29,6 +29,10 @@ internal static class GasTicketChecks
     static TicketDraft Draft(params TicketSideDraft[] sides) => new("physical_gas", 1, Trade, [..sides]);
     static GasCompositionRequest Map(TicketDraft draft) => GasTicket.Request(draft, Snapshot, "current", Operation, Definition);
 
+    // The expected head of every day of the right, as the native writer compares them.
+    private static ImmutableArray<GasSwingExpectedHead> Heads(ImmutableArray<GasSwingActionDay> days) =>
+        [..days.Select(d=>new GasSwingExpectedHead(d.Day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),d.Head))];
+
     public static void Run()
     {
         var passed = GasIndexCashChecks.Run();
@@ -103,7 +107,7 @@ internal static class GasTicketChecks
             var days=Enumerable.Range(1,3).Select(n=>new GasSwingActionDay(new(2027,1,n),new(2026,12,31,0,0,0,TimeSpan.Zero),
                 n==1?prior:null,null,null,null,"undecided")).ToImmutableArray();
             var action=new GasSwingAction(true,null,request.TradeId,request.InstrumentId,3,request.ReadContextId,0,"us","100","0","1000","1000",
-                [],days);
+                [],days){Heads=Heads(days)};
             foreach(var invalidEnd in new[]{default(DateOnly), new DateOnly(2027,1,1), new DateOnly(2027,2,1)})
             {
                 try{action.Build(request with{LastDay=invalidEnd});throw new Exception("Invalid end date was accepted.");}
@@ -120,13 +124,26 @@ internal static class GasTicketChecks
             catch(TicketFieldException e)when(e.Code=="swing_election"&&e.Field=="quantity"&&e.TermRow==1){return;}
             throw new Exception("An out-of-range election must identify its first selected day.");
         });
+        Check("a binding's swing action offers its own days and still states every head of the right",()=>{
+            var context=new FuturesReadRequest(Snapshot,PhysicalGasStore.Convention,"current");
+            var request=new GasSwingPrepareRequest(context,Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),2,Operation,0,
+                new(2027,1,1),new(2027,1,1),"elect","0","us","2026-12-01T00:00:00Z","2026-12-01T06:00:00Z","synthetic instruction");
+            var all=Enumerable.Range(1,3).Select(n=>new GasSwingActionDay(new(2027,1,n),new(2026,12,31,0,0,0,TimeSpan.Zero),
+                n==3?Guid.NewGuid():null,null,null,null,"undecided")).ToImmutableArray();
+            // A kept binding governs 1 and 2 January; 3 January is its successor's.
+            var action=new GasSwingAction(true,null,request.TradeId,request.InstrumentId,2,request.ReadContextId,0,"us","100","0","1000","1000",
+                [],all[..2]){Heads=Heads(all)};
+            Equal(3,action.Build(request).ExpectedHeads.Length,"every head of the right");
+            try{action.Build(request with{FirstDay=new(2027,1,3),LastDay=new(2027,1,3)});throw new Exception("A day the binding does not govern was prepared.");}
+            catch(TicketFieldException e)when(e.Field=="firstDay"){}
+        });
         Check("the complete expanded swing command fits its UTF-8 record budget",()=>{
             var from=new DateOnly(2027,1,1);
             var days=Enumerable.Range(0,1200).Select(i=>new GasSwingActionDay(from.AddDays(i),new(2026,12,31,0,0,0,TimeSpan.Zero),
                 null,null,null,null,"undecided")).ToImmutableArray();
             var request=new GasSwingPrepareRequest(new(Snapshot,PhysicalGasStore.Convention,"current"),Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),1,Operation,0,
                 from,days[^1].Day,"elect","0","us","2026-12-01T00:00:00Z","2026-12-01T00:00:00Z","Synthetic instruction");
-            var action=new GasSwingAction(true,null,request.TradeId,request.InstrumentId,1,request.ReadContextId,0,"us","100","0","1000","1000",[],days);
+            var action=new GasSwingAction(true,null,request.TradeId,request.InstrumentId,1,request.ReadContextId,0,"us","100","0","1000","1000",[],days){Heads=Heads(days)};
             var swingWireOptions=new Microsoft.AspNetCore.Http.Json.JsonOptions().SerializerOptions;
             var proof=string.Concat(Enumerable.Repeat("🌱",500));
             var unicode=action.Build(request with {Evidence=proof});
@@ -135,7 +152,8 @@ internal static class GasTicketChecks
 
             // With a fixed row width, the two serialized samples establish the independent byte boundary.
             // The extra fixture dates exercise the transport guard beyond today's 1,200-day retained geometry.
-            var extended=action with {Days=[..Enumerable.Range(0,1500).Select(i=>days[0] with{Day=from.AddDays(i)})]};
+            ImmutableArray<GasSwingActionDay> longer=[..Enumerable.Range(0,1500).Select(i=>days[0] with{Day=from.AddDays(i)})];
+            var extended=action with {Days=longer,Heads=Heads(longer)};
             var escaped=new string('\u0001',500);
             var template=extended.Build(request with {LastDay=from});
             int Bytes(int count)=>JsonSerializer.SerializeToUtf8Bytes(template with {

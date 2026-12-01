@@ -1,5 +1,6 @@
 import {friendly,displayName} from './market-view.js';
 import {setupWorkerPool,type WorkerPool} from './worker-pool-view.js';
+import {setupInfrastructure,type InfrastructureNode} from './infrastructure-view.js';
 import {renderRegularTable} from './regular-table.js';
 import {zonedInput} from './user-time.js';
 import {JobRequest} from './job-requests.js';
@@ -15,10 +16,9 @@ const closeCapturePaths=['market/closes/register','market/closes/capture-live'];
 export const pagingNeeded=(page:number,hasNext:boolean)=>page>0||hasNext;
 
 type Job={id:string;name:string;operation:string;operationName?:string;pilotReport?:{runId:string;state:string}|null;state:string;version:number;dueAt:string;expiresAt:string;intervalSeconds:number|null;timeZone:string;misfire:string;overlap:string;timeoutSeconds:number;maximumAttempts:number;profileId:string|null;profileVersion:number|null;profileName:string|null;canEdit:boolean;editReason:string|null;owner:string;mine:boolean;actions:string[];runs:{id?:string;state:string;startedAt:string;attempt:number;observation:string|null;errorCode:string|null}[]};
-type Node={clusterId:string;id:string;version:number;name:string;role:string;state:string;availability:string;cpuNano:number;memoryBytes:number;observedAt:string;stale:boolean;actions:string[]};
 type CollectionJob={id:string;generation:string;name:string;provider:string;operation:string;serviceName:string;state:string;enabled:boolean;scheduleEnabled:boolean;cron:string;scheduleZone:string;cadence:string;fromDay:number;throughDay:number;sourceCount:number;canEdit:boolean;editReason:string|null;lastAttempt:{state:string;startedAt:string;finishedAt:string|null;errorCode:string|null}|null};
 type CollectionDirectory={page:number;total:number;jobs:CollectionJob[];settings:{minimumDayOffset:number;maximumDayOffset:number;maximumNameLength:number}};
-type Directory={workerPool:WorkerPool|null;canReadWorkerLogs:boolean;page:number;total:number;jobs:Job[];collectionJobs:CollectionDirectory;profiles:{id:string;version:number;name:string}[];canCreate:boolean;manageAll:boolean;observedAt:string;infrastructure:{state:string;observedAt:string|null;nodes:Node[];commands:{id:string;nodeId:string;availability:string;state:string;errorCode:string|null;createdAt:string;canResolve:boolean}[]}};
+type Directory={workerPool:WorkerPool|null;canReadWorkerLogs:boolean;page:number;total:number;jobs:Job[];collectionJobs:CollectionDirectory;profiles:{id:string;version:number;name:string}[];canCreate:boolean;manageAll:boolean;observedAt:string;infrastructure:{state:string;observedAt:string|null;nodes:InfrastructureNode[];commands:{id:string;nodeId:string;availability:string;state:string;errorCode:string|null;createdAt:string;canResolve:boolean}[]}};
 export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T>;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;identity:()=>string;instant:(at:string)=>string;zone:()=>string;contextReady:()=>boolean;openLifecycle?:()=>void}){
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
   const field=(id:string)=>get<HTMLInputElement|HTMLSelectElement>(id);
@@ -37,11 +37,24 @@ export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T
   const editorStatus=document.createElement('p');editorStatus.id='job-edit-status';editorStatus.className='field-help';editorStatus.setAttribute('role','status');get('job-editor-title').after(editorStatus);
   const poolView=setupWorkerPool({...options,scale:(pool,replicas)=>mutate('infrastructure/pool/scale',
     {clusterId:pool.clusterId,expectedVersion:pool.generation,replicas})});
+  const infrastructure=setupInfrastructure(get('jobs-nodes'),get('jobs-node-details'),{...options,mutate});
+  function closeHistory(){get('job-history').replaceChildren();get('job-history').hidden=true;}
+  function showHistory(job:Job){
+    if(options.busy()||!directory?.jobs.includes(job))return;
+    const host=get('job-history');host.replaceChildren();host.hidden=false;
+    const header=document.createElement('div');header.className='card-heading';
+    const title=document.createElement('h3');title.textContent=closeSweepJobName(job.name)+' · Run history';
+    const close=document.createElement('button');close.type='button';close.className='secondary';close.textContent='Close run history';close.onclick=closeHistory;header.append(title,close);
+    const help=document.createElement('p');help.className='field-help';help.textContent='Recent recorded attempts for this job. Refresh Jobs to update. Process output is not collected; worker application events are available in Workers & logs with diagnostic access.';
+    const rows=document.createElement('div');host.append(header,help,rows);
+    renderRegularTable(rows,'job-history',options.identity()+':'+job.id,['Started','Outcome','Attempt','Details'],job.runs.map(run=>[options.instant(run.startedAt),friendly(run.state),String(run.attempt),run.observation==='unknown'?'Outcome unknown; intervention required':run.errorCode?friendly(run.errorCode):run.observation?friendly(run.observation):'No additional details']),[2],options.busy);
+    host.scrollIntoView({block:'nearest'});
+  }
   const key=()=>`openetrm.jobs.request.${options.identity()}`;
   function save(){try{if(pending.command)sessionStorage.setItem(key(),JSON.stringify(pending.command));else sessionStorage.removeItem(key());}catch{/* The in-memory request is retained. */}get('job-pending').hidden=!pending.command;}
   function closeEditor(){selected=undefined;get<HTMLFormElement>('job-create').reset();for(const option of get('job-operation').querySelectorAll('[data-retained]'))option.remove();dueInput.clear();expiryInput.clear();editorStatus.textContent='';get('job-editor-title').textContent='New job';get('job-submit').textContent='Create job';get('job-submit').hidden=false;get('job-cancel-edit').hidden=true;get('job-create').hidden=!directory?.canCreate;get<HTMLDetailsElement>('job-editor').open=false;get('job-editor').hidden=!directory?.canCreate;fields();sync();}
   function closeCollectionEditor(){selectedCollection=undefined;get<HTMLFormElement>('collection-job-form').reset();get<HTMLDetailsElement>('collection-job-editor').open=false;get('collection-job-editor').hidden=true;get('collection-job-status').textContent='';get('collection-job-cadence').textContent='';sync();}
-  function clear(){poolView.clear();directory=undefined;closeEditor();closeCollectionEditor();pilotReport.reset();lifecycleReport.reset();for(const id of ['jobs-table','job-runs','jobs-nodes','jobs-node-commands','collection-jobs-table'])get(id).replaceChildren();for(const id of ['jobs-page-count','collection-jobs-page-count'])get(id).textContent='';get<HTMLButtonElement>('jobs-previous').disabled=true;get<HTMLButtonElement>('jobs-next').disabled=true;get('jobs-infrastructure').textContent='Status unavailable.';}
+  function clear(){poolView.clear();infrastructure.clear();closeHistory();directory=undefined;closeEditor();closeCollectionEditor();pilotReport.reset();lifecycleReport.reset();for(const id of ['jobs-table','job-runs','jobs-node-commands','collection-jobs-table'])get(id).replaceChildren();for(const id of ['jobs-page-count','collection-jobs-page-count'])get(id).textContent='';get<HTMLButtonElement>('jobs-previous').disabled=true;get<HTMLButtonElement>('jobs-next').disabled=true;get('jobs-infrastructure').textContent='Status unavailable.';}
   // A click opens a listed job's details while nothing else runs.
   function openEditor(job:Job){if(!options.busy())showJob(job);}
   function showJob(job:Job){
@@ -101,16 +114,14 @@ export function setupJobs(options:{api:<T>(path:string,body?:unknown)=>Promise<T
     for(const id of ['collection-jobs-previous','collection-jobs-next'])get(id).hidden=!pagingNeeded(directory.collectionJobs.page,(directory.collectionJobs.page+1)*directoryPage<directory.collectionJobs.total);
     get('jobs-scope').textContent=(directory.manageAll?'You can manage all jobs in your authorized scope.':'Your jobs and schedules.')+' Jobs and infrastructure show current status; header dates apply to saved valuation reports.';
     get('jobs-infrastructure').textContent=directory.infrastructure.state==='not_configured'?'Swarm is not configured for this workspace.':directory.infrastructure.observedAt?`Latest node snapshot ${options.instant(directory.infrastructure.observedAt)}.`:'No node observation is available.';
-    renderRegularTable(get('jobs-nodes'),'jobs-nodes',options.identity(),['Node','Role','Health','Availability','CPUs','Memory (MiB)','Observed','Actions'],directory.infrastructure.nodes.map(n=>{
-      const actions=document.createElement('div');const labels:Record<string,string>={pause:'Pause scheduling',active:'Resume scheduling',drain:'Drain idle node'};
-      for(const a of n.actions){if(!labels[a])continue;const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=labels[a];b.onclick=()=>void options.act(()=>mutate('infrastructure/availability',{clusterId:n.clusterId,nodeId:n.id,expectedVersion:n.version,availability:a}));actions.append(b);}
-      return[displayName(n.name),friendly(n.role),n.stale?'Stale observation':friendly(n.state),friendly(n.availability),String(n.cpuNano/1e9),String(n.memoryBytes/1048576),options.instant(n.observedAt),actions];
-    }),[4,5],options.busy);
+    infrastructure.show(directory.infrastructure.nodes);
+    get('jobs-node-command-history').hidden=!directory.infrastructure.commands?.length;
     renderRegularTable(get('jobs-node-commands'),'jobs-node-commands',options.identity(),['Node','Requested availability','Outcome','Details','Requested','Reconciliation'],(directory.infrastructure.commands??[]).map(c=>{const node=directory!.infrastructure.nodes.find(n=>n.id===c.nodeId);const action=document.createElement('div');if(c.canResolve&&node&&!node.stale){const b=document.createElement('button');b.type='button';b.textContent='Keep observed state and reconcile';b.onclick=()=>void options.act(()=>mutate('infrastructure/resolve',{id:c.id,expectedVersion:node.version}));action.append(b);}return[displayName(node?.name??'Unavailable node'),friendly(c.availability),friendly(c.state),c.errorCode?friendly(c.errorCode):'',options.instant(c.createdAt),action];}),[],options.busy);
     const labels:Record<string,string>={worker_check:'Worker readiness check',swarm_job:'Approved container job',lifecycle_action_v1:'Lifecycle action'};
     renderRegularTable(get('jobs-table'),'jobs',options.identity(),['Job','Owner','Operation','State','Next due','Expires','Actions'],directory.jobs.map(j=>{
-      const actions=document.createElement('div');
+      const actions=document.createElement('div');actions.className='infra-actions';
       const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent=j.canEdit?'Edit schedule':'View details';edit.setAttribute('aria-label',`${edit.textContent} for ${closeSweepJobName(j.name)}`);edit.onclick=()=>openEditor(j);actions.append(edit);
+      const history=document.createElement('button');history.type='button';history.className='secondary';history.textContent='Run history';history.setAttribute('aria-label','View run history for '+closeSweepJobName(j.name));history.onclick=()=>showHistory(j);actions.append(history);
       if(j.operation==='lifecycle_action_v1'){const detail=document.createElement('button');detail.type='button';detail.className='secondary';detail.textContent='View lifecycle outcome';detail.onclick=()=>void options.act(()=>lifecycleReport.load(j.id));actions.append(detail);}
       if(j.pilotReport?.state==='report_published'){const report=document.createElement('button');report.type='button';report.className='secondary';report.textContent='View close report';report.setAttribute('aria-label',`View close report for ${closeSweepJobName(j.name)}`);report.onclick=()=>void options.act(()=>pilotReport.load(j.pilotReport!.runId));actions.append(report);}
       for(const a of j.actions){const labels:Record<string,string>={pause:'Pause',resume:'Resume',cancel:'Cancel',run_again:'Run again'};if(labels[a])actions.append(button(labels[a],j,a));}

@@ -7,7 +7,7 @@ const postOperations={
   'portfolio/risk/catalog':'portfolio.risk.catalog.v1','portfolio/risk':'portfolio.risk.calculate.v1',
   'portfolio/risk/scope':'portfolio.risk.scope.v1','portfolio/risk/history':'portfolio.risk.history.v1'
 } as const;
-export type AsyncReadOperation=typeof postOperations[keyof typeof postOperations]|'portfolio.risk.jobs.list.v1'|'portfolio.risk.jobs.read.v1'|'portfolio.risk.archive.v1';
+export type AsyncReadOperation=typeof postOperations[keyof typeof postOperations]|'portfolio.risk.jobs.list.v1'|'portfolio.risk.jobs.read.v1'|'portfolio.risk.jobs.chunk.v1'|'portfolio.risk.archive.v1';
 export type AsyncReadIdentity={profile:string;context:unknown};
 export type AsyncReadConnectionState='idle'|'connecting'|'connected'|'disconnected'|'closed';
 export type AsyncReadEventSource=Pick<EventSource,'addEventListener'|'removeEventListener'|'close'>;
@@ -29,6 +29,8 @@ const uuid=(value:unknown):value is string=>typeof value==='string'&&/^[\da-f]{8
 export function asyncReadRequest(path:string,body?:unknown):{operation:AsyncReadOperation;body:unknown}|undefined{
   if(body!==undefined){const operation=Object.hasOwn(postOperations,path)?postOperations[path as keyof typeof postOperations]:undefined;return operation?{operation,body}:undefined;}
   if(path==='portfolio/risk/jobs')return {operation:'portfolio.risk.jobs.list.v1',body:{}};
+  const chunk=/^portfolio\/risk\/jobs\/([^/?]+)\/result\/([a-f0-9]{64})\/(\d+)$/.exec(path);
+  if(chunk&&uuid(chunk[1]))return {operation:'portfolio.risk.jobs.chunk.v1',body:{id:chunk[1],digest:chunk[2],index:Number(chunk[3])}};
   const job=/^portfolio\/risk\/jobs\/([^/?]+)$/.exec(path);
   if(job&&uuid(job[1]))return {operation:'portfolio.risk.jobs.read.v1',body:{id:job[1]}};
   const archive=/^portfolio\/risk\/(parametric|monte-carlo|historical|statistical)\/archive\?(.+)$/.exec(path);
@@ -40,7 +42,7 @@ export function asyncReadRequest(path:string,body?:unknown):{operation:AsyncRead
   return {operation:'portfolio.risk.archive.v1',body:{method:archive[1].replace('-','_'),limit:Number(limit),before:query.get('before')||null,id:query.get('id')||null}};
 }
 const protocol='async_reads_v1',maximumRequests=128,maximumRequestBytes=32768,maximumResponseCharacters=16*1024*1024+24576;
-const operations=new Set<string>([...Object.values(postOperations),'portfolio.risk.jobs.list.v1','portfolio.risk.jobs.read.v1','portfolio.risk.archive.v1']);
+const operations=new Set<string>([...Object.values(postOperations),'portfolio.risk.jobs.list.v1','portfolio.risk.jobs.read.v1','portfolio.risk.jobs.chunk.v1','portfolio.risk.archive.v1']);
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const text=(value:unknown):value is string=>typeof value==='string'&&value.length>0;
 const protocolError=()=>new AsyncReadError('async_read_protocol','The asynchronous read response is inconsistent. Request the data again.');
@@ -56,7 +58,7 @@ function identityKey(value:unknown):string{
   return canonical({profile:value.profile,context:value.context});
 }
 function snapshotFor(operation:AsyncReadOperation,body:Record<string,unknown>):string|null{
-  if(operation==='portfolio.risk.jobs.list.v1'||operation==='portfolio.risk.jobs.read.v1'||operation==='portfolio.risk.archive.v1')return null;
+  if(operation==='portfolio.risk.jobs.list.v1'||operation==='portfolio.risk.jobs.read.v1'||operation==='portfolio.risk.jobs.chunk.v1'||operation==='portfolio.risk.archive.v1')return null;
   let context:unknown=body;
   if(operation==='portfolio.risk.history.v1')context=record(context)?context.scope:undefined;
   if(!operation.startsWith('curve.')&&!['trading.directory.v1','trading.freshness.v1'].includes(operation))context=record(context)?context.context:undefined;

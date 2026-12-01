@@ -148,12 +148,12 @@ def checks(query,manifest):
     swaps(query,manifest,cross_trade_checks=cross)
 
 def upgrade(query,migration):
-    if migration.name.startswith('0446_'):
+    if migration.name.startswith('0452_'):
         from assistant_context import check_guard
         for signature in ('settlement_data.swap_state(uuid,uuid)','settlement_data.apply_swap_cash(uuid,uuid,uuid,integer,integer,uuid,timestamptz,jsonb,numeric,uuid,uuid,text,timestamptz,text,uuid,jsonb,text)'):
             changes=[(f"ALTER FUNCTION {signature} STABLE;",signature),(f"GRANT EXECUTE ON FUNCTION {signature} TO PUBLIC;",signature),
                 (f"DO $$DECLARE d text=pg_get_functiondef('{signature}'::regprocedure);BEGIN EXECUTE replace(d,'AS $function$','AS $function$ /* synthetic drift */ ');END$$;",signature)]
-            check_guard(query,migration.read_text(),'0446','cross_net_upgrade',changes)
+            check_guard(query,migration.read_text(),'0452','cross_net_upgrade',changes)
 
 
 if __name__=='__main__':main(checks,fixture_factory=fixture,before_migration=upgrade)

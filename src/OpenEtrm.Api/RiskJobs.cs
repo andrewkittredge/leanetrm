@@ -47,7 +47,7 @@ public static class RiskJobs
             throw new MarketDataException("risk_job_context","Queue an exact retained financial context with a stable request identity.");
         var run=body.Run is {} part?RunFrame(part):null;
         if((body.Request.Joint is not null||body.Request.Parametric is not null||body.Request.Historical is not null||body.Request.MonteCarlo is not null||body.Request.Economic is not null)&&run is not null)throw new MarketDataException("risk_job_run","A joint or statistical request is one complete job; independent sensitivity parts do not combine complete results.");
-        var prepared=await calculator.Prepare(connection,data,frame,body.Request,ct);
+        var prepared=await calculator.Prepare(connection,data,frame,body.Request,ct,retainedReport:true);
         CloseBookRiskJobs.RequirePowerWorkerEvidence(prepared.Portfolio);
         var request=prepared.Request with {BookIds=prepared.BookIds,PortfolioIds=[],
             Detail=prepared.Detail==OpenEtrm.MarketData.Risk.RiskDetail.Books?"books":"holdings",
@@ -167,11 +167,25 @@ public static class RiskJobs
         var receipt=await Receipt(connection,catalog,value,ct,expose);
         if(receipt["result"] is JsonObject result)
         {
-            receipt["underStatedPricingPolicy"]=PortfolioRiskPreview.UnderStatedPricingPolicy(result);
-            receipt["statedPricingPolicyId"]=RiskPricingPolicies.StatedId(result);
+            var summary=result["reportStorage"] is null?result:result["summary"]!;
+            receipt["underStatedPricingPolicy"]=PortfolioRiskPreview.UnderStatedPricingPolicy(summary);
+            receipt["statedPricingPolicyId"]=RiskPricingPolicies.StatedId(summary);
+            if(result["reportStorage"] is {} artifact)
+            {
+                receipt["resultArtifact"]=artifact.DeepClone();receipt["result"]=null;
+            }
         }
         await RequireCurrentAccess(connection,catalog,ct);
         return receipt;
+    }
+
+    internal static async Task<object> ReadChunk(NpgsqlConnection connection,Guid catalog,AsyncReadReportChunk request,CancellationToken ct)
+    {
+        await Read(connection,catalog,request.Id,ct,expectedConvention:PortfolioRiskPreview.Convention);
+        await using var command=ScheduleStore.Command(connection,"SELECT risk.read_report_chunk($1,$2,$3)::text",request.Id,request.Digest,request.Index);
+        var value=JsonNode.Parse((string)(await command.ExecuteScalarAsync(ct))!)!.AsObject();
+        await Read(connection,catalog,request.Id,ct,expectedConvention:PortfolioRiskPreview.Convention);
+        return value;
     }
 
     public static async Task<object> List(NpgsqlConnection connection,Guid catalog,string convention,CancellationToken ct)

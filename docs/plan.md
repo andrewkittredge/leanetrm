@@ -1,11 +1,19 @@
 # Delivery plan and acceptance criteria
 
-D497 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
+D501 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
 with a Lifecycle workspace using shared filterable tables, row details,
 explicit allocation review and settlement repair/reversal. Deployment
 remains a separate step.
 The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
 margin, collateral operations and cleared-account margin as later phases.
+
+D500 carries exercise and daily quantity rights across a running amendment.
+Each binding keeps the exercise groups and swing days it governs, with their
+elections, and is valued over them. An exercise group or a swing period coupled
+by a total or a changed-day count that the effective day would cut still
+refuses, as does an election that has not been withdrawn from the days the new
+terms take over. Remaining: dividing a coupled swing period at the effective
+day, with each part stated explicitly.
 
 ## Front-to-back coverage work
 
@@ -69,19 +77,15 @@ are not. See [currency scope](currency-and-price-units.md),
 
 ## Documentation and current delivery inventory
 
-The [README feature inventory](../README.md#feature-inventory) groups current
-products and workflows; its [pending section](../README.md#pending-merge) records
-the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
-gas amendment/payment extensions, close sweeps and preview startup fixes are now
-merged through [#409](https://github.com/zerodrift/leanetrm/pull/409), and execution
-commissions through [#415](https://github.com/zerodrift/leanetrm/pull/415). Remaining
-profile-timezone instant fields and readable evidence are implemented in this
-source tree. Additional work remains pending in
-[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417); hosted
-activation is a separate release step. The owning guides identify current
-capability and remaining limits. Integrating a PR must
-reconcile those status statements
-under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
+The [README feature inventory](../README.md#feature-inventory) groups this source
+tree's implemented products and workflows. It includes schedule pivots, facility
+diagrams, gas amendment/payment extensions, close sweeps, execution commissions
+and their cash/P&L reporting, profile-timezone instant controls and evidence,
+and running-amendment gas cash-out continuity with the explicit opening-month
+policy. The owning guides state supported consumers and remaining limits;
+hosted activation requires separate exact-artifact qualification. Changes must
+reconcile those status statements under the
+[documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
 
 FTRs, INC/DEC bids, ISO virtuals and point-to-point transmission/congestion
 products remain outside the implemented power product scope. Current LMP and
@@ -95,6 +99,19 @@ cleared-account margin remain separate proposed phases in the
 contract from later financial-policy choices. Deployment and live adoption
 remain separate from implementation.
 
+D497 carries an imbalance cash-out across a running amendment. Each binding
+values and settles its own gas days of a month the effective day cuts, from the
+accounts of its own obligation and those carried onto it. A mid-month successor
+continues a month-to-date balance from the day before its first only through
+a carried account of our legal entity whose terms span that day, from a side
+that delivered the day before with a month-to-date cash-out; otherwise its
+opening month is unassessed, as for a term that starts mid-month.
+A mixed carried/new-account successor that starts mid-month keeps its whole opening month unassessed
+when any account lacks its eligible opening balance. Later consecutive balances
+do not supply that opening basis; an eligible carried account's missing statement
+remains a separate first-day gap.
+Remaining, in order: exercise and swing rights.
+
 Operating facilities presentation (D412): the exact-version table and selected
 facility schematics expose saved limits. Live operating telemetry, optimized
 dispatch and plan comparison remain separate capabilities.
@@ -107,8 +124,8 @@ D491 amends a running gas trade with a retained charge from the first day of a
 charge row: a capacity charge is cut between its calendar months and stated
 again unchanged from the effective day. The ticket's preview does not yet check
 the stated terms against a cut charge or a running physical side; recording
-refuses them by name. Remaining, in order: an imbalance cash-out across an
-amendment, then exercise and swing rights.
+refuses them by name. D497 carries the imbalance cash-out across the amendment and D500
+carries rights whose periods the effective day does not cut.
 
 D493 implements the close-triggered lifecycle sweep: an enrolled close session's
 recorded closes dispatch due futures margin, option expiry and swap determination
@@ -199,9 +216,10 @@ binding governing each day.
 D470 lets a [running physical gas trade](physical-gas-side.md#running-amendments-d470)
 take new terms from an effective gas day forward. Earlier instruments keep the
 days before it and every quantity recorded against them; each binding is a
-position valued over its own days. Remaining, in order: a schedule view of
-a payment that crosses a binding's edge; and carrying rights and cash-out
-across an amendment. D491 carries a charge cut between its rows.
+position valued over its own days. D491 carries a charge cut between its
+rows, D489 shows a payment across a binding's edge, D497 carries an
+imbalance cash-out and D500 carries rights whose periods the effective day does
+not cut. Remaining: dividing a coupled swing period at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
@@ -1698,6 +1716,13 @@ Owned PostgreSQL, synthetic Docker HTTP and browser checks establish the local
 contracts. Real Swarm failure qualification, full agent/provider/tool execution,
 child budgets, financial jobs, host reboot/Engine restart and release migration
 remain outstanding; the full automation milestone is not complete.
+
+The Infrastructure presentation update adds worker capacity cards,
+filterable task and console tables, selected-job run history, node detail actions
+with read-only explanations, and an operator guide for joining worker nodes.
+It reuses the existing authorized reads and commands. Its hosted rollout uses
+the coordinated schema and worker procedure; raw process output, process metrics/uptime, host shells,
+restart/delete/recreate and in-app node provisioning remain unimplemented.
 
 The intended eventual hosted domain is leanetrm.com.
 
@@ -3267,6 +3292,33 @@ moving them by amendment; and the trade types with no amendment. See the
 ### Managed risk workers (D429)
 
 Jobs supports an installation-managed risk pool of up to two replicas. Disposable checks exercise two concurrent worker processes, direct repricing parity for three historical quote scenarios and browser controls. A disposable three-VM Swarm also qualified placement across two nodes, authenticated image pulls, private database connectivity, enforced limits, busy drain and worker replacement with financial replay. Target-host capacity and workload performance remain deployment gates. See [managed risk workers](managed-risk-pool.md).
+
+The Infrastructure view adds owner-authorized active-job assignment cards, admitted book
+details and links to retained risk jobs. It preserves whole-job worker dispatch
+and unit valuation followed by declared quantity scaling. Host enrollment and VM
+provisioning remain proposed; the guide distinguishes both from scaling existing
+containers. Per-instrument dispatch, CPU/RSS telemetry and automatic Monte Carlo
+path sharding are not implemented.
+
+The broader local check completed two concurrent 1,024-path full-PV
+Monte Carlo jobs (24 holdings, five exact valuation scopes, 66 factors) and a
+complete 66-factor book ladder in five numbered parts, with exact direct/worker
+parity and independent tail checks. Node placement was simulated. Longer
+history/scenario evidence originally hit the 30 MB bound. D499 now implements
+bounded chunk storage and exact client reconstruction for queued reports up to
+256 MiB, with renewable publication and idempotent completion acknowledgement.
+The previously refused 1,024-path long-history report passed at 36.4 MB with
+independent tail checks. Direct-result, history and numerical-work bounds remain
+unchanged. An isolated synthetic workload on two actual production-grid nodes
+then completed paired 8,192-path runs. The sustained four-month scheduled-swap
+pair took 259.764 and 235.339 seconds, returned 71.8 MB reports and passed exact
+direct-prefix and independent complete loss/VaR/ES checks. Linux process RSS
+high-water marks were 1,604.8 and 1,551.1 MiB under 2 GiB worker limits. The test
+installation was removed; the main application/schema were not rolled out.
+Maximum-size browser capacity, general deployment capacity and automatic
+single-job sharding remain unqualified or unimplemented. See the dated
+[local](managed-risk-pool.md#local-workload-evidence-2026-11-30) and
+[target-grid evidence](managed-risk-pool.md#target-grid-workload-evidence-2026-11-30).
 
 ### Ordinary read contexts
 

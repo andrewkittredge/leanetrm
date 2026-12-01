@@ -3349,6 +3349,50 @@ header>div:first-child{flex:1 1 160px}
 .indexed-crude-table table{width:100%}
 .indexed-crude-table td{max-width:28rem;overflow-wrap:anywhere}
 
+/* Jobs and infrastructure use the shared tables, with a compact operations summary. */
+.jobs-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:8px 0 24px;flex-wrap:wrap}
+.jobs-heading h2{margin:4px 0;font-family:var(--font-display);font-size:26px;letter-spacing:-.03em}
+.jobs-heading .eyebrow{margin:0;color:var(--accent-text);font-size:11px;text-transform:uppercase;letter-spacing:.16em}
+.jobs-heading nav a{border:1px solid var(--border-strong);border-radius:8px;padding:8px 12px;color:var(--text-2);text-decoration:none}
+.jobs-heading nav a:hover{background:var(--surface-3);color:var(--text)}
+.infra-card{min-width:0;scroll-margin-top:24px}
+.infra-section-heading{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.infra-section-heading h3,.infra-section-heading p{margin:0 0 4px}
+.infra-section-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border:1px solid var(--accent-border);border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:24px}
+.infra-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:800px;margin:12px 0}
+.infra-metrics>div{padding:16px 18px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.infra-metrics span{display:block;color:var(--text-3);font-size:12px;margin-bottom:8px}
+.infra-metrics strong{font:600 28px var(--font-display);color:var(--text);font-variant-numeric:tabular-nums}
+.infra-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.infra-actions .field-help{flex-basis:100%;margin:0}
+.infra-status{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:20px;background:var(--surface-3);color:var(--text-2);font-size:11px;white-space:nowrap}
+.infra-status::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.infra-status[data-tone=good]{color:var(--gain-ink);background:var(--gain-soft)}
+.infra-status[data-tone=waiting]{color:var(--accent-text);background:var(--accent-soft)}
+.infra-status[data-tone=warning],.infra-notice{color:var(--warn);background:var(--warn-soft)}
+.infra-notice{padding:12px;border:1px solid var(--warn-border);border-radius:8px}
+.infra-diagnostics{border-top:1px solid var(--border);margin-top:16px;padding-top:16px}
+.infra-console{margin-top:20px;padding:18px;border:1px solid var(--border-strong);border-radius:12px;background:var(--bg);min-width:0}
+.infra-console h4{margin:0;font-family:var(--mono)}
+.infra-console .regular-table-scroll{max-height:360px;overflow:auto}
+.infra-console tbody{font:12px/1.7 var(--mono)}
+.infra-console td:last-child{white-space:pre-wrap;overflow-wrap:anywhere;min-width:220px}
+.infra-log-detail{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-top:1px solid var(--border);color:var(--text-2);font:12px/1.7 var(--mono)}
+.infra-node-details,.infra-worker-detail{margin-top:16px;padding:18px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-2)}
+.infra-facts{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 24px;font-size:13px}
+.infra-facts dt{color:var(--text-3)}
+.infra-facts dd{margin:0;overflow-wrap:anywhere}
+.infra-join{margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:13px;color:var(--text-2)}
+.infra-join li{margin:10px 0;line-height:1.7}
+#jobs-node-command-history{margin-top:20px}
+@media(max-width:640px){.infra-metrics{grid-template-columns:1fr}.jobs-heading{gap:12px}.infra-console{padding:12px}.infra-console .card-heading{align-items:flex-start;gap:12px;flex-wrap:wrap}}
+.infra-workload-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin:1.25rem 0}
+.infra-workload-node{min-width:0;border:1px solid var(--border-strong);border-radius:12px;background:var(--surface-2);padding:1rem}
+.infra-workload-node h4{margin:0;overflow-wrap:anywhere}
+.infra-workload-node .card-heading{align-items:center;gap:.6rem}
+.infra-workload-body{display:flex;flex-direction:column;gap:.4rem;margin:1rem 0;padding:.8rem 1rem;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.infra-workload-body span{font-size:.85rem;color:var(--text-2)}
+
 /* Operating facilities show retained limits separately from hypothetical plans. */
 .operating-facility-directory{min-width:0;margin-block:1rem}
 .operating-facility-insight header>p:first-child{font-size:.75rem;letter-spacing:.1em;color:var(--text-2)}

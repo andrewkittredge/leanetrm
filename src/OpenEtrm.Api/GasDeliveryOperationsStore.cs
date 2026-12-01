@@ -63,6 +63,13 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
         await using var q = ScheduleStore.Command(c, "SELECT security.gas_service_source($1,$2,$3,$4)::text", database.Manifest.CatalogId, obligation, day, at);
         return JsonSerializer.Deserialize<JsonElement>((string)(await q.ExecuteScalarAsync(ct))!);
     }
+    // A balance has no source on a day its account's obligation does not deliver (D498).
+    async Task<JsonElement> DaySource(NpgsqlConnection c, Guid obligation, DateOnly day, DateTimeOffset at, CancellationToken ct)
+    {
+        await using var q = ScheduleStore.Command(c, "SELECT security.gas_service_day_source($1,$2,$3,$4)::text", database.Manifest.CatalogId, obligation, day, at);
+        return await q.ExecuteScalarAsync(ct) is string source ? JsonSerializer.Deserialize<JsonElement>(source)
+            : throw Error("delivery", "The account's obligation delivers no gas on this day, so its balance is unassessed.");
+    }
     static ReferenceRevision Reference(JsonElement source) => new(source.Id("reference_catalog_id"), source.Id("reference_revision_id"));
     static ExactQuantity Quantity(JsonElement source, string value) => ExactQuantity.FromQuantity(new(ExactDecimal.Parse(value), new(Reference(source), source.Text("quantity_code"))));
     static GasDailyContract Contract(JsonElement source, DateOnly day) => new("retained/gas/quantity", 0, 0, day, Instant(source, "native_from"), Instant(source, "native_to"), Quantity(source, "0"));
@@ -92,7 +99,7 @@ public sealed class GasDeliveryOperationsStore(PreviewDatabase database)
             try
             {
                 _=Account(state,a.Id("id"),null,day);
-                var source=await Source(c,a.Id("obligation_id"),day,at,ct);
+                var source=await DaySource(c,a.Id("obligation_id"),day,at,ct);
                 var balance=Balance(state,a,source);
                 balances.Add(new(a.Id("id"),balance.Value.ToExactString(),balance.Statement,balance.Movement,null));
             }

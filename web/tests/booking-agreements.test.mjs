@@ -1,3 +1,4 @@
+import {hydrateRiskReport} from '../dist/risk-report-artifact.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
@@ -16,7 +17,7 @@ function refuse(confirmation){
 }
 function booking(refusals,onChoice=()=>{}){
  const prompts=[],recorded=[],profiles=[],attempts=[],snapshot={value:'close'};
- const env={...desk,currentProfile:'trader',administrationScope:'desk',exampleId:'sample',sessionEnded:false,asyncIdentityLost:false,contextDirty:false,closeSession:'series',
+ const env={...desk,hydrateRiskReport,currentProfile:'trader',administrationScope:'desk',exampleId:'sample',sessionEnded:false,asyncIdentityLost:false,contextDirty:false,closeSession:'series',
   select:()=>snapshot,navigation:{context:{mode:'current'}},apiRoot:'/api/',asyncReadsEnabled:false,
   shownAmounts:()=>undefined,AsyncReadError:class extends Error{},
   async selectBookingAgreement(options,confirmation){assert.deepEqual(options,choices);prompts.push(confirmation);onChoice(env,snapshot);return choices[prompts.length-1].id;},

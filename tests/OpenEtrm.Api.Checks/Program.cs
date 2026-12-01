@@ -153,11 +153,13 @@ if(args is ["--context-resolution"]){ContextResolutionChecks.Run();return;}
 if(args is ["--unified-catalogue"]){UnifiedCatalogueChecks.Run();return;}
 if(args is ["--curve-version-inputs"]){CurveVersionInputChecks.Run();return;}
 if(args is ["--schedule-pivots"]){SchedulePivotAdapterChecks.Run();return;}
+if(args is ["--execution-broker-compatibility"]){ExecutionBrokerCompatibilityChecks.Run();return;}
 if(args is ["--generic-schedules"]){await BookedScheduleReaderChecks.Run();return;}
 if(args is ["--delivery-setup-defaults"]){DeliverySetupDefaultsChecks.Run();return;}
 if(args is ["--market-calendar-demand"]){await MarketCalendarDemandChecks.Run();return;}
 if(args is ["--historical-risk"]){HistoricalRiskContractChecks.Run();return;}
 if(args is ["--monte-carlo-risk"]){MonteCarloRiskContractChecks.Run();return;}
+if(args is ["--risk-report-encoding"]){RiskReportEncodingChecks.Run();return;}
 if(args is ["--reference-reuse",var referenceReuse]){await ReferenceReuseChecks.Run(referenceReuse);return;}
 if(args is ["--lng-admission",var lngAdmission]){await LngAdmissionChecks.Run(lngAdmission);return;}
 if(args is ["--tool-output-limits",var toolOutputFile]){ToolOutputLimitChecks.Run(toolOutputFile);return;}

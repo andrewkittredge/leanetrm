@@ -1,6 +1,6 @@
 # Cross-trade swap payment netting
 
-D497 selects `explicit_cross_trade_swap_net_v1` for a bounded payment-netting
+D501 selects `explicit_cross_trade_swap_net_v1` for a bounded payment-netting
 release. The implementation adds a managed calculation, native
 records, review/record/status operations and a Lifecycle actions workspace. It does not
 implement portfolio margin, collateral, close-out netting or automated payment
@@ -119,8 +119,8 @@ working knowledge. Monetary values travel as exact strings. The managed backend
 calculates eligibility, balances, allocations and net totals. The implementation
 is in [CrossTradeNettingStore](../src/OpenEtrm.Api/CrossTradeNettingStore.cs),
 [CrossTradeSwapNetting](../src/OpenEtrm.MarketData/Trading/CrossTradeSwapNetting.cs)
-and migrations [0445](../db/migrations/0445_cross_trade_swap_netting.sql) and
-[0446](../db/migrations/0446_cross_trade_swap_settlement.sql).
+and migrations [0451](../db/migrations/0451_cross_trade_swap_netting.sql) and
+[0452](../db/migrations/0452_cross_trade_swap_settlement.sql).
 
 ### Workspace walkthrough
 

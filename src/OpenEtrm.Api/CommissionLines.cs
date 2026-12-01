@@ -33,17 +33,20 @@ internal static class CommissionLines
             """,[catalog,trades,heads.Select(h=>h.Revision).ToArray()],ct);
         // Every commission cash obligation of these trades the read sees: each determined fee and reversal, in the book that carries it.
         var obligations=await PreviewDatabase.Rows(connection,"""
-            SELECT json_build_object('trade_id',d.trade_id,'binding_id',m.binding_id,'book_id',m.book_id,'instrument_id',m.instrument_id,'amount',trim_scale(d.amount)::text,
+            SELECT json_build_object('trade_id',d.trade_id,'binding_id',d.cash_binding_id,'book_id',m.book_id,'instrument_id',m.instrument_id,'amount',trim_scale(d.amount)::text,
+              'cash_readable',m.binding_id IS NOT NULL AND i.instrument_id IS NOT NULL,
               'reference_catalog_id',i.reference_catalog_id,'reference_revision_id',i.reference_revision_id,'currency_code',i.currency_code,
               'payment_date',i.payment_date,'payment_at',i.payment_at,'currency_display',c.display_code)::text
             FROM settlement_data.execution_commission_determinations d
-            JOIN trading.cash_payment_memberships m ON(m.catalog_id,m.trade_id,m.binding_id)=(d.catalog_id,d.trade_id,d.cash_binding_id)
-            JOIN trading.cash_payment_instruments i ON(i.catalog_id,i.instrument_id)=(m.catalog_id,m.instrument_id)
+            LEFT JOIN trading.cash_payment_memberships m ON(m.catalog_id,m.trade_id,m.binding_id)=(d.catalog_id,d.trade_id,d.cash_binding_id)
+            LEFT JOIN trading.cash_payment_instruments i ON(i.catalog_id,i.instrument_id)=(m.catalog_id,m.instrument_id)
             LEFT JOIN ref_data.currencies c ON(c.catalog_id,c.revision_id,c.code)=(i.reference_catalog_id,i.reference_revision_id,i.currency_code)
             WHERE d.catalog_id=$1 AND d.trade_id=ANY($2::uuid[]) AND d.cash_binding_id IS NOT NULL
             """,[catalog,trades],ct);
         var held=obligations.Select(r=>
         {
+            if(!r.GetProperty("cash_readable").GetBoolean())
+                throw new MarketDataException("commission_line","A known commission requires its readable cash membership and definition.");
             var instrument=CashPaymentStore.Materialize(r);
             return new CashPaymentStore.Held(new(r.Id("trade_id"),r.Id("binding_id"),r.Id("book_id")),instrument,new(ExactDecimal.Parse(r.Text("amount")),instrument.Currency));
         }).ToImmutableArray();
