@@ -3,9 +3,9 @@
 ## Cut swing periods across a running amendment (D501)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
-.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, with migrations up to
-0448 on the tree that carries the cash-out and rights changes (0445 to 0447).
-All data is synthetic. These are local results, not production activation.
+.NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master `d85eb06f`
+with the rights change as migration 0450 and this change as 0451. All data is
+synthetic. These are local results, not production activation.
 
 The gas swing check books a January trade of 1 000 a day with daily limits of
 900 to 1 100 in steps of 100, a January total of 29 000 to 32 000 for the
@@ -32,6 +32,17 @@ base, up and down values in a risk job. A January limited per day with a
 changed-day count needs only the counts; a statement of its total refuses. A
 per-day total without a count is amended with no statement.
 
+With no election recorded, a kept minimum of 20 000 for fifteen days of at most
+1 100 refuses with `gas_amendment_swing_feasibility`. A new booking carrying a
+first-period statement, or a kept statement, refuses with
+`gas_amendment_swing_split`. A successor restating the right for its whole term
+needs no statement of its own, and the suggestion then holds the kept share
+only. A January limited over its whole term is amended from 16 January with the
+kept statement alone, the successor's term limits giving 15 000 to 16 000 and
+7 changes for 16 to 31 January; a successor statement there refuses on
+`firstPeriod`, and running the successor's source to 15 February refuses with
+`gas_amendment_swing_extension`.
+
 In the browser the Blotter opens the coupled trade's amendment; with 16 January
 as the effective day the ticket shows the cut January with 15 of 31 days kept
 and six empty fields. The suggestion button fills the four totals with the
@@ -46,29 +57,38 @@ one day, a cut count without a share refuses valuation, and a kept binding
 valued under a stated per-period share of 1 050 equals the same binding under a
 per-day total of 1 050 and differs from a share of 1 100. The pro rata
 suggestion rounds 1 000 by 1 of 3 days to 333.333333333333333333 with
-666.666666666666666667 left, and ties to even at the 18th place.
+666.666666666666666667 left, and ties to even at the 18th place. A kept
+binding with a recorded payment not yet made is worth the same as without it.
+The swing upgrade check finds the booking work of a 90-day term stated whole as
+its first period equal to the same term limit: 357 steps, 3 698 739 operations
+and 5 130 080 bytes.
 
 Without the change the new API check fails where the amendment refuses with
 `gas_amendment_rights`, and the managed check fails where a stated January
-share is not applied.
+share is not applied. After the review, the API check failed on the previous
+commit where a kept share no completion could meet was accepted with no
+election recorded; the managed check failed where a binding with recorded cash
+evaluated its swing occurrences without its coverage ("Every cash day requires
+its retained physical gas day"); and the booking work's old signature was gone
+under the upgrade check's callers.
 
 | Check | Result |
 | --- | --- |
+| `tools/check_all.py --group repository` | Passed, 7 printed checks; 236 and 36 unit tests |
 | `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 215 printed checks, 31 browser checks |
-| `tools/check_all.py --group repository` | Passed, 7 printed checks |
-| `tools/check_all.py --group managed` | Passed, 3,004 printed checks |
-| `tools/check_all.py --group frontend` | 2,623 of 2,633 web tests passed; the 10 failures are the deal-ticket day-quantity browser tests that fail in this container on master too |
+| `tools/check_all.py --group managed` | Passed, 3,012 printed checks |
+| `tools/check_all.py --group frontend` | 2,671 of 2,681 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+| `tools/run_preview.py --check --gas-swing-workload-check` | 94 printed checks passed, including the booking work's structural fixtures; the 365-day point job then stopped at the 60-second worker limit (`risk_timeout`, 60.386 s). The rights tree without this change stopped the same way (60.556 s); the documented 50-second measurement was taken on a 14-processor machine |
 | `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 109 printed checks |
 | `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 184 printed checks |
 
-These ran on `d9ba3d09`; this record is the only later change.
+These ran on `c72e8038`; this record is the only later change.
 
-Not exercised: a term-limited right cut by an amendment, a second amendment
-that cuts an already stated period again, a read at a knowledge cutoff before
+Not exercised: a second amendment that cuts an already stated period again, a read at a knowledge cutoff before
 the amendment (which resolves the earlier head and so no statement), and the
 booking work of a stated first period near its numerical limits.
 
