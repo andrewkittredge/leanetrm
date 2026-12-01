@@ -23,6 +23,12 @@ same retained business facts and explicit capability boundaries.
 For a worked PPA example, follow the [PPA tester guide](docs/experimental-ppa-testing.md)
 for synthetic booking, graphical break-even pricing and settlement previews.
 
+Local implementation in progress: [P&L](docs/trading-pnl.md) supports original
+endpoint knowledge and common-cutoff restatement; the [FX baseline](docs/fx-reporting-design.md)
+has managed curve, cash and reporting consumers. FX report integration and full
+[lifecycle/population qualification](docs/pnl-lifecycle-qualification.md) remain
+open. This branch is not a deployed capability statement.
+
 The mandatory [instrument contract](docs/instrument-contracts.md) requires every
 financial product to derive from `Instrument`. Futures and exchange-traded options
 are the only Side-free products; all others must compose concrete Sides that own

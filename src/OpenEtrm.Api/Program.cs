@@ -3026,14 +3026,19 @@ api.MapPost("/portfolio/pnl/run",(HttpContext c,TradingPnlRequest body)=>Locked(
     var profile=Profile(session);
     var dated=await database.WithIdentity(profile,"RunScenario",async(connection,ct)=>
     {
-        if(body.Opening is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.Closing is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.KnownAt is null)
-            throw new MarketDataException("pnl_context","Supply both explicit trading frames and one exact shared knowledge cutoff.");
+        if(body.Opening is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention}||body.Closing is not {KnowledgeMode:"at",ContextId:null,Convention:TradingBlotter.Convention})
+            throw new MarketDataException("pnl_context","Supply both explicit trading frames and their selected knowledge view.");
+        var cutoffs=PnlKnowledge.Resolve(body);
         var owner=await PnlReportArtifacts.Owner(connection,ct);
         var opening=Frame(session,body.Opening.SnapshotId);var closing=Frame(session,body.Closing.SnapshotId);
         TradingPnlReport.Admit(body,opening,closing);
-        async Task<TradingView> PnlView(InputFrame frame)=>TradingView.Reread(frame with{ContextId=null},
-            (await knowledgeStore.Capture(connection,new(frame.BusinessDate.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),body.KnownAt,"at"),ct)).Context);
-        return (Owner:owner,Opening:await PnlView(opening),Closing:await PnlView(closing));
+        async Task<TradingView> PnlView(InputFrame frame,DateTimeOffset cutoff)
+        {
+            var context=(await knowledgeStore.Capture(connection,new(frame.BusinessDate.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
+                cutoff.ToString("O",System.Globalization.CultureInfo.InvariantCulture),"at"),ct)).Context;
+            return await PnlEndpointSelection.Resolve(connection,database,frame,context,ct);
+        }
+        return (Owner:owner,Opening:await PnlView(opening,cutoffs.Opening),Closing:await PnlView(closing,cutoffs.Closing));
     },c.RequestAborted);
     return await database.WithIdentity(profile,"RunScenario",async(connection,ct)=>
     {

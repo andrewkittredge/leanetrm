@@ -20,10 +20,14 @@ public static partial class RiskEngine
     {
         var flows=AccountingFlows(prepared,cancellation);var context=prepared.Scenario.Plan.Context;
         var values=CalculateExact(prepared,[],ExactNumericalPolicy,cancellation,RiskDetail.Holdings);
+        var bases=AccountingValueBases(prepared);
         return new(context.ContextId,values.SnapshotId,context.ValuationAt,context.KnownAt,
-            [..values.Groups.SelectMany(g=>g.BasePositions).Select(p=>new PnlPositionValue(new(p.Owner,p.BindingId,p.BookId),p.Value){UnassessedDays=p.UnassessedDays,MissingAssessments=[..p.Entries.SelectMany(e=>e.MissingAssessments).Distinct()]})],
+            [..values.Groups.SelectMany(g=>g.BasePositions).Select(p=>new PnlPositionValue(new(p.Owner,p.BindingId,p.BookId),p.Value){ValueBasis=bases[new(p.Owner,p.BindingId,p.BookId)],UnassessedDays=p.UnassessedDays,MissingAssessments=[..p.Entries.SelectMany(e=>e.MissingAssessments).Distinct()]})],
             flows,PnlAccountingCoverage.Complete){ValueSources=[prepared]};
     }
+    internal static ImmutableDictionary<AccountingPositionKey,ValuationValueBasis> AccountingValueBases(PreparedConnectedPortfolioRisk prepared)=>
+        prepared.Portfolios.SelectMany((portfolio,index)=>portfolio.Positions.Select(p=>KeyValuePair.Create(
+            new AccountingPositionKey(p.Owner,p.BindingId,p.BookId),prepared.Contracts[index][portfolio.ScopeIndex(p)].ValueBasis))).ToImmutableDictionary();
     internal static void RequireActualAccounting(PreparedConnectedPortfolioRisk prepared)
     {
         if(prepared.Scenario.ParentId is not null)

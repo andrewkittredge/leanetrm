@@ -1801,7 +1801,11 @@ def main():
                 from check_close_sessions import run_checks as check_close_sessions
                 check_close_sessions(url,query,manifest)
                 from check_regional_closes import run_checks as check_regional_closes
-                check_regional_closes(url,query,manifest)
+                def verify_pnl_closes(fixture):
+                    path=temporary/'pnl-close-selection.json'
+                    path.write_text(json.dumps(fixture));path.chmod(0o600)
+                    subprocess.run([str(dotnet),'run','--project','tests/OpenEtrm.Api.Checks','--','--pnl-close-selection',str(path)],cwd=ROOT,env=app_env,check=True,timeout=120)
+                check_regional_closes(url,query,manifest,verify_pnl_closes=verify_pnl_closes)
                 # Last: it records bare closes directly in SQL, which no later read could qualify.
                 from check_regional_closes_sql import run_checks as check_regional_closes_sql
                 check_regional_closes_sql(url,query,manifest)
@@ -2059,10 +2063,9 @@ def main():
                     path.write_text(json.dumps(fixture));path.chmod(0o600)
                     subprocess.run([str(dotnet),'run','--project','tests/OpenEtrm.Api.Checks','--','--pnl-persistence',str(path)],cwd=ROOT,env=app_env,check=True,timeout=120)
                 check_recorded_cash(url,query,exchange_manifest,verify_persistence=verify_pnl_persistence)
-                if args.exchange_check:
-                    # Option commission lines last, so the options and commission rows they add change no earlier check's expectations.
-                    from check_execution_commission_value import run_option_checks as check_option_commission_value
-                    check_option_commission_value(url,query,exchange_manifest)
+                # Option fee reconciliation runs with both the focused P&L and full exchange checks.
+                from check_execution_commission_value import run_option_checks as check_option_commission_value
+                check_option_commission_value(url,query,exchange_manifest)
             elif args.execution_commissions_check:
                 from check_execution_brokers import run_checks as check_execution_brokers
                 check_execution_brokers(url,query,manifest)

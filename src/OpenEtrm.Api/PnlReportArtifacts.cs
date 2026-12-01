@@ -16,8 +16,14 @@ internal sealed record PnlCashReceipt(Guid Id,int Revision,OpenEtrm.MarketData.T
     internal static PnlCashReceipt From(OpenEtrm.MarketData.Trading.AccountingFlow flow)=>new(flow.AllocationId,flow.Revision,flow.Position,flow.EffectiveAt,flow.KnownAt,flow.Amount.ToExactString(),flow.Amount.Currency);
 }
 internal sealed record PnlEndpointReceipt(JsonElement Frame,ReadInputCoordinates Inputs,ImmutableArray<Guid> Books,ImmutableArray<Guid> Trades,ImmutableArray<PnlSourceReceipt> Sources,
-    ImmutableArray<PnlCashReceipt> Cash,ImmutableArray<Guid>? CashTradeSelection);
-internal sealed record PnlCalculated(JsonElement Report,ImmutableArray<PnlEndpointReceipt> Endpoints);
+    ImmutableArray<PnlCashReceipt> Cash,ImmutableArray<Guid>? CashTradeSelection)
+{
+    public JsonElement? Commissions{get;init;}
+}
+internal sealed record PnlCalculated(JsonElement Report,ImmutableArray<PnlEndpointReceipt> Endpoints)
+{
+    public ImmutableArray<FxSourceReceipt> FxSources{get;init;}=[];
+}
 internal sealed record PnlArtifactOwner(Guid TenantId,Guid WorkspaceId,Guid PrincipalId);
 internal sealed record PnlArtifact(PnlArtifactOwner Owner,DateTimeOffset SaveBefore,PnlCalculated Calculation);
 internal sealed record PnlArtifactTicket(PnlArtifactOwner Owner,Guid ResultId,DateTimeOffset SaveBefore,string ResultHash);
@@ -140,6 +146,7 @@ internal sealed class PnlReportArtifacts(PreviewDatabase database,IDataProtector
                 }
                 var report=artifact.Calculation.Report;
                 await new TradingPnlReport(database).Reauthorize(connection,artifact.Calculation.Endpoints,ct);
+                await new FxReportingStore(database).Reauthorize(connection,artifact.Calculation.FxSources,ct);
                 var now=DateTimeOffset.UtcNow;var savedAt=new DateTimeOffset(now.Ticks-now.Ticks%10,TimeSpan.Zero);
                 var stored=scoped.CreateProtector("SavedResult").Protect(JsonSerializer.Serialize(new StoredPnlArtifact(owner,request.RequestId,name,savedAt,proof,artifact.Calculation),RiskJobs.Json));
                 if(stored.Length>2_000_000)throw new MarketDataException("pnl_result_capacity","Choose a smaller report scope for durable capture.");
@@ -186,6 +193,7 @@ internal sealed class PnlReportArtifacts(PreviewDatabase database,IDataProtector
             throw new MarketDataException("pnl_saved_integrity","Saved result contexts differ from their native records.");
         if(row.Text("result_hash")!=ResultHash(report))throw new MarketDataException("pnl_saved_integrity","Saved result content differs from its authenticated record.");
         await new TradingPnlReport(database).Reauthorize(connection,receipts,ct);_=await Owner(connection,ct);
+        await new FxReportingStore(database).Reauthorize(connection,stored.Calculation.FxSources,ct);
         if(expose)foreach(var receipt in receipts)
             ReadReferences.Expose(database.Manifest.CatalogId,await receipt.Inputs.ResolveSnapshot(connection,database.Manifest.CatalogId,ct));
         return new(id,row.Text("name"),row.Text("result_hash"),row.Text("saved_at"),report);

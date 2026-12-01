@@ -1,5 +1,59 @@
 # Decisions and unresolved choices
 
+## D497 — Initial FX development scope
+
+Scope selected by the owner, 2026-11-30: FX market curves and reporting-currency
+P&L first, with explicitly synthetic zero cross-currency basis and currency
+discount curves. Bookable FX hedges follow later; observed-forward/basis
+calibration and cross-currency commodity settlement are separate consumers.
+Preserve D496's gross P&L and separate unpaid/paid commission reconciliation.
+Coverage must inventory every populated currency and index.
+
+The numerical, value-basis, fixing/bundle, carry and calendar policies are now
+selected separately in D499 below. The local implementation branch contains
+managed FX consumers and checks; persistence and public reporting integration
+remain unfinished. No deployed capability is established. The
+[FX design](fx-reporting-design.md) records contracts and acceptance cases.
+
+## D498 — Original and restated native P&L contexts
+
+Requirement selected by the owner, 2026-11-30: qualify original as-known endpoints
+with separately retained knowledge cutoffs, and a restated view with both
+endpoints resolved under one explicit later cutoff. Saved originals remain
+unchanged. This is native P&L scope, independent of the FX implementation.
+
+Implemented on the local branch: the public request/ingress and UI select
+`original_endpoints_v1` or `restated_v1`. A recorded endpoint resolves the close
+in force for its session/business day at its own cutoff, retaining that close's
+exact source pins. Legacy shared-cutoff requests retain their restated meaning.
+Never equate the business close instant with the knowledge cutoff
+or fabricate historical knowledge for a backfilled seed. See the
+[P&L contract](trading-pnl.md#original-and-restated-endpoint-contexts-d498) and
+[qualification plan](pnl-lifecycle-qualification.md).
+
+## D499 — FX first-delivery contracts
+
+Selected by the owner, 2026-11-30. Implement the following contracts with native
+lifecycle checks across currencies and both D498 knowledge views. Selection
+does not establish implemented or qualified capability.
+
+| Choice | Selected contract and consequence |
+| --- | --- |
+| Value basis and forward consumer | Convert declared current PV with X; forward-convert deterministic future-due cash in existing cash memberships. Due unpaid cash retains its native remaining-value policy and uses X. Generic undiscounted/stochastic/horizon totals remain ineligible for translated remaining-PV P&L. The dated-cash report is the longer-maturity forward consumer |
+| Fixing/bundle | `fx_same_anchor_bundle_v1` and `fx_scheduled_final_mid_v1`: explicitly named source/session supplies spot and both currency curve contexts at the same anchor. A raw fixing or automatic latest-close curve lookup is insufficient |
+| Holiday carry | `fx_scheduled_gap_frozen_curves_v1`: roll the complete original bundle through scheduled publication gaps, maximum 168 elapsed hours; missing expected releases cannot be skipped |
+| Settlement calendars | Explicit pair-specific trade/value-date rules; initial EUR/USD and GBP/USD T+2 and USD/CAD T+1 synthetic profiles, with distinct publication/settlement calendars and independently specified holiday cases |
+| Failure scope | Retain complete native results; any missing required FX/basis/date input makes the requested reporting-currency total unavailable. Available converted rows stay visibly partial. Authorization/integrity failures retain full refusal |
+| Numerical boundary | `fx_reporting_leaf_half_even_18_v1`: exact FX ratios from retained rate factors; translate and round each full owned monetary leaf once at 18 places, half-even; sum scaled integers without subtotal rounding. Retain range/error bounds and separately calculated fee-bridge quantization adjustments |
+
+The [FX design](fx-reporting-design.md) defines the selected contracts and cases.
+Per-index shock defaults and Greek changes are pending separate work; no
+implemented dependency is claimed here. Cross-revision currency remapping is
+not part of the selected first delivery. The first source-date implementation
+uses its explicitly captured source clock's anchor date without a next-day roll;
+the settlement clock/time are required inputs (`fx_source_local_date_explicit_spot_time_v1`).
+Additional source day-roll rules require another supported policy.
+
 ## Front-to-back scope and proposed module boundaries — 2026-11-30
 
 The product scope includes power, gas, crude, LNG and NGLs, multi-currency

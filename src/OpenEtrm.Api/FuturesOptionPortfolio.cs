@@ -133,17 +133,19 @@ internal sealed class FuturesOptionMarket
             .Select(b=>new ExcludedPosition(p.Trade,b.Binding,p.Book.Id("id"),TradingReference.Trade(p.Head),FuturesOptionPositions.Type,b.Reason!)))];
 
     // The valued bindings: each option for its open lots and each trade's premium cash.
-    internal ValuationPortfolio? Portfolio(ImmutableArray<FuturesOptionPosition> positions)
+    internal ValuationPortfolio? Portfolio(ImmutableArray<FuturesOptionPosition> positions,ImmutableHashSet<Guid>? accountedFutures=null)
     {
+        if(accountedFutures is not null&&positions.Any(p=>p.LinkedFutures.Any(f=>!accountedFutures.Contains(f))))
+            throw new MarketDataException("pnl_option_successor_scope","Include every exercised or assigned option's native futures successor and its accepted margin/cash state in the P&L scope.");
         var trades=Trades(positions);
         if(trades.IsEmpty)return null;
         var instruments=trades.SelectMany(t=>t.Instruments).Select(i=>i.Instrument).DistinctBy(i=>i.Id).ToArray();
         return ValuationPortfolio.FromTrades(trades,new(ValuationMeasure.PresentValue,ImmutableDictionary<Guid,FuturesMarketBinding>.Empty,null)
         {
             BindingStates=trades.SelectMany(t=>t.Instruments.Where(i=>CashStates.ContainsKey(new(t.Id,i.Id))).Select(i=>(Key:new MeasureBinding(t.Id,i.Id),State:(IBindingValuationState)CashStates[new(t.Id,i.Id)]))).ToImmutableDictionary(p=>p.Key,p=>p.State),
-            // Deliverable exercise/assignment needs the linked futures' variation-margin and transfer ledger.
-            // Its absence must not turn a conversion into a reported option PV loss.
-            AccountingFacts=trades.Where(t=>positions.Single(p=>p.Trade==t.Id).LinkedFutures.IsEmpty).SelectMany(t=>t.Instruments.Select(i=>(Key:new MeasureBinding(t.Id,i.Id),Facts:new BindingAccountingFacts(new(t.Id,i.Id,t.BookId),
+            // Once the operation has admitted every native successor, the old option/premium and the futures
+            // retain independent ownership. The whole-scope value bridge captures the physical handoff once.
+            AccountingFacts=trades.Where(t=>accountedFutures is not null||positions.Single(p=>p.Trade==t.Id).LinkedFutures.IsEmpty).SelectMany(t=>t.Instruments.Select(i=>(Key:new MeasureBinding(t.Id,i.Id),Facts:new BindingAccountingFacts(new(t.Id,i.Id,t.BookId),
                 Snapshot.Knowledge!.ContextId,Snapshot.Knowledge.KnownAt,CashStates.TryGetValue(new(t.Id,i.Id),out var cash)?cash.KnownFlows(Snapshot):[]))))
                 .ToImmutableDictionary(p=>p.Key,p=>p.Facts),
             OptionBindings=instruments.OfType<FuturesOptionInstrument>().ToImmutableDictionary(i=>i.Id,i=>Bindings[i.Id]),
