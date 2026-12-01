@@ -485,9 +485,10 @@ class Chain:
         request = self.again(saved, first['instrumentId'], 2, '2021-01-20')
         self.side_from(request['draft'], 'later', '2021-01-27')
         described = t.c.call('tickets/amend-split', request)
-        assert (described['cut']['periodFrom'], described['cut']['periodEnd'], described['kept'], described['successor'],
-                described['successorUntil']) == ('2021-01-10', '2021-01-24', ['totalMinimum', 'totalMaximum', 'changeCount'],
-                ['totalMinimum', 'totalMaximum', 'changeCount'], '2021-01-31'), described
+        assert described['successor'] == ['totalMinimum', 'totalMaximum', 'changeCount'], described
+        assert (described['cut']['periodFrom'], described['cut']['periodEnd'], described['kept'], described['cut']['successorUntil'],
+                described['withheld']) == ('2021-01-10', '2021-01-24', ['totalMinimum', 'totalMaximum', 'changeCount'],
+                '2021-01-31', 'stated_share'), described
         kept = dict(totalMinimum='9800', totalMaximum='10200', changeCount='2')
         self.refused(self.split(request, kept, None, '2021-01-10'), 'gas_amendment_swing_split', 'firstPeriod')
         third = t.amend(self.split(request, kept, dict(totalMinimum='4800', totalMaximum='5200', changeCount='2'), '2021-01-10'))
