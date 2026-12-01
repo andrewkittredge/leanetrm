@@ -40,7 +40,7 @@ const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonica
 const reviewed=(target:Target)=>target.kind==='proposal'||target.kind==='draft';
 export function setupAssistant(options:PanelOptions){
   const available=()=>options.available()&&options.pageAvailable?.()!==false;
-  const actions=setupAssistantActions({api:options.api,identity:options.identity,changed:async()=>{await options.changed?.();}});
+  const actions=setupAssistantActions({api:options.api,identity:options.identity,zone:options.zone,changed:async()=>{await options.changed?.();}});
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
   const text=(id:string,value:string)=>{get(id).textContent=publicText(value);};
   function el<K extends keyof HTMLElementTagNameMap>(tag:K,className:string,content?:string){

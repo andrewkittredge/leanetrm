@@ -24,7 +24,7 @@ export function setupCrudeConfiguration(o:{api:<T>(path:string,body?:unknown)=>P
  const value=(id:string)=>get<HTMLInputElement|HTMLSelectElement>(id).value;
  const sourceKey=(p:{definitionRevisionId:string;curve:string})=>JSON.stringify([p.definitionRevisionId,p.curve]);
  let catalog:Catalog|undefined,selected:Version|undefined,base:string|null=null,dirty=false,valid=false,newEntry=false,deliveryDatesTouched=false,epoch=0,previewEpoch=0,pending:Pending|undefined;
- const calendar=sideCalendar({id:'cs-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:false}),changed:clearPreview});
+ const calendar=sideCalendar({zone:o.zone,id:'cs-calendar',choices:()=>referenceCalendarChoices(catalog?.sideCalendars??[]),purposes:()=>({delivery:true,observation:false,payment:false}),changed:clearPreview});
  get('cs-preview').before(calendar.element);
  function clearPreview(){previewEpoch++;get('cs-value').textContent='';}
  const storageKey=()=>`crude-setup-command:${o.actor()}`;

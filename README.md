@@ -472,27 +472,23 @@ statement reconciliation and financial-accounting work for each.
   and real-time price collection; see [private pilot operations](docs/hosted-pilot.md)
 - **Operating settings and profiles:** versioned assistant/access policies under
   separate administration permissions, account-owned display preferences, explicit
-  process/connection budgets, and server-supplied risk/request limits. Gas, crude
+  process/connection budgets, and server-supplied risk/request limits. Timestamp
+  displays and manual instant entry use the profile timezone, including knowledge
+  cutoffs, trade tickets and physical views; contractual dates and market clocks
+  retain their own meaning. Hosted activation is a separate release step. See
+  [time and schedules](docs/time-and-schedules.md#profile-timezone-presentation).
+  Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
 ## Pending merge
 
-Open PR scope checked on **2026-11-30**. These features are included in the delivery
-inventory but are not yet claims about master or the hosted release.
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) combines
-#415 and #416, including commission retry/upgrade compatibility fixes.
-
-- **Execution commissions:** clearing/executing broker references, versioned fee
-  schedules and determined fee cash for futures and futures-option executions.
-  Missing coverage is explicitly unassessed. Commission inclusion in holdings,
-  the Blotter and P&L, plus exercise/assignment fees, remains follow-up work.
-  [#415](https://github.com/zerodrift/leanetrm/pull/415).
-- **Profile timezone completion:** remaining instant controls and evidence labels
-  use the selected profile timezone while preserving exact API instants. Ambiguous
-  repeated hours require an explicit choice; contractual dates and market clocks
-  keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
-  and [#416](https://github.com/zerodrift/leanetrm/pull/416).
+Additional integration work remains pending in
+[PR #417](https://github.com/zerodrift/leanetrm/pull/417), as checked on **2026-11-30**.
+[Execution commissions](docs/execution-commissions.md) and
+[profile-timezone presentation](docs/time-and-schedules.md#profile-timezone-presentation)
+are implemented in this source tree. Their guides describe the supported behavior
+and remaining limits; hosted activation is a separate release step.
 
 ## In progress
 

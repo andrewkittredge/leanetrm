@@ -21,7 +21,7 @@ test('payment-date filters and hover text retain dates across display zones whil
   const events=[];
   for(const zone of ['America/Chicago','Asia/Kathmandu']){
    await evaluate(`draw(${JSON.stringify(zone)})`);
-   assert.deepEqual(await evaluate("[...document.querySelector('[aria-label=\"Filter Payment date\"]').options].map(o=>o.textContent)"),['All values','2027-02-01']);
+   assert.deepEqual(await evaluate("[...document.querySelector('[aria-label=\"Filter Payment date\"]').options].map(o=>o.textContent)"),['All values','Feb 1, 2027']);
    assert.deepEqual(await evaluate("{const cell=document.querySelector('.tabulator-tableholder [tabulator-field=c1] span');[cell.textContent,cell.title]}"),['Feb 1, 2027','2027-02-01']);
    assert.equal(await evaluate("document.querySelector('.tabulator-tableholder [tabulator-field=c2] span').title"),'2027-02-01T00:00:00.123456+00:00');
    events.push(await evaluate("document.querySelector('.tabulator-tableholder [tabulator-field=c2]').textContent"));
