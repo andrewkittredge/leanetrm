@@ -285,16 +285,16 @@ cutoff it was recorded at, where its binding is the head's.
 | --- | --- |
 | `tools/run_preview.py --check --gas-swing-check` | Passed, 183 printed checks |
 | `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
-| `tools/check_all.py --group managed` | Passed, 3,004 printed checks |
-| `tools/check_all.py --group repository` | Passed, 7 printed checks |
+| `tools/check_all.py --group managed` | Passed, 3,011 printed checks |
+| `tools/check_all.py --group repository` | Failed only its two migration-numbering checks: 0448 and 0449 are reserved by open integration PR #424 and absent from this tree |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 107 printed checks |
-| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 112 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check` | Passed, 109 printed checks |
+| `tools/run_preview.py --check --gas-imbalance-check --browser-check` | Passed, 114 printed checks |
 | `tools/run_preview.py --check --gas-billing-check` | Passed, 150 printed checks |
 | `tools/run_preview.py --check --gas-operations-check` | Passed, 108 printed checks |
 | `tools/run_preview.py --check --deal-ticket-check` | Passed, 100 printed checks |
 
-These ran on the tree with migrations 0440 to 0447, this change then numbered 0447, and master at `c47bbd36`. It is now 0450 and D500: master took 0447, and open integration PR #424 reserves 0448, 0449 and D499.
+These ran on master `f9ccdc32` with this change as migration 0450 and decision D500; master took 0447, and #424 reserves 0448, 0449 and D499.
 
 Not exercised: an undecided exercise group on an amended trade through the API
 (the managed check values one); an exercise occurrence missing its lifecycle row
