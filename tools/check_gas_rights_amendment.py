@@ -264,9 +264,55 @@ def split_checks(c, t, base, body, elect, ids, context, run_worker):
     request = t.amendment(plain, '2021-01-16')
     assert c.call('tickets/amend-split', request)['kept'] == [], request
     t.amend(request)
+    split_review_checks(c, t, base)
     print(f'PASS split of a cut swing period (D500): a coupled January refuses without each binding\'s statement and with an incomplete, '
           f'unspaced or infeasible one; the suggestion is {split_text(expected)}; each binding elects and is valued under its own limits '
           f'as its twin ({values[kept]}, {values[successor]}) in base, up and down risk; a per-day total needs no statement', flush=True)
+
+
+def split_review_checks(c, t, base):
+    """D500 edges: a share no completion can meet, statements on a new booking, a successor of another shape and a term
+    right cut at the effective day, with and without an extension past its end."""
+    def refused(request, code, field=None):
+        got = t.amend(request, expected=422)
+        assert (got['code'], got.get('field') if field else None) == (code, field), (code, field, got)
+    def split(request, kept=None, first=None):
+        return {**request, 'swingSplit': dict(periodFrom='2021-01-01', kept=kept, successor=first)}
+    first_share = dict(totalMinimum='15000', totalMaximum='16000', changeCount='7')
+    # With no election recorded, fifteen kept days at most 1 100 cannot reach a stated minimum of 20 000.
+    idle = t.book(coupled_january(base))
+    refused(split(t.amendment(idle, '2021-01-16'), dict(totalMinimum='20000', totalMaximum='20100', changeCount='3'), first_share),
+            'gas_amendment_swing_feasibility')
+    # A statement of a cut period belongs to a running amendment that cuts one: a new booking refuses either.
+    stated = coupled_january(base)
+    stated['swingRights'][0]['firstPeriod'] = dict(totalMinimum='15000', totalMaximum='16000', changeCount=7)
+    assert t.c.call('gas/composition/book', {**stated, 'operationId': str(uuid4())}, expected=422)['code'] == 'gas_amendment_swing_split'
+    kept = {**coupled_january(base), 'keptSwingPeriod': dict(periodFrom='2021-01-01', changeCount=3)}
+    assert t.c.call('gas/composition/book', {**kept, 'operationId': str(uuid4())}, expected=422)['code'] == 'gas_amendment_swing_split'
+    # A successor restating the right for its whole term states its share in its own term limits; the backend suggests the
+    # kept share only, since a remaining-term total is not a share of the cut month.
+    reshaped = t.amendment(idle, '2021-01-16')
+    reshaped['draft']['swingRights'][0].update(swing_limit_period='term', swing_total_min='15000', swing_total_max='16000', swing_change_count='7')
+    answer = t.c.call('tickets/amend-split', reshaped)
+    assert answer['successor'] == [] and answer['suggestion']['successor'] is None and answer['suggestion']['kept'], answer
+    # A term right cut at 16 January: the successor's term limits state its share. Extending past the right's end refuses.
+    term = coupled_january(base)
+    term['swingRights'][0]['limitPeriod'] = 'term'
+    held = t.book(term)
+    request = t.amendment(held, '2021-01-16')
+    request['draft']['swingRights'][0].update(swing_total_min='15000', swing_total_max='16000', swing_change_count='7')
+    extended = deepcopy(request)
+    for side in extended['draft']['sides']:
+        for name in ('delivery_to', 'cash_end'):
+            if name in side['values']: side['values'][name] = '2021-02-15'
+    refused(split(extended, dict(totalMinimum='14000', totalMaximum='16500', changeCount='3')), 'gas_amendment_swing_extension')
+    assert t.c.call('tickets/amend-split', request)['successor'] == []
+    refused(split(request, dict(totalMinimum='14000', totalMaximum='16500', changeCount='3'), first_share), 'gas_amendment_swing_split', 'firstPeriod')
+    amended = t.amend(split(request, dict(totalMinimum='14000', totalMaximum='16500', changeCount='3')))
+    periods = [(p['from'], p['through'], p['appliedLower'], p['appliedUpper'], p['changeCount'])
+               for b in (held['instrumentId'], amended['instrumentId'])
+               for p in t.ticket(held['tradeId'], b, 2)['actions']['recordSwing']['periods']]
+    assert periods == [('2021-01-01', '2021-01-15', '14000', '16500', 3), ('2021-01-16', '2021-01-31', '15000', '16000', 7)], periods
 
 
 def split_text(expected):

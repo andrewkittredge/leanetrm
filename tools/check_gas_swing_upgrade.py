@@ -48,7 +48,7 @@ def resource_cases(query):
         origin = f"timestamptz '{fixture['Origin']}'"
         call = f"""SELECT trading.gas_swing_booking_work(
             ARRAY[date '2041-01-01'],ARRAY[{origin}+{case['FirstDeadlineTicks']}*interval '6 hours'],{origin},
-            1,0,{case['DailyMaximum']},1,'term',NULL,NULL,NULL,NULL)"""
+            1,0,{case['DailyMaximum']},1,'term',NULL,NULL,NULL,NULL,false,NULL,NULL,NULL)"""
         try:
             work = json.loads(query(call))
         except RuntimeError as error:
@@ -77,13 +77,18 @@ def resource_cases(query):
         (365,'delivery_month',1005,'per_day_v1',(1457,59016138,23071872))):
         call=f"""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
           array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
-          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2) FROM generate_series(0,{days-1}) g"""
+          1000,900,1100,100,'{period}',NULL,{upper},'{basis}',2,false,NULL,NULL,NULL) FROM generate_series(0,{days-1}) g"""
         actual=json.loads(query(call))
         assert (actual['timeSteps'],actual['operations'],actual['peakBytes'])==expected,(days,actual)
         try:query(call.replace('2040-12-31 12:00','2010-12-31 12:00'))
         except RuntimeError as error:
             if 'swing_numerical_scope' not in str(error):raise
         else:raise AssertionError('Admitted a thirty-year first deadline')
+    # A stated first period bounds its own work (D500): a term stated whole costs what the same term limit does.
+    stated=json.loads(query("""SELECT trading.gas_swing_booking_work(array_agg(date '2041-01-01'+g ORDER BY g),
+      array_agg(timestamptz '2040-12-31 18:00 UTC'+g*interval '1 day' ORDER BY g),timestamptz '2040-12-31 12:00 UTC',
+      1000,900,1100,100,'term',NULL,1,'per_period_v1',2,true,NULL,90100,2) FROM generate_series(0,89) g"""))
+    assert (stated['timeSteps'],stated['operations'],stated['peakBytes'])==(357,3698739,5130080),stated
     print('PASS native structural work matches the portable operation, byte and daily fan-out fixtures',flush=True)
 
 

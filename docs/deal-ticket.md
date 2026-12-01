@@ -727,7 +727,8 @@ profile's lifecycle and explicit no-discounting policy are unchanged.
   (D500). `amend-split` takes the same request and returns the cut period (its
   held days, the days kept and the limits in force), the statements each
   binding owes and, for per-period totals, a pro rata suggestion by gas days for
-  review; it records nothing. The amendment section shows the period, a field
+  review, with no successor share when the successor limits the period another
+  way or holds fewer of its days; it records nothing. The amendment section shows the period, a field
   for each statement and a button that fills the suggested totals.
 - There is one gas ticket. A single-point trade opens as the composition of one
   physical side it is: `physical-1` with its retained path, term, direction,

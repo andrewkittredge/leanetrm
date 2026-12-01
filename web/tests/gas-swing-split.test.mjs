@@ -25,3 +25,8 @@ test('the suggestion fills the shown totals as the backend gave them and leaves 
   {kept:{changeCount:'3',totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},
    successor:{totalMaximum:'16516.129032258064516129'}});
 });
+
+test('a successor share the backend does not suggest is left as typed',()=>{
+ assert.deepEqual(suggestedEntry({...read,suggestion:{kept:read.suggestion.kept,successor:null}},{kept:{},successor:{totalMaximum:'2'}}),
+  {kept:{totalMinimum:'14032.258064516129032258',totalMaximum:'15483.870967741935483871'},successor:{totalMaximum:'2'}});
+});

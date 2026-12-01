@@ -6,7 +6,7 @@ export type SwingCut={periodFrom:string;periodThrough:string;keptDays:number;per
 export type SwingShareField='totalMinimum'|'totalMaximum'|'changeCount';
 export type SwingShares=Partial<Record<SwingShareField,string>>;
 export type SwingSplitRead={cut:SwingCut|null;kept:SwingShareField[];successor:SwingShareField[];
- suggestion:{kept:SwingShares;successor:SwingShares}|null};
+ suggestion:{kept:SwingShares;successor:SwingShares|null}|null};
 export type SwingSplitEntry={kept:SwingShares;successor:SwingShares};
 
 const labels:Record<SwingShareField,string>={totalMinimum:'Minimum total',totalMaximum:'Maximum total',changeCount:'Changed days'};
@@ -20,9 +20,10 @@ export function swingSplitTerms(read:SwingSplitRead|null,entry:SwingSplitEntry){
  return {swingSplit:{periodFrom:read.cut.periodFrom,kept:part(read.kept,entry.kept),successor:part(read.successor,entry.successor)}};
 }
 
-/** The suggested totals fill the fields the split shows; the changed-day counts are always typed. */
+/** The suggested totals fill the fields the split shows; the changed-day counts are always typed. The backend suggests no
+ * successor share when the successor's right or days do not match the cut period. */
 export function suggestedEntry(read:SwingSplitRead,entry:SwingSplitEntry):SwingSplitEntry{
- const fill=(fields:SwingShareField[],values:SwingShares,suggested:SwingShares|undefined)=>({...values,
+ const fill=(fields:SwingShareField[],values:SwingShares,suggested:SwingShares|null|undefined)=>({...values,
   ...Object.fromEntries(fields.flatMap(f=>f!=='changeCount'&&suggested?.[f]!==undefined?[[f,suggested[f]]]:[]))});
  return {kept:fill(read.kept,entry.kept,read.suggestion?.kept),successor:fill(read.successor,entry.successor,read.suggestion?.successor)};
 }

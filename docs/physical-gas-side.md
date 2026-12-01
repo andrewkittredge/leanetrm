@@ -490,20 +490,25 @@ A swing month or term coupled by a total or a changed-day count that the
 effective day cuts is divided by the limits each binding states for its own
 days of it (D500). The amendment states the kept binding's share
 (`keptSwingPeriod`, from the period's first day) and, in the restated right,
-the successor's first period (`firstPeriod`) when it limits a delivery month
-starting after the 1st; a successor limiting its whole term states its share in
-its own term limits. Each states exactly the per-period totals and the
+the successor's first period (`firstPeriod`) when it limits delivery months and
+its swing source starts inside the cut period after the 1st; a successor
+limiting its whole term states its share in its own term limits. The successor
+may restate the right in another shape, under its own limits, and the shares
+need not add up to the original limits. Each states exactly the per-period totals and the
 changed-day count the right has; a per-day total covers the days each binding
 holds and is never stated. For a January of 29,000 to 32,000 with 10 changed
 days cut at 16 January, the kept binding might state 14,000 to 16,500 with 3
 changes for 1 to 15 January and the successor 15,000 to 16,000 with 7 for
 16 to 31 January. Each binding elects and is valued under its own limits. A
 missing, unexpected or malformed statement, or paired totals less than one
-planning step apart, refuses with `gas_amendment_swing_split`; elections the
-kept binding already recorded that its share leaves infeasible refuse with
-`gas_amendment_swing_feasibility`. `tickets/amend-split` describes the cut
+planning step apart, refuses with `gas_amendment_swing_split`, as does a
+statement on a new booking. A kept share that admits no feasible completion,
+alone or with the elections it already holds, refuses with
+`gas_amendment_swing_feasibility`. A cut term whose successor's swing source runs
+past the term's last day refuses with `gas_amendment_swing_extension`. `tickets/amend-split` describes the cut
 period and suggests the totals pro rata by gas days, the kept share rounded
-half-even to 18 places and the remainder on the successor: here
+half-even to 18 places and the remainder on the successor (only when the
+successor limits the period the same way and holds all its remaining days): here
 14,032.258064516129032258 and 15,483.870967741935483871 kept. It records
 nothing and suggests no changed-day count. The ticket shows the period, a field
 for each statement and a button that fills the suggested totals for review. A

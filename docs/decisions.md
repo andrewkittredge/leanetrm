@@ -9795,23 +9795,33 @@ binding.
 
 ## D500 — A running amendment divides a cut swing period by the limits each binding states
 
-Extends D457 and D499. Policy selected by the owner on 2026-11-30. A swing
+Extends D457 and D499. Policy selected by the owner on 2026-11-30, with the
+successor's shape and a term's extension decided on 2026-12-01. A swing
 period coupled by a per-period total or a changed-day count that the effective
 day cuts, the delivery month or the whole term, no longer refuses a running
 amendment. The amendment states each binding's own limits for its days of that
-period, and each binding elects and is valued under them alone.
+period, and each binding elects and is valued under them alone. The stated
+shares need not add up to the right's limits for the period: the parties may
+renegotiate them.
 
 The binding the amendment keeps states its limits in `keptSwingPeriod`: the
 period's first day it holds, and exactly the per-period totals and the
 changed-day count the right limits that period with, totals as exact native
 quantities. The successor states its first period's own totals and count in its
-restated right (`firstPeriod`) when that right limits a delivery month that
-starts after the month's first day; a successor limiting its whole term states
-its share through its own term limits. A per-day total is the contract's daily
+restated right (`firstPeriod`) when that right limits delivery months and its
+swing source starts inside the cut period after the first day of a month; a
+successor limiting its whole term states its share through its own term limits.
+A successor may restate the right in another shape, another limit period, total
+basis or coupling, and its own limits then apply. A statement belongs only to a
+running amendment that cuts such a period: a new booking or a whole replacement
+carrying one refuses. A per-day total is the contract's daily
 figure times the gas days a binding holds of the period, so it is never stated;
 a changed-day count always is. A missing, unexpected or malformed statement
 refuses with `gas_amendment_swing_split`, naming its field, as do paired totals
-less than one planning step apart on either side (D457).
+less than one planning step apart on either side (D457). When the cut period is
+the right's whole term and the successor's swing source runs past that term's
+last day, the amendment refuses with `gas_amendment_swing_extension`: no
+statement yet names a share of a longer term.
 
 `trading.gas_swing_kept_limits` records the kept binding's share with the
 amendment's revision, as fractions of its reference quantity like the right's
@@ -9825,9 +9835,11 @@ admission and booking work apply to its first period.
 Election feasibility (`trading.require_gas_swing_completion`) and the managed
 budget (`SwingFeasibility`) cover the days the binding holds, each period under
 its stated limits where it has them and the right's own elsewhere. The kept
-binding's recorded elections must remain feasible within its share at every
-effective-time boundary, as for an election command; otherwise the amendment
-refuses with `gas_amendment_swing_feasibility`. Valuation refuses a binding
+binding's share must admit a feasible completion before any election and, with
+its recorded elections, at every effective-time boundary, as for an election
+command; otherwise the amendment refuses with `gas_amendment_swing_feasibility`.
+An election command proves each period of its binding from the same first
+boundary. Valuation refuses a binding
 whose coverage cuts such a period without its share (`physical_lifecycle_coverage`).
 
 `POST /api/tickets/amend-split` describes the period the effective day cuts:
@@ -9835,7 +9847,10 @@ its first and last held days, the days before the effective day and in all,
 and the limits the binding applies to it. It names the statements each binding
 owes for the stated terms and, for per-period totals, suggests the kept share
 in proportion to its gas days of the period, rounded half-even to the 18-place
-wire precision, with the remainder on the successor. It records nothing and
+wire precision, with the remainder on the successor. The successor's remainder
+is suggested only when its right limits the period as the cut right does and its
+swing source holds every day of the period after the kept ones; otherwise a
+remaining-term total would fill a partial-month field. It records nothing and
 never suggests a changed-day count. The ticket shows that period, a field for
 each statement and a button that fills the suggested totals for review; the
 amendment carries what the person enters (`swingSplit`).
@@ -9844,4 +9859,5 @@ Rejected. A shared budget across bindings: each binding keeps its own budget,
 and a shared ledger is a later increment. Dividing a total by days without a
 statement, and suggesting a changed-day count: the owner selected explicit
 statements. A separate override of a successor's term limits: a term right's
-own limits already apply to all its days and to nothing else.
+own limits already apply to all its days and to nothing else. Requiring the
+successor to keep the cut right's shape: the owner allowed another shape.

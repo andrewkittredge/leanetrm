@@ -48,12 +48,13 @@ RETURNS SETOF record LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
 $$;
 
 -- The swing period the effective day cuts on a binding of the head revision, coupled by a total or a changed-day count: its
--- binding, first and last held days, the days before the effective day, the limits the binding applies to it, as exact
--- native quantities, and the parts of them the kept binding states. Null when the day cuts no such period.
+-- binding, first and last held days, the days before the effective day, the right's own last day, the limits the binding
+-- applies to it, as exact native quantities, and the parts of them the kept binding states. Null when the day cuts none.
 CREATE FUNCTION trading.gas_swing_cut(catalog uuid,trade uuid,head integer,effective date) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  SELECT jsonb_build_object('bindingId',r.instrument_id,'right',r.ordinal,'periodFrom',c.period_from,'periodThrough',c.period_through,
-  'keptDays',c.kept_days,'periodDays',c.period_days,'limitPeriod',r.limit_period,'totalBasis',r.total_basis,'countRule',r.count_rule,
+  'keptDays',c.kept_days,'periodDays',c.period_days,'rightThrough',(SELECT max(d.day) FROM trading.gas_swing_days d
+   WHERE(d.catalog_id,d.instrument_id,d.ordinal)=(catalog,r.instrument_id,r.ordinal)),'limitPeriod',r.limit_period,'totalBasis',r.total_basis,'countRule',r.count_rule,
   'totalMinimum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_minimum ELSE r.total_minimum END,q.independent_quantity))::text,
   'totalMaximum',trim_scale(trading.gas_swing_absolute(CASE WHEN r.total_basis='per_period_v1' AND l.stated THEN l.total_maximum ELSE r.total_maximum END,q.independent_quantity))::text,
   'changeCount',CASE WHEN l.stated THEN l.change_count ELSE r.change_count END,
@@ -74,12 +75,13 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
 $$;
 
 -- The statements a split needs: the kept binding's per-period totals and count for the cut period, and the successor's
--- for its first period when its restated right limits a delivery month that starts after the month's first day. A
--- successor limiting its whole term states it through its own term limits.
-CREATE FUNCTION trading.gas_swing_split_fields(cut jsonb,effective date,successor jsonb) RETURNS jsonb
+-- for its first period when its restated right limits delivery months and its swing source starts inside the cut period
+-- after the first day of a month. A successor limiting its whole term states its share through its own term limits.
+CREATE FUNCTION trading.gas_swing_split_fields(cut jsonb,successor jsonb,source jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
  SELECT CASE WHEN cut IS NOT NULL THEN jsonb_build_object('kept',cut->'kept','successor',
-  CASE WHEN jsonb_typeof(successor)='object' AND successor->>'limitPeriod'='delivery_month' AND extract(day FROM effective)<>1 THEN
+  CASE WHEN jsonb_typeof(successor)='object' AND successor->>'limitPeriod'='delivery_month'
+   AND (source->>'deliveryFrom')::date<=(cut->>'periodThrough')::date AND extract(day FROM (source->>'deliveryFrom')::date)<>1 THEN
    to_jsonb(array_remove(ARRAY[CASE WHEN successor->>'totalBasis'='per_period_v1' AND jsonb_typeof(successor->'totalMinimum')='string' THEN 'totalMinimum' END,
     CASE WHEN successor->>'totalBasis'='per_period_v1' AND jsonb_typeof(successor->'totalMaximum')='string' THEN 'totalMaximum' END,
     CASE WHEN jsonb_typeof(successor->'changeCount')='number' THEN 'changeCount' END],NULL))
@@ -87,11 +89,15 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
 $$;
 
 -- The first missing, unexpected or malformed statement of a split, or null. Paired totals span at least one planning step.
-CREATE FUNCTION trading.gas_swing_split_refusal(cut jsonb,effective date,kept jsonb,successor jsonb) RETURNS jsonb
+-- A term the effective day cuts is not divided when the successor's swing source runs past the right's last day: no
+-- statement yet names the share of a longer term.
+CREATE FUNCTION trading.gas_swing_split_refusal(cut jsonb,kept jsonb,successor jsonb,source jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
-DECLARE fields jsonb=trading.gas_swing_split_fields(cut,effective,successor);part record;statement jsonb;allowed text[];key text;
+DECLARE fields jsonb=trading.gas_swing_split_fields(cut,successor,source);part record;statement jsonb;allowed text[];key text;
  quantity constant text='^(0|[1-9][0-9]{0,23})([.][0-9]{1,18})?$';
 BEGIN
+ IF cut->>'limitPeriod'='term' AND jsonb_typeof(successor)='object' AND (source->>'deliveryTo')::date>(cut->>'rightThrough')::date+1
+ THEN RETURN jsonb_build_object('code','gas_amendment_swing_extension','field','swingRights');END IF;
  FOR part IN SELECT * FROM(VALUES('keptSwingPeriod',kept,ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'kept','[]'))),cut->>'planningStep'),
    ('firstPeriod',successor->'firstPeriod',ARRAY(SELECT jsonb_array_elements_text(coalesce(fields->'successor','[]'))),successor->>'planningStep'))v(name,given,required,step)
  LOOP
@@ -137,7 +143,8 @@ BEGIN
  END;
 END$$;
 
-CREATE FUNCTION security.gas_swing_split(catalog uuid,trade uuid,expected integer,binding uuid,valuation timestamptz,effective date,successor jsonb,kept jsonb)
+CREATE FUNCTION security.gas_swing_split(catalog uuid,trade uuid,expected integer,binding uuid,valuation timestamptz,effective date,
+ successor jsonb,source jsonb,kept jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET jit=off AS $$
 DECLARE refusal text;cut jsonb;
 BEGIN
@@ -145,21 +152,21 @@ BEGIN
  refusal=security.gas_running_amendment_refusal(catalog,trade,expected,binding,valuation,effective);
  IF refusal IS NOT NULL THEN RAISE EXCEPTION '%',refusal;END IF;
  cut=trading.gas_swing_cut(catalog,trade,expected,effective);
- RETURN jsonb_build_object('cut',cut,'fields',trading.gas_swing_split_fields(cut,effective,successor),
-  'refusal',trading.gas_swing_split_refusal(cut,effective,kept,successor));
+ RETURN jsonb_build_object('cut',cut,'fields',trading.gas_swing_split_fields(cut,successor,source),
+  'refusal',trading.gas_swing_split_refusal(cut,kept,successor,source));
 END$$;
 
 DO $access$BEGIN
  ALTER FUNCTION trading.gas_swing_stated_limits(uuid,uuid,integer,trading.gas_swing_rights,date) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.gas_swing_cut(uuid,uuid,integer,date) OWNER TO openetrm_security_owner;
- ALTER FUNCTION trading.gas_swing_split_fields(jsonb,date,jsonb) OWNER TO openetrm_security_owner;
- ALTER FUNCTION trading.gas_swing_split_refusal(jsonb,date,jsonb,jsonb) OWNER TO openetrm_security_owner;
+ ALTER FUNCTION trading.gas_swing_split_fields(jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
+ ALTER FUNCTION trading.gas_swing_split_refusal(jsonb,jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
  ALTER FUNCTION trading.save_gas_swing_kept(uuid,uuid,integer,date,jsonb) OWNER TO openetrm_security_owner;
- ALTER FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb) OWNER TO openetrm_security_owner;
+ ALTER FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb) OWNER TO openetrm_security_owner;
  REVOKE ALL ON FUNCTION trading.gas_swing_stated_limits(uuid,uuid,integer,trading.gas_swing_rights,date),trading.gas_swing_cut(uuid,uuid,integer,date),
-  trading.gas_swing_split_fields(jsonb,date,jsonb),trading.gas_swing_split_refusal(jsonb,date,jsonb,jsonb),
-  trading.save_gas_swing_kept(uuid,uuid,integer,date,jsonb),security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb) FROM PUBLIC;
- GRANT EXECUTE ON FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb) TO openetrm_runtime;
+  trading.gas_swing_split_fields(jsonb,jsonb,jsonb),trading.gas_swing_split_refusal(jsonb,jsonb,jsonb,jsonb),
+  trading.save_gas_swing_kept(uuid,uuid,integer,date,jsonb),security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb) FROM PUBLIC;
+ GRANT EXECUTE ON FUNCTION security.gas_swing_split(uuid,uuid,integer,uuid,timestamptz,date,jsonb,jsonb,jsonb) TO openetrm_runtime;
 END$access$;
 
 DO $patch$DECLARE target record;change record;definition text;BEGIN
@@ -194,7 +201,7 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
  -- A swing period the effective day cuts is divided only by the limits each binding states for it (D500); nothing else
  -- states them.
  split=trading.gas_swing_split_refusal(trading.gas_swing_cut(catalog,amend_head.trade_id,amend_head.revision,(body->>'effectiveDay')::date),
-  (body->>'effectiveDay')::date,body->'keptSwingPeriod',body->'swingRights'->0);
+  body->'keptSwingPeriod',body->'swingRights'->0,(SELECT p FROM jsonb_array_elements(body->'physicalSides') p WHERE p->>'code'=body->'swingRights'->0->>'side'));
  IF split IS NOT NULL THEN RAISE EXCEPTION '%',split->>'code' USING DETAIL=jsonb_build_object('field',split->>'field')::text;END IF;$a$),
     jsonb_build_array($b$  PERFORM trading.continue_gas_services(catalog,trade,amend_head.revision,instrument,(body->>'effectiveDay')::date,publication,valuation);$b$,
      $a$  PERFORM trading.continue_gas_services(catalog,trade,amend_head.revision,instrument,(body->>'effectiveDay')::date,publication,valuation);
@@ -285,6 +292,12 @@ DO $patch$DECLARE target record;change record;definition text;BEGIN
     CASE WHEN l.stated THEN l.change_count ELSE r.change_count END AS change_limit
    FROM spans s LEFT JOIN LATERAL trading.gas_swing_stated_limits(catalog,trade,(SELECT revision FROM head),r,s.first_day) l ON true
   ),$a$),
+    jsonb_build_array($b$   FROM changes GROUP BY period,effective_at
+  ), budgets AS ($b$,
+     $a$   FROM changes GROUP BY period,effective_at
+   -- Each period is proved before its first election too (D500), so a stated share admits a completion on its own.
+   UNION ALL SELECT period,timestamptz '-infinity',0,0,0 FROM periods
+  ), budgets AS ($a$),
     jsonb_build_array($b$   SELECT period,size,sum(amount) OVER timeline AS elected,size-sum(occupied) OVER timeline AS open_days,
     r.change_count-sum(changed) OVER timeline AS available$b$,
      $a$   SELECT period,size,lower_bound,upper_bound,sum(amount) OVER timeline AS elected,size-sum(occupied) OVER timeline AS open_days,
