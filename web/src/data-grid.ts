@@ -89,7 +89,8 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
       }
       const label=el('label',header+(options.visible?.[i]===false?' (hidden)':'')),select=el('select');select.setAttribute('aria-label','Filter '+header);select.append(new Option('All values',''));
       const choices=columnValues(values.map(row=>row[i]));if(state.columns[i]!==null&&!choices.includes(state.columns[i]!))choices.push(state.columns[i]!);
-      choices.forEach((value,index)=>select.append(new Option(value||'(Blank)',String(index))));select.value=state.columns[i]===null?'':String(choices.indexOf(state.columns[i]!));
+      const labels=new Map(values.map((row,index)=>[row[i],options.displayRows?.[index]?.[i]??row[i]]));
+      choices.forEach((value,index)=>select.append(new Option(labels.get(value)||value||'(Blank)',String(index))));select.value=state.columns[i]===null?'':String(choices.indexOf(state.columns[i]!));
       select.onchange=()=>{if(!current())return;state.columns[i]=select.value===''?null:choices[Number(select.value)];apply();};label.append(select);filterPanel.append(label);selects.set(i,select);
     });
   }
@@ -519,7 +520,7 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
     event.preventDefault();openMenu(target,event.button===2?{x:event.clientX,y:event.clientY}:placeOf(target));
   };
   container.addEventListener('contextmenu',rowMenu,true);
-  const searched=(cells:string[],index:number)=>options.searchText?[...cells,options.searchText[index]]:cells;
+  const searched=(cells:string[],index:number)=>[...cells,...options.displayRows?.[index]?.filter((_,column)=>options.visible?.[column]!==false)??[],...options.searchText?[options.searchText[index]]:[]];
   function matches(row:Record<string,string>){return matchesTableRow(searched(headers.map((_,i)=>row[field(i)]),Number(row.__sourceIndex)),state.query,state.columns,options.visible,numeric);}
   const matchesSource=(index:number)=>matchesTableRow(searched(values[index],index),state.query,state.columns,options.visible,numeric);
   function report(){
@@ -651,11 +652,13 @@ export function renderDataGrid(host:HTMLElement,key:string,scope:string,headers:
           const changes=options.patchValues&&!options.tree&&!options.totals&&JSON.stringify(before.options.group?.keys??null)===JSON.stringify(options.group?.keys??null)
             ?changedCells(before.keys,before.values,keys,values):null;
           if(changes!==null){
+            const labelsChanged=JSON.stringify(before.options.displayRows)!==JSON.stringify(options.displayRows);
+            if(changes.length||labelsChanged||JSON.stringify(before.options.visible)!==JSON.stringify(options.visible))drawFilters();
             report();
             const patches=new Map<number,Record<string,string>>();
             for(const cell of changes){let patch=patches.get(cell.row);if(!patch)patches.set(cell.row,patch={__key:keys[cell.row]});patch[field(cell.column)]=values[cell.row][cell.column];}
             if(patches.size)await table.updateData([...patches.values()]);
-            if(patches.size||state.query!==before.query||JSON.stringify(state.columns)!==JSON.stringify(before.columns)||
+            if(patches.size||labelsChanged||state.query!==before.query||JSON.stringify(state.columns)!==JSON.stringify(before.columns)||
               JSON.stringify(before.options.searchText)!==JSON.stringify(options.searchText)||JSON.stringify(before.options.visible)!==JSON.stringify(options.visible)){
               table.setFilter(matches);const sort=table.getSorters().map(s=>({column:s.field,dir:s.dir}));if(sort.length)table.setSort(sort);}
             for(let column=0;column<headers.length;column++)if(before.options.visible?.[column]!==options.visible?.[column]){

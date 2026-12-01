@@ -178,7 +178,7 @@ function card(o:TicketView,side:TicketSide,rows:string[]){
  for(const f of dependencyOrder(kind.fields.filter(x=>x.band===null&&x.state!=='soon'&&fieldVisible(x,side.values))))own.append(fieldRow(o,f,side.code,side.values[f.id]));
  if(kind.calendarPurposes){
   const id='ticket-calendar-'+side.code;
-  const calendar=sideCalendar({id,choices:()=>referenceCalendarChoices(d.sideCalendars??[]),purposes:()=>kind.calendarPurposes!,changed:()=>o.on.calendar?.(side.code,calendar.draft())});
+  const calendar=sideCalendar({zone:()=>o.zone,id,choices:()=>referenceCalendarChoices(d.sideCalendars??[]),purposes:()=>kind.calendarPurposes!,changed:()=>o.on.calendar?.(side.code,calendar.draft())});
   calendar.restore(side.calendarPolicy);calendar.sync(o.mode==='booked');
   const refusal=o.fieldErrors[`${side.code}.calendar_policy`];
   if(refusal){

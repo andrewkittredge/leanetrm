@@ -479,23 +479,23 @@ statement reconciliation and financial-accounting work for each.
   and real-time price collection; see [private pilot operations](docs/hosted-pilot.md)
 - **Operating settings and profiles:** versioned assistant/access policies under
   separate administration permissions, account-owned display preferences, explicit
-  process/connection budgets, and server-supplied risk/request limits. Gas, crude
+  process/connection budgets, and server-supplied risk/request limits. Timestamp
+  displays and manual instant entry use the profile timezone, including knowledge
+  cutoffs, trade tickets and physical views; contractual dates and market clocks
+  retain their own meaning. Hosted activation is a separate release step. See
+  [time and schedules](docs/time-and-schedules.md#profile-timezone-presentation).
+  Gas, crude
   and LNG execute retained instrument schedules under their exact commodity contracts;
   see [implemented consumers and remaining work](docs/operational-limits.md)
 
 ## Pending merge
 
-Open PR scope checked on **2026-11-30**. Execution commissions merged in
-[#415](https://github.com/zerodrift/leanetrm/pull/415); see the
-[implemented scope and remaining limits](docs/execution-commissions.md).
-[Integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) remains open
-and includes the pending profile-timezone work from #416. Open PRs do not
-establish merged or hosted-release capability.
-- **Profile timezone completion:** remaining instant controls and evidence labels
-  use the selected profile timezone while preserving exact API instants. Ambiguous
-  repeated hours require an explicit choice; contractual dates and market clocks
-  keep their own semantics. See [pending timezone scope](docs/time-and-schedules.md#pending-profile-timezone-completion)
-  and [#416](https://github.com/zerodrift/leanetrm/pull/416).
+Additional integration work remains pending in
+[PR #417](https://github.com/zerodrift/leanetrm/pull/417), as checked on **2026-11-30**.
+[Execution commissions](docs/execution-commissions.md) and
+[profile-timezone presentation](docs/time-and-schedules.md#profile-timezone-presentation)
+are implemented in this source tree. Their guides describe the supported behavior
+and remaining limits; hosted activation is a separate release step.
 
 ## In progress
 

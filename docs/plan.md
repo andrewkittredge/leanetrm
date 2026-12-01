@@ -73,11 +73,13 @@ The [README feature inventory](../README.md#feature-inventory) groups current
 products and workflows; its [pending section](../README.md#pending-merge) records
 the open PR scope checked on 2026-11-30. Schedule pivots, facility diagrams,
 gas amendment/payment extensions, close sweeps and preview startup fixes are now
-merged through [#409](https://github.com/zerodrift/leanetrm/pull/409). Execution
-commissions merged in [#415](https://github.com/zerodrift/leanetrm/pull/415).
-Remaining profile-timezone instant fields/evidence (#416) are pending;
-[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417) remains open.
-Their owning guides identify the PRs and remaining limits. Integrating a PR must
+merged through [#409](https://github.com/zerodrift/leanetrm/pull/409), and execution
+commissions through [#415](https://github.com/zerodrift/leanetrm/pull/415). Remaining
+profile-timezone instant fields and readable evidence are implemented in this
+source tree. Additional work remains pending in
+[integration PR #417](https://github.com/zerodrift/leanetrm/pull/417); hosted
+activation is a separate release step. The owning guides identify current
+capability and remaining limits. Integrating a PR must
 reconcile those status statements
 under the [documentation requirement](../CONTRIBUTING.md#documentation-is-part-of-every-pr).
 
@@ -2095,7 +2097,12 @@ Deliver:
   revision tables stay behind the scenes. Typed locations support exact supplied
   GPS points; pipeline routes, region boundaries and topology are later scope.
 - User profiles for time zone and extensible remembered presentation preferences;
-  compact minute-level context labels preserve exact selected versions. D302
+  compact minute-level context labels preserve exact selected versions. Manual
+  publication, certificate, operating-state, exercise and payment instants use the
+  managed resolver in the profile zone; open trade forms and readable receipt
+  instants refresh with profile changes. Contractual dates, source interchange
+  and declared market clocks retain their own conventions. See
+  [time and schedules](time-and-schedules.md). D302
   implements the bounded authenticated presentation contract; broader profile
   fields and live cross-window preference synchronization remain work.
 - A historical environment selector that propagates one resolved context through

@@ -261,6 +261,7 @@ been resolved. These checks do not qualify later margin phases or an expired
 swap amendment through the existing fresh-instrument booking pricer.
 
 The [verification record](verification.md#cross-trade-swap-payment-netting-d497)
-records the final PostgreSQL 19 and repository checks. Qualification is local.
+distinguishes local PostgreSQL 19/browser checks, CI results and later base
+integration checks. All use isolated synthetic data.
 No live agreements, production migrations, external payments or margin models
 are activated by these changes.

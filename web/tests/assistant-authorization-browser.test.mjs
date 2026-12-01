@@ -16,7 +16,7 @@ test('assistant authorization and page prompts require explicit human controls',
         if(path==='settings/ai/page-prompts')return {pages:[{id:'application',name:'Application',kind:'application'},{id:'curves',name:'Curves & prices',kind:'page'},{id:'tool:read_page_digest',name:'read_page_digest',kind:'tool'},{id:'provider_test:question',name:'Question',kind:'provider_test'}],configuration:{maximumLength:6000,prompts:[{page:'curves',version:3,instructions:'Synthetic existing guidance.'}]}};
         if(failSave){failSave=false;throw Object.assign(Error('Synthetic uncertain response'),{code:'response_unknown'});}return {version:4};
       };
-      window.actions=(await import('/assistant-actions.js')).setupAssistantActions({api,identity:()=>identity,changed:async()=>{}});
+      window.actions=(await import('/assistant-actions.js')).setupAssistantActions({zone:()=> 'UTC',api,identity:()=>identity,changed:async()=>{}});
       await actions.review({turnId:'a1000000-0000-0000-0000-000000000001',step:2});
     })()`);
     assert.equal(await evaluate("calls.filter(c=>c.path.endsWith('/authorize')).length"),0,'opening a proposal performs no save');

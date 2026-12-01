@@ -8,7 +8,7 @@ const choices={sessions:[{code:'synthetic_close',name:'Synthetic close'}],books:
  maximumPage:8,maximumTimeoutSeconds:30,maximumAttempts:3,minimumIntervalSeconds:60,maximumIntervalSeconds:3600};
 test('close sweep requires explicit selections and sends exactly the chosen terms',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<section id="host"></section>',async evaluate=>{
  await evaluate(`(async()=>{const {setupCloseSweep}=await import('/close-sweep.js');window.sent=[];window.field=k=>document.querySelector('[data-close-sweep="'+k+'"]');
-  window.view=setupCloseSweep(document.querySelector('#host'),{api:async(path,body)=>{if(path==='time/inspect')return{candidates:[{instant:body.localTime+'Z',offset:'+00:00'}]};
+  window.view=setupCloseSweep(document.querySelector('#host'),{api:async(path,body)=>{if(path==='time/inspect')return{candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
    if(path==='lifecycle/sweeps/choices')return ${JSON.stringify(choices)};throw Error(path);},act:work=>window.waiting=work(),busy:()=>false,pending:()=>false,
    identity:()=>'actor',zone:()=>'UTC',mutate:async(path,body)=>{sent.push({path,body});}});})()`);
  assert.equal(await evaluate("field('enroll').disabled"),true);
@@ -30,7 +30,7 @@ test('close sweep requires explicit selections and sends exactly the chosen term
  assert.deepEqual(sent[0].body.source,{session:'synthetic_close',from:'2026-10-01',to:'2026-12-01',bookIds:['book'],actions:['futures.margin','option.expiry'],
   futuresPolicyId:'margin',futuresPolicyRevision:2,swapDuePolicy:null,physicalDelivery:false,discoveryPolicy:'lifecycle_close_sweep_v1',
   knowledgePolicy:'current_knowledge_at_execution_v1',pageLimit:8,dispatchLimit:4,childTimeoutSeconds:30,childMaximumAttempts:2});
- assert.equal(sent[0].body.schedule.intervalSeconds,300);assert.equal(sent[0].body.schedule.dueAt,'2026-11-29T18:00Z');
+ assert.equal(sent[0].body.schedule.intervalSeconds,300);assert.equal(sent[0].body.schedule.dueAt,'2026-11-29T18:00:00Z');
 }));
 test('close sweep choices show readable distinct captions while retaining exact identities',{skip:!browserAvailable,timeout:browserTestTimeout},()=>withBrowserPage('<section id="host"></section>',async evaluate=>{
  const offered={...choices,sessions:[{code:'daily_close_b',name:'Synthetic_close'},{code:'daily_close_a',name:'Synthetic_close'}],

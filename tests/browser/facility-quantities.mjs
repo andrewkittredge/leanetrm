@@ -50,7 +50,7 @@ export async function run(actions){
  await evaluate(`window.fetch=window.originalFacilityFetch;window.facilityStorage={};for(const name of ['getItem','setItem','removeItem']){facilityStorage[name]=Storage.prototype[name];Storage.prototype[name]=function(key,...rest){if(String(key).startsWith('openetrm.facilities.'))throw Error('Synthetic unavailable storage');return facilityStorage[name].call(this,key,...rest);};}`);
  await click('#reference-area-curves');await click('#nav-table-currencies');await open();
  await check('an uncertain command survives navigation when browser storage is unavailable',
-  "!document.querySelector('#facility-pending').hidden&&document.querySelector('#facility-pending-description').textContent.includes('2021-01-15T17:01')");
+  "!document.querySelector('#facility-pending').hidden&&document.querySelector('#facility-pending-description').textContent.includes('Jan 15, 2021, 5:01 PM')");
  await click('#facility-status');
  await check('status reconciles the original command without a second fact',
   "document.querySelector('#facility-pending').hidden&&document.querySelector('#facility-source-quantity').value==='100'&&document.querySelector('#error').hidden");

@@ -25,6 +25,15 @@ theme checks pass with the workspace using shared color tokens. The new
 role regression verifies the exact D444/D460 read prerequisites, separate netting
 capabilities and zero automatic assignments before synthetic fixture grants.
 
+The full local frontend suite passed 2,644 checks with none skipped, and the
+complete standard preview/API/browser run passed. On commit `f856fa84`,
+[CI run 46537801322](https://github.com/zerodrift/leanetrm/actions/runs/46537801322)
+passed all twenty verification groups, the aggregate gate and DCO. Hosted
+publishing was skipped for the pull request. After the subsequent integration of
+profile-timezone changes from master, the UI build and 88 focused netting,
+settlement, grid, timezone, evidence, recovery and theme checks passed without
+skips. Independent review found no remaining temporal/UI integration issues.
+
 Independent backend, async UI and documentation/release review findings are
 resolved. The guarded migration checks refuse helper drift; they do not establish
 a populated production upgrade or downgrade procedure. Local checks do not replace

@@ -51,7 +51,7 @@ test('captured power and unavailable settlement choices use readable labels whil
    const {mountPriceSettlement}=await import('/price-settlement.js');
    const key={revision:{catalogId:'synthetic_refs',revisionId:'synthetic_version'},code:'synthetic_power_index'};
    const publication={key:{catalogId:'synthetic_market',id:'publication',version:1},implementation:'power_placeholder_v1',indices:[{key}]};
-   const options={api:async()=>({}),identity:()=> 'person',snapshot:()=> 'frame',historical:()=>false,busy:()=>false,act:async work=>work()};
+   const options={zone:()=> 'UTC',api:async()=>({}),identity:()=> 'person',snapshot:()=> 'frame',historical:()=>false,busy:()=>false,act:async work=>work()};
    setupPowerPublicationPreview(document.querySelector('#capture'),options,()=>publication,ref=>ref.code===key.code?'Regional hourly price':'Unavailable').reset();
    const settlement=mountPriceSettlement(document.querySelector('#settlement'),'sample',{enabled:()=>true,indices:()=>[],changed(){}});
    settlement.restore({mode:'override',index:'synthetic_saved_index',projectionPolicy:'forward_curve_no_basis_v1'});

@@ -1,3 +1,4 @@
+import {profileMinuteLabel,setProfileValue} from './known-at.mjs';
 import {scheduleCells} from './position-schedules.mjs';
 import {newTrade} from './new-trade.mjs';
 import {blotterAt,bookedTicket,closeOn,decemberClose,gasTicket,openBookedSchedules,q} from './gas-ticket.mjs';
@@ -88,7 +89,7 @@ export async function run(actions){
  };
  const selectPeriod=async(date,outcome)=>{
   await set(bookInput('right'),'0');await set(bookInput('firstPeriod'),date);await set(bookInput('lastPeriod'),date);
-  await set(bookInput('outcome'),outcome);await set(bookInput('effectiveAt'),'2020-12-18T16:00:00Z');
+  await set(bookInput('outcome'),outcome);await setProfileValue({evaluate,set},bookInput('effectiveAt'),'2020-12-18T16:00:00Z');
   await set(bookInput('evidence'),'Synthetic browser election '+date);
  };
  const submit=()=>click(form+' .ticket-submit-exercise');
@@ -140,7 +141,7 @@ export async function run(actions){
  await positionValued('3447.441896609978803165');
  await open();await selectPeriod('2021-01-17','abandoned');
  await check('the refreshed group choice shows its known predecessor and effective instant',
-  at(bookInput('firstPeriod'))+'?.selectedOptions[0].textContent.includes("known Exercised effective 2020-12-18T16:00:00")');
+  at(bookInput('firstPeriod'))+`?.selectedOptions[0].textContent.includes('known Exercised effective '+${profileMinuteLabel(q('2020-12-18T16:00:00Z'))})`);
  await submit();await outcomeShown('2021-01-17','abandoned');
  const groups=bookedTicket+' .ticket-exercise-groups tbody tr';
  const shownGroups=`[...document.querySelectorAll(${q(groups)})].map(row=>[row.dataset.from,...[...row.cells].slice(3,6).map(cell=>cell.textContent)])`;
