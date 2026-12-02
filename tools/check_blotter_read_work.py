@@ -188,8 +188,9 @@ def run_batch_checks(url, manifest, query, owned_root):
     read, statements = logged(query, log, lambda: client.call('trading/workspace', body, timeout=120))
     assert compare('healthy') == read
     assert [row for row in read['blotter']['holdings'] if row['contractId'] in long and row['unavailableReason'] is None], read['blotter']['holdings']
+    # Other products still read their retained schedules by typed parts; of the PPA schedules, only those beyond a page are.
     parts = {re.search(r"\$2 = '([0-9a-f-]{36})'", s)[1] for s in statements if 'security.read_side_schedule_rows(' in s}
-    assert parts == paged, (parts, paged)
+    assert parts & sizes.keys() == paged, (parts, paged)
     print('PASS Blotter batch: batched and per-instrument reads are identical; only schedules beyond one typed page are read by their parts', flush=True)
 
     # The batch carries a schedule's content exactly while its largest part fits one page of 1,024 rows.
