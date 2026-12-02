@@ -53,6 +53,8 @@ public sealed record VolSurfaceResult(string ModelId, ImmutableArray<ExactDecima
     public SurfaceSensitivities? Sensitivities { get; init; }
     public SurfacePlotInputs? PlotInputs { get; init; }
     public SurfaceProjection? Projection { get; init; }
+    public SurfaceDefinitionRef? SurfaceDefinition { get; init; }
+    public SurfaceShockDefaultRef? ShockDefault { get; init; }
 }
 
 public static class VolSurfaces
