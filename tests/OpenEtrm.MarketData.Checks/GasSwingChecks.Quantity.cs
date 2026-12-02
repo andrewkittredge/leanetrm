@@ -219,7 +219,7 @@ internal static partial class GasSwingChecks
         Refuse("swing_split", () => SwingPeriodSplit.ProRata(R(-1), 1, 3));
     }
 
-    // D506: a period kept as one budget across bindings resolves over every day they govern under the right's own limits, with
+    // D507: a period kept as one budget across bindings resolves over every day they govern under the right's own limits, with
     // no statement; a successor's first period held in it has no limits of its own and never resolves alone.
     private static void SharedPeriodBudgets()
     {

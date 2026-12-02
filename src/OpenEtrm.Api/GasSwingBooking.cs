@@ -29,13 +29,13 @@ public sealed record GasSwingPeriodRequest([property:JsonIgnore(Condition=JsonIg
 public sealed record GasSwingKeptPeriodRequest(string PeriodFrom,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMinimum,
  [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]string? TotalMaximum,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]int? ChangeCount);
 // The period the effective day cuts, from the first day the binding cut holds of it, kept as one budget of the right's own
-// limits across every binding that governs its days (D506).
+// limits across every binding that governs its days (D507).
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GasSwingSharedPeriodRequest(string PeriodFrom);
 
 internal static class GasSwingBooking
 {
-    // A running amendment that shares a cut period's budget (D506) holds the successor's first period in it.
+    // A running amendment that shares a cut period's budget (D507) holds the successor's first period in it.
     internal static (GasSwingQuantityComponent? Component, ImmutableArray<SwingPricingBinding> Pricing)
         Resolve(ImmutableArray<GasSwingRightRequest>? requests,ImmutableArray<GasPhysicalRequest> sources,bool firstShared)
     {
@@ -84,7 +84,7 @@ internal static class GasSwingBooking
                 term.Text("plan_rule"),term.Text("time_rule"),term.GetProperty("lead_hours").GetInt32(),
                 [..term.GetProperty("days").EnumerateArray().Select(day => new SwingDay(DateWorkspace.Date(day.Text("day")),
                     SchedulePreview.ParseAt(day.Text("exercise_at"))))]));
-            // A successor's first period held in a shared budget (D506).
+            // A successor's first period held in a shared budget (D507).
             if (term.GetProperty("first_shared").GetBoolean()) rights[^1] = rights[^1] with { FirstShared = true };
             // A successor's own first period (D503).
             if (term.GetProperty("first_total_minimum").ValueKind != JsonValueKind.Null || term.GetProperty("first_total_maximum").ValueKind != JsonValueKind.Null ||

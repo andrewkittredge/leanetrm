@@ -577,7 +577,7 @@ public sealed record InstrumentValuation
     public string? ScenarioId => Context.ScenarioId;
     public string CurveNumericalPolicy => Context.CurveNumericalPolicy;
     public ImmutableArray<SideContribution> Sides { get; }
-    // A shared swing period left unassessed by another binding's missed deadline also leaves this binding's days of it unassessed (D506).
+    // A shared swing period left unassessed by another binding's missed deadline also leaves this binding's days of it unassessed (D507).
     public int UnassessedDays => PhysicalLifecycleValue.Unassessed(Sides.SelectMany(side =>
         side.Value is RetainedProgramValuation { Lifecycle: {} lifecycle } ? lifecycle.Rows : [])).Count() +
         (QuantitySwing?.Shared.Sum(s => s.UnassessedDays) ?? 0);

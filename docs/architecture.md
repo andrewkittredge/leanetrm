@@ -1,6 +1,6 @@
 # Architecture and domain contracts
 
-D506, pending merge, lets a running gas amendment keep a cut swing period as one
+D507, pending merge, lets a running gas amendment keep a cut swing period as one
 budget shared by the trade's bindings. Each binding is still a position, but a
 binding that shares a period values it once over every binding's days, each day
 priced by its own binding's Sides in the same scenario, and is attributed the
@@ -73,6 +73,11 @@ curve definitions and custom curves are published with one, and seeded curves
 receive one by dated revision. The risk catalog states each target's default or
 why it has none, and the Risk view's presets can use them; requests still carry
 every size. See [curve shock defaults](risk-engine.md#curve-shock-defaults-d502).
+
+D506 lets existing-close risk size each factor by its curves' default shock
+instead of a number of trading ticks. A job with a factor that has no single
+default is refused, naming each such factor; nothing falls back to ticks.
+Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)
 states: per currency, unpaid and paid commission beside gross execution P&L or

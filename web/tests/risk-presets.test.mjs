@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits} from '../dist/risk-presets.js';
+import {ownersWithoutDefault,presetGaps,presetRequest,presetSizing,presetTargets,runParts,sizesByUnit,splitBumps,riskLimits} from '../dist/risk-presets.js';
 
 test('risk catalogs must supply coherent limits and callers keep their own immutable copy',()=>{
  const supplied={maxHoldingsBumps:3,maxBooksBumps:12,maxParts:4,maxStress:2};
@@ -124,4 +124,22 @@ test('a target whose default the catalog does not state, or states without a siz
  assert.throws(()=>presetSizing([offered(contracts[0],'configured')],true),message);
  assert.throws(()=>presetSizing([offered(contracts[0],'missing','0.1')],true),message);
  assert.throws(()=>presetSizing([offered(contracts[0],'assumed','0.1')],true),message);
+});
+
+// D502: the curves a backfill states defaults for are exactly the catalog's sources that state none, each once.
+test('the curves without a default are each source the catalog states with none, once, with custom curves apart',()=>{
+ const hub={kind:'native_curve',curve:{revision:{catalogId:'c',revisionId:'r'},code:'hub'}},basis={kind:'native_curve',curve:{revision:{catalogId:'c',revisionId:'r'},code:'basis'}};
+ const defined={kind:'defined_curve',catalogId:'c',definitionId:'d',version:2},custom={kind:'custom_curve',catalogId:'c',curveId:'u',version:1};
+ const source=(owner,value)=>({owner,revision:value?1:null,default:value,effectiveAt:null,knownAt:value?'2026-01-01T00:00:00Z':null});
+ const ticks={basis:'trading_ticks',amount:null,ticks:1};
+ const targets=[
+  {...contracts[0],shockDefault:{status:'missing',size:null,reason:'r',sources:[source(hub,null),source(basis,ticks)]}},
+  {...contracts[1],shockDefault:{status:'missing',size:null,reason:'r',sources:[source(hub,null)]}},
+  {...contracts[2],shockDefault:{status:'missing',size:null,reason:'r',sources:[source(defined,null),source(custom,null)]}},
+  {...contracts[3],shockDefault:{status:'configured',size:'0.025',reason:null,sources:[source(basis,ticks)]}}];
+ const missing=ownersWithoutDefault(targets);
+ assert.deepEqual(missing.ticked,[hub,defined]);
+ assert.deepEqual(missing.custom,[custom],'a custom curve needs an amount, so it is never given ticks');
+ assert.deepEqual(ownersWithoutDefault([targets[3]]),{ticked:[],custom:[]});
+ assert.throws(()=>ownersWithoutDefault([contracts[0]]),{message:'The risk catalog is inconsistent. Reload it.'});
 });

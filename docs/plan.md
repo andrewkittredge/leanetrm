@@ -1,6 +1,6 @@
 # Delivery plan and acceptance criteria
 
-D506, pending merge, lets a running amendment keep a cut swing period as one
+D507, pending merge, lets a running amendment keep a cut swing period as one
 budget of the right's own limits shared by the bindings, chosen explicitly
 instead of statements. Elections on any binding draw on it,
 and each binding values the period once over all its days and is attributed
@@ -234,7 +234,7 @@ position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
 imbalance cash-out, D500 carries rights whose periods the effective day does
 not cut, D503 divides a cut swing period by the limits each binding states and
-D506 may keep it as one budget the bindings share. Remaining: dividing an
+D507 may keep it as one budget the bindings share. Remaining: dividing an
 exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
@@ -3146,16 +3146,19 @@ contract, not arbitrary future portfolios or tail accuracy. See the
 
 ### Curve-owned shock defaults (D502)
 
-Implemented on the PR branch, not merged: a curve owns the default size of its
-price shock ([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and
-forward curve definitions and custom curves are published with one, seeded curves
-receive one by dated revision, the risk catalog states each target's default, and
-the Risk view's presets can run with them. Remaining, each its own increment with
-its own checks:
+Merged (D502): a curve owns the default size of its price shock
+([risk engine](risk-engine.md#curve-shock-defaults-d502)). Futures and forward curve
+definitions and custom curves are published with one, seeded curves receive one by
+dated revision, the risk catalog states each target's default, and the Risk view's
+presets can run with them. Implemented on the PR branch, not merged (D506):
+existing-close risk jobs can size each factor by its curves' default, refusing a
+job that has a factor without one, and one operation, used by the Risk view and
+`tools/curve_shock_backfill.py`, records first defaults in trading ticks for held
+curves that have none. Remaining, each its own increment with its own checks:
 
-1. **Generated-close risk.** A close policy that sizes each factor by its curve's
-   default at the close, refusing and listing a factor without one rather than
-   falling back to the shared tick count. The risk worker then reads defaults.
+1. **Generated pilot closes.** Pin each factor's resolved default between the
+   preflight and the report, then admit `curve_default` there too.
+
 2. **Volatility defaults.** Absolute volatility points, and relative bumps for
    volatility only, on curves that carry volatility marks and on listed option
    products, with a relative-volatility sensitivity axis. The option analytics'

@@ -96,7 +96,7 @@ public abstract record RetainedProgramInstrument<TMember> : SidedInstrument, IRe
             .WithUnitEvaluation(scenario.Snapshot.ValuationAt, false, ValuationMeasure.PresentValue, cancellation)
             .WithRetainedPrograms(PrepareInputs(context, basis, scenario));
     }
-    // The Side context of another binding that shares a swing budget with the one valued in owner (D506): its declared price
+    // The Side context of another binding that shares a swing budget with the one valued in owner (D507): its declared price
     // inputs, held facts and prepared Side inputs, in the same market and scenario, by whichever route owner was prepared.
     internal SideValuationContext PeerContext(UnitValuationContext owner, PhysicalCashState state, UnitPricingContract declaration,
         CurveBuild basis, CurveBuild scenario)

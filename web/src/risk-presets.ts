@@ -2,6 +2,7 @@
 // shock what the books hold is the backend's to say, in the catalog's held targets; the browser takes those targets by their id,
 // never matching curves or contracts itself, and pairs each with the size the person entered for its price unit.
 import {scenarioShift,type ScenarioShift,type ScenarioTarget} from './risk-scenarios.js';
+import type {ShockOwner} from './shock-defaults.js';
 
 export type Preset='held'|'parallel';
 export type PresetCatalog={scenarioTargets:ScenarioTarget[];heldContractTargets:string[];heldCurveTargets:string[]};
@@ -66,6 +67,23 @@ export function presetSizing(targets:ScenarioTarget[],useDefaults:boolean):{defa
   if(!useDefaults)return {defaulted:[],entered:targets};
   const defaulted=targets.filter(target=>curveDefault(target)!==null);
   return {defaulted,entered:targets.filter(target=>!defaulted.includes(target))};
+}
+
+/**
+ * The curves the catalog states with no default among the targets' sources, each once in the order first named: those a number of
+ * trading ticks can size, and custom curves, whose computed output has no tick and needs an amount stated for it (D502).
+ */
+export function ownersWithoutDefault(targets:ScenarioTarget[]):{ticked:ShockOwner[];custom:ShockOwner[]}{
+  const seen=new Set<string>(),ticked:ShockOwner[]=[],custom:ShockOwner[]=[];
+  for(const target of targets){
+    curveDefault(target);
+    for(const source of target.shockDefault!.sources as {owner:ShockOwner;default:unknown}[]){
+      const key=JSON.stringify(source.owner);
+      if(source.default!==null||seen.has(key))continue;
+      seen.add(key);(source.owner.kind==='custom_curve'?custom:ticked).push(source.owner);
+    }
+  }
+  return {ticked,custom};
 }
 
 /** The bumps of a preset: each target shocked by its curves' default or by the size entered for its price unit, which those units need. */

@@ -246,7 +246,7 @@ internal sealed class RetainedExerciseValuation
             foreach (var day in swing.MarkedDays) swingMarks.Add((curve, new(day.Day.Year, day.Day.Month, 1)));
             foreach (var election in held.SwingElections) Boundary(election.EffectiveAt);
             if (held.NextSwingElectionEffectiveAt is {} transition) Boundary(transition);
-            // A shared period is valued with every one of its bindings' elections (D506).
+            // A shared period is valued with every one of its bindings' elections (D507).
             foreach (var election in swing.PeerElections) Boundary(election.EffectiveAt);
             foreach (var peerTransition in swing.PeerTransitions) Boundary(peerTransition);
         }

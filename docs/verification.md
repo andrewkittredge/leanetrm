@@ -1,12 +1,13 @@
 # Local verification and continuous integration
 
-## Shared swing budgets across a running amendment (D506)
+## Shared swing budgets across a running amendment (D507)
 
 Run on 1 December 2026 in a Linux container limited to four processors, with
 .NET SDK 10.0.402, stock PostgreSQL 19.0 and Node 24.22, on master with the
 swing split (0454, D503), on which this change was built as migration 0455
-and D504; after master took those numbers for the access log and access reviews
-(0455, 0456, D504, D505) it was renumbered to 0457 and D506. All data is
+and D504. Master then took 0455 to 0457 and D504 to D506 for the access log,
+access reviews and close risk curve defaults, and this change is now 0458 and
+D507. All data is
 synthetic. These are local results, not production activation.
 
 The gas swing check books the coupled January of D503 (1 000 a day, 900 to
@@ -101,7 +102,7 @@ read, which then named the shared January.
 | `tools/check_all.py --group frontend` | 2,711 of 2,721 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
 These ran on the tree merged with master's access log and reviews and
-renumbered to 0457 and D506: the gas swing browser check on `ed2e7ca0`, the
+renumbered to 0457 and D507: the gas swing browser check on `ed2e7ca0`, the
 repository group on `1048620f` and the others on `635eb3a6`, which differ from
 them only in that check's 480-second browser limit and documentation. On
 `635eb3a6` the gas swing browser check printed 213 passes and then reached the
@@ -123,6 +124,45 @@ turning a shared budget into stated shares, which
 the owner's policy refuses for now; and `--gas-swing-workload-check`,
 whose 365-day job stops at the 60-second worker limit on this container without
 the change too.
+
+## Close risk sized by curve defaults (D506, local)
+
+Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),
+with this change as migration 0455 (now 0457), in a Linux x86-64 container limited to four
+processors, with .NET SDK 10.0.402, Node 22.23.5, stock PostgreSQL 19.0 and
+headless Chrome for Testing 158 (run without its sandbox because the container
+runs as root). Database scenarios use isolated disposable resources and
+synthetic data.
+
+| Check | Result |
+| --- | --- |
+| Stock database schema (`tools/check_reference_schema.py --market --security`) | 173 passed, migrations through 0455 (now 0457) applied |
+| Close risk (`--close-risk-check`) | 119 passed; the D506 check refuses a curve-default job while a factor has no default, then pins each curve's 0.02 default and runs it with that bump |
+| Isolated nested risk and durable workers (`--risk-jobs-check --browser-check`) | 454 printed checks and 177 browser checks passed. The D506 checks preview and record first defaults, return the stored outcome to a retry in any curve order or as a review, refuse other ticks, reasons or curve sets under a used identity, and leave each curve one revision; the browser checks cover the Risk Analyst's note, a review by an account holding both roles, a review withdrawn by an edit, and the reviewed identity that Record sends |
+| `dotnet run --project tests/OpenEtrm.Api.Checks -- --close-risk` | Passed, including the D506 policy wire contract: each basis states only its own terms, and only existing-close jobs admit `curve_default` |
+| `dotnet run --project tests/OpenEtrm.MarketData.Checks -- --curve-shock-defaults` | Passed |
+| Repository unit checks (`python3 -m unittest discover -s tests`) | 236 passed, including migration identity with 0455 (now 0457) |
+| Frontend build and checks (`npm test --prefix web`) | 2,696 passed, 10 failed. The 10 are the deal-ticket day-quantity browser checks; they fail identically on unmodified master `1e1546ce` in this container and are unrelated to D506 |
+
+After merging master `d09a7bbd`, which took migrations 0455 and 0456 and
+decisions D504 and D505, this change became migration 0457 and decision D506. On
+that tree the builds, 236 repository unit checks (including migration identity),
+173 stock schema checks with migrations through 0457, the managed `--close-risk`
+checks and 42 risk and access frontend checks were rerun and pass; the preview
+suites above were not rerun locally.
+
+Independent adversarial review covered authorization, temporal, idempotency and
+numerical behavior in two rounds, and a third round reviewed the retry fixes.
+Fixed findings: generated pilot closes could not pin defaults across their
+phases, so they keep trading ticks; a changed or differently scoped retry of
+`record-first` was accepted, which a stored request command now refuses; a retry
+reopened its close instead of returning its outcome; the Risk view offered
+recording to sessions that cannot record; and the browser checks did not reach
+the section they checked. Not exercised: the database's refusal of a concurrent
+request under the same identity, a retry after its close is replaced and the
+historical-session refusal. In the browser, Record is answered by a stub; the
+API checks record for real. The full CI groups were not run locally.
+
 
 ## Cut swing periods across a running amendment (D503)
 

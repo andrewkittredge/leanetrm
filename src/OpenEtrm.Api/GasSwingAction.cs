@@ -33,7 +33,7 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
     public ImmutableArray<TicketChoice> Parties=>[new(Holder,Holder=="us"?"Us":"Counterparty")];
 
     // A binding acts on the swing days it governs and their periods (D500), under its stated share of a period an amendment cut
-    // (D503) or the one budget of a period it shares, with every binding's days and elections in it (D506); one that governs
+    // (D503) or the one budget of a period it shares, with every binding's days and elections in it (D507); one that governs
     // none of them has no action.
     internal static async Task<GasSwingAction?> Read(NpgsqlConnection c,PreviewDatabase database,GasCompositionExecution execution,
         InputFrame frame,int revision,string? reason,WriteAuthority? authority,CancellationToken ct)
@@ -78,7 +78,7 @@ public sealed record GasSwingAction(bool Allowed,string? Reason,Guid TradeId,Gui
              Heads=[..heads.Select(h=>new GasSwingExpectedHead(h.Text("day"),h.GetProperty("revisionId").Deserialize<Guid?>()))]};
     }
 
-    // The other bindings' days and elections of the periods a binding shares (D506), read as its own are, in its unit, which a
+    // The other bindings' days and elections of the periods a binding shares (D507), read as its own are, in its unit, which a
     // shared budget requires them to restate.
     static async Task<(ImmutableArray<SwingDay> Days,ImmutableArray<SwingElection> Elections)> SharedDays(NpgsqlConnection c,
         PreviewDatabase database,GasCompositionExecution execution,ImmutableArray<SharedSwingPeriod> shared,CancellationToken ct)

@@ -1,5 +1,5 @@
 // The split of a swing period a running amendment's effective day cuts (D503). The backend describes the period, names the
-// budgets the amendment may choose for it (D506), the limits each binding states for it and suggests pro rata totals for
+// budgets the amendment may choose for it (D507), the limits each binding states for it and suggests pro rata totals for
 // review; the ticket shows those figures, offers the budgets with none chosen, and sends what the person chooses and enters.
 // It computes none of them.
 // periodFrom/periodThrough are the binding's held days of the period, periodStart/periodEnd the period's own; keptCut says

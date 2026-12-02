@@ -102,7 +102,7 @@ internal sealed record GasLifecycleMeasures(string Unrealized,string RealizedUns
 internal sealed record GasExpectedCash(DateTimeOffset DueAt,string Amount,[property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]int UnassessedDays);
 internal sealed record GasScheduleRefusal(string Code,string Message);
 internal sealed record GasCompositionRead(GasCompositionRequest Terms,GasCompositionValue Valuation);
-// A running amendment's shared swing period, as its preview values the successor in it (D506): the trade, the period's first
+// A running amendment's shared swing period, as its preview values the successor in it (D507): the trade, the period's first
 // and last days, the days the earlier bindings keep of it, and those bindings, each cut at the effective day.
 internal sealed record SharedSwingProposal(Guid TradeId,DateOnly From,DateOnly Through,int KeptDays,ImmutableArray<SwingPeer> Peers);
 internal sealed record GasCompositionExecution
@@ -456,7 +456,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
    state=new(unrecorded?.TradeId??Guid.NewGuid(),unrecorded?.BindingId??draft!.Id,new(quantity,members[0].Assignment.Quote.Quantity),null,[],PhysicalCashState.Policy,
     selected?.Days??default);
    // An amendment that shares a cut swing period values its successor as booking will hold it: in one budget with the bindings
-   // that keep the period's earlier days, each cut at the effective day (D506).
+   // that keep the period's earlier days, each cut at the effective day (D507).
    if(proposal is {} p&&draft?.QuantityRight is {} right)
    {
     var period=new SharedSwingPeriod(p.From,p.Through,p.KeptDays+right.Days.Count(day=>day.Day>=p.From&&day.Day<=p.Through),
@@ -465,7 +465,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
      .WithSwingPeers([..p.Peers.Select(peer=>peer with{State=peer.State.WithSharedSwing([period])})]);
    }
   }
-  // The binding prices its peers' days of a shared swing period with their own Sides, so their price inputs are prepared too (D506).
+  // The binding prices its peers' days of a shared swing period with their own Sides, so their price inputs are prepared too (D507).
   var peers=state?.SwingPeers.Select(p=>p.Instrument).ToArray()??[];
   var deps=PhysicalLifecycle.PriceDependencies(programs.Select(p=>p.Program),dated,snapshot).Concat(peers.SelectMany(p=>
    PhysicalLifecycle.PriceDependencies(p.Members.Select(m=>m.Program),p.PriceLookups,snapshot))).Distinct().ToImmutableArray();
@@ -726,7 +726,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   var programs=await new RetainedScheduleStore(database).LoadPrograms(c,instrument,frame.ContextId,frame.ContextId is null?null:frame.At,ct);
   return new(trade,body,instrument,members,Number(physical.Quantity!),programs);
  }
- // The bindings a running amendment that shares a cut swing period leaves its earlier days to (D506), each cut at the effective
+ // The bindings a running amendment that shares a cut swing period leaves its earlier days to (D507), each cut at the effective
  // day as the amendment would cut it, with their held facts, for the preview of the successor in that budget.
  async Task<SharedSwingProposal> SharedProposal(NpgsqlConnection c,PreviewData data,InputFrame frame,GasCompositionRequest body,JsonElement proposal,
   CancellationToken ct)
@@ -746,7 +746,7 @@ public sealed class GasCompositionStore(PreviewDatabase database)
   return new(body.TradeId.Value,DateWorkspace.Date(proposal.Text("from")),DateWorkspace.Date(proposal.Text("through")),
    proposal.GetProperty("keptDays").GetInt32(),peers.ToImmutable());
  }
- // The other bindings of the swing periods a held binding shares (D506), read under the same frame and context as the binding:
+ // The other bindings of the swing periods a held binding shares (D507), read under the same frame and context as the binding:
  // their retained instruments and held facts, without peers of their own.
  internal async Task<PhysicalCashState> WithSwingPeers(NpgsqlConnection c,PreviewData data,InputFrame frame,GasCompositionExecution held,
   PhysicalCashState state,DateTimeOffset valuationAt,CancellationToken ct)
