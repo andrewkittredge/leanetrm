@@ -143,6 +143,13 @@ are included in the implemented inventory.
   keep their own schedules. See
   [daily billing](docs/gas-cash-billing.md), [monthly bills](docs/gas-monthly-bills.md)
   and [charge contracts](docs/physical-gas-side.md#independent-gas-charges-d450).
+- **Settlement terms and counterparty statements:** an explicit settlement
+  terms election per agreement (procedure, due grouping, tax treatment), and a
+  monthly statement per legal entity, counterparty and agreement over issued gas
+  trade bills, with receive/pay totals per due group, net only where elected, and
+  each blocking trade named, in a new **Settlements → Statements** page; terms are
+  recorded under Reference Data → Parties. No document is issued yet. See
+  [settlement statements](docs/settlement-statements.md).
 - **Gas delivery desk:** before-flow, intraday and retro nominations, separate
   counterparty/pipeline acknowledgments, reviewed schedule adoption, statement
   balances and after-flow imbalance transfers. Two-location confirmations and

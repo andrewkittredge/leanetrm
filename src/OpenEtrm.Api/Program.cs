@@ -94,6 +94,8 @@ const string malformed="The request is incomplete or malformed.";
     PostgresException p when p.SqlState=="42501" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)=>(403,p.MessageText,"Your current authority does not allow this commission operation."),
     PostgresException p when p.SqlState=="P0001" && p.MessageText.StartsWith("commission_",StringComparison.Ordinal)
         =>(p.MessageText is "commission_stale" or "commission_request_conflict"?409:422,p.MessageText,CommissionSchedule.Error(p.MessageText)),
+    PostgresException p when p.SqlState=="P0001" && (p.MessageText.StartsWith("settlement_terms_",StringComparison.Ordinal) || p.MessageText is "settlement_statement_input" or "settlement_statement_limit")
+        =>(422,p.MessageText,SettlementStatementStore.Refusal(p.MessageText)),
     PostgresException p when p.MessageText.StartsWith("desk_",StringComparison.Ordinal)
         =>(p.SqlState=="42501"?403:p.MessageText is "desk_stale" or "desk_request_conflict"?409:422,p.MessageText,BilateralDesk.Error(p.MessageText)),
     PostgresException p when apiPath.StartsWithSegments("/api/desk") && (p.SqlState.StartsWith("22",StringComparison.Ordinal)||p.SqlState.StartsWith("23",StringComparison.Ordinal))
@@ -1826,6 +1828,19 @@ foreach(var kind in new[]{"agreement","credit","confirmation"}){
         },c.RequestAborted);
     }));
 }
+api.MapPost("/desk/settlement-terms/read",(HttpContext c,DeskReadRequest body)=>Locked(c,session=>
+    database.WithIdentity(Profile(session),"ReadTradeParties",async(connection,ct)=>{
+        await DeskAdmission.Capture(database,connection,"ReadTradeParties",ct);
+        await BindDeskRead(connection,session,body.SnapshotId,ct);
+        return Results.Ok(await LifecycleNative.Read(connection,"SELECT desk.settlement_terms_directory($1)::text",ct,database.Manifest.CatalogId));
+    },c.RequestAborted)));
+api.MapPost("/desk/settlement-terms",(HttpContext c,DeskCommand body)=>Locked(c,session=>{
+    if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Return to working data before recording settlement terms.");
+    return database.WithIdentity(Profile(session),"ManageAgreements",async(connection,ct)=>{
+        await DeskAdmission.Capture(database,connection,"ManageAgreements",ct);
+        return Results.Ok(await LifecycleNative.Read(connection,"SELECT desk.save_settlement_terms($1,$2,$3::jsonb)::text",ct,database.Manifest.CatalogId,body.OperationId,body.Record.GetRawText()));
+    },c.RequestAborted);
+}));
 api.MapPost("/desk/eligibility",(HttpContext c,DeskEligibility body)=>Locked(c,session=>{
     if(session.MarketContext is not null)throw new MarketDataException("historical_read_only","Select working data to check a proposed booking.");
     return database.WithIdentity(Profile(session),"ReadTrades",async(connection,ct)=>Results.Ok(await LifecycleNative.Read(connection,
@@ -2503,6 +2518,11 @@ api.MapPost("/gas/bills/issue",(HttpContext c,GasBillIssueRequest body)=>Locked(
  if(body.Preview?.Context is not {} selected||!TradingReadSelection.IsWorking(session,selected))throw new MarketDataException("historical_read_only","Return to working data before issuing a bill.");
  return Results.Ok(await gasBills.Issue(connection,Frame(session,selected.SnapshotId),body,ct));
 },c.RequestAborted)));
+var settlementStatements=new SettlementStatementStore(database,gasBills);
+api.MapPost("/settlements/statements/read",(HttpContext c,SettlementStatementReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("settlement_statement_context","Supply the selected statement context."),
+ (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>settlementStatements.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention,
+ // The statement is published only while both of its own authorities still hold.
+ publicationCheck:async(connection,view,ct)=>{foreach(var permission in new[]{"ReadSettlementStatements","ReadTradeParties"})if(!await PreviewDatabase.HasPermission(connection,permission,ct))throw new PreviewDeniedException();}));
 var gasOperations=new GasDeliveryOperationsStore(database);
 api.MapPost("/gas/operations/read",(HttpContext c,GasOperationsReadRequest body)=>TradingRead(c,body.Context??throw new MarketDataException("gas_operations_context","Supply the header context."),
  (connection,view,ct)=>tradeReads.ReadBound(connection,view,()=>gasOperations.Read(connection,view.CalculationFrame,body,ct),ct),expectedConvention:PhysicalGasStore.Convention));
