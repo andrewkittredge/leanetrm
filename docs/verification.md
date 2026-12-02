@@ -98,15 +98,18 @@ read, which then named the shared January.
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 3,013 printed checks |
-| `tools/check_all.py --group frontend` | 2,699 of 2,709 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
+| `tools/check_all.py --group frontend` | 2,711 of 2,721 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-After the review the gas swing browser check ran on `ede96855` and the others on
-`c7c6e01c`, which differs from it only in that browser check; on `c7c6e01c` the
-gas swing browser check printed 217 passes and then stopped where the second
-amendment opened over the details the first had saved. Before the review, on
-`3a9ffe6b`, the gas exercise check passed its 110 checks and the risk group its
-1,135; they were not run again after it, whose valuation change adds a shared
-period's unassessed days, none without one. This record is the only later
+These ran on the tree merged with master's access log and reviews and
+renumbered to 0457 and D506: the gas swing browser check on `ed2e7ca0`, the
+repository group on `1048620f` and the others on `635eb3a6`, which differ from
+them only in that check's 480-second browser limit and documentation. On
+`635eb3a6` the gas swing browser check printed 213 passes and then reached the
+earlier 360-second browser limit during the split amendment, the workflow now
+holding a second amendment. Before the review, on `3a9ffe6b`, the gas exercise
+check passed its 110 checks and the risk group its 1,135; they were not run
+again after it, whose valuation change adds a shared period's unassessed days,
+none without one. This record is the only later
 change. Not exercised: a shared period valued with a
 nonzero volatility (the fixture's January and February marks are zero, so the
 lattice is not entered); a shared term right; the preview of an amendment that
