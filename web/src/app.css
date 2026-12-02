@@ -611,6 +611,9 @@ dialog label{margin-top:16px}
    state, a header under the pointer or being moved, sort arrows, group rows and their totals (which the library marks !important),
    tree controls and the page controls. */
 .standard-data-grid.tabulator .tabulator-tableholder .tabulator-table{background:var(--surface);color:var(--text)}
+/* A grid of a fixed height lays its rows out within its scrolling holder (data-grid.ts): Tabulator measures each row it draws, and
+   without containment each measurement lays out the whole page around the grid. */
+.standard-data-grid.fixed-height .tabulator-tableholder{contain:size layout}
 .standard-data-grid.tabulator .tabulator-tableholder .tabulator-placeholder .tabulator-placeholder-contents{color:var(--text-3);font-size:13px;font-weight:500}
 .standard-data-grid.tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover{background:var(--surface-3)}
 .standard-data-grid.tabulator .tabulator-header .tabulator-col.tabulator-moving{background:var(--surface-3);border:1px solid var(--border-strong)}
@@ -1640,7 +1643,8 @@ html{scroll-padding-bottom:var(--dock-band)}
 .floating-context .schedule-fields{grid-template-columns:1fr}
 .floating-context input,.floating-context select{max-width:100%;box-sizing:border-box}
 header:has(.context-toolbar:not([hidden])){flex-wrap:wrap}
-header:has(.context-toolbar:not([hidden]))>div:first-child{flex-basis:180px}
+/* A class, not div:first-child, after :has(): see the custom curve graph tab below. */
+header:has(.context-toolbar:not([hidden]))>.page-heading{flex-basis:180px}
 header:has(.context-toolbar:not([hidden])) .header-actions{flex:1 1 740px;flex-wrap:wrap;align-items:flex-start;min-width:0;max-width:100%}
 .context-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;min-width:0;max-width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;box-sizing:border-box}
 .context-market{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;min-width:0}
@@ -2719,10 +2723,13 @@ body.assistant-open.assistant-overlay main .floating-context{display:none}
 .curve-object-operation[aria-pressed=true],.curve-object-steps button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
 .curve-object-steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px}
 .curve-object-empty{padding:24px;color:var(--text-2);max-width:520px}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side{grid-template-columns:minmax(0,1fr);scrollbar-gutter:stable;padding-bottom:16px}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side>*{min-width:0}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side select{min-width:0;max-width:100%}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) #custom-curves-operators>label{min-width:0;width:100%}
+/* Objects mode is the graph tab's own attribute, not a :has() test of the tab. After an ancestor's :has() test, the browser restyles
+   every element in the page the rest of the selector could match whenever any element is added or removed, so `>*`, `select` or
+   `label` there would restyle the whole page for each row a grid draws. */
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side{grid-template-columns:minmax(0,1fr);scrollbar-gutter:stable;padding-bottom:16px}
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side>*{min-width:0}
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side select{min-width:0;max-width:100%}
+.custom-curve-graph-tab[data-mode=objects] #custom-curves-operators>label{min-width:0;width:100%}
 
 /* Contract pricing and publication editors share the workspace's existing controls. */
 .price-authoring-fields{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin:14px 0}

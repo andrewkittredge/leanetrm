@@ -1,5 +1,49 @@
 # Local verification and continuous integration
 
+## PPA booking settles without page-wide recalculation (local)
+
+Verified on 2 December 2026 on master `cfd2a0f5` and this change, in a Linux
+x86-64 container limited to four processors, with .NET SDK 10.0.402, Node
+24.22.0, stock PostgreSQL 19.0 and headless Chrome for Testing 158. Each run
+created its own disposable database and synthetic PPA fixture.
+
+The PPA browser check intermittently timed out while booking its three-side PPA:
+the page stayed busy past the 10 s action budget. Traces of the booking showed
+two causes on the browser's main thread, while the preview's schedule-row grid
+finished drawing:
+
+- every element added or removed anywhere in the page restyled about 4,000
+  elements, because four rules followed an ancestor's `:has()` test with `>*`,
+  `select`, `label` or `div:first-child`; and
+- Tabulator measures each row it draws, and each measurement laid out the whole
+  page around the grid.
+
+Each full redraw of the schedule grid took 1.1 to 1.5 s, twice per booking,
+with a further 0.6 s when the grid came into view; the Blotter's grid redrew in
+8 to 28 ms. The Blotter's update wait (`/api/trading/changes`) did not start
+until the page was idle and was not involved.
+
+The custom curve graph tab now carries its mode as an attribute, the page
+heading has a class, and a grid of a fixed height contains its rows' layout in
+its scrolling holder. A schedule row now restyles at most a few dozen elements
+and lays out only within its grid.
+
+| Check | Result |
+| --- | --- |
+| New PPA checks, first without the change | Failed: one row restyled 4,063 elements while the page drew 2,881; with only the selector change, none of its 10 layouts started within the grid |
+| PPA bookings, HTTP oracles and browser (`--ppa-bookings-check --browser-check`) | 336 passed, including both new checks |
+| Booking step, from the three-side preview check to the next check, alternating runs | Master: 9.14 to 10.45 s, median 9.90 s over 10 runs. This change: 7.07 to 7.87 s, median 7.55 s over 5 runs |
+| `tools/check_all.py --group ppa` | Passed, 1,290 printed checks |
+| `tools/check_all.py --group repository` | Passed, including 236 repository unit checks and 35 owned-browser and recalculation checks |
+| `tools/check_all.py --group frontend` | 2,708 of 2,718 passed. The 10 failures are the deal-ticket day-quantity Enter/Tab checks, which fail identically on master in this container |
+| Custom curve graphs and editor (`--custom-curves-check --browser-check`) | 334 passed |
+| `tools/check_all.py --group trading` | Passed, 1,953 printed checks |
+
+The booking step includes the booking, the Blotter's valuation of the new
+position and opening the saved trade. After this change most of it is server
+time: the booking takes 0.8 to 1.5 s and the Blotter's workspace valuation 2.4
+to 3.8 s; neither was changed.
+
 ## Close risk sized by curve defaults (D506, local)
 
 Verified on 1 December 2026 on the PR branch after merging master (`1e1546ce`),
