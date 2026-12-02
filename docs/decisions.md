@@ -9929,7 +9929,8 @@ double central steps are a run's numerical policy, not a curve's.
 ## D503 — A running amendment divides a cut swing period by the limits each binding states
 
 Extends D457 and D500. Policy selected by the owner on 2026-11-30, with the
-successor's shape and a term's extension decided on 2026-12-01. A swing
+successor's shape and a term's extension decided on 2026-12-01. D508 adds one
+budget shared by the bindings as the alternative an amendment may choose. A swing
 period coupled by a per-period total or a changed-day count that the effective
 day cuts, the delivery month or the whole term, no longer refuses a running
 amendment. The amendment states each binding's own limits for its days of that
@@ -10263,3 +10264,146 @@ readers selected books only would be a separate authorization decision.
 Selection that remains the owner's: the retention, deletion, provider-routing
 and separation-of-duties questions listed in the plan, which need the owner and
 counsel. The interim controls above apply until then.
+
+## D508 — A running amendment may keep a cut swing period as one budget shared by its bindings
+
+Extends D457, D470, D500 and D503. Policy selected by the owner on 2026-12-01:
+each cut coupled period's budget is chosen by the amendment, with no default;
+the shared right is valued once and split by gas days; elections draw on the one
+budget. The refusals listed at the end were selected by the owner on
+2026-12-02.
+
+Where D503 asks for statements, the amendment now chooses explicitly between
+them and one shared budget: the right's own period limits, its totals and its
+changed-day count, kept as a single budget across the bindings that govern the
+period's days. `sharedSwingPeriod` names the period by the first day the
+binding cut holds of it, as `keptSwingPeriod` does; the ticket sends
+`swingSplit.shared`. Neither choice refuses with `gas_amendment_swing_budget` on
+`swingBudget`, and both on `sharedSwingPeriod`. Another day refuses with
+`gas_amendment_swing_split` on `sharedSwingPeriod.periodFrom`, and so does a
+shared budget where nothing is cut (`sharedSwingPeriod`): a new booking, its
+preview, a whole replacement or a period coupled by a per-day total alone. A
+term extended past its last day refuses first, as in D503.
+
+Each binding values a shared period once over all its days. Its own open days
+are priced by its own Sides, and each other binding's open days by that
+binding's own Sides, prepared in the same market and scenario: the binding loads
+its peers' instruments and held facts and declares their price inputs as its
+own. One solve values the period under the right's own limits with every
+binding's elections; the binding's other periods are solved apart, as before.
+The value is the remaining joint value of the open days (D457); an elected day
+stays in the Side amounts of the binding it was elected under. The binding is
+attributed the value times d/D, where d is the gas days it governs of the
+period and D the gas days all its bindings govern, the period's days. The
+fraction is an exact rational and so is the attribution: nothing is rounded,
+there is no remainder, and the attributions add up to the value exactly.
+Display rounding is separate. Base, up and down values are each attributed by
+the same fraction, so a risk result stays the difference of repriced values;
+no exposure is assigned from prices. Every binding performs the same
+valuation, and identical pinned inputs give identical results. Positions stay
+one per binding and portfolio totals add them, so the period is counted once.
+A binding's swing report states each shared period's whole value and its
+attributed share (`shared`).
+
+A pending day's amount is the same in each binding's valuation and in its own:
+the swing right covers only its physical source and fixed per-unit payments
+following it (D457), so a Side row's amount is linear in its days' quantities
+and the equal share each open day takes of a row spanning several days does not
+depend on which other days of the row are open. A binding at another fixed price
+than the binding before it is priced at its own price.
+
+A shared period with a missed deadline on any of its bindings is unassessed on
+every one of them, as a coupled period is on one binding: its whole value and
+every share are unknown (`state` `period_unassessed`). Each binding's days of it
+that are not already missing or blocked are unassessed too, each named on the
+swing source with the reason `shared_period_unassessed`, so the count of
+unassessed days and the list of missing assessments agree, every binding's
+position is incomplete and no day of one binding is counted twice. A cut trade's
+unassessed days can therefore exceed an uncut twin's: the kept binding's elected
+days count, because that binding cannot assess its share either. A binding with
+no other assessable open day then counts no swing value, as an uncut binding
+does. A shared period every binding has decided stays assessed even when the
+binding is unassessed for another reason, such as a period of its own.
+
+The preview of an amendment that shares a period values the successor as the
+booking will hold it: in one budget with the bindings that keep the period's
+earlier days, each cut at the effective day, with their held facts. The split
+read gives that period (`proposal`).
+
+`trading.gas_swing_shared_periods` records each amendment that chooses a shared
+budget, with its revision, and names the budget by its root: the binding that
+first held the period and the period's first day. The budget holds the days of
+the root's period, its delivery month or its whole term, that the root and the
+bindings booked since the period was first shared govern under the head
+revision; one whose root governs none of its days holds nothing. Its consumers
+are election feasibility, the swing read that valuation and the ticket use, and
+the split read. It is not a mode of `trading.gas_swing_kept_limits`: that table
+records one binding's own share, keyed by the binding cut, while a shared budget
+belongs to the period across bindings, and a mode would leave rows with no
+limits and chain each later cut through the last. The successor's restated
+right records that its first period is held in the budget (`first_shared`):
+that period has no totals of its own, so its admission and booking work leave
+totals to the budget, and it is never resolved alone.
+
+A read applies the shared budgets recorded at or before the head revision it
+resolves. A read pinned before the amendment resolves the earlier revision: one
+binding over the whole period and no shared budget.
+
+`trading.require_gas_swing_completion` proves a shared period over every day its
+bindings govern, with all their elections and the right's own limits, at every
+effective-time boundary. The amendment proves the kept binding's elections
+against it, and an election command on any of the bindings draws on it and
+refuses with `swing_feasibility` when no completion remains across all their
+open days. A retried command returns its first outcome. The binding's swing
+action shows the one budget, with every binding's elections in it, and offers
+only its own days.
+
+The ticket asks how the cut period is held, offering the budgets the split read
+names (`budgets`) with none selected, shows the statement fields only once
+statements are chosen and, for a shared budget, says how it is valued. The split
+read's `budgets` lists what the period's structure allows, not whether the
+amendment's current terms restate the right: the preview and the amendment
+enforce the restatement.
+
+Refusals selected by the owner on 2026-12-02. Each refuses with a structured
+error:
+
+- Turning a shared budget into stated shares at a later amendment, refused for
+  now; the owner may revisit it. A period
+  already shared offers a shared budget only, which stays one budget across
+  every binding that governs its days, three or more; a statement of it refuses
+  with `gas_amendment_swing_budget`, naming it. No binding of a shared budget
+  holds a share of its own to state, and D503 never restates the shares of
+  bindings an earlier amendment cut.
+- Sharing a period an earlier amendment divided by statements
+  (`gas_amendment_swing_shared`): the period offers statements only, as in D503.
+- A successor that does not restate the cut right unchanged, as the one
+  restatement check (`trading.gas_swing_restatement_refusal`) compares the
+  amendment's terms with the cut right, for the preview and the write alike: the
+  swing right's holder, daily minimum and maximum, planning
+  step, limit period, totals and total basis, changed-day count and count rule,
+  quantity policy, planning rule, deadline rule and lead, and its pricing model,
+  day count, numerical policy and marks convention, with no first period of its
+  own (`swingRights`); its swing source's direction, pipeline, zone, point,
+  product, quantity basis, quantity policy and daily quantity, with no link, so
+  the same ratio and receipt ratio, and the trade quantity, the source starting
+  on the effective day and holding every remaining day of the period and no
+  later day of the period's month (`physicalSides`); the definition revision, so
+  the same valuation assignment (`definitionRevisionId`); and the gas setup
+  (`gasSetupId`), each refusing with `gas_amendment_swing_shared` on that
+  field. A malformed quantity of the right is left to the right's own refusal by
+  its field (`swing_right`), as without a shared budget, and a swing source with
+  no last day holds no day of the period (`physicalSides`). One valuation of one
+  budget needs the same right, curve and held reference quantity on every day;
+  a successor that reshapes or drops the right, or holds other days, states
+  shares instead. Its cash terms, such as a fixed price, and the right's covered
+entries are not compared: each day is priced by its own binding's Sides.
+- A shared budget when either binding holds an exercise right
+  (`gas_amendment_swing_shared` on `exerciseRights`).
+
+Rejected. Dividing the budget by days at the amendment into stated shares: that
+is a D503 statement, and the ticket already suggests one. Valuing the shared
+period from the kept instrument alone: the successor's restated terms apply to
+its own days. Rounding each attribution with the remainder on one binding:
+exact fractions need neither. A default budget when neither is chosen.
+
