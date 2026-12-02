@@ -1,11 +1,11 @@
 # Counterparty settlement statements and invoices: design
 
-Status: proposed under P46 on 2 December 2026, revised the same day after an
-independent adversarial review. Nothing here is implemented: no migration,
-operation, permission, role or screen exists, and the names below are
-proposals, not APIs. The choices under
-[Choices for the owner](#choices-for-the-owner) are unselected, and each lists
-the maintainer's recommendation. No phase begins until the owner selects them.
+Status: proposed under P46 on 2 December 2026 and revised the same day after an
+independent adversarial review. The owner then selected the eight policies under
+[Selected policies](#selected-policies), each the maintainer's recommendation.
+Nothing here is implemented: no migration, operation, permission, role or
+screen exists, and the names below are proposals, not APIs. Phase A may begin;
+each phase still needs its own checks and review before publication.
 
 ## Intent
 
@@ -49,7 +49,7 @@ native ledger has already determined and rounded.
   of the agreement with the counterparty. They need further scope policies and a
   typed election on the agreement". D465 also rejected a second, once-rounded
   monthly amount and void-and-reissue. This design is that follow-up, and it
-  keeps both rejections. Its full credit note (choice 7) leaves the original
+  keeps both rejections. Its full credit note (policy 7) leaves the original
   document standing.
 - [Cross-trade swap netting](../../cross-trade-swap-netting.md) (D501) supplies
   the pattern for one external cash identity allocated to many gross
@@ -100,9 +100,9 @@ These apply to every phase.
 - **No FX.** Amounts in different currencies, or under different exact currency
   reference revisions, are never added or converted.
 - **No rewrite.** Documents are immutable. Later amounts go on linked adjustment
-  documents. A wrong document is corrected only under the
-  [credit-and-replacement choice](#choices-for-the-owner), by a separate credit
-  note that leaves the original standing.
+  documents. A wrong document is corrected only by a separate
+  [full credit note](#full-credit-and-replacement) that leaves the original
+  standing.
 - **Exact links.** Parties, terms, billing details, series and native source
   rows are referenced by exact-version foreign keys.
 - **Same operations everywhere.** Screens and the assistant call the same
@@ -227,8 +227,8 @@ already issues:
   - The printed document has a "Not included" section, and the issue digest
     binds the list. Omitting them is therefore reviewed and recorded, never
     silent.
-  - Whether a scope with uncovered payments may be documented at all is the
-    owner's [choice 1](#choices-for-the-owner).
+  - [Policy 1](#selected-policies) allows a scope with uncovered payments to be
+    documented, provided they are listed on the document.
 
 ### The statement read
 
@@ -307,7 +307,7 @@ The issue rules:
   - `(gas bill, direction)` among current documents.
 
   A bill's direction is therefore on one current document with all of its due
-  groups. "Current" excludes a document fully credited under choice 7.
+  groups. "Current" excludes a document that a full credit note reverses.
 - **Time and order.**
   - A document's effective time is the issue's working business time.
   - Its document date is that instant's date in the series' declared zone.
@@ -357,7 +357,11 @@ either party has none, issuing refuses with `billing_details_required`.
 bank details is a common invoice fraud.
 
 - Changing them needs `ManageRemittanceDetails`, held only by an opt-in role.
-  Choice 6 decides whether a change also needs a second person's approval.
+- A change takes effect only after a different person with
+  `ManageRemittanceDetails` approves it (policy 6). The revision retains the
+  proposer and the approver. Until approval, documents keep printing the
+  previous approved revision, and a scope whose entity has none refuses with
+  `billing_details_required`.
 - The issue digest binds the revision that will print.
 - Assistant reads never include remittance instructions, tax registrations or
   contacts.
@@ -384,6 +388,24 @@ and, optionally, the PDF actually sent. The PDF is stored under the
 agreement-document store's checks.
 
 Records are append-only; a resend is another record.
+
+### Full credit and replacement
+
+A wrong document, such as one with the wrong address or series, is corrected
+by a full credit note (policy 7), never by voiding it:
+
+- **What it is.** The credit note is a numbered document of its own, linked to
+  the document it reverses. It negates every line and due row of that document.
+- **Order.** Only the latest current document of a scope and kind can be
+  credited. Later documents are credited first.
+- **Cash.** A document with applied cash (Phase D) cannot be credited until
+  that cash is reversed.
+- **Effect.** The credited document stays visible but is no longer current, so
+  its lines become uncovered. The next ordinal is the replacement. It covers
+  them again under the current billing details and series, through the same
+  reviewed issue.
+- **Retries.** Crediting is idempotent like issuing, and a retry returns the
+  original credit note.
 
 ## Phase C: statement of account
 
@@ -468,7 +490,7 @@ These are proposals; implementation may combine compatible headers.
 | `desk.settlement_terms` | A | Statement read and issue | Agreement code; exact agreement revision as evidence; revision chain; effective time; knowledge time |
 | `settlement_data.document_series` | B | Issue | Our legal entity; unique code; zone |
 | `desk.legal_entity_billing_details`, `desk.counterparty_billing_details` | B | Issue and document read | Exact party; revision chain; effective time; knowledge time |
-| `settlement_data.counterparty_documents` | B | Issue, document read, statement of account | Series and number; scope; exact currency revision; kind; ordinal and predecessor; exact party and billing-details revisions; document date; layout version; content digest |
+| `settlement_data.counterparty_documents` | B | Issue, credit, document read, statement of account | Series and number; scope; exact currency revision; kind; ordinal and predecessor; the document a credit note reverses (unique); exact party and billing-details revisions; document date; layout version; content digest |
 | `settlement_data.counterparty_document_terms` | B | Document read and adjustment check | Document; each governing terms revision |
 | `settlement_data.counterparty_document_due_rows` | B | Document read | Document; due group; receive, pay and (netting only) net totals |
 | `settlement_data.counterparty_document_gas_lines` | B | Issue and document read | Document; exact `trading.gas_bills` row; direction; due group; amount; unique on bill and direction among current documents |
@@ -639,6 +661,11 @@ and numerical correctness are all involved.
   - Current authority is rechecked after waits.
   - Historical reads never restore old permissions.
   - Assistant reads omit remittance, tax and contact data.
+- **Credit and replacement.** A full credit note negates exactly its document.
+  It refuses for a document that is not the latest current one, or that has
+  applied cash. Its released lines land once on the replacement.
+- **Remittance approval.** A change proposed and approved by the same person
+  refuses, and an unapproved change never prints.
 - **Isolation.** No determination, trade bill, payment or valuation changes when
   a document is issued.
 - **Presentation.** The browser computes no total, and the rendered page matches
@@ -657,7 +684,7 @@ and numerical correctness are all involved.
   month's scope, not a line on the current month's invoice.
 - **Fees on the gross procedure.** A fee we owe on our own sale goes on the
   counterparty's expected invoice; it is not deducted on ours. Deducting fees on
-  the seller's invoice is a different procedure (choice 1).
+  the seller's invoice is a different procedure, not selected under policy 1.
 - **Not handled.** No tax lines or legends, FX, interest, late fees,
   prepayments or credit support.
 - **Dispatch.** Documents are not e-mailed or uploaded anywhere; dispatch is
@@ -666,45 +693,39 @@ and numerical correctness are all involved.
 - **Old trades.** Trades booked before 0377, and bills spanning agreements,
   refuse their scopes until an explicit admission backfill is designed.
 
-## Choices for the owner
+## Selected policies
 
-The maintainer recommends the first option of each.
+The owner selected these on 2 December 2026, each the maintainer's
+recommendation. The rejected alternatives are kept for the record.
 
-1. **Procedures and coverage.**
-   - Recommended: support all three procedures, elected per agreement. Allow a
-     document with payments not covered, provided they are listed on it.
-   - Alternatives: the gross procedure only; refusing any scope with uncovered
-     payments; or a seller-documents-the-trade procedure that deducts fees.
-2. **Due grouping.**
-   - Recommended: offer both `due_date_in_zone_v1` (lines due the same local
-     date net together) and `due_instant_v1`, elected per agreement.
-   - Alternative: `due_instant_v1` only, as D501 does for swaps. Corrections
-     with separately entered instants then never net.
-3. **Numbering.**
-   - Recommended: gapless, chronological series owned by our legal entity and
-     named on each issue.
-   - Alternative: a series per agreement.
-4. **Rendering.**
-   - Recommended: a printable page from the canonical model, with the sent PDF
-     optionally stored as dispatch evidence. No new dependency.
-   - Alternative: server-side PDF generation. That needs a library chosen for
-     its license and a retained renderer version.
-5. **Issue approval.**
-   - Recommended: a single reviewed issue bound to the full content digest, as
-     gas bills do.
-   - Alternative: maker/checker issue under an explicit approval policy.
-6. **Remittance changes.**
-   - Recommended: a change takes effect only after a second person with
-     `ManageRemittanceDetails` approves it.
-   - Alternative: a single editor with an audit trail.
-7. **Wrong documents.**
-   - Recommended: a full credit note that reverses one document and releases
-     its lines for a replacement. The latest document of a scope and kind is
-     credited first, and only when no applied cash remains. The original stays
-     visible, and D465's no-void rule holds.
-   - Alternative: no remedy beyond adjustments. A wrong address or series then
-     stays on the record.
-8. **First product.**
-   - Recommended: gas, because its per-trade documents and the D465 follow-up
-     already exist.
-   - Alternative: swaps, which first need the netting-agreement link.
+1. **Procedures and coverage.** Support all three procedures, elected per
+   agreement. A scope with payments not covered may be documented, provided
+   they are listed on the document.
+   - Rejected: the gross procedure only; refusing any scope with uncovered
+     payments; a procedure in which the seller documents the trade and deducts
+     fees.
+2. **Due grouping.** Offer both `due_date_in_zone_v1`, under which lines due on
+   the same local date net together, and `due_instant_v1`. Each agreement elects
+   one.
+   - Rejected: `due_instant_v1` only, as D501 does for swaps. Corrections with
+     separately entered instants would then never net.
+3. **Numbering.** Gapless, chronological series owned by our legal entity and
+   named on each issue.
+   - Rejected: a series per agreement.
+4. **Rendering.** A printable page from the canonical model. The PDF actually
+   sent may be stored as dispatch evidence. No new dependency.
+   - Rejected for now: server-side PDF generation, which would need a library
+     chosen for its license and a retained renderer version.
+5. **Issue approval.** A single reviewed issue, bound to the full content
+   digest, as for gas bills.
+   - Rejected: maker/checker issue under an approval policy.
+6. **Remittance changes.** A change takes effect only after a different person
+   with `ManageRemittanceDetails` approves it.
+   - Rejected: a single editor with an audit trail.
+7. **Wrong documents.** A [full credit note](#full-credit-and-replacement)
+   reverses one document and releases its lines for a replacement. D465's
+   no-void rule holds.
+   - Rejected: no remedy beyond adjustments.
+8. **First product.** Gas, because its per-trade documents and the D465
+   follow-up already exist.
+   - Rejected for now: swaps, which first need the netting-agreement link.
