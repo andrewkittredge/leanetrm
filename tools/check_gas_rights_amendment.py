@@ -589,6 +589,25 @@ def restatement_input_checks(t, base, held, query):
     ticket['draft']['swingRights'][0]['swing_daily_min'] = '1,000'
     for route in ('tickets/amend-preview', 'tickets/amend'):
         assert code(route, shared(ticket)) == code(route, ticket) == ('swing_right', 'swing_daily_min'), route
+    # A physical quantity or day, or an identifier, that does not parse is likewise the composition's own refusal: a
+    # quantity as with stated shares, a first day of a term right as for an amendment with no budget to choose, and an
+    # identifier the native writer's restatement check leaves to it as it does with stated shares.
+    priced, stated = native_amendment(booked, held), native_amendment(booked, held)
+    for terms in (priced, stated): terms['physicalSides'][0]['quantity'] = '1,000'
+    stated.pop('sharedSwingPeriod')
+    stated['keptSwingPeriod'] = dict(periodFrom='2021-01-01', totalMinimum='14000', totalMaximum='16500', changeCount=3)
+    stated['swingRights'][0]['firstPeriod'] = dict(totalMinimum='15000', totalMaximum='16000', changeCount=7)
+    assert code('gas/composition/preview', priced) == code('gas/composition/preview', stated) == ('numeric_format', None)
+    assert native_refusal(priced) is None
+    term = coupled_january(base)
+    term['swingRights'][0]['limitPeriod'] = 'term'
+    undated = native_amendment(term, t.book(term))
+    daily = swing_body(base, '2021-01-01', '2021-02-01')
+    unchosen = {k: v for k, v in native_amendment(daily, t.book(daily)).items() if k != 'sharedSwingPeriod'}
+    for terms in (undated, unchosen): terms['physicalSides'][0]['deliveryFrom'] = '2021-01-xx'
+    assert code('gas/composition/preview', undated) == code('gas/composition/preview', unchosen) == ('calendar_definition', None)
+    for key in ('definitionRevisionId', 'gasSetupId'):
+        assert native_refusal({**native_amendment(booked, held), key: 'synthetic'}) is None, key
     # A source with no last day holds no remaining day of the period. The preview and the ticket refuse it first as an
     # incomplete term; the native writer's restatement check refuses it too.
     open_ended = native_amendment(booked, held)

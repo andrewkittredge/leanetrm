@@ -149,8 +149,14 @@ BEGIN
   OR jsonb_typeof(body->'exerciseRights')='array' AND jsonb_array_length(body->'exerciseRights')>0
  THEN RETURN jsonb_build_object('code','gas_amendment_swing_shared','field','exerciseRights');END IF;
  IF jsonb_typeof(term) IS DISTINCT FROM 'object' THEN RETURN jsonb_build_object('code','gas_amendment_swing_shared','field','swingRights');END IF;
- -- A malformed quantity is the right's writer's to refuse, by its field, as without a shared budget.
- IF trading.gas_swing_malformed_quantity(term) IS NOT NULL THEN RETURN NULL;END IF;
+ -- A malformed quantity is the right's writer's to refuse, by its field, as without a shared budget; so is a physical
+ -- quantity or day, or an identifier, that does not parse, which the composition's own validation refuses.
+ IF trading.gas_swing_malformed_quantity(term) IS NOT NULL
+  OR EXISTS(SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(body->'physicalSides') WHEN 'array' THEN body->'physicalSides' ELSE '[]' END) x
+   WHERE pg_input_is_valid(x->>'quantity','numeric') IS FALSE OR pg_input_is_valid(x->>'deliveryFrom','date') IS FALSE
+    OR pg_input_is_valid(x->>'deliveryTo','date') IS FALSE)
+  OR pg_input_is_valid(body->>'definitionRevisionId','uuid') IS FALSE OR pg_input_is_valid(body->>'gasSetupId','uuid') IS FALSE
+ THEN RETURN NULL;END IF;
  IF nullif(term->'firstPeriod','null') IS NOT NULL
   OR(term->>'holder',term->>'limitPeriod',term->>'totalBasis',term->>'countRule',term->>'planRule',term->>'deadlineRule',term->>'leadHours')
    IS DISTINCT FROM(r.holder,r.limit_period,r.total_basis,r.count_rule,r.plan_rule,r.time_rule,r.lead_hours::text)

@@ -135,6 +135,19 @@ open days at the binding's own price as a mutation fails it, the kept binding
 valuing the January at 3 300.380132980117363 and the successor at
 1 749.888429145629038.
 
+The restatement check also leaves a physical quantity or day, or an identifier,
+that does not parse to the composition's own refusal. A native preview sharing
+the January with a swing source quantity of `1,000` refuses with
+`numeric_format`, as with stated shares; one of a term right with a first day of
+`2021-01-xx` refuses with `calendar_definition`, as an amendment of a daily
+right with no budget to choose does; and the native writer's amendment refusal
+returns none for a definition revision or gas setup that is not an identifier,
+as with stated shares. On `52e7d26c` the two previews failed with a server error
+and the writer's refusal raised `22P02`. A swing source whose last day, or whose
+first day under a monthly right, does not parse still fails with a server error
+with a shared budget, stated shares or no choice alike: D503's split checks
+(0454) cast those days before any refusal, and this change does not alter them.
+
 Before the change the new API check failed where a cut January stating nothing
 was refused with D503's `gas_amendment_swing_split` on `keptSwingPeriod`, and
 the review checks where the shared amendment was rejected as malformed
@@ -190,9 +203,12 @@ The gas swing, gas amendment, gas exercise, repository and risk checks ran on
 `0e2027f3`, the third review's fixes on master `36bab2ab`; a fresh cluster
 applied master's migrations through 0458 and then 0459. The managed and frontend
 groups ran on `4c711c72`, the tree with the second review's fixes merged with
-that master; the third review changed no C# or TypeScript. The only later
-changes are this record and a merge of master `90ba1f78`, which changes only
-the PPA browser test. Not exercised: a shared term right; the preview of an amendment that cuts an
+that master; the third review changed no C# or TypeScript. After the guard
+for unparsed source terms, the gas swing check without the browser (186 printed
+checks) and the gas amendment check (101) passed again on the tree with it,
+merged with master `90ba1f78`, which changes only the PPA browser test; the
+change touches no ticket or browser code. This record is the only later change.
+Not exercised: a shared term right; the preview of an amendment that cuts an
 already shared period again; elections recorded before a second cut on the
 binding it cuts; a shared budget whose root no longer governs any of its days;
 a separate check that a Side row spanning several days gives a peer's open day
