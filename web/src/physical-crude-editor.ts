@@ -69,10 +69,16 @@ export function setupPhysicalCrude(o:{api:Api;act:(work:()=>Promise<void>)=>Prom
  function invalidate(){reviewed=undefined;dirty=true;epoch++;get('crude-result').hidden=true;sync();}
  function selectedReferences(){return Object.fromEntries(crudeReferenceFields.map(k=>[k,val('crude-'+k)]));}
  function selection(){return crudeSelection(selectedReferences());}
+ const referenceLabels:Record<typeof crudeReferenceFields[number],string>={commodity:'Commodity',grade:'Grade',facility:'Facility',custodyPoint:'Custody point',quantityCode:'Volume specification',clock:'Delivery clock'};
+ function missingReferences(){return crudeReferenceFields.filter(key=>get<HTMLSelectElement>('crude-'+key).options.length<=1).map(key=>referenceLabels[key]);}
  function referenceChoices(){
   if(!catalog)return;
   const choices=crudeChoices(catalog.deliveryReferences,catalog.clocks);
   for(const key of crudeReferenceFields)options('crude-'+key,choices[key],val('crude-'+key));
+  const missing=missingReferences();
+  get('crude-selection-note').textContent=missing.length
+   ?`Physical crude reference data is not configured yet (missing: ${missing.join(', ')}). Configure crude delivery setup and reference data before booking.`
+   :'Choose every physical parameter and the delivery dates. Pricing is derived from the maintained mapping.';
   reference(resolved);
  }
  function reference(a:Assignment|undefined){

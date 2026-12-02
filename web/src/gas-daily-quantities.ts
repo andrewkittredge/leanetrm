@@ -1,10 +1,14 @@
+import {displayInstant} from './market-view.js';
 import type {PhysicalDeliveryView} from './physical-delivery.js';
 import type {TicketField} from './ticket-types.js';
 type Quantity={numerator:string;denominator:string};
 type Head={id:string;kind:string;status:string;quantity:string|null;evidence:string;revision:number};
 export type GasQuantityRow={quantitySpecification:{code:string};obligationId:string;sideCode:string;pipeline:string;zone:string;deliveryPoint:string;day:string;start:string;end:string;contractual:Quantity;selected:Quantity;normalizedInput:Quantity;kind:string;revisionId:string|null;heads:Head[]};
-export type GasQuantityView={context:{contextId:string};tradeId:string;expectedRevision:number;selectionPolicy:string;canWrite:boolean;rows:GasQuantityRow[];delivery:PhysicalDeliveryView;history:{id:string;side_code:string;day:string;kind:string;status:string;quantity:string|null;previous_id:string|null;evidence:string}[]};
+export type GasQuantityView={context:{contextId:string};asOf?:string;tradeId:string;expectedRevision:number;selectionPolicy:string;canWrite:boolean;rows:GasQuantityRow[];delivery:PhysicalDeliveryView;history:{id:string;side_code:string;day:string;kind:string;status:string;quantity:string|null;previous_id:string|null;evidence:string}[]};
 export type GasQuantityReceipt={operationId:string;tradeId:string;obligationId:string;revisionId:string;revision:number;unchanged:boolean};
+export function gasOperationTimeBound(asOf:string|undefined,zone:string){
+ return asOf?` Must be at or before the selected As of close (${displayInstant(asOf,zone)}, ${zone}).`:' Must be at or before the selected As of market close.';
+}
 // The kinds and statuses a daily quantity record takes (gas/quantities/record), as the person chooses them.
 const quantityKinds=[{value:'nominated',label:'Nominated'},{value:'confirmed',label:'Confirmed'},{value:'scheduled',label:'Accepted schedule'},{value:'allocated',label:'Allocated delivery'}];
 const quantityStatuses=[{value:'provisional',label:'Provisional'},{value:'final',label:'Final · allocated delivery only'},{value:'withdrawn',label:'Withdraw previous record'}];

@@ -1,10 +1,10 @@
-import {deliveryLabel,displayName} from './market-view.js';
+import {displayName} from './market-view.js';
 import type {SchedulePivotResult} from './schedule-pivot-model.js';
 import {cloneRead,retainedKnowledge} from './read-references.js';
 import {renderDataGrid,emptyGridLayout,type GridHandle,type GridLayout} from './data-grid.js';
 import {readPhysicalDelivery,type PhysicalDeliveryView} from './physical-delivery.js';
 import {renderPhysicalDeliveryGrid,renderDeliveryCapabilities} from './physical-delivery-grid.js';
-import {physicalProduct,physicalTabs,physicalTradeKey,physicalTradeGrid,operationsTag} from './physical-operations-grid.js';
+import {physicalBoundary,physicalProduct,physicalTabs,physicalTradeKey,physicalTradeGrid,operationsTag} from './physical-operations-grid.js';
 import {crudeInstrumentSections,type CrudeInstrumentFacts} from './crude-trade-view.js';
 import {lngInstrumentSections,type LngInstrumentFacts} from './lng-trade-view.js';
 import {facilityAllocationTrack} from './facility-allocation-track.js';
@@ -72,8 +72,10 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
  async function leave(){if(!edited())return true;if(asking)return false;const controller=asking=new AbortController();try{const go=await askInPanel(root,{text:'This physical operation has unsaved edits. Leaving discards those edits; an unconfirmed request remains retained.',keep:'Keep editing',go:'Discard changes'})(controller.signal);if(go)clearWidgets();return go;}finally{if(asking===controller)asking=undefined;}}
  async function queue(command:RequestCommand){restore();if(pending.command)throw Error('Reconcile the retained physical request first.');if(!commandAllowed(command))throw Error('Choose a supported physical operation.');pending.command=cloneRead(command);store();sync();await send(pending.command);}
  // The two cash panels are read again in place, so the inputs of the one that did not send the request are kept.
- async function accepted(command:RequestCommand){if(pending.command!==command)return;pending.clear();store();message.textContent='Operation recorded. The selected view is refreshed under the header context.';
-  if(billing&&bills&&payments){sync();await Promise.all([billing.refresh(command.path==='gas/billing/determine'),bills.refresh(command.path==='gas/bills/issue'),payments.refresh(command.path==='gas/payments/record')]);sync();}else await mount();}
+ async function accepted(command:RequestCommand){if(pending.command!==command)return;pending.clear();store();const confirmation='Operation recorded. The selected view is refreshed under the header context.';message.textContent=confirmation;
+  if(gas&&(command.path.startsWith('gas/operations/')||command.path==='gas/quantities/record')){sync();await gas.refresh(confirmation);sync();}
+  else if(billing&&bills&&payments){sync();await Promise.all([billing.refresh(command.path==='gas/billing/determine'),bills.refresh(command.path==='gas/bills/issue'),payments.refresh(command.path==='gas/payments/record')]);sync();}
+  else await mount(undefined,true);}
  async function send(command:RequestCommand){const actor=o.identity(),epoch=generation,uncertain=pending.sending();store();sync();try{const outcome=await o.api<{operationId?:string}>(command.path,{...command.body,operationId:command.operationId});requirePhysicalReceipt(command,outcome);if(current(epoch,actor))await accepted(command);}catch(error){if(current(epoch,actor)){if(releasesRetained(command.path,(error as {code?:string}).code,uncertain)){pending.clear();store();}message.textContent=String(error);}throw error;}finally{sync();}}
  async function check(){const command=pending.command;if(!command)return;const actor=o.identity(),epoch=generation;const outcome=await o.api<{found?:boolean}>(tradeStatusPath(command.path),{operationId:command.operationId});if(!current(epoch,actor)||pending.command!==command)return;if(outcome.found===false){message.textContent='No committed outcome is available. Retry the retained original request.';return;}requirePhysicalReceipt(command,outcome);await accepted(command);}
  function clearGrid(keep=false){if(keep&&grid){filters=grid.state();if(grid.ready())layout=grid.layout();}grid?.destroy();grid=undefined;tradeHost.replaceChildren();}
@@ -88,7 +90,7 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
    cells:(row,column)=>column===1?operationsTag(model.rows[row][1],physicalProduct(trades[row].instrumentType).tone):column===8?operationsTag(model.rows[row][8],'neutral'):null,
   });
  }
- function showPeriod(){get('period').textContent=selected?.deliveryFrom&&selected.deliveryTo?deliveryLabel(selected.deliveryFrom,selected.deliveryTo,o.zone()):'Not available';}
+ function showPeriod(){get('period').textContent=selected?.deliveryFrom&&selected.deliveryTo?`${physicalBoundary(selected.deliveryFrom,o.zone())} to ${physicalBoundary(selected.deliveryTo,o.zone())} · exclusive`:'Not available';}
  function tabs(){const available=physicalTabs(selected?.instrumentType);if(!available.some(([id])=>id===tab))tab='overview';tabStrip=setupTabs(get('tabs'),available,{label:'Physical instrument operations',panel:content,selected:tab,select:id=>{tabStrip?.mark(tab);void(async()=>{const epoch=generation,actor=o.identity();if(busy()||!await leave()||!current(epoch,actor))return;tab=id as Tab;await mount();})();}});}
  function showDelivery(value:unknown,p:PositionFact,sourceContext:{contextId:string}){
   const pivotActor=o.identity(),pivotContext=cloneRead(o.context());
@@ -101,9 +103,9 @@ export function setupPhysicalOperations(root:HTMLElement,o:{api:Api;act:(work:()
    if(JSON.stringify(result.delivery)!==JSON.stringify(view))throw Error('Delivery records changed. Refresh the instrument before pivoting.');return result.pivot;
   },onDenied:()=>{clearWidgets();clearGrid(true);positions=[];selected=undefined;clearInstrument();message.textContent='Access to these delivery records has ended.';sync();}});
  }
- async function mount(businessDate?:string){clearWidgets();o.changed();if(!selected){clearInstrument();message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
+ async function mount(businessDate?:string,keepMessage=false){clearWidgets();o.changed();if(!selected){clearInstrument();if(!keepMessage)message.textContent='';content.innerHTML='<div class="operations-empty"><span aria-hidden="true">⇄</span><h3>Choose an instrument to begin</h3><p>Select a trade in the grid above to view its delivery work.</p></div>';sync();return;}
   tabs();get('tabs').hidden=false;get('instrument').hidden=false;get('family').textContent=physicalProduct(selected.instrumentType).label;get('reference').textContent=selected.tradeReference;get('market').textContent=displayName(selected.marketLabel??'');get('book').textContent=displayName(selected.book);showPeriod();
-  const p=selected,epoch=++generation,actor=o.identity();message.textContent='';reading=true;sync();
+  const p=selected,epoch=++generation,actor=o.identity();if(!keepMessage)message.textContent='';reading=true;sync();
   try{const context=cloneRead(o.context());if(tab==='delivery'&&p.instrumentType==='physical_gas'){gas=setupGasOperations(content,{api:o.api,context:gasContext,tradeId:p.tradeId,bindingId:p.bindingId,actor:o.identity,zone:o.zone,workflow});const allocations=await o.api<{facilityAllocations:FacilityAllocationTrack[]}>('trading/gas',{context,tradeId:p.tradeId,bindingId:p.bindingId,revision:p.revision,instrumentType:p.instrumentType});if(current(epoch,actor)&&allocations.facilityAllocations?.length)gas.afterFlowHost.append(facilityAllocationTrack(allocations.facilityAllocations));}
    else if(tab==='cash'&&p.instrumentType==='physical_gas'){const widget={api:o.api,context:gasContext,tradeId:p.tradeId,actor:o.identity,zone:o.zone,workflow};billing=setupGasBilling(content,widget);bills=setupGasBills(content,widget);payments=setupGasPayments(content,{...widget,bindingId:p.bindingId});}
    else if(tab==='delivery'&&(p.instrumentType==='physical_crude'||p.instrumentType==='physical_lng')||tab==='cash'&&p.instrumentType==='physical_lng'){
