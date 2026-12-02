@@ -80,17 +80,18 @@ internal static class SideCalendarPolicies
     }
     internal static IEnumerable<SideCalendarPolicyInput?> Inputs(SwapWriteRequest input)=>input.Scheduled is {} scheduled?
         [scheduled.First?.CalendarPolicy,scheduled.Second?.CalendarPolicy]:[input.Fixed?.CalendarPolicy,input.Floating?.CalendarPolicy,input.FirstFloating?.CalendarPolicy];
-    internal static SideCalendarPolicy Resolve(PreviewData data,SideCalendarPolicyInput? input)
+    internal static SideCalendarPolicy Resolve(PreviewData data,SideCalendarPolicyInput? input,string? sideLabel=null)
     {
-        if(input is null)throw new MarketDataException("side_calendar_policy","Select explicit versioned calendar bindings for this Side.");
+        var prefix=string.IsNullOrWhiteSpace(sideLabel)?"":$"{sideLabel}: ";
+        if(input is null)throw new MarketDataException("side_calendar_policy",$"{prefix}Select explicit versioned calendar bindings for this Side.");
         if(input.Retained is {} retained){RequireInput(input,retained);return retained;}
-        CalendarBinding Binding(CalendarBindingInput value)
+        CalendarBinding Binding(CalendarBindingInput value,string purpose)
         {
             if(value is null||value.Applicable!=(value.Calendar is not null))
-                throw new MarketDataException("side_calendar_policy","Select one exact calendar for each applicable purpose; mark every other purpose not applicable.");
+                throw new MarketDataException("side_calendar_policy",$"{prefix}Select one exact {purpose} calendar when applicable, or mark {purpose} not applicable.");
             return value.Calendar is {} key?CalendarBinding.Owned(CalendarDefinitions.From(data,key)):CalendarBinding.NotApplicable();
         }
-        return new(Binding(input.Delivery),Binding(input.Observation),Binding(input.Payment),input.Implementation);
+        return new(Binding(input.Delivery,"delivery"),Binding(input.Observation,"observation"),Binding(input.Payment,"payment"),input.Implementation);
     }
     private static void RequireInput(SideCalendarPolicyInput input,SideCalendarPolicy retained)
     {
