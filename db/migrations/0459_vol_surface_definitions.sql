@@ -1311,4 +1311,21 @@ BEGIN
  EXECUTE replace(definition,old_body,new_body);
 END$migration$;
 
+-- Register vol_surface_definitions in assistant prompt-page admission (matching 0415).
+-- Prompt admission only: no business reader, navigation target or new grant.
+DO $pages$
+DECLARE definition text;marker text:='''curve_definitions''';
+BEGIN
+ SELECT pg_get_functiondef(p.oid) INTO STRICT definition FROM pg_proc p WHERE p.oid='assistant.is_prompt_page(text)'::regprocedure
+  AND md5(p.prosrc)='ae549e825318a198b971daef36f871c1' AND pg_get_userbyid(p.proowner)='openetrm_security_owner'
+  AND NOT p.prosecdef AND p.provolatile='i' AND p.prokind='f' AND p.proparallel='u' AND NOT p.proisstrict AND NOT p.proleakproof AND NOT p.proretset
+  AND p.provariadic=0 AND p.proargmodes IS NULL AND p.proargnames=ARRAY['page'] AND p.prorettype='boolean'::regtype
+  AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='sql') AND p.proconfig=ARRAY['search_path=pg_catalog']
+  AND p.proacl='{openetrm_security_owner=X/openetrm_security_owner}'::aclitem[];
+ IF(length(definition)-length(replace(definition,marker,'')))/length(marker)<>1
+ THEN RAISE EXCEPTION 'vol_surface_page_identity_upgrade: unexpected helper assistant.is_prompt_page(text)';END IF;
+ EXECUTE replace(definition,marker,marker||',''vol_surface_definitions''');
+EXCEPTION WHEN no_data_found THEN RAISE EXCEPTION 'vol_surface_page_identity_upgrade: unexpected helper assistant.is_prompt_page(text)';
+END$pages$;
+
 COMMIT;
