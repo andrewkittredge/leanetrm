@@ -10416,12 +10416,23 @@ whole valued Blotter before opening the trade until they have a reader of their
 terms from booked facts.
 
 **Release on a durable receipt.** The PPA page treats a write as saved only
-when its reply names the trade and its revision. Any other reply, and a failed
-or unknown one, keeps the retained request for `ppa/status` reconciliation, as
-before. A durable receipt hands the trade to the Blotter. The Blotter reads its
-directory and the booked position facts at a new knowledge cutoff, reading
-further pages of facts until they hold the trade, draws them, opens the trade's
-terms from them and gives the page back. Its values are read in the background.
+when its reply names the trade, its revision, its book and the revision's
+bindings. Any other reply, and a failed or unknown one, keeps the retained
+request for `ppa/status` reconciliation, as before. A durable receipt hands the
+trade to the Blotter. The Blotter reads its directory and the booked position
+facts at a new knowledge cutoff, draws them, opens the trade's terms from them
+and gives the page back. Its values are read in the background.
+
+- The trade is followed only into the books the view selects, by the same rule
+  as the backend's book scope. Booked into a book the view leaves out, it is not
+  followed: the page is given back saying so, and the Blotter is read as any
+  other read.
+- Facts are ordered by trade reference, so a new trade can sort past the first
+  page. They are read on, three pages in all at most, until they hold the trade.
+  Past that, or when the selection ends without it, the booked rows are not
+  drawn: only the first page is kept, as D479 keeps it, and the page is given
+  back saying the trade is saved and appears once the values are read. The whole
+  selection is never drawn in its place.
 
 - The booked rows come from the server's facts read, never from the ticket's
   form. Their Mark and Value cells say `Valuing…`, never blank or zero, and are
@@ -10432,7 +10443,14 @@ terms from them and gives the page back. Its values are read in the background.
 - The details open on the trade's Terms from its booked facts: its PPA terms and
   history read at the facts' cutoff, `Saved · revision N`, and `Valuing…` where
   the value is shown. The valuation's measure and pending-actuals rows are the
-  valued position's to state.
+  valued position's to state. A trade that holds several positions, as an
+  amendment can leave, opens the one its receipt names when it names one alone;
+  otherwise the page asks for one to be chosen, and each booked row opens its
+  own position by pointer or keyboard, marked open as a grid row is.
+- The booked rows and their details belong to the read that follows the
+  booking. Any other read of the Blotter, a Refresh, an Apply or a newer
+  booking, succeeding or failing, closes details drawn from booked facts and
+  draws no booked rows; values a superseded read returns replace nothing.
 - The valued read carries a later cutoff. When it completes, the grid, its
   totals and the header label replace the booked rows together, and the details
   draw the valued position. A row is never patched into a grid labelled with
@@ -10441,10 +10459,12 @@ terms from them and gives the page back. Its values are read in the background.
   `Valuation failed · ` and the error's code, or its stated reason when it has
   no code, and the status line states both beside Retry, which reads the same
   booking again. The saved mark stays separate from the failure.
-- Values that arrive while an edit, an open dialog or an unconfirmed request
-  holds the page's values (as for a deferred update) wait. The rows stay
-  pending, saying `Values waiting`, and the status line says why, until nothing
-  holds them; a newer read makes them moot.
+- Values that arrive while something holds the page's values (as for a deferred
+  update) wait: the assistant's work on the page, an open dialog, edits in the
+  details, a trade or risk request whose outcome is unconfirmed, or an
+  operation open in the details. The rows stay pending, saying `Values
+  waiting`, and the status line names what holds them, until nothing does; a
+  newer read makes them moot.
 - Export is not offered while rows are pending, and says so. The assistant's
   page report names the booked trade the details show, at the revision its
   facts hold; the assistant's own reads remain the server's.
@@ -10454,7 +10474,9 @@ kept from the previous read stay visible, marked `Totals at the previous
 knowledge cutoff, <instant>` with why they still are: the positions are being
 valued, could not be counted or valued, or their new values wait. They are never
 shown as current beside the booked rows. A pivot view keeps its previous pivot,
-marked the same way, and draws no booked rows.
+marked the same way, and draws no booked rows. That label and the header's
+knowledge cutoff show seconds, since two reads can share a minute, and the
+header keeps the exact cutoff it shows.
 
 **The PPA page reads nothing the Blotter hides.** When the Blotter takes the
 trade over, the PPA page reads neither its catalog nor the trade's inspection.
@@ -10462,18 +10484,25 @@ It drops the inspection it held and is marked stale: opened again, it reads its
 frames and catalog at a fresh cutoff, and while it stays open every read at its
 cutoff (listing, inspection, valuation, preview, pricing) reads the catalog
 again first, so its directory never leaves out the saved trade. A read whose
-page changes meanwhile stops, and the page stays stale. A cutoff the person
-then chooses is kept and is not replaced. Without a Blotter to take over, it
-reads the catalog again and inspects the trade, as before; so does a Blotter
-popped out to its own window, which reads nothing in the main window.
+page changes meanwhile stops, and the page stays stale. Only a page at the
+catalog's own cutoff becomes stale: a cutoff the person chose, before or after
+the save, is kept, and a read at it leaves the saved trade out, as a historical
+read should. Without a Blotter to take over, it reads the catalog again and
+inspects the trade, as before; so does a Blotter popped out to its own window,
+which reads nothing in the main window.
 
 The trade grid's first reconfigure after it was built moved every column,
 because the transient curve and Risk lens columns, which a saved view never
 keeps, were placed differently in its first layout than in later ones, and
 Tabulator lays every row out again for each column it moves. Every layout now
-places them beside the columns they belong to, and a changed order replaces the
-columns in one step. Both are display only.
+places them beside the columns they belong to, so the curve column sits after
+Value in every trade grid, and a changed order in any ungrouped grid replaces
+the columns in one step, restoring each column's width and visibility and
+sorting again. A failed read's status line also states the error's code. All
+are display only.
 
-No schema, permission or server change. Rejected: rows drawn from the ticket's
+No schema, permission or server change: a read of one trade's facts would need
+one, and is not part of this decision. Rejected: rows drawn from the ticket's
 form; patching the new row into the kept grid; hiding or zeroing the previous
-totals; blank or zero value placeholders; keeping the hidden PPA reads.
+totals; blank or zero value placeholders; keeping the hidden PPA reads; reading
+every page of facts for the trade.

@@ -18,7 +18,7 @@ import {readGasStorageView} from './gas-storage-view.js';
 import type {ProductTickets,TicketProduct} from './product-tickets.js';
 import {readBookedPpaView,readPpaView} from './ppa-trade-view.js';
 import {openPositionWindow,type PositionWindowSelection} from './position-window-selection.js';
-import {readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type PositionFact,type PositionFacts} from './position-facts.js';
+import {bookSelected,followBookedFacts,readPositionFacts,readPositionFactsPage,appendPositionFacts,requirePricedFacts,type BookedFacts,type PositionFact,type PositionFacts} from './position-facts.js';
 import {amountText,prepareAmountDisplay} from './amount-display.js';
 import {type PartyCatalog,type Trader} from './trade-annotations.js';
 import {setupSwapEditor,readSwapView} from './swap-editor.js';
@@ -176,8 +176,11 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   let loading:Loading|undefined;
   // The durable receipt of a booking the read under way follows (D509): its booked facts are drawn, its row among them, before their
   // values, even over a grid already on screen, and the totals kept from the previous read say which knowledge cutoff they are for.
-  type BookedReceipt={tradeId:string;revision:number};
-  let booked:BookedReceipt|undefined,bookedFacts:Promise<PositionFacts|undefined>|undefined;
+  type BookedReceipt={tradeId:string;revision:number;bookId:string;reference:string|null;bindingIds:string[]};
+  // How the read following a booking found its trade: in its facts, past the pages it reads, absent, or in a book the view leaves out.
+  let booked:BookedReceipt|undefined,bookedFacts:Promise<BookedFacts|{state:'outside'}|undefined>|undefined;
+  // The pages of booked facts a booking is followed through, its first included, before the page is given back without its row.
+  const followedPages=3;
   const factsPreview=document.createElement('div');factsPreview.id='blotter-facts-preview';factsPreview.hidden=true;
   get('desk-positions').before(get('blotter-progress'),get('blotter-load-status'),factsPreview);
   function clearFactsPreview(){factsPreview.replaceChildren();factsPreview.hidden=true;delete factsPreview.dataset.context;get('desk-positions').hidden=false;}
@@ -204,12 +207,18 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         [fact.bookedQuantity,fact.bookedUnit].filter(value=>value!==null).join(' ')||'—'])row.append(node('td',value));
       if(value){
         // The booked trade says it is saved, apart from what its values are doing.
-        if(fact.tradeId===booked!.tradeId){row.dataset.booked='';row.cells[0].append(' ',node('span',`Saved · revision ${fact.revision}`));row.cells[0].lastElementChild!.className='desk-chip';}
+        // The booked trade's rows say it is saved, apart from what their values are doing, and each opens its position's terms.
+        if(fact.tradeId===booked!.tradeId){
+          row.dataset.booked='';const open=node('button',fact.tradeReference),chip=node('span',`Saved · revision ${fact.revision}`);
+          open.type='button';open.className='text-button';open.setAttribute('aria-label',`Open the terms of ${fact.tradeReference}, ${fact.deliveryFrom&&fact.deliveryTo?deliveryLabel(fact.deliveryFrom,fact.deliveryTo,options.zone()):fact.marketLabel??friendly(fact.instrumentType)}`);
+          open.onclick=event=>{event.stopPropagation();openBookedRow(fact);};chip.className='desk-chip';row.cells[0].replaceChildren(open,' ',chip);
+          row.onclick=()=>openBookedRow(fact);
+        }
         for(let i=0;i<2;i++){const cell=node('td',value);cell.dataset.pending=pendingValue().state;row.append(cell);}
       }
       body.append(row);
     }
-    preview.append(body);factsPreview.replaceChildren(preview);factsPreview.dataset.context=facts.context.contextId;
+    preview.append(body);factsPreview.replaceChildren(preview);factsPreview.dataset.context=facts.context.contextId;markBookedRows();
     factsPreview.hidden=false;get('desk-positions').hidden=true;text('blotter-table-title','Booked positions');
   }
   function showLoad(next:Loading|undefined){
@@ -1507,12 +1516,13 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
       }catch(error){if(checking!==generation||whereAmI()!==scope)return;clear();throw error;}
       finally{if(checking===generation&&whereAmI()===scope&&!get('futures-page').hidden)get('futures-page').classList.remove('checking-cache');}
     }else get('futures-page').classList.remove('checking-cache');
+    // Details drawn from a booking's facts belong to the read that follows it: any other read closes them, since it draws no such facts.
+    if(!live&&!follow&&deskPanel.shownBooked())deskPanel.reset();
     // A read for the account on screen keeps its grid, stale, and the read arriving changes it in place: also the rows a failed read kept.
     const keep=!live&&(!!holdings||!!kept)&&account===owner;
     if(live)cancelRead();else replaceRead(inputs===readInputs?'read':'inputs',keep);
     const started=generation,scope=JSON.stringify([options.profile(),source]);
     if(!serverVersion)get('futures-page').dataset.pricingState='pending';if(!live)showLoad({state:'reading'});
-    if(follow&&!live){booked={...follow};markKept();}
     let factsRead:Promise<PositionFacts|undefined>=Promise.resolve(undefined),countFailed:unknown;
     try{
       if(!live&&bookingCatalog==='directory'){
@@ -1521,6 +1531,10 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         if(directory.kind!=='directory'||Object.hasOwn(directory,'contracts')||!directory.context?.contextId||!Array.isArray(directory.books)||
           source.context&&directory.context.contextId!==source.context.contextId)throw Error('The trading directory returned an inconsistent context. Refresh the Blotter.');
         catalog=directory;viewControls();
+        // A booking is followed into the books the view selects; one outside them is said so, and the read goes on as any other (D509).
+        if(follow&&!bookSelected(directory.books,follow.bookId,selectedView)){bookedFacts=Promise.resolve({state:'outside'});follow=undefined;}
+        if(follow){booked={...follow};markKept();}
+        let found:BookedFacts|undefined;
         // The count of booked positions is read beside the valuation, which waits for it only to check the bindings it values.
         factsRead=(async()=>{
           const query={context:{...request,convention:'trading_workspace_v1',...retainedKnowledge(directory.context)},bookIds:selectedView.bookIds,portfolioIds:selectedView.portfolioIds};
@@ -1528,17 +1542,21 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
           requireCurrentRead(started,scope);
           let read=readPositionFacts(page,factPageSize);
           if(read.context.contextId!==directory.context.contextId||read.context.effectiveOn!==directory.context.effectiveOn||read.context.knownAt!==directory.context.knownAt||read.asOf!==directory.asOf)throw Error('The position facts returned a different directory context. Refresh the Blotter.');
-          // A booked trade can sort past the first page: its facts are read on until they hold it or the selection ends (D509).
-          while(follow&&read.nextOffset!==null&&!read.positions.some(p=>p.tradeId===follow.tradeId)){
-            read=appendPositionFacts(read,await api<unknown>('trading/positions',{...query,offset:read.nextOffset,limit:factPageSize}),factPageSize);requireCurrentRead(started,scope);
-          }
+          // A booked trade can sort past the first page: its trade rows read on, a bounded number of pages, for it (D509). Without it the
+          // booked rows are not drawn, and the read goes on as any other.
+          if(follow&&view.mode==='trades'){
+            const trade=follow.tradeId;
+            found=await followBookedFacts(read,trade,followedPages,factPageSize,async offset=>{const next=await api<unknown>('trading/positions',{...query,offset,limit:factPageSize});requireCurrentRead(started,scope);return next;});
+            read=found.facts;
+            if(found.state!=='shown'){booked=undefined;if(kept)markStale(staleReason);}
+          }else if(follow)found={state:'shown',facts:read};
           facts=read;factsRequest=query;if(get('futures-page').hidden||holdings)return read;
           if(loading?.state==='reading')showLoad({state:'valuing',total:read.total});
           // The booked facts drawn over a kept grid are labelled with their own cutoff, as the grid and its label are swapped together.
-          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);syncBooked();sync();
+          get('desk').hidden=false;drawStrip();drawFactsPreview();if(!keep||booked&&view.mode==='trades')options.onReadContext(read.asOf,read.context.knownAt);syncBooked();markKept();sync();
           return read;
         })().catch(error=>{countFailed=error;throw error;});
-        if(follow)bookedFacts=factsRead;
+        if(follow)bookedFacts=factsRead.then(()=>found);
         // The valuation awaits it, and fails with it; the failure is then said as the count's own.
         factsRead.catch(()=>undefined);
       }
@@ -1595,8 +1613,9 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
         if(follow){
           const current=()=>started===generation&&whereAmI()===scope&&!get('futures-page').hidden;
           await until(()=>!busy(),current);
-          if(current()&&valuesHeld()){
-            showLoad({state:'waiting',reason:'they are shown once the open edit, dialog or unconfirmed request is finished.'});markKept();drawFactsPreview();syncBooked();
+          const reason=heldReason();
+          if(current()&&reason){
+            showLoad({state:'waiting',reason});markKept();drawFactsPreview();syncBooked();
             await until(()=>!busy()&&!valuesHeld(),current);
           }
           requireCurrentRead(started,scope);if(get('futures-page').hidden)return;
@@ -1638,7 +1657,16 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
   }
   // Resolves once a condition holds, looked at every 250 ms, or once the read is no longer current.
   const until=(ready:()=>boolean,current:()=>boolean)=>new Promise<void>(resolve=>{const look=()=>{if(!current()||ready())resolve();else setTimeout(look,250);};look();});
-  function valuesHeld(){return options.updatesBlocked()||!!document.querySelector('dialog[open]')||(editing()&&panel.current()?.kind!=='risk')||!!pending.command||options.tickets.pending().length>0||position.updatesBlocked()||risk.unconfirmed();}
+  // What holds new values back from the page, said as when they are shown, or nothing.
+  function heldReason():string|undefined{
+    if(options.updatesBlocked())return 'they are shown once the assistant has finished its work on this page.';
+    if(document.querySelector('dialog[open]'))return 'they are shown once the open dialog is closed.';
+    if(editing()&&panel.current()?.kind!=='risk')return 'they are shown once the edits in the details are saved or given up.';
+    if(pending.command||options.tickets.pending().length>0)return 'they are shown once the trade request whose outcome is unconfirmed is checked.';
+    if(position.updatesBlocked())return 'they are shown once the operation open in the details is finished.';
+    if(risk.unconfirmed())return 'they are shown once the risk request whose outcome is unconfirmed is checked.';
+  }
+  function valuesHeld(){return heldReason()!==undefined;}
   function startUpdates(expected=cachedRead?.version){
     stopUpdates();stopUpdates=()=>{};
     if(!expected||!cachedRead||!holdings||get('futures-page').hidden||options.knowledge()==='live')return;
@@ -1978,16 +2006,31 @@ export function setupFutures(options:{tickets:ProductTickets;api:Api;stream:(bod
     try{await load('directory',false,true,false,undefined,receipt);}
     catch(error){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');options.failed(error);return;}
     // A failed facts read is said by the read itself, beside its Retry; a read the page has since replaced opens nothing.
-    const started=generation,read=await bookedFacts?.catch(()=>undefined);
+    const started=generation,found=await bookedFacts?.catch(()=>undefined);
     if(started!==generation)return;
-    if(!read){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');return;}
-    const rows=read.positions.filter(p=>p.tradeId===receipt.tradeId),shown=panel.current();
+    if(!found){options.notice('The trade was saved. Refresh the Blotter to inspect its position.');return;}
+    const saved=`Trade ${receipt.reference??receipt.tradeId} is saved at revision ${receipt.revision}.`,shown=panel.current();
+    const rows=found.state==='shown'?found.facts.positions.filter(p=>p.tradeId===receipt.tradeId):[];
+    // A binding the receipt names alone is the position it opens; otherwise the trade's only position in the facts.
+    const named=receipt.bindingIds.length===1?rows.find(p=>p.bindingId===receipt.bindingIds[0]):undefined,target=named??(rows.length===1?rows[0]:undefined);
     // Details of an earlier revision of the trade, or of its ticket, show what the booking has replaced.
-    if(rows.length!==1&&shown?.kind==='position'&&shown.tradeId===receipt.tradeId)deskPanel.reset();
-    if(!rows.length){options.notice('The new trade is booked, but this Blotter read does not show it. The books or portfolios selected may leave out its book.');return;}
-    if(view.mode!=='trades'||rows.length>1){options.notice('Trade saved. Select its position binding in the Blotter to inspect it.');return;}
-    const note=revisionNote(rows[0].tradeReference,receipt.revision,rows[0].revision);
-    if(await deskPanel.openBooked(rows[0],'terms')){markKept();if(note)options.notice(note);}
+    if(!target&&shown?.kind==='position'&&shown.tradeId===receipt.tradeId)deskPanel.reset();
+    if(found.state==='outside'){options.notice(`${saved} Its book is not among the books this view selects, so the Blotter does not show it.`);return;}
+    if(found.state==='beyond'){options.notice(`${saved} It is not yet in this view's rows: it appears once the Blotter's values are read.`);return;}
+    const notShown=`${saved} This Blotter read does not show it. The books or portfolios selected may leave out its book.`;
+    if(found.state==='absent'){options.notice(notShown);return;}
+    if(view.mode!=='trades'){options.notice(`${saved} Its terms open from the Individual trades view.`);return;}
+    if(!rows.length){options.notice(notShown);return;}
+    if(!target){options.notice(`${saved} It holds ${rows.length} positions: choose one among its booked rows to open its terms.`);return;}
+    const note=revisionNote(target.tradeReference,receipt.revision,target.revision);
+    if(await deskPanel.openBooked(target,'terms')){markKept();markBookedRows();if(note)options.notice(note);}
+  }
+  // A booked row opens its position's terms from its booked facts, as the person asks, asking first about edits the panel holds.
+  function openBookedRow(fact:PositionFact){asked(async()=>{if(await deskPanel.openBooked(fact,'terms')){markKept();markBookedRows();}});}
+  // The booked row of the position the details show is marked as the open one, as the grid marks its open row.
+  function markBookedRows(){
+    const open=deskPanel.shownBooked(),key=open&&JSON.stringify([open.tradeId,open.bindingId]);
+    for(const row of factsPreview.querySelectorAll<HTMLElement>('tr[data-booked]')){if(row.dataset.position===key)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');}
   }
   // The new trade the panel holds, as the page reports it: of its product, or of none until the person has chosen one.
   function newTradeShown():EntryShown|null{const mode=panel.current();return mode?.kind==='new'?{product:mode.product}:null;}

@@ -279,6 +279,9 @@ positions and native booking operations remain in the common Blotter.
   are for. The valued read replaces rows, totals and header label together. A
   failed valuation keeps the rows saved with `Valuation failed · <code>` and
   Retry; values that arrive while an edit or dialog is open wait, saying why.
+  The trade is followed only into the view's books and through three pages of
+  facts at most; a trade with several positions opens the one chosen from its
+  booked rows. Any other read closes details drawn from booked facts.
 - The first load of a trade view consumes `trading/workspace/stream`. Its
   completed-position count updates progress while valued rows remain private
   until the terminal complete frame and its context are validated. The grid,

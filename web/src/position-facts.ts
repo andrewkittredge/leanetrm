@@ -56,3 +56,28 @@ export function appendPositionFacts(current:PositionFacts,value:unknown,limit:nu
  if(new Set(positions.map(key)).size!==positions.length)throw Error(changed);
  return{...current,positions,nextOffset:next.nextOffset};
 }
+
+/**
+ * Whether a view's book scope selects a book, as the backend's book scope does: no books chosen selects every book, no portfolios every
+ * portfolio, and a book must pass both. A book the directory does not list for this reader is not selected.
+ */
+export function bookSelected(books:readonly {id:string;portfolio_id:string}[],bookId:string,scope:{bookIds:readonly string[];portfolioIds:readonly string[]}){
+ const book=books.find(b=>b.id===bookId);
+ return !!book&&(!scope.bookIds.length||scope.bookIds.includes(book.id))&&(!scope.portfolioIds.length||scope.portfolioIds.includes(book.portfolio_id));
+}
+
+/** How a read that follows a booking found the booked trade in its facts (D509). */
+export type BookedFacts={state:'shown'|'beyond'|'absent';facts:PositionFacts};
+/**
+ * The facts of a read that follows a booking: further pages after the first while they do not hold the trade, `pages` pages in all at
+ * most, read in the facts' order of trade reference. Facts that hold the trade are `shown` whole. Otherwise only the first page is kept, as
+ * any first read keeps it (D479): `absent` when the selection ended without the trade, `beyond` when the trade may sort past the pages read.
+ */
+export async function followBookedFacts(first:PositionFacts,tradeId:string,pages:number,limit:number,next:(offset:number)=>Promise<unknown>):Promise<BookedFacts>{
+ let facts=first;
+ const holds=()=>facts.positions.some(p=>p.tradeId===tradeId);
+ for(let read=1;!holds()&&facts.nextOffset!==null&&read<pages;read++)facts=appendPositionFacts(facts,await next(facts.nextOffset),limit);
+ if(holds())return {state:'shown',facts};
+ const state=facts.nextOffset===null?'absent':'beyond';
+ return {state,facts:{...facts,positions:facts.positions.slice(0,limit),nextOffset:facts.total>limit?limit:null}};
+}

@@ -1,14 +1,26 @@
 // What a booking that gives the page back before its values shows (D509): the probe that holds or fails the valued Blotter read the
-// booking starts, and the checks of the pending state the page is given back in.
+// booking starts, the checks of the pending state the page is given back in, and a session that books PPAs for those checks.
+import {openPpaBookings,startNewTrade} from './new-trade.mjs';
+import {ppaCaptureScript,ppaTicket} from './ppa-ticket.mjs';
 
-// Holds (__holdWorkspace) or fails once (__failWorkspace) the next valued Blotter read, and records each request path and long task.
+// Holds (__holdWorkspace, one read each time it is set) or fails once (__failWorkspace) the next valued Blotter read, and records each
+// request path and long task. Held reads are released oldest first (__releaseWorkspace) and counted once their replies are in
+// (__heldSettled). With __factsPage set, each page of booked facts holds at most that many rows, as a smaller page would.
 export const releaseProbeScript=`(()=>{if(window.__releaseProbe)return;window.__releaseProbe=true;window.__releaseRequests=[];window.__longTasks=[];
+ const held=[];window.__heldSettled=0;
  window.fetch=window.__workspaceProbe(window.fetch,async(path,init,send)=>{
   const route=String(path).replace(/^.*?\\/api\\//,'');window.__releaseRequests.push(route);
-  if(route==='trading/workspace'&&window.__holdWorkspace){window.__holdWorkspace=false;await new Promise(resolve=>{window.__releaseWorkspace=()=>{window.__releaseWorkspace=undefined;resolve();};});}
+  if(route==='trading/workspace'&&window.__holdWorkspace){
+   window.__holdWorkspace=false;await new Promise(resolve=>{held.push(resolve);window.__releaseWorkspace=()=>{held.shift()();if(!held.length)window.__releaseWorkspace=undefined;};});
+   try{return await send(path,init);}finally{window.__heldSettled++;}
+  }
   if(route==='trading/workspace'&&window.__failWorkspace){window.__failWorkspace=false;return new Response(JSON.stringify({code:'synthetic_valuation_unavailable',message:'Synthetic valuation unavailable'}),{status:422,headers:{'Content-Type':'application/json'}});}
   const response=await send(path,init);
-  if(route==='trading/positions'&&response.ok)window.__factsKnownAt=(await response.clone().json()).context.knownAt;
+  if(route==='trading/positions'&&response.ok){
+   const page=await response.clone().json();window.__factsKnownAt=page.context.knownAt;
+   if(window.__factsPage){const offset=JSON.parse(init.body).offset,positions=page.positions.slice(0,window.__factsPage);
+    return new Response(JSON.stringify({...page,positions,nextOffset:offset+positions.length<page.total?offset+positions.length:null}),{status:200,headers:{'Content-Type':'application/json'}});}
+  }
   return response;
  });
  new PerformanceObserver(list=>{for(const entry of list.getEntries())window.__longTasks.push(Math.round(entry.duration));}).observe({entryTypes:['longtask']});
@@ -53,3 +65,38 @@ export async function checkSwapped({check}){
   "document.querySelector('#blotter-facts-preview').hidden&&!document.querySelector('#desk-positions').hidden&&document.querySelector('#desk-stale-note').hidden&&document.querySelectorAll('#blotter-strip [data-stale]').length===0&&document.querySelector('#futures-page').dataset.pricingState==='complete'&&!document.querySelector('#position-details [data-pending]')&&!document.querySelector('#position-details .side-panel-meta')?.textContent.startsWith('Saved')",
   "({header:document.querySelector('#header-calculation-time').textContent,preview:document.querySelector('#blotter-facts-preview').hidden,meta:document.querySelector('#position-details .side-panel-meta')?.textContent})");
 }
+
+/**
+ * A browser session that books synthetic physical PPAs from the Blotter's panel. While a booking's values are held the page is idle as
+ * a person sees it, not busy though its Blotter is still valuing: `relaxed` waits for that. `book` fills and books a PPA, holding its
+ * valued read unless asked not to, and resolves once the page is given back; `settle` releases the oldest held read and waits for its
+ * reply to be in.
+ */
+export async function bookingSession(a){
+ const {command,evaluate,wait,persona,set,click,idle,url,fixture}=a;
+ const notBusy="document.body.getAttribute('aria-busy')==='false'";
+ const relaxed={...a,wait:(expression,ms)=>wait(expression.split(idle).join(notBusy),ms),
+  click:async(selector,ms)=>{await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait(notBusy,ms);}};
+ await command('Runtime.enable');await command('Page.enable');await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+ await command('Page.navigate',{url:url+'/'});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);await persona('trader');
+ await click('#profile-open');await set('#zone','America/New_York');await click('#preferences-form button[type=submit]');
+ await evaluate(ppaCaptureScript);await evaluate(releaseProbeScript);
+ async function book(reason,{hold=true,pending=false}={}){
+  // A booking made while another's values are pending opens New trade from the Blotter on screen, which keeps that read.
+  const driver=pending?relaxed:a,ticket=ppaTicket(driver);
+  if(pending){await startNewTrade(driver);await driver.click('#new-trade-ppa');await driver.wait("document.querySelector('#page-title').textContent==='New PPA'&&"+notBusy);}
+  else await openPpaBookings(driver);
+  await ticket.chooseFrame(fixture.baseFrameAt);await ticket.terms('fixed_physical');
+  await set('#ppa-reason',reason);await driver.click('#ppa-confirm');
+  await evaluate(`window.__savedBefore=window.ppaSavedTrade;window.__submittedAt=window.__releaseRequests.length;window.__holdWorkspace=${hold};document.querySelector('#ppa-submit').click()`);
+  await wait(`${notBusy}&&window.ppaSavedTrade!==window.__savedBefore${hold?"&&typeof window.__releaseWorkspace==='function'":''}`,60000);
+  return evaluate('window.ppaSavedTrade');
+ }
+ async function settle(){const before=await evaluate('window.__heldSettled');await evaluate('window.__releaseWorkspace()');await wait(`window.__heldSettled>${before}`);
+  await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');}
+ // Requests of a route since the last booking was submitted.
+ const since=route=>`window.__releaseRequests.slice(window.__submittedAt).filter(r=>r===${JSON.stringify(route)}).length`;
+ return {notBusy,relaxed,book,settle,since};
+}
+// No details or row the page shows is drawn from booked facts any more: nothing in them says it is pending.
+export const noPendingDetails="!document.querySelector('#position-details [data-pending]')&&!document.querySelector('#position-details .side-panel-meta')?.textContent.startsWith('Saved')&&!document.querySelector('#blotter-facts-preview tr[data-booked]')";

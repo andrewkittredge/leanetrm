@@ -1,0 +1,59 @@
+import {bookingSession,checkSwapped,headerCutoff,noPendingDetails} from './booking-release.mjs';
+
+// Where a booking's trade is followed (D509): not past the Blotter left mid-valuation, nor into a pivot's rows or a book the view leaves
+// out, and through a bounded number of pages of booked facts.
+export async function run(a){
+ const {evaluate,wait,check,click,set,idle}=a;
+ const {book,settle,since,notBusy}=await bookingSession(a);
+ const notice=text=>`document.querySelector('#notice').textContent.includes(${JSON.stringify(text)})`;
+ const valued=id=>`window.ppaShared.some(h=>h.tradeId===${JSON.stringify(id)})`;
+
+ // Left and opened again while its values are held: the Blotter is read afresh, and the values arriving late replace nothing.
+ const left=await book('Synthetic follow booking F');
+ await evaluate("document.querySelector('#nav-market').click()");await wait(`!document.querySelector('#market-page').hidden&&${notBusy}`);
+ await evaluate("document.querySelector('#nav-futures').click()");await wait(idle,60000);
+ const context=await evaluate("document.querySelector('#futures-page').dataset.pricingContext");
+ await check('a Blotter left and opened again while a booking is valuing is read afresh, with nothing drawn from booked facts',
+  `${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingState==='complete'&&${valued(left)}`);
+ await settle();
+ await check('the left read\'s values, arriving later, replace nothing',`${noPendingDetails}&&document.querySelector('#futures-page').dataset.pricingContext===${JSON.stringify(context)}`);
+
+ // A pivot keeps its previous totals while a booking is valued, labelled with their cutoff, and draws no booked rows.
+ await click('#blotter-pivot>summary');await set('#blotter-mode','pivot');await click('#blotter-dimensions input[value="book"]');await click('#blotter-measures input[value="tradeCount"]');
+ await click('#blotter-apply');await wait("document.querySelector('#blotter-table-title').textContent.startsWith('Pivot')&&"+idle);
+ const prior=await evaluate(headerCutoff);
+ await book('Synthetic follow booking G');
+ await check('a pivot\'s previous totals stay labelled with their knowledge cutoff, with no booked rows, while a booking is valued',
+  `document.querySelector('#blotter-facts-preview').hidden&&!document.querySelector('#desk-positions').hidden&&${headerCutoff}.exact===${JSON.stringify(prior.exact)}&&document.querySelector('#desk-stale-note').textContent.startsWith('Totals at the previous knowledge cutoff, '+${JSON.stringify(prior.label)}+' · ')&&${notice('Its terms open from the Individual trades view.')}`,
+  "({header:document.querySelector('#header-calculation-time').textContent,note:document.querySelector('#desk-stale-note').textContent,notice:document.querySelector('#notice').textContent})");
+ await settle();await wait(idle,60000);
+ await check('the pivot\'s new totals replace the labelled ones',"document.querySelector('#desk-stale-note').hidden&&document.querySelector('#futures-page').dataset.pricingState==='complete'");
+ await set('#blotter-mode','trades');await click('#blotter-apply');await wait("document.querySelector('#blotter-table-title').textContent.startsWith('Positions')&&"+idle);
+
+ // A trade booked into a book the view leaves out is not followed: the page is given back saying why, without paging the facts.
+ await click('#blotter-scope>summary');await click('#blotter-books-picker>summary');
+ const other=await evaluate("[...document.querySelectorAll('#blotter-books-picker input[type=checkbox]')].map(n=>n.value).find(v=>v!=='d1000000-0000-0000-0000-000000000002')");
+ await click(`#blotter-books-picker input[type=checkbox][value="${other}"]`);await click('#blotter-scope-apply');await wait(idle);
+ await book('Synthetic follow booking H',{hold:false});
+ await check('a booking into a book the view leaves out is said so, and its trade is not followed through the facts',
+  `${notice('Its book is not among the books this view selects')}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}<=1`,
+  "({notice:document.querySelector('#notice').textContent,positions:window.__releaseRequests.slice(window.__submittedAt)})");
+ await wait(idle,60000);
+ await click('#blotter-scope>summary');await click('#blotter-books-picker>summary');await click(`#blotter-books-picker input[type=checkbox][value="${other}"]`);await click('#blotter-scope-apply');await wait(idle);
+
+ // Facts read in pages: a booked trade, last in reference order, is followed through three pages at most.
+ const bindings=await evaluate("parseInt(document.querySelector('#futures-summary').textContent)");
+ await evaluate(`window.__factsPage=${Math.max(1,Math.floor(bindings/4))}`);
+ await book('Synthetic follow booking I',{hold:false});
+ await check('a booked trade past three pages of facts is not followed further: the page is given back saying it appears with the values',
+  `${notice("It is not yet in this view's rows")}&&!document.querySelector('#blotter-facts-preview tr[data-booked]')&&${since('trading/positions')}===3`,
+  "({notice:document.querySelector('#notice').textContent,positions:window.__releaseRequests.slice(window.__submittedAt)})");
+ await wait(idle,60000);
+ await evaluate(`window.__factsPage=${Math.ceil((bindings+2)/3)}`);
+ await book('Synthetic follow booking J');
+ await check('a booked trade within three pages of facts is followed to its page and opens from its booked row',
+  `[...document.querySelectorAll('#blotter-facts-preview tr[data-booked]')].length===1&&${since('trading/positions')}===3&&document.querySelector('#position-details .side-panel-meta')?.textContent.startsWith('Saved · revision 1')`,
+  "({positions:window.__releaseRequests.slice(window.__submittedAt),rows:document.querySelectorAll('#blotter-facts-preview tbody tr').length})");
+ await evaluate('window.__factsPage=0');await settle();await wait(idle,60000);await checkSwapped({check});
+ await check('no uncaught browser errors',JSON.stringify(a.errors)+'.length===0');
+}

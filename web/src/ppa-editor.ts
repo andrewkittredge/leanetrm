@@ -18,13 +18,18 @@ import {refusalParts} from './request-refusal.js';
 
 type Api=<T>(path:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Options={api:Api;act:(work:()=>Promise<void>)=>Promise<void>;busy:()=>boolean;zone:()=>string;actor:()=>string;can:(permission:string)=>boolean;historical:()=>boolean;onBooked?:(receipt:PpaReceipt)=>Promise<boolean>};
-/** A durable PPA write: the trade it saved and that trade's revision. */
-export type PpaReceipt={tradeId:string;revision:number};
-// Only a reply naming the trade and its revision is a durable receipt; any other keeps the retained request for its status check.
-function durableReceipt(value:{tradeId?:unknown;revision?:unknown}|null|undefined):PpaReceipt{
- if(typeof value?.tradeId!=='string'||!value.tradeId||typeof value.revision!=='number'||!Number.isInteger(value.revision)||value.revision<1)
+/** A durable PPA write: the trade it saved, that trade's revision and book, its reference, and the bindings the revision holds. */
+export type PpaReceipt={tradeId:string;revision:number;bookId:string;reference:string|null;bindingIds:string[]};
+type Reply={tradeId?:unknown;revision?:unknown;bookId?:unknown;tradeReference?:unknown;bindings?:unknown};
+// Only a reply naming the trade, its revision, its book and the revision's bindings is a durable receipt; any other keeps the retained
+// request for its status check.
+function durableReceipt(value:Reply|null|undefined):PpaReceipt{
+ const bindings=Array.isArray(value?.bindings)?(value.bindings as {bindingId?:unknown}[]).map(b=>b?.bindingId):undefined;
+ if(typeof value?.tradeId!=='string'||!value.tradeId||typeof value.revision!=='number'||!Number.isInteger(value.revision)||value.revision<1||
+  typeof value.bookId!=='string'||!value.bookId||(value.tradeReference!==null&&typeof value.tradeReference!=='string')||
+  !bindings||bindings.some(id=>typeof id!=='string'||!id))
   throw Object.assign(Error('We could not confirm the saved trade. Check its status before booking again.'),{code:'response_unknown'});
- return {tradeId:value.tradeId,revision:value.revision};
+ return {tradeId:value.tradeId,revision:value.revision,bookId:value.bookId,reference:value.tradeReference??null,bindingIds:bindings as string[]};
 }
 export function setupPpa(options:Options){
  const root=document.getElementById('ppa-page')!;
@@ -76,8 +81,8 @@ export function setupPpa(options:Options){
  let directoryOffset=0,directoryTotal=0;
  // The book whose PPA trades the list shows, once loaded.
  let listed:string|undefined;
- // Whether a trade was saved since the catalog's cutoff was read (D509).
- let stale=false;
+ // Whether a trade was saved since the catalog's cutoff was read (D509), and whether the person chose the cutoff the page reads at.
+ let stale=false,cutoffChosen=false;
  const commands=new Map<string,ReviewedPpaCommand>();
  const command=()=>{const key=options.actor();let p=commands.get(key);if(!p){p=new ReviewedPpaCommand(sessionStorage,'openetrm.ppa.request.'+key);commands.set(key,p);}return p;};
  const show=(id:string,on:boolean)=>get(id).hidden=!on;
@@ -108,7 +113,7 @@ export function setupPpa(options:Options){
  const pin=()=>{if(!catalog)throw Error('Choose authorized market inputs.');return{snapshotId:value('ppa-frame'),definitionRevisionId:catalog.definitions.revisionId,referenceCatalogId:catalog.reference.catalogId,referenceRevisionId:catalog.reference.revisionId};};
  async function load(at?:string){reset();if(options.historical())throw Error('Return to working data to use PPA operations. Choose Known at here for certified historical inspection.');const g=generation;const result=await options.api<Frame[]>('ppa/frames');if(g!==generation)return false;frames=result;choose('ppa-frame',frames.map(f=>({value:f.id,label:`${displayName(f.name)} · ${displayInstant(f.at,options.zone())}${f.ppaBundle?' · retained bundle':''}`})),at===undefined?latestFrame(frames):frameAt(frames,at));sync();if(field('ppa-frame').value)return loadCatalog();get('ppa-pins').textContent='Choose the exact PPA market frame to continue.';return true;}
 
- async function loadCatalog(){const frame=value('ppa-frame'),available=frames,requested=inspectOnSelect;reset();inspectOnSelect=requested;frames=available;choose('ppa-frame',frames.map(f=>({value:f.id,label:`${displayName(f.name)} · ${displayInstant(f.at,options.zone())}${f.ppaBundle?' · retained bundle':''}`})),frame);const g=generation;const result=await options.api<Catalog>('ppa/catalog',{snapshotId:frame});if(g!==generation)return false;catalog=result;known.set(result.knownAt);stale=false;populate();get('ppa-pins').textContent=`Market and reference versions are fixed to the selected close. Limit: ${result.limits.requestRows.toLocaleString()} schedule rows per calculation.`;sync();if(inspectOnSelect)await inspectTrade(inspectOnSelect);else if(root.classList.contains('embedded-trade')&&!root.classList.contains('inspect-trade')&&!command().command?.uncertain)openNew();return true;}
+ async function loadCatalog(){const frame=value('ppa-frame'),available=frames,requested=inspectOnSelect;reset();inspectOnSelect=requested;frames=available;choose('ppa-frame',frames.map(f=>({value:f.id,label:`${displayName(f.name)} · ${displayInstant(f.at,options.zone())}${f.ppaBundle?' · retained bundle':''}`})),frame);const g=generation;const result=await options.api<Catalog>('ppa/catalog',{snapshotId:frame});if(g!==generation)return false;catalog=result;known.set(result.knownAt);stale=cutoffChosen=false;populate();get('ppa-pins').textContent=`Market and reference versions are fixed to the selected close. Limit: ${result.limits.requestRows.toLocaleString()} schedule rows per calculation.`;sync();if(inspectOnSelect)await inspectTrade(inspectOnSelect);else if(root.classList.contains('embedded-trade')&&!root.classList.contains('inspect-trade')&&!command().command?.uncertain)openNew();return true;}
  function changedKnowledge(){invalidate();detail=undefined;listed=undefined;get('ppa-blotter').replaceChildren();get('ppa-directory-note').textContent='';directoryOffset=0;directoryTotal=0;for(const id of ['ppa-bindings','ppa-history','ppa-retained-terms','ppa-trade-title','ppa-termination-review'])get(id).replaceChildren();show('ppa-inspection',false);show('ppa-termination',false);if(amending){amending=false;amendTerms=undefined;show('ppa-ticket',false);}sync();}
 
  function populate(){if(!catalog)return;const c=catalog;choose('ppa-book-filter',c.books.map(b=>({value:b.id,label:`${displayName(b.portfolio)} · ${displayName(b.name)}`})),field('ppa-book-filter').value);choose('ppa-book',c.books.map(b=>({value:b.id,label:`${displayName(b.portfolio)} · ${displayName(b.name)}`})),field('ppa-book').value);
@@ -204,13 +209,13 @@ export function setupPpa(options:Options){
   field('ppa-stage').value=q.stage??'';field('ppa-profile-capacity').value=q.capacity??'';field('ppa-profile-energy').value=q.energy??'';field('ppa-hours').value=q.hours?.membership??'';const retainedTou=q.hours?.touProduct?JSON.stringify([q.hours.touProduct,q.hours.touVersion]):'';const tou=field('ppa-tou') as HTMLSelectElement;if(retainedTou&&!Array.from(tou.options).some(o=>o.value===retainedTou)){const retained=new Option('Retained TOU binding',retainedTou);retained.disabled=true;tou.append(retained);}tou.value=retainedTou;coverageFrom.set(b.coverage_from);coverageTo.set(b.coverage_to);field('ppa-reason').value='';field('ppa-memo').value='';quantityControls();get('ppa-mode').textContent='Amend forward coverage';get('ppa-submit').textContent='Submit amendment';get('ppa-preview-scope').textContent='Replacement coverage only; earlier bindings retain their original payments and holdings. Coverage from is the amendment boundary. Coverage to may move later, within the delivery term entered here; an earlier end is a termination.';show('ppa-ticket',true);sync();edited=false;
  }
  function pendingView(){const c=command().command;show('ppa-pending',!!c?.uncertain);get('ppa-pending-body').textContent=c?.uncertain?evidenceText(c,{exactValues:true}):'';}
- async function send(){const holder=command(),c=holder.command;if(!c)throw Error('Review and confirm a request first.');const prior=holder.sending();pendingView();let receipt:PpaReceipt;try{receipt=durableReceipt(await options.api<{tradeId?:unknown;revision?:unknown}>(c.path,{...c.body,operationId:c.operationId}));holder.complete();pendingView();}catch(e){holder.failed((e as {code?:string}).code,prior);pendingView();throw e;}await saved(receipt,`Saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}
+ async function send(){const holder=command(),c=holder.command;if(!c)throw Error('Review and confirm a request first.');const prior=holder.sending();pendingView();let receipt:PpaReceipt;try{receipt=durableReceipt(await options.api<Reply>(c.path,{...c.body,operationId:c.operationId}));holder.complete();pendingView();}catch(e){holder.failed((e as {code?:string}).code,prior);pendingView();throw e;}await saved(receipt,`Saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}
  // A saved trade leaves this page's catalog at a cutoff before it, so the page is stale until it reads the catalog again. When the Blotter
  // takes the trade over it shows it at once, and this page reads nothing the Blotter would hide; otherwise the page inspects it (D509).
- async function saved(receipt:PpaReceipt,note:string){show('ppa-ticket',false);show('ppa-termination',false);get('ppa-directory-note').textContent=note;stale=true;if(await options.onBooked?.(receipt)){changedKnowledge();get('ppa-directory-note').textContent=note;return;}if(catalog)await inspectTrade(receipt.tradeId);}
+ async function saved(receipt:PpaReceipt,note:string){show('ppa-ticket',false);show('ppa-termination',false);get('ppa-directory-note').textContent=note;stale=!cutoffChosen;if(await options.onBooked?.(receipt)){changedKnowledge();get('ppa-directory-note').textContent=note;return;}if(catalog)await inspectTrade(receipt.tradeId);}
  // Reads made at this page's cutoff first read the catalog again while the page is stale, so its directory never leaves out a saved trade.
  // Answers whether the read may go on: a page that changed meanwhile stays stale, and the read that asked stops.
- async function fresh(){if(!stale)return true;const g=generation,c=await options.api<Catalog>('ppa/catalog',{snapshotId:pin().snapshotId});if(g!==generation)return false;changedKnowledge();known.set(c.knownAt);stale=false;return true;}
+ async function fresh(){if(!stale)return true;const g=generation,c=await options.api<Catalog>('ppa/catalog',{snapshotId:pin().snapshotId});if(g!==generation)return false;changedKnowledge();known.set(c.knownAt);stale=cutoffChosen=false;return true;}
  async function submit(){if(draftOnly)throw Error('This is an unbooked pricing draft. Open a new PPA to book.');if(!reviewed||!get<HTMLInputElement>('ppa-confirm').checked)throw Error('Validate and preview the current terms, then confirm them.');const entity=amending?null:JSON.parse(value('ppa-entity')),party=amending?null:JSON.parse(value('ppa-counterparty'));const r=reviewed;
   command().review(amending?'ppa/amend':'ppa/book',{snapshotId:pin().snapshotId,tradeId:amending?detail!.tradeId:null,expectedRevision:amending?detail!.head.revision:null,bookId:value('ppa-book'),boundaryAt:amending?r.coverageFrom:null,coverageFrom:r.coverageFrom,coverageTo:r.coverageTo,quantity:r.quantity,reason:value('ppa-reason'),memo:field('ppa-memo').value,booking:amending?null:{legalEntityId:entity[0],legalEntityRevision:entity[1],counterpartyId:party[0],counterpartyRevision:party[1]},terms:r.terms});await send();
  }
@@ -231,9 +236,10 @@ export function setupPpa(options:Options){
  field('ppa-currency').addEventListener('change',()=>{for(const component of components)component.currencyChanged(field('ppa-currency').value);invalidate();});
  field('ppa-pending-actuals').onchange=()=>{invalidate();clearDirectory();};
  field('ppa-book-filter').onchange=()=>{invalidate();clearDirectory();};
- field('ppa-frame').onchange=()=>act(async()=>{await loadCatalog();});get('ppa-latest').onclick=()=>act(async()=>{const c=await options.api<Catalog>('ppa/catalog',{snapshotId:pin().snapshotId});changedKnowledge();known.set(c.knownAt);stale=false;});
- // A cutoff the person chooses is theirs: it is never replaced by a fresh catalog's.
- const chosenKnowledge=()=>{stale=false;changedKnowledge();};field('ppa-known').addEventListener('input',chosenKnowledge);get('ppa-known').nextElementSibling?.addEventListener('change',chosenKnowledge);
+ field('ppa-frame').onchange=()=>act(async()=>{await loadCatalog();});get('ppa-latest').onclick=()=>act(async()=>{const c=await options.api<Catalog>('ppa/catalog',{snapshotId:pin().snapshotId});changedKnowledge();known.set(c.knownAt);stale=cutoffChosen=false;});
+ // A cutoff the person chooses is theirs: it is never replaced by a fresh catalog's. A trade saved while the page reads at it is left
+ // out by that cutoff, as a historical read should leave it out; only a page at the catalog's own cutoff becomes stale.
+ const chosenKnowledge=()=>{stale=false;cutoffChosen=true;changedKnowledge();};field('ppa-known').addEventListener('input',chosenKnowledge);get('ppa-known').nextElementSibling?.addEventListener('change',chosenKnowledge);
  get('ppa-draft').onclick=()=>act(async()=>openNew(true));get('ppa-price-draft').onclick=()=>act(priceDraft);get('ppa-new').onclick=()=>act(async()=>openNew());field('ppa-composition').onchange=()=>{invalidate();renderComponents();};for(const id of ['ppa-quantity-kind','ppa-hours','ppa-assets','ppa-sources'])field(id).addEventListener('change',quantityControls);
 
  get('ppa-form').addEventListener('input',e=>{edited=true;if(['ppa-confirm','ppa-reason','ppa-memo'].includes((e.target as HTMLElement).id)){sync();return;}invalidate();});get<HTMLFormElement>('ppa-form').onsubmit=e=>e.preventDefault();get('ppa-cancel').onclick=()=>{if(!command().command?.uncertain){invalidate();show('ppa-ticket',false);}};
@@ -244,7 +250,7 @@ export function setupPpa(options:Options){
  function changedTermination(){generation++;command().invalidate();get<HTMLInputElement>('ppa-termination-confirm').checked=false;get('ppa-termination-review').textContent='';sync();}
  for(const id of ['ppa-termination-at','ppa-termination-reason'])field(id).addEventListener('input',changedTermination);
  get('ppa-termination-at').nextElementSibling?.addEventListener('change',changedTermination);
- get('ppa-retry').onclick=()=>act(send);get('ppa-status').onclick=()=>act(async()=>{const c=command().command;if(!c)throw Error('No retained request.');const result=await options.api<{status?:string;tradeId?:string;revision?:number}>('ppa/status',{operationId:c.operationId});get('ppa-pending-body').textContent=evidenceText({request:c,status:result},{exactValues:true});if(result.tradeId){const receipt=durableReceipt(result);command().complete();pendingView();await saved(receipt,`Confirmed saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}});
+ get('ppa-retry').onclick=()=>act(send);get('ppa-status').onclick=()=>act(async()=>{const c=command().command;if(!c)throw Error('No retained request.');const result=await options.api<Reply&{status?:string}>('ppa/status',{operationId:c.operationId});get('ppa-pending-body').textContent=evidenceText({request:c,status:result},{exactValues:true});if(result.tradeId){const receipt=durableReceipt(result);command().complete();pendingView();await saved(receipt,`Confirmed saved trade ${receipt.tradeId} · revision ${receipt.revision}.`);}});
  // What the page shows, as the assistant reads it: the inspected trade's revision, else the listed book's PPA trades.
  const shown=()=>({trade:detail&&!get('ppa-inspection').hidden?{tradeId:detail.tradeId,revision:detail.head.revision}:null,book:listed??null});
  refresh();return{load,reset,refresh,sync,shown,pending:()=>!!command().command?.uncertain,

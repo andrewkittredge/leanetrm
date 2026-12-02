@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
+import {bookSelected,followBookedFacts,readPositionFacts,readPositionFactsPage,requirePricedFacts} from '../dist/position-facts.js';
 
 const context={contextId:'synthetic-context-1',effectiveOn:'2031-11-01',knownAt:'2031-11-01T12:00:00Z'};
 const fact=(bindingId,revision=1)=>({tradeId:'synthetic-trade',bindingId,revision,tradeReference:'Synthetic trade',bookId:'synthetic-book',book:'Synthetic book',
@@ -70,4 +70,38 @@ test('additional booked fact pages preserve one exact context and reject overlap
 test('custody keeps its retained subtype and custody quantity in mixed fact pages',()=>{
  const custody={...fact('custody-agreement'),instrumentType:'physical_gas_park_custody',bookedQuantity:'720',bookedUnit:'MMBtu'};
  assert.deepEqual(readPositionFacts(page([custody],1,null),1).positions,[custody]);
+});
+
+// D509: a read that follows a booking reads at most a bounded number of pages for its trade, and never keeps the selection whole.
+const traded=(trade,binding)=>({...fact(binding),tradeId:trade});
+const pages=(total,size,trade,at)=>Array.from({length:Math.ceil(total/size)},(_,p)=>{
+ const positions=Array.from({length:Math.min(size,total-p*size)},(_,i)=>p*size+i===at?traded(trade,'booked'):traded('other-'+(p*size+i),'binding-'+(p*size+i)));
+ return page(positions,total,(p+1)*size<total?(p+1)*size:null);});
+async function follow(total,at,limit=2,most=3){
+ const all=pages(total,limit,'booked-trade',at),asked=[];
+ const result=await followBookedFacts(readPositionFacts(all[0],limit),'booked-trade',most,limit,async offset=>{asked.push(offset);return all[offset/limit];});
+ return {...result,asked};
+}
+test('a booked trade on a later page is followed until its page, and no further',async()=>{
+ const found=await follow(10,3);
+ assert.equal(found.state,'shown');assert.deepEqual(found.asked,[2]);
+ assert.deepEqual(found.facts.positions.map(p=>p.tradeId).slice(-2),['other-2','booked-trade']);assert.equal(found.facts.nextOffset,4);
+});
+test('a booked trade past the bounded pages is not followed further, and only the first page is kept',async()=>{
+ const beyond=await follow(10,8);
+ assert.equal(beyond.state,'beyond');assert.deepEqual(beyond.asked,[2,4],'three pages in all, the first included');
+ assert.deepEqual(beyond.facts.positions.map(p=>p.tradeId),['other-0','other-1']);assert.equal(beyond.facts.nextOffset,2);assert.equal(beyond.facts.total,10);
+});
+test('a selection that ends without the booked trade says so, keeping the first page',async()=>{
+ const absent=await follow(4,99);
+ assert.equal(absent.state,'absent');assert.deepEqual(absent.asked,[2]);
+ assert.deepEqual(absent.facts.positions.map(p=>p.tradeId),['other-0','other-1']);assert.equal(absent.facts.nextOffset,2);
+});
+test('a booking is followed only into a book the view selects',()=>{
+ const books=[{id:'book-a',portfolio_id:'portfolio-1'},{id:'book-b',portfolio_id:'portfolio-2'}];
+ assert.equal(bookSelected(books,'book-a',{bookIds:[],portfolioIds:[]}),true,'no scope chosen selects every book');
+ assert.equal(bookSelected(books,'book-a',{bookIds:['book-b'],portfolioIds:[]}),false);
+ assert.equal(bookSelected(books,'book-a',{bookIds:[],portfolioIds:['portfolio-2']}),false);
+ assert.equal(bookSelected(books,'book-b',{bookIds:['book-b'],portfolioIds:['portfolio-2']}),true);
+ assert.equal(bookSelected(books,'book-c',{bookIds:[],portfolioIds:[]}),false,'a book this reader is not listed is not selected');
 });
