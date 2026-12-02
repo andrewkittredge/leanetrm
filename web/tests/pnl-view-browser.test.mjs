@@ -39,7 +39,7 @@ const setup=`(async()=>{window.calls=[];window.actor='risk';window.failSave=fals
    clocks:[{code:'UTC',kind:'fixed_offset',fixedOffsetSeconds:0,ianaZone:null,tzdbVersion:null}]};
   if(path==='portfolio/pnl/run')return {report,...capture};if(path==='portfolio/pnl/saved')return saved;if(path.startsWith('portfolio/pnl/saved/'))return stored;
   if(path==='amounts/display'&&display)return body.map(display);
-  if(path==='time/inspect')return {candidates:[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
+  if(path==='time/inspect')return {candidates:window.timeCandidates??[{instant:body.localTime+(body.localTime.length===16?':00Z':'Z'),offset:'+00:00'}]};
   if(path==='portfolio/pnl/save'){if(failSave)throw typeof failSave==='string'?Object.assign(Error('refused'),{code:failSave}):Error('connection lost');return {report,name:body.name,resultHash:'hash'};}throw Error(path);};
  window.options={api,act:f=>{window.lastWork=f().catch(e=>errors.push(e.message));return lastWork;},busy:()=>false,canRun:()=>true,identity:()=>actor,zone:()=>'UTC',convention:()=>convention,frames:()=>frames,selected:()=>selectedFrame,
   scope:()=>({bookIds:['book'],portfolioIds:[],tradeIds:null}),knownAt:()=>'2026-11-01T00:00:07.1234567Z',instant:x=>x,changed(){}};
@@ -54,6 +54,49 @@ const setup=`(async()=>{window.calls=[];window.actor='risk';window.failSave=fals
  window.run=async()=>{field('Prior date').value='opening';field('Current date').value='closing';button('Run P&L').click();await lastWork;};})()`;
 const page=body=>withBrowserPage('<div id="host"></div>',body);
 
+test('fee reconciliation shows unpaid, paid, revisions and incomplete assessments separately from gross P&L',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ await evaluate(`report.commissions={openingComplete:true,closingComplete:false,openingAssessments:[],closingAssessments:[{tradeId:'TR-2',bookId:'book',revision:2,state:{kind:'clearing_commission',status:'unassessed',reason:'no_schedule_row'}}],
+  rows:[{bookId:'book',currency:money(0).currency,openingUnpaid:money(-7),restatedOpeningUnpaid:money(-6),priorKnowledgeAdjustment:money(1),periodDeterminations:money(-12),periodReversals:money(10),periodPayments:money(-2),closingUnpaid:money(-6),openingPaid:money(-3),restatedOpeningPaid:money(-4),closingPaid:money(-6)}]};run()`);
+ assert.match(await evaluate("document.querySelector('.pnl-commissions').textContent"),/Unpaid and paid fees/);
+ assert.match(await evaluate("document.querySelector('.pnl-commissions').textContent"),/Unassessed/);
+ assert.deepEqual(await evaluate("rows('.pnl-commissions tbody tr').slice(0,1)"),[['Gas options','USD','-7','1','-12','10','-2','-6','-3','-6']]);
+ assert.equal(await evaluate("document.querySelector('.pnl-hero .pnl-money').textContent"),'10');
+}));
+test('a fee-only scope remains reportable with no fabricated gross holding',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ await evaluate(`report.totals=[];report.positions=[];report.commissions={openingComplete:true,closingComplete:false,openingAssessments:[],closingAssessments:[],rows:[]};run()`);
+ assert.deepEqual(await evaluate('errors'),[]);
+ assert.match(await evaluate("document.querySelector('#host').textContent"),/No gross holdings or cash/);
+ assert.ok(await evaluate("document.querySelector('.pnl-commissions')!==null"));
+ assert.ok(await evaluate("!!button('Save report')"));
+}));
+
+test('changing a repeated-time offset invalidates the displayed result and its save artifact',browser,()=>page(async evaluate=>{
+ for(const label of ['Known as of · UTC','Prior known as of · UTC']){
+  await evaluate(setup);
+  await evaluate(`window.timeCandidates=[{instant:'2026-10-25T00:30:09Z',offset:'+01:00'},{instant:'2026-10-25T01:30:09Z',offset:'+00:00'}];
+   ${label.startsWith('Prior')?"pick('Knowledge view','original_endpoints_v1');":''}
+   field(${JSON.stringify(label)}).value='2026-10-25T01:30:09';field(${JSON.stringify(label)}).dispatchEvent(new Event('input'));run()`);
+  await evaluate(`window.offset=field(${JSON.stringify(label)}).parentElement.querySelector('select');offset.value='2026-10-25T00:30:09Z';offset.dispatchEvent(new Event('change',{bubbles:true}));errors.length=0;run()`);
+  assert.equal(await evaluate("!!button('Save report')"),true);
+  await evaluate("offset.value='2026-10-25T01:30:09Z';offset.dispatchEvent(new Event('change',{bubbles:true}))");
+  assert.deepEqual(await evaluate("[!!button('Save report'),!!document.querySelector('.pnl-hero')]"),[false,false]);
+  await evaluate('window.timeCandidates=undefined');
+ }
+}));
+
+test('original knowledge sends distinct endpoint cutoffs and states both retained cutoffs',browser,()=>page(async evaluate=>{
+ await evaluate(setup);
+ await evaluate("pick('Knowledge view','original_endpoints_v1');field('Prior known as of · UTC').value='2026-10-30T12:00:09';field('Prior known as of · UTC').dispatchEvent(new Event('input'));report.opening.context.knownAt='2026-10-30T12:00:09Z';run()");
+ assert.deepEqual(await evaluate("calls.find(c=>c.path==='portfolio/pnl/run').body.knowledge"),
+  {mode:'original_endpoints_v1',openingKnownAt:'2026-10-30T12:00:09Z',closingKnownAt:'2026-11-01T00:00:07.1234567Z'});
+ assert.match(await evaluate("document.querySelector('.pnl-period').textContent"),/Prior known as of 2026-10-30T12:00:09Z/);
+ assert.match(await evaluate("document.querySelector('.pnl-period').textContent"),/Current known as of 2026-11-01T00:00:00Z/);
+ await evaluate("actor='different';desk.sync(true)");
+ assert.equal(await evaluate("field('Prior known as of · UTC').value"),'');
+}));
+
 test('P&L offers theta modes, sends explicit inputs and presents results before optional Save',browser,()=>page(async evaluate=>{
  await evaluate(setup);
  assert.equal(await evaluate("field('Time effect').value"),'one_calendar_day_model_decay_v1');
@@ -62,7 +105,8 @@ test('P&L offers theta modes, sends explicit inputs and presents results before 
  const sent=await evaluate("calls.find(c=>c.path==='portfolio/pnl/run').body");
  // The prior date is a recorded close: one calendar day is counted on its convention's clock, and the request names none.
  assert.deepEqual(sent.time,{mode:'one_calendar_day_model_decay_v1',policy:'clock',clock:null});
- assert.deepEqual([sent.opening.snapshotId,sent.closing.snapshotId,sent.knownAt],['opening','closing','2026-11-01T00:00:07.1234567Z']);
+ assert.deepEqual([sent.opening.snapshotId,sent.closing.snapshotId,sent.knowledge],['opening','closing',
+  {mode:'restated_v1',openingKnownAt:'2026-11-01T00:00:07.1234567Z',closingKnownAt:'2026-11-01T00:00:07.1234567Z'}]);
  assert.equal(await evaluate("!!button('Save report')"),true);
  assert.match(await evaluate("document.querySelector('#host').textContent"),/One-day model decay/);
  assert.equal(await evaluate("calls.filter(c=>c.path==='portfolio/pnl/save').length"),0);
@@ -152,7 +196,7 @@ test('the dates are the header convention\'s business days, named once by their 
  // It is written when it changes, not on every read, so that it is announced once.
  assert.equal(await evaluate("(async()=>{const written=field('Close convention').firstChild;await desk.load();return field('Close convention').firstChild===written;})()"),true);
  assert.deepEqual(await evaluate("[...document.querySelectorAll('#host > .pnl-controls > label:not([hidden])')].map(e=>e.firstChild.textContent)"),
-  ['Close convention','Prior date','Current date','Known as of · UTC','Time effect']);
+  ['Close convention','Prior date','Current date','Knowledge view','Known as of · UTC','Time effect']);
  await evaluate("frames=[{id:'a',at:'2026-01-01T21:00:00Z',label:'Jan 1, 2026',session:'evening'},{id:'w',at:'2026-01-02T12:00:00Z',label:'Working snapshot · Jan 2, 12:00',session:null},"+
   "{id:'b',at:'2026-01-02T21:00:00Z',label:'Jan 2, 2026',session:'evening'},{id:'c',at:'2026-01-05T21:00:00Z',label:'Jan 5, 2026',session:'evening'}];selectedFrame='c';desk.reset();desk.load()");
  assert.deepEqual(await evaluate("[...field('Current date').options].map(o=>o.text)"),['Choose a date…','Jan 1, 2026','Working snapshot · Jan 2, 12:00','Jan 2, 2026','Jan 5, 2026']);
@@ -232,7 +276,8 @@ test('the knowledge cutoff reads as local time, sends the exact header cutoff, a
  await evaluate("field('Known as of · UTC').value='2026-10-31T12:00:09';field('Known as of · UTC').dispatchEvent(new Event('input'));field('Known as of · UTC').dispatchEvent(new Event('change'))");
  await evaluate('run()');
  assert.deepEqual(await evaluate("calls.find(c=>c.path==='time/inspect').body"),{localTime:'2026-10-31T12:00:09',timeZone:'UTC'});
- assert.equal(await evaluate("calls.find(c=>c.path==='portfolio/pnl/run').body.knownAt"),'2026-10-31T12:00:09Z');
+ assert.deepEqual(await evaluate("calls.find(c=>c.path==='portfolio/pnl/run').body.knowledge"),
+  {mode:'restated_v1',openingKnownAt:'2026-10-31T12:00:09Z',closingKnownAt:'2026-10-31T12:00:09Z'});
 }));
 test('amounts and prices read as the shared display formats them, with the exact value kept beside them',browser,()=>page(async evaluate=>{
  await evaluate(setup);await evaluate("display=r=>'['+r.value+(r.tick?' tick '+r.tick:' to '+r.decimalPlaces)+']'");await evaluate('run()');

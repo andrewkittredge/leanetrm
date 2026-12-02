@@ -9,6 +9,82 @@ internal static class BlotterPricing
 {
     internal static int Workers=>Math.Min(2,Environment.ProcessorCount);
 
+    // One drainer runs during foreground preparation. The second starts only
+    // when that work finishes: no idle peer blocks a ThreadPool worker needed
+    // by the admitted connection's asynchronous reads.
+    internal sealed class CalibrationWorkers:IDisposable
+    {
+        private readonly object gate=new();
+        private bool expanded,used,closed,joined;
+        private Action? expand;
+        internal TResult[] Select<T,TResult>(T[] inputs,Func<T,TResult> calculate,CancellationToken ct)
+        {
+            var next=-1;var outcomes=new Outcome<TResult>[inputs.Length];Task? peer=null;
+            void Drain()
+            {
+                for(var index=Interlocked.Increment(ref next);index<inputs.Length;index=Interlocked.Increment(ref next))
+                    outcomes[index]=Outcome<TResult>.Calculate(token=>{token.ThrowIfCancellationRequested();return calculate(inputs[index]);},ct);
+            }
+            lock(gate)
+            {
+                if(used||closed)throw new InvalidOperationException("A calibration allocation has one owner.");
+                used=true;expand=()=>peer=Task.Run(Drain,CancellationToken.None);
+                if(expanded){expand();expand=null;}
+            }
+            try{Drain();}
+            finally
+            {
+                // Expansion and closing share one boundary. A completion can
+                // never miss a peer launched concurrently by FinishOverlap.
+                Task? remaining;
+                lock(gate){closed=true;expand=null;remaining=peer;}
+                try{remaining?.GetAwaiter().GetResult();}
+                finally{lock(gate)joined=true;}
+            }
+            var result=new TResult[inputs.Length];
+            for(var index=0;index<result.Length;index++){outcomes[index].Error?.Throw();result[index]=outcomes[index].Value;}
+            ct.ThrowIfCancellationRequested();return result;
+        }
+        internal void FinishOverlap()
+        {
+            lock(gate){if(closed)return;expanded=true;expand?.Invoke();expand=null;}
+        }
+        public void Dispose()
+        {
+            lock(gate)
+            {
+                if(used&&!joined)throw new InvalidOperationException("Join calibration before disposing its allocation.");
+                closed=true;expand=null;
+            }
+        }
+    }
+
+    // One already-admitted, connection-free calculation. Its owner keeps this
+    // alive through publication and joins it even when another product fails.
+    internal sealed class Background<T>:IAsyncDisposable
+    {
+        private readonly CancellationTokenSource stop;
+        private readonly Task<Outcome<T>> outcome;
+        internal Background(Func<CancellationToken,T> calculate,CancellationToken ct)
+        {
+            stop=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            outcome=Task.Run(()=>Outcome<T>.Calculate(calculate,stop.Token),CancellationToken.None);
+        }
+        internal bool Running=>!outcome.IsCompleted;
+        internal async Task<T> Value(CancellationToken ct)
+        {
+            var result=await outcome;
+            ct.ThrowIfCancellationRequested();result.Error?.Throw();return result.Value;
+        }
+        public async ValueTask DisposeAsync()
+        {
+            stop.Cancel();
+            // Outcome retains failure until Value asks for it. Cleanup must not
+            // replace an earlier publication, authority or product failure.
+            await outcome;stop.Dispose();
+        }
+    }
+
     // Repeated bindings share one exact unit evaluation. The first worker supplies
     // its live cancellation token: an iterator's linked token can be disposed as
     // soon as preparation finishes, before its last calculation has completed.

@@ -13,6 +13,8 @@ internal sealed record GasPortfolioInput(PreviewData Data,InputFrame Frame,Marke
  ValuationPortfolio Portfolio,ImmutableArray<PortfolioPositionEvidence> Evidence,string Measure)
 {
  internal ImmutableArray<(RetainedGasInstrument Instrument,PhysicalCashState State)> ExerciseHoldings{get;init;}=[];
+ // The other bindings of shared swing periods, whose Sides a held binding prices its peers' days with (D508).
+ internal ImmutableArray<RetainedGasInstrument> SwingPeers{get;init;}=[];
 
  // Base PV qualifies the held group's price scope, publication and compatibility with recorded payments.
  internal int QualifyExercise(CurveBuild market,CancellationToken ct)
@@ -21,7 +23,7 @@ internal sealed record GasPortfolioInput(PreviewData Data,InputFrame Frame,Marke
    _=instrument.PV(instrument.PrepareValuation(market,market,Portfolio.Setup.Discounting!,state,ct));
   return ExerciseHoldings.Length;
  }
- internal ImmutableArray<SchedulePriceTerm> ActivePrices=>[..Portfolio.Instruments.Cast<RetainedGasInstrument>().SelectMany(i=>i.ActivePrices).Distinct()];
+ internal ImmutableArray<SchedulePriceTerm> ActivePrices=>[..Portfolio.Instruments.Cast<RetainedGasInstrument>().Concat(SwingPeers).SelectMany(i=>i.ActivePrices).Distinct()];
 }
 
 // Persistence supplies retained programs; pricing and factor discovery remain instrument operations.
@@ -61,7 +63,8 @@ internal static class GasPortfolio
     // A started-delivery trade is valued with its recorded cash; older programs keep their own refusals.
     if(execution.Started)
     {
-     var state=await GasCashPaymentStore.Read(connection,database,execution,book,quantity,GasCashPaymentStore.LatestKnownRevision,snapshot.ValuationAt,ct);
+     var state=await store.WithSwingPeers(connection,source.Data,source.Frame,execution,
+      await GasCashPaymentStore.Read(connection,database,execution,book,quantity,GasCashPaymentStore.LatestKnownRevision,snapshot.ValuationAt,ct),snapshot.ValuationAt,ct);
      states.Add(new(position.Trade,position.Binding),state);
      if(!execution.SwingRights.IsEmpty||instrument.Members.Any(member=>member.Balance is not null))
       accounting.Add(new(position.Trade,position.Binding),await GasCashPaymentStore.Accounting(connection,database.Manifest.CatalogId,state,snapshot,ct));
@@ -86,7 +89,8 @@ internal static class GasPortfolio
       BindingStates=states.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary(),
       AccountingFacts=accounting.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).ToImmutableDictionary()});
     result.Add(new(source.Data,source.Frame,snapshot,portfolio,[..measured.Select(h=>h.Evidence)],measured.Key)
-     {ExerciseHoldings=[..exercises.Where(e=>measured.Any(h=>h.Trade.Id==e.Key.TradeId)).Select(e=>e.Value)]});
+     {ExerciseHoldings=[..exercises.Where(e=>measured.Any(h=>h.Trade.Id==e.Key.TradeId)).Select(e=>e.Value)],
+      SwingPeers=[..states.Where(s=>measured.Any(h=>h.Trade.Id==s.Key.TradeId)).Select(s=>s.Value).OfType<PhysicalCashState>().SelectMany(s=>s.SwingPeers).Select(p=>p.Instrument)]});
    }
   }
   return result.ToImmutable();

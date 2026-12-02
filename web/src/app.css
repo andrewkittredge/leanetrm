@@ -600,7 +600,7 @@ dialog label{margin-top:16px}
 /* Shared analytical charts and the read-only data grid. */
 .chart{height:auto;min-height:300px;overflow:hidden}.standard-chart-plot{height:300px;width:100%;min-width:0}.chart-toolbar{display:flex;align-items:center;justify-content:end;gap:12px;min-height:30px;margin:6px 0}.chart-toolbar>span{margin-right:auto;color:var(--text-3);font-size:11px}.chart-toolbar button{font-size:10px;padding:5px 7px}
 .standard-data-grid.tabulator{border:0;border-top:1px solid var(--border);background:var(--surface);font-family:inherit;font-size:12px;color:var(--text);min-width:0}.standard-data-grid .tabulator-header{border-bottom:1px solid var(--border);background:var(--surface-2);color:var(--text-2);font-size:11px}.standard-data-grid .tabulator-header .tabulator-col{background:var(--surface-2);border-right:1px solid var(--border)}.standard-data-grid .tabulator-header .tabulator-col .tabulator-col-content{padding:12px}.standard-data-grid .tabulator-row{background:var(--surface);min-height:40px}.standard-data-grid .tabulator-row.tabulator-row-even{background:var(--surface-2)}.standard-data-grid .tabulator-row .tabulator-cell{padding:12px;border-right:0;border-bottom:1px solid var(--border)}.standard-data-grid .tabulator-row:hover{background:var(--surface-3)}.standard-data-grid .tabulator-col-resize-handle{border-right:1px solid var(--border)}.standard-data-grid .tabulator-header .tabulator-col[aria-sort=ascending],.standard-data-grid .tabulator-header .tabulator-col[aria-sort=descending]{background:var(--surface-3)}
-.grid-column-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px;background:var(--surface-2);border-top:1px solid var(--border)}.grid-column-filters[hidden]{display:none}.grid-column-filters label{margin:0;font-size:10px}.grid-column-filters select{display:block;width:100%;min-width:0;font-size:11px;margin-top:5px}.table-field-choices label{cursor:grab}.table-field-choices label[draggable=true]{padding:5px 7px;border:1px solid var(--border);border-radius:4px}.table-field-choices label.dragging{opacity:.45}.table-field-choices{min-height:30px}.table-menu-panel fieldset.drag-target{background:var(--accent-soft);outline:1px dashed var(--accent)}
+.grid-column-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px;max-height:min(35%,210px);overflow-y:auto;scrollbar-width:thin;background:var(--surface-2);border-top:1px solid var(--border)}.grid-column-filters[hidden]{display:none}.grid-column-filters label{margin:0;font-size:10px}.grid-column-filters select{display:block;width:100%;min-width:0;font-size:11px;margin-top:5px}.table-field-choices label{cursor:grab}.table-field-choices label[draggable=true]{padding:5px 7px;border:1px solid var(--border);border-radius:4px}.table-field-choices label.dragging{opacity:.45}.table-field-choices{min-height:30px}.table-menu-panel fieldset.drag-target{background:var(--accent-soft);outline:1px dashed var(--accent)}
 #blotter-chart-card{margin-top:18px}#blotter-pivot .table-menu-panel{width:340px}#blotter-pivot .table-field-choices{grid-template-columns:1fr 1fr}.table-field-choices small{font-size:9px;color:var(--text-3);margin-left:auto}
 @media(max-width:760px){.standard-chart-plot{height:270px}.chart{min-height:270px}.grid-column-filters{grid-template-columns:1fr 1fr}.standard-data-grid .tabulator-header .tabulator-col .tabulator-col-content{padding:10px}.table-workspace-toolbar{gap:3px}#blotter-pivot .table-menu-panel{width:auto}.table-menu>summary{padding:7px 8px}}
 .table-field-choices .pivot-move{margin-left:auto;padding:0 4px;min-height:22px;font-size:13px;border:0;background:transparent;color:var(--text-3)}.table-field-choices .pivot-move:hover{background:var(--surface-3)}
@@ -611,6 +611,9 @@ dialog label{margin-top:16px}
    state, a header under the pointer or being moved, sort arrows, group rows and their totals (which the library marks !important),
    tree controls and the page controls. */
 .standard-data-grid.tabulator .tabulator-tableholder .tabulator-table{background:var(--surface);color:var(--text)}
+/* A grid of a fixed height lays its rows out within its scrolling holder (data-grid.ts): Tabulator measures each row it draws, and
+   without containment each measurement lays out the whole page around the grid. */
+.standard-data-grid.fixed-height .tabulator-tableholder{contain:size layout}
 .standard-data-grid.tabulator .tabulator-tableholder .tabulator-placeholder .tabulator-placeholder-contents{color:var(--text-3);font-size:13px;font-weight:500}
 .standard-data-grid.tabulator .tabulator-header .tabulator-col.tabulator-sortable.tabulator-col-sorter-element:hover{background:var(--surface-3)}
 .standard-data-grid.tabulator .tabulator-header .tabulator-col.tabulator-moving{background:var(--surface-3);border:1px solid var(--border-strong)}
@@ -754,7 +757,7 @@ body .tabulator-popup-container{border:1px solid var(--border-strong);background
 .ticket-rule{color:var(--text-3);font-size:11px}
 .ticket-soon .ticket-control{border-style:dashed;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--surface-3) 6px 12px);cursor:not-allowed}
 .ticket-soon-tag{flex:none;padding:1px 6px;border:1px dashed var(--border-strong);border-radius:999px;color:var(--text-3);font-size:10px;font-weight:600;white-space:nowrap}
-:is(.deal-ticket,.new-trade-head,.side-panel-actions) button.ticket-soon:is(*,:hover){display:inline-flex;align-items:center;justify-content:center;gap:6px;border-style:dashed;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--surface-3) 6px 12px);color:var(--text-3);cursor:not-allowed}
+button.ticket-soon:is(*,:hover){display:inline-flex;align-items:center;justify-content:center;gap:6px;border-color:var(--border-strong);border-style:dashed;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--surface-3) 6px 12px);color:var(--text-3);cursor:not-allowed}
 .tabulator .tabulator-cell.grid-soon,.tabulator .tabulator-col.grid-soon{background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--surface-3) 6px 12px);color:var(--text-3)}
 .grid-soon-tag{margin-left:6px;padding:0 5px;border:1px dashed var(--border-strong);border-radius:999px;font-size:10px;font-weight:600}
 .deal-ticket .ticket-offer{padding:2px 8px;border-color:var(--accent-border);color:var(--accent-text);font-size:11px}
@@ -1640,7 +1643,8 @@ html{scroll-padding-bottom:var(--dock-band)}
 .floating-context .schedule-fields{grid-template-columns:1fr}
 .floating-context input,.floating-context select{max-width:100%;box-sizing:border-box}
 header:has(.context-toolbar:not([hidden])){flex-wrap:wrap}
-header:has(.context-toolbar:not([hidden]))>div:first-child{flex-basis:180px}
+/* A class, not div:first-child, after :has(): see the custom curve graph tab below. */
+header:has(.context-toolbar:not([hidden]))>.page-heading{flex-basis:180px}
 header:has(.context-toolbar:not([hidden])) .header-actions{flex:1 1 740px;flex-wrap:wrap;align-items:flex-start;min-width:0;max-width:100%}
 .context-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;min-width:0;max-width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;box-sizing:border-box}
 .context-market{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px 16px;min-width:0}
@@ -2061,7 +2065,7 @@ main:has(>section:not([hidden]) .floating-context){--dock-band:140px}
 .blotter-pane-grid .table-workspace-footer{padding:6px 12px 8px}
 #desk-positions{display:flex;flex:1 1 0;flex-direction:column;min-height:0}
 #desk-positions>:not(.standard-data-grid){flex:none}
-#desk-positions>.standard-data-grid{flex:1 1 0;min-height:0}
+#desk-positions>.standard-data-grid{flex:1 1 0;min-height:120px}
 .desk{display:grid;gap:8px}
 .summary-strip{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 22px;margin:0;padding:0;list-style:none}
 .strip-item{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0;font-size:12px;color:var(--text-2)}
@@ -2724,10 +2728,13 @@ body.assistant-open.assistant-overlay main .floating-context{display:none}
 .curve-object-operation[aria-pressed=true],.curve-object-steps button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
 .curve-object-steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 16px}
 .curve-object-empty{padding:24px;color:var(--text-2);max-width:520px}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side{grid-template-columns:minmax(0,1fr);scrollbar-gutter:stable;padding-bottom:16px}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side>*{min-width:0}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) .custom-curve-side select{min-width:0;max-width:100%}
-.custom-curve-graph-tab:has(#custom-curves-objects:not([hidden])) #custom-curves-operators>label{min-width:0;width:100%}
+/* Objects mode is the graph tab's own attribute, not a :has() test of the tab. After an ancestor's :has() test, the browser restyles
+   every element in the page the rest of the selector could match whenever any element is added or removed, so `>*`, `select` or
+   `label` there would restyle the whole page for each row a grid draws. */
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side{grid-template-columns:minmax(0,1fr);scrollbar-gutter:stable;padding-bottom:16px}
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side>*{min-width:0}
+.custom-curve-graph-tab[data-mode=objects] .custom-curve-side select{min-width:0;max-width:100%}
+.custom-curve-graph-tab[data-mode=objects] #custom-curves-operators>label{min-width:0;width:100%}
 
 /* Contract pricing and publication editors share the workspace's existing controls. */
 .price-authoring-fields{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin:14px 0}

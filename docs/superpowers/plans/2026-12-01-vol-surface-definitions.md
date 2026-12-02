@@ -8,9 +8,9 @@
 
 **Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19, TypeScript (`web/`), Python preview/HTTP checks, Chromium browser checks.
 
-**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0459_vol_surface_definitions.sql` and decision [D509](../../decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
+**Status:** **Implemented locally on branch `vol-surface-definitions` (2026-12-02)** as migration `0465_vol_surface_definitions.sql` and decision [D513](../../decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch); not yet merged or deployed.
 
-**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D508)
+**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md) (D512)
 
 ## Global Constraints
 
@@ -20,7 +20,7 @@
 - **Worker fencing:** `openetrm_risk_worker` is never granted direct unrestricted reads of `market_data.vol_surface_shock_defaults` or `vol_surface_definition_versions`; it verifies the job's pinned `(definitionId, definitionVersion, shockDefaultId)` through an attempt-fenced `SECURITY DEFINER` reader bound to the active attempt, live lease, and current actor authority.
 - **Idempotency and bitemporal history (D238, D375):** Command replay by `(catalog_id, actor_id, request_id)` returns the first outcome and conflicts (`409`) on payload mismatch. Recording the current default again returns the existing revision; changing the default appends a new dated revision without minting a new definition version. Reads select the latest known revision whose effective instant has arrived under the bound context's knowledge cutoff.
 - **Exact parity for existing pricing and `0.01` demos:** Booked option valuation (`option_implied_volatility_held_v1`), portfolio risk, and trading P&L remain unchanged. A synthetic definition with default `0.01` reproduces existing D408 analytics values bit-for-bit; non-`0.01` defaults (e.g. `0.005`, `0.02`) must drive `OptionSensitivitySelection.VolatilityBump` and produce a distinct surface revision on refit.
-- **Migration and decision numbers:** Use the next free migration number (`0459_vol_surface_definitions.sql` as of `cfd2a0f`) and next free decision number at integration. Keep synthetic examples neutral; verify with disposable PostgreSQL 19 and Chromium.
+- **Migration and decision numbers:** Use the next free migration number (`0465_vol_surface_definitions.sql` as of `cfd2a0f`) and next free decision number at integration. Keep synthetic examples neutral; verify with disposable PostgreSQL 19 and Chromium.
 
 ## Review Focus
 
@@ -56,7 +56,7 @@
 ### Task 2: Native schema, RLS, atomic publish, dated defaults and worker fencing (`db/migrations`)
 
 **Files:**
-- Create `db/migrations/0459_vol_surface_definitions.sql` (next free number at integration)
+- Create `db/migrations/0465_vol_surface_definitions.sql` (next free number at integration)
 - Create `tools/check_vol_surface_definitions.py`
 - Modify `tools/run_preview.py` and `tools/check_all.py` (register focused check)
 
@@ -84,7 +84,7 @@
 **Steps:**
 - [x] Write failing disposable PostgreSQL checks in `tools/check_vol_surface_definitions.py` covering: draft save (`WriteMarketDefinitions`), publish without default refused, atomic publish with first default (`SealMarketDefinitions` without `ReadTrades`), replay/conflict (D238), dated default revisions and historical knowledge-cutoff reads (D375), exercise-style/solver-policy refusal, worker fenced read (valid lease vs expired lease vs revoked actor), fit job pinning and refit after default revision change, and populated-upgrade preservation of pre-0458 rows.
 - [x] Run focused check against disposable PostgreSQL 19 and observe expected missing-table/function failure.
-- [x] Implement `db/migrations/0459_vol_surface_definitions.sql`.
+- [x] Implement `db/migrations/0465_vol_surface_definitions.sql`.
 - [x] Run `check_vol_surface_definitions.py`, `check_vol_surface_storage.py`, `check_vol_surface_admission_expiry.py`, and populated-upgrade checks; commit with `git commit -s`.
 
 ---
@@ -145,9 +145,9 @@
 ### Task 5: Independent review, full verification and documentation reconciliation
 
 **Files:**
-- Update `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/decisions.md` (new Increment 1 decision number, referencing D508), `docs/verification.md` (actual recorded checks only), `README.md`, and update status line of `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
+- Update `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/decisions.md` (new Increment 1 decision number, referencing D512), `docs/verification.md` (actual recorded checks only), `README.md`, and update status line of `docs/superpowers/specs/2026-12-01-vol-surface-market-objects-design.md`.
 
 **Steps:**
 - [x] Run full relevant verification suites (`tools/check_standalone.py`, `OpenEtrm.MarketData.Checks`, `OpenEtrm.Api.Checks`, `npm test --prefix web`, disposable PostgreSQL 19 native/HTTP/worker/populated-upgrade/browser checks).
 - [x] Obtain independent adversarial review covering authorization (approver without `ReadTrades`, editor denied publish), worker lease/actor fencing, temporal/knowledge-cutoff resolution, D238 replay/conflict, non-`0.01` D408 numerical verification, and populated-upgrade integrity. Resolve all findings with red/green checks.
-- [x] Update documentation and decision/verification records (D509, migration `0459_vol_surface_definitions.sql`) with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.
+- [x] Update documentation and decision/verification records (D513, migration `0465_vol_surface_definitions.sql`) with actual measured results; inspect complete staged diff (`git diff --cached`), confirm no credentials/logs/temp files, and commit with `git commit -s`.

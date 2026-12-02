@@ -657,7 +657,11 @@ async function loadBoard(){
   if(page!=='market'||contextDirty||!navigation||!select('snapshot').value)return;
   const owner=directory(),started=marketGeneration,scope=boardScope(),source={snapshotId:frame().id,context:historicalContext()};
   const current=()=>boardObserver===observer&&page==='market'&&!contextDirty&&navigation===owner&&started===marketGeneration&&scope===boardScope();
-  const reader=batchReads<string,CurveShape|string>({maximum:curvesPerRead,current,read:curves=>readCurveShapes(api,source,curves),
+  const reader=batchReads<string,CurveShape|string>({maximum:curvesPerRead,current,
+    read:async curves=>{
+      try{return await readCurveShapes(api,source,curves);}
+      catch(error){return new Map(curves.map(code=>[code,`Curve shape unavailable · ${errorMessage(error)}`]));}
+    },
     received:(read,curves)=>{
       const shapes=new Map(readShapes());for(const code of curves)shapes.set(code,read.get(code)??'Curve shape unavailable · the read did not return this curve');
       boardShapes={owner,scope,shapes};renderBrowse();renderMarketBoard();observe();

@@ -13,7 +13,8 @@ internal static class GasSwingAdmission
     internal static void Require(RetainedGasInstrument instrument, SwingQuantityRight right, SwingPricingBinding pricing)
     {
         RequirePricing(pricing, SwingUnitResources.Policy);
-        _ = SwingFeasibility.Resolve(right, ExactQuantity.FromQuantity(instrument.UnitQuantity), [], right.Days.IsDefaultOrEmpty ? default : right.Days[0]?.ExerciseAt ?? default);
+        _ = SwingFeasibility.Resolve(right, ExactQuantity.FromQuantity(instrument.UnitQuantity), [], right.Days.IsDefaultOrEmpty ? default : right.Days[0]?.ExerciseAt ?? default,
+            structural: true);
         if (right.Ordinal != 0 || right.PhysicalSlot >= instrument.Members.Length ||
             right.QuantityPolicy != (instrument.Members[right.PhysicalSlot].QuantityPolicy is null
                 ? SwingQuantityRight.Elected : SwingQuantityRight.ElectedDeliveryQuantity))

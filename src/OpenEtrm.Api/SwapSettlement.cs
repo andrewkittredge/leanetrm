@@ -268,11 +268,11 @@ public sealed partial class SwapStore
         =>(await PrepareLifecycle(connection,data,frame,row,terms,state,ct,schedules,sourceHistories,preparationScope)).Calculate(ct);
     private sealed record PreparedLifecycle(SidedInstrument Instrument,MarketSnapshot Snapshot,Func<CancellationToken,LifecycleEvaluation> Calculate);
     private async Task<PreparedLifecycle> PrepareLifecycle(NpgsqlConnection connection,PreviewData data,InputFrame frame,JsonElement row,
-        SwapWriteRequest terms,JsonElement state,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null)
+        SwapWriteRequest terms,JsonElement state,CancellationToken ct,RetainedScheduleStore? schedules=null,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null,SwapReadInputs? readInputs=null)
     {
         (data,frame) = await ScheduledMarket(connection,data,frame,terms.DefinitionRevisionId,ct);
         var resolved = await ResolveRetained(connection,data,frame,terms,row.Id("instrument_id"),row.Id("fixed_side_id"),row.Id("floating_side_id"),ct,schedules);
-        return await PrepareLifecycle(connection,data,frame,row,terms,resolved.Instrument,resolved.Quantity,state,ct,sourceHistories,preparationScope);
+        return await PrepareLifecycle(connection,data,frame,row,terms,resolved.Instrument,resolved.Quantity,state,ct,sourceHistories,preparationScope,readInputs);
     }
     // The settlement facts belong to the trade by membership and delivery month, so they value any instrument of the trade
     // whose started months are unchanged: its retained head, or the terms an amendment proposes.
@@ -283,16 +283,17 @@ public sealed partial class SwapStore
         return(prepared.Calculate(ct),prepared.Snapshot);
     }
     private async Task<PreparedLifecycle> PrepareLifecycle(NpgsqlConnection connection,PreviewData data,InputFrame frame,JsonElement row,
-        SwapWriteRequest terms,SidedInstrument instrument,Quantity quantity,JsonElement state,CancellationToken ct,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null)
+        SwapWriteRequest terms,SidedInstrument instrument,Quantity quantity,JsonElement state,CancellationToken ct,ContractObservationSamples.History? sourceHistories=null,CustomCurves.PreparationScope? preparationScope=null,SwapReadInputs? readInputs=null)
     {
         var inputs = SettlementInputs(row,quantity,instrument.Currency,state,SettlementCompletions(instrument));
         var snapshot = data.Snapshot(frame);
         var enabled = terms.Discounting ?? throw Error("settlement_policy","Select the explicit swap discount policy.");
-        var mapping = enabled ? await Discount(connection,data,frame,instrument.Currency,ct) : null;
+        var mapping = enabled ? await Discount(connection,data,frame,instrument.Currency,ct,readInputs) : null;
         // Resolve discount coverage during preparation; this provider belongs only
         // to this binding's one calculation.
         var discounting = new CurrencyDefaultDiscounting(inputs.DiscountKeys(instrument,snapshot),snapshot,enabled,mapping);
-        var context = (await new KnowledgeResolver(manifest.CatalogId).Read(connection,frame.ContextId??throw Error("settlement_context","Supply the exact certified context."),ct)).Context;
+        if(frame.ContextId is null)throw Error("settlement_context","Supply the exact certified context.");
+        var context = await ReadContext(connection,frame,ct,readInputs);
         var connected = await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,[instrument],instrument.DependenciesAt(snapshot),CustomCurves.MarketPreparation.ValuationDependencies,ct,
             activePrices:inputs.RequiredPrices(instrument),sourceHistories:sourceHistories,preparationScope:preparationScope);
         return new(instrument,snapshot,cancellation=>new(instrument,quantity,inputs,inputs.Evaluate(instrument,

@@ -17,7 +17,7 @@ from uuid import uuid4
 SOURCE = Path(__file__).resolve().parents[1]
 MODEL = 'smile_quadratic_log_moneyness_v1'
 CRR = 'american_futures_option_crr_v1'
-MIGRATION = '0460_vol_surface_bindings.sql'
+MIGRATION = '0466_vol_surface_bindings.sql'
 
 parser = argparse.ArgumentParser(description='Qualify volatility surface bindings, freshness reads, risk job pinning and worker fencing.')
 parser.add_argument('--pg-bin', type=Path, required=True)
@@ -139,7 +139,7 @@ try:
         return pub
 
     # 1. Zero fabricated bindings and zero new xid8 columns.
-    check('migration 0460 fabricates zero synthetic bindings and adds zero xid8 columns',
+    check('migration 0466 fabricates zero synthetic bindings and adds zero xid8 columns',
           query("SELECT (SELECT count(*) FROM market_data.vol_surface_bindings)::text||(SELECT count(*) FROM risk.job_vol_surfaces)::text;") == '00'
           and query("SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
                     "WHERE a.atttypid='xid8'::regtype AND a.attnum>0 AND NOT a.attisdropped "

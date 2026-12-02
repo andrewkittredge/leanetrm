@@ -53,7 +53,7 @@ export function futuresTermRows(c:FuturesContract,zone:string,mark:(value:string
   return [
    ['Product',c.name],['Curve',curveName(c.curve)],['Delivery start',c.deliveryFrom],['Delivery end (exclusive)',c.deliveryTo],
    ['Contract size',`${c.contractSize} ${c.unit} per lot`],['Nominal size',`${c.nominalSize} ${c.nominalUnit}`],['Quantity basis',friendly(c.lotBasis)],
-   ['Currency',c.currency],['Settlement',c.settlementMethod],['Settlement index',c.index?referenceName(c.indexName,c.index):'Physical delivery contract'],['Quote type',c.quoteKind??'outright'],
+   ['Currency',c.currency],['Settlement',c.settlementMethod],['Settlement index',c.index?referenceName(c.indexName,c.index):c.settlementMethod.toLowerCase().includes('physical')?'Physical delivery contract':'Cash settled'],['Quote type',c.quoteKind??'outright'],
    ...(c.basisSettlement?[["Basis benchmark",referenceName(c.benchmarkName,c.basisSettlement.benchmarkSeries.code)] as const]:[]),
    ['Eligibility source',c.eligibilityNote??'No additional source note supplied'],['Lot factor',c.lotFactor??'Fixed contract total'],['Specification source',c.sourceUrl??'Source URL unavailable'],
    ['Quote multiplier',c.quoteMultiplier],['Execution tick',c.tick],['Settlement-price increment',c.clearingIncrement],['Minimum price',c.minimumPrice],['Maximum price',c.maximumPrice],

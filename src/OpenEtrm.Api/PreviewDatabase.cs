@@ -163,7 +163,7 @@ public sealed partial class PreviewDatabase : IAsyncDisposable
     public static readonly string[] ReferenceTables = [..ReferenceKeys.Select(r=>r.Table)];
     private static readonly (string Table,string Key)[] DefinitionTables = [("revisions","id"), ("contracts","id"), ("curves","code"), ("series","id"),
         ("curve_members","curve_code,contract_id"), ("curve_inputs","curve_code,slot"), ("constituent_mappings","curve_code,slot,target_contract_id"),
-        ("rate_curves","code"), ("rate_curve_tenors","curve_code,ordinal"), ("revision_periods","revision_id"),
+        ("rate_curves","code"), ("rate_curve_tenors","curve_code,ordinal"), ("fx_curves","code"), ("revision_periods","revision_id"),
         ("index_fixing_observations","index_code,observation_from,observation_to"), ("contract_intervals","contract_id"),
         ("curve_blocks","curve_code"), ("shaped_curves","code"), ("shaped_curve_blocks","shaped_curve_code,block_curve_code"),
         ("curve_expiry_rules","curve_code"), ("generation_assets","code"), ("generation_asset_versions","asset_code,effective_from"),
@@ -1037,7 +1037,9 @@ public sealed class PreviewData
         FuturesOptionSeries=[..contracts.Where(c=>c.Kind==ContractKind.FutureOption).Select(c=>OptionSeries(c,closes))];
         var valueSpecs=references["value_specifications"].Select(v=>new ValueSpecification(R(v.Text("code")),v.Text("kind") switch {"quantity_ratio"=>NumericKind.QuantityRatio,"dimensionless"=>NumericKind.Dimensionless,_=>throw Unsupported()},v.OptionalText("numerator_quantity_code") is {} a?R(a):null,v.OptionalText("denominator_quantity_code") is {} b?R(b):null,v.Number("minimum"),v.Number("maximum"))).ToImmutableArray();
         var seriesDefinitions=definitions["series"].Select(s=>new MarketSeries(S(s.Id("id")),s.OptionalId("contract_id") is {} id?K(id):null,s.OptionalText("quote_code") is {} q?R(q):null,s.OptionalText("value_specification_code") is {} v?R(v):null)).ToImmutableArray();
-        Model=new(revision,reference,quantities,quotes,contracts,curves,futures,valueSpecs,seriesDefinitions,calculations);
+        Model=new(revision,reference,quantities,quotes,contracts,curves,futures,valueSpecs,seriesDefinitions,calculations,
+            definitions.GetValueOrDefault("fx_curves",[]).Select(f=>new OpenEtrm.MarketData.Fx.FxPairDefinition(new(revision,f.Text("code")),
+                R(f.Text("base_currency_code")),R(f.Text("quote_currency_code")),S(f.Id("spot_series_id")),R(f.Text("source_code")),f.Text("basis_policy"))));
     }
     private static Dictionary<(string Table,string Field),ILookup<string,JsonElement>> IndexRows(
         ImmutableDictionary<string,ImmutableArray<JsonElement>> tables,(string Table,string Field)[] keys)

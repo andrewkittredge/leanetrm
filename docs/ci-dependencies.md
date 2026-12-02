@@ -107,7 +107,10 @@ The pinned public URLs are not permanent. The Ubuntu and PGDG pools remove a
 package file once no current index lists it, so a superseded pin can start
 returning 404 while the lock is unchanged. On 2026-11-27 six of the 46 URLs of
 the PostgreSQL 18.6 lock had gone: four `krb5` libraries and `tzdata` from
-Ubuntu, and `libpq5` from PGDG.
+Ubuntu, and `libpq5` from PGDG. On 2026-12-02, four days after the first 19.0
+lock was produced, three of its 48 URLs had gone: `libicu74` and two `cyrus-sasl2`
+libraries, each superseded by an Ubuntu update. The failing acquisition named
+only `libicu74`, the first of them in lock order.
 
 A superseded pin does not change admitted bytes. A cache restored under the
 lock's hash and a published bundle keep working. Only an acquisition that needs
@@ -117,7 +120,7 @@ service: those bytes are not in the reviewed lock. GitHub evicts caches, so a
 lock with dead URLs and no reachable bundle eventually stops every consumer.
 
 Nothing checks the pinned URLs on a schedule. A cold public acquisition is the
-check:
+check; it names only the first missing file, and others may also be gone:
 
 ```sh
 python3 tools/ci_dependencies.py --verify-only --cache "$(mktemp -d)"
@@ -130,7 +133,12 @@ a refresh also moves pins that still download and can add or remove packages;
 review the proposed lock as a whole. The 18.7 refresh moved `systemd` although
 its 18.6 pin still downloaded. It added `libsystemd0`, which the newer `systemd`
 requires at its own revision, and `libudev1`, which no package requires at that
-revision: apt upgrades installed packages built from the same source together.
+revision: apt upgrades installed packages built from the same source together
+(`APT::Get::Upgrade-By-Source-Package`, on by default). The 2026-12-02 refresh of
+19.0 likewise moved `openssl`, whose pin still downloaded, to `3.0.13-0ubuntu3.17`
+and added `libssl3t64` at that revision. The base image has `libssl3t64`
+`3.0.13-0ubuntu3.16` installed, and `openssl` itself requires only
+`libssl3t64 (>= 3.0.9)`.
 
 `POSTGRESQL_BUNDLE_URL` is one value for every branch, while the lock belongs to
 a commit. Where the variable is set, publish the new bundle and point the
@@ -173,7 +181,7 @@ for this lock on 2026-11-27 in
 at commit `d49ebddbb152a5297faa6921f12f57d98fb4053b`. Those 18.7 bundles were
 not published.
 
-The PostgreSQL 19.0 lock was produced on 2026-11-28 for revision
+The first PostgreSQL 19.0 lock was produced on 2026-11-28 for revision
 `19.0-2.pgdg24.04+1`. Two independent producer runs against signed repository
 indexes reproduced its 48-package lock and both binary and source bundles byte
 for byte. Cold public acquisition, a warm verification with downloads prohibited,
@@ -181,3 +189,28 @@ and offline installation plus isolated server startup in a disposable pinned
 Ubuntu 24.04 container passed. The recurring real 18-to-19 copy
 upgrade regression uses two pinned stock Docker images, so it does not depend
 on an unpinned old server being present on a runner.
+
+By 2026-12-02 three of that lock's Ubuntu pins had gone. The current lock is the
+producer's unedited output for the same revision, which the PGDG index still
+offers, produced that day from the pinned base image. It has 49 packages:
+`libicu74`, `libsasl2-2` and `libsasl2-modules-db` moved to their current Ubuntu
+revisions, `openssl` moved and `libssl3t64` was added. The other 44 entries,
+including the server, client and `libpq5`, are unchanged. Two uncached producer
+runs reproduced the lock, both bundles and the source-file manifest byte for
+byte. Each of the 49 entries matches the path, size and SHA-256 in package
+indexes authenticated by the retained signed release receipts. Cold public
+acquisition, a warm verification with networking removed and bundle acquisition
+from a local endpoint passed and admitted identical bytes. Offline installation
+from the verified cache and an isolated database start with commit timestamps
+and an ICU collation passed in two disposable containers, each with `python3`,
+`sudo` and `curl` added: the pinned base image, where apt upgraded `libssl3t64`
+from the cache to the locked revision, and a fully upgraded Ubuntu 24.04 image.
+That image held the locked revisions: no newer compatible library existed that
+day, so the newer-library case of the review procedure had nothing to exercise.
+The producer ran behind a TLS-intercepting proxy. A local copy of
+`tools/ci/postgresql.Dockerfile` added only an apt `Acquire::https::CaInfo`
+setting for that proxy's certificate authority, after the base-status snapshot;
+the checked-in recipe is unchanged, and apt verified repository signatures and
+package hashes as usual. Those are local results. The hosted `Dependency cache
+qualification` workflow has not run for this lock, and its bundles were not
+published.

@@ -23,6 +23,12 @@ same retained business facts and explicit capability boundaries.
 For a worked PPA example, follow the [PPA tester guide](docs/experimental-ppa-testing.md)
 for synthetic booking, graphical break-even pricing and settlement previews.
 
+Local implementation in progress: [P&L](docs/trading-pnl.md) supports original
+endpoint knowledge and common-cutoff restatement; the [FX baseline](docs/fx-reporting-design.md)
+has managed curve, cash and reporting consumers. FX report integration and full
+[lifecycle/population qualification](docs/pnl-lifecycle-qualification.md) remain
+open. This branch is not a deployed capability statement.
+
 The mandatory [instrument contract](docs/instrument-contracts.md) requires every
 financial product to derive from `Instrument`. Futures and exchange-traded options
 are the only Side-free products; all others must compose concrete Sides that own
@@ -117,8 +123,11 @@ are included in the implemented inventory.
   rows when successor economics are unchanged. Exercise and daily quantity rights
   carry across an amendment: each binding keeps and values its own exercise groups
   and swing days with their elections; an election from the effective day onward
-  refuses until its withdrawal is in force, and an exercise group or a coupled
-  swing period the effective day would cut refuses. Later operations and cuts
+  refuses until its withdrawal is in force, and an exercise group the effective
+  day would cut refuses. A swing month or term coupled by a per-period total or
+  a changed-day count that the effective day cuts is divided by each binding's
+  stated limits for its days, which its elections and valuation use, and the
+  ticket fills a pro rata suggestion of the totals for review (D503). Later operations and cuts
   inside charge rows also constrain amendments. See [gas contracts](docs/physical-gas-side.md) and
   [the deal ticket](docs/deal-ticket.md).
 - **Gas exercise and swing rights:** physical exercise elections and automatic
@@ -416,15 +425,15 @@ statement reconciliation and financial-accounting work for each.
   smile per expiry, with fit residuals, term structure, rich/cheap heat maps and
   linked 3D views. Background fit jobs retain inputs, revisions and per-series
   delta/gamma/vega/theta. In pending PR #441 (`vol-surface-definitions`,
-  [D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+  [D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
   Increment 1 of
-  [D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects)),
+  [D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects)),
   **Reference Data → Curves → Surface definitions** governs versioned surface
   definitions and dated `absolute` default volatility shocks in `market_data`
   without requiring `ReadTrades`, and D408 option analytics consume each
   definition's pinned active default shock. On local branch
   `vol-surface-valuation`
-  ([D510](docs/decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+  ([D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
   Increment 2, stacked on pending PR #441), **Product bindings** govern
   certified per-product surface bindings (`SealMarketDefinitions` /
   `ReadMarketData`, zero `ReadTrades`) and portfolio Risk offers explicit opt-in
@@ -537,15 +546,15 @@ statement reconciliation and financial-accounting work for each.
 Open PR scope checked on **2026-12-01**. These features are not yet claims about
 master or the hosted release.
 
-- **Swing periods cut by running amendments:** a swing month or term coupled by
-  a per-period total or a changed-day count no longer refuses an amendment that
-  cuts it. The amendment states each binding's own limits for its days of the
-  period, which its elections and valuation use, and the ticket fills a pro rata
-  suggestion of the totals for review. A per-day total needs no statement; a
-  budget shared across bindings and a term extended past its end remain future
-  work. See
-  [gas contracts](docs/physical-gas-side.md#running-amendments-d470) and D503 in
-  [decisions](docs/decisions.md).
+- **Shared swing budgets across running amendments:** instead of stating each
+  binding's limits for a cut swing period (D503), an amendment may keep it as
+  one budget of the right's own limits shared by the bindings; it chooses one
+  or the other explicitly. Elections on any binding draw on that budget, and
+  each binding values the period once over all its days and is attributed
+  exactly its share by gas days, in base, up and down risk. Turning a shared
+  budget into stated shares later is refused for now under the owner's policy.
+  See [gas contracts](docs/physical-gas-side.md#running-amendments-d470)
+  and D508 in [decisions](docs/decisions.md).
 
 ## In progress
 
@@ -605,15 +614,15 @@ quanto/compo products are not. A CAD-linked index payable in USD needs explicit
 FX terms; a currency label alone selects no payoff. Governed volatility surface
 definitions and dated absolute default shocks driving D408 option analytics are
 pending in PR #441 (`vol-surface-definitions`,
-[D509](docs/decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D513](docs/decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 and certified per-product surface bindings with explicit opt-in surface-backed
 option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are implemented
 locally on branch `vol-surface-valuation`
-([D510](docs/decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
+([D514](docs/decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch));
 surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
 skew/smile dynamics and separate volatility, correlation and rate effects in P&L
 explain remain planned increments in
-[D508](docs/decisions.md#d508--volatility-surfaces-as-priced-market-objects).
+[D512](docs/decisions.md#d512--volatility-surfaces-as-priced-market-objects).
 See [currency scope](docs/currency-and-price-units.md),
 [volatility surfaces](docs/vol-surfaces.md) and
 [P&L scope](docs/trading-pnl.md#current-explain-and-volatility-policy).

@@ -142,17 +142,19 @@ internal sealed class FuturesOptionMarket
             .Select(b=>new ExcludedPosition(p.Trade,b.Binding,p.Book.Id("id"),TradingReference.Trade(p.Head),FuturesOptionPositions.Type,b.Reason!)))];
 
     // The valued bindings: each option for its open lots and each trade's premium cash.
-    internal ValuationPortfolio? Portfolio(ImmutableArray<FuturesOptionPosition> positions)
+    internal ValuationPortfolio? Portfolio(ImmutableArray<FuturesOptionPosition> positions,ImmutableHashSet<Guid>? accountedFutures=null)
     {
+        if(accountedFutures is not null&&positions.Any(p=>p.LinkedFutures.Any(f=>!accountedFutures.Contains(f))))
+            throw new MarketDataException("pnl_option_successor_scope","Include every exercised or assigned option's native futures successor and its accepted margin/cash state in the P&L scope.");
         var trades=Trades(positions);
         if(trades.IsEmpty)return null;
         var instruments=trades.SelectMany(t=>t.Instruments).Select(i=>i.Instrument).DistinctBy(i=>i.Id).ToArray();
         return ValuationPortfolio.FromTrades(trades,new(ValuationMeasure.PresentValue,ImmutableDictionary<Guid,FuturesMarketBinding>.Empty,null)
         {
             BindingStates=trades.SelectMany(t=>t.Instruments.Where(i=>CashStates.ContainsKey(new(t.Id,i.Id))).Select(i=>(Key:new MeasureBinding(t.Id,i.Id),State:(IBindingValuationState)CashStates[new(t.Id,i.Id)]))).ToImmutableDictionary(p=>p.Key,p=>p.State),
-            // Deliverable exercise/assignment needs the linked futures' variation-margin and transfer ledger.
-            // Its absence must not turn a conversion into a reported option PV loss.
-            AccountingFacts=trades.Where(t=>positions.Single(p=>p.Trade==t.Id).LinkedFutures.IsEmpty).SelectMany(t=>t.Instruments.Select(i=>(Key:new MeasureBinding(t.Id,i.Id),Facts:new BindingAccountingFacts(new(t.Id,i.Id,t.BookId),
+            // Once the operation has admitted every native successor, the old option/premium and the futures
+            // retain independent ownership. The whole-scope value bridge captures the physical handoff once.
+            AccountingFacts=trades.Where(t=>accountedFutures is not null||positions.Single(p=>p.Trade==t.Id).LinkedFutures.IsEmpty).SelectMany(t=>t.Instruments.Select(i=>(Key:new MeasureBinding(t.Id,i.Id),Facts:new BindingAccountingFacts(new(t.Id,i.Id,t.BookId),
                 Snapshot.Knowledge!.ContextId,Snapshot.Knowledge.KnownAt,CashStates.TryGetValue(new(t.Id,i.Id),out var cash)?cash.KnownFlows(Snapshot):[]))))
                 .ToImmutableDictionary(p=>p.Key,p=>p.Facts),
             OptionBindings=instruments.OfType<FuturesOptionInstrument>().ToImmutableDictionary(i=>i.Id,i=>Bindings[i.Id]),
@@ -212,6 +214,13 @@ internal static class FuturesOptionPortfolio
     internal static async Task<FuturesOptionMarket> Prepare(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         ImmutableArray<FuturesOptionPosition> positions,FuturesOptionValuationPolicy policy,CancellationToken ct,
         DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
+        =>(await PrepareCalculation(connection,catalog,data,frame,snapshot,positions,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces))(ct);
+
+    // All authorized reads finish here, on the caller. The returned calculation
+    // owns these inputs and performs only calibration; it never uses connection.
+    private static async Task<Func<CancellationToken,FuturesOptionMarket>> PrepareCalculation(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
+        ImmutableArray<FuturesOptionPosition> positions,FuturesOptionValuationPolicy policy,CancellationToken ct,BlotterPricing.CalibrationWorkers? workers=null,
+        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
     {
         ct.ThrowIfCancellationRequested();
         policy.Validate();
@@ -225,10 +234,14 @@ internal static class FuturesOptionPortfolio
         var cashStates=await CashPaymentStore.Read(connection,catalog,frame,snapshot,cashTrades,ct);
         var unsettled=positions.Where(p=>cashStates[new(p.Trade,p.PremiumBinding)].Outstanding(snapshot).Numerator!="0").Select(p=>premiums[p.PremiumBinding]).DistinctBy(p=>p.Id).Where(p=>!p.Due(snapshot.ValuationAt)).ToArray();
         var held=positions.Where(p=>p.OpenLots!=default).Select(p=>options[p.SeriesKey]).ToArray();
-        var calibrations=await Calibrate(connection,catalog,data,frame,snapshot,held,[..unsettled.Select(p=>p.Payment)],policy,ct,businessDate,workerSurfaces);
-        return new(){Bindings=calibrations.Bindings,Settlements=calibrations.Settlements,OptionFailures=calibrations.Failures,Premiums=premiums,
-            PremiumFailures=calibrations.UncoveredPayments.ToImmutableDictionary(id=>id,_=>"discount_coverage"),Discounting=calibrations.Discounting,Snapshot=snapshot,CashStates=cashStates,
-            VolSurfaceBindings=calibrations.VolSurfaceBindings};
+        var calculate=await PrepareCalibration(connection,catalog,data,frame,snapshot,held,[..unsettled.Select(p=>p.Payment)],policy,ct,workers,businessDate,workerSurfaces);
+        return cancellation=>
+        {
+            var calibrations=calculate(cancellation);
+            return new(){Bindings=calibrations.Bindings,Settlements=calibrations.Settlements,OptionFailures=calibrations.Failures,Premiums=premiums,
+                PremiumFailures=calibrations.UncoveredPayments.ToImmutableDictionary(id=>id,_=>"discount_coverage"),Discounting=calibrations.Discounting,Snapshot=snapshot,CashStates=cashStates,
+                VolSurfaceBindings=calibrations.VolSurfaceBindings};
+        };
     }
 
     // Calibrates each distinct option series once from the unshocked base of the snapshot, in series-identity order. A
@@ -240,91 +253,124 @@ internal static class FuturesOptionPortfolio
     internal static async Task<FuturesOptionCalibrations> Calibrate(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
         IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,
         DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
+        =>(await PrepareCalibration(connection,catalog,data,frame,snapshot,options,coDiscountedPayments,policy,ct,businessDate:businessDate,workerSurfaces:workerSurfaces))(ct);
+
+    private static async Task<Func<CancellationToken,FuturesOptionCalibrations>> PrepareCalibration(NpgsqlConnection connection,Guid catalog,PreviewData data,InputFrame frame,MarketSnapshot snapshot,
+        IReadOnlyCollection<FuturesOptionInstrument> options,ImmutableArray<SidePaymentKey> coDiscountedPayments,FuturesOptionValuationPolicy policy,CancellationToken ct,BlotterPricing.CalibrationWorkers? workers=null,
+        DateOnly? businessDate=null,ImmutableDictionary<(Guid DefinitionRevisionId,VolSurfaceProductRef Product),WorkerBoundVolSurface>? workerSurfaces=null)
     {
         ct.ThrowIfCancellationRequested();
         policy.Validate();
-        var failures=new Dictionary<Guid,string>();var uncoveredPayments=ImmutableArray.CreateBuilder<Guid>();
         var series=options.DistinctBy(o=>o.Id).OrderBy(o=>o.Id).ToArray();
         // A held series whose exercise style the policy names no model for fails the calculation, whatever else the series lacks.
         foreach(var option in series)_=policy.NumericalFor(option.Series);
-        foreach(var expired in series.Where(o=>snapshot.ValuationAt>=o.Series.Terms.ExpiryAt))failures[expired.Id]="option_expired";
-        var live=series.Where(o=>!failures.ContainsKey(o.Id)).ToArray();
-        var discounting=ImmutableDictionary.CreateBuilder<ReferenceKey,CurrencyDefaultDiscounting>();
+        var live=series.Where(o=>snapshot.ValuationAt<o.Series.Terms.ExpiryAt).ToArray();
+        var mappings=new Dictionary<ReferenceKey,CurrencyDiscountCurve?>();
         foreach(var currency in live.Select(o=>o.Currency).Concat(coDiscountedPayments.Select(p=>p.Currency)).Distinct())
+            mappings.Add(currency,await SwapStore.CurrencyDefault(connection,catalog,data,frame,currency,ct));
+        (Dictionary<Guid,string> Failures,ImmutableArray<Guid>.Builder UncoveredPayments,
+            ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting>.Builder Discounting,
+            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,
+            CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated) PrepareSeries(CancellationToken cancellation)
         {
-            ImmutableArray<SidePaymentKey> keys=[..live.Where(o=>o.Currency==currency).Select(o=>new SidePaymentKey(o.Id,0,o.Series.Terms.ExpiryAt,currency){Timing=ValueTimingKind.Instant}),
-                ..coDiscountedPayments.Where(p=>p.Currency==currency)];
-            // A payment date the curve does not cover leaves out only the option or payment that owns it.
-            discounting.Add(currency,CurrencyDefaultDiscounting.Covering(keys,snapshot,true,await SwapStore.CurrencyDefault(connection,catalog,data,frame,currency,ct),out var uncovered));
-            foreach(var key in uncovered)
-                if(live.Any(o=>o.Id==key.SideId))failures[key.SideId]="discount_coverage";else uncoveredPayments.Add(key.SideId);
+            cancellation.ThrowIfCancellationRequested();
+            var failures=series.Where(o=>snapshot.ValuationAt>=o.Series.Terms.ExpiryAt).ToDictionary(o=>o.Id,_=>"option_expired");
+            var uncoveredPayments=ImmutableArray.CreateBuilder<Guid>();
+            var discounting=ImmutableDictionary.CreateBuilder<ReferenceKey,CurrencyDefaultDiscounting>();
+            foreach(var (currency,mapping) in mappings)
+            {
+                ImmutableArray<SidePaymentKey> keys=[..live.Where(o=>o.Currency==currency).Select(o=>new SidePaymentKey(o.Id,0,o.Series.Terms.ExpiryAt,currency){Timing=ValueTimingKind.Instant}),
+                    ..coDiscountedPayments.Where(p=>p.Currency==currency)];
+                // A payment date the curve does not cover leaves out only the option or payment that owns it.
+                discounting.Add(currency,CurrencyDefaultDiscounting.Covering(keys,snapshot,true,mapping,out var uncovered));
+                foreach(var key in uncovered)
+                    if(live.Any(o=>o.Id==key.SideId))failures[key.SideId]="discount_coverage";else uncoveredPayments.Add(key.SideId);
+            }
+            var covered=live.Where(o=>!failures.ContainsKey(o.Id)).ToArray();
+            var requests=new Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)>();
+            foreach(var option in covered)
+            {
+                try{requests[option.Id]=FuturesOptionPricing.Requests(data.Model,option.Series,policy.ObservationRole);}
+                catch(MarketDataException error) when(error.Code is "option_settlement_missing" or "option_underlying_missing"){failures[option.Id]=error.Code;}
+            }
+            var (basis,unvalued)=ValuationStatus.BuildValued(selected=>data.Model.Build(snapshot,selected,cancellation),
+                [..requests.Values.SelectMany(r=>new[]{r.Underlying,r.Settlement}).Distinct()]);
+            var calibrated=new List<FuturesOptionInstrument>();
+            foreach(var option in covered.Where(o=>requests.ContainsKey(o.Id)))
+            {
+                var (underlying,settlement)=requests[option.Id];
+                // A curve without its value at the close is the series' missing underlying or settlement.
+                static string? Missing(ImmutableDictionary<CurveRequest,string> unvalued,CurveRequest request,string code)=>
+                    unvalued.TryGetValue(request,out var reason)?reason=="missing_observation"?code:reason:null;
+                var reason=Missing(unvalued,underlying,"option_underlying_missing")??Missing(unvalued,settlement,"option_settlement_missing");
+                if(reason is not null)failures[option.Id]=reason;else calibrated.Add(option);
+            }
+            return(failures,uncoveredPayments,discounting,requests,basis,calibrated);
         }
-        live=[..live.Where(o=>!failures.ContainsKey(o.Id))];
-        var requests=new Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)>();
-        foreach(var option in live)
-        {
-            try{requests[option.Id]=FuturesOptionPricing.Requests(data.Model,option.Series,policy.ObservationRole);}
-            catch(MarketDataException error) when(error.Code is "option_settlement_missing" or "option_underlying_missing"){failures[option.Id]=error.Code;}
-        }
-        var (basis,unvalued)=ValuationStatus.BuildValued(selected=>data.Model.Build(snapshot,selected,ct),
-            [..requests.Values.SelectMany(r=>new[]{r.Underlying,r.Settlement}).Distinct()]);
-        var calibrated=new List<FuturesOptionInstrument>();
-        foreach(var option in live.Where(o=>requests.ContainsKey(o.Id)))
-        {
-            var (underlying,settlement)=requests[option.Id];
-            // A curve without its value at the close is the series' missing underlying or settlement.
-            static string? Missing(ImmutableDictionary<CurveRequest,string> unvalued,CurveRequest request,string code)=>
-                unvalued.TryGetValue(request,out var reason)?reason=="missing_observation"?code:reason:null;
-            var reason=Missing(unvalued,underlying,"option_underlying_missing")??Missing(unvalued,settlement,"option_settlement_missing");
-            if(reason is not null)failures[option.Id]=reason;else calibrated.Add(option);
-        }
+        (Dictionary<Guid,string> Failures,ImmutableArray<Guid>.Builder UncoveredPayments,
+            ImmutableDictionary<ReferenceKey,CurrencyDefaultDiscounting>.Builder Discounting,
+            Dictionary<Guid,(CurveRequest Underlying,CurveRequest Settlement)> Requests,
+            CurveBuild? Basis,List<FuturesOptionInstrument> Calibrated)? preparedSeries=null;
         Dictionary<ReferenceKey,BoundVolSurface>? boundSurfaces=null;
         var volSurfacePins=ImmutableArray.CreateBuilder<RetainedVolSurfaceBinding>();
-        if(policy.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy&&calibrated.Count>0)
+        if(policy.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy)
         {
-            boundSurfaces=[];
-            var effectiveDate=businessDate??frame.Time.Date;
-            foreach(var productGroup in calibrated.GroupBy(o=>o.Series.Product)
-                .OrderBy(g=>g.Key.Revision.CatalogId).ThenBy(g=>g.Key.Revision.RevisionId).ThenBy(g=>g.Key.Code,StringComparer.Ordinal))
+            var pre=PrepareSeries(ct);
+            preparedSeries=pre;
+            if(pre.Calibrated.Count>0)
             {
-                var productKey=productGroup.Key;
-                var requiredSolver=policy.NumericalFor(productGroup.First().Series);
-                if(productGroup.Any(o=>policy.NumericalFor(o.Series)!=requiredSolver))
-                    throw new MarketDataException("vol_surface_solver_policy",$"Option product '{productKey.Code}' carries conflicting exercise-style solver policies.");
-                var productRef=new VolSurfaceProductRef(productKey.Revision.CatalogId,productKey.Revision.RevisionId,productKey.Code);
-                var (surface,pin)=await VolSurfaceBindingStore.ResolveBoundSurface(connection,catalog,data,frame,snapshot,effectiveDate,
-                    productRef,requiredSolver,workerSurfaces,ct);
-                boundSurfaces.Add(productKey,surface);
-                volSurfacePins.Add(pin);
+                boundSurfaces=[];
+                var effectiveDate=businessDate??frame.Time.Date;
+                foreach(var productGroup in pre.Calibrated.GroupBy(o=>o.Series.Product)
+                    .OrderBy(g=>g.Key.Revision.CatalogId).ThenBy(g=>g.Key.Revision.RevisionId).ThenBy(g=>g.Key.Code,StringComparer.Ordinal))
+                {
+                    var productKey=productGroup.Key;
+                    var requiredSolver=policy.NumericalFor(productGroup.First().Series);
+                    if(productGroup.Any(o=>policy.NumericalFor(o.Series)!=requiredSolver))
+                        throw new MarketDataException("vol_surface_solver_policy",$"Option product '{productKey.Code}' carries conflicting exercise-style solver policies.");
+                    var productRef=new VolSurfaceProductRef(productKey.Revision.CatalogId,productKey.Revision.RevisionId,productKey.Code);
+                    var (surface,pin)=await VolSurfaceBindingStore.ResolveBoundSurface(connection,catalog,data,frame,snapshot,effectiveDate,
+                        productRef,requiredSolver,workerSurfaces,ct);
+                    boundSurfaces.Add(productKey,surface);
+                    volSurfacePins.Add(pin);
+                }
             }
         }
-        // Each series calibrates independently from the same immutable base, so the series run in parallel. Every outcome,
-        // failures included, is kept in series-identity order; the first failure that is not one series' own then fails the
-        // calibration, exactly as a sequential pass in that order would, and never as a parallel AggregateException.
-        var outcomes=calibrated.AsParallel().AsOrdered().Select(option=>
+        return Calculate;
+        FuturesOptionCalibrations Calculate(CancellationToken cancellation)
         {
-            try
+            cancellation.ThrowIfCancellationRequested();
+            var (failures,uncoveredPayments,discounting,requests,basis,calibrated)=preparedSeries??PrepareSeries(cancellation);
+            // Each series calibrates independently from the same immutable base, so the series run in parallel. Every outcome,
+            // failures included, is kept in series-identity order; the first failure that is not one series' own then fails the
+            // calibration, exactly as a sequential pass in that order would, and never as a parallel AggregateException.
+            (FuturesOptionInstrument Option,FuturesOptionMarketBinding? Binding,Exception? Error) Calibrate(FuturesOptionInstrument option)
             {
-                var binding=boundSurfaces is not null
-                    ?FuturesOptionPricing.PrepareFromSurface(option,basis!,snapshot,discounting[option.Currency],policy.ObservationRole,
-                        policy.NumericalFor(option.Series),policy.FallbackDeclaredFor(option.Series),boundSurfaces[option.Series.Product],ct)
-                    :Bind(option,basis!,snapshot,discounting[option.Currency],policy,ct);
-                return(Option:option,Binding:(FuturesOptionMarketBinding?)binding,Error:(Exception?)null);
+                try
+                {
+                    var binding=boundSurfaces is not null
+                        ?FuturesOptionPricing.PrepareFromSurface(option,basis!,snapshot,discounting[option.Currency],policy.ObservationRole,
+                            policy.NumericalFor(option.Series),policy.FallbackDeclaredFor(option.Series),boundSurfaces[option.Series.Product],cancellation)
+                        :Bind(option,basis!,snapshot,discounting[option.Currency],policy,cancellation);
+                    return(option,binding,null);
+                }
+                catch(Exception error){return(option,null,error);}
             }
-            catch(Exception error){return(Option:option,Binding:(FuturesOptionMarketBinding?)null,Error:error);}
-        }).ToArray();
-        if(outcomes.FirstOrDefault(o=>o.Error is {} error&&!(error is MarketDataException known&&FuturesOptionMarket.Excludable(known.Code))).Error is {} failure)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        var bindings=ImmutableDictionary.CreateBuilder<Guid,FuturesOptionMarketBinding>();
-        var settlements=ImmutableDictionary.CreateBuilder<Guid,ExactDecimal>();
-        foreach(var (option,binding,error) in outcomes)
-        {
-            if(error is MarketDataException excluded){failures[option.Id]=excluded.Code;continue;}
-            bindings.Add(option.Id,binding!);
-            settlements.Add(option.Id,basis!.Values.Single(v=>v.Request==requests[option.Id].Settlement).Price.Value);
+            var outcomes=workers is null?calibrated.AsParallel().AsOrdered().Select(Calibrate).ToArray():
+                workers.Select(calibrated.ToArray(),Calibrate,cancellation);
+            if(outcomes.FirstOrDefault(o=>o.Error is {} error&&!(error is MarketDataException known&&FuturesOptionMarket.Excludable(known.Code))).Error is {} failure)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+            var bindings=ImmutableDictionary.CreateBuilder<Guid,FuturesOptionMarketBinding>();
+            var settlements=ImmutableDictionary.CreateBuilder<Guid,ExactDecimal>();
+            foreach(var (option,binding,error) in outcomes)
+            {
+                if(error is MarketDataException excluded){failures[option.Id]=excluded.Code;continue;}
+                bindings.Add(option.Id,binding!);
+                settlements.Add(option.Id,basis!.Values.Single(v=>v.Request==requests[option.Id].Settlement).Price.Value);
+            }
+            return new(bindings.ToImmutable(),settlements.ToImmutable(),failures.ToImmutableDictionary(),uncoveredPayments.ToImmutable(),discounting.ToImmutable(),
+                basis,requests.ToImmutableDictionary()){VolSurfaceBindings=volSurfacePins.ToImmutable()};
         }
-        return new(bindings.ToImmutable(),settlements.ToImmutable(),failures.ToImmutableDictionary(),uncoveredPayments.ToImmutable(),discounting.ToImmutable(),
-            basis,requests.ToImmutableDictionary()){VolSurfaceBindings=volSurfacePins.ToImmutable()};
     }
 
     // Calibrates one series under the model the policy selects for its stated exercise style.
@@ -337,10 +383,24 @@ internal static class FuturesOptionPortfolio
     internal static async Task<(FuturesOptionMarket Market,ImmutableDictionary<(Guid Trade,Guid Binding),ExactMoney> Values)> Values(NpgsqlConnection connection,
         PreviewDatabase database,PreviewData data,InputFrame frame,ImmutableArray<FuturesOptionPosition> positions,CancellationToken ct)
     {
+        var prepared=await PrepareValues(connection,database,data,frame,positions,ct);
+        return await CompleteValues(connection,database,data,frame,positions,prepared,prepared.Calculate(ct),ct);
+    }
+
+    internal sealed record PreparedValues(ScheduleContext Context,MarketSnapshot Snapshot,Func<CancellationToken,FuturesOptionMarket> Calculate);
+    internal static async Task<PreparedValues> PrepareValues(NpgsqlConnection connection,PreviewDatabase database,PreviewData data,InputFrame frame,
+        ImmutableArray<FuturesOptionPosition> positions,CancellationToken ct,BlotterPricing.CalibrationWorkers? workers=null)
+    {
         if(frame.ContextId is not {} contextId)throw new MarketDataException("option_market_context","Option values require the certified calculation context.");
         var context=PinnedContext.Exact((await new KnowledgeResolver(database.Manifest.CatalogId).Read(connection,contextId,ct)).Context);
         var snapshot=MarketSnapshotBinding.Bind(data.Snapshot(frame),contextId,SchedulePreview.ParseAt(context.KnownAt));
-        var market=await Prepare(connection,database.Manifest.CatalogId,data,frame,snapshot,positions,FuturesOptionValuationPolicy.Release2,ct);
+        return new(context,snapshot,await PrepareCalculation(connection,database.Manifest.CatalogId,data,frame,snapshot,positions,FuturesOptionValuationPolicy.Release2,ct,workers));
+    }
+
+    internal static async Task<(FuturesOptionMarket Market,ImmutableDictionary<(Guid Trade,Guid Binding),ExactMoney> Values)> CompleteValues(NpgsqlConnection connection,
+        PreviewDatabase database,PreviewData data,InputFrame frame,ImmutableArray<FuturesOptionPosition> positions,PreparedValues inputs,FuturesOptionMarket market,CancellationToken ct)
+    {
+        var (context,snapshot,_)=inputs;
         if(market.Portfolio(positions) is not {} portfolio)return(market,ImmutableDictionary<(Guid,Guid),ExactMoney>.Empty);
         var dependencies=portfolio.Declare(snapshot).SelectMany(c=>c.Dependencies).Distinct().ToImmutableArray();
         var prepared=await CustomCurves.PrepareMarket(connection,database,data,frame,snapshot,context,portfolio.Instruments,dependencies,

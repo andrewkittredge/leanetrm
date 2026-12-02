@@ -324,8 +324,8 @@ def run_checks(url, query, psql, environment, manifest):
     check('a trade ticket read does not hold the publication gate while it values',ticket['canAmend'] is True or ticket.get('amendUnavailableReason'))
     # A P&L run captures the knowledge cutoff of both its dates under the same gate, then reads and values both. The
     # standard example books its swaps on two definition revisions and the Blotter lists them by generated identity,
-    # so the run over the first is refused for its market revision or, later, for its accounting coverage. Either is
-    # the run's own answer after its reads; the cash and P&L check qualifies complete reports.
+    # so the run over the first either returns a report or is refused for its market revision / incomplete valuation.
+    # Either is the run's own answer after its reads; the cash and P&L check qualifies complete reports.
     policies=c.call('portfolio/pnl/policies')
     prior=max((f for f in working['frames'] if f['id'] in working['initialFrameIds'] and f['at']<frame['at']),key=lambda f:f['at'])
     def dated(selected):
@@ -339,8 +339,9 @@ def run_checks(url, query, psql, environment, manifest):
     refused=[c.call('portfolio/pnl/run',{**pnl,**changed},expected=422)['code']
              for changed in ({'accountingPolicy':'unsupported'},{'bookIds':[swap['bookId']]*2})]
     check('a P&L run refused for its request stores no context',refused==['pnl_context','blotter_view'] and query(contexts)==stored)
-    run,_=valuing_together('portfolio/pnl/run',pnl,expected=422)
-    check('a P&L run does not hold the publication gate after it captures its dates',run['code'])
+    run,_=valuing_together('portfolio/pnl/run',pnl,expected=(200,422))
+    check('a P&L run does not hold the publication gate after it captures its dates',
+          bool(run.get('report')) if 'report' in run else bool(run.get('code')))
     # Authorization comes before either refusal.
     c.call('profile',{'profile':'viewer'})
     c.call('portfolio/pnl/run',{**pnl,'closing':{**dated(frame),'knowledgeMode':'current'}},expected=403)

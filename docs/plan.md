@@ -1,5 +1,15 @@
 # Delivery plan and acceptance criteria
 
+D508, pending merge, lets a running amendment keep a cut swing period as one
+budget of the right's own limits shared by the bindings, chosen explicitly
+instead of statements. Elections on any binding draw on it,
+and each binding values the period once over all its days and is attributed
+exactly its share by gas days, in base, up and down risk. Its refusals are the
+owner's selected policy of 2026-12-02. Remaining: turning a shared budget into
+stated shares at a later amendment, refused for now and open to revisiting; a
+share of a term whose successor runs past its end; and dividing an exercise
+group.
+
 D507 asks for one bitemporal view of determined obligations and recorded cash
 across every product, by exact currency, with payer and payee. P47 proposes it
 as one read in the Settlements group that P46 designs, sharing that design's
@@ -11,8 +21,7 @@ D503 divides a swing period coupled by a per-period total or a changed-day count
 that the effective day cuts: the amendment states each binding's own limits for
 its days of the period, which its elections and valuation use, and the backend
 suggests the totals pro rata by gas days for review. A per-day total needs no
-statement. Remaining: a budget shared across bindings, a share of a term whose successor
-runs past its end, and dividing an exercise group.
+statement.
 
 D501 adds the [cross-trade swap netting implementation](cross-trade-swap-netting.md)
 with a Lifecycle workspace using shared filterable tables, row details,
@@ -20,6 +29,34 @@ explicit allocation review and settlement repair/reversal. Deployment
 remains a separate step.
 The [netting and margin plan](cross-trade-netting-margin-plan.md) retains bilateral
 margin, collateral operations and cleared-account margin as later phases.
+
+## Lifecycle P&L and FX qualification
+
+The [lifecycle qualification plan](pnl-lifecycle-qualification.md) requires
+before/event/after and multiday reconciliation for futures maturity, option
+exercise and physical successors, trade events, cash and fees across every
+populated currency/index. Both original as-known endpoint cutoffs and a later
+restated view are required. Gross P&L and separate unpaid/paid commissions remain
+the selected measures. Independent endpoint cutoff ingress, close-in-force
+selection, UI and retained result checks are implemented on the local branch.
+Native lifecycle integration into the general report remains incomplete.
+
+The [FX reporting design](fx-reporting-design.md) selects FX curves and reporting
+P&L first, using explicitly synthetic zero-basis covered interest parity with
+currency-specific discount curves. Bookable hedges and observed-forward/basis
+calibration follow separately. D509 records that selected scope; D510 records
+the separate native endpoint-cutoff requirement. D511 selects value-basis
+handling, a dated cash consumer, fixing bundles, carry, calendars, failure scope
+and numerical boundaries. [Implementation](decisions.md#d511--fx-first-delivery-contracts)
+is in progress. Managed FX bundles, settlement calendars, scheduled fixing
+selection, reporting P&L and recorded dated-cash conversion have executable
+component baselines. FX persistence, authorized public report ingress, the
+unpaid/paid fee bridge and full population replay remain open; selection and
+component checks are not installation qualification.
+Index default shocks and Greek changes are pending separate work, not an
+implemented dependency here. These plans do not qualify a populated
+installation or authorize deployment; executed component checks and unrun gates
+are distinguished in the qualification plan.
 
 D500 carries exercise and daily quantity rights across a running amendment.
 Each binding keeps the exercise groups and swing days it governs, with their
@@ -92,15 +129,15 @@ monthly vol/correlation marking, historical covariance and PCA are implemented
 within their separate contracts; governed volatility surface definitions with
 dated absolute default shocks driving D408 option analytics are pending in
 PR #441 (`vol-surface-definitions`,
-[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 and certified per-product surface bindings with explicit opt-in surface-backed
 option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are pending in
 PR #448 (`vol-surface-valuation`,
-[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)).
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)).
 Surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
 smooth-model sticky-moneyness resampling and full skew/volatility/rate/correlation
 P&L explain remain planned work in
-[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
 See [currency scope](currency-and-price-units.md),
 [volatility scope](vol-surfaces.md) and [P&L scope](trading-pnl.md).
@@ -249,8 +286,9 @@ days before it and every quantity recorded against them; each binding is a
 position valued over its own days. D491 carries a charge cut between its
 rows, D489 shows a payment across a binding's edge, D497 carries an
 imbalance cash-out, D500 carries rights whose periods the effective day does
-not cut and D503 divides a cut swing period by the limits each binding states.
-Remaining: dividing an exercise group at the effective day.
+not cut, D503 divides a cut swing period by the limits each binding states and
+D508 may keep it as one budget the bindings share. Remaining: dividing an
+exercise group at the effective day.
 
 D469 adds [PostgreSQL 19 qualification and major-upgrade continuity](postgresql-upgrade.md).
 Fresh installations and CI select stock 19.0. Existing 18 installations require
@@ -3175,15 +3213,15 @@ curves that have none. Remaining, each its own increment with its own checks:
    preflight and the report, then admit `curve_default` there too.
 
 2. **Volatility surfaces as priced market objects and volatility defaults
-   (D508; Increment 1 pending in PR #441 under D509; Increment 2 pending in PR #448 under D510).**
-   Approved in [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
+   (D512; Increment 1 pending in PR #441 under D513; Increment 2 pending in PR #448 under D514).**
+   Approved in [D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
    [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
    [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md)).
    Delivery sequence:
    - **Increment 1 (pending in PR #441 `vol-surface-definitions`,
-     [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-     migration `0459_vol_surface_definitions.sql`; not yet merged or deployed):**
+     [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+     migration `0465_vol_surface_definitions.sql`; not yet merged or deployed):**
      versioned surface definitions and dated `absolute` default shocks in
      `market_data` (`ReadMarketData` / `WriteMarketDefinitions` /
      `SealMarketDefinitions` without `ReadTrades`), D408 option analytics
@@ -3192,8 +3230,8 @@ curves that have none. Remaining, each its own increment with its own checks:
      **Reference Data → Curves → Surface definitions**.
    - **Increment 2 (pending in PR #448 `vol-surface-valuation`,
      stacked on pending PR #441,
-     [D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
-     migration `0460_vol_surface_bindings.sql`; not yet merged or deployed):**
+     [D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+     migration `0466_vol_surface_bindings.sql`; not yet merged or deployed):**
      certified per-product surface bindings (`ReadMarketData` /
      `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings),
      explicit opt-in `vol_surface_bound_v1` (`surface-bound-v1`) valuation with

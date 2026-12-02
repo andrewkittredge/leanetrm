@@ -1,5 +1,12 @@
 # Architecture and domain contracts
 
+D508, pending merge, lets a running gas amendment keep a cut swing period as one
+budget shared by the trade's bindings. Each binding is still a position, but a
+binding that shares a period values it once over every binding's days, each day
+priced by its own binding's Sides in the same scenario, and is attributed the
+exact fraction of that value its gas days bear to the period's; base, up and
+down values use the same fraction, so positions add up to the period once.
+
 D501 implements [cross-trade swap payment netting](cross-trade-swap-netting.md)
 under explicit versioned eligibility and signed gross allocations. A single
 observed cash header is attributed to existing trade ledgers; allocation repairs
@@ -7,6 +14,18 @@ have zero external cash change and reversal restores the current applications.
 The Lifecycle workspace uses shared filterable tables with row details for
 agreements, obligations, settlements and their allocation history. Bilateral
 and cleared cross-margining remain separate proposed phases.
+
+## FX reporting consumer under implementation
+
+The [FX design](fx-reporting-design.md) extends the currency boundary with typed
+spot/forward inputs and a shared reporting valuation projection, preserving
+native Instrument/Side PV and scenario-based repricing. Its first consumer is
+[lifecycle P&L qualification](pnl-lifecycle-qualification.md), with explicitly
+synthetic zero basis, both knowledge views and separate commission balances.
+The local branch implements managed calculation consumers; authorized FX
+persistence and public reporting integration remain open. FX hedges, basis calibration and cross-currency
+commodity settlement are later consumers. Existing currency contracts remain
+unchanged until implementation and independent qualification.
 
 ## Front-to-back product scope and proposed extensions
 
@@ -72,14 +91,14 @@ instead of a number of trading ticks. A job with a factor that has no single
 default is refused, naming each such factor; nothing falls back to ticks.
 Generated pilot closes keep ticks until they pin sizes across their phases. See [close sizing](risk-engine.md#curve-shock-defaults-d502).
 
-D508 records the approved design contract for
+D512 records the approved design contract for
 [volatility surfaces as priced market objects](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md):
 versioned surface definitions and dated default shocks in `market_data`, certified
 per-product bindings, attempt-fenced worker verification, parent-multiplicative
 relative shifts, smooth-model sticky-moneyness transport and same-underlying
 calendar/time bounds. Increment 1 is pending in PR #441 (`vol-surface-definitions`)
-under [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(migration `0459_vol_surface_definitions.sql`): governed surface definitions and
+under [D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(migration `0465_vol_surface_definitions.sql`): governed surface definitions and
 dated absolute default volatility shocks in `market_data` (`ReadMarketData` /
 `WriteMarketDefinitions` / `SealMarketDefinitions` without `ReadTrades`), D408
 option analytics consuming the pinned active default shock, attempt-fenced worker
@@ -87,8 +106,8 @@ verification, D238 fit retry across shock revisions, and explicit
 `vol_surface_definition_ambiguous` / `definitionRequired` refusal when multiple
 definitions share a close. Increment 2 is implemented locally on branch
 `vol-surface-valuation` (stacked on pending PR #441) under
-[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
-(migration `0460_vol_surface_bindings.sql`; not yet pushed, merged or deployed):
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(migration `0466_vol_surface_bindings.sql`; not yet pushed, merged or deployed):
 certified per-product surface bindings in `market_data` (`ReadMarketData` /
 `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings), explicit
 opt-in `vol_surface_bound_v1` (`surface-bound-v1`) option valuation keeping
@@ -99,7 +118,7 @@ worker reads (`risk.read_job_vol_surfaces`), strict solver-policy parity and
 staleness refusal, and lifecycle/pilot-close refusal (`option_policy`). Default
 booked-option valuation remains `option_implied_volatility_held_v1`; Increments
 3–8 and scheduled close-triggered fitting remain planned work. See
-[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects) and
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects) and
 [volatility surfaces](vol-surfaces.md).
 
 D496 selects what a [commission line](execution-commissions.md#cash-value-and-pl)

@@ -10,6 +10,12 @@ public sealed record SwingUnitEstimate(long Operations, long PeakBytes, int Step
     long Payoffs, long Normalizers, long PreflightVisits, DateTimeOffset CalculationAt)
 {
     public string Policy => SwingUnitResources.Policy;
+    // Two separate solves for one binding, its own periods and a shared one (D508): work adds and peaks take the larger.
+    internal SwingUnitEstimate Plus(SwingUnitEstimate other) => new(Operations + other.Operations, Math.Max(PeakBytes, other.PeakBytes),
+        Math.Max(Steps, other.Steps), Math.Max(MaximumPriceNodes, other.MaximumPriceNodes), Math.Max(MaximumStates, other.MaximumStates),
+        Math.Max(MaximumChoices, other.MaximumChoices), StateSlots + other.StateSlots, Moves + other.Moves, Branches + other.Branches,
+        PricedChoices + other.PricedChoices, Payoffs + other.Payoffs, Normalizers + other.Normalizers, PreflightVisits + other.PreflightVisits,
+        CalculationAt);
 }
 
 internal static class SwingUnitResources
@@ -27,7 +33,7 @@ internal static class SwingUnitResources
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var periods = SwingFeasibility.Resolve(right, reference, [], at);
+        var periods = SwingFeasibility.Resolve(right, reference, [], at, structural: true);
         // Elapsed days without elections can later reserve unknown quantities and
         // counts. Drop their terminal restriction for this structural upper bound.
         var structural = periods.Select(p => p.Days.Any(d => d.Day.ExerciseAt <= at)

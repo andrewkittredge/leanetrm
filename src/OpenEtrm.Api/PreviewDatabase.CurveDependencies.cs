@@ -13,6 +13,11 @@ public sealed partial class PreviewDatabase
         var definitions=new Dictionary<string,ImmutableArray<JsonElement>>();
         foreach(var (table,key) in DefinitionTables)
         {
+            if(table=="fx_curves")
+            {
+                await using var exists=ScheduleStore.Command(connection,"SELECT to_regclass('market_data.fx_curves') IS NOT NULL");
+                if(!Equals(await exists.ExecuteScalarAsync(ct),true)){definitions[table]=[];continue;}
+            }
             var revisionColumn=table=="revisions"?"id":"revision_id";
             definitions[table]=await Rows(connection,
                 $"SELECT row_to_json(t)::text FROM (SELECT * FROM market_data.{table} WHERE catalog_id=$1 AND {revisionColumn}=$2 ORDER BY {key}) t",

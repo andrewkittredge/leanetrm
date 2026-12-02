@@ -366,14 +366,41 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         if (!Rights.IsEmpty || HasSwing || context.BindingState is PhysicalCashState cash &&
             (!cash.Elections.IsEmpty || !cash.SwingElections.IsEmpty || cash.NextSwingElectionEffectiveAt is not null))
             ValidateValuationState(context.BindingState);
-        var declaration = RetainedDeclaration(new(Id,
-            (context.BindingState is PhysicalCashState ? PhysicalCashState.Policy + "/" : "") +
-            (Members.Select(m => m.QuantityPolicy).FirstOrDefault(p => p is not null) is {} policy ? policy + "/" : "") +
-            (Members.Any(m => PhysicalLifecycle.ReadsDeliveryMarks(m.Program)) ? PeriodPriceSelector.DeliveryMarkPolicy + "/" : "")+"retained_gas_side_pv_v3",
-            PhysicalLifecycle.PriceDependencies(Members.Select(member => member.Program), PriceLookups, context.Snapshot),
-            UnitQuantity.Specification, Currency) { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
+        var declaration = SideDeclaration(context);
         if (Rights.IsEmpty && !HasSwing) return declaration;
+        // A binding that shares a swing budget prices its peers' open days with their own Sides in its scenario, so it
+        // declares their price inputs as its own (D508).
+        if (context.BindingState is PhysicalCashState { SwingPeers.IsEmpty: false } held)
+            declaration = declaration with { Dependencies = [..declaration.Dependencies.Concat(held.SwingPeers.SelectMany(peer =>
+                peer.Instrument.SideDeclaration(context.ForCoverage(null, peer.State)).Dependencies)).Distinct()] };
         return RetainedExerciseValuation.Declare(declaration, this, context);
+    }
+
+    // The price inputs and model of this instrument's Sides alone.
+    internal UnitPricingContract SideDeclaration(UnitValuationContext context) => RetainedDeclaration(new(Id,
+        (context.BindingState is PhysicalCashState ? PhysicalCashState.Policy + "/" : "") +
+        (Members.Select(m => m.QuantityPolicy).FirstOrDefault(p => p is not null) is {} policy ? policy + "/" : "") +
+        (Members.Any(m => PhysicalLifecycle.ReadsDeliveryMarks(m.Program)) ? PeriodPriceSelector.DeliveryMarkPolicy + "/" : "")+"retained_gas_side_pv_v3",
+        PhysicalLifecycle.PriceDependencies(Members.Select(member => member.Program), PriceLookups, context.Snapshot),
+        UnitQuantity.Specification, Currency) { Time = ValuationTimeDependency.Pinned, ScheduleIdentity = RetainedScheduleIdentity });
+
+    // The one curve the swing source is priced from.
+    internal CurveKey SwingCurve => Sides[QuantityRight!.PhysicalSlot].Side.Dependencies.Select(d => d.Curve).Distinct().Single();
+
+    // This binding's signed amounts for its own open days of a period it shares with the binding being valued (D508), from
+    // its own Sides in that binding's scenario, as its own valuation would price them.
+    internal (Dictionary<DateOnly, SignedRatio> Physical, Dictionary<DateOnly, SignedRatio> Fixed) SharedSwingAmounts(
+        SideValuationContext context, ImmutableArray<SwingDay> pending)
+    {
+        var held = (PhysicalCashState)context.BindingState!;
+        var right = QuantityRight!;
+        if (!Rights.IsEmpty) throw new MarketDataException("swing_model_scope", "A shared swing budget requires bindings without exercise rights.");
+        var parcels = RetainedSwingQuantityValuation.Parcels(EntryQuantities.ForMembers(Members, held), right, held, pending);
+        var parent = context.ExercisedOccurrences();
+        var (physical, fixedAmounts, _, _) = RetainedSwingQuantityValuation.Amounts(context, pending, right.Slots, right.PhysicalSlot,
+            new(held.Quantity.Amount.ScaledValue.Sign, 1), slot => (RetainedProgramValuation)parent.ForRetainedOccurrence(slot,
+                (RetainedProgramSide)Sides[slot].Side, parcels, ((IRetainedProgramMember)Members[slot]).ValuationPart).Evaluate(Sides[slot].Side));
+        return (physical, fixedAmounts);
     }
 
     protected internal override void RequireBeforeValuation(SideValuationContext context)
@@ -418,7 +445,10 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
         }
         ImmutableArray<PhysicalLifecycleGeometry> geometries = [..Enumerable.Range(0, Members.Length).Select(Geometry)];
         return input with{Cash=cash,Geometries=geometries,ReportedDays=GasBalanceQuantities.Build(Members,cash,geometries),
-            HeldFactors=[..Members.Select(m=>quantity*new SignedRatio(m.Direction.ScaledValue,ExactDecimal.WorkingScale)*new SignedRatio(m.Ratio.Numerator,m.Ratio.Denominator))]};
+            HeldFactors=[..Members.Select(m=>quantity*new SignedRatio(m.Direction.ScaledValue,ExactDecimal.WorkingScale)*new SignedRatio(m.Ratio.Numerator,m.Ratio.Denominator))],
+            // The other bindings of a shared swing period are prepared in this market and scenario (D508).
+            SwingPeers=[..cash.SwingPeers.Select(peer=>(peer,peer.Instrument.PeerContext(context,peer.State,
+                peer.Instrument.SideDeclaration(context.ForCoverage(null,peer.State)),basis,scenario)))]};
     }
     internal int? GeometrySource(int slot)
     {
@@ -463,11 +493,11 @@ public sealed record RetainedGasInstrument : RetainedProgramInstrument<RetainedG
             base.ValidateValuationState(state); return;
         }
         // A binding values the exercise groups and swing days its coverage holds, and refuses one that cuts a group (D500) or
-        // a coupled swing period without its stated share (D503). A balance cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
+        // a coupled swing period without its stated share (D503) or a budget it shares (D508). A balance cash-out pays each gas day once, so a binding takes the days it covers; a month-to-date first day reads the day
         // before it (D497).
         if (cash.Coverage is {} coverage && Rights.Any(right => right.Cuts(coverage)))
             throw DeliveryDayCoverage.CutRight();
-        _ = QuantityRight?.Governed(cash.Coverage, cash.SwingPeriods);
+        _ = QuantityRight?.Governed(cash.Coverage, cash.SwingPeriods, cash.SharedSwing);
         ExerciseElection.RequireRetainedGroups(Rights, cash.Elections);
         if (cash.Quantity.Specification != UnitQuantity.Specification || cash.Payments.Any(p => p.Slot >= Members.Length ||
                 Members[p.Slot].Program.Document.Family == "gas" || p.Amount.Currency != Currency ||

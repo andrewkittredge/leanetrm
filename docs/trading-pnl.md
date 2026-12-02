@@ -1,5 +1,50 @@
 # Trading P&L and attribution
 
+## Lifecycle and currency qualification scope
+
+The [qualification plan](pnl-lifecycle-qualification.md) covers dated lifecycle
+events across all currencies and indices in a selected population, with both
+original as-known and later-restated views. It retains gross P&L and separate
+unpaid/paid commission reconciliation. Futures, exercise successors, physical
+ownership and several other products still lack complete general-report
+integration; component valuation checks do not establish that coverage.
+The [FX design](fx-reporting-design.md) selects curves and reporting P&L first,
+with explicit synthetic zero basis; hedges and basis calibration follow later.
+The local branch implements endpoint knowledge selection and managed FX
+calculation consumers. Native lifecycle integration into the public report,
+FX persistence/ingress, fee balance bridges and population replay remain open.
+These changes have not been merged or deployed.
+
+## Original and restated endpoint contexts (D510)
+
+The selected native P&L requirement supports two explicit views: original
+endpoints with independently retained, nondecreasing knowledge cutoffs, and
+restatement with one later cutoff applied to both endpoints. A business close's
+instant is not automatically its knowledge cutoff. Source publications that
+were unavailable at the selected cutoff cannot be invented for a backfilled seed.
+
+Implemented on this branch, `TradingPnlRequest.Knowledge` explicitly names
+`original_endpoints_v1` with independent nondecreasing `OpeningKnownAt` and
+`ClosingKnownAt`, or `restated_v1` with equal cutoffs. Select exactly one of
+`Knowledge` and the legacy shared `KnownAt`; legacy requests retain the shared
+restatement meaning. Missing, ambiguous, decreasing or malformed UTC cutoffs
+refuse before capture. Both endpoint contexts are checked against that selection.
+
+For a recorded close, the selected session/business day resolves to the close
+in force at that endpoint's cutoff and keeps its exact inputs. A missing original
+close is unavailable, never substituted by a later replacement. Working
+snapshots retain their explicit pins. The UI displays both cutoffs when different,
+and changing either local time or DST offset invalidates the result/save artifact.
+Isolated native checks cover cash, replacement closes, save/replay and current
+authorization. Old saved reports retain their original context and result.
+
+An original-view opening value keeps its original market/FX evidence. A later
+correction to that opening quote does not rewrite the opening or become a cash
+adjustment; restatement is a separate run. Prior-cash corrections compare the
+ledger facts recognized under the two cutoffs. A fee balance bridge may restate
+its opening to explain changes in unpaid balances, but labels that adjustment
+separately and does not substitute this shape for gross economic P&L.
+
 ## Current explain and volatility policy
 
 P&L explain is incomplete. Current reporting reconciles endpoint value, cash and
@@ -20,15 +65,15 @@ heat-rate calls, are explicit scenarios, not automatic smile movement. Their
 existence does not supply general portfolio volatility/skew attribution. The
 approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
 fixed-strike versus fixed-moneyness volatility attribution is recorded in
-[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
+[D512](decisions.md#d512--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
 Increment 1 surface definitions and dated absolute default shocks are pending in
 PR #441 `vol-surface-definitions` under
-[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+[D513](decisions.md#d513--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
 sticky-strike option valuation are implemented locally on branch
 `vol-surface-valuation` under
-[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+[D514](decisions.md#d514--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
 while sticky-moneyness dynamics and Increments 3–8 remain planned). See
 [listed options](futures-options.md), [surfaces](vol-surfaces.md) and
 [heat-rate marks](heat-rate-call-option.md#marks).

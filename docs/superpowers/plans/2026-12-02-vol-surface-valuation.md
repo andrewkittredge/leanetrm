@@ -1,22 +1,22 @@
-# Volatility Surface Valuation (D508 Increment 2) Implementation Plan
+# Volatility Surface Valuation (D512 Increment 2) Implementation Plan
 
 > **For agentic workers:** Follow TDD (write failing behavior checks first, implement the smallest correct change, refactor with checks green), keep TypeScript presentation-only, keep `FuturesOptionInstrument` surface-unaware (`PricingInputs.Volatility` boundary), never invent synthetic defaults or bindings in migrations, and keep commits local and signed off (`git commit -s`) until publication is approved.
 
-**Goal:** Implement Increment 2 of D508 ("Valuation reads the surface"): governed revisioned per-product surface bindings in `market_data`, explicit opt-in surface-backed option valuation policy (`vol_surface_bound_v1`), exact revision pinning on retained risk jobs with an attempt-fenced worker reader, strict solver-policy parity and freshness enforcement, lifecycle refusal, and bit-for-bit PV and sticky-strike Greeks parity with `option_implied_volatility_held_v1`.
+**Goal:** Implement Increment 2 of D512 ("Valuation reads the surface"): governed revisioned per-product surface bindings in `market_data`, explicit opt-in surface-backed option valuation policy (`vol_surface_bound_v1`), exact revision pinning on retained risk jobs with an attempt-fenced worker reader, strict solver-policy parity and freshness enforcement, lifecycle refusal, and bit-for-bit PV and sticky-strike Greeks parity with `option_implied_volatility_held_v1`.
 
 **Architecture:** Certified per-product bindings live in `market_data.vol_surface_bindings` (read under `ReadMarketData`, written under `SealMarketDefinitions`, zero `ReadTrades`), referencing exact published `market_data.vol_surface_definition_versions` of the same option product on `trading.publications` / `trading.knowledge_receipts` (no extra `xid8` column). Opting into `vol_surface_bound_v1` resolves each held option product's active binding at `(context, valuationAt)`, loads its stored surface revision, enforces solver parity (`vol_surface_solver_policy`) and input freshness (`vol_surface_stale`), and constructs `FuturesOptionMarketBinding` from `SurfaceAnchorVolatility` (0 calibration tree prices) or `IntrinsicFallback` without modifying `FuturesOptionInstrument`'s valuation boundary. Retained `risk.jobs` pin exact `(binding_id, definition_id, definition_version, surface_revision_id)` rows in `risk.job_vol_surfaces` via an `AFTER INSERT` trigger, and `openetrm_risk_worker` reads only those exact revisions through `risk.read_job_vol_surfaces(job_id, token)`.
 
-**Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0460_vol_surface_bindings.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
+**Tech Stack:** C# / .NET 10 (`OpenEtrm.MarketData`, `OpenEtrm.Api`), stock PostgreSQL 19 (`db/migrations/0466_vol_surface_bindings.sql`), TypeScript (`web/`), Python verification harnesses (`tools/`), headless Chromium (`tests/browser/`).
 
-**Status:** **Implemented and verified locally on branch `vol-surface-valuation`** (stacked on pending PR #441 `vol-surface-definitions` at `e13ad92`, not yet merged or deployed); migration `0460_vol_surface_bindings.sql` and decision `D510`.
+**Status:** **Implemented and verified locally on branch `vol-surface-valuation`** (stacked on pending PR #441 `vol-surface-definitions` at `e13ad92`, not yet merged or deployed); migration `0466_vol_surface_bindings.sql` and decision `D514`.
 
-**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D508)
+**Spec:** [Volatility surfaces as priced market objects](../specs/2026-12-01-vol-surface-market-objects-design.md#increment-2-valuation-reads-the-surface) (D512)
 
 ---
 
 ## Non-Negotiable Constraints
 
-1. **No automatic switch & zero fabricated bindings:** `option_implied_volatility_held_v1` remains the default pricing policy. `vol_surface_bound_v1` is explicit opt-in. Migration `0460_vol_surface_bindings.sql` creates zero synthetic bindings.
+1. **No automatic switch & zero fabricated bindings:** `option_implied_volatility_held_v1` remains the default pricing policy. `vol_surface_bound_v1` is explicit opt-in. Migration `0466_vol_surface_bindings.sql` creates zero synthetic bindings.
 2. **Surface-unaware instrument boundary:** `FuturesOptionInstrument` consumes only `OptionCalibration.AnchorVolatility` / `PricingInputs.Volatility` and `IntrinsicFallback`; it never inspects surfaces, definitions, or shocks.
 3. **Exact error codes:**
    - Missing active product binding: `vol_surface_binding_missing`
@@ -59,7 +59,7 @@
 ## Task 2: Native Schema, RLS, Product Bindings & Worker Pinning (`db/migrations`)
 
 **Files:**
-- Create `db/migrations/0460_vol_surface_bindings.sql`
+- Create `db/migrations/0466_vol_surface_bindings.sql`
 - Create `tools/check_vol_surface_bindings.py`
 - Modify `tools/check_all.py` and `tests/test_check_all.py`
 
@@ -73,7 +73,7 @@
   - `security.read_bound_vol_surface` validates close/pin visibility (`vol_surface_location_visible`), returns null when unfitted, returns `inputsRevised = false, pinsMatch = true` on fresh fit, and detects both `inputsRevised = true` and pin drift (`pinsMatch = false`) when observations are revised.
   - Retained `risk.jobs` under `vol_surface_bound_v1`: `risk.retain_vol_surfaces` pins exact rows in `risk.job_vol_surfaces`, enforces SQL solver-policy parity and `effective_on` match, refuses lifecycle/economic/physical/cash-funding policies, refuses unpinned/stale/mismatched surfaces, refuses `volSurfaceBindings` on `option_implied_volatility_held_v1` jobs; `automation.guard_pilot_close_vol_surface` refuses `vol_surface_bound_v1` on `automation.pilot_close_profiles`.
   - `openetrm_risk_worker` has zero direct SELECT grants on `market_data.vol_surface_bindings`, `vol_surface_binding_commands`, `risk.job_vol_surfaces` or `trading.vol_surface_revisions`; `risk.read_job_vol_surfaces(job_id, token)` returns ONLY the exact pinned revision (never a newer binding or refit), enforces active lease, rejects expired/wrong lease, rejects revoked actor authority (`risk_job_authority_changed`), and computes `inputsRevised` at `job.input_known_at` via `security.coordinates_from_inputs` and `MATERIALIZED` candidate CTEs.
-- [x] Implement `db/migrations/0460_vol_surface_bindings.sql`.
+- [x] Implement `db/migrations/0466_vol_surface_bindings.sql`.
 - [x] Run `tools/check_vol_surface_bindings.py`, `tools/check_reference_schema.py --market --security`, `tools/check_vol_surface_definitions.py`, and `python3 -m unittest discover -s tests`; commit with `git commit -s`.
 
 ---
@@ -113,5 +113,5 @@
 - [x] Invoke independent adversarial review (`research` subagent) across all Increment 2 diffs (13 findings: 1 Critical, 4 High, 4 Medium, 4 Low).
 - [x] Fix every finding (`C1`, `H1`–`H4`, `M1`–`M4`, `L1`–`L4`) with regression checks.
 - [x] Run complete post-fix verification suite across Release .NET builds & checks, web build & unit/Chrome DOM tests, PostgreSQL 19 SQL binding/definition/schema suites, live Release HTTP + `--risk-worker once` valuation parity suite, and live Chrome `tests/browser/vol-surfaces.mjs`.
-- [x] Reconcile documentation (`README.md`, `docs/decisions.md` D508/D510, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec status) with strictly technical scope and accurate pending PR #441 / local branch status.
+- [x] Reconcile documentation (`README.md`, `docs/decisions.md` D512/D514, `docs/vol-surfaces.md`, `docs/futures-options.md`, `docs/risk-engine.md`, `docs/trading-pnl.md`, `docs/valuation-context-layers.md`, `docs/frontend-wiring.md`, `docs/architecture.md`, `docs/plan.md`, `docs/verification.md`, spec status) with strictly technical scope and accurate pending PR #441 / local branch status.
 - [x] Inspect full diff and commit locally with `git commit -s`. **Do NOT push** until user explicitly approves.

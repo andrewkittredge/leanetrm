@@ -26,7 +26,12 @@ export type Endpoint={at:string;context:{knownAt:string};close?:{session:string;
 // The calendar clock one calendar day was counted on: the rule's code, what it is (its IANA zone, or its offset from UTC), and
 // whose it is: the prior close's convention, by name, or the request's.
 export type CalendarClock={source:string;name:string|null;rule:{code:string};zone:string};
+export type CommissionAssessment={tradeId:string;bookId:string;revision:number;state:{kind:string;status:string;reason:string|null}};
+export type CommissionBridge={openingComplete:boolean;closingComplete:boolean;openingAssessments:CommissionAssessment[];closingAssessments:CommissionAssessment[];
+ rows:{bookId:string;currency:Currency;openingUnpaid:Money;restatedOpeningUnpaid:Money;priorKnowledgeAdjustment:Money;periodDeterminations:Money;periodReversals:Money;
+  periodPayments:Money;closingUnpaid:Money;openingPaid:Money;restatedOpeningPaid:Money;closingPaid:Money}[]};
 export type Report={id:string;version:string;scope:{books:{id:string;name:string}[];tradeSelection:string};
+ commissions?:CommissionBridge;
  opening:Endpoint;closing:Endpoint;
  time:{mode:string;status:string;clock?:CalendarClock|null;totals:{currency:Currency;value:Money}[]|null;partitions:{status:string;detail?:string;clock:{at:string;calendar?:{zone:string}}}[]};
  policies:{coverage:string;timeModes:{id:string;label:string}[]};factors:Factor[];totals:Total[];positions:Position[]};
