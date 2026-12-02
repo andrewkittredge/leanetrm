@@ -2,12 +2,25 @@ using System.Globalization;
 
 namespace OpenEtrm.MarketData.Options;
 
-public abstract record OptionCalibration;
+public abstract record OptionCalibration
+{
+    /// <summary>Held annualized volatility for pricing models, whether solved directly or read from a stored surface anchor.</summary>
+    public LatticeDecimal? AnchorVolatility => this switch
+    {
+        SolvedVolatility solved => solved.Volatility,
+        SurfaceAnchorVolatility anchor => anchor.Volatility,
+        _ => null,
+    };
+}
 
 // Residual = price at Volatility - settlement. UpperBound is the effective top of
 // the bracket: the policy's VolatilityMax, or lower where the tree's range ends.
 public sealed record SolvedVolatility(LatticeDecimal Volatility, LatticeDecimal Residual, int Iterations, LatticeDecimal UpperBound)
     : OptionCalibration;
+
+// Stored solved volatility read from an exact certified volatility surface revision (D508 Increment 2).
+// Does not claim bisection iterations or bracket metadata, which a stored surface does not keep.
+public sealed record SurfaceAnchorVolatility(LatticeDecimal Volatility, VolSurfaceAnchorRef Source) : OptionCalibration;
 
 // Intrinsic is the model's value at zero volatility at the base futures price: intrinsic
 // for an American series, the discount factor times intrinsic for a European one.

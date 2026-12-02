@@ -239,6 +239,18 @@ SELECT row_to_json(q)::text FROM ref_data.futures_option_products p JOIN ref_dat
     }
 
     internal static string Encode(VolSurfaceResult surface)=>JsonSerializer.Serialize(surface,Json);
+    internal static VolSurfaceResult DecodeContent(JsonNode content)
+    {
+        try
+        {
+            return content.Deserialize<VolSurfaceResult>(ProjectionJson)
+                ?? throw new MarketDataException("vol_surface_stale", "Stored volatility surface content is empty.");
+        }
+        catch (JsonException error)
+        {
+            throw new MarketDataException("vol_surface_stale", "Stored volatility surface content is incomplete or malformed.", error);
+        }
+    }
     private static VolSurfaceResult? DecodeProjectionInputs(JsonNode? content)
     {
         try{return content?.Deserialize<VolSurfaceResult>(ProjectionJson);}

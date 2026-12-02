@@ -22,11 +22,16 @@ approved roadmap for surface-backed valuation, sticky-moneyness dynamics and
 fixed-strike versus fixed-moneyness volatility attribution is recorded in
 [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
-Increment 1 surface definitions and dated absolute default shocks are implemented
-locally on branch `vol-surface-definitions` under
+Increment 1 surface definitions and dated absolute default shocks are pending in
+PR #441 `vol-surface-definitions` under
 [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-while Increments 2–7 remain planned). See [listed options](futures-options.md),
-[surfaces](vol-surfaces.md) and [heat-rate marks](heat-rate-call-option.md#marks).
+Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
+sticky-strike option valuation are implemented locally on branch
+`vol-surface-valuation` under
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+while sticky-moneyness dynamics and Increments 3–8 remain planned). See
+[listed options](futures-options.md), [surfaces](vol-surfaces.md) and
+[heat-rate marks](heat-rate-call-option.md#marks).
 
 ## Physical gas and accounting boundaries
 

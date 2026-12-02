@@ -1294,7 +1294,7 @@ internal static partial class FuturesOptionChecks
         // 1.25 takes F to 1.75, below the strike: intrinsic + residual is negative
         // and the value is floored at zero; the up shock keeps the residual.
         var run = market.Calculate([OptionMarket.Holding(1, 1, market.Option(15), "1")], [market.FuturesBumpOf("1.25")]);
-        Equal(run.OptionCalibrations.Single().Residual, "-0.001");
+        Equal(run.OptionCalibrations.Single().Residual ?? "none", "-0.001");
         var position = Position(run.Factors[0], 1);
         Same(position.Base.Amount, D("9990"), "base");
         Same(position.Down.Amount, D("0"), "floored down");

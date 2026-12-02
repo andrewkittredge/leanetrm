@@ -401,18 +401,19 @@ extrapolation and domain policies. A move of 0.01 in annualized decimal volatili
 is one volatility percentage point. Backend output retains both native derivative
 units and any explicitly selected per-point display conversion.
 
-The stored analytical surface is currently not an option-pricing source. A later
-executable surface provider must bind it explicitly through the same input
-contract before a “surface shock” can affect PV; the approved design for
-surface-backed valuation, parent-multiplicative relative volatility shifts and
-smooth-model sticky-moneyness transport is recorded in
+Under the default pricing policy (`option_implied_volatility_held_v1`), the stored
+analytical surface is not an option-pricing source. On local branch
+`vol-surface-valuation`
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+stacked on pending PR #441 `vol-surface-definitions` /
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+explicit opt-in `vol_surface_bound_v1` supplies listed option anchor volatilities
+through the same `PricingInputs.Volatility` boundary from a certified bound surface
+revision; parent-multiplicative relative volatility shifts, surface-owned portfolio
+shocks and smooth-model sticky-moneyness transport remain planned increments in
 [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
-([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
-Increment 1 surface definitions and dated absolute defaults are implemented
-locally on branch `vol-surface-definitions` under
-[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-while surface-backed valuation and Increments 2–7 remain planned). Recalibration
-from shocked market quotes is another explicit
+([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)).
+Recalibration from shocked market quotes is another explicit
 dependency path with its own cost and failure policy; it must not silently replace
 held-IV risk. Neither path requires an option branch in the risk engine.
 

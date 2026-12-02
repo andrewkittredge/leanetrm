@@ -410,7 +410,7 @@ internal static class EuropeanFuturesOptionChecks
         }
         // The zero-volatility value recorded for the fallback at 0.999 is 0.999 × (3 − 2), not the undiscounted 1.
         Equal(Receipt(run, 15).Intrinsic ?? "none", "0.999");
-        Equal(Receipt(run, 15).Residual, "0");
+        Equal(Receipt(run, 15).Residual ?? "none", "0");
     }
 
     private static void DeclaredInputs()
@@ -515,7 +515,7 @@ internal static class EuropeanFuturesOptionChecks
         var receipt = run.OptionCalibrations.Single();
         Equal(receipt.Mode, ImpliedVolatility.DiscountedFallbackMode);
         Equal(receipt.Intrinsic ?? "none", "0.9995");
-        Equal(receipt.Residual, "-0.0005");
+        Equal(receipt.Residual ?? "none", "-0.0005");
         Same(Position(run, 1).Base.Amount, D("9990"), "base");
         Same(Position(run, 1).Up.Amount, D("22483.75"), "up");
         Same(Position(run, 1).Down.Amount, D("0"), "floored down");

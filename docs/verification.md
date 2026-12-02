@@ -1,8 +1,70 @@
 # Local verification and continuous integration
 
+## Certified product surface bindings and opt-in surface-backed option valuation (D510, local)
+
+Verified on 2 December 2026 on local branch `vol-surface-valuation` (stacked on
+pending PR #441 `vol-surface-definitions` at `e13ad92`, with migration
+`0460_vol_surface_bindings.sql` and decision
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)),
+in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,
+stock PostgreSQL 19.0 and headless Google Chrome. All database and browser
+scenarios ran against isolated disposable PostgreSQL clusters and synthetic
+examples after all adversarial-review fixes were applied.
+
+| Check | Result |
+| --- | --- |
+| Release builds (`dotnet build src/OpenEtrm.Api -c Release`, `OpenEtrm.Api.Checks`, `OpenEtrm.MarketData.Checks`) | Passed, 0 warnings, 0 errors |
+| Standalone dependency boundaries (`python3 tools/check_standalone.py`) | Passed |
+| Managed market-data checks (`OpenEtrm.MarketData.Checks -c Release` for `--vol-surface-valuation`, `--vol-surface-definitions`, `--vol-surface`, `--futures-options`, `--european-options`, `--physical-option-binding`, `--cash-option-binding`) | All 7 suites passed (including bit-for-bit American CRR and European Black-76 parity against `option_implied_volatility_held_v1`, gap-expiry anchors, `at_intrinsic` fallback parity, `DiscountToExpiry` and duplicate-series staleness checks, solver-policy mismatch refusal, and physical/cash binding refusal) |
+| Managed API checks (`OpenEtrm.Api.Checks -c Release` for `--vol-surface-bindings`, `--vol-surface-definitions`, `--risk-pricing-policy`, `--option-policy`, `--european-options`, `--option-sensitivity-request`, `--option-strategy-request`, `--physical-option-policy`, `--cash-option-value-policy`, `--economic-risk-contract`, `--close-risk`) | All 11 suites passed (including opt-in `surface-bound-v1` vs default `base`, `CalibrationTreePrices == 0`, binding command normalization, and physical/cash/close-automation refusal) |
+| Repository Python unit tests (`python3 -m unittest discover -s tests`) | 236 passed (including `test_migration_identity.py` with `0460_vol_surface_bindings.sql` and `test_check_all.py`) |
+| Stock database schema (`python3 tools/check_reference_schema.py --pg-bin /usr/lib/postgresql/19/bin --market --security`) | 173 combined-schema checks passed with migrations through `0460_vol_surface_bindings.sql` |
+| Native product surface bindings, freshness, job pinning and worker fencing (`python3 tools/check_vol_surface_bindings.py --pg-bin /usr/lib/postgresql/19/bin`) | 33 passed: zero fabricated bindings, zero new `xid8` columns, `ReadMarketData`/`SealMarketDefinitions` without `ReadTrades`, agent write denial, short-lived `granted_to` deferred commit-trigger refusal, `NULL`/historical write refusal, D238 replay/conflict/head-based same-fact no-op, D375 cutoffs and monotonic `effective_at`, `vol_surface_location_visible` pin validation, SQL solver-policy parity, `automation.guard_pilot_close_vol_surface` trigger, table ownership under `openetrm_security_owner`, and attempt-fenced `risk.read_job_vol_surfaces` returning exact pinned rev 1 and S1 after post-submit binding/refit/observation changes |
+| Native surface definitions regression (`python3 tools/check_vol_surface_definitions.py --pg-bin /usr/lib/postgresql/19/bin`) | 44 passed with `0460_vol_surface_bindings.sql` applied |
+| Live Release HTTP API + `--risk-worker once` valuation parity and refusal suite (`tools/check_vol_surface_valuation_api.py` against disposable PostgreSQL 19) | 13 passed: viewer/editor/approver binding governance without `ReadTrades`, `base` default vs explicit `surface-bound-v1`, `vol_surface_binding_missing`, `vol_surface_missing`, `option_policy` economic lifecycle refusal, `vol_surface_solver_policy` Leisen-Reimer refusal, interactive and queued worker `vol_surface_bound_v1` matching `option_implied_volatility_held_v1` bit-for-bit with `CalibrationTreePrices == 0`, pinned worker replay of rev 1 and S1 after binding switched to rev 2, and `vol_surface_stale` after input observation revision |
+| Frontend build and Node unit checks (`npm run build --prefix web` and `npm test --prefix web`) | Build passed; 1,866 unit tests passed, 0 failed (860 browser-only tests skipped when `CHROME_BIN` is unset) |
+| Isolated headless Chrome component checks (`CHROME_BIN=/usr/bin/google-chrome node --test web/tests/vol-surface-definitions.test.mjs web/tests/risk-results.test.mjs`) | 19 passed (shared Tabulator `Product bindings` and history tables, blank target refusal, `No close selected` state, 10-page product truncation notice, stale-load/form-reset guards, and Risk `bound surface:` provenance summary) |
+| Live end-to-end Chrome browser suite (`tests/browser/vol-surfaces.mjs` against disposable PostgreSQL 19, Release `OpenEtrm.Api` and live `--risk-worker serve`) | **76 vol surfaces browser checks passed** (exit 0): 16 `Surface definitions` + `Product bindings` checks (`viewer`, `editor`, `approver` without `ReadTrades`, history grid, and 375 px phone-width fit with zero horizontal scroll) plus 60 `Vol surfaces` checks |
+
+Independent adversarial review inspected the migration, SQL security boundary,
+domain parity logic, API stores, worker fencing and frontend modules, surfacing
+13 findings (1 Critical, 4 High, 4 Medium, 4 Low). Every finding was fixed and
+re-verified above:
+
+- **Authority & deferred commit enforcement (C1):** `security.vol_surface_binding_authority`
+  now enforces `security.authority_until`, `security.market_access`,
+  `security.current_write_context()`, `writing IS NULL` refusal, `openetrm_risk_worker`
+  and agent write denial, with a `DEFERRABLE INITIALLY DEFERRED` commit trigger
+  (`vol_surface_binding_commit`) verifying live authority and `granted_to` deadlines at `COMMIT`.
+- **Pin attestation, discount drift, SQL worker verification and supplemental option markets (H1–H4):**
+  `security.read_bound_vol_surface` validates close and pins via
+  `security.vol_surface_location_visible`; `SurfaceExpiry.DiscountToExpiry` is
+  recorded at fit time and verified against the valuation discount factor (`vol_surface_stale`
+  on drift or absence); `risk.retain_vol_surfaces` and `risk.read_job_vol_surfaces`
+  enforce `effective_on` and SQL-level solver-policy parity plus `security.coordinates_from_inputs`
+  cutoffs using `MATERIALIZED` candidate CTEs over `trading.vol_surface_inputs` and
+  `observations_history`; and `PortfolioValuation.Prepared.OptionSourceMarkets`
+  keeps excluded-only supplemental option markets pinned in `supplementalMarkets`.
+- **Idempotency, pilot-close refusal, ownership, canonicalization and UI hygiene (M1–M4, L1–L4):**
+  D238 same-fact binding no-ops compare against the current `head` revision before
+  `expectedRevision` staleness (preserving `vol_surface_binding_time` monotonicity);
+  `PilotCloseProcessor` and trigger `automation.guard_pilot_close_vol_surface`
+  refuse `vol_surface_bound_v1` (`option_policy`); new tables are owned by
+  `openetrm_security_owner` without unused runtime policies; command JSON
+  canonicalizes UUIDs and pins `UTC`; duplicate surface series entries fail with
+  `vol_surface_stale`; and the frontend resets binding form inputs before async
+  loads, guards `load`/`reset`/`contextChanged` with `loadSeq`, distinguishes
+  `No close selected` from `Unbound`, surfaces 10-page product truncation, and
+  labels Risk surface provenance as `bound surface:`.
+
+Not run locally on this 2-vCPU VM after the final edits: single-command
+`tools/run_preview.py --exchange-check` (covered via the isolated Release HTTP,
+worker and live Chrome suites above), `tests/browser/options.mjs`, and unrelated
+CI browser groups.
+
 ## Volatility surface definitions and dated absolute default shocks (D509, local)
 
-Verified on 2 December 2026 on local branch `vol-surface-definitions` (branched
+Verified on 2 December 2026 on PR #441 branch `vol-surface-definitions` (branched
 from `cfd2a0f`, with migration `0459_vol_surface_definitions.sql` and decision
 [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
 in a Linux x86-64 virtual machine with 2 vCPUs, .NET SDK 10.0.402, Node 22,

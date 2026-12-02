@@ -87,16 +87,22 @@ Frozen observations cannot receive primitive quote shifts. This quote-curve
 scenario contract does not itself supply relative, rate, volatility or correlation
 shocks, or arbitrary contract attribute changes. Separate typed volatility inputs
 support explicit shifts for qualified consumers including listed options, gas
-exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base calibrated
-volatility and do not resample an analytical smile. Correlation shocks and general
-surface-driven portfolio risk remain unsupported; the approved roadmap for
-surface-owned volatility shocks, defaults and sticky-moneyness dynamics is recorded
-in [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
+exercise rights and heat-rate calls. Listed-option portfolio price shocks hold their base
+volatility (calibrated per series under default `option_implied_volatility_held_v1`,
+or supplied from the product's bound fitted surface under explicit opt-in
+`vol_surface_bound_v1` on local branch `vol-surface-valuation`) and do not resample
+an analytical smile. Correlation shocks and general surface-driven portfolio risk
+remain unsupported; the approved roadmap for surface-owned volatility shocks,
+defaults and sticky-moneyness dynamics is recorded in
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
 Increment 1 surface definitions and dated absolute default shocks for D408 option
-analytics are implemented locally on branch `vol-surface-definitions` under
+analytics are pending in PR #441 `vol-surface-definitions` under
 [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
-while portfolio surface shocks and Increments 2–7 remain planned).
+Increment 2 certified per-product bindings and opt-in `vol_surface_bound_v1`
+valuation are implemented locally on branch `vol-surface-valuation` under
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+and portfolio surface shocks / Increments 3–8 remain planned).
 A future valuation regime needs a typed, versioned contract and a
 consuming model. Date rolls need explicit lifecycle semantics; they cannot be
 implemented as an arbitrary date property override.
@@ -297,12 +303,20 @@ curve-default table reviews and records the curves its targets are priced from
 that state none, and `tools/curve_shock_backfill.py` calls it against a preview.
 
 Saved run definitions keep their saved sizes, and the trading P&L report keeps
-its request-level bumps. On branch `vol-surface-definitions`, option surface
-sensitivities consume each published surface definition's dated `absolute`
-default volatility shock ([D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
+its request-level bumps. In pending PR #441 (`vol-surface-definitions`), option
+surface sensitivities consume each published surface definition's dated
+`absolute` default volatility shock
+([D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
 Increment 1 of
-[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects));
-portfolio surface volatility shocks and relative defaults remain planned
+[D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)). On local
+branch `vol-surface-valuation`
+([D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+Increment 2), portfolio Risk adds explicit opt-in pricing policy
+`surface-bound-v1` (`vol_surface_bound_v1`) reading certified bound surfaces and
+pinning exact revisions on retained risk jobs (`risk.job_vol_surfaces`), while
+`base` (`option_implied_volatility_held_v1`) remains the default and generated
+pilot closes / lifecycle projections refuse `vol_surface_bound_v1`.
+Portfolio surface volatility shocks and relative defaults remain planned
 ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md)),
 and moving the remaining consumers is later work
 ([plan](plan.md#curve-owned-shock-defaults-d502)).

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using OpenEtrm.MarketData.Trading;
 
 namespace OpenEtrm.MarketData.Options;
@@ -14,6 +15,8 @@ public sealed record SurfaceExpiryInput(DateTimeOffset ExpiryAt, string Underlyi
 {
     public ExactDecimal? DaysToExpiry { get; init; }
     public LatticeDecimal? YearFraction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LatticeDecimal? DiscountToExpiry { get; init; }
 }
 
 // RichCheap = MarketVolatility - Fitted, for every solved series of a fitted expiry. InTheMoney is a call struck below
@@ -38,6 +41,8 @@ public sealed record SurfaceExpiry(DateTimeOffset ExpiryAt, string UnderlyingCod
 {
     public ExactDecimal? DaysToExpiry { get; init; }
     public LatticeDecimal? YearFraction { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LatticeDecimal? DiscountToExpiry { get; init; }
     public string? TimeLabel { get; init; }
     public ImmutableArray<SurfaceAxisNode> Nodes { get; init; } = [];
 }
@@ -118,12 +123,13 @@ public static class VolSurfaces
                 return new SurfaceGridPoint(strike, k, model.Evaluate(fitted.Parameters, k));
             }).ToImmutableArray();
         var expiry = new SurfaceExpiry(input.ExpiryAt, input.UnderlyingCode, futures, "fitted", fitted.Parameters, fitted.Points, fitted.RmsResidual, fitted.MaxAbsResidual, grid,
-            atTheMoney) { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction };
+            atTheMoney) { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction, DiscountToExpiry = input.DiscountToExpiry };
         return (expiry, results);
     }
 
     private static SurfaceExpiry Gap(SurfaceExpiryInput input, string code, ExactDecimal? atTheMoney) =>
-        new(input.ExpiryAt, input.UnderlyingCode, input.Futures, code, null, 0, null, null, [], atTheMoney) { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction };
+        new(input.ExpiryAt, input.UnderlyingCode, input.Futures, code, null, 0, null, null, [], atTheMoney)
+        { DaysToExpiry = input.DaysToExpiry, YearFraction = input.YearFraction, DiscountToExpiry = input.DiscountToExpiry };
 
     private static OptionRight OtmRight(ExactDecimal strike, LatticeDecimal futures) =>
         LatticeDecimal.From(strike).CompareTo(futures) < 0 ? OptionRight.Put : OptionRight.Call;

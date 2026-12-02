@@ -4,6 +4,8 @@ import {emptyGridLayout,renderDataGrid} from './data-grid.js';
 import {displayInstant,distinctChoices,friendly,publicText,referenceName} from './market-view.js';
 import {zonedField} from './user-time.js';
 import {
+ type VolSurfaceBindingRevision,
+ type VolSurfaceBindingState,
  type VolSurfaceDefinitionSelection,
  type VolSurfaceDefinitionVersion,
  type VolSurfaceProductRef,
@@ -17,11 +19,15 @@ import {
  volModelLabel,
  volShockDefaultInput,
  volShockDefaultText,
+ volSurfaceBindingRows,
  volSurfaceDefinitionChoiceLabel,
  volSurfaceDefinitionRows,
+ volSurfaceProductKey,
 } from './vol-surface-definitions-model.js';
 
 export {
+ type VolSurfaceBindingRevision,
+ type VolSurfaceBindingState,
  type VolSurfaceDefinitionSelection,
  type VolSurfaceDefinitionVersion,
  type VolSurfaceProductRef,
@@ -35,8 +41,10 @@ export {
  volModelLabel,
  volShockDefaultInput,
  volShockDefaultText,
+ volSurfaceBindingRows,
  volSurfaceDefinitionChoiceLabel,
  volSurfaceDefinitionRows,
+ volSurfaceProductKey,
 };
 
 type Api=<T>(path:string,body?:unknown)=>Promise<T>;
@@ -44,6 +52,8 @@ type Api=<T>(path:string,body?:unknown)=>Promise<T>;
 type LibraryResponse={catalogId:string;definitions:VolSurfaceDefinitionVersion[];canEdit:boolean;canPublish:boolean};
 type ShockSetupResponse={context:unknown;asOf:string;states:VolSurfaceShockDefaultState[];canEdit:boolean;bases:string[]};
 type ShockHistoryResponse={owner:VolSurfaceShockOwner;revisions:VolSurfaceShockDefaultRevision[];hasMore:boolean};
+type BindingSetupResponse={context:unknown;asOf:string;states:VolSurfaceBindingState[];canEdit:boolean};
+type BindingHistoryResponse={product:VolSurfaceProductRef;revisions:VolSurfaceBindingRevision[];hasMore:boolean};
 type ProductRow={catalogId:string;revisionId:string;code:string;name:string;exerciseStyle:string};
 
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTMLElementTagNameMap[K]{
@@ -52,8 +62,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string):HTMLEleme
 
 /**
  * Surface definitions (Reference Data › Curves › Surface definitions): governed under ReadMarketData, WriteMarketDefinitions
- * and SealMarketDefinitions with no ReadTrades required. Lists all visible definitions in the shared filterable DataGrid;
- * selecting a row opens its immutable/draft details, atomic publish (with required absolute default shock) and dated shock history.
+ * and SealMarketDefinitions with no ReadTrades required. Lists all visible definitions and certified per-product valuation
+ * surface bindings in shared filterable DataGrids; selecting a row opens its details, publish/record controls and history.
  */
 export function setupVolSurfaceDefinitionEditor(o:{
  api:Api;
@@ -65,7 +75,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
 }){
  const element=el('div');element.className='card vol-surface-definitions-editor';
  const heading=el('h2','Surface definitions');
- const intro=el('p','Versioned volatility surface definitions pin an option product, volatility model and solver policy. Publishing requires an explicit absolute default volatility shock; subsequent default shock changes are recorded as dated revisions.');
+ const intro=el('p','Versioned volatility surface definitions pin an option product, volatility model and solver policy. Publishing requires an explicit absolute default volatility shock; subsequent default shock changes and certified product surface bindings are recorded as dated revisions.');
  intro.className='muted';
 
  const toolbar=el('div');toolbar.className='schedule-actions';
@@ -149,24 +159,75 @@ export function setupVolSurfaceDefinitionEditor(o:{
  shockSection.append(shockHeading,shockStatus,shockHistoryHost,shockMore,shockForm);
 
  detail.append(detailTitle,detailMeta,form,shockSection);
- element.append(heading,intro,toolbar,listHost,emptyNote,detail);
+
+ // D508 Increment 2 (D510): certified per-product valuation surface bindings (ReadMarketData / SealMarketDefinitions, no ReadTrades).
+ const bindingsSection=el('section');bindingsSection.className='vol-surface-def-detail';bindingsSection.id='vol-surface-bindings-section';
+ const bindingsHeading=el('h3','Product bindings');
+ const bindingsIntro=el('p','Certified per-product bindings choose which published volatility surface definition supplies anchor volatilities when Risk explicitly opts into surface-backed option valuation. Unbound products are never assigned a default.');
+ bindingsIntro.className='muted';
+ const bindingsListHost=el('div');bindingsListHost.id='vol-surface-binding-list';bindingsListHost.className='vol-surface-def-grid';
+ const bindingsEmpty=el('p','No listed futures option products are visible at this context.');bindingsEmpty.className='muted';bindingsEmpty.id='vol-surface-binding-empty';bindingsEmpty.hidden=true;
+ const bindingsTruncated=el('p','Showing the first 10 pages of listed option products; additional products are not shown.');bindingsTruncated.className='field-help';bindingsTruncated.id='vol-surface-binding-truncated';bindingsTruncated.hidden=true;
+
+ const bindingDetail=el('section');bindingDetail.className='shock-default-panel';bindingDetail.id='vol-surface-binding-detail';bindingDetail.hidden=true;
+ const bindingTitle=el('h4');bindingTitle.id='vol-surface-binding-title';
+ const bindingStatus=el('p');bindingStatus.className='field-help';bindingStatus.id='vol-surface-binding-status';bindingStatus.setAttribute('role','status');
+ const bindingHistoryHost=el('div');bindingHistoryHost.id='vol-surface-binding-history';
+ const bindingMore=el('p');bindingMore.className='field-help';bindingMore.hidden=true;
+ const bindingForm=el('form');bindingForm.id='vol-surface-binding-form';bindingForm.noValidate=true;bindingForm.hidden=true;
+ const bindingDefSelect=el('select');bindingDefSelect.id='vol-surface-binding-definition';
+ const bindingFromStart=el('input');bindingFromStart.id='vol-surface-binding-from-start';bindingFromStart.type='checkbox';
+ const bindingEffective=el('input');bindingEffective.id='vol-surface-binding-effective';
+ const bindingEffectiveRow=fieldRow('Effective',bindingEffective);
+ const bindingInstant=zonedField(bindingEffective,o.zone,o.api);
+ const bindingReason=el('input');bindingReason.id='vol-surface-binding-reason';bindingReason.type='text';bindingReason.maxLength=500;bindingReason.placeholder='Reason for binding this surface definition';
+ const bindingRecordBtn=el('button','Record product binding revision');bindingRecordBtn.type='submit';bindingRecordBtn.id='vol-surface-binding-record';
+ const bindingError=el('p');bindingError.className='field-error';bindingError.id='vol-surface-binding-error';bindingError.hidden=true;
+ const bindingStartLabel=el('label');bindingStartLabel.append(bindingFromStart,' From the product\'s start');
+ bindingForm.append(
+  fieldRow('Published surface definition',bindingDefSelect),
+  bindingStartLabel,
+  bindingEffectiveRow,
+  fieldRow('Reason',bindingReason),
+  bindingRecordBtn,
+  bindingError,
+ );
+ bindingFromStart.onchange=()=>{bindingEffectiveRow.hidden=bindingFromStart.checked;};
+ bindingDetail.append(bindingTitle,bindingStatus,bindingHistoryHost,bindingMore,bindingForm);
+ bindingsSection.append(bindingsHeading,bindingsIntro,bindingsListHost,bindingsEmpty,bindingsTruncated,bindingDetail);
+
+ element.append(heading,intro,toolbar,listHost,emptyNote,detail,bindingsSection);
 
  let library:LibraryResponse={catalogId:'',definitions:[],canEdit:false,canPublish:false};
  let products:ProductRow[]=[];
+ let productsTruncated=false;
  let statesByKey=new Map<string,VolSurfaceShockDefaultState>();
  let shockSetup:ShockSetupResponse|undefined;
+ let bindingStatesByKey=new Map<string,VolSurfaceBindingState>();
+ let bindingSetup:BindingSetupResponse|undefined;
  let opened:VolSurfaceDefinitionVersion|undefined;
  let openedHistory:ShockHistoryResponse|undefined;
+ let openedBindingProduct:VolSurfaceProductRef|undefined;
+ let openedBindingHistory:BindingHistoryResponse|undefined;
  let creating=false;
  let loaded=false;
+ let loadSeq=0;
  let openSeq=0;
+ let bindingSeq=0;
  let gridLayout=emptyGridLayout();
  let historyLayout=emptyGridLayout();
+ let bindingGridLayout=emptyGridLayout();
+ let bindingHistoryLayout=emptyGridLayout();
  let pendingSave:{body:string;requestId:string}|undefined;
  let pendingPublish:{body:string;requestId:string}|undefined;
  let pendingShock:{body:string;requestId:string}|undefined;
+ let pendingBinding:{body:string;requestId:string}|undefined;
 
- function clearMessages(){errorNote.hidden=true;errorNote.textContent='';status.textContent='';shockError.hidden=true;shockError.textContent='';}
+ function clearMessages(){
+  errorNote.hidden=true;errorNote.textContent='';status.textContent='';
+  shockError.hidden=true;shockError.textContent='';
+  bindingError.hidden=true;bindingError.textContent='';
+ }
 
  function syncProductHint(){
   const selected=products.find(p=>`${p.catalogId}|${p.revisionId}|${p.code}`===productSelect.value);
@@ -410,14 +471,158 @@ export function setupVolSurfaceDefinitionEditor(o:{
   }
  });};
 
- async function loadProducts(){
+ function productRefs():VolSurfaceProductRef[]{
+  return products.map(p=>({referenceCatalogId:p.catalogId,referenceRevisionId:p.revisionId,code:p.code,name:p.name,exerciseStyle:p.exerciseStyle}));
+ }
+
+ function renderBindingsGrid(){
+  bindingsListHost.replaceChildren();
+  const refs=productRefs();
+  bindingsEmpty.hidden=refs.length>0;
+  bindingsTruncated.hidden=!productsTruncated;
+  if(!refs.length)return;
+  const rows=volSurfaceBindingRows(refs,bindingStatesByKey,iso=>displayInstant(iso,o.zone()),!!bindingSetup);
+  renderDataGrid(bindingsListHost,'vol-surface-bindings','products',
+   ['Product','Code','Exercise style','Status','Bound definition','Revision','Effective'],
+   rows,[5],o.isBusy,
+   {
+    keys:['product','code','exerciseStyle','status','definition','revision','effective'],
+    rowKeys:refs.map(p=>volSurfaceProductKey(p)),
+    layout:bindingGridLayout,
+    onLayout(next){bindingGridLayout=next;},
+    onRowOpen(index){void o.run(()=>openBinding(refs[index]));},
+    pageSize:25,
+   });
+ }
+
+ function renderBindingHistory(product:VolSurfaceProductRef,history:BindingHistoryResponse){
+  bindingHistoryHost.replaceChildren();
+  if(history.revisions.length){
+   renderDataGrid(bindingHistoryHost,'vol-surface-binding-history',volSurfaceProductKey(product),
+    ['Revision','Bound definition','Model','Solver policy','Effective','Known','Reason'],
+    history.revisions.map(r=>[
+     String(r.revision),
+     `${publicText(referenceName(r.definition.name,r.definition.code))} · v${r.definition.version}`,
+     volModelLabel(r.definition.model),
+     solverPolicyLabel(r.definition.solverPolicy),
+     r.effectiveAt?displayInstant(r.effectiveAt,o.zone()):'From the product\'s start',
+     displayInstant(r.knownAt,o.zone()),
+     publicText(r.reason),
+    ]),
+    [0],o.isBusy,
+    {
+     keys:['revision','definition','model','solver','effective','known','reason'],
+     rowKeys:history.revisions.map(r=>r.id),
+     layout:bindingHistoryLayout,
+     onLayout(next){bindingHistoryLayout=next;},
+     pageSize:25,
+    });
+  }
+  bindingMore.textContent=history.hasMore?'Older revisions are not shown.':'';
+  bindingMore.hidden=!history.hasMore;
+ }
+
+ function renderBindingDefinitionChoices(product:VolSurfaceProductRef){
+  const key=volSurfaceProductKey(product);
+  const candidates=library.definitions.filter(d=>d.state==='published'&&volSurfaceProductKey(d.product)===key);
+  const choices=distinctChoices(candidates.map(d=>({
+   value:surfaceDefinitionKey(d.id,d.version),
+   label:`${referenceName(d.name,d.code)} · v${d.version} (${solverPolicyLabel(d.solverPolicy)})`,
+  })));
+  bindingDefSelect.replaceChildren(
+   new Option(choices.length?'Choose published surface definition…':'No published surface definitions for this product',''),
+   ...choices.map(c=>new Option(c.label,c.value)),
+  );
+  bindingDefSelect.value='';
+ }
+
+ async function openBinding(product:VolSurfaceProductRef){
+  const seq=++bindingSeq;
+  openedBindingProduct=product;
+  openedBindingHistory=undefined;
+  pendingBinding=undefined;
+  bindingError.hidden=true;bindingError.textContent='';
+  bindingEffective.value='';
+  bindingReason.value='';
+  bindingFromStart.checked=false;
+  bindingEffectiveRow.hidden=false;
+  bindingHeadHasEffectiveAt=false;
+  bindingForm.hidden=true;
+  bindingDetail.hidden=false;
+  bindingTitle.textContent=`${publicText(referenceName(product.name??product.code,product.code))} (${publicText(product.code)})`;
+  bindingHistoryHost.replaceChildren();
+  bindingMore.hidden=true;
+  renderBindingDefinitionChoices(product);
+  const state=bindingStatesByKey.get(volSurfaceProductKey(product));
+  if(!bindingSetup){
+   bindingStatus.textContent='Choose an As of date above to inspect and manage certified product surface bindings.';
+   sync();return;
+  }
+  bindingStatus.textContent=state?.selected
+   ?`In force at this close: ${publicText(referenceName(state.selected.definition.name,state.selected.definition.code))} · v${state.selected.definition.version} (revision ${state.selected.revision}).`
+   :state?.headRevision?'No binding revision is in force at this close: known revisions take effect later.'
+   :'Unbound at this close: opt-in surface-backed valuation will refuse this product until a published surface definition is bound.';
+  sync();
+  const exactProduct:VolSurfaceProductRef={referenceCatalogId:product.referenceCatalogId,referenceRevisionId:product.referenceRevisionId,code:product.code};
+  const history=await o.api<BindingHistoryResponse>('vol-surface-bindings/history',
+   {context:bindingSetup.context,asOf:bindingSetup.asOf,product:exactProduct,offset:0,limit:25});
+  if(seq!==bindingSeq)return;
+  openedBindingHistory=history;
+  renderBindingHistory(product,history);
+  bindingHeadHasEffectiveAt=!!history.revisions[0]?.effectiveAt;
+  bindingFromStart.checked=false;
+  bindingEffectiveRow.hidden=false;
+  bindingEffective.value='';
+  bindingReason.value='';
+  const unavailable=o.authoringUnavailable();
+  bindingForm.hidden=!bindingSetup.canEdit||!!unavailable;
+  sync();
+ }
+
+ bindingForm.onsubmit=event=>{event.preventDefault();void o.run(async()=>{
+  bindingError.hidden=true;bindingError.textContent='';
+  if(!openedBindingProduct||!bindingSetup)return;
+  const unavailable=o.authoringUnavailable();
+  if(unavailable){bindingError.textContent=unavailable;bindingError.hidden=false;return;}
+  try{
+   const definition=parseSurfaceDefinitionValue(bindingDefSelect.value);
+   if(!definition)throw Error('Choose a published surface definition for this option product.');
+   const reason=bindingReason.value.trim();
+   if(!reason)throw Error('State why this product surface binding revision applies.');
+   const effectiveAt=bindingFromStart.checked?null:bindingEffective.value?await bindingInstant.instant()
+    :(()=>{throw Error('Choose when this binding takes effect, or select From the product\'s start.');})();
+   const state=bindingStatesByKey.get(volSurfaceProductKey(openedBindingProduct));
+   const product:VolSurfaceProductRef={
+    referenceCatalogId:openedBindingProduct.referenceCatalogId,
+    referenceRevisionId:openedBindingProduct.referenceRevisionId,
+    code:openedBindingProduct.code,
+   };
+   const command={product,expectedRevision:state?.headRevision??0,definition,effectiveAt,reason};
+   const key=JSON.stringify(command);
+   if(pendingBinding?.body!==key)pendingBinding={body:key,requestId:crypto.randomUUID()};
+   await o.api('vol-surface-bindings/record',{
+    context:bindingSetup.context,asOf:bindingSetup.asOf,
+    command:{...command,requestId:pendingBinding.requestId},
+   });
+   pendingBinding=undefined;
+   const targetProduct=openedBindingProduct;
+   await load(undefined,targetProduct);
+   bindingStatus.textContent=`Recorded product binding revision for ${publicText(targetProduct.code)}.`;
+  }catch(cause){
+   bindingError.textContent=cause instanceof Error?cause.message:String(cause);bindingError.hidden=false;
+  }
+ });};
+
+ async function loadProducts(seq:number):Promise<{rows:ProductRow[];truncated:boolean}|null>{
   const snap=o.snapshotId();
   const collected:ProductRow[]=[];
   let offset=0;
+  let truncated=false;
   for(let pageIndex=0;pageIndex<10;pageIndex++){
    const params=new URLSearchParams({table:'futures_option_products',offset:String(offset)});
    if(snap)params.set('snapshotId',snap);
    const page=await o.api<{referenceRevision?:{catalogId:string;revisionId:string};rows:Record<string,unknown>[];offset:number;pageSize:number;hasMore:boolean}>('reference/catalog?'+params);
+   if(seq!==loadSeq)return null;
    for(const r of page.rows){
     const catalogId=String(r.catalog_id??page.referenceRevision?.catalogId??'');
     const revisionId=String(r.revision_id??page.referenceRevision?.revisionId??'');
@@ -425,37 +630,71 @@ export function setupVolSurfaceDefinitionEditor(o:{
     collected.push({catalogId,revisionId,code:String(r.code),name:String(r.name??r.code),exerciseStyle:typeof r.exercise_style==='string'?r.exercise_style:''});
    }
    if(!page.hasMore)break;
+   if(pageIndex===9){truncated=true;break;}
    offset=page.offset+page.pageSize;
   }
-  products=collected;
+  return {rows:collected,truncated};
  }
 
- async function load(selectTarget?:VolSurfaceDefinitionSelection){
+ async function load(selectTarget?:VolSurfaceDefinitionSelection,selectBindingProduct?:VolSurfaceProductRef){
+  const seq=++loadSeq;
   clearMessages();
-  library=await o.api<LibraryResponse>('vol-surface-definitions');
-  await loadProducts();
-  const published=library.definitions.filter(d=>d.state==='published');
-  statesByKey=new Map();
-  shockSetup=undefined;
+  const nextLibrary=await o.api<LibraryResponse>('vol-surface-definitions');
+  if(seq!==loadSeq)return;
+  const loadedProducts=await loadProducts(seq);
+  if(!loadedProducts||seq!==loadSeq)return;
+  const published=nextLibrary.definitions.filter(d=>d.state==='published');
+  const nextStatesByKey=new Map<string,VolSurfaceShockDefaultState>();
+  let nextShockSetup:ShockSetupResponse|undefined;
+  const nextBindingStatesByKey=new Map<string,VolSurfaceBindingState>();
+  let nextBindingSetup:BindingSetupResponse|undefined;
   const snap=o.snapshotId();
   if(snap&&published.length){
-   const owners:VolSurfaceShockOwner[]=published.map(d=>({catalogId:library.catalogId,definitionId:d.id,version:d.version}));
-   shockSetup=await o.api<ShockSetupResponse>('vol-surface-shock-defaults/setup',{snapshotId:snap,owners});
-   for(const s of shockSetup.states){
+   const owners:VolSurfaceShockOwner[]=published.map(d=>({catalogId:nextLibrary.catalogId,definitionId:d.id,version:d.version}));
+   nextShockSetup=await o.api<ShockSetupResponse>('vol-surface-shock-defaults/setup',{snapshotId:snap,owners});
+   if(seq!==loadSeq)return;
+   for(const s of nextShockSetup.states){
     const owner=s.owner??s.stated;
-    if(owner)statesByKey.set(surfaceDefinitionKey(owner.definitionId,owner.version),s);
+    if(owner)nextStatesByKey.set(surfaceDefinitionKey(owner.definitionId,owner.version),s);
    }
   }
+  if(snap&&loadedProducts.rows.length){
+   const bindingProducts:VolSurfaceProductRef[]=loadedProducts.rows.map(p=>({referenceCatalogId:p.catalogId,referenceRevisionId:p.revisionId,code:p.code}));
+   nextBindingSetup=await o.api<BindingSetupResponse>('vol-surface-bindings/setup',{snapshotId:snap,products:bindingProducts});
+   if(seq!==loadSeq)return;
+   for(const s of nextBindingSetup.states){
+    const p=s.product??s.stated;
+    if(p)nextBindingStatesByKey.set(volSurfaceProductKey(p),s);
+   }
+  }
+  library=nextLibrary;
+  products=loadedProducts.rows;
+  productsTruncated=loadedProducts.truncated;
+  statesByKey=nextStatesByKey;
+  shockSetup=nextShockSetup;
+  bindingStatesByKey=nextBindingStatesByKey;
+  bindingSetup=nextBindingSetup;
   const unavailable=o.authoringUnavailable();
   fresh.hidden=!library.canEdit||!!unavailable;
   loaded=true;
   renderGrid();
+  renderBindingsGrid();
   const target=selectTarget??(opened?{id:opened.id,version:opened.version}:undefined);
   if(target){
    const found=library.definitions.find(d=>d.id===target.id&&d.version===target.version);
-   if(found){await openDefinition(found);return;}
-  }
-  if(!creating){++openSeq;opened=undefined;openedHistory=undefined;detail.hidden=true;}
+   if(found){
+    await openDefinition(found);
+    if(seq!==loadSeq)return;
+   }else if(!creating){++openSeq;opened=undefined;openedHistory=undefined;detail.hidden=true;}
+  }else if(!creating){++openSeq;opened=undefined;openedHistory=undefined;detail.hidden=true;}
+  const bindingTarget=selectBindingProduct??openedBindingProduct;
+  if(bindingTarget){
+   const foundProduct=productRefs().find(p=>volSurfaceProductKey(p)===volSurfaceProductKey(bindingTarget));
+   if(foundProduct){
+    await openBinding(foundProduct);
+    if(seq!==loadSeq)return;
+   }else{++bindingSeq;openedBindingProduct=undefined;openedBindingHistory=undefined;bindingDetail.hidden=true;}
+  }else{++bindingSeq;openedBindingProduct=undefined;openedBindingHistory=undefined;bindingDetail.hidden=true;}
   sync();
  }
 
@@ -463,6 +702,7 @@ export function setupVolSurfaceDefinitionEditor(o:{
  let formCodeLocked=true;
  let formProductLocked=true;
  let headHasEffectiveAt=false;
+ let bindingHeadHasEffectiveAt=false;
 
  function sync(){
   const busy=o.isBusy();
@@ -481,6 +721,11 @@ export function setupVolSurfaceDefinitionEditor(o:{
   shockEffective.disabled=busy;
   shockReason.disabled=busy;
   shockRecordBtn.disabled=busy;
+  bindingDefSelect.disabled=busy;
+  bindingFromStart.disabled=busy||bindingHeadHasEffectiveAt;
+  bindingEffective.disabled=busy;
+  bindingReason.disabled=busy;
+  bindingRecordBtn.disabled=busy;
  }
 
  function renderDetailControls(editable:boolean,codeLocked:boolean,productLocked:boolean){
@@ -491,19 +736,27 @@ export function setupVolSurfaceDefinitionEditor(o:{
  function refresh(){
   if(!loaded)return;
   renderGrid();
+  renderBindingsGrid();
   if(opened&&!creating){
    detailMeta.textContent=detailMetaText(opened);
    if(openedHistory)renderShockHistory(opened,openedHistory);
   }
+  if(openedBindingProduct&&openedBindingHistory){
+   renderBindingHistory(openedBindingProduct,openedBindingHistory);
+  }
  }
 
  function reset(){
-  ++openSeq;
-  loaded=false;creating=false;opened=undefined;openedHistory=undefined;library={catalogId:'',definitions:[],canEdit:false,canPublish:false};
-  products=[];statesByKey=new Map();shockSetup=undefined;pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;
-  headHasEffectiveAt=false;renderDetailControls(false,true,true);
-  listHost.replaceChildren();detail.hidden=true;emptyNote.hidden=true;clearMessages();
+  ++loadSeq;++openSeq;++bindingSeq;
+  loaded=false;creating=false;opened=undefined;openedHistory=undefined;openedBindingProduct=undefined;openedBindingHistory=undefined;
+  library={catalogId:'',definitions:[],canEdit:false,canPublish:false};
+  products=[];productsTruncated=false;statesByKey=new Map();shockSetup=undefined;bindingStatesByKey=new Map();bindingSetup=undefined;
+  pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;pendingBinding=undefined;
+  headHasEffectiveAt=false;bindingHeadHasEffectiveAt=false;renderDetailControls(false,true,true);
+  bindingEffective.value='';bindingReason.value='';bindingFromStart.checked=false;bindingEffectiveRow.hidden=false;bindingForm.hidden=true;
+  listHost.replaceChildren();detail.hidden=true;emptyNote.hidden=true;
+  bindingsListHost.replaceChildren();bindingDetail.hidden=true;bindingsEmpty.hidden=true;bindingsTruncated.hidden=true;clearMessages();
  }
 
- return {element,load,reset,sync,refresh,read:()=>loaded,contextChanged:()=>{loaded=false;pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;}};
+ return {element,load,reset,sync,refresh,read:()=>loaded,contextChanged:()=>{++loadSeq;loaded=false;pendingSave=undefined;pendingPublish=undefined;pendingShock=undefined;pendingBinding=undefined;}};
 }

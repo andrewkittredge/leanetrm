@@ -141,6 +141,30 @@ export async function run({command,evaluate,wait,click,set,persona,check,idle,fi
   await check('approver records a dated 0.02 default shock revision and the history grid retains both revisions',
    "/revision 2/.test(document.querySelector('#vol-surface-shock-status').textContent)&&document.querySelectorAll('#vol-surface-def-shock-history .tabulator-row').length===2");
 
+  // D508 Increment 2: Product bindings live on Surface definitions and require no ReadTrades.
+  await check('Product bindings grid lists option products in the shared table without raw implementation ids',
+   "!!document.querySelector('#vol-surface-binding-list .tabulator')&&/nymex_on/.test(document.querySelector('#vol-surface-binding-list').innerText)&&!/smile_quadratic_log_moneyness_v1|american_futures_option_crr_v1/.test(document.querySelector('#vol-surface-binding-list').innerText)");
+  await evaluate("[...document.querySelectorAll('#vol-surface-binding-list .tabulator-row')].find(r=>r.textContent.includes('nymex_on')).click()");
+  await wait("!document.querySelector('#vol-surface-binding-detail').hidden&&!document.querySelector('#vol-surface-binding-form').hidden&&"+idle,30000);
+  await check('Product binding form starts blank and refuses submission without an explicit published surface definition',
+   "document.querySelector('#vol-surface-binding-definition').value===''");
+  await click('#vol-surface-binding-record');
+  await check('recording a blank product binding shows a structured refusal',
+   "!document.querySelector('#vol-surface-binding-error').hidden&&/published surface definition/i.test(document.querySelector('#vol-surface-binding-error').textContent)");
+  await evaluate("(()=>{const s=document.querySelector('#vol-surface-binding-definition');s.value=[...s.options].find(o=>o.textContent.includes('NYMEX Natural Gas Option Surface')).value;s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await evaluate("(()=>{const c=document.querySelector('#vol-surface-binding-from-start');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await set('#vol-surface-binding-reason','Browser valuation surface binding');
+  await click('#vol-surface-binding-record');
+  await wait("!!document.querySelector('#vol-surface-binding-history .tabulator-row')&&/NYMEX Natural Gas Option Surface · v1/.test(document.querySelector('#vol-surface-binding-list')?.innerText??'')&&"+idle,30000);
+  await check('approver without Read trades records a certified product surface binding and views its history in the shared table',
+   "!!document.querySelector('#vol-surface-binding-history .tabulator')&&document.querySelectorAll('#vol-surface-binding-history .tabulator-row').length>=1&&/Bound/.test(document.querySelector('#vol-surface-binding-list').innerText)");
+  await command('Emulation.setDeviceMetricsOverride',{width:375,height:812,deviceScaleFactor:2,mobile:true});
+  await wait(idle,10000);await new Promise(resolve=>setTimeout(resolve,300));
+  await check('at 375 px Surface definitions and Product bindings fit without horizontal scroll',
+   `${fitsWidth}`,
+   `[document.documentElement.scrollWidth,document.documentElement.clientWidth]`);
+  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
+
   // A reader who may not fit sees the surface's state and no fit action.
   await persona('risk');
   await check('the page is listed in Markets for a reader of market data and trades',listed);

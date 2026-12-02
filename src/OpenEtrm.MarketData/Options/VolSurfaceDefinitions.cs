@@ -67,6 +67,20 @@ public sealed record SurfaceDefinitionRef(Guid Id, int Version, string Code, str
 /// <summary>Exact dated shock-default revision retained on a fitted surface revision.</summary>
 public sealed record SurfaceShockDefaultRef(Guid RevisionId, int Revision, string Basis, ExactDecimal Amount);
 
+/// <summary>Exact certified binding, published surface definition version and stored surface revision behind a surface-backed valuation (D508 Increment 2).</summary>
+public sealed record VolSurfaceAnchorRef(Guid BindingId, Guid DefinitionId, int DefinitionVersion, Guid SurfaceRevisionId);
+
+/// <summary>A pinned stored volatility surface resolved through a product's certified binding for surface-backed option valuation.</summary>
+public sealed record BoundVolSurface(
+    VolSurfaceAnchorRef Source,
+    string ProductCode,
+    string ModelId,
+    string SolverPolicy,
+    DateTimeOffset ValuationAt,
+    VolSurfaceResult Result,
+    System.Collections.Immutable.ImmutableHashSet<Guid> InputObservationIds,
+    bool InputsRevised);
+
 public static partial class VolSurfaceDefinitions
 {
     public const int MaxDefinitions = 64;

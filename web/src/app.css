@@ -2446,6 +2446,7 @@ body.assistant-open.assistant-overlay main .floating-context{display:none}
 .vol-model{font-family:var(--mono);font-size:11px;color:var(--text-2);background:var(--surface-3);border-radius:999px;padding:4px 10px;overflow-wrap:anywhere}
 .vol-surface-def-grid{margin-top:12px}
 .vol-surface-def-detail{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.vol-surface-definitions-editor select{max-width:100%;width:100%;min-width:0}
 .vol-shelf{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;box-shadow:var(--shadow);min-width:0}
 .vol-shelf-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:12px}
 .vol-shelf-titles{display:flex;align-items:baseline;gap:10px}.vol-shelf-titles h3{margin:0;font-size:15px}

@@ -44,6 +44,8 @@ public sealed class PilotCloseProcessor(NpgsqlDataSource scheduler,NpgsqlDataSou
             var existing=await PreviewDatabase.Rows(connection,"SELECT row_to_json(t)::text FROM(SELECT id FROM market_data.market_closes WHERE run_id=$1)t",[claim.Id],cancellation);
             if(!existing.IsEmpty)return true;
             var definition=await Definition(connection,cancellation);
+            if(definition.ValuationPolicy.FuturesOptions?.ScenarioPolicy==OpenEtrm.MarketData.Trading.FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+                throw new MarketDataException("option_policy","Pilot close jobs require option_implied_volatility_held_v1.");
             var header=await MarketCloses.Read(connection,manifest.CatalogId,definition.PriorCloseId,cancellation);
             await using var inputs=ScheduleStore.Command(connection,"SELECT (automation.occurrence_read_inputs()).id");
             var correlation=(Guid)(await inputs.ExecuteScalarAsync(cancellation)??throw Invalid("The occurrence has no admitted inputs."));

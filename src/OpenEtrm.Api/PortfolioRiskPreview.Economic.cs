@@ -105,12 +105,19 @@ public sealed partial class PortfolioRiskPreview
         }
     }
 
+    private static void RequireEconomicOptionPolicy(PortfolioValuationPolicy? policy)
+    {
+        if(policy?.FuturesOptions?.ScenarioPolicy==FuturesOptionPricing.SurfaceBoundScenarioPolicy)
+            throw new MarketDataException("option_policy","Lifecycle projections require option_implied_volatility_held_v1; vol_surface_bound_v1 is not supported for lifecycle projections.");
+    }
+
     private async Task<(PreparedLifecyclePortfolio Economic,ImmutableArray<Guid> Books,ImmutableArray<JsonElement> Directory)> PrepareEconomicSource(
         NpgsqlConnection connection,PreviewData data,InputFrame frame,PortfolioEconomicSourceRequest request,CancellationToken ct)
     {
         if(request?.Scope?.Context is null||request.Projection is null)
             throw new MarketDataException("risk_economic_scope","Select the exact opening context, books, pricing and lifecycle projection policies.");
         RiskPricingPolicies.RequireScopePolicy(request.Scope,request.PricingPolicy);
+        RequireEconomicOptionPolicy(request.PricingPolicy);
         request.Projection.Validate();
         var (opening,books,directory)=await PreparePortfolio(connection,data,frame,request.Scope.BookIds,request.Scope.PortfolioIds,request.PricingPolicy,
             ct,tradeIds:request.Scope.TradeIds);
@@ -123,6 +130,7 @@ public sealed partial class PortfolioRiskPreview
         if(request?.Scope?.Context is null||request.Projection is null)
             throw new MarketDataException("risk_economic_scope","Select the exact opening context, books, pricing and product projection policies.");
         RiskPricingPolicies.RequireScopePolicy(request.Scope,request.PricingPolicy);
+        RequireEconomicOptionPolicy(request.PricingPolicy);
         request.Projection.ValidateCashFundingRead();
         var (opening,_,_)=await PreparePortfolio(connection,data,frame,request.Scope.BookIds,request.Scope.PortfolioIds,request.PricingPolicy,
             ct,tradeIds:request.Scope.TradeIds);
@@ -268,6 +276,7 @@ public sealed partial class PortfolioRiskPreview
     {
         if(request is null||request.Projection is null)
             throw new MarketDataException("risk_economic_scope","Select the complete economic lifecycle risk envelope.");
+        RequireEconomicOptionPolicy(outer.PricingPolicy);
         if(request.History is {} selectedHistory)RiskPricingPolicies.RequireScopePolicy(selectedHistory.Scope,selectedHistory.PricingPolicy);
         request.Projection.Validate();LifecycleEconomicRisk.ValidatePolicy(request.Policy);
         if(outer.Detail!="holdings"||outer.Convention!=Convention||outer.NumericalPolicy!=RiskEngine.ExactNumericalPolicy||

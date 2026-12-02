@@ -10267,15 +10267,19 @@ counsel. The interim controls above apply until then.
 ## D508 — Volatility surfaces as priced market objects
 
 Approved design contract, decided by the owner on 2026-12-01. See the
-[design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md) and the
-[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md).
+[design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md), the
+[Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md) and
+the [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md).
 Increment 1 (surface definitions, dated absolute default shocks and D408 option
-analytics consumption) is implemented locally on branch `vol-surface-definitions`
-under [D509](#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
-(not yet merged or deployed). Increments 2–8 remain planned work;
-D304's view-only rule for booked option valuation and
-`option_implied_volatility_held_v1` remain the shipped behavior until Increment 2
-is implemented and qualified with its own decision, checks and pull request.
+analytics consumption) is pending in PR #441 (`vol-surface-definitions`) under
+[D509](#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)
+(not yet merged or deployed). Increment 2 (certified per-product surface
+bindings and opt-in surface-backed option valuation) is pending in PR #448
+(`vol-surface-valuation`, stacked on PR #441) under
+[D510](#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)
+(not yet merged or deployed). `option_implied_volatility_held_v1`
+(`base`) remains the default shipped pricing policy; Increments 3–8 and
+scheduled close-triggered fitting remain planned work.
 
 A volatility surface becomes a versioned market object for one exact futures option
 product at one close, in the same sense as a price curve:
@@ -10325,10 +10329,11 @@ product at one close, in the same sense as a price curve:
   contract, never across seasonal delivery months; arbitrage checks require an
   explicit `report` or `refuse` choice on the definition.
 - **Delivery sequence.** Increment 1 (definitions, absolute defaults and D408
-  analytics — implemented locally on branch `vol-surface-definitions`, D509) →
+  analytics — pending PR #441 `vol-surface-definitions`, D509) →
   Increment 2 (per-product binding and opt-in surface-backed valuation with exact
   `option_implied_volatility_held_v1` parity, solver-policy parity and
-  `inputsRevised` staleness refusal) → Increment 4 (parallel absolute and
+  `inputsRevised` staleness refusal — pending PR #448
+  `vol-surface-valuation`, D510) → Increment 4 (parallel absolute and
   relative surface shocks, portfolio vega/relative vega, D408 relative default
   and `PriceSteps` refresh) → scheduled close-triggered fitting (reusing the D493
   close-sweep pattern before books adopt surface-backed valuation by default) →
@@ -10356,7 +10361,7 @@ fitting into Increment 2.
 
 ## D509 — Volatility surface definitions and dated absolute default shocks (local branch)
 
-Status: **implemented locally on branch `vol-surface-definitions` (2026-12-02)**;
+Status: **pending in PR #441 (`vol-surface-definitions`, 2026-12-02)**;
 not yet merged or deployed. Implements Increment 1 of
 [D508](#d508--volatility-surfaces-as-priced-market-objects) via migration
 `0459_vol_surface_definitions.sql`.
@@ -10424,3 +10429,89 @@ shock revision landed between admission and retry). Catching PostgreSQL ambiguit
 exceptions inside `ReadBound` without a `SAVEPOINT` (which left the transaction
 aborted with `25P02`). Falling back silently to `'american'` exercise style in
 frontend helpers when catalog metadata omits `exercise_style`.
+
+## D510 — Certified per-product volatility surface bindings and opt-in surface-backed option valuation (local branch)
+
+Status: **pending in PR #448 (`vol-surface-valuation`, 2026-12-02, stacked on pending PR #441)**;
+not yet merged or deployed. Implements Increment 2 of
+[D508](#d508--volatility-surfaces-as-priced-market-objects) via migration
+`0460_vol_surface_bindings.sql`.
+
+Decided and implemented:
+
+- **Certified per-product bindings in `market_data`.**
+  `market_data.vol_surface_bindings` and `market_data.vol_surface_binding_commands`
+  record revisioned bindings from one exact `ref_data.futures_option_products` row
+  to one exact published `(definition_id, definition_version)` of the same option
+  product. Bindings ride `trading.publications` / `trading.knowledge_receipts`
+  (adding zero new `xid8` columns) and enforce D238 request-id replay/conflict,
+  head-based same-fact idempotency (`changed: false`), D375 knowledge cutoffs and
+  monotonic `effective_at` revisions. Reading bindings and paged history requires
+  `ReadMarketData`; recording revisions requires `SealMarketDefinitions` in a
+  current human write context (no `ReadTrades`, agents and `openetrm_risk_worker`
+  denied, with a `DEFERRABLE INITIALLY DEFERRED` commit trigger enforcing live
+  authority and grant deadlines at `COMMIT`). Migration
+  `0460_vol_surface_bindings.sql` fabricates zero synthetic bindings.
+- **Explicit opt-in surface-backed option valuation (`vol_surface_bound_v1`).**
+  `option_implied_volatility_held_v1` (`base`) remains the default option valuation
+  policy with no automatic switch. Selecting `vol_surface_bound_v1`
+  (`surface-bound-v1` on Risk) resolves each held option product's active certified
+  binding at `(context, valuationAt)`, loads its stored surface revision through
+  `security.read_bound_vol_surface`, and prepares `FuturesOptionMarketBinding` from
+  `SurfaceAnchorVolatility` (with `CalibrationTreePrices == 0`) or
+  `IntrinsicFallback` while keeping `FuturesOptionInstrument` completely unaware of
+  surfaces, definitions or shocks (`OptionCalibration.AnchorVolatility` /
+  `PricingInputs.Volatility` boundary). Surface-backed receipts record
+  `surface: { bindingId, definitionId, definitionVersion, surfaceRevisionId }` and
+  omit `iterations`, `upperBound` and `residual`.
+- **Exact refusal contracts and freshness verification.**
+  - Unbound option product: `vol_surface_binding_missing`.
+  - No fitted surface for the bound definition at the close: `vol_surface_missing`.
+  - Valuation numerical policy differs from the bound surface's `solverPolicy`
+    (for example Leisen-Reimer against a CRR surface, or American vs European
+    mismatch): `vol_surface_solver_policy` (enforced in both SQL admission/worker
+    reads and managed valuation).
+  - Revised inputs (`inputsRevised`), valuation instant mismatch, observation pin
+    drift, duplicate series entries, or futures/settlement/discount drift
+    (including `SurfaceExpiry.DiscountToExpiry` recorded at fit time and compared
+    against the valuation discount factor): `vol_surface_stale`.
+  - Lifecycle, physical-delivery, cash-funding, economic projections, and
+    close-automation / generated pilot-close profiles (`CloseBookRiskJobs`,
+    `PilotCloseJobs`, `PilotCloseProcessor`, and SQL trigger
+    `automation.guard_pilot_close_vol_surface` on `automation.pilot_close_profiles`):
+    refused with `option_policy`.
+- **Bit-for-bit parity gate.** Base PV and every sticky-strike shocked value
+  (up/down P&L, delta, gamma) on listed American (CRR) and European (Black-76)
+  option books under `vol_surface_bound_v1` equal `option_implied_volatility_held_v1`
+  bit-for-bit, including gap-expiry anchors and `at_intrinsic` fallback series,
+  with `CalibrationTreePrices == 0`.
+- **Immutable risk-job surface pinning and attempt-fenced worker replay.**
+  Retained portfolio `risk.jobs` under `vol_surface_bound_v1` pin exact
+  `(definition_revision_id, reference_catalog_id, reference_revision_id, product_code, binding_id, definition_id, definition_version, surface_revision_id)`
+  rows in `risk.job_vol_surfaces` via `AFTER INSERT` trigger
+  `risk.retain_vol_surfaces()` (including supplemental option markets on excluded
+  positions). `openetrm_risk_worker` holds zero direct table `SELECT` grants on
+  `vol_surface_bindings`, `vol_surface_binding_commands`, `job_vol_surfaces` or
+  `vol_surface_revisions`, and reads only those exact pinned revisions through
+  `risk.read_job_vol_surfaces(job_id, token)` under live lease and current actor
+  authority — never reading latest bindings or refits. Freshness lookups use
+  `MATERIALIZED` candidate CTEs over `trading.vol_surface_inputs` and
+  `observations_history` for deterministic sub-millisecond execution at the job's
+  exact `security.coordinates_from_inputs` cutoffs.
+- **Workbench presentation.** **Reference Data → Curves → Surface definitions**
+  adds a **Product bindings** section (`vol-surface-definitions.ts`,
+  `vol-surface-definitions-model.ts`) listing option products and their active
+  bound surface definition in the shared filterable table (`data-grid.ts`), opening
+  each product's binding history table and `SealMarketDefinitions` record form
+  without `ReadTrades` (leaving target definition blank until explicitly chosen,
+  and showing `No close selected` when no `As of` snapshot is active). Risk option
+  valuation summaries (`risk-results.ts`) display bound surface revision counts
+  when `scenarioPolicy === 'vol_surface_bound_v1'`.
+
+Rejected. Automatically switching booked option valuation or generated pilot closes
+from `option_implied_volatility_held_v1` to `vol_surface_bound_v1` before scheduled
+close-triggered fitting exists. Letting `openetrm_risk_worker` resolve the latest
+product binding or latest fitted surface at execution time instead of pinning exact
+revisions at job admission. Accepting a stored surface whose discount factor or
+observation pins drifted since fitting, or matching D238 same-fact idempotency
+against superseded historical binding revisions instead of the current head.

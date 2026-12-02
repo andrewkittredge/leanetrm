@@ -89,11 +89,15 @@ Currency-specific yield curves and discounted USD/GBP/EUR/CAD synthetic examples
 are implemented. FX translation, cross-currency settlement, quanto/compo products
 and an AECO consumer remain open. Volatility smiles, option calibration/Greeks,
 monthly vol/correlation marking, historical covariance and PCA are implemented
-within their separate contracts, and governed volatility surface definitions with
-dated absolute default shocks driving D408 option analytics are implemented locally
-on branch `vol-surface-definitions`
-([D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)).
-Surface-driven booked valuation, surface-owned portfolio volatility shocks,
+within their separate contracts; governed volatility surface definitions with
+dated absolute default shocks driving D408 option analytics are pending in
+PR #441 (`vol-surface-definitions`,
+[D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch)),
+and certified per-product surface bindings with explicit opt-in surface-backed
+option valuation (`vol_surface_bound_v1` / `surface-bound-v1`) are pending in
+PR #448 (`vol-surface-valuation`,
+[D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch)).
+Surface-owned portfolio volatility shocks, scheduled close-triggered fitting,
 smooth-model sticky-moneyness resampling and full skew/volatility/rate/correlation
 P&L explain remain planned work in
 [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
@@ -3171,12 +3175,13 @@ curves that have none. Remaining, each its own increment with its own checks:
    preflight and the report, then admit `curve_default` there too.
 
 2. **Volatility surfaces as priced market objects and volatility defaults
-   (D508; Increment 1 on branch under D509).** Approved in
-   [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
+   (D508; Increment 1 pending in PR #441 under D509; Increment 2 pending in PR #448 under D510).**
+   Approved in [D508](decisions.md#d508--volatility-surfaces-as-priced-market-objects)
    ([design](superpowers/specs/2026-12-01-vol-surface-market-objects-design.md);
-   [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md)).
+   [Increment 1 plan](superpowers/plans/2026-12-01-vol-surface-definitions.md);
+   [Increment 2 plan](superpowers/plans/2026-12-02-vol-surface-valuation.md)).
    Delivery sequence:
-   - **Increment 1 (implemented locally on branch `vol-surface-definitions`,
+   - **Increment 1 (pending in PR #441 `vol-surface-definitions`,
      [D509](decisions.md#d509--volatility-surface-definitions-and-dated-absolute-default-shocks-local-branch),
      migration `0459_vol_surface_definitions.sql`; not yet merged or deployed):**
      versioned surface definitions and dated `absolute` default shocks in
@@ -3185,10 +3190,19 @@ curves that have none. Remaining, each its own increment with its own checks:
      consuming the pinned default shock, worker attempt fencing, D238 fit retry
      across shock revisions, explicit multi-definition ambiguity refusal, and
      **Reference Data → Curves → Surface definitions**.
-   - **Increment 2 (planned):** certified per-product surface bindings
-     and opt-in surface-backed valuation with exact
-     `option_implied_volatility_held_v1` parity, solver-policy parity and
-     `inputsRevised` staleness refusal.
+   - **Increment 2 (pending in PR #448 `vol-surface-valuation`,
+     stacked on pending PR #441,
+     [D510](decisions.md#d510--certified-per-product-volatility-surface-bindings-and-opt-in-surface-backed-option-valuation-local-branch),
+     migration `0460_vol_surface_bindings.sql`; not yet merged or deployed):**
+     certified per-product surface bindings (`ReadMarketData` /
+     `SealMarketDefinitions`, zero `ReadTrades`, zero fabricated bindings),
+     explicit opt-in `vol_surface_bound_v1` (`surface-bound-v1`) valuation with
+     exact `option_implied_volatility_held_v1` parity and `CalibrationTreePrices == 0`,
+     solver-policy parity (`vol_surface_solver_policy`), staleness refusal
+     (`vol_surface_stale`), lifecycle/pilot-close refusal (`option_policy`),
+     immutable risk-job pinning (`risk.job_vol_surfaces`) and attempt-fenced
+     worker replay (`risk.read_job_vol_surfaces`), and **Product bindings** on
+     **Surface definitions**.
    - **Increment 4 (planned):** parallel `absolute` and `relative`
      surface shocks (`relative_annualized_volatility_parent_multiplicative_v1`),
      portfolio `vega` and `relativeVega`, D408 `relative` defaults and

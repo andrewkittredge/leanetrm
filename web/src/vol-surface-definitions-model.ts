@@ -13,6 +13,15 @@ export type VolSurfaceDefinitionVersion={
  activeShockDefault?:VolSurfaceShockDefaultRevision|null;
 };
 export type VolSurfaceDefinitionSelection={id:string;version:number};
+export type VolSurfaceBindingDefinitionSummary={id:string;version:number;code:string;name:string;model:string;solverPolicy:string};
+export type VolSurfaceBindingRevision={
+ id:string;product:VolSurfaceProductRef;revision:number;previousId?:string|null;
+ definition:VolSurfaceBindingDefinitionSummary;effectiveAt:string|null;knownAt:string;reason:string;
+};
+export type VolSurfaceBindingState={
+ stated?:VolSurfaceProductRef;product?:VolSurfaceProductRef;status:'bound'|'unbound';
+ selected:VolSurfaceBindingRevision|null;headRevision:number;
+};
 
 const MODEL_LABELS:Record<string,string>={
  smile_quadratic_log_moneyness_v1:'Quadratic log-moneyness smile · version 1',
@@ -58,6 +67,10 @@ export function volShockDefaultInput(amount:string):VolSurfaceShockDefault{
 
 export function surfaceDefinitionKey(id:string,version:number):string{return `${id}|${version}`;}
 
+export function volSurfaceProductKey(product:Pick<VolSurfaceProductRef,'referenceCatalogId'|'referenceRevisionId'|'code'>):string{
+ return `${product.referenceCatalogId}|${product.referenceRevisionId}|${product.code}`;
+}
+
 export function parseSurfaceDefinitionValue(value:string):VolSurfaceDefinitionSelection|null{
  const trimmed=value.trim();
  if(!trimmed)return null;
@@ -92,6 +105,32 @@ export function volSurfaceDefinitionRows(
    friendly(def.state),
    String(def.version),
    shock,
+  ];
+ });
+}
+
+/** Formats listed option products and their active certified surface bindings into shared DataGrid rows. */
+export function volSurfaceBindingRows(
+ products:readonly VolSurfaceProductRef[],
+ statesByProductKey:ReadonlyMap<string,Pick<VolSurfaceBindingState,'status'|'selected'|'headRevision'>>,
+ formatInstant:(iso:string)=>string,
+ bindingSetupLoaded=true
+):string[][]{
+ return products.map(product=>{
+  const state=statesByProductKey.get(volSurfaceProductKey(product));
+  const selected=state?.selected;
+  const status=!bindingSetupLoaded?'No close selected':selected?'Bound':state?.headRevision?'Takes effect later':'Unbound';
+  const target=selected?`${referenceName(selected.definition.name,selected.definition.code)} · v${selected.definition.version}`:'—';
+  const revision=selected?String(selected.revision):state?.headRevision?String(state.headRevision):'—';
+  const effective=selected?(selected.effectiveAt?formatInstant(selected.effectiveAt):'From the product\'s start'):'—';
+  return [
+   publicText(referenceName(product.name??product.code,product.code)),
+   publicText(product.code),
+   product.exerciseStyle?friendly(product.exerciseStyle):'—',
+   status,
+   publicText(target),
+   revision,
+   effective,
   ];
  });
 }
