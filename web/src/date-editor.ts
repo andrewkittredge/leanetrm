@@ -55,7 +55,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
   guard:{holds:()=>boolean;mayChange:()=>Promise<boolean>}={holds:()=>false,mayChange:async()=>true},
   /** Runs work that completes a change made in these controls, the end-of-day knowledge of a changed effective date, leaving on screen what the change said. */
   complete:(work:()=>Promise<void>)=>Promise<void>=run,
-  calendar:(title:string,events:CalendarEvent[],owner:string)=>void=()=>{},snapshot:()=>string=()=>'',unsavedChanged:()=>void=()=>{} ){
+  calendar:(title:string,events:CalendarEvent[],owner:string)=>void=()=>{},snapshot:()=>string=()=>'',unsavedChanged:()=>void=()=>{},keepCurrentKnowledge:()=>boolean=()=>false ){
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
   const input=(id:string)=>get<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(id);
   const value=(id:string)=>input(id).value;
@@ -111,6 +111,7 @@ export function setupDateEditor(run:(work:()=>Promise<void>)=>Promise<void>,api:
     });
   },true);
   async function sameDayKnowledge(){
+    if(keepCurrentKnowledge())return;
     const date=value('date-context-on'),started=fence();
     pinnedContext=undefined;exactKnownAt=undefined;knownInput.clear();
     if(!date)return;
