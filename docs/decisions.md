@@ -10221,6 +10221,10 @@ Selected by the owner, 2026-12-02:
   bitemporal revisions of their records. A file is recognized by the SHA-256 of
   its content, so the same file uploaded again under another name is the same
   file. There is no storage-location setting.
+- Interim controls, until the owner and counsel select otherwise. Stored
+  documents are kept and no delete operation is built. An agent reads a stored
+  document only where an administrator has admitted that use for the provider;
+  it is off otherwise. Settlement permissions stay as they are.
 
 The owner asked for realized amounts in the view. P46 proposes to keep realized
 P&L out of this view's totals. That stays open as selection 1 and is not decided
@@ -10234,4 +10238,5 @@ Selections that remain the owner's:
    ([security](security.md)); giving Settlements readers selected books only
    would be a separate authorization decision.
 3. The retention, deletion, provider-routing and separation-of-duties questions
-   listed in the plan, which need the owner and counsel.
+   listed in the plan, which need the owner and counsel. The interim controls
+   above apply until then.

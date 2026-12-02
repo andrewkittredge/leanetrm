@@ -3592,8 +3592,11 @@ written. Amounts follow the sign convention: a payable is negative.
 
 #### Legal and control questions
 
-These need the owner and counsel. Nothing here is selected, and the list is not
-legal advice.
+These need the owner and counsel, and the list is not legal advice. Until they
+are selected, D507's interim controls apply: stored documents are kept and no
+delete operation is built, an agent reads a stored document only where an
+administrator has admitted that use for the provider, and settlement
+permissions stay as they are.
 
 - Retention and deletion. Stored documents are immutable. Commercial and tax
   record rules usually require keeping invoices for years, while privacy rules
