@@ -520,6 +520,8 @@ through the evidence and acceptance criteria in the plan.
 | P43 | Execute D253's booked schedules directly with dynamic inputs under one resolved context | [side-plans.md](side-plans.md): answers D253's row-node question for D258's retained schedules. Rows are retained relationally but are not individual calculation-graph nodes. The owner's 2026-10-29 amendment supersedes compilation per calculation: booking retains the complete executable schedule, and valuation directly reads its price, quantity and discount inputs under one context with explicit per-role cutoffs. Independent authorized source reads run concurrently in bounded batches; source selection and evaluated row states vary with context while the stored instructions do not. Scenarios recompute affected terms and report no per-node amount. No cross-calculation value cache. Accepted for the local implementation trial on 2026-10-28, amended 2026-10-29; direct-execution implementation and qualification remain pending |
 | P44 | Compose typed physical lifecycle and cash objects around trade bindings | Proposed implementation of D303: [ownership, capabilities, lineage, valuation and staged consumers](physical-lifecycle-design.md). Preserve existing crude/swap behavior, prove a selected gas consumer and a distinct power geometry, and extract only matching mechanisms. Proposed ledger/schedule, constraint-assessment and lifecycle types are not current APIs. Qualify native-interval conservation, measured-breach preservation, enforced-plan races and scoped idempotent notifications for the facility consumer; no universal invoice/finality/rounding/title/operating-limit rule or LNG/NGL model is selected. |
 | P45 | Improve page control and application knowledge | Scope narrowed 2026-11-28 to [page feedback and installed-release help](assistant-tools-design.md). D468 implements reporting corrections; live observations, typed action completion receipts, full physical reader composition and application-help retrieval remain proposed. Browser/Python-terminal execution is a separate in-progress workstream as of 2026-11-30; see the delivery status update above. D284's business approval, D407's configured guidance and O29's browser authority boundary remain in force. The proposal grants no runtime capability or installation enablement. |
+| P46 | Add counterparty settlement statements and documents above the native cash ledgers | [Counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md), proposed 2026-12-02 and revised after independent review: effective-dated settlement terms keyed by agreement code; statements per agreement, delivery month and exact currency over existing native documents; numbered, gapless invoices, net statements and set-based adjustment documents; then a statement of account, cash application, received-invoice matching and further products. No second payable, no new rounding, no inferred netting, terms or due dates, and no FX. Gas is the first consumer. On 2026-12-02 the owner selected the maintainer's recommendation for all eight policies: all three procedures elected per agreement, due grouping by local date or instant, gapless chronological series per legal entity, a printable page with optional stored dispatch PDF, a single digest-bound reviewed issue, second-person approval of remittance changes, a full credit note with replacement, and gas first. Implementation has not started |
+| P47 | Add one cross-product read of determined obligations and recorded cash to the Settlements group | Proposed implementation of D507 beside P46: [line contract, counting rules, source inventory, phases and acceptance cases](plan.md#settlements-view-d507). It shares P46 Phase C's typed product adapters and adds the sources that design does not list: futures variation margin, listed-option premium, commissions, owned gas and net-settlement cash. External cash and its gross applications are separate measures; superseding payment revisions count once at the knowledge cutoff; each response states its coverage. It adds no table, role or document store of its own. Validate with the plan's independent examples and a stated read workload before widening beyond the first sources |
 
 ### Local proposal — structured power products
 
@@ -10154,3 +10156,110 @@ command at a time from the browser: the rule of which curves to record belongs t
 the server, and a partial loop leaves no single outcome. Backfilling defaults in a
 migration: a default is a dated fact with an author, a reason and a knowledge
 time, and a migration would invent all three.
+
+## D507 — Settlements shows determined obligations and recorded cash from their native ledgers (requirements agreed; design proposed)
+
+Owner-directed requirements, 2026-12-02. Nothing here is implemented: no table,
+operation, page, permission or role exists for this decision. The proposed
+implementation is P47, and the [plan](plan.md#settlements-view-d507) holds its
+contract, source inventory, delivery sequence and acceptance cases. One
+selection at the end remains the owner's.
+
+Agreed requirements. Operations staff get one sidebar entry that funnels all
+settled and realized financial amounts into one place, with a single view of
+cash in and cash out. Amounts are grouped by currency. Each amount names who
+pays and who is paid. Received invoices and statements are kept with the
+application, and an agent may read them. Every read respects business time and
+the knowledge cutoff. Initial margin methods stay out of this work and arrive
+later through the proposed
+[margin methodology adapters](cross-trade-netting-margin-design.md#margin-methodology-adapters).
+
+Relation to P46. The
+[counterparty statements design](superpowers/specs/2026-12-02-counterparty-statements-design.md)
+(P46), selected the same day, adds a counterparty layer above the same native
+ledgers: settlement terms per agreement, statements and numbered documents, a
+statement of account, cash application and received invoices, in a
+**Settlements** sidebar group with its own roles. The two are one workspace, and
+this decision adds no second one:
+
+| Requirement here | Where it is met |
+| --- | --- |
+| A sidebar entry for operations staff | P46's Settlements group; P47 adds one read to it |
+| A single view of cash in and out across products and counterparties | P47, through the typed product adapters of P46 Phase C |
+| Who pays and who is paid | P46 by agreement code; P47 adds brokers and sources that have no agreement |
+| Received invoices and statements kept with the application | P46 Phase E records and matches them; the storage selection below applies to it |
+| An agent reads received documents | P47, after P46 Phase E, as proposals for review |
+
+Where the two differ, P46 governs what it specifies: its roles and
+`ReadSettlementStatements` permission, its documents, its open-amount rule per
+product and its remittance details, which change only with a second person's
+approval. P46 documents gas first. This decision's first sources concern the
+cross-product read only.
+
+Name. The entry is **Settlements**; the owner left the choice open and P46
+selects the same name. "Accounting" already names the proposed book, policy and
+journal engine of the [accounting boundary](accounting-policy-boundary.md)
+(D337). This view posts no journal, closes no period and selects no recognition
+policy. It is the read side of what that document calls commercial settlement,
+and its open amounts are commercial open items, not an AP/AR close.
+
+Boundary. These follow from decisions already in force, so they are not open:
+
+- Settlements reads facts that the native settlement operations already retain.
+  It adds no ledger and no second copy of cash, and it is not another way to
+  record a determination or a payment. Each fact keeps its one owning operation
+  (the [Lifecycle actions](lifecycle-actions.md), gas billing, crude and LNG
+  cash, [cross-trade netting](cross-trade-swap-netting.md)).
+- It is not accounting: no journals, periods, accrual postings or GL export.
+- It is not treasury: recorded cash is what a person recorded as paid or
+  received. It is not a bank balance or a bank confirmation, and no payment is
+  dispatched.
+- It is not P&L: a payment reduces an outstanding balance and does not
+  recognize earnings again.
+- Money aggregates only within one exact currency identity, which is the
+  reference catalogue, revision and code
+  ([currency ownership](currency-and-price-units.md#implemented-multi-currency-scope-and-fx-boundary)).
+  There is no translated total and no FX conversion.
+- Parties are exact versions and are never inferred from a book, trader or
+  instrument (D108). An unknown party stays unknown.
+- The view runs in the header's context like every business read (D375).
+  Historical contexts are read-only and use current authority.
+- A received document is evidence. It creates no obligation and proves no
+  payment, and document text is untrusted data that cannot authorize an action
+  ([architecture §10](architecture.md#10-ai-and-external-agent-interfaces)).
+- An agent proposes and a person records, through the same operation manual
+  entry uses. Every step works with no model provider configured.
+
+Selected by the owner, 2026-12-02:
+
+- Cleared products. The owner deferred this choice to the maintainer. Variation
+  margin, listed-option premium and physical-delivery principal name the
+  clearing broker of the trade revision the cash belongs to. A firm that trades
+  through a broker pays and is paid by that broker, not by the exchange. A firm
+  that clears for itself records the clearing house as its clearing broker.
+  Every new futures and futures-option revision already names its clearing
+  broker (D494), so there is no separate option. A trade with no recorded
+  broker shows its party as unknown.
+- Document storage. Received documents are stored in the database, with
+  bitemporal revisions of their records. A file is recognized by the SHA-256 of
+  its content, so the same file uploaded again under another name is the same
+  file. There is no storage-location setting. This applies to the received
+  documents of P46 Phase E.
+- Interim controls, until the owner and counsel select otherwise. Stored
+  documents are kept and no delete operation is built. An agent reads a stored
+  document only where an administrator has admitted that use for the provider;
+  it is off otherwise. This decision changes no permission of its own.
+- Realized amounts. By "realized" the owner means actual, final amounts as
+  opposed to forecasts. Determined obligations and recorded cash are those
+  amounts. Realized P&L is not totalled in this view; a line links to its P&L
+  report.
+- First sources of the cross-product read. Futures variation margin,
+  listed-option premium and commissions from the shared recorded-cash layer,
+  and financial swaps with same-trade and cross-trade net cash.
+
+Authority is workspace-wide today ([security](security.md)). Giving Settlements
+readers selected books only would be a separate authorization decision.
+
+Selection that remains the owner's: the retention, deletion, provider-routing
+and separation-of-duties questions listed in the plan, which need the owner and
+counsel. The interim controls above apply until then.
