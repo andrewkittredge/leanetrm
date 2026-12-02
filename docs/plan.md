@@ -31,7 +31,7 @@ explicit. Planned delivery areas include:
   and allocations, custody/title, inventory cost, landed-cost true-ups and realised
   margin; commodity-specific LNG balance and NGL processing consumers.
 - [Counterparty statements and invoices](superpowers/specs/2026-12-02-counterparty-statements-design.md)
-  (P46): settlement terms on the agreement, monthly statements per agreement over
+  (P46): effective-dated settlement terms per agreement, monthly statements over
   existing native documents, numbered invoices/net statements, statement of account,
   cash application and received-invoice matching. Gas is the proposed first consumer.
 - [ISO settlement modules](iso-settlement-charges.md): one selected market's
