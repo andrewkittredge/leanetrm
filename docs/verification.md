@@ -117,35 +117,59 @@ refused the shared amendment itself (`gas_amendment_swing_feasibility`); and a
 swing read taking shared budgets from the latest revision failed the pinned
 read, which then named the shared January.
 
+The gas swing browser check holds a second amendment, for which this change
+raised its browser limit from 360 to 480 seconds; master has since raised it to
+600 seconds, which the change now keeps. To see whether the change slows the
+existing work, the check ran six times on master `cfd2a0f5` and six on this
+change at `b9ad69ce`, alternating, in the same container with nothing else
+running, each phase timed by a temporary timer in the browser test that was not
+kept (milliseconds; the browser work before the amendments was timed from the
+third run on):
+
+| Run | Master: before the amendments | Master: split amendment | Change: before the amendments | Change: split amendment | Change: shared amendment |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | | 36 579 | | 37 891 | failed¹ |
+| 2 | | 20 998 | 326 025 | 39 852 | 74 715 |
+| 3 | 209 802 | 26 738 | 147 984 | 24 827 | 38 404 |
+| 4 | 318 436 | 38 703 | 154 506 | 24 856 | 36 332 |
+| 5 | 314 899 | 41 512 | 148 961 | 28 534 | 36 430 |
+| 6 | 318 042 | 38 624 | 149 602 | 26 262 | 37 343 |
+
+¹ The shared amendment's wait for the reloaded workspace had the default
+10-second budget and expired; it now has 30 seconds.
+
+The split amendment took a median of 37.6 seconds on master and 27.4 on the
+change, and in runs 4 to 6 every browser step of the master tree took about
+twice as long as the same step of the change, including steps the change does
+not touch, so the container's speed varied between runs; this record does not
+establish why. The change is not slower in any phase it shares with master.
+Master's own browser work reached 357 seconds in run 4, three seconds within
+the old limit, and the shared amendment adds 36 to 75 seconds, so 360 seconds
+cannot hold the change's workflow; the longest browser run of the change took
+441 seconds (run 2).
+
 | Check | Result |
 | --- | --- |
-| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 219 printed checks, 34 browser checks |
+| `tools/run_preview.py --check --gas-swing-check --browser-check` | Passed, 220 printed checks, 34 browser checks |
 | `tools/run_preview.py --check --gas-amendments-check` | Passed, 101 printed checks |
+| `tools/run_preview.py --check --gas-exercise-check` | Passed, 110 printed checks |
+| `tools/check_all.py --group risk` | Passed, 1,145 printed checks |
 | `tools/check_all.py --group repository` | Passed, 7 printed checks |
 | `tools/check_all.py --group managed` | Passed, 3,015 printed checks |
 | `tools/check_all.py --group frontend` | 2,712 of 2,722 web tests passed; the 10 failures are the day-quantity entry tests of `web/tests/deal-ticket-browser.test.mjs`, which fail in this container on master too |
 
-These ran on `9f8f4fcb`, the tree merged with master's close risk curve defaults
-and renumbered to 0458 and D507. Earlier, on the tree with a 360-second browser
-limit, the gas swing browser check printed 213 passes and then reached that
-limit during the split amendment, the workflow now holding a second amendment;
-master has since raised the limit to 600 seconds. Before the review, on `3a9ffe6b`, the gas exercise
-check passed its 110 checks and the risk group its 1,135; they were not run
-again after it, whose valuation change adds a shared period's unassessed days,
-none without one. This record is the only later
-change. Not exercised: a shared period valued with a
-nonzero volatility (the fixture's January and February marks are zero, so the
-lattice is not entered); a shared term right; the preview of an amendment that
-cuts an already shared period again; a blocked shared period in a risk job
-(only position reads); elections recorded before a second cut on the binding it
-cuts; a shared budget whose root no longer governs any of its days; a separate
-check that a Side row spanning several days gives a peer's open day the same
-amount in each binding's valuation (this follows from the linear per-unit terms
-admission requires, and the twin checks agree, but no check isolates it);
-turning a shared budget into stated shares, which
-the owner's policy refuses for now; and `--gas-swing-workload-check`,
-whose 365-day job stops at the 60-second worker limit on this container without
-the change too.
+These ran on `4c711c72`, the tree with the second review's fixes merged with
+master `36bab2ab` and renumbered to 0459; a fresh cluster applied master's
+migrations through 0458 and then 0459. This record and a line of the design's
+refusal table are the only later changes. Not exercised: a shared term right; the preview of an amendment that cuts an
+already shared period again; elections recorded before a second cut on the
+binding it cuts; a shared budget whose root no longer governs any of its days;
+a separate check that a Side row spanning several days gives a peer's open day
+the same amount in each binding's valuation (this follows from the linear
+per-unit terms admission requires, and the twin checks agree, but no check
+isolates it); turning a shared budget into stated shares, which the owner's
+policy refuses for now; and `--gas-swing-workload-check`, whose 365-day job
+stops at the 60-second worker limit on this container without the change too.
 
 ## Close risk sized by curve defaults (D506, local)
 
