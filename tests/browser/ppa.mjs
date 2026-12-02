@@ -3,7 +3,8 @@ import {reloadPage} from './reload-page.mjs';
 import {workspaceProbeScript} from './workspace-probe.mjs';
 import {sideSession} from './side-session.mjs';
 import {openPpaBookings} from './new-trade.mjs';
-export async function run({command,evaluate,wait,click,set,persona,check,shot,idle,fitsWidth,errors,url,fixture}){
+import {recalculations,within} from './recalculations.mjs';
+export async function run({command,evaluate,listen,wait,click,set,persona,check,shot,idle,fitsWidth,errors,url,fixture}){
  const nativeReady=async()=>{await wait("document.querySelector('#ppa-preview-rows [role=status]')?.textContent.includes('Complete')&&!!document.querySelector('#ppa-preview-rows .tabulator-row')");await click('#ppa-preview-rows .tabulator-row');};
  const text=id=>`document.querySelector('#${id}').textContent`;
  const reload=async()=>{await reloadPage({command,evaluate,wait});await wait("document.querySelectorAll('.curve-button').length>0&&"+idle);};
@@ -44,6 +45,13 @@ export async function run({command,evaluate,wait,click,set,persona,check,shot,id
  await newContract('fixed_physical');
  await check('physical draft matches the independent 25-hour exact 2500 oracle',`${text('ppa-measures')}.includes('2,500.000')&&!document.querySelector('#ppa-result').hidden&&document.querySelector('#error').hidden`,text('ppa-error'));
  await check('physical draft exposes exact resolved prices and original payment dates before booking',`${text('ppa-preview-rows')}.includes('41.25 USD / MWh')&&document.querySelector('.ppa-schedule-evidence').textContent.includes('priceComponents')&&${text('ppa-periods')}.includes('Dec 9, 2031')&&document.querySelector('.ppa-schedule-evidence').textContent.includes('2031-12-10T00:00:00')`,text('ppa-error'));
+ // A row the schedule grid draws restyles and lays out that grid, not the whole page: a page-wide recalculation for each row it
+ // measured held the booking screen busy for seconds.
+ const rowChange=await recalculations({command,evaluate,listen},"(()=>{const table=document.querySelector('#ppa-preview-rows .tabulator-table'),row=table.querySelector('.tabulator-row');for(let i=0;i<5;i++){const copy=row.cloneNode(true);table.append(copy);copy.offsetHeight;copy.remove();table.offsetHeight;}})()");
+ const drawn=await evaluate("[...document.body.querySelectorAll('*')].filter(n=>n.getClientRects().length).length");
+ await check('a schedule row restyles its grid, not the whole PPA page',`${Math.max(...rowChange.restyled)}*10<${drawn}`,JSON.stringify(JSON.stringify({restyled:rowChange.restyled,drawn})));
+ const laidOut=await within({command},rowChange.layoutRoots,'#ppa-preview-rows .tabulator');
+ await check('a schedule row lays out within its grid, not the whole PPA page',String(laidOut.every(Boolean)),JSON.stringify(JSON.stringify(laidOut)));
  await check('existing editor exposes a draft pricing workbench',"!!document.querySelector('#ppa-price-draft')");
  await first('ppa-price-side');await set('#ppa-price-measure','ValueExcludingOverdue');await set('#ppa-price-decimals','2');await set('#ppa-price-rounding','half_even_v1');
  await evaluate("window.ppaPricingFetch=window.fetch;window.ppaPricingWrites=[];window.fetch=async(...args)=>{const path=String(args[0]);if(/\\/ppa\\/(book|amend|terminate)$/.test(path))window.ppaPricingWrites.push(path);const response=await window.ppaPricingFetch(...args);if(path.endsWith('/ppa/break-even')&&response.ok)window.ppaPriceResult=await response.clone().json();return response;}");
